@@ -95,6 +95,7 @@ use Shopware\Core\Framework\Mcp\Tool\ToolsetEnableTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolsetsListTool;
 use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
 use Shopware\Core\Framework\Plugin\KernelPluginCollection;
+use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
 use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiToolResultResource;
@@ -387,6 +388,9 @@ return static function (ContainerConfigurator $container): void {
         ->args([service('logger'), service(DefinitionInstanceRegistry::class)])
         ->tag('monolog.logger', ['channel' => 'mcp']);
 
+    $services->set(McpWritePayloadValidator::class)
+        ->args([service(McpToolErrorMapper::class), service(DefinitionInstanceRegistry::class)]);
+
     $services->set(McpToolResultPointerSigner::class)
         ->args([param('kernel.secret'), service(ClockInterface::class)]);
 
@@ -494,6 +498,7 @@ return static function (ContainerConfigurator $container): void {
             service(DefinitionInstanceRegistry::class),
             service(McpContextProvider::class),
             service(Connection::class),
+            service(McpWritePayloadValidator::class),
         ])
         ->tag('mcp.tool');
 

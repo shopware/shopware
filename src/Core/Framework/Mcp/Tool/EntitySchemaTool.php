@@ -73,7 +73,7 @@ class EntitySchemaTool extends McpToolResponse
         bool $includeStoredValues = false,
     ): McpToolResult {
         if (!$this->registry->has($entity)) {
-            return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
+            return $this->unknownEntityResult($this->registry, $entity);
         }
 
         $definition = $this->registry->getByEntityName($entity);

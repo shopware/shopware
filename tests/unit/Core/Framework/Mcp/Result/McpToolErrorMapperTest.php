@@ -312,9 +312,8 @@ class McpToolErrorMapperTest extends TestCase
         $error = $this->mapper()->map($exception);
 
         static::assertSame(McpToolError::WRITE_FAILED, $error->code);
-        static::assertArrayHasKey('details', $error->details['violations'][0]);
-        static::assertArrayHasKey('usages', $error->details['violations'][0]['details']);
-        static::assertArrayNotHasKey('details', $error->details['violations'][1]);
+        static::assertArrayHasKey('usages', $error->details['violations'][0]);
+        static::assertArrayNotHasKey('usages', $error->details['violations'][1]);
     }
 
     public function testABatchWithManyFailuresIsCapped(): void
@@ -458,6 +457,27 @@ class McpToolErrorMapperTest extends TestCase
 
         static::assertSame(McpToolError::INTERNAL_ERROR, $error->code);
         static::assertStringNotContainsString('Broken invariant', $error->message);
+    }
+
+    public function testCombineKeepsASingleErrorAndListsSeveral(): void
+    {
+        $mapper = $this->mapper();
+        $single = $mapper->located('Unknown field.', McpToolError::UNKNOWN_FIELD, '/a', 2, ['suggestion' => 'b']);
+
+        static::assertSame($single, $mapper->combine([$single]));
+        static::assertSame('record 2, /a: Unknown field.', $single->message);
+        static::assertSame(['suggestion' => 'b'], $single->details);
+
+        $combined = $mapper->combine([$single, $mapper->located('Read-only.', McpToolError::READ_ONLY_FIELD, '/c', 3, ['reason' => 'timestamp', 'nested' => ['a' => 1]])]);
+
+        static::assertSame(McpToolError::WRITE_FAILED, $combined->code);
+        static::assertSame(
+            [
+                ['code' => 'unknown_field', 'message' => 'record 2, /a: Unknown field.', 'pointer' => '/a', 'recordIndex' => 2, 'suggestion' => 'b'],
+                ['code' => 'read_only_field', 'message' => 'record 3, /c: Read-only.', 'pointer' => '/c', 'recordIndex' => 3, 'reason' => 'timestamp', 'nested' => ['a' => 1]],
+            ],
+            $combined->details['violations'],
+        );
     }
 
     private function mapper(?LoggerInterface $logger = null): McpToolErrorMapper

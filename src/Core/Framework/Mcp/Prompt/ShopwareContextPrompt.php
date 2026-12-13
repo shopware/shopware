@@ -82,6 +82,7 @@ Field selection: `{"includes": {"product": ["id", "name", "productNumber", "pric
 - `shopware://business-events` — events that can trigger flows
 - `shopware://flow-actions` — flow actions available in Flow Builder
 - `shopware://extensions` — optional plugins with additional MCP tools; includes install commands
+- `shopware://openapi/admin/entity/{entity}` — the Admin API OpenAPI schema of one entity (for example `shopware://openapi/admin/entity/category`): field types, descriptions, allowed values and read-only fields. Read it when `shopware-entity-schema` is not detailed enough. Entities you may not read are not available.
 
 ## Entity relationships
 - order → lineItems, transactions (payment), deliveries (shipping), customer, stateMachineState
@@ -116,6 +117,7 @@ Add with `shopware-entity-upsert` on `product`; remove with `shopware-entity-del
 ## Error recovery
 - 0 results: check entity name via `shopware://entities`, broaden filters, or try a term search
 - Upsert "missing field": call `shopware-entity-schema` to check required fields
+- Unsure which values a field accepts: `shopware-entity-schema` lists them, and `shopware://openapi/admin/entity/{entity}` holds the full OpenAPI schema of the entity
 - State transition rejected: read `shopware://state-machines` for valid transitions from the current state
 - Permission denied: the integration lacks the required ACL privilege (e.g. `product:read`, `order:update`)
 

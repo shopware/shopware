@@ -197,6 +197,7 @@ class McpToolListControllerTest extends TestCase
         $registry = static::createStub(RegistryInterface::class);
         $registry->method('getTools')->willReturn($page);
         $registry->method('getResources')->willReturn($resourcesPage ?? new Page([], null));
+        $registry->method('getResourceTemplates')->willReturn(new Page([], null));
         $registry->method('getPrompts')->willReturn($promptsPage ?? new Page([], null));
 
         if ($privilegeProvider === null) {

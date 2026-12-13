@@ -23,6 +23,7 @@ use Shopware\Core\Framework\Api\ApiDefinition\Generator\CachedEntitySchemaGenera
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\CoreStoreApiSchemaMigrationScopeProvider;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\EntitySchemaGenerator;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
+use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiEntitySchemaProvider;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiPathBuilder;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiSchemaBuilder;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi3Generator;
@@ -267,6 +268,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(OpenApiDefinitionSchemaBuilder::class)
         ->args([
             tagged_iterator('shopware.api.enum_provider'),
+        ]);
+
+    $services->set(OpenApiEntitySchemaProvider::class)
+        ->args([
+            service(DefinitionInstanceRegistry::class),
+            service(SalesChannelDefinitionInstanceRegistry::class),
+            service(OpenApiDefinitionSchemaBuilder::class),
+            service(BundleSchemaPathCollection::class),
+            param('kernel.bundles_metadata'),
+            service('cache.object'),
         ]);
 
     $services->set(OpenApiPathBuilder::class);

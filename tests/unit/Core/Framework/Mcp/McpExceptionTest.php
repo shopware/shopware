@@ -56,6 +56,13 @@ class McpExceptionTest extends TestCase
         static::assertSame('Tool result "abc" not found. It may have expired or been stored by another caller.', $e->uri);
     }
 
+    public function testOpenApiEntityNotFoundNamesTheEntity(): void
+    {
+        $e = McpException::openApiEntityNotFound('product');
+
+        static::assertSame('No OpenAPI schema for entity "product". It does not exist, the API does not expose it, or the caller may not read it.', $e->uri);
+    }
+
     public function testAppPromptFailedPassesTheErrorOfTheAppToTheClient(): void
     {
         static::assertSame('ERP unreachable', McpException::appPromptFailed('my-app-context', 'ERP unreachable')->getMessage());

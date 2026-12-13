@@ -3,11 +3,17 @@
 namespace Shopware\Tests\Integration\Core\Framework\Mcp\Scenario;
 
 use Doctrine\DBAL\Connection;
+use Mcp\Schema\Content\TextResourceContents;
 use OpenApi\Annotations\Property;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
+use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiEntitySchemaProvider;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Resource\OpenApiEntityResource;
 
 /**
  * @internal
@@ -47,6 +53,54 @@ class EntitySchemaDescriptionsTest extends McpScenarioTestCase
 
         static::assertIsArray($enum);
         static::assertEqualsCanonicalizing(array_values($enum), array_values($this->fieldsOf('category')['type']['allowedValues']));
+    }
+
+    #[DataProvider('entitiesWithAllowedValues')]
+    public function testEntitySchemaAndTheAdminResourceAgreeOnAllowedValuesAndReadOnlyFlags(string $entity): void
+    {
+        $contextProvider = static::createStub(McpContextProvider::class);
+        $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
+        $resource = new OpenApiEntityResource(static::getContainer()->get(OpenApiEntitySchemaProvider::class), $contextProvider);
+
+        $read = $resource($entity);
+        $contents = $read->contents[0];
+        static::assertInstanceOf(TextResourceContents::class, $contents);
+        $document = json_decode($contents->text, true, 512, \JSON_THROW_ON_ERROR);
+        static::assertIsArray($document);
+        $properties = array_values($document['schemas'])[0]['properties'];
+
+        $compared = 0;
+        foreach ($this->fieldsOf($entity) as $name => $field) {
+            $property = $properties[$name] ?? null;
+            if ($property === null) {
+                continue;
+            }
+
+            static::assertEqualsCanonicalizing(
+                array_values($property['enum'] ?? []),
+                array_values($field['allowedValues'] ?? []),
+                \sprintf('%s.%s: the resource and shopware-entity-schema disagree on the allowed values', $entity, $name),
+            );
+            static::assertSame(
+                $property['readOnly'] ?? false,
+                $field['readOnly'] ?? false,
+                \sprintf('%s.%s: the resource and shopware-entity-schema disagree on read-only', $entity, $name),
+            );
+            ++$compared;
+        }
+
+        static::assertGreaterThan(5, $compared);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function entitiesWithAllowedValues(): iterable
+    {
+        yield 'category (Choice flag)' => ['category'];
+        yield 'product (enum provider)' => ['product'];
+        yield 'order' => ['order'];
+        yield 'customer' => ['customer'];
     }
 
     public function testStoredValuesNameTypesAddedByExtensions(): void

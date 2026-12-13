@@ -2,14 +2,17 @@
 
 namespace Shopware\Core\Framework\Mcp\Tool;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\ToolAnnotations;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
@@ -154,7 +157,8 @@ class EntityUpsertTool extends McpToolResponse
      */
     private function modeMismatch(EntityRepository $repository, array $data, Context $context, string $mode): ?McpToolResult
     {
-        $ids = [];
+        /** @var array<string, array<string, int>> $idsByVersion */
+        $idsByVersion = [];
         $problems = [];
         foreach ($data as $index => $record) {
             if (!\is_array($record)) {
@@ -176,20 +180,19 @@ class EntityUpsertTool extends McpToolResponse
                 continue;
             }
 
-            if (isset($ids[$id]) && $mode === self::MODE_CREATE) {
-                $problems[] = ['recordIndex' => $index, 'id' => $id, 'problem' => \sprintf('repeats the id of record %d, mode "create" would overwrite it', $ids[$id])];
+            // The DAL writes a record to the version in its payload, not to the version of the context.
+            $versionId = $this->versionOf($repository, $record, $context);
+            if (isset($idsByVersion[$versionId][$id]) && $mode === self::MODE_CREATE) {
+                $problems[] = ['recordIndex' => $index, 'id' => $id, 'problem' => \sprintf('repeats the id of record %d, mode "create" would overwrite it', $idsByVersion[$versionId][$id])];
 
                 continue;
             }
 
-            $ids[$id] ??= $index;
+            $idsByVersion[$versionId][$id] ??= $index;
         }
 
-        if ($ids !== []) {
-            $existing = array_flip(array_map(
-                static fn (mixed $found): string => \is_string($found) ? $found : '',
-                $repository->searchIds(new Criteria(array_keys($ids)), $context)->getIds(),
-            ));
+        foreach ($idsByVersion as $versionId => $ids) {
+            $existing = array_flip($this->existingIds($repository, array_keys($ids), $versionId, $context));
             foreach ($ids as $id => $index) {
                 if ($mode === self::MODE_CREATE && isset($existing[$id])) {
                     $problems[] = ['recordIndex' => $index, 'id' => $id, 'problem' => 'already exists, mode "create" would overwrite it'];
@@ -218,6 +221,59 @@ class EntityUpsertTool extends McpToolResponse
             McpToolError::INVALID_ARGUMENTS,
             ['records' => $problems],
         );
+    }
+
+    /**
+     * Returns the ids that are stored in exactly the given version, as the DAL decides between insert and update by the full primary key.
+     * A DAL search in a draft version also finds the records that exist only live, so it cannot tell a draft record from a live one.
+     *
+     * @param EntityRepository<*> $repository
+     * @param list<string> $ids
+     *
+     * @return list<string>
+     */
+    private function existingIds(EntityRepository $repository, array $ids, string $versionId, Context $context): array
+    {
+        $definition = $repository->getDefinition();
+        $idField = $definition->getFields()->get('id');
+        $versionField = $definition->getFields()->filterInstance(VersionField::class)->first();
+
+        if (!$definition->isVersionAware() || !$idField instanceof StorageAware || !$versionField instanceof StorageAware) {
+            return array_values(array_map(
+                static fn (mixed $found): string => \is_string($found) ? $found : '',
+                $repository->searchIds(new Criteria($ids), $context)->getIds(),
+            ));
+        }
+
+        /** @var list<string> $found */
+        $found = $this->connection->fetchFirstColumn(
+            \sprintf(
+                'SELECT LOWER(HEX(%1$s)) FROM %2$s WHERE %1$s IN (:ids) AND %3$s = :versionId',
+                EntityDefinitionQueryHelper::escape($idField->getStorageName()),
+                EntityDefinitionQueryHelper::escape($definition->getEntityName()),
+                EntityDefinitionQueryHelper::escape($versionField->getStorageName()),
+            ),
+            ['ids' => Uuid::fromHexToBytesList($ids), 'versionId' => Uuid::fromHexToBytes($versionId)],
+            ['ids' => ArrayParameterType::BINARY],
+        );
+
+        return $found;
+    }
+
+    /**
+     * The version a record is written to: its own `versionId` on a version-aware entity, else the version of the context.
+     *
+     * @param EntityRepository<*> $repository
+     * @param array<array-key, mixed> $record
+     */
+    private function versionOf(EntityRepository $repository, array $record, Context $context): string
+    {
+        $versionId = $record['versionId'] ?? null;
+        if (!$repository->getDefinition()->isVersionAware() || !\is_string($versionId) || !Uuid::isValid($versionId)) {
+            return $context->getVersionId();
+        }
+
+        return $versionId;
     }
 
     /**

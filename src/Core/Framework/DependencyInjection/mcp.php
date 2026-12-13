@@ -101,8 +101,9 @@ use Shopware\Core\Framework\Mcp\Tool\ToolSearchTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolsetEnableTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolsetsListTool;
 use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
-use Shopware\Core\Framework\Plugin\KernelPluginCollection;
 use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
+use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
+use Shopware\Core\Framework\Plugin\KernelPluginCollection;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
 use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiOpenApiEntityCompletionProvider;
@@ -330,8 +331,13 @@ return static function (ContainerConfigurator $container): void {
             param('shopware.mcp.tool_names'),
             service(AppMcpPrivilegeProvider::class),
             service(DefinitionInstanceRegistry::class),
-            service(Connection::class),
+            service(McpRecordExistence::class),
             param('shopware.mcp.tool_argument_defaults'),
+        ]);
+
+    $services->set(McpRecordExistence::class)
+        ->args([
+            service(Connection::class),
         ]);
 
     $services->set(McpCapabilityCatalog::class)
@@ -513,6 +519,7 @@ return static function (ContainerConfigurator $container): void {
             service(McpContextProvider::class),
             service(Connection::class),
             service(McpWritePayloadValidator::class),
+            service(McpRecordExistence::class),
         ])
         ->tag('mcp.tool');
 

@@ -21,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
+use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -30,6 +31,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 #[Package('framework')]
 #[CoversClass(McpToolPrivilegeEnforcer::class)]
+#[CoversClass(McpRecordExistence::class)]
 class McpToolPrivilegeEnforcerTest extends TestCase
 {
     private const EXISTING_A = '0190a5f0e5a07b6a8f3e1d2c3b4a5968';
@@ -334,9 +336,9 @@ class McpToolPrivilegeEnforcerTest extends TestCase
     {
         $enforcer = $this->translationEnforcer(static function (string $query, array $params): bool {
             return $params === [
-                'k0' => Uuid::fromHexToBytes(self::EXISTING_A),
-                'k1' => Uuid::fromHexToBytes(self::EXISTING_B),
-                'k2' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
+                'v0' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
+                'k0_0' => Uuid::fromHexToBytes(self::EXISTING_A),
+                'k0_1' => Uuid::fromHexToBytes(self::EXISTING_B),
             ];
         });
 
@@ -361,6 +363,28 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $payload = '{"id":"' . self::EXISTING_A . '","name":"x"}';
 
         static::assertSame(['product_translation:create'], $enforcer->missingPrivileges($this->context(['product_translation:update']), 'tool', ['entity' => 'product_translation', 'payload' => $payload]));
+    }
+
+    /**
+     * The DAL writes a translation without a `productVersionId` to the live product, whatever the version of the context.
+     */
+    public function testARowWithoutItsReferenceVersionIsLookedUpLiveInADraftContext(): void
+    {
+        $enforcer = $this->translationEnforcer(static fn (string $query, array $params): bool => $params['v0'] === Uuid::fromHexToBytes(Defaults::LIVE_VERSION));
+        $context = $this->context(['product_translation:update'])->createWithVersionId(self::DRAFT_VERSION);
+
+        $payload = '{"productId":"' . self::EXISTING_A . '","languageId":"' . self::EXISTING_B . '"}';
+
+        static::assertSame([], $enforcer->missingPrivileges($context, 'tool', ['entity' => 'product_translation', 'payload' => $payload]));
+    }
+
+    public function testARowIsLookedUpInTheReferenceVersionOfTheRecord(): void
+    {
+        $enforcer = $this->translationEnforcer(static fn (string $query, array $params): bool => $params['v0'] === Uuid::fromHexToBytes(self::DRAFT_VERSION));
+
+        $payload = '{"productId":"' . self::EXISTING_A . '","languageId":"' . self::EXISTING_B . '","productVersionId":"' . self::DRAFT_VERSION . '"}';
+
+        static::assertSame([], $enforcer->missingPrivileges($this->context(['product_translation:update']), 'tool', ['entity' => 'product_translation', 'payload' => $payload]));
     }
 
     /**
@@ -394,7 +418,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             ['tool'],
             static::createStub(AppMcpPrivilegeProvider::class),
             $registry,
-            $connection,
+            new McpRecordExistence($connection),
         );
 
         static::assertSame(['product:create'], $enforcer->requiredPrivileges('tool', ['entity' => 'product', 'payload' => '[{"name":"a"},{"id":"nope"}]']));
@@ -488,7 +512,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $provider = $this->createMock(AppMcpPrivilegeProvider::class);
         $provider->expects($this->never())->method('getAppToolPrivileges');
 
-        $enforcer = new McpToolPrivilegeEnforcer([], ['shopware-no-privilege'], $provider, static::createStub(DefinitionInstanceRegistry::class), static::createStub(Connection::class));
+        $enforcer = new McpToolPrivilegeEnforcer([], ['shopware-no-privilege'], $provider, static::createStub(DefinitionInstanceRegistry::class), new McpRecordExistence(static::createStub(Connection::class)));
 
         static::assertSame([], $enforcer->requiredPrivileges('shopware-no-privilege', []));
     }
@@ -599,7 +623,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             ['tool'],
             static::createStub(AppMcpPrivilegeProvider::class),
             $registry,
-            $connection,
+            new McpRecordExistence($connection),
         );
 
         $batch = '[{"entity":"product","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]},{"entity":"product","action":"upsert","payload":[{"id":"' . self::NEW_A . '"}]}]';
@@ -641,7 +665,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             'my-app-sync-orders' => ['order:read', 'order:read', 'product:update'],
         ]);
 
-        $enforcer = new McpToolPrivilegeEnforcer([], [], $provider, static::createStub(DefinitionInstanceRegistry::class), static::createStub(Connection::class));
+        $enforcer = new McpToolPrivilegeEnforcer([], [], $provider, static::createStub(DefinitionInstanceRegistry::class), new McpRecordExistence(static::createStub(Connection::class)));
 
         $missing = $enforcer->missingPrivileges($this->context(['order:read']), 'my-app-sync-orders', []);
 
@@ -653,7 +677,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $provider = static::createStub(AppMcpPrivilegeProvider::class);
         $provider->method('getAppToolPrivileges')->willReturn([]);
 
-        $enforcer = new McpToolPrivilegeEnforcer([], [], $provider, static::createStub(DefinitionInstanceRegistry::class), static::createStub(Connection::class));
+        $enforcer = new McpToolPrivilegeEnforcer([], [], $provider, static::createStub(DefinitionInstanceRegistry::class), new McpRecordExistence(static::createStub(Connection::class)));
 
         static::assertSame([], $enforcer->requiredPrivileges('my-app-sync-orders', []));
     }
@@ -663,7 +687,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $provider = $this->createMock(AppMcpPrivilegeProvider::class);
         $provider->expects($this->never())->method('getAppToolPrivileges');
 
-        $enforcer = new McpToolPrivilegeEnforcer(['tool' => [$this->rule(privilege: 'order:read')]], ['tool'], $provider, static::createStub(DefinitionInstanceRegistry::class), static::createStub(Connection::class));
+        $enforcer = new McpToolPrivilegeEnforcer(['tool' => [$this->rule(privilege: 'order:read')]], ['tool'], $provider, static::createStub(DefinitionInstanceRegistry::class), new McpRecordExistence(static::createStub(Connection::class)));
 
         static::assertSame(['order:read'], $enforcer->requiredPrivileges('tool', []));
     }
@@ -676,13 +700,13 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $connection = $this->createMock(Connection::class);
 
         if ($exists === null) {
-            $connection->expects($this->never())->method('fetchOne');
-        } elseif (\is_callable($exists)) {
-            $connection->expects($this->once())->method('fetchOne')->willReturnCallback(
-                static fn (string $query, array $params) => $exists($query, $params) ? 1 : false
-            );
+            $connection->expects($this->never())->method('fetchFirstColumn');
         } else {
-            $connection->expects($this->once())->method('fetchOne')->willReturn($exists ? 1 : false);
+            $connection->expects($this->once())->method('fetchFirstColumn')->willReturnCallback(
+                static fn (string $query, array $params): array => (\is_callable($exists) ? $exists($query, $params) : $exists)
+                    ? [Uuid::fromBytesToHex($params['k0_0']) . '|' . Uuid::fromBytesToHex($params['k0_1'])]
+                    : []
+            );
         }
 
         $definition = new class extends EntityDefinition {
@@ -711,7 +735,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             ['tool'],
             static::createStub(AppMcpPrivilegeProvider::class),
             $registry,
-            $connection,
+            new McpRecordExistence($connection),
         );
     }
 
@@ -736,7 +760,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             )),
         );
 
-        return new McpToolPrivilegeEnforcer($rules, array_keys($rules), static::createStub(AppMcpPrivilegeProvider::class), $registry, $connection, $defaults);
+        return new McpToolPrivilegeEnforcer($rules, array_keys($rules), static::createStub(AppMcpPrivilegeProvider::class), $registry, new McpRecordExistence($connection), $defaults);
     }
 
     /**
@@ -748,7 +772,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $connection->method('fetchFirstColumn')->willReturnCallback(
             static fn (string $query, array $params): array => array_values(array_filter(
                 array_map(static fn (string $bytes): string => Uuid::fromBytesToHex($bytes), $params['ids']),
-                static fn (string $id): bool => \in_array($id, $existingIdsByVersion[Uuid::fromBytesToHex($params['version'])] ?? [], true),
+                static fn (string $id): bool => \in_array($id, $existingIdsByVersion[Uuid::fromBytesToHex($params['v0'])] ?? [], true),
             )),
         );
 
@@ -761,7 +785,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             ['tool'],
             static::createStub(AppMcpPrivilegeProvider::class),
             $registry,
-            $connection,
+            new McpRecordExistence($connection),
         );
     }
 
@@ -769,7 +793,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('fetchFirstColumn')
-            ->with(static::stringContains('`version_id` = :version'), static::callback(static fn (array $params): bool => $params['version'] === Uuid::fromHexToBytes($versionId)))
+            ->with(static::stringContains('`version_id` = :v0'), static::callback(static fn (array $params): bool => $params['v0'] === Uuid::fromHexToBytes($versionId)))
             ->willReturn([]);
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
@@ -781,7 +805,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             ['tool'],
             static::createStub(AppMcpPrivilegeProvider::class),
             $registry,
-            $connection,
+            new McpRecordExistence($connection),
         );
     }
 
@@ -799,7 +823,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             ['tool'],
             static::createStub(AppMcpPrivilegeProvider::class),
             $registry,
-            $connection,
+            new McpRecordExistence($connection),
         );
     }
 

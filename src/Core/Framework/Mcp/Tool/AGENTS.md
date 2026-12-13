@@ -475,7 +475,7 @@ Add a test case there for every rule you add or change.
 - `SystemConfigReadTool` (`shopware-system-config-read`) -- read shop configuration
 
 ## Write tools
-- `EntityUpsertTool` (`shopware-entity-upsert`) -- create/update entities (dryRun wraps in transaction + rollback)
+- `EntityUpsertTool` (`shopware-entity-upsert`) -- create/update entities (dryRun wraps in transaction + rollback); `mode` `create` and `update` match every record by its full primary key through `McpRecordExistence`, so an entity without an `id`, such as a translation or a mapping, is matched by its key fields
 - `EntityDeleteTool` (`shopware-entity-delete`) -- delete entities (dryRun shows cascade impact). Mapping entities with a composite primary key (`product_category`, `product_property`, ...) take objects naming every key field; this is how a many-to-many link is removed, because `shopware-entity-upsert` can only add links
 - `EntitySyncTool` (`shopware-entity-sync`) -- bulk writes through `SyncService`: many upsert and delete operations, also on several entities, in one call (see below)
 - `SystemConfigWriteTool` (`shopware-system-config-write`) -- update configuration values

@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp\Tool;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Log\Package;
@@ -148,6 +149,62 @@ class EntityUpsertToolIntegrationTest extends TestCase
         ]], $repeated->error->details['records']);
     }
 
+    public function testModeCreateChecksTheVersionOfTheRecordInsteadOfTheLiveVersion(): void
+    {
+        $productId = Uuid::randomHex();
+        $this->createProduct($productId);
+        $versionId = $this->createDraftVersion();
+
+        $payload = json_encode(['id' => $productId, 'versionId' => $versionId] + $this->productData(), \JSON_THROW_ON_ERROR);
+
+        $result = ($this->tool)('product', $payload, true, 'create');
+
+        static::assertFalse($result->isError(), 'the product exists only live, so creating it in the draft version must pass');
+    }
+
+    public function testModeCreateDoesNotTreatTheSameIdInAnotherVersionAsARepeat(): void
+    {
+        $productId = Uuid::randomHex();
+        $versionId = $this->createDraftVersion();
+
+        $payload = json_encode([
+            ['id' => $productId] + $this->productData(),
+            ['id' => $productId, 'versionId' => $versionId] + $this->productData(),
+        ], \JSON_THROW_ON_ERROR);
+
+        $result = ($this->tool)('product', $payload, true, 'create');
+
+        static::assertFalse($result->isError(), 'the two records go to different versions, so neither overwrites the other');
+    }
+
+    public function testModeUpdateAcceptsARecordThatExistsOnlyInTheVersionOfThePayload(): void
+    {
+        $productId = Uuid::randomHex();
+        $versionId = $this->createDraftVersion();
+        $this->createProduct($productId, Context::createDefaultContext()->createWithVersionId($versionId));
+
+        $payload = json_encode(['id' => $productId, 'versionId' => $versionId, 'stock' => 5], \JSON_THROW_ON_ERROR);
+
+        $result = ($this->tool)('product', $payload, true, 'update');
+
+        static::assertFalse($result->isError(), 'the product exists in the draft version, so updating it there must pass');
+    }
+
+    public function testModeUpdateRejectsARecordThatExistsOnlyLiveWhenThePayloadNamesADraftVersion(): void
+    {
+        $productId = Uuid::randomHex();
+        $this->createProduct($productId);
+        $versionId = $this->createDraftVersion();
+
+        $payload = json_encode(['id' => $productId, 'versionId' => $versionId, 'stock' => 5], \JSON_THROW_ON_ERROR);
+
+        $result = ($this->tool)('product', $payload, true, 'update');
+
+        static::assertTrue($result->isError());
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+        static::assertSame([['recordIndex' => 0, 'id' => $productId, 'problem' => 'does not exist, mode "update" would create it']], $result->error->details['records']);
+    }
+
     /**
      * @param array<mixed> $data
      *
@@ -176,5 +233,35 @@ class EntityUpsertToolIntegrationTest extends TestCase
         $name = $this->connection->fetchOne('SELECT `name` FROM `tax` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($id)]);
 
         return $name === false ? null : (string) $name;
+    }
+
+    private function createProduct(string $id, ?Context $context = null): void
+    {
+        static::getContainer()->get('product.repository')->create([['id' => $id] + $this->productData()], $context ?? Context::createDefaultContext());
+    }
+
+    /**
+     * Returns a draft version that does not contain the products of a test, by versioning an unrelated product.
+     */
+    private function createDraftVersion(): string
+    {
+        $productId = Uuid::randomHex();
+        $this->createProduct($productId);
+
+        return static::getContainer()->get('product.repository')->createVersion($productId, Context::createDefaultContext());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function productData(): array
+    {
+        return [
+            'productNumber' => Uuid::randomHex(),
+            'stock' => 1,
+            'name' => 'MCP product',
+            'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10.0, 'net' => 10.0, 'linked' => false]],
+            'tax' => ['name' => 'MCP tax', 'taxRate' => 19.0],
+        ];
     }
 }

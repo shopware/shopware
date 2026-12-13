@@ -2,7 +2,10 @@
 
 namespace Shopware\Core\Framework\Mcp\Validation;
 
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
@@ -14,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToOneAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\UpdatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -39,9 +43,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *   write-protected for the scope of the context the write runs with, computed, filled at runtime, or a
  *   timestamp the DAL maintains. `updatedAt` is always one. `createdAt` is one on a record that exists, where the
  *   DAL drops it, and accepted on a record that is created, where the DAL stores it. Only a top-level record has
- *   its existence looked up, with one `searchIds` for all the ids of the write that carry a `createdAt`, in the
- *   version of the context for a versioned entity such as a product; the `createdAt` of a nested record is always
- *   rejected. A record whose id an earlier record of the same write
+ *   its existence looked up, with one query per version for all the ids of the write that carry a `createdAt`; a
+ *   versioned entity such as a product is looked up by its exact id and version id. The `createdAt` of a nested
+ *   record is always rejected. A record whose id an earlier record of the same write
  * already carries is an update, as the DAL sees the queued insert, so its `createdAt` is rejected too.
  *
  * It descends into association payloads: to-one, to-many and many-to-many, `{"id": …}` references included,
@@ -66,6 +70,7 @@ final class McpWritePayloadValidator
     public function __construct(
         private readonly McpToolErrorMapper $errorMapper,
         private readonly DefinitionInstanceRegistry $registry,
+        private readonly Connection $connection,
     ) {
     }
 
@@ -107,7 +112,8 @@ final class McpWritePayloadValidator
      * `createdAt` inside it counts. A definition without a single `id` as its primary key, apart from the
      * `versionId` of a versioned entity, has no id to look up: its records count as existing, so their `createdAt`
      * is rejected. A versioned record is looked up in the version it is written to: the `versionId` of the
-     * payload, else the version of the context.
+     * payload, else the version of the context, by its exact id and version id: a DAL search in a draft version also
+     * finds the records that exist only live, while the DAL decides between insert and update by the full primary key.
      *
      * @param array<array-key, mixed> $records
      *
@@ -141,14 +147,45 @@ final class McpWritePayloadValidator
 
         $found = [];
         foreach ($idsByVersion as $versionId => $ids) {
-            $versionContext = strtolower($versionId) === strtolower($context->getVersionId()) ? $context : $context->createWithVersionId($versionId);
-
-            foreach ($this->registry->getRepository($definition->getEntityName())->searchIds(new Criteria(array_values($ids)), $versionContext)->getIds() as $id) {
-                if (\is_string($id)) {
-                    $found[$this->composeKey($id, $versionId)] = true;
-                }
+            foreach ($this->existingIds($definition, array_values($ids), $versionId, $context) as $id) {
+                $found[$this->composeKey($id, $versionId)] = true;
             }
         }
+
+        return $found;
+    }
+
+    /**
+     * The ids stored in exactly the given version. A versioned entity is looked up by `id` and `version_id` in SQL,
+     * because a DAL read in a draft version falls back to the live record.
+     *
+     * @param list<string> $ids
+     *
+     * @return list<string>
+     */
+    private function existingIds(EntityDefinition $definition, array $ids, string $versionId, Context $context): array
+    {
+        $idField = $definition->getFields()->get('id');
+        $versionField = $definition->getFields()->filterInstance(VersionField::class)->first();
+
+        if (!$definition->isVersionAware() || !$idField instanceof StorageAware || !$versionField instanceof StorageAware) {
+            return array_values(array_filter(
+                $this->registry->getRepository($definition->getEntityName())->searchIds(new Criteria($ids), $context)->getIds(),
+                \is_string(...),
+            ));
+        }
+
+        /** @var list<string> $found */
+        $found = $this->connection->fetchFirstColumn(
+            \sprintf(
+                'SELECT LOWER(HEX(%1$s)) FROM %2$s WHERE %1$s IN (:ids) AND %3$s = :versionId',
+                EntityDefinitionQueryHelper::escape($idField->getStorageName()),
+                EntityDefinitionQueryHelper::escape($definition->getEntityName()),
+                EntityDefinitionQueryHelper::escape($versionField->getStorageName()),
+            ),
+            ['ids' => Uuid::fromHexToBytesList($ids), 'versionId' => Uuid::fromHexToBytes($versionId)],
+            ['ids' => ArrayParameterType::BINARY],
+        );
 
         return $found;
     }

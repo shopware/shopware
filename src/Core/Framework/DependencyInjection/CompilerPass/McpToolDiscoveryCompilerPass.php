@@ -59,6 +59,7 @@ class McpToolDiscoveryCompilerPass implements CompilerPassInterface
             $container->setParameter($paramPrefix . 'tool_privilege_rules', []);
             $container->setParameter($paramPrefix . 'tool_names', []);
             $container->setParameter($paramPrefix . 'tool_argument_defaults', []);
+            $container->setParameter($paramPrefix . 'tool_entity_params_without_privilege', []);
             $container->setParameter($paramPrefix . 'advertised_tools', []);
             $container->setParameter($paramPrefix . 'tool_groups', []);
             $container->setParameter($paramPrefix . 'tool_group_descriptions', []);

@@ -1380,6 +1380,70 @@ class EntityAggregatorTest extends TestCase
         static::assertSame(250.0, $avg->getAvg());
     }
 
+    public function testDateHistogramWithNestedTermsReturnsOneBucketPerInterval(): void
+    {
+        $criteria = new Criteria(
+            $this->ids->getList(['p-1', 'p-2', 'p-3', 'p-4', 'p-5', 'p-6'])
+        );
+
+        $criteria->addAggregation(
+            new DateHistogramAggregation(
+                'release-histogram',
+                'product.releaseDate',
+                DateHistogramAggregation::PER_MONTH,
+                null,
+                new TermsAggregation('manufacturer-ids', 'product.manufacturerId')
+            )
+        );
+
+        $histogram = $this->aggregator
+            ->aggregate($this->definition, $criteria, Context::createDefaultContext())
+            ->get('release-histogram');
+
+        static::assertInstanceOf(DateHistogramResult::class, $histogram);
+        static::assertSame(
+            [
+                ['2019-01-01 00:00:00', 2],
+                ['2019-06-01 00:00:00', 1],
+                ['2020-09-01 00:00:00', 1],
+                ['2021-12-01 00:00:00', 1],
+                ['2024-12-01 00:00:00', 1],
+            ],
+            array_map(static fn (Bucket $bucket): array => [$bucket->getKey(), $bucket->getCount()], $histogram->getBuckets())
+        );
+
+        $manufacturers = $histogram->get('2019-01-01 00:00:00')?->getResult();
+        static::assertInstanceOf(TermsResult::class, $manufacturers);
+        static::assertCount(2, $manufacturers->getBuckets());
+        static::assertSame(1, $manufacturers->get($this->ids->get('m-1'))?->getCount());
+        static::assertSame(1, $manufacturers->get($this->ids->get('m-2'))?->getCount());
+    }
+
+    public function testDateHistogramHasNoBucketForProductsWithoutADate(): void
+    {
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($this->ids, 'without-release-date'))->price(100)->build(),
+        ], Context::createDefaultContext());
+
+        $criteria = new Criteria(
+            $this->ids->getList(['p-1', 'p-2', 'without-release-date'])
+        );
+
+        $criteria->addAggregation(
+            new DateHistogramAggregation('release-histogram', 'product.releaseDate', DateHistogramAggregation::PER_MONTH)
+        );
+
+        $histogram = $this->aggregator
+            ->aggregate($this->definition, $criteria, Context::createDefaultContext())
+            ->get('release-histogram');
+
+        static::assertInstanceOf(DateHistogramResult::class, $histogram);
+        static::assertSame(
+            [['2019-01-01 00:00:00', 2]],
+            array_map(static fn (Bucket $bucket): array => [$bucket->getKey(), $bucket->getCount()], $histogram->getBuckets())
+        );
+    }
+
     public function testAggregateNonExistingShouldFail(): void
     {
         $context = Context::createDefaultContext();

@@ -45,6 +45,41 @@ describe('OffCanvas tests', () => {
         expect(offCanvasElement.innerHTML).toBe('Interesting content');
     });
 
+    it.each([
+        ['is still in its show transition', 150],
+        ['is already shown', 1000],
+    ])('releases the scroll lock when reopened while the previous one %s', (_, delay) => {
+        jest.useFakeTimers();
+        const pushState = jest.spyOn(window.history, 'pushState');
+        window.history.replaceState(null, '');
+        // earlier tests leave their scroll lock on the body
+        document.body.removeAttribute('style');
+        document.body.removeAttribute('data-bs-overflow');
+        document.body.removeAttribute('data-bs-padding-right');
+        // without a transition duration Bootstrap runs its show/hide callbacks synchronously
+        document.body.innerHTML = '<style>.offcanvas { transition-duration: 0.3s; transition-delay: 0s; }</style>';
+
+        const onError = jest.fn(event => event.message);
+        window.addEventListener('error', onError);
+
+        OffCanvas.open('First content');
+        jest.advanceTimersByTime(delay);
+        OffCanvas.open('Second content');
+
+        jest.runAllTimers();
+
+        expect(OffCanvas.getOffCanvas()).toHaveLength(1);
+        expect(document.querySelectorAll('.offcanvas-backdrop')).toHaveLength(1);
+
+        OffCanvas.close();
+        jest.runAllTimers();
+
+        window.removeEventListener('error', onError);
+        expect(onError.mock.results.map(result => result.value)).toEqual([]);
+        expect(document.body.style.overflow).toBe('');
+        expect(pushState).toHaveBeenCalledTimes(1);
+    });
+
     it('should close', () => {
         jest.useFakeTimers();
 

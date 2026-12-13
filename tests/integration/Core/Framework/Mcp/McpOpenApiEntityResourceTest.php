@@ -28,6 +28,7 @@ class McpOpenApiEntityResourceTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
     use SalesChannelApiTestBehaviour;
+    use StoreApiMcpTestBehaviour;
 
     private const ADMIN_TEMPLATE = 'shopware://openapi/admin/entity/{entity}';
 
@@ -106,7 +107,7 @@ class McpOpenApiEntityResourceTest extends TestCase
 
     public function testTheStoreEndpointListsOnlyTheStoreTemplate(): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
 
         $result = $this->rpc($browser, '/store-api/_mcp', $this->initialize($browser, '/store-api/_mcp'), 'resources/templates/list', []);
 
@@ -117,7 +118,7 @@ class McpOpenApiEntityResourceTest extends TestCase
 
     public function testTheStoreResourceReturnsTheStoreApiViewOfAProduct(): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
 
         $result = $this->rpc($browser, '/store-api/_mcp', $this->initialize($browser, '/store-api/_mcp'), 'resources/read', ['uri' => 'shopware://openapi/store/entity/product']);
 
@@ -135,7 +136,7 @@ class McpOpenApiEntityResourceTest extends TestCase
 
     public function testTheStoreResourceHoldsNothingForAnEntityTheStoreApiDoesNotExpose(): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
         $sessionId = $this->initialize($browser, '/store-api/_mcp');
 
         $response = $this->rpcResponse($browser, '/store-api/_mcp', $sessionId, 'resources/read', ['uri' => 'shopware://openapi/store/entity/acl_user_role']);
@@ -149,7 +150,7 @@ class McpOpenApiEntityResourceTest extends TestCase
 
     public function testTheStoreInstructionsNameTheResource(): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
         $browser->request('POST', '/store-api/_mcp', [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([
             'jsonrpc' => '2.0',
             'method' => 'initialize',

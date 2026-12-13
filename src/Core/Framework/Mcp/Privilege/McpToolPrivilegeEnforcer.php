@@ -34,7 +34,10 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('framework')]
 class McpToolPrivilegeEnforcer
 {
-    private const DRY_RUN_ARGUMENT = 'dryRun';
+    /**
+     * The argument an `exceptDryRun` rule reads.
+     */
+    public const DRY_RUN_ARGUMENT = 'dryRun';
 
     /**
      * The value of a `modeArgument` that leaves the operation to the other conditions of the rule.
@@ -44,6 +47,7 @@ class McpToolPrivilegeEnforcer
     /**
      * @param array<string, list<PrivilegeRule>> $rules tool-name => the rules of its #[McpToolRequires] attributes
      * @param list<string> $toolNames the names of every class-based tool, which declares its privileges on the class and may declare none
+     * @param array<string, array<string, mixed>> $argumentDefaults tool-name => argument => the PHP default of the `__invoke()` parameter, for the arguments the rules read
      */
     public function __construct(
         private readonly array $rules,
@@ -51,11 +55,12 @@ class McpToolPrivilegeEnforcer
         private readonly AppMcpPrivilegeProvider $appPrivilegeProvider,
         private readonly DefinitionInstanceRegistry $registry,
         private readonly Connection $connection,
+        private readonly array $argumentDefaults = [],
     ) {
     }
 
     /**
-     * @param array<string, mixed> $arguments the arguments of the call as the client sent them
+     * @param array<string, mixed> $arguments the arguments of the call as the client sent them, the enforcer applies the defaults of the tool itself
      *
      * @return list<string> the privileges the call needs and the context lacks, empty if the call may run
      */
@@ -85,6 +90,8 @@ class McpToolPrivilegeEnforcer
             return array_values(array_unique($this->appPrivilegeProvider->getAppToolPrivileges()[$toolName] ?? []));
         }
 
+        $arguments = $this->withDefaults($toolName, $arguments);
+
         $privileges = [];
         foreach ($this->rules[$toolName] ?? [] as $rule) {
             if (!$this->applies($rule, $arguments)) {
@@ -97,6 +104,25 @@ class McpToolPrivilegeEnforcer
         }
 
         return array_values(array_unique($privileges));
+    }
+
+    /**
+     * The MCP SDK calls `__invoke()` with the PHP default of a parameter the call leaves out or sets to null, so the
+     * rules are evaluated on the same values. An argument without a default stays as the client sent it.
+     *
+     * @param array<string, mixed> $arguments
+     *
+     * @return array<string, mixed>
+     */
+    private function withDefaults(string $toolName, array $arguments): array
+    {
+        foreach ($this->argumentDefaults[$toolName] ?? [] as $name => $default) {
+            if (!isset($arguments[$name])) {
+                $arguments[$name] = $default;
+            }
+        }
+
+        return $arguments;
     }
 
     /**
@@ -121,12 +147,11 @@ class McpToolPrivilegeEnforcer
             }
         }
 
-        // Only a literal `true`, or no value at all (the tools default to a dry run), skips the privilege.
+        // Only a literal `true`, sent or the default of the tool, skips the privilege. A tool whose `dryRun` has no
+        // default, or no `dryRun` at all, never runs as a dry run by default, so a missing value needs the privilege.
         // The tool casts the value to bool, so anything else that is merely "falsy" must not pass as a dry run.
         if ($rule['exceptDryRun']) {
-            $dryRun = \array_key_exists(self::DRY_RUN_ARGUMENT, $arguments) ? $arguments[self::DRY_RUN_ARGUMENT] : true;
-
-            if ($dryRun === true) {
+            if (($arguments[self::DRY_RUN_ARGUMENT] ?? null) === true) {
                 return false;
             }
         }

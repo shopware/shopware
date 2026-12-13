@@ -161,6 +161,37 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         );
     }
 
+    public function testTheDefaultsOfTheArgumentsTheRulesReadAreKept(): void
+    {
+        $container = $this->createContainer();
+
+        foreach ([McpAnalysisTestDefaultedPrivilegeTool::class, McpAnalysisTestConditionalPrivilegeTool::class] as $class) {
+            $def = new Definition($class);
+            $def->addTag('mcp.tool');
+            $container->setDefinition($class, $def);
+        }
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        static::assertSame(
+            [
+                'my-analysis-defaulted-priv-tool' => [
+                    'productId' => 'abc',
+                    'action' => 'update',
+                    'dryRun' => false,
+                    'entity' => 'product',
+                    'payload' => '{}',
+                    'backed' => 'backed-value',
+                    'unit' => 'Case',
+                    'object' => ['object' => \ArrayObject::class],
+                    'list' => ['backed-value', 'x'],
+                ],
+            ],
+            $container->getParameter('shopware.mcp.tool_argument_defaults'),
+            'the SDK calls __invoke() with these defaults, so the enforcer decides on them; a parameter no rule reads, one without a default and a null default are left out, enums and objects become values the container can dump',
+        );
+    }
+
     public function testEveryClassBasedToolIsListedByNameEvenWithoutPrivileges(): void
     {
         $container = $this->createContainer();
@@ -516,6 +547,59 @@ class McpAnalysisTestDynamicPrivilegeTool extends McpToolResponse
 {
     public function __invoke(): McpToolResult
     {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+enum McpAnalysisTestBackedEnum: string
+{
+    case Case = 'backed-value';
+}
+
+/**
+ * @internal
+ */
+enum McpAnalysisTestUnitEnum
+{
+    case Case;
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-defaulted-priv-tool', description: 'tool whose conditions read arguments with defaults')]
+#[McpToolRequires('media:create', whenArgument: 'productId')]
+#[McpToolRequires('theme:update', whenArgument: 'action', whenArgumentEquals: 'update', exceptDryRun: true)]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+#[McpToolRequires('order:read', whenArgument: 'required')]
+#[McpToolRequires('order:read', whenArgument: 'nullable')]
+#[McpToolRequires('order:read', whenArgument: 'backed')]
+#[McpToolRequires('order:read', whenArgument: 'unit')]
+#[McpToolRequires('order:read', whenArgument: 'object')]
+#[McpToolRequires('order:read', whenArgument: 'list')]
+class McpAnalysisTestDefaultedPrivilegeTool extends McpToolResponse
+{
+    /**
+     * @param \ArrayObject<int, mixed> $object
+     * @param list<McpAnalysisTestBackedEnum|string> $list
+     */
+    public function __invoke(
+        string $required,
+        string $productId = 'abc',
+        string $action = 'update',
+        bool $dryRun = false,
+        string $entity = 'product',
+        string $payload = '{}',
+        ?string $nullable = null,
+        string $unread = 'not read by any rule',
+        McpAnalysisTestBackedEnum $backed = McpAnalysisTestBackedEnum::Case,
+        McpAnalysisTestUnitEnum $unit = McpAnalysisTestUnitEnum::Case,
+        \ArrayObject $object = new \ArrayObject(),
+        array $list = [McpAnalysisTestBackedEnum::Case, 'x'],
+    ): McpToolResult {
         return McpToolResult::success([]);
     }
 }

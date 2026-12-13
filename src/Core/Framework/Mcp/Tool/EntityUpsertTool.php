@@ -39,7 +39,7 @@ use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 )]
 #[McpToolDependsOn('shopware-entity-schema')]
 #[McpToolGroup('entity')]
-#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
 class EntityUpsertTool extends McpToolResponse
 {
     public const MODE_UPSERT = 'upsert';

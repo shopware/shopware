@@ -223,6 +223,17 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         static::assertSame(['product:update'], $enforcer->requiredPrivileges('tool', ['entity' => 'product'], $this->context(['product:update'])));
     }
 
+    public function testAnOperationsDefaultIsReadLikeSentOperations(): void
+    {
+        $enforcer = $this->enforcer(['tool' => [
+            $this->rule(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations'),
+        ]], [self::EXISTING_A], ['tool' => ['operations' => '[{"entity":"category","action":"delete","payload":[{"id":"1"}]}]']]);
+
+        static::assertSame(['category:delete'], $enforcer->requiredPrivileges('tool', []));
+        static::assertSame(['category:delete'], $enforcer->requiredPrivileges('tool', ['operations' => null]), 'null takes the default of the tool, like the SDK does');
+        static::assertSame(['tax:create'], $enforcer->requiredPrivileges('tool', ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"name":"a"}]}]']), 'sent operations win over the default');
+    }
+
     /**
      * @param array<string, mixed> $arguments
      * @param list<string> $expected

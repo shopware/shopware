@@ -243,6 +243,11 @@ class EntitySyncTool extends McpToolResponse
                 return $this->errorResult(\sprintf('Operation "%s" must be an object with "entity", "action" and "payload".', $key), McpToolError::INVALID_ARGUMENTS, ['operation' => (string) $key]);
             }
 
+            $malformed = $this->malformedOperation($operation, $key);
+            if ($malformed !== null) {
+                return new McpToolResult(error: $malformed);
+            }
+
             try {
                 $syncOperation = SyncOperation::createFromArray($operation, (string) $key);
             } catch (ShopwareHttpException $e) {
@@ -266,16 +271,62 @@ class EntitySyncTool extends McpToolResponse
                 );
             }
 
-            foreach ($syncOperation->getPayload() as $row) {
-                if (!\is_array($row)) {
-                    return $this->errorResult(\sprintf('Operation "%s": "payload" must be a list of objects, e.g. [{"id":"..."}].', $operationKey), McpToolError::INVALID_ARGUMENTS, ['operation' => $operationKey]);
-                }
-            }
-
             $syncOperations[] = $syncOperation;
         }
 
         return $syncOperations;
+    }
+
+    /**
+     * Checks the types of the fields of an operation before {@see SyncOperation::createFromArray()} reads them, which
+     * fails with a TypeError on a payload that is no list or an action that is no string. A missing field is left to
+     * {@see SyncOperation::validate()}. The pointer points into the `operations` argument, for example `/0/payload`.
+     *
+     * @param array<array-key, mixed> $operation
+     */
+    private function malformedOperation(array $operation, int|string $index): ?McpToolError
+    {
+        $pointer = '/' . str_replace(['~', '/'], ['~0', '~1'], (string) $index);
+
+        $key = $operation['key'] ?? null;
+        if ($key !== null && !\is_string($key) && !\is_int($key)) {
+            return $this->malformed(\sprintf('Operation "%s": "key" must be a string.', $index), (string) $index, $pointer . '/key');
+        }
+        $name = $key !== null ? (string) $key : (string) $index;
+
+        foreach (['entity', 'action'] as $field) {
+            if (isset($operation[$field]) && !\is_string($operation[$field])) {
+                return $this->malformed(\sprintf('Operation "%s": "%s" must be a string.', $name, $field), $name, $pointer . '/' . $field);
+            }
+        }
+
+        $shapes = [
+            'payload' => '"payload" must be a list of objects, e.g. [{"id":"..."}]',
+            'criteria' => '"criteria" must be a list of filter objects, e.g. [{"type":"equals","field":"productId","value":"..."}]',
+        ];
+        foreach ($shapes as $field => $shape) {
+            if (!isset($operation[$field])) {
+                continue;
+            }
+
+            $list = $operation[$field];
+            if (!\is_array($list) || !array_is_list($list)) {
+                return $this->malformed(\sprintf('Operation "%s": %s.', $name, $shape), $name, $pointer . '/' . $field);
+            }
+
+            foreach ($list as $row => $item) {
+                if (!\is_array($item)) {
+                    return $this->malformed(\sprintf('Operation "%s": %s, item %d is not an object.', $name, $shape, $row), $name, $pointer . '/' . $field . '/' . $row);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function malformed(string $message, string $operation, string $pointer): McpToolError
+    {
+        return new McpToolError($message, McpToolError::INVALID_ARGUMENTS, ['operation' => $operation], $pointer);
     }
 
     /**

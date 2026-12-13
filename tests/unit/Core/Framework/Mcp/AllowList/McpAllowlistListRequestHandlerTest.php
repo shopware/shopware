@@ -22,6 +22,7 @@ use Mcp\Schema\Tool;
 use Mcp\Server\Session\SessionInterface;
 use Mcp\Server\Stateless\RequestMeta;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\AllowList\McpAllowlist;
@@ -154,7 +155,7 @@ class McpAllowlistListRequestHandlerTest extends TestCase
         $firstResult = $this->handleToolsList($handler, null);
 
         static::assertSame(
-            ['shopware-tool-search', McpToolsetRegistry::LIST_TOOLSETS_TOOL],
+            ['shopware-tool-search', McpToolsetRegistry::ENABLE_TOOLSET_TOOL],
             array_map(static fn (Tool $tool): string => $tool->name, $firstResult->tools),
         );
         static::assertSame(base64_encode('2'), $firstResult->nextCursor);
@@ -162,7 +163,7 @@ class McpAllowlistListRequestHandlerTest extends TestCase
         $secondResult = $this->handleToolsList($handler, $firstResult->nextCursor);
 
         static::assertSame(
-            [McpToolsetRegistry::ENABLE_TOOLSET_TOOL],
+            [McpToolsetRegistry::LIST_TOOLSETS_TOOL],
             array_map(static fn (Tool $tool): string => $tool->name, $secondResult->tools),
         );
         static::assertNull($secondResult->nextCursor);
@@ -192,7 +193,7 @@ class McpAllowlistListRequestHandlerTest extends TestCase
         );
 
         static::assertSame(
-            ['shopware-tool-search', McpToolsetRegistry::LIST_TOOLSETS_TOOL, McpToolsetRegistry::ENABLE_TOOLSET_TOOL],
+            ['shopware-tool-search', McpToolsetRegistry::ENABLE_TOOLSET_TOOL, McpToolsetRegistry::LIST_TOOLSETS_TOOL],
             $names,
         );
     }
@@ -236,12 +237,12 @@ class McpAllowlistListRequestHandlerTest extends TestCase
 
         $firstResult = $this->handleToolsList($handler, null);
 
-        static::assertSame(['shopware-tool-search', McpToolsetRegistry::LIST_TOOLSETS_TOOL], array_map(static fn (Tool $tool): string => $tool->name, $firstResult->tools));
+        static::assertSame(['shopware-entity-search', 'shopware-tool-search'], array_map(static fn (Tool $tool): string => $tool->name, $firstResult->tools));
         static::assertSame(base64_encode('2'), $firstResult->nextCursor);
 
         $secondResult = $this->handleToolsList($handler, $firstResult->nextCursor);
 
-        static::assertSame([McpToolsetRegistry::ENABLE_TOOLSET_TOOL, 'shopware-entity-search'], array_map(static fn (Tool $tool): string => $tool->name, $secondResult->tools));
+        static::assertSame([McpToolsetRegistry::ENABLE_TOOLSET_TOOL, McpToolsetRegistry::LIST_TOOLSETS_TOOL], array_map(static fn (Tool $tool): string => $tool->name, $secondResult->tools));
         static::assertNull($secondResult->nextCursor);
     }
 
@@ -250,11 +251,11 @@ class McpAllowlistListRequestHandlerTest extends TestCase
         $handler = $this->connectUrlHandler('/api/_mcp?toolsets=entity,order', stateless: true);
 
         $firstPage = $this->handleToolsList($handler, null);
-        static::assertSame(['shopware-tool-search', 'shopware-entity-search'], array_map(static fn (Tool $tool): string => $tool->name, $firstPage->tools));
+        static::assertSame(['shopware-entity-search', 'shopware-order-state'], array_map(static fn (Tool $tool): string => $tool->name, $firstPage->tools));
         static::assertSame(base64_encode('2'), $firstPage->nextCursor);
 
         $secondPage = $this->handleToolsList($handler, $firstPage->nextCursor);
-        static::assertSame(['shopware-order-state'], array_map(static fn (Tool $tool): string => $tool->name, $secondPage->tools));
+        static::assertSame(['shopware-tool-search'], array_map(static fn (Tool $tool): string => $tool->name, $secondPage->tools));
         static::assertNull($secondPage->nextCursor);
     }
 
@@ -262,7 +263,7 @@ class McpAllowlistListRequestHandlerTest extends TestCase
     {
         $handler = $this->connectUrlHandler('/api/_mcp?toolsets=entity', allowlistTools: ['shopware-entity-search'], stateless: true);
 
-        static::assertSame(['shopware-tool-search', 'shopware-entity-search'], $this->allToolNames($handler));
+        static::assertSame(['shopware-entity-search', 'shopware-tool-search'], $this->allToolNames($handler));
     }
 
     public function testStatelessToolsListIgnoresTheToolsetsOfASessionItNames(): void
@@ -279,7 +280,7 @@ class McpAllowlistListRequestHandlerTest extends TestCase
     {
         $names = $this->allToolNames($this->connectUrlHandler('/api/_mcp'));
 
-        static::assertSame($this->metaTools(), $names);
+        static::assertSame(['shopware-tool-search', McpToolsetRegistry::ENABLE_TOOLSET_TOOL, McpToolsetRegistry::LIST_TOOLSETS_TOOL], $names);
     }
 
     public function testToolsListIncludesToolsetToolsRequestedInTheConnectUrl(): void
@@ -359,7 +360,7 @@ class McpAllowlistListRequestHandlerTest extends TestCase
 
         $result = $this->handleToolsList($handler, null);
 
-        static::assertSame(['shopware-tool-search', McpToolsetRegistry::LIST_TOOLSETS_TOOL], array_map(static fn (Tool $tool): string => $tool->name, $result->tools));
+        static::assertSame(['shopware-tool-search', McpToolsetRegistry::ENABLE_TOOLSET_TOOL], array_map(static fn (Tool $tool): string => $tool->name, $result->tools));
         static::assertSame(base64_encode('2'), $result->nextCursor);
     }
 
@@ -390,13 +391,70 @@ class McpAllowlistListRequestHandlerTest extends TestCase
 
         $firstResult = $this->handleToolsList($handler, null);
 
-        static::assertSame(['shopware-tool-search', McpToolsetRegistry::LIST_TOOLSETS_TOOL], array_map(static fn (Tool $tool): string => $tool->name, $firstResult->tools));
+        static::assertSame(['shopware-tool-search', McpToolsetRegistry::ENABLE_TOOLSET_TOOL], array_map(static fn (Tool $tool): string => $tool->name, $firstResult->tools));
         static::assertSame(base64_encode('2'), $firstResult->nextCursor);
 
         $secondResult = $this->handleToolsList($handler, $firstResult->nextCursor);
 
-        static::assertSame([McpToolsetRegistry::ENABLE_TOOLSET_TOOL], array_map(static fn (Tool $tool): string => $tool->name, $secondResult->tools));
+        static::assertSame([McpToolsetRegistry::LIST_TOOLSETS_TOOL], array_map(static fn (Tool $tool): string => $tool->name, $secondResult->tools));
         static::assertNull($secondResult->nextCursor);
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function protocolEraProvider(): iterable
+    {
+        yield 'handshake era' => [false];
+        yield 'stateless era' => [true];
+    }
+
+    #[DataProvider('protocolEraProvider')]
+    public function testToolsListIsSortedByNameIndependentOfTheRegistrationOrderAcrossSources(bool $stateless): void
+    {
+        // core tools, a plugin tool and app tools ("<app>-<tool>"), as the registry sees them
+        $core = ['shopware-tool-search', 'shopware-entity-search', 'shopware-order-state'];
+        $plugin = ['swagexample-do-something'];
+        $app = ['zebraapp-sync', 'Appone-first', 'appone-second'];
+
+        $expected = [
+            'Appone-first',
+            'appone-second',
+            'shopware-entity-search',
+            'shopware-order-state',
+            'shopware-tool-search',
+            'swagexample-do-something',
+            'zebraapp-sync',
+        ];
+
+        $registrationOrders = [
+            'core, plugin, app' => [...$core, ...$plugin, ...$app],
+            'app, plugin, core' => [...$app, ...$plugin, ...$core],
+            'plugin, reversed app, core' => [...$plugin, ...array_reverse($app), ...$core],
+        ];
+
+        foreach ($registrationOrders as $label => $order) {
+            $handler = $this->sourcesHandler($order, $expected, $stateless);
+
+            $first = $this->allToolNames($handler);
+            $second = $this->allToolNames($handler);
+
+            static::assertSame($expected, $first, 'registration order: ' . $label);
+            static::assertSame($first, $second, 'repeated calls, registration order: ' . $label);
+        }
+    }
+
+    #[DataProvider('protocolEraProvider')]
+    public function testToolsListCursorStaysValidAcrossPagesOfTheSortedList(bool $stateless): void
+    {
+        $handler = $this->sourcesHandler(['b-tool', 'c-tool', 'a-tool'], ['a-tool', 'b-tool', 'c-tool'], $stateless);
+
+        $firstPage = $this->handleToolsList($handler, null);
+        static::assertSame(['a-tool', 'b-tool'], array_map(static fn (Tool $tool): string => $tool->name, $firstPage->tools));
+
+        $secondPage = $this->handleToolsList($handler, $firstPage->nextCursor);
+        static::assertSame(['c-tool'], array_map(static fn (Tool $tool): string => $tool->name, $secondPage->tools));
+        static::assertNull($secondPage->nextCursor);
     }
 
     public function testToolsListIgnoresNonToolReferences(): void
@@ -589,6 +647,40 @@ class McpAllowlistListRequestHandlerTest extends TestCase
         } while ($cursor !== null);
 
         return $names;
+    }
+
+    /**
+     * A handler over a registry filled in the given order, that advertises every given tool.
+     *
+     * @param list<string> $registrationOrder
+     * @param list<string> $advertisedTools
+     */
+    private function sourcesHandler(array $registrationOrder, array $advertisedTools, bool $stateless): McpAllowlistListRequestHandler
+    {
+        $registry = new Registry();
+        foreach ($registrationOrder as $toolName) {
+            $registry->registerTool($this->tool($toolName), static fn (): string => '');
+        }
+
+        $requestStack = new RequestStack();
+        $requestStack->push(HttpFoundationRequest::create(
+            '/api/_mcp',
+            'POST',
+            content: $stateless ? json_encode([
+                'jsonrpc' => '2.0',
+                'id' => 1,
+                'method' => 'tools/list',
+                'params' => ['_meta' => [RequestMeta::PROTOCOL_VERSION => ProtocolVersion::V2026_07_28->value]],
+            ], \JSON_THROW_ON_ERROR) : null,
+        ));
+
+        return new McpAllowlistListRequestHandler(
+            $registry,
+            null,
+            2,
+            $advertisedTools,
+            requestStack: $requestStack,
+        );
     }
 
     /**

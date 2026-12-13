@@ -545,7 +545,7 @@ class EntityUpsertToolTest extends TestCase
 
     private function validator(): McpWritePayloadValidator
     {
-        return new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), static::createStub(DefinitionInstanceRegistry::class)), static::createStub(DefinitionInstanceRegistry::class));
+        return new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), static::createStub(DefinitionInstanceRegistry::class)), static::createStub(DefinitionInstanceRegistry::class), static::createStub(Connection::class));
     }
 
     private function definition(): EntityDefinition

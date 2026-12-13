@@ -2,15 +2,21 @@
 
 namespace Shopware\Core\Framework\DependencyInjection;
 
+use Defuse\Crypto\Key;
 use Doctrine\DBAL\Connection;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use League\OAuth2\Server\AuthorizationServer;
 use Monolog\Handler\NullHandler;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
 use Shopware\Core\Content\Media\File\TrustedUrlResolver;
 use Shopware\Core\Content\Test\Category\Service\CountingEntityReader;
 use Shopware\Core\Content\Test\Category\Service\CountingEntitySearcher;
+use Shopware\Core\Framework\Api\OAuth\AccessTokenRepository;
+use Shopware\Core\Framework\Api\OAuth\ClientRepository;
+use Shopware\Core\Framework\Api\OAuth\FakeCryptKey;
+use Shopware\Core\Framework\Api\OAuth\ScopeRepository;
 use Shopware\Core\Framework\App\Hmac\Guzzle\AuthMiddleware;
 use Shopware\Core\Framework\App\Payment\Handler\AppPaymentHandler;
 use Shopware\Core\Framework\App\Payment\Payload\PaymentPayloadService;
@@ -167,6 +173,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->decorate(PasswordFieldSerializer::class)
         ->args([
             service(LowCostPasswordFieldSerializer::class . '.inner'),
+        ]);
+
+    // a password as encryption key costs one PBKDF2 derivation per refresh token
+    $services->set('shopware.api.authorization_server', AuthorizationServer::class)
+        ->args([
+            service(ClientRepository::class),
+            service(AccessTokenRepository::class),
+            service(ScopeRepository::class),
+            service(FakeCryptKey::class),
+            inline_service(Key::class)
+                ->factory([Key::class, 'loadFromAsciiSafeString'])
+                ->args(['def00000bb5acb32b54ff8ee130270586eec0e878f7337dc7a837acc31d3ff00f93a56b595448b4b29664847dd51991b3314ff65aeeeb761a133b0ec0e070433bff08e48']),
         ]);
 
     $services->set('test.client', TestBrowser::class)

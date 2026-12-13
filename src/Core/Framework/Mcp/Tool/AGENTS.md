@@ -353,7 +353,7 @@ App tools from `mcp.xml` carry no annotations yet.
 - `SystemConfigReadTool` (`shopware-system-config-read`) -- read shop configuration
 
 ## Write tools
-- `EntityUpsertTool` (`shopware-entity-upsert`) -- create/update entities (dryRun wraps in transaction + rollback)
+- `EntityUpsertTool` (`shopware-entity-upsert`) -- create/update entities (dryRun wraps in transaction + rollback); `mode` `create` and `update` match every record by its full primary key through `McpRecordExistence`, so an entity without an `id`, such as a translation or a mapping, is matched by its key fields
 - `EntityDeleteTool` (`shopware-entity-delete`) -- delete entities (dryRun shows cascade impact). Mapping entities with a composite primary key (`product_category`, `product_property`, ...) take objects naming every key field; this is how a many-to-many link is removed, because `shopware-entity-upsert` can only add links
 - `SystemConfigWriteTool` (`shopware-system-config-write`) -- update configuration values
 - `OrderStateTool` (`shopware-order-state`) -- change the state of an order, its transactions, and/or deliveries in one call

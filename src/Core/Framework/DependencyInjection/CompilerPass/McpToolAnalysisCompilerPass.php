@@ -240,6 +240,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
             $arguments[] = $instance->exceptDryRun ? McpToolPrivilegeEnforcer::DRY_RUN_ARGUMENT : null;
             $arguments[] = $instance->entityParam;
             $arguments[] = $instance->recordsArgument;
+            $arguments[] = $instance->modeArgument;
         }
         $arguments = array_flip(array_filter($arguments, static fn (?string $argument): bool => $argument !== null));
 

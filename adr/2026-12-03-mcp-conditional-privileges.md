@@ -59,7 +59,8 @@ An instance gets these optional conditions:
   A value that is one of the operations of the instance needs only that operation, as the tool then performs only that operation and fails for a record that does not fit it.
   `mode=create` with an existing `id` therefore needs only `create`, and `mode=update` only `update`.
   The enforcer looks no ids up for such a call.
-  `upsert`, or leaving the argument out, leaves the decision to `recordsArgument`, or to every operation without it.
+  `upsert`, or leaving out an argument without a default, leaves the decision to `recordsArgument`, or to every operation without it.
+  A call that leaves out an argument with a default gets the default, see below.
   Any other value needs every operation of the instance, like any value the enforcer cannot interpret.
 
 The MCP SDK calls `__invoke()` with the PHP default of every parameter the call leaves out or sets to `null`.

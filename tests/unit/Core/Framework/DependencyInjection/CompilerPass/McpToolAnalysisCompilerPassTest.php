@@ -181,6 +181,7 @@ class McpToolAnalysisCompilerPassTest extends TestCase
                     'dryRun' => false,
                     'entity' => 'product',
                     'payload' => '{}',
+                    'mode' => 'create',
                     'backed' => 'backed-value',
                     'unit' => 'Case',
                     'object' => ['object' => \ArrayObject::class],
@@ -573,7 +574,7 @@ enum McpAnalysisTestUnitEnum
 #[McpTool(name: 'my-analysis-defaulted-priv-tool', description: 'tool whose conditions read arguments with defaults')]
 #[McpToolRequires('media:create', whenArgument: 'productId')]
 #[McpToolRequires('theme:update', whenArgument: 'action', whenArgumentEquals: 'update', exceptDryRun: true)]
-#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
 #[McpToolRequires('order:read', whenArgument: 'required')]
 #[McpToolRequires('order:read', whenArgument: 'nullable')]
 #[McpToolRequires('order:read', whenArgument: 'backed')]
@@ -593,6 +594,7 @@ class McpAnalysisTestDefaultedPrivilegeTool extends McpToolResponse
         bool $dryRun = false,
         string $entity = 'product',
         string $payload = '{}',
+        string $mode = 'create',
         ?string $nullable = null,
         string $unread = 'not read by any rule',
         McpAnalysisTestBackedEnum $backed = McpAnalysisTestBackedEnum::Case,

@@ -39,7 +39,8 @@ use Shopware\Core\Framework\Log\Package;
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
  * - `modeArgument` (with `entityParam`, usually together with `recordsArgument`): the argument names the one operation the
  *   call performs. A value that is one of the `operations` needs only that operation, and no ids are looked up.
- *   `upsert`, or leaving the argument out, keeps the other conditions of the instance. Any other value needs every operation.
+ *   `upsert` keeps the other conditions of the instance, and so does leaving out an argument without a default, while
+ *   a call that leaves it out gets its default otherwise. Any other value needs every operation.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
  *
  * Always pass the arguments by name, as in the examples. The position of a parameter is not stable, as further

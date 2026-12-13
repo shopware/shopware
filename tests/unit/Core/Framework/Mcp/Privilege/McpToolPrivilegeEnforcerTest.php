@@ -432,6 +432,18 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         static::assertSame(['product:create'], $enforcer->missingPrivileges($this->context([]), 'tool', ['entity' => 'product', 'mode' => 'create', 'payload' => $existing]));
     }
 
+    public function testALeftOutModeTakesTheDefaultOfTheTool(): void
+    {
+        $enforcer = $this->enforcer(['tool' => [
+            $this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode'),
+        ]], [self::EXISTING_A], ['tool' => ['mode' => 'create']]);
+        $existing = '{"id":"' . self::EXISTING_A . '"}';
+
+        static::assertSame(['product:create'], $enforcer->requiredPrivileges('tool', ['entity' => 'product', 'payload' => $existing]), 'the tool runs in its default mode create, not as an upsert that would update the record');
+        static::assertSame(['product:create'], $enforcer->requiredPrivileges('tool', ['entity' => 'product', 'mode' => null, 'payload' => $existing]), 'the SDK passes the default for a null mode as well');
+        static::assertSame(['product:update'], $enforcer->requiredPrivileges('tool', ['entity' => 'product', 'mode' => 'upsert', 'payload' => $existing]), 'a sent mode wins over the default');
+    }
+
     public function testAModeThatIsNoOperationOfTheRuleNeedsEveryOperation(): void
     {
         $enforcer = $this->enforcer(['update' => [

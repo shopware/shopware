@@ -1,7 +1,16 @@
 /**
  * @sw-package fundamentals@framework
  */
-import { colonToDot, isPrivilegeGranted, computePrivilegeChips } from 'src/core/helper/mcp-privilege.helper';
+import {
+    chipOperation,
+    colonToDot,
+    entityPrivilegeChip,
+    isEntityPrivilegeChip,
+    isPrivilegeGranted,
+    isOperationGrantedForAnyEntity,
+    computePrivilegeChips,
+    missingEntityPrivilegeChips,
+} from 'src/core/helper/mcp-privilege.helper';
 
 describe('colonToDot', () => {
     it('converts read → viewer', () => {
@@ -71,6 +80,34 @@ describe('isPrivilegeGranted', () => {
     });
 });
 
+describe('isOperationGrantedForAnyEntity', () => {
+    it('returns true when any entity grants the operation in colon format', () => {
+        expect(isOperationGrantedForAnyEntity('update', ['product:read', 'order:update'])).toBe(true);
+    });
+
+    it('returns false when no entity grants the operation', () => {
+        expect(isOperationGrantedForAnyEntity('update', ['product:read', 'product.viewer', 'order:create'])).toBe(false);
+        expect(isOperationGrantedForAnyEntity('update', [])).toBe(false);
+    });
+
+    it('returns false for an empty or nullish operation and ignores nullish privileges', () => {
+        expect(isOperationGrantedForAnyEntity('', ['product:update'])).toBe(false);
+        expect(isOperationGrantedForAnyEntity(undefined, ['product:update'])).toBe(false);
+        expect(isOperationGrantedForAnyEntity('update', [null, undefined])).toBe(false);
+    });
+
+    /**
+     * `integration_mcp.editor` ends in `.editor` like an entity role, but only grants an API action.
+     * It suppressed the `<entity>:update` warning of the MCP allowlist.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24091
+     */
+    it('does not read a dot-format role as an entity privilege', () => {
+        expect(isOperationGrantedForAnyEntity('update', ['integration_mcp.editor'])).toBe(false);
+        expect(isOperationGrantedForAnyEntity('update', ['integration_mcp.editor', 'integration:update'])).toBe(true);
+    });
+});
+
 describe('computePrivilegeChips', () => {
     it('returns an empty list for nullish required privileges', () => {
         expect(computePrivilegeChips(null)).toStrictEqual([]);
@@ -103,5 +140,49 @@ describe('computePrivilegeChips', () => {
                 operations: ['read', 'update'],
             }),
         ).toStrictEqual(['product:read', '<entity>:read', '<entity>:update']);
+    });
+});
+
+describe('entity privilege chips', () => {
+    it('builds a chip for an operation on the entity parameter', () => {
+        expect(entityPrivilegeChip('entity', 'update')).toBe('<entity>:update');
+    });
+
+    it('recognizes entity chips and nothing else', () => {
+        expect(isEntityPrivilegeChip('<entity>:update')).toBe(true);
+        expect(isEntityPrivilegeChip('product:update')).toBe(false);
+        expect(isEntityPrivilegeChip(undefined)).toBe(false);
+        expect(isEntityPrivilegeChip(null)).toBe(false);
+    });
+
+    it('returns the operation of a chip', () => {
+        expect(chipOperation('<entity>:update')).toBe('update');
+        expect(chipOperation(entityPrivilegeChip('entity', 'delete'))).toBe('delete');
+    });
+
+    it('computePrivilegeChips and missingEntityPrivilegeChips use the same chip format', () => {
+        const requiredPrivileges = { static: [], entityParam: 'entity', operations: ['update'] };
+
+        expect(missingEntityPrivilegeChips(requiredPrivileges, [])).toStrictEqual(computePrivilegeChips(requiredPrivileges));
+    });
+});
+
+describe('missingEntityPrivilegeChips', () => {
+    const requiredPrivileges = { static: ['system_config:read'], entityParam: 'entity', operations: ['create', 'update'] };
+
+    it('returns a chip for every operation granted on no entity', () => {
+        expect(missingEntityPrivilegeChips(requiredPrivileges, ['product:read', 'product:create'])).toStrictEqual([
+            '<entity>:update',
+        ]);
+    });
+
+    it('returns nothing when some entity grants every operation', () => {
+        expect(missingEntityPrivilegeChips(requiredPrivileges, ['category:create', 'product:update'])).toStrictEqual([]);
+    });
+
+    it('ignores static privileges and tools without an entity parameter', () => {
+        expect(missingEntityPrivilegeChips({ static: ['system_config:read'] }, [])).toStrictEqual([]);
+        expect(missingEntityPrivilegeChips(null, [])).toStrictEqual([]);
+        expect(missingEntityPrivilegeChips(undefined, [])).toStrictEqual([]);
     });
 });

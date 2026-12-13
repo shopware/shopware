@@ -268,34 +268,38 @@ class EntitySyncToolTest extends TestCase
         yield 'a repeated key' => ['[{"key":"a","entity":"tax","action":"upsert","payload":[{"name":"x"}]},{"key":"a","entity":"tax","action":"upsert","payload":[{"name":"y"}]}]', 'more than one operation'];
     }
 
+    /**
+     * @param array<string, string|int> $details
+     */
     #[DataProvider('malformedOperations')]
-    public function testAMalformedOperationNamesTheOperationAndPointsAtTheField(string $operations, string $operation, string $pointer, string $expected): void
+    public function testAMalformedOperationNamesTheOperationAndTheFieldInDetails(string $operations, array $details, string $expected): void
     {
         $result = $this->createTool($this->neverSyncs())($operations);
 
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error?->code);
-        static::assertSame(['operation' => $operation], $result->error->details);
-        static::assertSame($pointer, $result->error->pointer);
+        static::assertSame($details, $result->error->details);
+        // A pointer always points into a single record, which a malformed operation has none of.
+        static::assertNull($result->error->pointer);
         static::assertStringContainsString($expected, $result->error->message);
     }
 
     /**
-     * @return iterable<string, array{string, string, string, string}>
+     * @return iterable<string, array{string, array<string, string|int>, string}>
      */
     public static function malformedOperations(): iterable
     {
         $valid = '{"entity":"tax","action":"upsert","payload":[{"name":"x"}]},';
 
-        yield 'a key that is an array' => ['[' . $valid . '{"key":["a"],"entity":"tax","action":"upsert","payload":[{"name":"x"}]}]', '1', '/1/key', '"key" must be a string'];
-        yield 'an entity that is a number' => ['[{"key":"first","entity":5,"action":"upsert","payload":[{"name":"x"}]}]', 'first', '/0/entity', '"entity" must be a string'];
-        yield 'an entity that is an object' => ['[{"entity":{},"action":"upsert","payload":[{"name":"x"}]}]', '0', '/0/entity', '"entity" must be a string'];
-        yield 'an action that is a number' => ['[' . $valid . '{"entity":"tax","action":5,"payload":[{"name":"x"}]}]', '1', '/1/action', '"action" must be a string'];
-        yield 'a payload that is a string' => ['[{"key":"first","entity":"tax","action":"upsert","payload":"x"}]', 'first', '/0/payload', '"payload" must be a list of objects'];
-        yield 'a payload that is an object' => ['[{"entity":"tax","action":"upsert","payload":{"name":"x"}}]', '0', '/0/payload', '"payload" must be a list of objects'];
-        yield 'payload rows that are no objects' => ['[{"entity":"tax","action":"upsert","payload":[{"name":"x"},"x"]}]', '0', '/0/payload/1', 'item 1 is not an object'];
-        yield 'criteria that is a string' => ['[{"entity":"tax","action":"delete","criteria":"x"}]', '0', '/0/criteria', '"criteria" must be a list of filter objects'];
-        yield 'criteria filters that are no objects' => ['[{"entity":"tax","action":"delete","criteria":[5]}]', '0', '/0/criteria/0', 'item 0 is not an object'];
-        yield 'operations keyed by a name with a slash' => ['{"a/b":{"entity":"tax","action":"upsert","payload":"x"}}', 'a/b', '/a~1b/payload', '"payload" must be a list of objects'];
+        yield 'a key that is an array' => ['[' . $valid . '{"key":["a"],"entity":"tax","action":"upsert","payload":[{"name":"x"}]}]', ['operation' => '1', 'field' => 'key'], '"key" must be a string'];
+        yield 'an entity that is a number' => ['[{"key":"first","entity":5,"action":"upsert","payload":[{"name":"x"}]}]', ['operation' => 'first', 'field' => 'entity'], '"entity" must be a string'];
+        yield 'an entity that is an object' => ['[{"entity":{},"action":"upsert","payload":[{"name":"x"}]}]', ['operation' => '0', 'field' => 'entity'], '"entity" must be a string'];
+        yield 'an action that is a number' => ['[' . $valid . '{"entity":"tax","action":5,"payload":[{"name":"x"}]}]', ['operation' => '1', 'field' => 'action'], '"action" must be a string'];
+        yield 'a payload that is a string' => ['[{"key":"first","entity":"tax","action":"upsert","payload":"x"}]', ['operation' => 'first', 'field' => 'payload'], '"payload" must be a list of objects'];
+        yield 'a payload that is an object' => ['[{"entity":"tax","action":"upsert","payload":{"name":"x"}}]', ['operation' => '0', 'field' => 'payload'], '"payload" must be a list of objects'];
+        yield 'payload rows that are no objects' => ['[{"entity":"tax","action":"upsert","payload":[{"name":"x"},"x"]}]', ['operation' => '0', 'field' => 'payload', 'item' => 1], 'item 1 is not an object'];
+        yield 'criteria that is a string' => ['[{"entity":"tax","action":"delete","criteria":"x"}]', ['operation' => '0', 'field' => 'criteria'], '"criteria" must be a list of filter objects'];
+        yield 'criteria filters that are no objects' => ['[{"entity":"tax","action":"delete","criteria":[5]}]', ['operation' => '0', 'field' => 'criteria', 'item' => 0], 'item 0 is not an object'];
+        yield 'operations keyed by a name with a slash' => ['{"a/b":{"entity":"tax","action":"upsert","payload":"x"}}', ['operation' => 'a/b', 'field' => 'payload'], '"payload" must be a list of objects'];
     }
 
     public function testRejectsUnknownEntity(): void

@@ -193,7 +193,7 @@ The hints are fields of the JSON-RPC result, not HTTP headers, and every request
 - All classes use `@experimental stableVersion:v6.8.0` annotation
 - All classes use `#[Package('framework')]` attribute
 - Tools return an `McpToolResult`; a string result is deprecated and reported by the `shopware.mcpToolLegacyStringResult` PHPStan rule; return plain text with `McpToolResult::text()`
-- Write tools default to `dryRun=true` for safety. Dry-run adds `SKIP_TRIGGER_FLOW` to the context to prevent Flow Builder actions during preview
+- Write tools default to `dryRun=true` for safety. Dry-run runs in a `DryRunScope`: it sets `Context::DRY_RUN` and `SKIP_TRIGGER_FLOW`, so no flow, written event, success callback, webhook, bus message or mail leaves the transaction (see `Tool/AGENTS.md`)
 - Entity tools validate entity existence with `registry->has()` before ACL checks to provide clear error messages
 - Service IDs use FQCN; tags include `mcp.tool` for SDK discovery
 - Tools declare prerequisites with `#[McpToolDependsOn('other-tool-name')]` (repeatable) — the allowlist UI auto-expands these when a user enables a tool; `debug:mcp` shows them in the Dependencies column

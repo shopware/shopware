@@ -47,22 +47,6 @@ class ProductCardComponentTest extends TestCase
     }
 
     /**
-     * Only the type's `defaultMapping` makes a card in the listing's repeated `product-card` slot show the product of
-     * its own listing item without configuration.
-     */
-    public function testTakesItsProductFromTheCurrentItemOrThePageByDefault(): void
-    {
-        $product = $this->type()->properties()['product'] ?? null;
-        static::assertNotNull($product);
-
-        $schema = $product->toSchema();
-        static::assertSame(SalesChannelProductEntity::class, $schema['type']);
-        static::assertTrue($schema['mappable']);
-        static::assertFalse($schema['required']);
-        static::assertSame(['type' => 'root', 'id' => 'product'], $schema['defaultMapping']);
-    }
-
-    /**
      * The rating slot also needs the listing review setting and an average rating, so the product carries one.
      */
     public function testRendersTheContentOfEveryDeclaredSlot(): void

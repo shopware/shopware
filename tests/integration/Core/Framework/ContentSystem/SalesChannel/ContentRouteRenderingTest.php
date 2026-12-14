@@ -114,6 +114,11 @@ class ContentRouteRenderingTest extends TestCase
      */
     private const ELEMENT_TYPE_CACHE_KEY = 'content_system.element_types';
 
+    /**
+     * Three products, so the slider's selection can be neither ascending nor descending by id.
+     */
+    private const ITEM_PRODUCT_COUNT = 3;
+
     private IdsCollection $ids;
 
     private KernelBrowser $browser;
@@ -236,25 +241,21 @@ class ContentRouteRenderingTest extends TestCase
     }
 
     #[DataProvider('repeatedSlotOwnerProvider')]
-    #[TestDox('keeps the skeleton the full format minus data for an element rendered per item of the $owner, and carries its item values in every data format')]
-    public function testSkeletonIsFullMinusDataForAnElementWithItemValues(string $owner): void
+    #[TestDox('serves an item-mapped and an item-token element rendered per item of the $owner with their item values in every data format, and keeps the skeleton the full format minus data')]
+    public function testItemValuesReachEveryFormat(string $owner): void
     {
-        $this->createLayoutWithItemMapping($owner, 3);
+        $this->createLayoutWithItemContent($owner);
         $priceId = $this->ids->get('item-price');
+        $textId = $this->ids->get('item-text');
 
         $full = $this->rootElements($this->requestJson($this->uri('content')));
         $skeleton = $this->rootElements($this->requestJson($this->uri('content-skeleton')));
         $decomposed = $this->requestJson($this->uri('content-decomposed'));
         $data = $this->requestJson($this->uri('content-data'));
 
-        $price = array_values(array_filter($this->flatten($full), static fn (array $element): bool => $element['id'] === $priceId))[0];
+        $price = $this->findElement($full, $priceId);
         static::assertIsArray($price['itemProperties'] ?? null);
-        static::assertCount(3, $price['itemProperties']);
         static::assertArrayNotHasKey('product', $price['properties']);
-        static::assertEqualsCanonicalizing(
-            array_values($this->ids->prefixed('item-product-')),
-            array_column(array_column($price['itemProperties'], 'product'), 'id'),
-        );
         static::assertSame(
             $this->ownerProductIds($owner, $full[0]),
             array_column(array_column($price['itemProperties'], 'product'), 'id'),
@@ -268,62 +269,14 @@ class ContentRouteRenderingTest extends TestCase
             );
         }
 
-        static::assertSame(
-            array_map($this->structuralProjection(...), $full),
-            array_map($this->structuralProjection(...), $skeleton),
-        );
-        foreach ($this->flatten($skeleton) as $element) {
-            static::assertArrayNotHasKey('properties', $element);
-            static::assertArrayNotHasKey('itemProperties', $element);
-        }
-
-        foreach ([$decomposed, $data] as $body) {
-            static::assertIsArray($body['itemAssignments'][$priceId] ?? null);
-            static::assertCount(3, $body['itemAssignments'][$priceId]);
-            foreach ($body['itemAssignments'][$priceId] as $index => $refs) {
-                static::assertSame($price['itemProperties'][$index]['product']['id'], $body['data'][$refs['product']]['id']);
-            }
-        }
-        static::assertSame($decomposed['itemAssignments'], $data['itemAssignments']);
-    }
-
-    #[DataProvider('repeatedSlotOwnerProvider')]
-    #[TestDox('extracts a target inside the repeated slot of the $owner with the item values its full render carries')]
-    public function testPartialRenderOfATargetInsideARepeatedSlotKeepsItsItemValues(string $owner): void
-    {
-        $this->createLayoutWithItemMapping($owner, 2);
-        $priceId = $this->ids->get('item-price');
-
-        $full = $this->rootElements($this->requestJson($this->uri('content')));
-        $partialRoots = $this->rootElements($this->requestJson($this->uri('content') . '?elementId=' . $priceId));
-
-        static::assertCount(1, $partialRoots);
-        static::assertSame($priceId, $partialRoots[0]['id']);
-        $fullPrice = array_values(array_filter($this->flatten($full), static fn (array $element): bool => $element['id'] === $priceId))[0];
-        static::assertCount(2, $partialRoots[0]['itemProperties'] ?? []);
-        static::assertSame(
-            array_column(array_column($fullPrice['itemProperties'], 'product'), 'id'),
-            array_column(array_column($partialRoots[0]['itemProperties'], 'product'), 'id'),
-        );
-    }
-
-    #[DataProvider('repeatedSlotOwnerProvider')]
-    #[TestDox('expands a text with item tokens per item of the $owner only, escaped, in every data format, and keeps the skeleton the full format minus data')]
-    public function testItemTokenTextRendersPerItemInEveryFormat(string $owner): void
-    {
-        $this->createLayoutWithItemTokenText($owner, 2);
-        $textId = $this->ids->get('item-text');
-
-        $full = $this->rootElements($this->requestJson($this->uri('content')));
-        $skeleton = $this->rootElements($this->requestJson($this->uri('content-skeleton')));
-        $decomposed = $this->requestJson($this->uri('content-decomposed'));
-        $data = $this->requestJson($this->uri('content-data'));
-
-        $text = array_values(array_filter($this->flatten($full), static fn (array $element): bool => $element['id'] === $textId))[0];
+        $text = $this->findElement($full, $textId);
         static::assertArrayNotHasKey('text', $text['properties'] ?? []);
         static::assertIsArray($text['itemProperties'] ?? null);
-        static::assertEqualsCanonicalizing(
-            [$this->itemTokenText(0), $this->itemTokenText(1)],
+        static::assertSame(
+            array_map(
+                fn (string $productId): string => $this->itemTokenText($productId),
+                $this->ownerProductIds($owner, $full[0]),
+            ),
             array_column($text['itemProperties'], 'text'),
         );
 
@@ -338,52 +291,35 @@ class ContentRouteRenderingTest extends TestCase
 
         foreach ([$decomposed, $data] as $body) {
             static::assertArrayNotHasKey('text', $body['assignments'][$textId] ?? []);
-            static::assertIsArray($body['itemAssignments'][$textId] ?? null);
-            static::assertCount(2, $body['itemAssignments'][$textId]);
-            foreach ($body['itemAssignments'][$textId] as $index => $refs) {
-                static::assertSame($text['itemProperties'][$index]['text'], $body['data'][$refs['text']]);
+            foreach ([$priceId => [$price, 'product'], $textId => [$text, 'text']] as $elementId => [$element, $key]) {
+                static::assertIsArray($body['itemAssignments'][$elementId] ?? null);
+                static::assertCount(self::ITEM_PRODUCT_COUNT, $body['itemAssignments'][$elementId]);
+                foreach ($body['itemAssignments'][$elementId] as $index => $refs) {
+                    static::assertSame($element['itemProperties'][$index][$key], $body['data'][$refs[$key]]);
+                }
             }
         }
+        static::assertSame($decomposed['itemAssignments'], $data['itemAssignments']);
     }
 
     #[DataProvider('repeatedSlotOwnerProvider')]
-    #[TestDox('extracts a text with item tokens inside the repeated slot of the $owner with the per-item texts its full render carries')]
-    public function testPartialRenderOfATextWithItemTokensKeepsItsItemValues(string $owner): void
+    #[TestDox('extracts an item-mapped element, an item-token element and the $owner itself as partial-render targets with the item values their full render carries')]
+    public function testPartialRenderKeepsTheItemValuesOfItsTarget(string $owner): void
     {
-        $this->createLayoutWithItemTokenText($owner, 2);
-        $textId = $this->ids->get('item-text');
-
+        $this->createLayoutWithItemContent($owner);
         $full = $this->rootElements($this->requestJson($this->uri('content')));
-        $partialRoots = $this->rootElements($this->requestJson($this->uri('content') . '?elementId=' . $textId));
 
-        static::assertCount(1, $partialRoots);
-        static::assertSame($textId, $partialRoots[0]['id']);
-        $fullText = array_values(array_filter($this->flatten($full), static fn (array $element): bool => $element['id'] === $textId))[0];
-        static::assertSame($fullText['itemProperties'], $partialRoots[0]['itemProperties'] ?? null);
-    }
+        foreach (['item-price', 'item-text', $owner] as $target) {
+            $targetId = $this->ids->get($target);
+            $partialRoots = $this->rootElements($this->requestJson($this->uri('content') . '?elementId=' . $targetId));
 
-    #[DataProvider('repeatedSlotOwnerProvider')]
-    #[TestDox('renders the $owner as a partial-render target with its collection and the item values of its repeated slot')]
-    public function testPartialRenderOfTheOwnerKeepsTheItemValuesOfItsRepeatedSlot(string $owner): void
-    {
-        $this->createLayoutWithItemMapping($owner, 2);
-        $ownerId = $this->ids->get($owner);
-
-        $full = $this->rootElements($this->requestJson($this->uri('content')));
-        $partialRoots = $this->rootElements($this->requestJson($this->uri('content') . '?elementId=' . $ownerId));
-
-        static::assertCount(1, $partialRoots);
-        static::assertSame($ownerId, $partialRoots[0]['id']);
-        static::assertSame($this->ownerProductIds($owner, $full[0]), $this->ownerProductIds($owner, $partialRoots[0]));
-
-        $partialPrice = $this->slotChildren($partialRoots[0], 'product-card')[0];
-        $fullPrice = $this->slotChildren($full[0], 'product-card')[0];
-        static::assertSame($this->ids->get('item-price'), $partialPrice['id']);
-        static::assertCount(2, $partialPrice['itemProperties'] ?? []);
-        static::assertSame(
-            array_column(array_column($fullPrice['itemProperties'], 'product'), 'id'),
-            array_column(array_column($partialPrice['itemProperties'], 'product'), 'id'),
-        );
+            static::assertCount(1, $partialRoots, $target);
+            static::assertSame($targetId, $partialRoots[0]['id']);
+            static::assertSame($this->itemValuesOf($this->findElement($full, $targetId)), $this->itemValuesOf($partialRoots[0]), $target);
+            if ($target === $owner) {
+                static::assertSame($this->ownerProductIds($owner, $full[0]), $this->ownerProductIds($owner, $partialRoots[0]));
+            }
+        }
     }
 
     #[TestDox('delivers the page-level context of the root source to a root-scoped layout root')]
@@ -1809,48 +1745,69 @@ class ContentRouteRenderingTest extends TestCase
     }
 
     /**
-     * A category layout whose listing or slider renders a price display per product of the category, bound to the
-     * current product by an item-scoped mapping as the editor seeds it.
+     * A category layout whose listing or slider renders, per product of the category, a price display bound to the
+     * current product by an item-scoped mapping as the editor seeds it, and a text authored with two tokens for the
+     * current product, a root token and an ordinary placeholder. The product names carry an ampersand, which the
+     * sanitizer and its disabled-sanitizer fallback both escape, so the expected texts hold in either mode.
      */
-    private function createLayoutWithItemMapping(string $owner, int $productCount): void
+    private function createLayoutWithItemContent(string $owner): void
     {
         $products = [];
-        for ($index = 0; $index < $productCount; ++$index) {
-            $id = $this->ids->create('item-product-' . $index);
-            $products[] = $this->itemProduct($index, productNumber: $id, name: 'Item product ' . $index);
-        }
-        $this->createItemCategory($products);
-
-        $this->persistLayout([$this->repeatedSlotOwner($owner, [[
-            'id' => $this->ids->get('item-price'),
-            'component' => 'Sw:Product:PriceDisplay',
-            'acceptsContext' => [
-                'product' => ['type' => 'single', 'required' => false, 'scope' => 'item', 'source' => ['type' => 'root', 'id' => 'product']],
-            ],
-        ]])]);
-    }
-
-    /**
-     * A category layout whose listing or slider renders a text per product of the category, authored with two tokens
-     * for the current product, a root token and an ordinary placeholder. The product names carry an ampersand, which
-     * the sanitizer and its disabled-sanitizer fallback both escape, so the expected texts hold in either mode.
-     */
-    private function createLayoutWithItemTokenText(string $owner, int $productCount): void
-    {
-        $products = [];
-        for ($index = 0; $index < $productCount; ++$index) {
+        for ($index = 0; $index < self::ITEM_PRODUCT_COUNT; ++$index) {
             $this->ids->create('item-product-' . $index);
             $products[] = $this->itemProduct($index, productNumber: 'ITEM-' . $index, name: 'Item & product ' . $index);
         }
         $this->createItemCategory($products);
 
-        $this->persistLayout([$this->repeatedSlotOwner($owner, [[
-            'id' => $this->ids->create('item-text'),
-            'component' => 'Sw:Content:Text',
-            'properties' => ['text' => [
-                Defaults::LANGUAGE_SYSTEM => '<p>{{map:item@product.name}} – {{ map:item@product.productNumber }} in {{map:category.name}} ({{categoryId}})</p>',
-            ]],
-        ]])]);
+        $this->persistLayout([$this->repeatedSlotOwner($owner, [
+            [
+                'id' => $this->ids->get('item-price'),
+                'component' => 'Sw:Product:PriceDisplay',
+                'acceptsContext' => [
+                    'product' => ['type' => 'single', 'required' => false, 'scope' => 'item', 'source' => ['type' => 'root', 'id' => 'product']],
+                ],
+            ],
+            [
+                'id' => $this->ids->get('item-text'),
+                'component' => 'Sw:Content:Text',
+                'properties' => ['text' => [
+                    Defaults::LANGUAGE_SYSTEM => '<p>{{map:item@product.name}} – {{ map:item@product.productNumber }} in {{map:category.name}} ({{categoryId}})</p>',
+                ]],
+            ],
+        ])]);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $roots
+     *
+     * @return array<string, mixed>
+     */
+    private function findElement(array $roots, string $elementId): array
+    {
+        $matches = array_values(array_filter($this->flatten($roots), static fn (array $element): bool => $element['id'] === $elementId));
+        static::assertCount(1, $matches, $elementId);
+
+        return $matches[0];
+    }
+
+    /**
+     * The item values of an element and of every element below it, keyed by element id.
+     *
+     * @param array<string, mixed> $element
+     *
+     * @return array<string, mixed>
+     */
+    private function itemValuesOf(array $element): array
+    {
+        $itemValues = [];
+        foreach ($this->flatten([$element]) as $node) {
+            if (isset($node['itemProperties'])) {
+                $itemValues[$node['id']] = $node['itemProperties'];
+            }
+        }
+        static::assertNotSame([], $itemValues);
+
+        return $itemValues;
     }
 
     /**
@@ -1956,8 +1913,10 @@ class ContentRouteRenderingTest extends TestCase
         ]], Context::createDefaultContext());
     }
 
-    private function itemTokenText(int $index): string
+    private function itemTokenText(string $productId): string
     {
+        $index = (int) substr((string) $this->ids->getKey($productId), \strlen('item-product-'));
+
         return '<p>Item &amp; product ' . $index . ' – ITEM-' . $index . ' in Content route item category (' . $this->ids->get('category') . ')</p>';
     }
 

@@ -45,20 +45,26 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Pins the authoring-to-render flow of the product slider's repeated `product-card` slot, whose products the slider
- * loads itself: a slider inserted into a category layout is saved with selected products, a product card inserted
- * into its `product-card` slot receives its default mapping as an item-scoped mapping, and a text with an item token
- * beside the card and one in the card's `footer-bottom` slot pass the write gate. Each rendered slider item then
- * shows one standard card of its own product with that product's name and number.
+ * Pins the authoring-to-render flow of product cards in a category layout.
+ *
+ * The product slider loads the products of its repeated `product-card` slot itself. A slider inserted into the layout
+ * is saved with selected products, a product card inserted into its `product-card` slot receives its default mapping
+ * as an item-scoped mapping, and a text with an item token beside the card and one in the card's `footer-bottom` slot
+ * pass the write gate. Each rendered slider item then shows one standard card of its own product with that product's
+ * name and number.
  *
  * The slider is inserted through the insert operation, so its data requirement comes from the type declaration, and
  * saved with its selected product ids like an editor save, through the DAL write; everything placed into it then goes
  * through the persisted mutation path.
  *
+ * Outside a repeated slot, a card whose product an author selects manually loads that product with the groups of its
+ * variant options, which the listing provides for its own cards but the entity loader loads only when the card's
+ * declared binding asks for it.
+ *
  * @internal
  */
 #[Package('framework')]
-class ProductSliderItemRenderTest extends TestCase
+class ProductCardRenderTest extends TestCase
 {
     use ContentLayoutFixtureBehaviour;
     use IntegrationTestBehaviour;
@@ -75,43 +81,31 @@ class ProductSliderItemRenderTest extends TestCase
         parent::setUp();
 
         $this->ids = new IdsCollection();
-        $this->createTestCategory($this->ids->create('category'), 'Product slider item category');
+        $this->createTestCategory($this->ids->create('category'), 'Product card render category');
         $this->createProducts();
         $this->persistLayout();
     }
 
-    #[TestDox('renders the default card of each selected product, without a variant summary, while the product-card slot is empty')]
-    public function testEmptySlotRendersTheDefaultCardOfEachSelectedProduct(): void
-    {
-        $this->insertSliderWithSelectedProducts();
-
-        $items = $this->query($this->render(), self::ITEM_XPATH);
-        static::assertCount(\count(self::PRODUCT_KEYS), $items);
-
-        $renderedProducts = [];
-        foreach ($items as $item) {
-            static::assertInstanceOf(\DOMElement::class, $item);
-            $card = $this->single($item, './*[contains(concat(" ", normalize-space(@class), " "), " sw-product-card ")]');
-            static::assertFalse($card->hasAttribute('data-element-id'));
-            $productKey = $this->productKeyOf($item);
-            $this->assertNoVariantSummary($item);
-            $renderedProducts[] = $productKey;
-        }
-
-        static::assertEqualsCanonicalizing(self::PRODUCT_KEYS, $renderedProducts);
-    }
-
-    #[TestDox('renders the product card a freshly inserted slider brings like the default card of each selected product')]
-    public function testBroughtCardRendersLikeTheDefaultCard(): void
+    #[TestDox('renders the default card of each selected product without a variant summary while the product-card slot is empty, and the card a freshly inserted slider brings like it')]
+    public function testEmptySlotRendersTheDefaultCardAndABroughtCardRendersLikeIt(): void
     {
         $emptySliderId = $this->insertSliderWithSelectedProducts();
         $broughtSliderId = $this->insertSliderWithBroughtCard();
 
         $html = $this->render();
+        foreach ($this->query($html, '//*[@data-element-id="' . $emptySliderId . '"]' . self::ITEM_XPATH) as $item) {
+            static::assertInstanceOf(\DOMElement::class, $item);
+            $card = $this->single($item, './*[contains(concat(" ", normalize-space(@class), " "), " sw-product-card ")]');
+            static::assertFalse($card->hasAttribute('data-element-id'));
+            $this->assertNoVariantSummary($item);
+        }
+
         $defaultCards = $this->cardsByProduct($html, $emptySliderId);
         $broughtCards = $this->cardsByProduct($html, $broughtSliderId);
 
-        static::assertCount(\count(self::PRODUCT_KEYS), $defaultCards, $html);
+        $productKeys = self::PRODUCT_KEYS;
+        sort($productKeys);
+        static::assertSame($productKeys, array_keys($defaultCards), $html);
         static::assertSame($defaultCards, $broughtCards);
     }
 
@@ -119,7 +113,8 @@ class ProductSliderItemRenderTest extends TestCase
     public function testPlacedProductCardRendersTheProductOfEachSliderItem(): void
     {
         $sliderId = $this->insertSliderWithSelectedProducts();
-        $cardId = $this->insertCard($sliderId);
+        $cardId = $this->insertCard($sliderId, 'product-card');
+        $this->assertItemScopedProductConsumer($cardId);
         $footerTextId = $this->attachText($cardId, 'footer-bottom', '<p>Art. no. {{map:item@product.productNumber}}</p>');
         $nameTextId = $this->attachText($sliderId, 'product-card', '<p>Box of {{map:item@product.name}}</p>');
 
@@ -171,7 +166,7 @@ class ProductSliderItemRenderTest extends TestCase
     public function testItemCandidatesResolveAgainstTheProductsTheSliderLoads(): void
     {
         $sliderId = $this->insertSliderWithSelectedProducts();
-        $cardId = $this->insertCard($sliderId);
+        $cardId = $this->insertCard($sliderId, 'product-card');
         $textId = $this->attachText(
             $sliderId,
             'product-card',
@@ -219,6 +214,32 @@ class ProductSliderItemRenderTest extends TestCase
                 'The slider does not load the media association, so product.media has no value and the authored media serves.',
             );
         }
+    }
+
+    #[TestDox('renders the variant summary of a manually selected variant with the group of each option')]
+    public function testManuallySelectedVariantRendersItsVariantSummary(): void
+    {
+        $cardId = $this->insertCard($this->ids->get('grid'), 'content');
+
+        $tree = json_decode((string) json_encode($this->layout()->getLayout()), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertIsArray($tree);
+        static::assertSame($cardId, $tree[0]['slots']['content'][0]['id'] ?? null);
+        static::assertSame(
+            ['entity' => 'product', 'property' => 'productId', 'associations' => ['options.group']],
+            $tree[0]['slots']['content'][0]['dataRequirements']['product']['config'] ?? null,
+        );
+        $tree[0]['slots']['content'][0]['properties']['productId'] = $this->ids->get('variant');
+        $this->repository('content_layout.repository')->update([[
+            'id' => $this->ids->get('layout'),
+            'layout' => $tree,
+        ]], Context::createDefaultContext());
+
+        $html = $this->render();
+        $summaries = $this->query($html, '//*[@data-element-id="' . $cardId . '"]//*[contains(@class, "sw-product-variants__variant")]');
+        static::assertCount(1, $summaries, $html);
+        $summary = $summaries->item(0);
+        static::assertInstanceOf(\DOMElement::class, $summary);
+        static::assertStringContainsString('Color: Red', $summary->textContent);
     }
 
     /**
@@ -319,27 +340,30 @@ class ProductSliderItemRenderTest extends TestCase
         return $cards;
     }
 
-    private function insertCard(string $sliderId): string
+    private function insertCard(string $parentElementId, string $slot): string
     {
         $result = $this->mutate(new InsertElement(
             static::getContainer()->get(ContentSystemElementTypeRegistry::class),
             'Sw:Product:Card',
             static::getContainer()->get(ContentSystemBindingSpecificationRegistry::class),
             static::getContainer()->get(BindingApplicator::class),
-            parentElementId: $sliderId,
-            slot: 'product-card',
+            parentElementId: $parentElementId,
+            slot: $slot,
         ));
 
         $card = $result->layout->find($result->affectedElementIds[0]);
         static::assertNotNull($card);
         static::assertSame('Sw:Product:Card', $card->component);
 
-        $consumer = $card->contextDefinitions->getAllConsumers()['product'] ?? null;
+        return $card->id;
+    }
+
+    private function assertItemScopedProductConsumer(string $elementId): void
+    {
+        $consumer = (new StoredTree($this->layout()->getLayout(), 'category'))->find($elementId)?->contextDefinitions->getAllConsumers()['product'] ?? null;
         static::assertNotNull($consumer);
         static::assertSame(ConsumerScope::Item, $consumer->scope);
         static::assertSame(['type' => 'root', 'id' => 'product'], $consumer->source?->jsonSerialize());
-
-        return $card->id;
     }
 
     private function attachText(string $parentId, string $slot, string $text): string
@@ -514,7 +538,7 @@ class ProductSliderItemRenderTest extends TestCase
 
     private function persistLayout(): void
     {
-        $this->persistContentLayout($this->ids->create('layout'), 'product-slider-item', '1.0.0', 'category', [[
+        $this->persistContentLayout($this->ids->create('layout'), 'product-card-render', '1.0.0', 'category', [[
             'id' => $this->ids->create('grid'),
             'component' => 'Sw:Grid:Container',
         ]]);
@@ -536,7 +560,7 @@ class ProductSliderItemRenderTest extends TestCase
 
     private function productName(string $key): string
     {
-        return 'Product slider item ' . $key;
+        return 'Product card render ' . $key;
     }
 
     private function productNumber(string $key): string
@@ -562,11 +586,11 @@ class ProductSliderItemRenderTest extends TestCase
         $products = [[
             'id' => $this->ids->create('parent'),
             'productNumber' => 'SW-SLIDER-parent',
-            'name' => 'Product slider item parent',
+            'name' => 'Product card render parent',
             'active' => true,
             'stock' => 10,
             'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => $this->grossPrice('variant'), 'net' => 10, 'linked' => false]],
-            'tax' => ['id' => $this->ids->create('tax'), 'name' => 'product-slider-item', 'taxRate' => 19],
+            'tax' => ['id' => $this->ids->create('tax'), 'name' => 'product-card-render', 'taxRate' => 19],
             'visibilities' => $visibilities,
         ]];
 
@@ -584,10 +608,10 @@ class ProductSliderItemRenderTest extends TestCase
                     'position' => 0,
                     'media' => [
                         'id' => $this->ids->create('cover-media-' . $key),
-                        'fileName' => 'product-slider-item-cover-' . $key,
+                        'fileName' => 'product-card-render-cover-' . $key,
                         'fileExtension' => 'png',
                         'mimeType' => 'image/png',
-                        'path' => 'media/product-slider-item-cover-' . $key . '.png',
+                        'path' => 'media/product-card-render-cover-' . $key . '.png',
                         'private' => false,
                     ],
                 ]],
@@ -605,7 +629,7 @@ class ProductSliderItemRenderTest extends TestCase
                 $product += [
                     'active' => true,
                     'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => $this->grossPrice($key), 'net' => 10, 'linked' => false]],
-                    'tax' => ['id' => $this->ids->create('tax-' . $key), 'name' => 'product-slider-item', 'taxRate' => 19],
+                    'tax' => ['id' => $this->ids->create('tax-' . $key), 'name' => 'product-card-render', 'taxRate' => 19],
                     'visibilities' => $visibilities,
                 ];
             }

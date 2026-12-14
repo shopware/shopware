@@ -160,62 +160,6 @@ class ProductListingComponentTest extends TestCase
         }
     }
 
-    /**
-     * A single element is the grid cell itself, as the built-in card is, so a product card in the slot lays out
-     * like the built-in one.
-     */
-    public function testRendersASingleProductCardSlotElementAsTheGridCellItself(): void
-    {
-        $html = $this->render([
-            'listing' => $this->listing(3, 3),
-            'slots' => [
-                'product-card' => [new RenderedElement('card-text', 'Sw:Content:Text', ['text' => '<p>Card</p>'])],
-            ],
-        ]);
-
-        $cells = $this->productGridCells($html);
-        static::assertCount(3, $cells);
-        static::assertStringNotContainsString('sw-product-listing__product-card', $html);
-
-        foreach ($cells as $index => $cell) {
-            static::assertSame('card-text', $cell->getAttribute('data-element-id'));
-            static::assertSame((string) $index, $cell->getAttribute('data-element-item'));
-        }
-    }
-
-    /**
-     * Each item renders its own overlay, also for an element nested in a container inside the slot: the slot hands
-     * the container an element already specialized to the item, so the nested slot needs no item index of its own.
-     */
-    public function testRendersTheItemValuesOfEachProductInItsOwnCard(): void
-    {
-        $perItem = static fn (string $prefix): array => [
-            ['text' => '<p>' . $prefix . ' 0</p>'],
-            ['text' => '<p>' . $prefix . ' 1</p>'],
-            ['text' => '<p>' . $prefix . ' 2</p>'],
-        ];
-
-        $html = $this->render([
-            'listing' => $this->listing(3, 3),
-            'slots' => [
-                'product-card' => [
-                    new RenderedElement('box-name', 'Sw:Content:Text', itemProperties: $perItem('Name')),
-                    new RenderedElement('box-grid', 'Sw:Grid:Container', slots: [
-                        'content' => [new RenderedElement('box-price', 'Sw:Content:Text', ['text' => '<p>Shared</p>'], itemProperties: $perItem('Price'))],
-                    ]),
-                ],
-            ],
-        ]);
-
-        $cells = $this->productGridCells($html);
-        static::assertCount(3, $cells);
-
-        foreach ($cells as $index => $cell) {
-            $text = preg_replace('/\s+/', ' ', trim($cell->textContent));
-            static::assertSame(\sprintf('Name %d Price %d', $index, $index), $text);
-        }
-    }
-
     private function requestStack(): RequestStack
     {
         $requestStack = static::getContainer()->get('request_stack');

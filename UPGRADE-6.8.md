@@ -474,6 +474,11 @@ Successful validation returns HTTP 204.
 `POST /store-api/account/register` was changed to reject a business account without a company in its billing address with `400`, also while the `core.loginRegistration.showAccountTypeSelection` setting is off.
 Send `billingAddress.company` when you register a business account, or `shippingAddress.company` when the registration has no billing address.
 
+## App data is read-only in the Admin API
+
+The Admin API and the Sync API were changed to reject requests that create, update or delete apps and their data, for example `app`, `app_action_button` or `app_payment_method`, with `403`.
+Install, update and remove apps through the extension management or the `app:*` commands instead.
+
 <details>
 
 ## Administration password recovery

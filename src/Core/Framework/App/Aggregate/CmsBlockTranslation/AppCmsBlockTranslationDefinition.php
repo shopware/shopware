@@ -3,16 +3,22 @@
 namespace Shopware\Core\Framework\App\Aggregate\CmsBlockTranslation;
 
 use Shopware\Core\Framework\App\Aggregate\CmsBlock\AppCmsBlockDefinition;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityProtection\EntityProtectionCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityProtection\WriteProtection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 
 /**
  * @internal
  *
  * @codeCoverageIgnore
+ *
+ * @see \Shopware\Tests\Integration\Core\Framework\App\AppApiWriteProtectionTest
  */
 #[Package('discovery')]
 class AppCmsBlockTranslationDefinition extends EntityTranslationDefinition
@@ -49,5 +55,10 @@ class AppCmsBlockTranslationDefinition extends EntityTranslationDefinition
         return new FieldCollection([
             (new StringField('label', 'label'))->addFlags(new Required()),
         ]);
+    }
+
+    protected function defineProtections(): EntityProtectionCollection
+    {
+        return new EntityProtectionCollection(Feature::isActive('v6.8.0.0') ? [new WriteProtection(Context::SYSTEM_SCOPE, Context::USER_SCOPE)] : []);
     }
 }

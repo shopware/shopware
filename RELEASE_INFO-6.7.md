@@ -634,6 +634,13 @@ The route requires the privileges `media:read` and `media:create`.
 
 `GET /api/_action/media/{mediaId}/video-caption-file` returns the text of a caption file from the API origin, for clients that cannot read the media URL because of missing CORS headers.
 
+### Writing app data through the Admin API is deprecated
+
+Creating, updating and deleting apps and their data, for example `app`, `app_action_button` or `app_payment_method`, through the Admin API and the Sync API is deprecated.
+With the `v6.8.0.0` feature flag, these requests return `403`.
+Reading app data through the API stays possible.
+Install, update and remove apps through the extension management or the `app:*` commands instead.
+
 ## App System
 
 ### Send mails from custom flow events triggered through the API

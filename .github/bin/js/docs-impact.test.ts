@@ -603,47 +603,35 @@ test('postComment redacts the configured secret before posting', async () => {
 test('latestEndUserPages keeps the highest article version per page and maps it to its URL', () => {
     assert.deepEqual(
         latestEndUserPages([
-            'shopware-6/settings/countries/v1-6-0-0.md',
-            'shopware-6/settings/countries/v1-10-0-0.md',
-            'shopware-6/settings/countries/v1-5-0-1.md',
-            'shopware-6/settings/index.md',
+            'shopware-6/configuration/settings/shop/countries/v1-6-0-0.md',
+            'shopware-6/configuration/settings/shop/countries/v1-10-0-0.md',
+            'shopware-6/configuration/settings/shop/countries/v1-5-0-1.md',
+            'shopware-6/configuration/index.md',
+            'shopware-6/tutorials-and-faq/troubleshooting/reset-admin-password/v1-0-0.md',
             'shopware-account/settings/user/v1-0-0.md',
-            'shopware-6/migration-en/magento/v1-0-0-0.md',
-            'shopware-6/shopware-en/settings/importexport/v1-4-0-0.md',
-            'shopware-6/en/shopware-6-en/tutorials-and-faq/reset-admin-password/v1-0-0.md',
-            'shopware-6/settings/countries/notes.md',
-            'other/page/v1-0-0-0.md',
+            'shopware-6/configuration/settings/shop/countries/notes.md',
+            'index.md',
         ]),
         [
             {
-                source: 'shopware-6/en/shopware-6-en/tutorials-and-faq/reset-admin-password/v1-0-0.md',
-                target: 'shopware-6/en/shopware-6-en/tutorials-and-faq/reset-admin-password.md',
-                url: 'https://docs.shopware.com/en/en/shopware-6-en/tutorials-and-faq/reset-admin-password',
+                source: 'shopware-6/configuration/index.md',
+                target: 'shopware-6/configuration.md',
+                url: 'https://docs.shopware.com/en/shopware-6/configuration/',
             },
             {
-                source: 'shopware-6/migration-en/magento/v1-0-0-0.md',
-                target: 'shopware-6/migration-en/magento.md',
-                url: 'https://docs.shopware.com/en/migration-en/magento',
+                source: 'shopware-6/configuration/settings/shop/countries/v1-10-0-0.md',
+                target: 'shopware-6/configuration/settings/shop/countries.md',
+                url: 'https://docs.shopware.com/en/shopware-6/configuration/settings/shop/countries/',
             },
             {
-                source: 'shopware-6/settings/index.md',
-                target: 'shopware-6/settings.md',
-                url: 'https://docs.shopware.com/en/shopware-6-en/settings',
-            },
-            {
-                source: 'shopware-6/settings/countries/v1-10-0-0.md',
-                target: 'shopware-6/settings/countries.md',
-                url: 'https://docs.shopware.com/en/shopware-6-en/settings/countries',
-            },
-            {
-                source: 'shopware-6/shopware-en/settings/importexport/v1-4-0-0.md',
-                target: 'shopware-6/shopware-en/settings/importexport.md',
-                url: 'https://docs.shopware.com/en/shopware-en/settings/importexport',
+                source: 'shopware-6/tutorials-and-faq/troubleshooting/reset-admin-password/v1-0-0.md',
+                target: 'shopware-6/tutorials-and-faq/troubleshooting/reset-admin-password.md',
+                url: 'https://docs.shopware.com/en/shopware-6/tutorials-and-faq/troubleshooting/reset-admin-password/',
             },
             {
                 source: 'shopware-account/settings/user/v1-0-0.md',
                 target: 'shopware-account/settings/user.md',
-                url: 'https://docs.shopware.com/en/account-en/settings/user',
+                url: 'https://docs.shopware.com/en/shopware-account/settings/user/',
             },
         ],
     );
@@ -661,7 +649,7 @@ test('buildEndUserDocs writes one file per page with its URL on the first line',
     assert.equal(buildEndUserDocs(content, out), 100);
     assert.equal(
         readFileSync(join(out, 'shopware-6', 'page-7.md'), 'utf8'),
-        'URL: https://docs.shopware.com/en/shopware-6-en/page-7\n\nnew 7',
+        'URL: https://docs.shopware.com/en/shopware-6/page-7/\n\nnew 7',
     );
 });
 

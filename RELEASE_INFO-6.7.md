@@ -466,6 +466,9 @@ An installation of a Shopware release now reads the translation package of its o
 This applies to the Administration, the `translation:*` commands and the scheduled translation update.
 With the next update of the translations, an installation that read the newest translations so far is moved to the package of its release.
 
+The package also holds the plugin translations, fixed at the same point in time as the Shopware translations.
+Translations of snippets that a plugin adds afterwards are missing until the installation is updated to the next Shopware minor, or until it reads the newest translations.
+
 An installation that sets its own `repository_url` or `metadata_url`, or an `archive_manifest_url` outside the releases of the translations repository, keeps reading only those, so a mirror is not bypassed.
 Set `package_files_url`, and `archive_packages_url` for the archive download, to read packages from your mirror.
 

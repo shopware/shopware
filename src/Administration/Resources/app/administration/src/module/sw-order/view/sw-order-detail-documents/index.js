@@ -3,6 +3,7 @@
  */
 
 import template from './sw-order-detail-documents.html.twig';
+import './sw-order-detail-documents.scss';
 import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 
 const { Store } = Shopware;

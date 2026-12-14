@@ -3,8 +3,10 @@
 namespace Shopware\Core\Framework\Mcp\Privilege;
 
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Api\Acl\Role\AclRoleDefinition;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
@@ -185,7 +187,32 @@ class McpToolPrivilegeEnforcer
             $operations = $this->operationsOfRecords($operations, (string) $entity, $arguments[$rule['recordsArgument']] ?? null, $context);
         }
 
-        return array_map(static fn (string $operation): string => $entity . ':' . $operation, $operations);
+        return $this->dalPrivileges((string) $entity, $operations);
+    }
+
+    /**
+     * The privileges the DAL checks for the operations on the entity, see AclWriteValidator: a write to a
+     * translation is checked against its parent entity, an insert or update of it needs `update` of the parent,
+     * which exists already, and a delete needs `delete` of the parent. Reading a translation needs its own `read`.
+     *
+     * @param list<string> $operations
+     *
+     * @return list<string>
+     */
+    private function dalPrivileges(string $entity, array $operations): array
+    {
+        $definition = $this->registry->getByEntityName($entity);
+        if (!$definition instanceof EntityTranslationDefinition) {
+            return array_map(static fn (string $operation): string => $entity . ':' . $operation, $operations);
+        }
+
+        $parent = $definition->getParentDefinition()->getEntityName();
+
+        return array_values(array_unique(array_map(static fn (string $operation): string => match ($operation) {
+            AclRoleDefinition::PRIVILEGE_CREATE, AclRoleDefinition::PRIVILEGE_UPDATE => $parent . ':' . AclRoleDefinition::PRIVILEGE_UPDATE,
+            AclRoleDefinition::PRIVILEGE_DELETE => $parent . ':' . AclRoleDefinition::PRIVILEGE_DELETE,
+            default => $entity . ':' . $operation,
+        }, $operations)));
     }
 
     /**

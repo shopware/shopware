@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
@@ -51,6 +52,51 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $enforcer = $this->enforcer(['tool' => [$this->rule(entityParam: 'entity', operations: ['read'])]]);
 
         static::assertSame(['product:read'], $enforcer->requiredPrivileges('tool', ['entity' => 'product']));
+    }
+
+    /**
+     * AclWriteValidator checks a write to a translation against its parent entity, so the enforcer names the same
+     * privilege: a caller with only `currency_translation:update` would pass the enforcer and fail in the DAL, and a
+     * caller with `currency:update` would be denied a write the DAL allows.
+     *
+     * @param list<string> $operations
+     * @param list<string> $expected
+     */
+    #[DataProvider('translationOperationsProvider')]
+    public function testAWriteToATranslationNeedsThePrivilegeOfItsParent(array $operations, array $expected): void
+    {
+        $parent = static::createStub(EntityDefinition::class);
+        $parent->method('getEntityName')->willReturn('currency');
+
+        $translation = static::createStub(EntityTranslationDefinition::class);
+        $translation->method('getEntityName')->willReturn('currency_translation');
+        $translation->method('getParentDefinition')->willReturn($parent);
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getByEntityName')->willReturn($translation);
+
+        $enforcer = new McpToolPrivilegeEnforcer(
+            ['tool' => [$this->rule(entityParam: 'entity', operations: $operations)]],
+            ['tool'],
+            static::createStub(AppMcpPrivilegeProvider::class),
+            $registry,
+            new McpRecordExistence(static::createStub(Connection::class)),
+        );
+
+        static::assertSame($expected, $enforcer->requiredPrivileges('tool', ['entity' => 'currency_translation']));
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, list<string>}>
+     */
+    public static function translationOperationsProvider(): iterable
+    {
+        yield 'read stays on the translation' => [['read'], ['currency_translation:read']];
+        yield 'create is an update of the parent' => [['create'], ['currency:update']];
+        yield 'update is an update of the parent' => [['update'], ['currency:update']];
+        yield 'create and update need the update of the parent once' => [['create', 'update'], ['currency:update']];
+        yield 'delete is a delete of the parent' => [['delete'], ['currency:delete']];
     }
 
     public function testEntityPrivilegeNeedsAnEntity(): void

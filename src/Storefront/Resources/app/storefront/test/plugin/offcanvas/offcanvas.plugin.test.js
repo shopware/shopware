@@ -63,12 +63,18 @@ describe('OffCanvas tests', () => {
         window.addEventListener('error', onError);
 
         OffCanvas.open('First content');
+        const firstOffCanvas = OffCanvas.getOffCanvas()[0];
         jest.advanceTimersByTime(delay);
-        OffCanvas.open('Second content');
+
+        const callback = jest.fn();
+        OffCanvas.open('Second content', callback);
 
         jest.runAllTimers();
 
         expect(OffCanvas.getOffCanvas()).toHaveLength(1);
+        expect(OffCanvas.getOffCanvas()[0]).toBe(firstOffCanvas);
+        expect(firstOffCanvas.innerHTML).toBe('Second content');
+        expect(callback).toHaveBeenCalledTimes(1);
         expect(document.querySelectorAll('.offcanvas-backdrop')).toHaveLength(1);
 
         OffCanvas.close();
@@ -577,18 +583,15 @@ describe('OffCanvas tests', () => {
         const mockInstance = { dispose: mockDispose };
         const getInstanceSpy = jest.spyOn(bootstrap.Offcanvas, 'getInstance').mockReturnValue(mockInstance);
 
-        // Open second offcanvas (should remove first one)
-        OffCanvas.open('Second offcanvas');
-        jest.runAllTimers();
+        // Remove existing offcanvas directly
+        OffCanvasInstance._removeExistingOffCanvas();
 
         // Verify dispose was called on the first offcanvas instance
         expect(getInstanceSpy).toHaveBeenCalledWith(firstOffcanvas);
         expect(mockDispose).toHaveBeenCalled();
 
-        // Verify only one offcanvas exists
-        const allOffcanvas = document.querySelectorAll('.js-offcanvas-singleton');
-        expect(allOffcanvas.length).toBe(1);
-        expect(allOffcanvas[0].innerHTML).toBe('Second offcanvas');
+        // Verify no offcanvas remains
+        expect(document.querySelectorAll('.js-offcanvas-singleton').length).toBe(0);
 
         // Cleanup
         getInstanceSpy.mockRestore();

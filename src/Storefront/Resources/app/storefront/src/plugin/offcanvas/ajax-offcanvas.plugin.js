@@ -22,6 +22,13 @@ export default class AjaxOffCanvas extends OffCanvas {
         if (!url) {
             throw new Error('A url must be given!');
         }
+
+        if (OffCanvasInstance._getOpenOffCanvas()) {
+            this.setContent(url, data, callback, closable, delay);
+
+            return;
+        }
+
         // avoid multiple backdrops
         OffCanvasInstance._removeExistingOffCanvas();
 

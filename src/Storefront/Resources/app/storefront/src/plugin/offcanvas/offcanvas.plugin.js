@@ -1,4 +1,3 @@
-import ScrollBarHelper from 'bootstrap/js/dist/util/scrollbar';
 import NativeEventEmitter from 'src/helper/emitter.helper';
 
 // The bootstrap offcanvas class
@@ -46,15 +45,22 @@ class OffCanvasSingleton {
      * @param {array|string} cssClass
      */
     open(content, callback, position, closable, delay, fullwidth, cssClass) {
-        // A replaced OffCanvas hands over its history entry. The state alone is not enough, it survives a page reload.
-        const reusesHistoryEntry = this.exists() && window.history.state === 'offcanvas-open';
+        if (this._getOpenOffCanvas()) {
+            this.setContent(content, delay);
+
+            if (typeof callback === 'function') {
+                callback();
+            }
+
+            return;
+        }
 
         // avoid multiple backdrops
         this._removeExistingOffCanvas();
 
         const offCanvas = this._createOffCanvas(position, fullwidth, cssClass, closable);
         this.setContent(content, delay);
-        this._openOffcanvas(offCanvas, callback, reusesHistoryEntry);
+        this._openOffcanvas(offCanvas, callback);
     }
 
     /**
@@ -141,11 +147,10 @@ class OffCanvasSingleton {
      *
      * @param {HTMLElement} _offCanvas
      * @param {function} callback
-     * @param {boolean} reusesHistoryEntry
      *
      * @private
      */
-    _openOffcanvas(_offCanvas, callback, reusesHistoryEntry) {
+    _openOffcanvas(_offCanvas, callback) {
         window.focusHandler.saveFocusState('offcanvas');
 
         this._disableBackgroundAccessibility(_offCanvas);
@@ -164,7 +169,7 @@ class OffCanvasSingleton {
         if (historyBackTimeout) {
             window.clearTimeout(historyBackTimeout);
             historyBackTimeout = null;
-        } else if (!reusesHistoryEntry) {
+        } else {
             window.history.pushState('offcanvas-open', '');
         }
 
@@ -273,6 +278,24 @@ class OffCanvasSingleton {
     }
 
     /**
+     * Returns the existing offcanvas element if it is currently open or opening.
+     * @returns {HTMLElement|null}
+     * @private
+     */
+    _getOpenOffCanvas() {
+        const offCanvas = this.getOffCanvas()[0];
+        if (!offCanvas || !offCanvas.matches('.show, .showing') || offCanvas.classList.contains('hiding')) {
+            return null;
+        }
+
+        if (!bootstrap.Offcanvas.getInstance(offCanvas)) {
+            return null;
+        }
+
+        return offCanvas;
+    }
+
+    /**
      * Remove all existing offcanvas from DOM
      * @private
      */
@@ -282,17 +305,7 @@ class OffCanvasSingleton {
             // Properly dispose of Bootstrap Offcanvas instance to clean up backdrop
             const offCanvasInstance = bootstrap.Offcanvas.getInstance(offCanvas);
             if (offCanvasInstance && typeof offCanvasInstance.dispose === 'function') {
-                // dispose() keeps the scroll lock, see https://github.com/twbs/bootstrap/issues/42711
-                if (offCanvas.matches('.show, .showing, .hiding')) {
-                    new ScrollBarHelper().reset();
-                }
-
-                // The pending show() callback fails on a disposed instance, see https://github.com/twbs/bootstrap/issues/42858
-                if (offCanvas.classList.contains('showing')) {
-                    offCanvas.addEventListener('shown.bs.offcanvas', () => offCanvasInstance.dispose(), { once: true });
-                } else {
-                    offCanvasInstance.dispose();
-                }
+                offCanvasInstance.dispose();
             }
 
             offCanvas.remove();

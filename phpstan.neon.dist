@@ -77,6 +77,14 @@ parameters:
             paths:
                 - src/Core/Test/Stub/DataAbstractionLayer/StaticSalesChannelRepository.php
 
+        # The factory builds the telemetry value for PHPUnit 11, 12 and 13 on purpose, PHPStan only knows the signatures of the installed version
+        -
+            identifiers:
+                - arguments.count
+                - function.alreadyNarrowedType
+            path: tests/unit/Core/Test/PHPUnit/TelemetryInfoFactory.php
+            reportUnmatched: false
+
         # Route scopes for controllers
         -
            message: '#.* has no route scope defined.*#'

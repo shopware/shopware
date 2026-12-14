@@ -57,7 +57,7 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
         $this->addressRepository = static::getContainer()->get('customer_address.repository');
         $this->systemContext = Context::createDefaultContext();
 
-        $adminSource = new AdminApiSource(null);
+        $adminSource = new AdminApiSource(Uuid::randomHex());
         $adminSource->setIsAdmin(true);
 
         $this->adminContext = Context::createDefaultContext($adminSource);

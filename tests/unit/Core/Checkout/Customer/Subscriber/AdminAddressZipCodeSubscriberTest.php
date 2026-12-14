@@ -244,7 +244,7 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
      */
     private function createEvent(array $commands, ?ContextSource $source = null): PreWriteValidationEvent
     {
-        $context = Context::createDefaultContext($source ?? new AdminApiSource(null));
+        $context = Context::createDefaultContext($source ?? new AdminApiSource(Uuid::randomHex()));
 
         return new PreWriteValidationEvent(WriteContext::createFromContext($context), $commands);
     }

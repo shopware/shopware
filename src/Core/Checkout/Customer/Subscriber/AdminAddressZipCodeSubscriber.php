@@ -36,7 +36,9 @@ final readonly class AdminAddressZipCodeSubscriber implements EventSubscriberInt
 
     public function validate(PreWriteValidationEvent $event): void
     {
-        if (!$event->getContext()->getSource() instanceof AdminApiSource) {
+        $source = $event->getContext()->getSource();
+
+        if (!$source instanceof AdminApiSource || !$source->isDirectUser()) {
             return;
         }
 

@@ -292,7 +292,11 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         expect(wrapper.find('sw-customer-address-form-stub').exists()).toBe(true);
     });
 
-    it.activeFeatureFlags(['v6.8.0.0'])('should pass validation errors to meteor tabs', async () => {
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23624
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])('should pass zip validation errors to both address tabs', async () => {
         wrapper = await createWrapper();
 
         Shopware.Store.get('error').addApiError({
@@ -306,12 +310,12 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         });
 
         Shopware.Store.get('error').addApiError({
-            expression: 'customer_address.1.street',
+            expression: 'customer_address.1.zipcode',
             error: new ShopwareError({
-                code: 'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
-                detail: 'This value should not be blank.',
+                code: 'ZIP_CODE_INVALID',
+                detail: 'This value is not a valid ZIP code for country DE',
                 status: '400',
-                template: 'This value should not be blank.',
+                template: 'This value is not a valid ZIP code for country DE',
             }),
         });
 

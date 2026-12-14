@@ -59,6 +59,7 @@ export default {
                     'street',
                     'city',
                     'countryId',
+                    'zipcode',
                 ],
             },
         }),

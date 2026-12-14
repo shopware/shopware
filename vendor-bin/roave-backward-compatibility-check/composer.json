@@ -13,6 +13,13 @@
             "cweagans/composer-patches": true,
             "bamarni/composer-bin-plugin": true,
             "phpstan/extension-installer": true
+        },
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-m8t6-hj2n-hhkz": "azjezz/psl 3.x is only used by the BC check in CI; the fixed psl 6.4 needs a roave/backward-compatibility-check version that requires PHP 8.3"
+                }
+            }
         }
     },
     "require": {

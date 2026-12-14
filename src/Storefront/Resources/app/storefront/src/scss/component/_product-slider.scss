@@ -12,17 +12,6 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
         border-radius: $border-radius;
         padding: 25px;
     }
-
-    // Make room for the 30px wide arrow buttons plus a small gap, so they do not touch the first and last box.
-    &.has-nav-outside {
-        padding-left: 40px;
-        padding-right: 40px;
-
-        // The padding is wider than the gutter, so clip the slides to keep the next one from showing in it.
-        .tns-ovh {
-            overflow: hidden;
-        }
-    }
 }
 
 .product-slider-container {
@@ -50,6 +39,13 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
 .product-slider-controls-next {
     border-color: transparent;
     background: none;
+
+    // Outside arrows sit in the slider's 25px side padding, so they are narrower than the base 30px to leave a gap to the boxes.
+    // Widening the padding instead would lower the number of boxes per slide, which is computed from the inner width.
+    &.is-nav-prev-outside,
+    &.is-nav-next-outside {
+        width: 20px;
+    }
 
     &.is-nav-prev-inside,
     &.is-nav-next-inside {

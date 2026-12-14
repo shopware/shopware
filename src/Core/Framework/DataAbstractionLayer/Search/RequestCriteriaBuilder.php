@@ -476,6 +476,7 @@ class RequestCriteriaBuilder
         $limit = $criteria->getLimit() ?? 0;
 
         $offset = $limit * ($page - 1);
+        // An integer overflow turns the result into a float, see https://www.php.net/manual/en/language.types.integer.php#language.types.integer.overflow
         if (!\is_int($offset)) {
             $searchRequestException->add(new InvalidPageQueryException($page), '/page');
 
@@ -589,16 +590,18 @@ class RequestCriteriaBuilder
      */
     private function addSorting(mixed $sort, Criteria $criteria, EntityDefinition $definition, SearchRequestException $searchException): void
     {
+        if (!\is_array($sort) && !\is_string($sort)) {
+            $searchException->add(DataAbstractionLayerException::invalidSortQuery('The "sort" parameter needs to be a sorting array or a comma separated list of fields', '/sort'), '/sort');
+
+            return;
+        }
+
         try {
             if (\is_array($sort)) {
                 $sorting = $this->parseSorting($definition, $sort);
                 $criteria->addSorting(...$sorting);
 
                 return;
-            }
-
-            if (!\is_string($sort)) {
-                throw DataAbstractionLayerException::invalidSortQuery('The "sort" parameter needs to be a sorting array or a comma separated list of fields', '/sort');
             }
 
             $sorting = $this->parseSimpleSorting($definition, $sort);

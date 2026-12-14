@@ -221,7 +221,7 @@ class CreateAppCommand extends Command
         ];
 
         return array_combine(
-            array_map(static fn (array $property) => $property['name'], $properties),
+            array_map(static fn (array $property): string => $property['name'], $properties),
             $properties
         );
     }

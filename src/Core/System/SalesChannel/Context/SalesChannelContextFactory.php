@@ -5,6 +5,7 @@ namespace Shopware\Core\System\SalesChannel\Context;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\ShippingLocation;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Tax\AbstractTaxDetector;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressCollection;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupCollection;
@@ -34,6 +35,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\Tax\Aggregate\TaxRule\TaxRuleCollection;
 use Shopware\Core\System\Tax\Aggregate\TaxRule\TaxRuleEntity;
 use Shopware\Core\System\Tax\TaxCollection;
+use Shopware\Core\System\Tax\TaxEntity;
 use Shopware\Core\System\Tax\TaxRuleType\TaxRuleTypeFilterInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
@@ -61,6 +63,7 @@ class SalesChannelContextFactory extends AbstractSalesChannelContextFactory
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly EntityRepository $currencyCountryRepository,
         private readonly AbstractBaseSalesChannelContextFactory $baseSalesChannelContextFactory,
+        private readonly IntraCommunityTaxResolver $intraCommunityTaxResolver,
         private readonly EntityRepository $countryRepository,
     ) {
     }
@@ -107,8 +110,8 @@ class SalesChannelContextFactory extends AbstractSalesChannelContextFactory
             $customerGroup = $base->getCurrentCustomerGroup();
         }
 
-        // loads tax rules based on active customer and delivery address
-        $taxRules = $this->getTaxRules($base, $customer, $shippingLocation);
+        $taxLocation = $this->getTaxLocation($base, $customer, $shippingLocation);
+        $taxRules = $this->getTaxRules($base, $customer, $taxLocation);
 
         // detect active payment method, first check if checkout defined other payment method, otherwise validate if customer logged in, at least use shop default
         $payment = $this->getPaymentMethod($options, $base, $customer);
@@ -150,6 +153,7 @@ class SalesChannelContextFactory extends AbstractSalesChannelContextFactory
 
         $salesChannelContext->setMeasurementSystem($base->getMeasurementSystemInfo());
         $salesChannelContext->setProspectiveCustomer($prospectiveCustomer);
+        $salesChannelContext->setBillingTaxRules($this->getBillingTaxRules($base, $customer, $shippingLocation));
 
         if (\is_array($options[SalesChannelContextService::PERMISSIONS] ?? null)) {
             $salesChannelContext->setPermissions($options[SalesChannelContextService::PERMISSIONS]);
@@ -169,9 +173,40 @@ class SalesChannelContextFactory extends AbstractSalesChannelContextFactory
         return $salesChannelContext;
     }
 
+    private function getTaxLocation(BaseSalesChannelContext $context, ?CustomerEntity $customer, ShippingLocation $shippingLocation): ShippingLocation
+    {
+        $taxCountryId = $this->intraCommunityTaxResolver->getTaxCountryId($customer, $shippingLocation->getCountry(), $context->getSalesChannelId());
+        if ($taxCountryId === $shippingLocation->getCountry()->getId()) {
+            return $shippingLocation;
+        }
+
+        $criteria = new Criteria([$taxCountryId]);
+        $criteria->setTitle('context-factory::tax-country');
+        $sellerCountry = $this->countryRepository->search($criteria, $context->getContext())->getEntities()->first();
+
+        // Origin VAT must not change delivery or cash rounding
+        return $sellerCountry === null ? $shippingLocation : ShippingLocation::createFromCountry($sellerCountry);
+    }
+
+    private function getBillingTaxRules(BaseSalesChannelContext $context, ?CustomerEntity $customer, ShippingLocation $shippingLocation): ?TaxCollection
+    {
+        $billingAddress = $customer?->getActiveBillingAddress();
+        $billingCountry = $billingAddress?->getCountry();
+        if ($billingAddress === null
+            || $billingCountry === null
+            || $billingAddress->getId() === $shippingLocation->getAddress()?->getId()
+            || !$this->intraCommunityTaxResolver->isTaxedByBillingCountry($customer, $billingCountry, $context->getSalesChannelId())
+        ) {
+            return null;
+        }
+
+        return $this->getTaxRules($context, $customer, $this->getTaxLocation($context, $customer, ShippingLocation::createFromAddress($billingAddress)));
+    }
+
     private function getTaxRules(BaseSalesChannelContext $context, ?CustomerEntity $customer, ShippingLocation $shippingLocation): TaxCollection
     {
-        $taxes = $context->getTaxRules()->getElements();
+        // the taxes of the base context are matched against the shipping and the billing address
+        $taxes = array_map(static fn (TaxEntity $tax): TaxEntity => clone $tax, $context->getTaxRules()->getElements());
 
         foreach ($taxes as $tax) {
             $taxRules = $tax->getRules();

@@ -857,7 +857,7 @@ class MailAttachmentsBuilderTest extends TestCase
         $documentRepository
             ->expects($this->once())
             ->method('search')
-            ->willReturnCallback(static fn (Criteria $criteria, Context $context) => new EntitySearchResult(
+            ->willReturnCallback(static fn (Criteria $criteria, Context $context): EntitySearchResult => new EntitySearchResult(
                 'document',
                 1,
                 new DocumentCollection([$document]),
@@ -909,7 +909,7 @@ class MailAttachmentsBuilderTest extends TestCase
         $documentRepository = static::createStub(EntityRepository::class);
         $documentRepository
             ->method('search')
-            ->willReturnCallback(static fn (Criteria $criteria, Context $context) => new EntitySearchResult(
+            ->willReturnCallback(static fn (Criteria $criteria, Context $context): EntitySearchResult => new EntitySearchResult(
                 'document',
                 1,
                 new DocumentCollection([$document]),

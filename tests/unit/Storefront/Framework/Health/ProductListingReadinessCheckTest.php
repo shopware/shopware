@@ -255,7 +255,7 @@ class ProductListingReadinessCheckTest extends TestCase
         static::assertSame([
             $this->ids->get('domain-sales-channel-1'),
             $this->ids->get('domain-sales-channel-2'),
-        ], array_map(static fn (SalesChannelDomain $domain) => $domain->id, $this->contextDomains));
+        ], array_map(static fn (SalesChannelDomain $domain): string => $domain->id, $this->contextDomains));
     }
 
     /**

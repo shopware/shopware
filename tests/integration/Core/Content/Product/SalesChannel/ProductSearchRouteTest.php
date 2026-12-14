@@ -174,6 +174,29 @@ class ProductSearchRouteTest extends TestCase
         static::assertCount(2, $response['elements'], 'The limit of the compressed criteria wins over the plain query parameter');
     }
 
+    public function testQueryReadsSearchAndListingFiltersFromJson(): void
+    {
+        $browser = self::$browser;
+        $content = json_encode(['manufacturer' => self::$ids->get('manufacturer'), 'limit' => 1], \JSON_THROW_ON_ERROR);
+        $browser->request('POST', '/store-api/search', server: ['CONTENT_TYPE' => 'application/json'], content: $content);
+        static::assertSame(200, $browser->getResponse()->getStatusCode());
+        $expected = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+
+        $browser->request('QUERY', '/store-api/search', server: ['CONTENT_TYPE' => 'application/json'], content: $content);
+
+        static::assertSame(200, $browser->getResponse()->getStatusCode());
+        $actual = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame($expected, $actual);
+        static::assertCount(1, $actual['elements']);
+        static::assertSame(self::$ids->get('manufacturer'), $actual['elements'][0]['manufacturerId']);
+
+        $browser->request('QUERY', '/store-api/search', server: ['CONTENT_TYPE' => 'application/json'], content: '{"search":"YAYY","limit":1}');
+
+        static::assertSame(200, $browser->getResponse()->getStatusCode());
+        $actual = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame([], $actual['elements']);
+    }
+
     public function testSearchTermOfTheCompressedCriteriaIsReadBySuggest(): void
     {
         $browser = self::$browser;

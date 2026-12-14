@@ -63,6 +63,81 @@
     },
     "paths": {
         "/snippet": {
+            "query": {
+                "tags": [
+                    "Experimental",
+                    "System & Context"
+                ],
+                "summary": "Fetch resolved snippets",
+                "description": "Returns the fully resolved snippets (translations) for the authenticated sales channel as a flat key-value map. The language is taken from the `sw-language-id` header, the snippet set is resolved via the sales channel domains with a fallback to the locale of the language. The language fallback chain is already merged server-side, so values are never null.\n\nThe response carries an `ETag` header; send it back via `If-None-Match` to receive a `304 Not Modified` without a body when nothing changed.\n\nExperimental API, not part of our backwards compatibility promise, thus this API can introduce breaking changes at any time.",
+                "operationId": "readSnippetsQuery",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/swLanguageId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The resolved snippets as a list of sets, one per language. Contains a single set for the context language unless `languageIds` requests more.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "apiAlias",
+                                        "sets"
+                                    ],
+                                    "properties": {
+                                        "apiAlias": {
+                                            "type": "string",
+                                            "const": "snippet_set_result_list"
+                                        },
+                                        "sets": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SnippetSetResult"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "304": {
+                        "description": "Not modified. Returned when the `If-None-Match` request header matches the current `ETag`."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/401"
+                    }
+                },
+                "security": [
+                    {
+                        "ApiKey": []
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "prefixes": {
+                                        "type": "string",
+                                        "description": "Comma-separated list of namespace prefixes to limit the result, e.g. `checkout,account.login`. Prefixes match whole key segments, a trailing dot is optional: `checkout` matches `checkout.cart.title` but not `checkoutConfirm.title`. At most 50 distinct prefixes are allowed per request."
+                                    },
+                                    "languageIds": {
+                                        "type": "string",
+                                        "description": "Comma-separated list of language ids to fetch multiple languages in one request. Every id must be assigned to the sales channel. Defaults to the context language of the `sw-language-id` header."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "get": {
                 "tags": [
                     "Experimental",

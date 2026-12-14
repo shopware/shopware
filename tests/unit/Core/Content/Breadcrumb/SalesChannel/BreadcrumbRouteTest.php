@@ -87,6 +87,19 @@ class BreadcrumbRouteTest extends TestCase
         $this->breadcrumbRoute->getDecorated();
     }
 
+    public function testQueryReadsTheReferrerFromTheBody(): void
+    {
+        $builder = $this->createMock(CategoryBreadcrumbBuilder::class);
+        $builder->expects($this->once())->method('getProductBreadcrumbUrls')
+            ->with('product-id', 'category-id', $this->context)
+            ->willReturn(new BreadcrumbCollection());
+        $route = new BreadcrumbRoute($builder, $this->cacheTagCollector, new ExtensionDispatcher(new EventDispatcher()));
+        $request = Request::create('/store-api/breadcrumb/product-id', 'QUERY', ['referrerCategoryId' => 'category-id']);
+        $request->attributes->set('id', 'product-id');
+
+        static::assertCount(0, $route->load($request, $this->context)->getBreadcrumbCollection());
+    }
+
     public function testLoadProductBreadcrumbReturnsCorrectBreadcrumb(): void
     {
         $request = new Request(['type' => 'product'], [], ['id' => 'productId1']);

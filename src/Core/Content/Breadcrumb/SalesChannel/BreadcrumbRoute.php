@@ -41,7 +41,7 @@ class BreadcrumbRoute extends AbstractBreadcrumbRoute
         path: '/store-api/breadcrumb/{id}',
         name: 'store-api.breadcrumb',
         requirements: ['id' => '[0-9a-f]{32}'],
-        methods: [Request::METHOD_GET],
+        methods: [Request::METHOD_GET, Request::METHOD_QUERY],
         defaults: [PlatformRequest::ATTRIBUTE_HTTP_CACHE => true]
     )]
     public function load(Request $request, SalesChannelContext $salesChannelContext): BreadcrumbRouteResponse
@@ -56,13 +56,14 @@ class BreadcrumbRoute extends AbstractBreadcrumbRoute
     private function _load(Request $request, SalesChannelContext $salesChannelContext): BreadcrumbRouteResponse
     {
         $id = $request->attributes->get('id', '');
-        $type = $request->query->get('type', 'product');
+        $parameters = $request->isMethod(Request::METHOD_QUERY) ? $request->request : $request->query;
+        $type = $parameters->getString('type', 'product');
         if ($type === 'category') {
             $breadcrumb = $this->getCategories($id, $salesChannelContext);
         } else {
             $breadcrumb = $this->tryToGetCategoriesFromProductOrCategory(
                 $id,
-                $request->query->get('referrerCategoryId', ''),
+                $parameters->getString('referrerCategoryId'),
                 $salesChannelContext
             );
         }

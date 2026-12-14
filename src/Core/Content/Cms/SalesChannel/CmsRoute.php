@@ -37,7 +37,7 @@ class CmsRoute extends AbstractCmsRoute
     #[Route(
         path: '/store-api/cms/{id}',
         name: 'store-api.cms.detail',
-        methods: [Request::METHOD_GET, Request::METHOD_POST],
+        methods: [Request::METHOD_GET, Request::METHOD_POST, Request::METHOD_QUERY],
         defaults: [PlatformRequest::ATTRIBUTE_HTTP_CACHE => true],
     )]
     public function load(string $id, Request $request, SalesChannelContext $context): CmsRouteResponse

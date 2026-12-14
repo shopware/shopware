@@ -47,7 +47,7 @@ class CountryRoute extends AbstractCountryRoute
     #[Route(
         path: '/store-api/country',
         name: 'store-api.country',
-        methods: [Request::METHOD_GET, Request::METHOD_POST],
+        methods: [Request::METHOD_GET, Request::METHOD_POST, Request::METHOD_QUERY],
         defaults: [PlatformRequest::ATTRIBUTE_ENTITY => CountryDefinition::ENTITY_NAME, PlatformRequest::ATTRIBUTE_HTTP_CACHE => true],
     )]
     public function load(Request $request, Criteria $criteria, SalesChannelContext $context): CountryRouteResponse

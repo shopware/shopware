@@ -58,7 +58,7 @@ class ProductReviewRoute extends AbstractProductReviewRoute
     #[Route(
         path: '/store-api/product/{productId}/reviews',
         name: 'store-api.product-review.list',
-        methods: [Request::METHOD_POST, Request::METHOD_GET],
+        methods: [Request::METHOD_POST, Request::METHOD_GET, Request::METHOD_QUERY],
         defaults: [PlatformRequest::ATTRIBUTE_ENTITY => ProductReviewDefinition::ENTITY_NAME, PlatformRequest::ATTRIBUTE_HTTP_CACHE => true]
     )]
     public function load(string $productId, Request $request, SalesChannelContext $context, Criteria $criteria): ProductReviewRouteResponse

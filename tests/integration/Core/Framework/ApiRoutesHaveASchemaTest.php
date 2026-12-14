@@ -42,6 +42,7 @@ class ApiRoutesHaveASchemaTest extends TestCase
         'patch' => true,
         'post' => true,
         'put' => true,
+        'query' => true,
         'trace' => true,
     ];
 

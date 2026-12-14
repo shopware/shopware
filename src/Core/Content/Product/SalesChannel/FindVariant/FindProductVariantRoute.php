@@ -50,7 +50,7 @@ class FindProductVariantRoute extends AbstractFindProductVariantRoute
     #[Route(
         path: '/store-api/product/{productId}/find-variant',
         name: 'store-api.product.find-variant',
-        methods: [Request::METHOD_POST, Request::METHOD_GET],
+        methods: [Request::METHOD_POST, Request::METHOD_GET, Request::METHOD_QUERY],
         defaults: [PlatformRequest::ATTRIBUTE_ENTITY => ProductDefinition::ENTITY_NAME, PlatformRequest::ATTRIBUTE_HTTP_CACHE => true]
     )]
     public function load(string $productId, Request $request, SalesChannelContext $context): FindProductVariantRouteResponse

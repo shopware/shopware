@@ -57,7 +57,7 @@ class LandingPageRoute extends AbstractLandingPageRoute
     #[Route(
         path: '/store-api/landing-page/{landingPageId}',
         name: 'store-api.landing-page.detail',
-        methods: [Request::METHOD_GET, Request::METHOD_POST],
+        methods: [Request::METHOD_GET, Request::METHOD_POST, Request::METHOD_QUERY],
         defaults: [PlatformRequest::ATTRIBUTE_HTTP_CACHE => true],
     )]
     public function load(string $landingPageId, Request $request, SalesChannelContext $context): LandingPageRouteResponse

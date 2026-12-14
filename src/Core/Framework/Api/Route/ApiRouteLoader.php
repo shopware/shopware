@@ -70,7 +70,7 @@ class ApiRouteLoader extends Loader
 
             // detail routes
             $route = new Route('/api/' . $resourceName . '/{path}');
-            $route->setMethods(['GET']);
+            $route->setMethods(['GET', 'QUERY']);
             $route->setDefault('_controller', $class . '::detail');
             $route->setDefault('entityName', $resourceName);
             $route->setDefault(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [ApiRouteScope::ID]);
@@ -98,7 +98,7 @@ class ApiRouteLoader extends Loader
 
             // list routes
             $route = new Route('/api/' . $resourceName . '{path}');
-            $route->setMethods(['GET']);
+            $route->setMethods(['GET', 'QUERY']);
             $route->setDefault('_controller', $class . '::list');
             $route->setDefault('entityName', $resourceName);
             $route->setDefault(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [ApiRouteScope::ID]);
@@ -107,7 +107,7 @@ class ApiRouteLoader extends Loader
             $routes->add('api.' . $entityName . '.list', $route);
 
             $route = new Route('/api/search/' . $resourceName . '{path}');
-            $route->setMethods(['POST']);
+            $route->setMethods(['POST', 'QUERY']);
             $route->setDefault('_controller', $class . '::search');
             $route->setDefault('entityName', $resourceName);
             $route->setDefault(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [ApiRouteScope::ID]);
@@ -116,7 +116,7 @@ class ApiRouteLoader extends Loader
             $routes->add('api.' . $entityName . '.search', $route);
 
             $route = new Route('/api/search-ids/' . $resourceName . '{path}');
-            $route->setMethods(['POST']);
+            $route->setMethods(['POST', 'QUERY']);
             $route->setDefault('_controller', $class . '::searchIds');
             $route->setDefault('entityName', $resourceName);
             $route->setDefault(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [ApiRouteScope::ID]);
@@ -125,7 +125,7 @@ class ApiRouteLoader extends Loader
             $routes->add('api.' . $entityName . '.search-ids', $route);
 
             $route = new Route('/api/aggregate/' . $resourceName . '{path}');
-            $route->setMethods(['POST']);
+            $route->setMethods(['POST', 'QUERY']);
             $route->setDefault('_controller', $class . '::aggregate');
             $route->setDefault('entityName', $resourceName);
             $route->setDefault(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [ApiRouteScope::ID]);

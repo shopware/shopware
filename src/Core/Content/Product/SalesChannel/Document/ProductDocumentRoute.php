@@ -53,7 +53,7 @@ class ProductDocumentRoute
     #[Route(
         path: '/store-api/product/{productId}/documents',
         name: 'store-api.product.documents',
-        methods: [Request::METHOD_POST, Request::METHOD_GET],
+        methods: [Request::METHOD_POST, Request::METHOD_GET, Request::METHOD_QUERY],
         defaults: [PlatformRequest::ATTRIBUTE_ENTITY => ProductDocumentDefinition::ENTITY_NAME, PlatformRequest::ATTRIBUTE_HTTP_CACHE => true]
     )]
     public function load(string $productId, Request $request, SalesChannelContext $context, Criteria $criteria): ProductDocumentRouteResponse

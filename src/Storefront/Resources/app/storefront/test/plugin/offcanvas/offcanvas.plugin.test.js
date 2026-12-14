@@ -139,6 +139,20 @@ describe('OffCanvas tests', () => {
         expect(currentOffCanvas.innerHTML).toBe('Second content');
     });
 
+    it('replaces an open offcanvas that was not created by OffCanvas', () => {
+        jest.useFakeTimers();
+        document.body.innerHTML = '<div class="offcanvas js-offcanvas-singleton show">Existing content</div>';
+        const existingOffCanvas = document.querySelector('.offcanvas');
+
+        OffCanvas.open('New content');
+        jest.runAllTimers();
+
+        const currentOffCanvas = OffCanvas.getOffCanvas()[0];
+        expect(OffCanvas.getOffCanvas()).toHaveLength(1);
+        expect(currentOffCanvas).not.toBe(existingOffCanvas);
+        expect(currentOffCanvas.innerHTML).toBe('New content');
+    });
+
     it('should close', () => {
         jest.useFakeTimers();
 

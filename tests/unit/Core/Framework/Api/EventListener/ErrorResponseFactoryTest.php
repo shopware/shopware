@@ -336,6 +336,41 @@ class ErrorResponseFactoryTest extends TestCase
         static::assertStringEndsWith($suffix, $json['errors'][0]['detail']);
     }
 
+    #[DataProvider('traceArgumentProvider')]
+    public function testTraceArgumentsAreConvertedToValidJsonStrings(string $argument, string $expected): void
+    {
+        // The trace only carries arguments when PHP is told to record them.
+        $ignoreArgs = \ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $exception = self::createExceptionWith($argument);
+        } finally {
+            \ini_set('zend.exception_ignore_args', (string) $ignoreArgs);
+        }
+
+        $response = (new ErrorResponseFactory())->getResponseFromException($exception, true);
+        $json = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertSame([$expected], $json['errors'][0]['meta']['trace'][0]['args']);
+    }
+
+    /**
+     * @return \Generator<string, array{string, string}>
+     */
+    public static function traceArgumentProvider(): \Generator
+    {
+        yield 'a binary id is replaced by its hex form' => [
+            "\x01\x9a\x4e\x2b\x1c\x97\x13\x88\x66\xa4\x42\xb0\x59\x87\x65\x10",
+            'ATTENTION: Converted binary string by the "' . ErrorResponseFactory::class . '": 019a4e2b1c97138866a442b059876510',
+        ];
+
+        yield 'an ISO-8859-1 string is converted to UTF-8' => ["caf\xe9", 'café'];
+
+        yield 'a printable string with 16 characters is kept' => ['0123456789abcdef', '0123456789abcdef'];
+
+        yield 'a UTF-8 string is kept' => ['café', 'café'];
+    }
+
     public function testResourceValueShouldNotThrow(): void
     {
         $fileResource = false;
@@ -363,6 +398,11 @@ class ErrorResponseFactoryTest extends TestCase
                 fclose($fileResource);
             }
         }
+    }
+
+    private static function createExceptionWith(string $argument): \RuntimeException
+    {
+        return new \RuntimeException(\sprintf('Failed with an argument of %d bytes.', \strlen($argument)));
     }
 }
 

@@ -28,6 +28,7 @@ use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegis
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\MonologBundle\MonologBundle;
 use Symfony\Bundle\TwigBundle\TwigBundle;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -54,13 +55,13 @@ class FrameworkTest extends TestCase
         static::assertTrue($container->hasDefinition(CacheClearer::class));
 
         $passes = $container->getCompilerPassConfig()->getBeforeOptimizationPasses();
-        static::assertNotCount(0, array_filter($passes, static fn ($pass) => $pass instanceof FeatureFlagCompilerPass));
-        static::assertNotCount(0, array_filter($passes, static fn ($pass) => $pass instanceof EntityCompilerPass));
-        static::assertNotCount(0, array_filter($passes, static fn ($pass) => $pass instanceof McpToolDiscoveryCompilerPass));
-        static::assertNotCount(0, array_filter($passes, static fn ($pass) => $pass instanceof TwigDebugCommandCompilerPass));
+        static::assertNotCount(0, array_filter($passes, static fn (CompilerPassInterface $pass): bool => $pass instanceof FeatureFlagCompilerPass));
+        static::assertNotCount(0, array_filter($passes, static fn (CompilerPassInterface $pass): bool => $pass instanceof EntityCompilerPass));
+        static::assertNotCount(0, array_filter($passes, static fn (CompilerPassInterface $pass): bool => $pass instanceof McpToolDiscoveryCompilerPass));
+        static::assertNotCount(0, array_filter($passes, static fn (CompilerPassInterface $pass): bool => $pass instanceof TwigDebugCommandCompilerPass));
 
         static::assertFalse($container->hasDefinition(AclTestController::class));
-        static::assertCount(0, array_filter($passes, static fn ($pass) => $pass instanceof DisableRateLimiterCompilerPass));
+        static::assertCount(0, array_filter($passes, static fn (CompilerPassInterface $pass): bool => $pass instanceof DisableRateLimiterCompilerPass));
     }
 
     public function testBuildRegistersTestServicesInTestEnvironment(): void
@@ -70,8 +71,8 @@ class FrameworkTest extends TestCase
         static::assertTrue($container->hasDefinition(AclTestController::class));
 
         $passes = $container->getCompilerPassConfig()->getBeforeOptimizationPasses();
-        static::assertNotCount(0, array_filter($passes, static fn ($pass) => $pass instanceof DisableRateLimiterCompilerPass));
-        static::assertNotCount(0, array_filter($passes, static fn ($pass) => $pass instanceof ContainerVisibilityCompilerPass));
+        static::assertNotCount(0, array_filter($passes, static fn (CompilerPassInterface $pass): bool => $pass instanceof DisableRateLimiterCompilerPass));
+        static::assertNotCount(0, array_filter($passes, static fn (CompilerPassInterface $pass): bool => $pass instanceof ContainerVisibilityCompilerPass));
     }
 
     #[TestDox('boot registers the feature flags and applies the runtime configuration')]

@@ -26,20 +26,31 @@ class Migration1790906511AddGaranGuaranteeTerms extends MigrationStep
 
     public function update(Connection $connection): void
     {
-        $this->addColumn($connection, 'product', 'guarantee_terms_media_id', 'BINARY(16)');
+        $columnAdded = $this->addColumn($connection, 'product', 'guarantee_terms_media_id', 'BINARY(16)');
         $this->addColumn($connection, 'product', 'guarantee_terms_url', 'VARCHAR(2048)');
 
         // inheritance column of the `guaranteeTermsMedia` association, no indexing needed as no product has terms yet
         $this->addColumn($connection, 'product', 'guaranteeTermsMedia', 'BINARY(16)');
 
         if (!$this->indexExists($connection, 'product', 'fk.product.guarantee_terms_media_id')) {
-            $this->executeDdlStatement(
-                $connection,
-                'ALTER TABLE `product`
-                ADD CONSTRAINT `fk.product.guarantee_terms_media_id`
-                    FOREIGN KEY (`guarantee_terms_media_id`)
-                    REFERENCES `media` (`id`) ON DELETE SET NULL ON UPDATE CASCADE'
-            );
+            $foreignKeyChecks = $connection->fetchOne('SELECT @@FOREIGN_KEY_CHECKS');
+
+            // With the checks on, adding a foreign key copies the whole table. A column added in this run has no values to check.
+            if ($columnAdded) {
+                $connection->executeStatement('SET FOREIGN_KEY_CHECKS = 0');
+            }
+
+            try {
+                $this->executeDdlStatement(
+                    $connection,
+                    'ALTER TABLE `product`
+                    ADD CONSTRAINT `fk.product.guarantee_terms_media_id`
+                        FOREIGN KEY (`guarantee_terms_media_id`)
+                        REFERENCES `media` (`id`) ON DELETE SET NULL ON UPDATE CASCADE'
+                );
+            } finally {
+                $connection->executeStatement('SET FOREIGN_KEY_CHECKS = ' . $foreignKeyChecks);
+            }
         }
 
         $update = new MailUpdate(MailTemplateTypes::MAILTYPE_ORDER_CONFIRM);

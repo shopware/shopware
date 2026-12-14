@@ -472,6 +472,7 @@ class ToolSearchTest extends TestCase
         yield '"how many" reads as count' => ['how many orders', 'shopware-entity-aggregate'];
         yield '"number of" reads as count' => ['number of customers', 'shopware-entity-aggregate'];
         yield 'average of an entity field' => ['average price of a product', 'shopware-entity-aggregate'];
+        yield 'total of an entity field' => ['total stock of all products', 'shopware-entity-aggregate'];
         yield 'listing an entity' => ['list orders', 'shopware-entity-search'];
         yield 'deleting an entity' => ['delete customer', 'shopware-entity-delete'];
         yield 'a tool named after the entity' => ['best selling products', 'acme-bestseller-report'];
@@ -498,7 +499,7 @@ class ToolSearchTest extends TestCase
         $entity = ['entity' => ['type' => 'string']];
 
         return [
-            self::tool('shopware-entity-aggregate', 'The correct tool for count, sum, average, and other aggregate questions. Use this for any \'how many\' query.', $entity + ['aggregations' => ['type' => 'string']], $readOnly),
+            self::tool('shopware-entity-aggregate', 'The correct tool for count, sum, total, average, and other aggregate questions. Use this for any \'how many\' query.', $entity + ['aggregations' => ['type' => 'string']], $readOnly),
             self::tool('shopware-entity-delete', 'Delete one entity by ID.', $entity),
             self::tool('shopware-entity-schema', 'Get the field and association schema of a Shopware entity definition: field names, types, and associations for building shopware-entity-search criteria.', $entity, $readOnly),
             self::tool('shopware-entity-search', 'Search, list and filter entities of any type, such as orders and customers. For count/sum/average reporting, use shopware-entity-aggregate instead.', $entity + ['criteria' => ['type' => 'string']], $readOnly),

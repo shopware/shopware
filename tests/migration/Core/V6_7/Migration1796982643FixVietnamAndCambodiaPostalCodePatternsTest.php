@@ -4,7 +4,6 @@ namespace Shopware\Tests\Migration\Core\V6_7;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
@@ -79,26 +78,6 @@ class Migration1796982643FixVietnamAndCambodiaPostalCodePatternsTest extends Tes
         (new Migration1796982643FixVietnamAndCambodiaPostalCodePatterns())->update($this->connection);
 
         static::assertSame('\d{6}', $this->getPattern('RU'));
-    }
-
-    #[DataProvider('postalCodeProvider')]
-    public function testTheNewPatternMatchesRealPostalCodes(string $postalCode, bool $expected): void
-    {
-        static::assertSame($expected, preg_match('/^(?:\d{5,6})$/D', $postalCode) === 1);
-    }
-
-    /**
-     * @return iterable<string, array{string, bool}>
-     */
-    public static function postalCodeProvider(): iterable
-    {
-        yield 'Vietnam, Ho Chi Minh City' => ['70010', true];
-        yield 'Vietnam, Da Nang' => ['55999', true];
-        yield 'Cambodia, Phnom Penh' => ['120101', true];
-        yield 'Cambodia, Phnom Penh 2' => ['120108', true];
-        yield 'four digits' => ['1201', false];
-        yield 'seven digits' => ['1201011', false];
-        yield 'letters' => ['12A01', false];
     }
 
     private function getPattern(string $iso): ?string

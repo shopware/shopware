@@ -10,6 +10,15 @@
                 "summary": "Fetch cross-selling groups of a product",
                 "description": "This route is used to load the cross sellings for a product. A product has several cross selling definitions in which several products are linked. The route returns the cross sellings together with the linked products",
                 "operationId": "readProductCrossSellingsQuery",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NoneFieldsCriteria"
+                            }
+                        }
+                    }
+                },
                 "parameters": [
                     {
                         "name": "productId",
@@ -1274,6 +1283,7 @@
                     }
                 ],
                 "requestBody": {
+                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {

@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -47,6 +48,16 @@ class QueryReadRoutesTest extends TestCase
         $router->matchRequest(Request::create($path, 'QUERY'));
     }
 
+    #[DataProvider('customEntityReadRoutes')]
+    public function testCustomEntityQueryResolvesToTheIntendedReadRoute(string $path, string $routeName): void
+    {
+        $router = static::getContainer()->get(RouterInterface::class);
+
+        $match = $router->matchRequest(Request::create($path, 'QUERY'));
+
+        static::assertSame($routeName, $match['_route']);
+    }
+
     public function testStoreQueryMatchesPostForBodyCriteriaAndProjection(): void
     {
         $browser = $this->getSalesChannelBrowser();
@@ -72,11 +83,13 @@ class QueryReadRoutesTest extends TestCase
         $browser = $this->getSalesChannelBrowser();
         $browser->request('POST', '/store-api/account/customer');
         $expectedStatus = $browser->getResponse()->getStatusCode();
-        static::assertGreaterThanOrEqual(400, $expectedStatus);
+        static::assertSame(Response::HTTP_FORBIDDEN, $expectedStatus);
 
         $browser->request('QUERY', '/store-api/account/customer');
 
         static::assertSame($expectedStatus, $browser->getResponse()->getStatusCode());
+        $data = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame(RoutingException::CUSTOMER_NOT_LOGGED_IN_CODE, $data['errors'][0]['code']);
     }
 
     #[DataProvider('adminReadRoutes')]
@@ -135,6 +148,17 @@ class QueryReadRoutesTest extends TestCase
     {
         yield 'entity collection' => ['/api/language'];
         yield 'entity search' => ['/api/search/language'];
+    }
+
+    public static function customEntityReadRoutes(): \Generator
+    {
+        foreach (['custom-entity-' => 'custom_entity_entity', 'ce-' => 'ce_entity'] as $prefix => $routePrefix) {
+            yield $prefix . 'detail' => ['/api/' . $prefix . 'example/' . Defaults::LANGUAGE_SYSTEM, 'api.' . $routePrefix . '.detail'];
+            yield $prefix . 'list' => ['/api/' . $prefix . 'example', 'api.' . $routePrefix . '.list'];
+            foreach (['search', 'search-ids', 'aggregate'] as $operation) {
+                yield $prefix . $operation => ['/api/' . $operation . '/' . $prefix . 'example', 'api.' . $routePrefix . '.' . $operation];
+            }
+        }
     }
 
     public static function unsafeRoutes(): \Generator

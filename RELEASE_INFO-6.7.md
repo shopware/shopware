@@ -625,6 +625,7 @@ It replaces the deprecated `subscriptionId` field.
 When the endpoint or app script of an app MCP tool answers with a non-2xx status or an empty body, the tool call now fails with `isError: true` and the error code `app_error`, instead of returning the error response as a successful result.
 Its message names only the HTTP status; the body of the error response, including the `detail` of Shopware's `errors` response, stays in the log.
 The same code is used when the app cannot be reached (connection error, timeout) or the script subrequest throws; the message is generic, and the exception message stays in the log.
+The logged URL and error are sanitized: credentials, query strings, email addresses and control characters are removed, and the error is cut to 1000 characters.
 A non-2xx response that is already the failure envelope `{"success": false, "error": "..."}` is passed on unchanged, so its message and code reach the client.
 Successful responses are unchanged.
 

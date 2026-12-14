@@ -29,6 +29,10 @@ use Symfony\Component\Routing\RouterInterface;
 #[Package('framework')]
 class AppMcpCapabilityExecutor
 {
+    /**
+     * An app decides how long its error detail is, so the log keeps only this many characters of it.
+     */
+    public const MAX_LOGGED_ERROR_LENGTH = 1000;
     private const SCRIPT_ROUTE = 'api.script_endpoint';
 
     /**
@@ -88,7 +92,7 @@ class AppMcpCapabilityExecutor
 
             $this->logger->debug('App MCP capability executed', [
                 'capability' => $capabilityName,
-                'url' => $url,
+                'url' => $this->loggableUrl($url),
                 'statusCode' => $response->getStatusCode(),
             ]);
 
@@ -96,8 +100,8 @@ class AppMcpCapabilityExecutor
         } catch (\Throwable $e) {
             $this->logger->error('App MCP capability execution failed', [
                 'capability' => $capabilityName,
-                'url' => $url,
-                'error' => $e->getMessage(),
+                'url' => $this->loggableUrl($url),
+                'error' => $this->loggableMessage($e->getMessage()),
             ]);
 
             // The exception message can name internal hosts, proxies or TLS details, so it stays in the log.
@@ -145,7 +149,7 @@ class AppMcpCapabilityExecutor
 
             $this->logger->debug('App MCP capability executed via subrequest', [
                 'capability' => $capabilityName,
-                'url' => $url,
+                'url' => $this->loggableUrl($url),
                 'statusCode' => $response->getStatusCode(),
             ]);
 
@@ -153,8 +157,8 @@ class AppMcpCapabilityExecutor
         } catch (\Throwable $e) {
             $this->logger->error('App MCP capability subrequest execution failed', [
                 'capability' => $capabilityName,
-                'url' => $url,
-                'error' => $e->getMessage(),
+                'url' => $this->loggableUrl($url),
+                'error' => $this->loggableMessage($e->getMessage()),
             ]);
 
             // The exception message can carry SQL or other internals, so it stays in the log.
@@ -180,9 +184,9 @@ class AppMcpCapabilityExecutor
             // other internals, so the detail of an error response stays in the log for every status.
             $this->logger->error('App MCP capability returned an error response', [
                 'capability' => $capabilityName,
-                'url' => $url,
+                'url' => $this->loggableUrl($url),
                 'statusCode' => $statusCode,
-                'error' => $this->errorDetail($decoded),
+                'error' => $this->loggableMessage($this->errorDetail($decoded)),
             ]);
 
             return $this->appFailure(\sprintf('App capability "%s" failed with HTTP status %d.', $capabilityName, $statusCode));
@@ -191,7 +195,7 @@ class AppMcpCapabilityExecutor
         if (trim($body) === '') {
             $this->logger->error('App MCP capability returned an empty response', [
                 'capability' => $capabilityName,
-                'url' => $url,
+                'url' => $this->loggableUrl($url),
                 'statusCode' => $statusCode,
             ]);
 
@@ -201,7 +205,7 @@ class AppMcpCapabilityExecutor
         if (\is_array($decoded) && !\array_key_exists('success', $decoded)) {
             $this->logger->warning('App MCP capability response does not follow the response convention (missing "success" key)', [
                 'capability' => $capabilityName,
-                'url' => $url,
+                'url' => $this->loggableUrl($url),
             ]);
         }
 
@@ -235,5 +239,52 @@ class AppMcpCapabilityExecutor
             'error' => $message,
             'code' => McpToolError::APP_ERROR,
         ]);
+    }
+
+    /**
+     * The URL of an app endpoint without user info, query and fragment, which can carry credentials or tokens.
+     */
+    private function loggableUrl(string $url): string
+    {
+        $parts = parse_url($url);
+        if ($parts === false) {
+            return '[invalid url]';
+        }
+
+        if (!isset($parts['host'])) {
+            return $parts['path'] ?? '';
+        }
+
+        return ($parts['scheme'] ?? 'https') . '://' . $parts['host']
+            . (isset($parts['port']) ? ':' . $parts['port'] : '')
+            . ($parts['path'] ?? '');
+    }
+
+    /**
+     * An error message an app or an HTTP client produced, for the log: URLs lose their credentials and query,
+     * credentials and email addresses are replaced, control characters cannot forge log lines, and the length is
+     * bounded.
+     */
+    private function loggableMessage(?string $message): ?string
+    {
+        if ($message === null) {
+            return null;
+        }
+
+        $message = (string) preg_replace_callback(
+            '~\\b[a-z][a-z0-9+.\\-]*://[^\\s"\'<>]+~i',
+            fn (array $match): string => $this->loggableUrl($match[0]),
+            $message,
+        );
+        $message = (string) preg_replace('#\\b(Bearer|Basic)\\s+[A-Za-z0-9._~+/=\\-]+#i', '$1 [redacted]', $message);
+        $message = (string) preg_replace('~\\b(authorization|password|passwd|secret|token|api[_-]?key|access[_-]?key)(["\']?\\s*[:=]\\s*["\']?)[^\\s"\',;&)\]}]+~i', '$1$2[redacted]', $message);
+        $message = (string) preg_replace('~[A-Z0-9._%+\\-]+@[A-Z0-9.\\-]+\\.[A-Z]{2,}~i', '[email]', $message);
+        $message = (string) preg_replace('~[\\x00-\\x1F\\x7F]+~', ' ', $message);
+
+        if (mb_strlen($message) > self::MAX_LOGGED_ERROR_LENGTH) {
+            $message = mb_substr($message, 0, self::MAX_LOGGED_ERROR_LENGTH) . ' [truncated]';
+        }
+
+        return $message;
     }
 }

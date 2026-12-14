@@ -573,6 +573,96 @@ class AppMcpCapabilityExecutorTest extends TestCase
         static::assertSame($body, $result);
     }
 
+    /**
+     * The detail of an app's error response goes to the log only, and without credentials, customer data or line breaks
+     * that could forge another log line. The useful part, such as the SQL state, stays.
+     */
+    public function testTheLoggedDetailOfAnExternalErrorResponseIsSanitizedAndBounded(): void
+    {
+        $detail = "SQLSTATE[23000]: Duplicate entry 'jane.doe@example.com' for key 'customer.email'\n[critical] forged line"
+            . ' while calling https://user:secret-pass@crm.example.com/api?token=abc123 with Authorization: Bearer eyJhbGciOi.payload.sig'
+            . ' api_key=k-123 ' . str_repeat('x', 2000);
+        $this->mockHandler->append(new Response(500, [], json_encode(['errors' => [['status' => '500', 'detail' => $detail]]], \JSON_THROW_ON_ERROR)));
+
+        $logged = $this->loggedErrorContext(fn (AppMcpCapabilityExecutor $executor): string => $executor->execute('sync-orders', 'my-app', 'https://app-user:app-pass@app.example.com/mcp/sync?shop-token=t1#frag', []));
+
+        static::assertSame('https://app.example.com/mcp/sync', $logged['url']);
+        $error = $logged['error'];
+        static::assertIsString($error);
+        static::assertStringStartsWith('SQLSTATE[23000]: Duplicate entry \'[email]\' for key \'customer.email\' [critical] forged line', $error);
+        static::assertStringContainsString('https://crm.example.com/api', $error);
+        static::assertStringContainsString('Authorization: [redacted]', $error);
+        foreach (['jane.doe', 'secret-pass', 'abc123', 'eyJhbGciOi', 'k-123', "\n"] as $leak) {
+            static::assertStringNotContainsString($leak, $error);
+        }
+        static::assertStringEndsWith(' [truncated]', $error);
+        static::assertSame(AppMcpCapabilityExecutor::MAX_LOGGED_ERROR_LENGTH + \strlen(' [truncated]'), mb_strlen($error));
+    }
+
+    public function testTheLoggedMessageOfAFailedConnectionKeepsNoCredentials(): void
+    {
+        $this->mockHandler->append(new \RuntimeException('cURL error 7: Failed to connect to https://app-user:app-pass@app.example.com/mcp/sync?shop-token=t1 (password=hunter2)'));
+
+        $logged = $this->loggedErrorContext(fn (AppMcpCapabilityExecutor $executor): string => $executor->execute('sync-orders', 'my-app', 'https://app-user:app-pass@app.example.com/mcp/sync?shop-token=t1', []));
+
+        static::assertSame('https://app.example.com/mcp/sync', $logged['url']);
+        static::assertSame('cURL error 7: Failed to connect to https://app.example.com/mcp/sync (password=[redacted])', $logged['error']);
+    }
+
+    public function testTheLoggedMessageOfAFailedSubrequestKeepsNoCustomerData(): void
+    {
+        $requestStack = static::createStub(RequestStack::class);
+        $requestStack->method('getCurrentRequest')->willReturn(new Request());
+
+        $router = static::createStub(RouterInterface::class);
+        $router->method('match')->willReturn(['_route' => 'api.script_endpoint']);
+
+        $kernel = static::createStub(KernelInterface::class);
+        $kernel->method('handle')->willThrowException(new \RuntimeException("Customer jane.doe@example.com not found\r\nfake entry"));
+
+        $logged = $this->loggedErrorContext(
+            static fn (AppMcpCapabilityExecutor $executor): string => $executor->execute('my-tool', 'my-app', '/api/script/my-tool', []),
+            $kernel,
+            $requestStack,
+            $router,
+        );
+
+        static::assertSame('/api/script/my-tool', $logged['url']);
+        static::assertSame('Customer [email] not found fake entry', $logged['error']);
+    }
+
+    /**
+     * @param \Closure(AppMcpCapabilityExecutor): string $call
+     *
+     * @return array<string, mixed> the context of the one error the call logs
+     */
+    private function loggedErrorContext(\Closure $call, ?KernelInterface $kernel = null, ?RequestStack $requestStack = null, ?RouterInterface $router = null): array
+    {
+        $contexts = [];
+        $logger = static::createStub(LoggerInterface::class);
+        $logger->method('error')->willReturnCallback(static function (string $message, array $context) use (&$contexts): void {
+            $contexts[] = $context;
+        });
+
+        $executor = new AppMcpCapabilityExecutor(
+            new Client(['handler' => HandlerStack::create($this->mockHandler)]),
+            'https://shop.example.com',
+            $this->createShopIdProvider(),
+            30,
+            $logger,
+            $kernel ?? static::createStub(KernelInterface::class),
+            $requestStack ?? new RequestStack(),
+            $router ?? static::createStub(RouterInterface::class),
+            $this->secretResolver,
+        );
+
+        $call($executor);
+
+        static::assertCount(1, $contexts);
+
+        return $contexts[0];
+    }
+
     private static function assertAppError(string $expectedMessage, string $result): void
     {
         static::assertSame(

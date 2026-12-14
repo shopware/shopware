@@ -55,6 +55,7 @@ computed
   assetFilter: any
   creditItems: any
   dateFilter: any  [deprecated tag:v6.8.0]
+  deprecatedDocumentModal: any  [deprecated tag:v6.9.0] [private]
   documentCardStyles: any
   documentCriteria: any
   documentModal: any  [deprecated tag:v6.9.0]

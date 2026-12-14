@@ -7,7 +7,7 @@ import { config, mount } from '@vue/test-utils';
 import EntityCollection from 'src/core/data/entity-collection.data';
 import { createPinia, setActivePinia } from 'pinia';
 import { DOCUMENT_TYPES } from '../../service/documentV2.service';
-import { allowDeprecation } from 'test/_helper_/deprecations';
+import { allowDeprecation, deprecations } from 'test/_helper_/deprecations';
 import DocumentApiService from 'src/core/service/api/document.api.service';
 
 function getCollection(entity, collection) {
@@ -371,7 +371,8 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
         expect(createNewButton.attributes().disabled).toBeUndefined();
     });
 
-    it.each([
+    // @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+    it.deprecated('DOCUMENT_GENERATION_REWORK').each([
         {
             parameters: { number: '1001', documentType: 'invoice' },
             expected:
@@ -1245,64 +1246,76 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
         },
     );
 
-    it('should show Send mail modal when choosing option Create and send in Create document modal', async () => {
-        global.activeAclRoles = ['order.editor'];
+    // @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+    it.deprecated('DOCUMENT_GENERATION_REWORK')(
+        'should show Send mail modal when choosing option Create and send in Create document modal',
+        async () => {
+            global.activeAclRoles = ['order.editor'];
 
-        wrapper = await createWrapper();
+            wrapper = await createWrapper();
 
-        await wrapper.setData({
-            currentDocumentType: {
-                id: '1',
-                name: 'Invoice',
-                technicalName: 'invoice',
-                translated: {
+            await wrapper.setData({
+                currentDocumentType: {
+                    id: '1',
                     name: 'Invoice',
+                    technicalName: 'invoice',
+                    translated: {
+                        name: 'Invoice',
+                    },
                 },
-            },
-            showModal: true,
-        });
+                showModal: true,
+            });
 
-        expect(wrapper.find('.sw-modal[title="sw-order.documentModal.modalTitle - Invoice"]').exists()).toBeTruthy();
+            expect(wrapper.find('.sw-modal[title="sw-order.documentModal.modalTitle - Invoice"]').exists()).toBeTruthy();
 
-        await wrapper.find('.sw-order-document-settings-invoice-modal__document-number input').setValue('1000');
-        expect(wrapper.find('.sw-order-document-settings-invoice-modal__document-number input').element.value).toBe('1000');
+            await wrapper.find('.sw-order-document-settings-invoice-modal__document-number input').setValue('1000');
+            expect(wrapper.find('.sw-order-document-settings-invoice-modal__document-number input').element.value).toBe(
+                '1000',
+            );
 
-        await wrapper.find('.sw-order-document-settings-modal__send-button').trigger('click');
-        await flushPromises();
+            await wrapper.find('.sw-order-document-settings-modal__send-button').trigger('click');
+            await flushPromises();
 
-        expect(wrapper.find('sw-order-send-document-modal').exists()).toBeTruthy();
-    });
+            expect(wrapper.find('sw-order-send-document-modal').exists()).toBeTruthy();
+        },
+    );
 
-    it('should call downloadDocument method when choosing option Create and download in Create document modal', async () => {
-        global.activeAclRoles = ['order.editor'];
+    // @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+    it.deprecated('DOCUMENT_GENERATION_REWORK')(
+        'should call downloadDocument method when choosing option Create and download in Create document modal',
+        async () => {
+            global.activeAclRoles = ['order.editor'];
 
-        wrapper = await createWrapper();
+            wrapper = await createWrapper();
 
-        wrapper.vm.downloadDocument = jest.fn();
+            wrapper.vm.downloadDocument = jest.fn();
 
-        await wrapper.setData({
-            currentDocumentType: {
-                id: '1',
-                name: 'Invoice',
-                technicalName: 'invoice',
-                translated: {
+            await wrapper.setData({
+                currentDocumentType: {
+                    id: '1',
                     name: 'Invoice',
+                    technicalName: 'invoice',
+                    translated: {
+                        name: 'Invoice',
+                    },
                 },
-            },
-            showModal: true,
-        });
+                showModal: true,
+            });
 
-        expect(wrapper.find('.sw-modal[title="sw-order.documentModal.modalTitle - Invoice"]').exists()).toBeTruthy();
+            expect(wrapper.find('.sw-modal[title="sw-order.documentModal.modalTitle - Invoice"]').exists()).toBeTruthy();
 
-        await wrapper.find('.sw-order-document-settings-invoice-modal__document-number input').setValue('1000');
-        expect(wrapper.find('.sw-order-document-settings-invoice-modal__document-number input').element.value).toBe('1000');
+            await wrapper.find('.sw-order-document-settings-invoice-modal__document-number input').setValue('1000');
+            expect(wrapper.find('.sw-order-document-settings-invoice-modal__document-number input').element.value).toBe(
+                '1000',
+            );
 
-        await wrapper.find('.sw-order-document-settings-modal__download-button').trigger('click');
-        await flushPromises();
+            await wrapper.find('.sw-order-document-settings-modal__download-button').trigger('click');
+            await flushPromises();
 
-        expect(wrapper.vm.downloadDocument).toHaveBeenCalled();
-        wrapper.vm.downloadDocument.mockRestore();
-    });
+            expect(wrapper.vm.downloadDocument).toHaveBeenCalled();
+            wrapper.vm.downloadDocument.mockRestore();
+        },
+    );
 
     // Legacy document generation remains supported while DOCUMENT_GENERATION_REWORK is toggleable.
     it.deprecated('DOCUMENT_GENERATION_REWORK').each([
@@ -1817,7 +1830,8 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
         },
     );
 
-    it.each([
+    // @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+    it.deprecated('DOCUMENT_GENERATION_REWORK').each([
         {
             technicalName: DOCUMENT_TYPES.INVOICE,
             expectedSelector: '.sw-order-document-settings-invoice-modal__document-number',
@@ -1895,4 +1909,48 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
             expect(wrapper.find('.sw-data-grid__row--1 .sw-data-grid__cell--typeName').text()).toBe('Warranty');
         },
     );
+
+    describe('core use of the deprecated document generation v1 members', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-order-document-card');
+        });
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+         */
+        it.deprecated('DOCUMENT_GENERATION_REWORK')(
+            'applies an override of documentModal and listens to the legacy document service without reporting it',
+            async () => {
+                Shopware.Feature.silence('V6_9_0_0', () =>
+                    Shopware.Component.override('sw-order-document-card', {
+                        computed: {
+                            documentModal() {
+                                return 'sw-order-document-settings-modal';
+                            },
+                        },
+                    }),
+                );
+
+                wrapper = await createWrapper();
+
+                await wrapper.setData({
+                    currentDocumentType: {
+                        id: '1',
+                        name: 'Invoice',
+                        technicalName: DOCUMENT_TYPES.INVOICE,
+                        translated: { name: 'Invoice' },
+                    },
+                    showModal: true,
+                });
+                await flushPromises();
+
+                expect(wrapper.find('.sw-order-document-settings-modal').exists()).toBe(true);
+                expect(wrapper.find('.sw-order-document-settings-invoice-modal__document-number').exists()).toBe(false);
+                expect(documentService.$listener).toEqual(expect.any(Function));
+                expect(deprecations).not.toHaveTriggered('sw-order-document-card.');
+                expect(deprecations).not.toHaveTriggered('documentService.setListener()');
+            },
+        );
+    });
 });

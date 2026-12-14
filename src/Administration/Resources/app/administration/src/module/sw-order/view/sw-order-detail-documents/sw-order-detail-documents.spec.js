@@ -4,19 +4,14 @@
 
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { deprecations } from 'test/_helper_/deprecations';
 
 const orderMock = {
     id: 'order-id',
     documents: [],
 };
 
-function createFeatureMock(featureActive = false) {
-    return {
-        isActive: (feature) => feature === 'v6.8.0.0' && featureActive,
-    };
-}
-
-async function createWrapper({ featureActive = false } = {}) {
+async function createWrapper() {
     return mount(await wrapTestComponent('sw-order-detail-documents', { sync: true }), {
         global: {
             stubs: {
@@ -31,12 +26,8 @@ async function createWrapper({ featureActive = false } = {}) {
                     template: '<div class="sw-order-document-card"></div>',
                 },
             },
-            provide: {
-                feature: createFeatureMock(featureActive),
-            },
             mocks: {
                 $t: (key) => key,
-                feature: createFeatureMock(featureActive),
             },
         },
     });
@@ -49,6 +40,10 @@ describe('src/module/sw-order/view/sw-order-detail-documents', () => {
         Shopware.Store.get('swOrderDetail').order = orderMock;
     });
 
+    afterEach(() => {
+        Shopware.Component.getOverrideRegistry().delete('sw-order-detail-documents');
+    });
+
     it('should render the document card', async () => {
         const wrapper = await createWrapper();
         const documentCard = wrapper.getComponent('.sw-order-document-card');
@@ -56,27 +51,55 @@ describe('src/module/sw-order/view/sw-order-detail-documents', () => {
         expect(documentCard.props('order')).toStrictEqual(orderMock);
     });
 
-    it('should render the save warning banner while editing on the mt-tabs path', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])('should render the save warning banner while editing', async () => {
         Shopware.Store.get('swOrderDetail').editing = true;
 
-        const wrapper = await createWrapper({ featureActive: true });
+        const wrapper = await createWrapper();
         const banner = wrapper.get('.sw-order-detail-documents__save-warning');
 
         expect(banner.text()).toBe('sw-order.documentTab.tooltipSaveBeforeCreateDocument');
         expect(wrapper.getComponent({ name: 'mt-banner' }).props('variant')).toBe('attention');
     });
 
-    it('should not render the save warning banner while editing on the legacy sw-tabs path', async () => {
-        Shopware.Store.get('swOrderDetail').editing = true;
+    // @deprecated tag:v6.8.0 - Test will be removed together with the legacy sw-tabs path of the order detail page.
+    it.deprecated('v6.8.0.0')(
+        'should not render the save warning banner while editing on the legacy sw-tabs path',
+        async () => {
+            Shopware.Store.get('swOrderDetail').editing = true;
 
-        const wrapper = await createWrapper({ featureActive: false });
+            const wrapper = await createWrapper();
+
+            expect(wrapper.find('.sw-order-detail-documents__save-warning').exists()).toBe(false);
+        },
+    );
+
+    it.activeFeatureFlags(['v6.8.0.0'])('should not render the save warning banner when not editing', async () => {
+        const wrapper = await createWrapper();
 
         expect(wrapper.find('.sw-order-detail-documents__save-warning').exists()).toBe(false);
     });
 
-    it('should not render the save warning banner when not editing', async () => {
-        const wrapper = await createWrapper({ featureActive: true });
+    describe('core use of the deprecated isV68Active', () => {
+        /**
+         * @characterization
+         * @deprecated tag:v6.8.0 - Test will be removed together with `isV68Active`.
+         */
+        it.deprecated('v6.8.0.0')('applies an override of isV68Active without reporting it', async () => {
+            Shopware.Feature.silence('V6_8_0_0', () =>
+                Shopware.Component.override('sw-order-detail-documents', {
+                    computed: {
+                        isV68Active() {
+                            return true;
+                        },
+                    },
+                }),
+            );
+            Shopware.Store.get('swOrderDetail').editing = true;
 
-        expect(wrapper.find('.sw-order-detail-documents__save-warning').exists()).toBe(false);
+            const wrapper = await createWrapper();
+
+            expect(wrapper.find('.sw-order-detail-documents__save-warning').exists()).toBe(true);
+            expect(deprecations).not.toHaveTriggered('sw-order-detail-documents.');
+        });
     });
 });

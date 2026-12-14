@@ -5,30 +5,6 @@
             "major"
         ]
     },
-    "The component \"sw-order-document-settings-credit-note-modal\" is deprecated and will be removed in Shopware v6.9.0.0.\nRemoved with document generation v1.": {
-        "sw-order-document-card > sw-order-document-settings-credit-note-modal": [
-            "default",
-            "major"
-        ]
-    },
-    "The component \"sw-order-document-settings-delivery-note-modal\" is deprecated and will be removed in Shopware v6.9.0.0.\nRemoved with document generation v1.": {
-        "sw-order-document-card > sw-order-document-settings-delivery-note-modal": [
-            "default",
-            "major"
-        ]
-    },
-    "The component \"sw-order-document-settings-invoice-modal\" is deprecated and will be removed in Shopware v6.9.0.0.\nRemoved with document generation v1.": {
-        "sw-order-document-card > sw-order-document-settings-invoice-modal": [
-            "default",
-            "major"
-        ]
-    },
-    "The component \"sw-order-document-settings-storno-modal\" is deprecated and will be removed in Shopware v6.9.0.0.\nRemoved with document generation v1.": {
-        "sw-order-document-card > sw-order-document-settings-storno-modal": [
-            "default",
-            "major"
-        ]
-    },
     "The old usage of \"sw-popover\" is deprecated and will be removed in v6.8.0.0. Please use \"mt-floating-ui\" instead.": {
         "sw-colorpicker-deprecated > sw-popover": [
             "default"
@@ -36,23 +12,6 @@
     },
     "The prop \"productStates\" of the component \"sw-product-variants-overview\" is deprecated and will be removed in Shopware v6.8.0.0.\nUse `productType` prop instead.": {
         "sw-product-variants-overview": [
-            "default",
-            "major"
-        ]
-    },
-    "documentService.setListener() is deprecated. Removed with document generation v1; use documentV2ApiService instead.": {
-        "sw-order-document-card": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-bulk-edit-save-modal-process.createDocument() is deprecated. Removed with document generation v1.": {
-        "sw-bulk-edit-save-modal-process": [
-            "default"
-        ]
-    },
-    "sw-order-detail-documents.isV68Active is deprecated. Will be removed without replacement.": {
-        "sw-order-detail-documents": [
             "default",
             "major"
         ]
@@ -83,12 +42,6 @@
     },
     "sw-order-detail.updateCreatedById() is deprecated and createdById will be removed (there is a template usage that needs to be removed as well).": {
         "src/module/sw-order/page/sw-order-detail/sw-order-detail.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-document-card.documentModal is deprecated. Removed with document generation v1.": {
-        "sw-order-document-card": [
             "default",
             "major"
         ]

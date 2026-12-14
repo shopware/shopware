@@ -11,6 +11,7 @@ component sw-order-detail-documents  public  js
   template src/module/sw-order/view/sw-order-detail-documents/sw-order-detail-documents.html.twig
 
 inject
+  feature
   swOrderDetailOnLoadingChange
   swOrderDetailOnSaveAndReload
 
@@ -19,6 +20,7 @@ emits
   update-loading(...args: any[])
 
 computed
+  deprecatedIsV68Active: any  [deprecated tag:v6.8.0] [private]
   isEditing: any
   isLoading: any
   isV68Active: any  [deprecated tag:v6.8.0]

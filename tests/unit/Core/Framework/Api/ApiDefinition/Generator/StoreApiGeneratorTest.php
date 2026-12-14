@@ -130,6 +130,29 @@ class StoreApiGeneratorTest extends TestCase
         static::assertArrayHasKey('post', $paths['/_action/order_delivery/{orderDeliveryId}/state/{transition}']);
     }
 
+    public function testQueryOperationsHaveContextHeadersAndJsonBodyContracts(): void
+    {
+        $generator = new StoreApiGenerator(
+            new OpenApiSchemaBuilder('test'),
+            new OpenApiDefinitionSchemaBuilder(),
+            ['Framework' => ['path' => \dirname(__DIR__, 7) . '/src/Core/Framework']],
+            new BundleSchemaPathCollection([]),
+        );
+        $schema = $generator->generate([], DefinitionService::STORE_API, DefinitionService::TYPE_JSON, null);
+        $operation = $schema['paths']['/search']['query'];
+
+        static::assertArrayHasKey('application/json', $operation['requestBody']['content']);
+        static::assertContains(['$ref' => '#/components/parameters/swLanguageId'], $operation['parameters']);
+        static::assertContains(['$ref' => '#/components/parameters/swContextSource'], $operation['parameters']);
+        static::assertNotSame($schema['paths']['/search']['post']['operationId'], $operation['operationId']);
+        static::assertTrue($schema['paths']['/product/purchase-limit']['query']['requestBody']['required']);
+        $purchaseBody = $schema['paths']['/product/purchase-limit']['query']['requestBody']['content']['application/json']['schema'];
+        static::assertSame(['ids'], $purchaseBody['required']);
+        static::assertSame('array', $purchaseBody['properties']['ids']['type']);
+        $crossSellingBody = $schema['paths']['/product/{productId}/cross-selling']['query']['requestBody']['content']['application/json']['schema'];
+        static::assertSame(['$ref' => '#/components/schemas/NoneFieldsCriteria'], $crossSellingBody);
+    }
+
     public function testSchemaContainsCorrectEntities(): void
     {
         $schema = $this->generator->generate(

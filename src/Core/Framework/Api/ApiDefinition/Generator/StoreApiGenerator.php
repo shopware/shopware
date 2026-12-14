@@ -37,6 +37,7 @@ class StoreApiGenerator implements ApiDefinitionGeneratorInterface
         'put',
         'patch',
         'delete',
+        'query',
     ];
 
     private readonly string $schemaPath;

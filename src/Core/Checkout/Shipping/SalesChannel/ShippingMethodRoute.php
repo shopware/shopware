@@ -66,7 +66,7 @@ class ShippingMethodRoute extends AbstractShippingMethodRoute
             PlatformRequest::ATTRIBUTE_ENTITY => ShippingMethodDefinition::ENTITY_NAME,
             PlatformRequest::ATTRIBUTE_ALLOW_ORDER_RESTORATION => true,
         ],
-        methods: [Request::METHOD_GET, Request::METHOD_POST]
+        methods: [Request::METHOD_GET, Request::METHOD_POST, Request::METHOD_QUERY]
     )]
     public function load(Request $request, SalesChannelContext $context, Criteria $criteria): ShippingMethodRouteResponse
     {

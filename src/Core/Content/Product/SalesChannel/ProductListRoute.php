@@ -37,7 +37,7 @@ class ProductListRoute extends AbstractProductListRoute
     #[Route(
         path: '/store-api/product',
         name: 'store-api.product.search',
-        methods: [Request::METHOD_GET, Request::METHOD_POST],
+        methods: [Request::METHOD_GET, Request::METHOD_POST, Request::METHOD_QUERY],
         defaults: [PlatformRequest::ATTRIBUTE_ENTITY => ProductDefinition::ENTITY_NAME, PlatformRequest::ATTRIBUTE_HTTP_CACHE => true],
     )]
     public function load(Criteria $criteria, SalesChannelContext $context): ProductListResponse

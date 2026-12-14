@@ -71,7 +71,7 @@ class NavigationRoute extends AbstractNavigationRoute
     #[Route(
         path: '/store-api/navigation/{activeId}/{rootId}',
         name: 'store-api.navigation',
-        methods: [Request::METHOD_GET, Request::METHOD_POST],
+        methods: [Request::METHOD_GET, Request::METHOD_POST, Request::METHOD_QUERY],
         defaults: [PlatformRequest::ATTRIBUTE_ENTITY => CategoryDefinition::ENTITY_NAME, PlatformRequest::ATTRIBUTE_HTTP_CACHE => true],
     )]
     public function load(

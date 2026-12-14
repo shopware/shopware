@@ -13,6 +13,81 @@
     },
     "paths": {
         "/breadcrumb/{id}": {
+            "query": {
+                "tags": [
+                    "Experimental",
+                    "Breadcrumb"
+                ],
+                "summary": "Fetch a breadcrumb",
+                "description": "Perform search to get category or product breadcrumb. \n\nExperimental API, not part of our backwards compatibility promise, thus this API can introduce breaking changes at any time.",
+                "operationId": "readBreadcrumbQuery",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "UUID for product or category",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/swLanguageId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Search result containing SeoUrl\\'s to be used as breadcrumb.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BreadcrumbCollection"
+                                }
+                            }
+                        }
+                    },
+                    "204": {
+                        "description": "The product has no main category in this sales channel, so no breadcrumb can be built."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/401",
+                        "description": "The `sw-access-key` header is missing."
+                    }
+                },
+                "security": [
+                    {
+                        "ApiKey": []
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "product",
+                                            "category"
+                                        ],
+                                        "description": "Type: category or product (optional - default: product)"
+                                    },
+                                    "referrerCategoryId": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{32}$",
+                                        "description": "UUID for referrer category only used for product breadcrumb"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "get": {
                 "tags": [
                     "Experimental",

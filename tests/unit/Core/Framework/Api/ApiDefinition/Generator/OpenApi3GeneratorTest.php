@@ -100,6 +100,32 @@ class OpenApi3GeneratorTest extends TestCase
         }
     }
 
+    public function testQueryReadOperationsHaveBodiesAndUniqueOperationIds(): void
+    {
+        $schema = $this->generator->generate($this->definitionRegistry->getDefinitions(), DefinitionService::API);
+        $operationIds = [];
+
+        foreach (['/simple', '/simple/{id}', '/search/simple', '/search-ids/simple', '/aggregate/simple'] as $path) {
+            $operation = $schema['paths'][$path]['query'];
+            static::assertIsArray($operation['requestBody'] ?? null, $path . ': ' . json_encode($operation));
+            static::assertArrayHasKey('application/json', $operation['requestBody']['content']);
+            static::assertArrayHasKey('200', $operation['responses']);
+            foreach ($operation['parameters'] ?? [] as $parameter) {
+                static::assertNotSame('query', $parameter['in'] ?? null);
+            }
+            $operationIds[] = $operation['operationId'];
+            foreach (['get', 'post'] as $method) {
+                if (isset($schema['paths'][$path][$method])) {
+                    static::assertNotSame($schema['paths'][$path][$method]['operationId'], $operation['operationId']);
+                }
+            }
+        }
+
+        static::assertCount(5, array_unique($operationIds));
+        static::assertSame('#/components/schemas/Criteria', $schema['paths']['/simple/{id}']['query']['requestBody']['content']['application/json']['schema']['$ref']);
+        static::assertSame('integer', $schema['paths']['/search-ids/simple']['query']['responses']['200']['content']['application/json']['schema']['properties']['total']['type']);
+    }
+
     public function testSchemaContainsCorrectEntities(): void
     {
         $schema = $this->generator->generate(

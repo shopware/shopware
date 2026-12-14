@@ -91,7 +91,7 @@ class ProductDetailRoute extends AbstractProductDetailRoute
             PlatformRequest::ATTRIBUTE_ENTITY => ProductDefinition::ENTITY_NAME,
             PlatformRequest::ATTRIBUTE_HTTP_CACHE => true,
         ],
-        methods: [Request::METHOD_POST, Request::METHOD_GET]
+        methods: [Request::METHOD_POST, Request::METHOD_GET, Request::METHOD_QUERY]
     )]
     public function load(string $productId, Request $request, SalesChannelContext $context, Criteria $criteria): ProductDetailRouteResponse
     {

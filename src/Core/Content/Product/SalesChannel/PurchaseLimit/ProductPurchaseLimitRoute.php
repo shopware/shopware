@@ -41,7 +41,7 @@ class ProductPurchaseLimitRoute extends AbstractProductPurchaseLimitRoute
     #[Route(
         path: '/store-api/product/purchase-limit',
         name: 'store-api.product.purchase-limit',
-        methods: [Request::METHOD_GET],
+        methods: [Request::METHOD_GET, Request::METHOD_QUERY],
         priority: 1, // keeping priority higher than in \Shopware\Core\Content\Product\SalesChannel\Detail\ProductDetailRoute
     )]
     public function readProductsPurchaseLimit(Request $request, SalesChannelContext $context): ProductPurchaseLimitRouteResponse
@@ -56,7 +56,7 @@ class ProductPurchaseLimitRoute extends AbstractProductPurchaseLimitRoute
     private function _readProductsPurchaseLimit(Request $request, SalesChannelContext $context): ProductPurchaseLimitRouteResponse
     {
         /** @var array<string> $ids */
-        $ids = $request->query->all('ids');
+        $ids = ($request->isMethod(Request::METHOD_QUERY) ? $request->request : $request->query)->all('ids');
 
         if ($ids === []) {
             throw ProductException::missingRequestParameter('ids');

@@ -535,6 +535,13 @@ The built-in HTTP cache separates QUERY responses by method, body and content ty
 Store API HTTP caching still requires `CACHE_REWORK`.
 When an external reverse proxy is enabled, QUERY responses use `Cache-Control: private, no-store` because body-aware QUERY caching is not supported there yet.
 
+### HTTP QUERY on Admin API and Store API reads
+
+Admin API entity collection, detail, search, search-ids and aggregation endpoints accept `QUERY` with criteria in a JSON body.
+Store API catalog, navigation, CMS, media, reference-data and customer account reads accept it where listed in the OpenAPI schema.
+Send the same JSON body as for POST; for breadcrumbs, snippets and product purchase limits, send the former query-string fields in the JSON body.
+Order lookup can also log a guest customer in and does not accept QUERY.
+
 ### Guest order lookup and document downloads accept internationalized email domains
 
 Guest order lookup and document downloads now accept the original Unicode-domain email address used at checkout, alongside its ASCII domain form.

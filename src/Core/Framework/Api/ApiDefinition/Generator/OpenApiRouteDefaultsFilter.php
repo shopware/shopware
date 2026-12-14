@@ -29,6 +29,7 @@ class OpenApiRouteDefaultsFilter
         'patch' => true,
         'post' => true,
         'put' => true,
+        'query' => true,
         'trace' => true,
     ];
 

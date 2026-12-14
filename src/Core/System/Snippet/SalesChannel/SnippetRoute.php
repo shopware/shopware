@@ -35,7 +35,7 @@ class SnippetRoute extends AbstractSnippetRoute
     #[Route(
         path: '/store-api/snippet',
         name: 'store-api.snippet',
-        methods: [Request::METHOD_GET],
+        methods: [Request::METHOD_GET, Request::METHOD_QUERY],
         defaults: [PlatformRequest::ATTRIBUTE_HTTP_CACHE => true],
     )]
     public function load(Request $request, SalesChannelContext $context): SnippetRouteResponse
@@ -54,9 +54,10 @@ class SnippetRoute extends AbstractSnippetRoute
 
     private function _load(Request $request, SalesChannelContext $context): SnippetRouteResponse
     {
+        $parameters = $request->isMethod(Request::METHOD_QUERY) ? $request->request : $request->query;
         $results = $this->snippetLoader->load(
-            $this->parseList($request->query->getString('languageIds')),
-            $this->parseList($request->query->getString('prefixes')),
+            $this->parseList($parameters->getString('languageIds')),
+            $this->parseList($parameters->getString('prefixes')),
             $context
         );
 

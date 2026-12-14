@@ -22,6 +22,22 @@ use Symfony\Component\Routing\RouterInterface;
 #[CoversClass(OpenApiRouteDefaultsFilter::class)]
 class OpenApiRouteDefaultsFilterTest extends TestCase
 {
+    public function testVisibleQueryOperationSurvivesFilteringAHiddenGet(): void
+    {
+        $routes = new RouteCollection();
+        $routes->add('hidden', new \Symfony\Component\Routing\Route('/store-api/example', [PlatformRequest::ATTRIBUTE_OPENAPI => false], methods: ['GET']));
+        $filter = new OpenApiRouteDefaultsFilter($this->createRouter($routes));
+
+        $spec = $filter->filter([
+            'paths' => ['/example' => ['get' => [], 'query' => []]],
+            'components' => [],
+            'tags' => [],
+        ], DefinitionService::STORE_API);
+
+        static::assertArrayNotHasKey('get', $spec['paths']['/example']);
+        static::assertArrayHasKey('query', $spec['paths']['/example']);
+    }
+
     public function testFiltersOnlyStrictFalseRouteDefaultsLoadedFromAttributes(): void
     {
         $routeCollection = (new AttributeRouteControllerLoader())->load(OpenApiRouteDefaultsFilterRouteFixture::class);

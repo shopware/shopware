@@ -8,8 +8,10 @@ use OpenApi\Annotations\Parameter;
 use OpenApi\Annotations\Patch;
 use OpenApi\Annotations\PathItem;
 use OpenApi\Annotations\Post;
+use OpenApi\Annotations\Query;
 use OpenApi\Annotations\Response as OpenApiResponse;
 use OpenApi\Annotations\Tag;
+use OpenApi\Context as OpenApiContext;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Log\Package;
@@ -41,21 +43,66 @@ class OpenApiPathBuilder
         $paths = [];
         $paths[$path] = new PathItem([
             'path' => $path,
+            '_context' => new OpenApiContext(['version' => '3.2.0']),
         ]);
         $paths[$path]->get = $this->getListingPath($definition, $path);
+        $paths[$path]->query = $this->getQueryPath($paths[$path]->get);
         $paths['/search' . $path] = new PathItem([
             'path' => '/search' . $path,
+            '_context' => new OpenApiContext(['version' => '3.2.0']),
         ]);
         $paths['/search' . $path]->post = $this->getSearchPath($definition);
+        $paths['/search' . $path]->query = $this->getQueryPath($paths['/search' . $path]->post);
         $paths[$path . '/{id}'] = new PathItem([
             'path' => $path . '/{id}',
+            '_context' => new OpenApiContext(['version' => '3.2.0']),
         ]);
         $paths[$path . '/{id}']->get = $this->getDetailPath($definition);
+        $paths[$path . '/{id}']->query = $this->getQueryPath($paths[$path . '/{id}']->get);
+
+        $searchIds = $this->getQueryPath($paths['/search' . $path]->post);
+        $searchIds->operationId = 'searchIds' . $this->convertToOperationId($definition->getEntityName()) . 'Query';
+        $searchIds->summary = 'Search for IDs of ' . $this->convertToHumanReadable($definition->getEntityName()) . ' resources.';
+        $searchIds->responses = [
+            new OpenApiResponse([
+                'response' => Response::HTTP_OK,
+                'description' => 'The total number of matching resources and their IDs.',
+                'content' => [
+                    'application/json' => [
+                        'schema' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'total' => ['type' => 'integer'],
+                                'data' => [
+                                    'type' => 'array',
+                                    'items' => [
+                                        'oneOf' => [
+                                            ['type' => 'string'],
+                                            ['type' => 'object', 'additionalProperties' => ['type' => 'string']],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                            'required' => ['total', 'data'],
+                        ],
+                    ],
+                ],
+            ]),
+            $this->getResponseRef((string) Response::HTTP_BAD_REQUEST),
+            $this->getResponseRef((string) Response::HTTP_UNAUTHORIZED),
+        ];
+        $paths['/search-ids' . $path] = new PathItem([
+            'path' => '/search-ids' . $path,
+            'query' => $searchIds,
+            '_context' => new OpenApiContext(['version' => '3.2.0']),
+        ]);
 
         $paths['/aggregate' . $path] = new PathItem([
             'path' => '/aggregate' . $path,
+            '_context' => new OpenApiContext(['version' => '3.2.0']),
         ]);
         $paths['/aggregate' . $path]->post = $this->getAggregatePath($definition);
+        $paths['/aggregate' . $path]->query = $this->getQueryPath($paths['/aggregate' . $path]->post);
 
         if (is_subclass_of($definition, SalesChannelDefinitionInterface::class)) {
             return $paths;
@@ -73,6 +120,25 @@ class OpenApiPathBuilder
         $humanReadableName = $this->convertToHumanReadable($definition->getEntityName());
 
         return new Tag(['name' => $humanReadableName, 'description' => 'The endpoint for operations on ' . $humanReadableName]);
+    }
+
+    private function getQueryPath(Get|Post $operation): Query
+    {
+        return new Query([
+            'summary' => $operation->summary,
+            'description' => $operation->description,
+            'tags' => $operation->tags,
+            'operationId' => $operation->operationId . 'Query',
+            'parameters' => \is_array($operation->parameters)
+                ? array_values(array_filter($operation->parameters, static fn (Parameter $parameter): bool => $parameter->in !== 'query'))
+                : [],
+            'requestBody' => $operation instanceof Get ? [
+                'content' => [
+                    'application/json' => ['schema' => ['$ref' => '#/components/schemas/Criteria']],
+                ],
+            ] : $operation->requestBody,
+            'responses' => $operation->responses,
+        ]);
     }
 
     private function getListingPath(EntityDefinition $definition, string $path): Get

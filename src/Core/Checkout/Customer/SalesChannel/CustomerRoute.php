@@ -43,7 +43,7 @@ class CustomerRoute extends AbstractCustomerRoute
             PlatformRequest::ATTRIBUTE_LOGIN_REQUIRED_ALLOW_GUEST => true,
             PlatformRequest::ATTRIBUTE_ENTITY => CustomerDefinition::ENTITY_NAME,
         ],
-        methods: [Request::METHOD_GET, Request::METHOD_POST],
+        methods: [Request::METHOD_GET, Request::METHOD_POST, Request::METHOD_QUERY],
     )]
     public function load(Request $request, SalesChannelContext $context, Criteria $criteria, CustomerEntity $customer): CustomerResponse
     {

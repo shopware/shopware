@@ -43,6 +43,17 @@ class ApiRouteLoaderTest extends TestCase
         static::assertArrayHasKey('api.product.search-ids', $routes->all());
         static::assertArrayHasKey('api.product.create', $routes->all());
 
+        foreach (['detail', 'list', 'search', 'search-ids', 'aggregate'] as $action) {
+            $route = $routes->get('api.product.' . $action);
+            static::assertNotNull($route);
+            static::assertContains('QUERY', $route->getMethods());
+        }
+        foreach (['create', 'update', 'delete'] as $action) {
+            $route = $routes->get('api.product.' . $action);
+            static::assertNotNull($route);
+            static::assertNotContains('QUERY', $route->getMethods());
+        }
+
         $this->expectExceptionObject(ApiException::apiRoutesAreAlreadyLoaded());
         $loader->load('resource', ApiRouteScope::ID);
     }

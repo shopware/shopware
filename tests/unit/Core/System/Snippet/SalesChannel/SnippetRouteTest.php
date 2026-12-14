@@ -86,6 +86,18 @@ class SnippetRouteTest extends TestCase
         static::assertSame('"' . Hasher::hash('hash-one-hash-two') . '"', $response->getEtag());
     }
 
+    public function testQueryReadsLanguageIdsAndPrefixesFromTheBody(): void
+    {
+        $loader = $this->createMock(SalesChannelSnippetLoader::class);
+        $loader->expects($this->once())->method('load')
+            ->with(['language-one'], ['checkout'], $this->salesChannelContext)
+            ->willReturn([$this->createResult()]);
+        $route = new SnippetRoute($loader, static::createStub(CacheTagCollector::class), new ExtensionDispatcher(new EventDispatcher()));
+        $request = Request::create('/store-api/snippet', 'QUERY', ['languageIds' => 'language-one', 'prefixes' => 'checkout']);
+
+        static::assertCount(1, $route->load($request, $this->salesChannelContext)->getResult()->sets);
+    }
+
     public function testReturnsNotModifiedWhenIfNoneMatchMatchesTheEtag(): void
     {
         $loader = static::createStub(SalesChannelSnippetLoader::class);

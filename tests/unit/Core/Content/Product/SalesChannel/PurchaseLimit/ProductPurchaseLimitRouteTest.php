@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Content\Product\SalesChannel\PurchaseLimit;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -51,7 +52,8 @@ class ProductPurchaseLimitRouteTest extends TestCase
         $this->route = $this->createRoute();
     }
 
-    public function testLoadReturnsMultipleProductLimits(): void
+    #[DataProvider('readMethods')]
+    public function testLoadReturnsMultipleProductLimits(string $method): void
     {
         $context = Generator::generateSalesChannelContext();
         $productIdA = Uuid::randomHex();
@@ -83,7 +85,7 @@ class ProductPurchaseLimitRouteTest extends TestCase
             [$productB, $context, 50],
         ]);
 
-        $request = new Request(['ids' => [$productIdA, $productIdB]]);
+        $request = Request::create('/store-api/product/purchase-limit', $method, ['ids' => [$productIdA, $productIdB]]);
         $results = $this->route->readProductsPurchaseLimit($request, $context)->getResult();
 
         static::assertCount(2, $results);
@@ -127,6 +129,12 @@ class ProductPurchaseLimitRouteTest extends TestCase
         static::assertSame(1, $result->getMinPurchase());
         static::assertSame(1, $result->getPurchaseSteps());
         static::assertNull($result->getStock());
+    }
+
+    public static function readMethods(): \Generator
+    {
+        yield 'GET reads IDs from the query string' => [Request::METHOD_GET];
+        yield 'QUERY reads IDs from the body' => [Request::METHOD_QUERY];
     }
 
     public function testLoadReturnsEmptyCollectionForUnknownIds(): void

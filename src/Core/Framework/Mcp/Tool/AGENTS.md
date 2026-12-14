@@ -119,6 +119,9 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-toolsets-list` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolset-enable` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 
+A dynamic write privilege of a translation entity names its parent, like `AclWriteValidator` checks it: creating or updating `currency_translation` needs `currency:update`, deleting it `currency:delete`.
+Reading it needs `currency_translation:read`.
+
 ## Response format convention
 All tools must extend the `McpToolResponse` abstract class.
 A tool returns a `McpToolResult` (`Shopware\Core\Framework\Mcp\Result`), the result independent of any wire format, built with two helpers:

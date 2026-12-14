@@ -45,6 +45,12 @@ export default {
 
     methods: {
         createdComponent() {
+            // Export channels have no home page
+            const unsupportedTypeIds = [
+                Shopware.Defaults.productComparisonTypeId,
+                Shopware.Defaults.agenticCommerceTypeId,
+            ];
+
             this.salesChannelCollection.forEach((salesChannel) => {
                 this.temporaryCollection.push({
                     id: salesChannel.id,
@@ -58,12 +64,6 @@ export default {
                     homeCmsPage: salesChannel.homeCmsPage ? { ...salesChannel.homeCmsPage } : null,
                     translated: salesChannel.translated ? { ...salesChannel.translated } : null,
                 });
-
-                // Export channels have no home page
-                const unsupportedTypeIds = [
-                    Shopware.Defaults.productComparisonTypeId,
-                    Shopware.Defaults.agenticCommerceTypeId,
-                ];
 
                 if (unsupportedTypeIds.includes(salesChannel.typeId)) {
                     return;

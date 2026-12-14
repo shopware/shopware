@@ -24,9 +24,9 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
-### `SalesChannelApiTestBehaviour::login()` creates its customer without running flows
+### `SalesChannelApiTestBehaviour` creates its customers without running flows
 
-Tests that rely on a flow for this customer have to create the customer themselves.
+Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.
 
 ### New company address blocks in letter header document template
 

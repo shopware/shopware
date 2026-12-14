@@ -60,6 +60,7 @@ use Shopware\Core\Content\Product\Cleanup\CleanupUnusedDownloadMediaTaskHandler;
 use Shopware\Core\Content\Product\Cleanup\CleanupUnusedProductDocumentMediaTask;
 use Shopware\Core\Content\Product\Cleanup\CleanupUnusedProductDocumentMediaTaskHandler;
 use Shopware\Core\Content\Product\Cms\BuyBoxCmsElementResolver;
+use Shopware\Core\Content\Product\Cms\BuyBoxReviewCountSubscriber;
 use Shopware\Core\Content\Product\Cms\CrossSellingCmsElementResolver;
 use Shopware\Core\Content\Product\Cms\ManufacturerLogoCmsElementResolver;
 use Shopware\Core\Content\Product\Cms\ProductBoxCmsElementResolver;
@@ -901,10 +902,19 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->alias(AbstractGaranLabelRoute::class, GaranLabelRoute::class);
 
+    $services->set(BuyBoxReviewCountSubscriber::class)
+        ->args([
+            service(SystemConfigService::class),
+        ])
+        ->tag('kernel.event_subscriber')
+        ->tag('kernel.reset', ['method' => 'reset']);
+
     $services->set(BuyBoxCmsElementResolver::class)
         ->args([
             service(ProductConfiguratorLoader::class),
             service('product_review.repository'),
+            service(SystemConfigService::class),
+            service(BuyBoxReviewCountSubscriber::class),
         ])
         ->tag('shopware.cms.data_resolver');
 

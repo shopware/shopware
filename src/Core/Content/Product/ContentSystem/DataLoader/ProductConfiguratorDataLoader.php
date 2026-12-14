@@ -3,10 +3,12 @@
 namespace Shopware\Core\Content\Product\ContentSystem\DataLoader;
 
 use Shopware\Core\Content\Product\DataAbstractionLayer\VariantListingConfig;
+use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\Detail\PartialProductConfiguratorLoader;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductConfiguratorProductData;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Property\PropertyGroupCollection;
+use Shopware\Core\Framework\ContentSystem\Cache\EntityCacheTagResolver;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\AbstractContentDataLoader;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\ConfigKeyKind;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\ConfigKeySpecification;
@@ -44,6 +46,7 @@ class ProductConfiguratorDataLoader extends AbstractContentDataLoader
     public function __construct(
         private readonly PartialProductConfiguratorLoader $configuratorLoader,
         private readonly SalesChannelRepository $productRepository,
+        private readonly EntityCacheTagResolver $cacheTagResolver,
     ) {
     }
 
@@ -80,7 +83,7 @@ class ProductConfiguratorDataLoader extends AbstractContentDataLoader
     ): ContentDataLoaderResult {
         $productId = $inputs->stringOrNull('productId');
         if ($productId === null) {
-            return ContentDataLoaderResult::notFound();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $productId = u($productId)->lower()->toString();
@@ -89,7 +92,7 @@ class ProductConfiguratorDataLoader extends AbstractContentDataLoader
         // LoaderInputResolver::dereference() untouched; guard after the lowercase (Uuid::VALID_PATTERN is
         // lowercase-only) instead of reaching Uuid::fromHexToBytes() in the product search.
         if (!Uuid::isValid($productId)) {
-            return ContentDataLoaderResult::notFound();
+            return ContentDataLoaderResult::noLookup();
         }
 
         $criteria = (new Criteria([$productId]))->addFields([
@@ -99,17 +102,18 @@ class ProductConfiguratorDataLoader extends AbstractContentDataLoader
             'variantListingConfig',
         ]);
 
-        // Any ShopwareHttpException degrades the element to notFound(); everything else propagates, matching the
+        // Any ShopwareHttpException degrades the element to foundNothing() with the product tag, so a later
+        // change of the product invalidates the empty result; everything else propagates, matching the
         // degradation boundary in Framework/ContentSystem/Hydration/DataLoader/README.md.
         try {
             /** @var PartialEntity|null $entity */
             $entity = $this->productRepository->search($criteria, $context)->getEntities()->first();
         } catch (ShopwareHttpException) {
-            return ContentDataLoaderResult::notFound();
+            return $this->foundNothing($productId);
         }
 
         if (!$entity instanceof PartialEntity) {
-            return ContentDataLoaderResult::notFound();
+            return $this->foundNothing($productId);
         }
 
         /** @var ?string $parentId */
@@ -127,15 +131,28 @@ class ProductConfiguratorDataLoader extends AbstractContentDataLoader
             $variantListingConfig,
         );
 
+        // The product was found, so the empty result carries the same tag as the success path below.
         try {
             $groups = $this->configuratorLoader->load($productData, $context);
         } catch (ShopwareHttpException) {
-            return ContentDataLoaderResult::notFound();
+            return ContentDataLoaderResult::foundNothing(EntityCacheKeyGenerator::buildProductTag($parentId));
         }
 
         return ContentDataLoaderResult::cached(
             $groups,
             EntityCacheKeyGenerator::buildProductTag($parentId)
+        );
+    }
+
+    /**
+     * The tag of the requested product, plus its parent's product tag when it is a variant, covers the empty
+     * result: the platform invalidates a variant write only through the parent's tag.
+     */
+    private function foundNothing(string $productId): ContentDataLoaderResult
+    {
+        return ContentDataLoaderResult::foundNothing(
+            EntityCacheKeyGenerator::buildProductTag($productId),
+            ...$this->cacheTagResolver->resolveParentTags(ProductDefinition::ENTITY_NAME, [$productId]),
         );
     }
 }

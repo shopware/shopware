@@ -512,7 +512,7 @@ class GenericStubLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -537,7 +537,7 @@ class NoDocblockStubLoader extends AbstractContentDataLoader // @phpstan-ignore 
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -555,7 +555,7 @@ class MissingAnnotationStubLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -575,7 +575,7 @@ class NonStructTypeStubLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -601,7 +601,7 @@ class DuplicateKeyLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -626,7 +626,7 @@ class NonStringPropertyReferenceLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -651,7 +651,7 @@ class UnknownKeyTypeLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -676,7 +676,7 @@ class RequiredKeyWithDefaultLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -701,7 +701,7 @@ class MixedListDefaultLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -726,7 +726,7 @@ class DefaultWithoutHasDefaultLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -751,7 +751,7 @@ class MismatchedDefaultTypeLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -769,7 +769,7 @@ class ReservedLoaderSourceLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -787,7 +787,7 @@ class ReservedConfigSourceLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -812,7 +812,7 @@ class ReservedLoaderKeyLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -837,7 +837,7 @@ class ReservedConfigKeyLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -871,7 +871,7 @@ class ValidSpecificationLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -896,7 +896,7 @@ class UnknownReferencedTypeLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -921,7 +921,7 @@ class ReferencedTypeOnLiteralLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -947,7 +947,7 @@ class MergeFromLiteralLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -973,7 +973,7 @@ class MergeFromStringReferenceLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -998,7 +998,7 @@ class SelfMergeLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -1023,7 +1023,7 @@ class UnknownMergeTargetLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -1049,7 +1049,7 @@ class NonLiteralMergeTargetLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -1070,7 +1070,7 @@ class FirstDuplicateSourceLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -1088,7 +1088,7 @@ class SecondDuplicateSourceLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }
 
@@ -1115,6 +1115,6 @@ class DuplicateMergeTargetLoader extends AbstractContentDataLoader
 
     public function load(LoaderInputs $inputs, DataRequirement $requirement, SalesChannelContext $context, Request $request): ContentDataLoaderResult
     {
-        return ContentDataLoaderResult::notFound();
+        return ContentDataLoaderResult::noLookup();
     }
 }

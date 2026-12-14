@@ -12,15 +12,40 @@ HTTP cache integration for content system routes. Manages cache tag collection d
 
 ## Cache Tag Patterns
 
-| Entity         | Tag Pattern               |
-|----------------|---------------------------|
-| product        | `product-{id}`            |
-| category       | `category-route-{id}`     |
-| landing_page   | `landing-page-route-{id}` |
-| cms_page       | `cms-page-{id}`           |
-| product_stream | `product-stream-{id}`     |
+The cache tags cover invalidation only.
+A value that varies by currency, language, tax state or login state varies the HTTP cache key, which `HttpCacheKeyGenerator::generate()` builds.
+A value that varies by rule enters the key only through the rule ids that the cache hash holds, and the hash can be restricted to a subset of the context's rule ids.
+
+| Entity                      | Tag Pattern                                    | Defined by                                           | Invalidated by                                                                                                                          |
+|-----------------------------|------------------------------------------------|------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
+| product                     | `product-{id}`                                 | platform, `EntityCacheKeyGenerator::buildProductTag()` | platform `CacheInvalidationSubscriber::invalidateProduct()`, `invalidateProductCrossSelling()`, `onMediaWritten()`; module `CacheInvalidationSubscriber::invalidateEntityContentLayout()`, `beforeDelete()` |
+| product manufacturer        | `product-manufacturer-{id}`                    | platform, `EntityCacheKeyGenerator::buildManufacturerTag()` | platform `CacheInvalidationSubscriber::onMediaWritten()`                                                                        |
+| category                    | `category-route-{id}`                          | platform, `CategoryRoute::buildName()`               | platform `CacheInvalidationSubscriber::invalidateCategoryRouteByCategoryIds()`, `invalidateCategoryRouteByCategoryTranslationChanges()`, `onMediaWritten()`; module `invalidateEntityContentLayout()`, `beforeDelete()` |
+| landing_page                | `landing-page-route-{id}`                      | platform, `LandingPageRoute::buildName()`            | platform `CacheInvalidationSubscriber::invalidateIndexedLandingPages()`, `onMediaWritten()`; module `invalidateEntityContentLayout()`, `beforeDelete()` |
+| cms_page                    | `cms-page-{id}`                                | platform, `EntityCacheKeyGenerator::buildCmsTag()`   | platform `CacheInvalidationSubscriber::invalidateCmsPageIds()`, `onMediaWritten()`                                                     |
+| product_stream              | `product-stream-{id}`                          | platform, `EntityCacheKeyGenerator::buildStreamTag()` | platform `CacheInvalidationSubscriber::invalidateStreamIds()`, `invalidateStreamsBeforeIndexing()`, `onMediaWritten()`                |
+| navigation                  | `navigation`                                   | platform, `NavigationRoute::ALL_TAG`, recorded by module `NavigationDataLoader` and `ServiceMenuDataLoader` | platform `CacheInvalidationSubscriber::invalidateNavigationRoute()`                                        |
+| content layout (main)       | `content-layout-{id}`                          | module, `ContentSection::buildLayoutTag()`           | module `CacheInvalidationSubscriber::invalidateContentLayout()`, `invalidateSectionContentLayout()`; module `LayoutRevisionService::write()`, `edit()`, `publish()` again after the row-lock transaction returns |
+| content layout (header, footer) | `header-content-layout-{id}`, `footer-content-layout-{id}` | module, `ContentSection::buildLayoutTag()` | module `CacheInvalidationSubscriber::invalidateSectionContentLayout()`                                                                  |
+| mapped media                | `content-system-mapped-media-{id}`             | module, `MappedMediaCacheInvalidator::buildName()`   | module `MappedMediaCacheInvalidator::invalidateWritten()`, `invalidateThumbnailGenerated()`                                           |
+| custom-field mapping metadata | `content-system-custom-field-mapping-metadata` | module, `CustomFieldMappingCacheTags::METADATA`      | module `CustomFieldMappingCandidateCacheInvalidator::invalidate()`                                                                      |
+| default layout system config | `config.{key}`                                 | module, tag name from `SystemConfigService::buildName()` | module `CacheInvalidationSubscriber::invalidateDefaultLayout()`                                                                     |
 
 Unsupported entities return null → page becomes uncacheable.
+
+A product loaded by the `entity` or `entity_collection` loader also records the product tag of its parent, which is the tag the platform's product invalidation builds for a variant.
+
+`CacheInvalidationSubscriber` names the platform class under `src/Core/Framework/Adapter/Cache/` after a `platform` prefix, and the module class under `src/Core/Framework/ContentSystem/Cache/` after a `module` prefix.
+
+The five entity tag patterns, the manufacturer tag and `navigation` are platform tags.
+The module records them and relies on the platform's invalidation of an entity's own data ([caching.md](../docs/principles/caching.md#the-http-cache-stores-a-render-only-when-every-value-it-shows-has-a-recorded-covering-tag)).
+
+The `entity` and `entity_collection` loaders record the parent and manufacturer tags of a loaded product through `EntityCacheTagResolver::resolveRelated()`.
+Another association records no tag of its own.
+The render relies on the platform invalidating the root entity's tag, which covers some association writes and not others.
+A write to the media entity invalidates the tag of every product that uses it.
+A product property deletion invalidates the product's tag.
+A manufacturer's name change does not invalidate the product's tag.
 
 Category `category.media` mappings additionally record `content-system-mapped-media-{id}` for the media entity actually returned by the provider. The tag is added to the caller's rendering cache context and forwarded by `CacheFinalizer`. Reading only category text does not add it, even if the loaded category also has media. This does not add generic media support to `EntityCacheTagResolver` or make standalone media loaders cacheable.
 

@@ -26,6 +26,12 @@ abstract class AbstractSpecificationSource
     abstract public function resolveTargetElementId(string $path, Request $request, SalesChannelContext $context): ?string;
 
     /**
+     * The cache tags that cover the root source this source resolves. `ContentRoute::load()` adds them to the
+     * render's cache context before the pipeline runs. A source whose data no tag covers must not return an
+     * empty list as if the data were covered; this method returns tags only, and no return value of it marks
+     * the render uncacheable. Such a source defines its own tag for that data, returns it here, and
+     * invalidates it on every write of the data.
+     *
      * @return list<string>
      */
     abstract public function resolveCacheTags(string $path, Request $request, SalesChannelContext $context): array;

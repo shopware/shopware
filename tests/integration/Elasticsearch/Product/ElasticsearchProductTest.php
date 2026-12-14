@@ -1493,7 +1493,7 @@ class ElasticsearchProductTest extends TestCase
         $criteria->addAggregation(new FilterAggregation(
             'filter',
             $aggregation,
-            array_map(static fn (array $filter) => new EqualsFilter($filter[0], $data->get($filter[1])), $filters)
+            array_map(static fn (array $filter): EqualsFilter => new EqualsFilter($filter[0], $data->get($filter[1])), $filters)
         ));
 
         $dalResult = $this->productRepository->aggregate(clone $criteria, $this->context)->get($aggregation->getName());

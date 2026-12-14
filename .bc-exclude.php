@@ -177,6 +177,9 @@ return [
         // An uninitialized typed property cannot be read, so initializing it with [] does not break any working caller.
         preg_quote('CHANGED: Property Shopware\Core\Checkout\Cart\CartContextHashStruct#$lineItems changed default value from NULL to array', '/'),
 
+        // SingleFieldFilter is internal, and a parameter that also accepts null breaks no caller.
+        preg_quote('CHANGED: The parameter $resolved of Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\SingleFieldFilter#setResolved() changed from string to string|null', '/'),
+
         // parent method has no type. not really a break
         preg_quote('CHANGED: The return type of Shopware\Core\Framework\Migration\Command\RefreshMigrationCommand#configure() changed from void to ', '/'),
 

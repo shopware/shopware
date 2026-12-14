@@ -295,10 +295,6 @@ class OffCanvasSingleton {
         }
 
         const options = offCanvasOptions.get(offCanvas);
-        if (!options) {
-            return null;
-        }
-
         const cssClasses = Array.isArray(cssClass) ? cssClass : (cssClass ? [cssClass] : []);
         const sameOptions = options.positionClass === this._getPositionClass(position)
             && options.fullwidth === (fullwidth === true)

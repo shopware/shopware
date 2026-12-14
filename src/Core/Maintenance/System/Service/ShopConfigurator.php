@@ -18,6 +18,8 @@ use Symfony\Component\Intl\Currencies;
 /**
  * @internal
  *
+ * @codeCoverageIgnore
+ *
  * @see \Shopware\Tests\Integration\Core\Maintenance\System\Service\ShopConfiguratorTest
  */
 #[Package('framework')]

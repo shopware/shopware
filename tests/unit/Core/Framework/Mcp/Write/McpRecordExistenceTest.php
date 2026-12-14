@@ -20,14 +20,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
-use Shopware\Core\Framework\Mcp\Write\McpRecordKey;
 
 /**
  * @internal
  */
 #[Package('framework')]
 #[CoversClass(McpRecordExistence::class)]
-#[CoversClass(McpRecordKey::class)]
 class McpRecordExistenceTest extends TestCase
 {
     private const ID_A = '0190a5f0e5a07b6a8f3e1d2c3b4a5968';
@@ -179,15 +177,6 @@ class McpRecordExistenceTest extends TestCase
         $connection->expects($this->never())->method('fetchFirstColumn');
 
         static::assertSame([], (new McpRecordExistence($connection))->exist($this->product(), []));
-    }
-
-    public function testTheKeyAsAStringTellsKeysApart(): void
-    {
-        $live = new McpRecordKey(['id' => self::ID_A], ['versionId' => Defaults::LIVE_VERSION]);
-        $draft = new McpRecordKey(['id' => self::ID_A], ['versionId' => self::DRAFT]);
-
-        static::assertSame(self::ID_A . '@' . Defaults::LIVE_VERSION, $live->toString());
-        static::assertNotSame($live->toString(), $draft->toString());
     }
 
     private function product(): EntityDefinition

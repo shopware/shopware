@@ -567,6 +567,28 @@ describe('sw-bulk-edit-save-modal-process', () => {
                 expect(deprecations).not.toHaveTriggered('sw-bulk-edit-save-modal-process.createDocument()');
             },
         );
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+         */
+        it.deprecated('DOCUMENT_GENERATION_REWORK')(
+            'creates the documents through the v1 endpoint without reporting it',
+            async () => {
+                Shopware.Store.get('swBulkEdit').setOrderDocumentsIsChanged({
+                    type: 'invoice',
+                    isChanged: true,
+                });
+
+                wrapper = await createWrapper();
+                await flushPromises();
+
+                expect(Shopware.Store.get('swBulkEdit').documentGenerationResult).toEqual(
+                    expect.objectContaining({ failed: 0, failedItems: [] }),
+                );
+                expect(deprecations).not.toHaveTriggered('sw-bulk-edit-save-modal-process.');
+            },
+        );
     });
 
     describe('DOCUMENT_GENERATION_REWORK', () => {

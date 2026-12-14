@@ -231,7 +231,9 @@ export default {
                 const response = await this.orderDocumentApiService.generate(documentType, payload);
                 this.document[documentType].isReached = 100;
 
-                return this.getDocumentGenerationResult(response, documentType, requestedTotal);
+                return Shopware.Feature.silence('V6_9_0_0', () =>
+                    this.getDocumentGenerationResult(response, documentType, requestedTotal),
+                );
             }
 
             const chunkedPayload = chunkArray(payload, this.requestsPerPayload);
@@ -242,7 +244,9 @@ export default {
                     const response = await this.orderDocumentApiService.generate(documentType, item);
                     this.document[documentType].isReached = this.document[documentType].isReached + percentages;
 
-                    return this.getDocumentGenerationResult(response, documentType, item.length);
+                    return Shopware.Feature.silence('V6_9_0_0', () =>
+                        this.getDocumentGenerationResult(response, documentType, item.length),
+                    );
                 }),
             );
 

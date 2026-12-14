@@ -112,6 +112,23 @@ class McpToolRegistrationTest extends TestCase
         static::assertGreaterThan(0, $checked);
     }
 
+    /**
+     * "Is maintenance mode on?" names no entity, so tool search finds nothing and the model picks a toolset by its
+     * description. Maintenance mode sounds like a system setting, but it is the `maintenance` field of a sales channel,
+     * so both toolset descriptions have to say where it is. Tool search does not read them, so this adds no hits.
+     */
+    public function testTheToolsetDescriptionsSendMaintenanceModeToTheSalesChannelEntity(): void
+    {
+        $registry = static::getContainer()->get(McpToolsetRegistry::class);
+        static::assertInstanceOf(McpToolsetRegistry::class, $registry);
+
+        $systemConfig = $registry->find('system-config')['description'] ?? '';
+        static::assertStringContainsString('maintenance mode', $systemConfig);
+        static::assertStringContainsString('fields of the sales_channel entity in the entity toolset', $systemConfig);
+
+        static::assertStringContainsString('settings of a sales channel such as maintenance mode', $registry->find('entity')['description'] ?? '');
+    }
+
     public static function servers(): \Generator
     {
         yield 'admin' => [self::ADMIN];

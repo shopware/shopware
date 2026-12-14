@@ -17,6 +17,8 @@ use Symfony\Component\Intl\Currencies;
 
 /**
  * @internal
+ *
+ * @see \Shopware\Tests\Integration\Core\Maintenance\System\Service\ShopConfiguratorTest
  */
 #[Package('framework')]
 class ShopConfigurator

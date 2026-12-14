@@ -1,3 +1,10 @@
 .sw-first-run-wizard-defaults {
     width: 100%;
+
+    &__title {
+        margin-bottom: var(--scale-size-16);
+        font-size: var(--font-size-m);
+        font-weight: var(--font-weight-semibold);
+        color: var(--color-text-primary-default);
+    }
 }

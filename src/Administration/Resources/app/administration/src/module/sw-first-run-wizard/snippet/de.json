@@ -102,7 +102,15 @@
           "description": "Aktiviere den neuen Shopware Store und erhalte Zugriff auf viele hilfreiche Erweiterungen und moderne Themes, die Du nahtlos in Deinen Shop integrieren kannst - ganz ohne Programmierkenntnisse."
         },
         "defaults": {
-            "modalTitle": "Standardwerte definieren"
+            "modalTitle": "Standardwerte definieren",
+            "titleDefaultSalesChannel": "Standard-Verkaufskanal",
+            "messageSaveError": "Die Standardwerte konnten nicht gespeichert werden. Bitte versuche es erneut.",
+            "aiDiscoverability": {
+                "title": "Auffindbarkeit durch KI",
+                "label": "Mache deinen Shop für KI-Assistenten auffindbar",
+                "description": "Veröffentlicht llms.txt und AGENTS.md und lässt KI-Assistenten den Katalog in allen Storefront- und Headless-Verkaufskanälen durchsuchen, damit sie deine Produkte finden und verstehen. KI-Assistenten können keine Bestellungen aufgeben. Du kannst das später in den Einstellungen des Verkaufskanals ändern.",
+                "messageLoadError": "Die Verkaufskanäle für die Auffindbarkeit durch KI konnten nicht geladen werden."
+            }
         },
         "finish": {
             "headlineAllDone": "Herzlichen Glückwunsch!",

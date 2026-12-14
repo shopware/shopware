@@ -1,0 +1,19 @@
+.sw-first-run-wizard-ai-discoverability {
+    margin-top: var(--scale-size-24);
+    padding-top: var(--scale-size-24);
+    border-top: 1px solid var(--color-border-primary-default);
+
+    &__title {
+        margin-bottom: var(--scale-size-16);
+        font-size: var(--font-size-m);
+        font-weight: var(--font-weight-semibold);
+        color: var(--color-text-primary-default);
+    }
+
+    &__description {
+        margin-top: var(--scale-size-4);
+        padding-left: var(--scale-size-24);
+        font-size: var(--font-size-xs);
+        color: var(--color-text-secondary-default);
+    }
+}

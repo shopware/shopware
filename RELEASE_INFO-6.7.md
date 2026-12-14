@@ -628,6 +628,13 @@ It replaces the deprecated `subscriptionId` field.
 
 ## Administration
 
+### First Run Wizard offers AI discoverability
+
+The "Default values" step of the First Run Wizard has a new "AI discoverability" option, ticked by default.
+With the option ticked, "Next" switches on `llms.txt` and `AGENTS.md` for all Storefront and Headless sales channels, like `sales-channel:file:enable --all`.
+Only missing files are created, so a file switched off in a sales channel stays off.
+The step has the new Twig blocks `sw_first_run_wizard_defaults_sales_channel_title` and `sw_first_run_wizard_defaults_ai_discoverability`.
+
 ### User verification before sensitive actions through `userVerificationService`
 
 The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.

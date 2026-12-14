@@ -67,11 +67,9 @@ class PdfRenderer extends AbstractDocumentTypeRenderer
 
     private function _render(RenderedDocument $document): string
     {
-        $dompdf = new Dompdf();
-
         $options = new Options($this->dompdfOptions);
 
-        $dompdf->setOptions($options);
+        $dompdf = new Dompdf($options);
         $dompdf->setPaper($document->getPageSize(), $document->getPageOrientation());
         $dompdf->loadHtml($this->getHtml($document));
 

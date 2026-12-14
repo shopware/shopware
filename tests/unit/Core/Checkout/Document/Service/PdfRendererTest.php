@@ -19,6 +19,7 @@ use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\Locale\LocaleEntity;
+use Smalot\PdfParser\Font;
 use Smalot\PdfParser\Parser;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
@@ -159,6 +160,40 @@ class PdfRendererTest extends TestCase
 
         static::assertStringNotContainsString('DOMPDF_PAGE_COUNT_PLACEHOLDER', $text);
         static::assertStringContainsString('Page 1 / 1', $text);
+    }
+
+    public function testFontsInstalledInConfiguredFontDirAreUsed(): void
+    {
+        $rendered = new RenderedDocument(
+            '1001',
+            InvoiceRenderer::TYPE,
+        );
+
+        $rendered->setContext(Context::createDefaultContext());
+        $rendered->setOrder($this->getOrder());
+
+        $documentTemplateRenderer = $this->createMock(DocumentTemplateRenderer::class);
+        $documentTemplateRenderer->expects($this->once())
+            ->method('render')
+            ->willReturn('<html><body style="font-family: \'cached font\';"><p>Hello</p></body></html>');
+
+        $pdfRenderer = new PdfRenderer(
+            [
+                'fontDir' => __DIR__ . '/_fixtures/fonts',
+            ],
+            $documentTemplateRenderer,
+            '',
+            new ExtensionDispatcher(new EventDispatcher()),
+        );
+
+        $generatorOutput = $pdfRenderer->render($rendered);
+
+        $fontNames = array_map(
+            static fn (Font $font): string => $font->getName(),
+            (new Parser())->parseContent($generatorOutput)->getFonts(),
+        );
+
+        static::assertContains('CachedFont', $fontNames);
     }
 
     /**

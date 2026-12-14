@@ -1,0 +1,17 @@
+StartFontMetrics 4.1
+FontName CachedFont
+FullName CachedFont
+Weight Medium
+ItalicAngle 0
+IsFixedPitch false
+Ascender 928
+Descender -236
+FontBBox -1021 -463 1793 1232
+StartCharMetrics 5
+U 32 ; WX 318 ; N space ; G 3
+U 72 ; WX 752 ; N H ; G 43
+U 101 ; WX 615 ; N e ; G 72
+U 108 ; WX 278 ; N l ; G 79
+U 111 ; WX 612 ; N o ; G 82
+EndCharMetrics
+EndFontMetrics

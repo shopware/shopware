@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
 use Shopware\Storefront\Event\MaintenanceRedirectEvent;
+use Shopware\Storefront\Event\StorefrontRedirectEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -84,9 +85,12 @@ class StorefrontSubscriber implements EventSubscriberInterface
             $loginRoute = 'frontend.account.login.page';
         }
 
-        $redirectResponse = new RedirectResponse($this->router->generate($loginRoute, $parameters));
+        $redirectEvent = new StorefrontRedirectEvent($loginRoute, $parameters);
+        $this->eventDispatcher->dispatch($redirectEvent);
 
-        $event->setResponse($redirectResponse);
+        $event->setResponse(
+            new RedirectResponse($this->router->generate($redirectEvent->getRoute(), $redirectEvent->getParameters()), $redirectEvent->getStatus())
+        );
     }
 
     public function maintenanceResolver(RequestEvent $event): void

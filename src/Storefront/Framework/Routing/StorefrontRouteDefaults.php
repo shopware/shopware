@@ -4,6 +4,9 @@ namespace Shopware\Storefront\Framework\Routing;
 
 use Shopware\Core\Framework\Log\Package;
 
+/**
+ * @codeCoverageIgnore
+ */
 #[Package('discovery')]
 final class StorefrontRouteDefaults
 {

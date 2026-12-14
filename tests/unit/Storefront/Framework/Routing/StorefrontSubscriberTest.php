@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
 use Shopware\Storefront\Event\MaintenanceRedirectEvent;
+use Shopware\Storefront\Event\StorefrontRedirectEvent;
 use Shopware\Storefront\Framework\Routing\MaintenanceModeResolver;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteDefaults;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
@@ -19,6 +20,7 @@ use Shopware\Storefront\Framework\Routing\StorefrontSubscriber;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -263,6 +265,36 @@ class StorefrontSubscriberTest extends TestCase
         static::assertSame('/checkout/register', $response->getTargetUrl());
     }
 
+    public function testLoginRedirectListenerCanChangeRouteParametersAndStatus(): void
+    {
+        $request = new Request(attributes: [
+            SalesChannelRequest::ATTRIBUTE_IS_SALES_CHANNEL_REQUEST => true,
+            '_route' => 'frontend.account.home.page',
+        ]);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(StorefrontRedirectEvent::class, static function (StorefrontRedirectEvent $event): void {
+            static::assertSame('frontend.account.login.page', $event->getRoute());
+            static::assertSame('frontend.account.home.page', $event->getParameters()['redirectTo']);
+            static::assertSame(Response::HTTP_FOUND, $event->getStatus());
+
+            $event->setRoute('frontend.sso.login');
+            $event->setParameters(['returnTo' => 'account']);
+            $event->setStatus(Response::HTTP_SEE_OTHER);
+        });
+
+        $router = $this->createMock(RouterInterface::class);
+        $router->expects($this->once())
+            ->method('generate')
+            ->with('frontend.sso.login', ['returnTo' => 'account'])
+            ->willReturn('/sso?returnTo=account');
+
+        $response = $this->handleCustomerNotLoggedIn($router, $request, $dispatcher);
+
+        static::assertSame('/sso?returnTo=account', $response->getTargetUrl());
+        static::assertSame(Response::HTTP_SEE_OTHER, $response->getStatusCode());
+    }
+
     public function testRedirectCustomerNonStorefrontRequest(): void
     {
         $event = new ExceptionEvent(
@@ -370,8 +402,11 @@ class StorefrontSubscriberTest extends TestCase
         ];
     }
 
-    private function handleCustomerNotLoggedIn(RouterInterface $router, Request $request): RedirectResponse
-    {
+    private function handleCustomerNotLoggedIn(
+        RouterInterface $router,
+        Request $request,
+        EventDispatcher $dispatcher = new EventDispatcher(),
+    ): RedirectResponse {
         $event = new ExceptionEvent(
             static::createStub(HttpKernelInterface::class),
             $request,
@@ -382,7 +417,7 @@ class StorefrontSubscriberTest extends TestCase
         (new StorefrontSubscriber(
             $router,
             static::createStub(MaintenanceModeResolver::class),
-            new EventDispatcher(),
+            $dispatcher,
         ))->customerNotLoggedInHandler($event);
 
         $response = $event->getResponse();

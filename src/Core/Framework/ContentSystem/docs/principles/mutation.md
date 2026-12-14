@@ -35,6 +35,30 @@ In code:
 
 - See [operations.md](../../Mutation/docs/operations.md).
 
+## A mutation never takes an item binding out of its item source
+
+A mutation that takes an element reading the current item out of its item source, out of every repeated slot or into one that repeats other items, is rejected with `CONTENT_SYSTEM__MUTATION_ITEM_BINDING_DETACHED`, and nothing is rewired.
+A move into another repeated slot with the same item source is admitted.
+An element reads the current item through an item-scoped mapping or an item token, a malformed token included.
+The rule holds for every operation and on every runner, an unsaved draft and a layout draft included.
+
+Why: Outside every repeated slot an item mapping has no item to resolve against, and in a slot that repeats other items it reads values the author never chose.
+No rewiring knows which value the author meant.
+Admitting the edit would break more than it fixes.
+A malformed item token still states that the element reads the item, so the author fixes the token before moving the element.
+
+Decided against: Admitting the edit and leaving the detached binding to diagnostics, as an ordinary binding finding on a draft.
+
+Exceptions: An element new to the tree, such as attached, pasted or duplicated content, has no earlier item source and is rejected only when it lands outside every repeated slot.
+Whether the item catalogue of its target offers its bindings is left to diagnostics and the write gate.
+An element that already sat outside every repeated slot is exempt, so an edit can bring it back.
+
+In code:
+
+- `MutationPipeline` rejects the edit after the operation and before any seeding.
+- `MutationPipelineTest` pins the rejected and the admitted edits.
+- See [item bindings](../../Mutation/docs/runners.md#item-bindings).
+
 ## The affected set is a highlight hint derived from how context flows
 
 An operation derives `affected()` from how context can flow, not from what structurally moved. `affected()` is a conservative highlight hint and never a correctness claim. The `LayoutDiagnostics` pass over the whole new tree is the authority. `affected()` only narrows the resolutions that the result carries.

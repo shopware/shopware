@@ -14,6 +14,9 @@ The module holds a layout write to resolvability. `ContentLayoutWriteValidator` 
 
 Why: A draft under construction is legitimately unresolved, whether it is unsaved or stored. A served layout with an unfilled required property always renders empty.
 
+Exceptions: A mutation that takes an element reading the current item out of its item source is rejected on a draft too, see [mutation.md](mutation.md#a-mutation-never-takes-an-item-binding-out-of-its-item-source).
+Outside every repeated slot an item mapping has no item to resolve against, and in a slot that repeats other items it reads values the author never chose, so admitting the edit would break more than it fixes.
+
 In code:
 
 - `DraftLayoutChecker` keeps only well-formedness errors.

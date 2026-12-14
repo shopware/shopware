@@ -101,7 +101,7 @@ The render path's steps are in [data-flow.md](../data-flow.md).
 - [drafts-and-gates.md](drafts-and-gates.md): well-formedness for a draft and resolvability for a write
 - [revision-graph.md](revision-graph.md): the revision graph, the live pointer, the row lock, publishing and compaction
 - [data-mapping.md](data-mapping.md): curated sources, authored choices, admission, runtime outcomes, and guarded overrides
-- [mutation.md](mutation.md): a mutation operation as a pure tree transform
+- [mutation.md](mutation.md): a mutation operation as a pure tree transform that keeps item bindings in their item source
 - [data-loading.md](data-loading.md): loaders as consumers of typed inputs
 - [context-wiring.md](context-wiring.md): context between adjacent elements
 - [rendering.md](rendering.md): the render checks and the two tree-replacement events

@@ -11,10 +11,11 @@ component sw-order-customer-address-select  public  ts
   template src/module/sw-order/component/sw-order-customer-address-select/sw-order-customer-address-select.html.twig
 
 inject
+  feature
   repositoryFactory
 
 props
-  customer: Entity<'customer'>
+  customer?: Entity<'customer'> | null  default=null
   disabled?: boolean  default=false
   sameAddressLabel?: string  default=''
   sameAddressValue: string
@@ -29,20 +30,22 @@ data
   isLoading: any
 
 computed
-  addressCriteria: CriteriaType
+  addressCriteria: CriteriaType  [deprecated tag:v6.8.0]
   addressId: string
-  addressRepository: Repository<'customer_address'>
+  addressRepository: Repository<'customer_address'>  [deprecated tag:v6.8.0]
+  customerAddressCriteria: CriteriaType
   isSameAddress: boolean
 
 methods
   createdComponent(): void
   getCustomerAddress(address: Entity<'customer_address'>): string
-  getCustomerAddresses(): Promise<void>
-  getDisplayedCustomerAddresses(addresses: EntityCollection<'customer_address'>): Entity<'customer_address'>[]
+  getCustomerAddresses(): Promise<void>  [deprecated tag:v6.8.0]
+  getDisplayedCustomerAddresses(addresses: EntityCollection<'customer_address'>): Entity<'customer_address'>[]  [deprecated tag:v6.8.0]
   getSelectionLabel(item: Entity<'customer_address'>): string
-  searchAddress(searchTerm: string): Promise<void>
-  searchAddressResults(): any
+  searchAddress(searchTerm: string): Promise<void>  [deprecated tag:v6.8.0]
+  searchAddressResults(): any  [deprecated tag:v6.8.0]
 
 blocks
   sw_order_customer_address_select
+    sw_order_customer_address_select_entity_select  [from v6.8.0]
 ```

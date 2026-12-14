@@ -54,7 +54,6 @@ class EntityDefinitionTest extends TestCase
             'Tried to access deprecated functionality: ' . Feature::deprecatedMethodMessage(EntityDefinition::class, '__construct', 'v6.8.0.0')
         ));
 
-        /** @phpstan-ignore-next-line - Intentionally testing the deprecated parent constructor. */
         new class extends EntityDefinition {
             public const ENTITY_NAME = 'test_definition';
 

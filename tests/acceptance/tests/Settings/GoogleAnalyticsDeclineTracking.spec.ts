@@ -22,7 +22,15 @@ test(
             await ShopCustomer.expects(StorefrontHome.consentDialogTechnicallyRequiredCheckbox).toBeChecked();
             await ShopCustomer.expects(StorefrontHome.consentDialogStatisticsCheckbox).not.toBeChecked();
             await ShopCustomer.expects(StorefrontHome.consentDialogMarketingdCheckbox).not.toBeChecked();
-            await ShopCustomer.expects(StorefrontHome.consentDialog.getByRole('switch')).toHaveCount(4);
+
+            // Check the entries the sales channel analytics adds instead of counting all groups:
+            // apps and services installed in the background add their own groups at any time.
+            const googleAnalyticsEntry = StorefrontHome.consentDialog.locator('[data-cookie="google-analytics-enabled"]');
+            const googleAdsEntry = StorefrontHome.consentDialog.locator('[data-cookie="google-ads-enabled"]');
+            await ShopCustomer.expects(googleAnalyticsEntry).toBeAttached();
+            await ShopCustomer.expects(googleAnalyticsEntry).not.toBeChecked();
+            await ShopCustomer.expects(googleAdsEntry).toBeAttached();
+            await ShopCustomer.expects(googleAdsEntry).not.toBeChecked();
             await ShopCustomer.presses(StorefrontHome.consentDialogSaveButton);
 
             // Wait for banner to disappear after saving

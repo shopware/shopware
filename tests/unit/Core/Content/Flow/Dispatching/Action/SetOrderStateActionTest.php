@@ -142,7 +142,7 @@ class SetOrderStateActionTest extends TestCase
             OrderAware::ORDER_ID => Uuid::randomHex(),
         ]);
         $flow->setConfig(['order' => 'cancelled']);
-        $flow->lazy(OrderDeliveryAware::ORDER_DELIVERY, static fn () => static::fail('The order delivery of the flow was loaded'));
+        $flow->lazy(OrderDeliveryAware::ORDER_DELIVERY, static fn (): never => static::fail('The order delivery of the flow was loaded'));
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchOne')->willReturn('cancel');
@@ -205,7 +205,7 @@ class SetOrderStateActionTest extends TestCase
             OrderAware::ORDER_ID => Uuid::randomHex(),
         ]);
         $flow->setConfig(['order' => 'cancelled']);
-        $flow->lazy(OrderTransactionAware::ORDER_TRANSACTION, static fn () => static::fail('The order transaction of the flow was loaded'));
+        $flow->lazy(OrderTransactionAware::ORDER_TRANSACTION, static fn (): never => static::fail('The order transaction of the flow was loaded'));
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchOne')->willReturn('cancel');

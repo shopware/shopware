@@ -23,12 +23,16 @@ use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Content\ImportExport\Aggregate\ImportExportLog\ImportExportLogEntity;
 use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Entity\OrderSerializer;
+use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Field\AbstractFieldSerializer;
 use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\SerializerRegistry;
 use Shopware\Core\Content\ImportExport\Struct\Config;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Struct\Struct;
+use Shopware\Core\Framework\Util\ArrayNormalizer;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 use Shopware\Core\Test\TestDefaults;
@@ -45,7 +49,7 @@ class OrderSerializerTest extends TestCase
     protected function setUp(): void
     {
         $this->serializer = new OrderSerializer();
-        $this->serializer->setRegistry(static::createStub(SerializerRegistry::class));
+        $this->serializer->setRegistry($this->createRegistry());
     }
 
     public function testSupports(): void
@@ -55,11 +59,45 @@ class OrderSerializerTest extends TestCase
     }
 
     /**
-     * @param array<mixed>|Struct|null $entity
+     * @see https://github.com/shopware/shopware/issues/14067
+     */
+    public function testSerializeKeepsSerializedFields(): void
+    {
+        $logEntity = new ImportExportLogEntity();
+        $logEntity->setId(Uuid::randomHex());
+        $config = Config::fromLog($logEntity);
+        $definition = new OrderDefinition();
+        $definition->compile(static::createStub(DefinitionInstanceRegistry::class));
+
+        $order = self::createOrderEntity(['stateMachineState' => new StateMachineStateEntity()]);
+
+        $result = iterator_to_array($this->serializer->serialize($config, $definition, $order));
+
+        static::assertSame(['technicalName' => 'open'], $result['stateMachineState']);
+    }
+
+    public function testSerializeKeepsRuntimeExtensions(): void
+    {
+        $logEntity = new ImportExportLogEntity();
+        $logEntity->setId(Uuid::randomHex());
+        $config = Config::fromLog($logEntity);
+        $definition = new OrderDefinition();
+        $definition->compile(static::createStub(DefinitionInstanceRegistry::class));
+
+        $order = self::createOrderEntity();
+        $order->addExtension('testExtension', new ArrayStruct(['customString' => 'custom value']));
+
+        $result = ArrayNormalizer::flatten($this->serializer->serialize($config, $definition, $order));
+
+        static::assertSame('custom value', $result['extensions.testExtension.customString'] ?? null);
+    }
+
+    /**
+     * @param array<mixed>|OrderEntity|null $entity
      * @param array<mixed> $expected
      */
     #[DataProvider('serializeDataProvider')]
-    public function testSerialize($entity, array $expected): void
+    public function testSerialize(array|OrderEntity|null $entity, array $expected): void
     {
         $logEntity = new ImportExportLogEntity();
         $logEntity->setId(Uuid::randomHex());
@@ -175,6 +213,7 @@ class OrderSerializerTest extends TestCase
                     'id' => 'delivery-1',
                     'customFields' => null,
                     'primaryOrder' => null,
+                    'identifier' => null,
                     'position' => 0,
                     'payload' => [],
                 ],
@@ -221,6 +260,7 @@ class OrderSerializerTest extends TestCase
                     'id' => 'transaction-1',
                     'validationData' => [],
                     'primaryOrder' => null,
+                    'identifier' => null,
                     'payload' => [],
                 ],
             ]),
@@ -252,6 +292,7 @@ class OrderSerializerTest extends TestCase
                     'id' => 'delivery-1',
                     'customFields' => null,
                     'primaryOrder' => null,
+                    'identifier' => null,
                     'position' => 0,
                     'payload' => [],
                 ],
@@ -285,6 +326,7 @@ class OrderSerializerTest extends TestCase
                     'id' => 'delivery-1',
                     'customFields' => null,
                     'primaryOrder' => null,
+                    'identifier' => null,
                     'position' => 0,
                     'payload' => [],
                 ],
@@ -323,10 +365,47 @@ class OrderSerializerTest extends TestCase
                     'id' => 'transaction-1',
                     'validationData' => [],
                     'primaryOrder' => null,
+                    'identifier' => null,
                     'payload' => [],
                 ],
             ]),
         ];
+    }
+
+    private function createRegistry(): SerializerRegistry
+    {
+        $fieldSerializer = new class extends AbstractFieldSerializer {
+            public function serialize(Config $config, Field $field, $value): iterable
+            {
+                if ($field->getPropertyName() === 'stateMachineState' && $value instanceof StateMachineStateEntity) {
+                    yield 'stateMachineState' => ['technicalName' => 'open'];
+
+                    return;
+                }
+
+                yield $field->getPropertyName() => $value;
+            }
+
+            public function deserialize(Config $config, Field $field, $value): mixed
+            {
+                return $value;
+            }
+
+            public function supports(Field $field): bool
+            {
+                return true;
+            }
+
+            public function getDecorated(): AbstractFieldSerializer
+            {
+                return $this;
+            }
+        };
+
+        $registry = static::createStub(SerializerRegistry::class);
+        $registry->method('getFieldSerializer')->willReturn($fieldSerializer);
+
+        return $registry;
     }
 
     /**
@@ -385,7 +464,6 @@ class OrderSerializerTest extends TestCase
                     'zipcode' => 'billing-address-zipcode',
                 ]),
             ]),
-            'billingAddressVersionId' => null,
         ];
 
         $mergedData = array_merge_recursive($rawData, $data);
@@ -459,7 +537,6 @@ class OrderSerializerTest extends TestCase
                 'updatedById' => null,
                 'customFields' => null,
                 'translated' => [],
-                'extensions' => [],
                 'versionId' => null,
                 'createdAt' => null,
                 'updatedAt' => null,
@@ -582,7 +659,6 @@ class OrderSerializerTest extends TestCase
                 new TaxRuleCollection(),
             ),
             'stateMachineState' => new StateMachineStateEntity(),
-            'stateId' => null,
         ]);
 
         $transaction2 = (new OrderTransactionEntity())->assign([
@@ -594,7 +670,6 @@ class OrderSerializerTest extends TestCase
                 new TaxRuleCollection(),
             ),
             'stateMachineState' => null,
-            'stateId' => null,
         ]);
 
         return new OrderTransactionCollection([$transaction1, $transaction2]);

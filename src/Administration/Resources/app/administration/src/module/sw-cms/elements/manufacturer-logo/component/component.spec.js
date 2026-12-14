@@ -71,7 +71,7 @@ describe('module/sw-cms/elements/manufacturer-logo/component', () => {
         await import('src/module/sw-cms/elements/manufacturer-logo');
 
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_detail',
+            type: Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL,
         });
     });
 

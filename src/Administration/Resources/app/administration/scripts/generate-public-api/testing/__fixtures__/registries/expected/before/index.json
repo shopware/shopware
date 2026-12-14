@@ -1,0 +1,73 @@
+{
+    "components": {},
+    "services": {},
+    "stores": {},
+    "globals": {},
+    "mixins": {},
+    "modules": {},
+    "filterFiles": {
+        "app": {
+            "file": "app/filter",
+            "sources": [
+                "src/app/filter/legacy.filter.ts",
+                "src/app/filter/price.filter.ts",
+                "src/app/filter/upper.filter.ts"
+            ]
+        }
+    },
+    "directiveFiles": {
+        "app": {
+            "file": "app/directive",
+            "sources": [
+                "src/app/directive/popover.directive.ts",
+                "src/app/directive/tooltip.directive.ts"
+            ]
+        }
+    },
+    "aclFiles": {
+        "sw-example": {
+            "file": "module/sw-example/acl",
+            "sources": [
+                "src/module/sw-example/acl/index.js"
+            ]
+        }
+    },
+    "positionIdentifiers": {},
+    "dynamicPositionIdentifiers": {},
+    "dataSets": {},
+    "filters": {
+        "legacy": [
+            "app"
+        ],
+        "price": [
+            "app"
+        ],
+        "upper": [
+            "app"
+        ]
+    },
+    "directives": {
+        "popover": [
+            "app"
+        ],
+        "tooltip": [
+            "app"
+        ]
+    },
+    "privileges": {
+        "example.deleter": [
+            "sw-example"
+        ],
+        "example.editor": [
+            "sw-example"
+        ],
+        "example.viewer": [
+            "sw-example"
+        ],
+        "example_settings.viewer": [
+            "sw-example"
+        ]
+    },
+    "virtualModules": {},
+    "announcements": []
+}

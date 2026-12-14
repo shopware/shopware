@@ -124,6 +124,15 @@ blocks
 crossings
   v-if  sw_order_detail_header_title -> sw_order_detail_header_title_new
 
+position-ids
+  sw-order-detail  tabs  host=sw-tabs>mt-tabs  block=sw_order_detail_content_tabs  [until v6.8.0]
+  sw-order-detail  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_order_detail_content_tabs  [until v6.8.0]
+  sw-order-detail  tabs  host=mt-tabs  block=sw_order_detail_content_mt_tabs  [from v6.8.0]
+  sw-order-detail__before-content  componentSection  host=sw-extension-component-section  block=sw_order_detail_content
+
+data-sets
+  sw-order-detail-base__order  path=order
+
 refs
   baseComponent  -> router-view  block=sw_order_detail_content_view
 ```

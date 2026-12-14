@@ -55,7 +55,7 @@ const interactiveCategories = {
     }),
 };
 
-async function createWrapper(categories = null, props = {}) {
+async function createWrapper(categories = null, props = {}, repositoryFactory = null) {
     const routes = [
         {
             name: 'sw.category.detail',
@@ -91,7 +91,7 @@ async function createWrapper(categories = null, props = {}) {
             },
             provide: {
                 syncService: {},
-                repositoryFactory: {
+                repositoryFactory: repositoryFactory ?? {
                     create: () => ({
                         search: () =>
                             Promise.resolve([
@@ -373,35 +373,50 @@ describe('src/module/sw-category/component/sw-category-tree', () => {
         expect(itemUrl).not.toBe('#/detail/1a2b');
     });
 
-    it('should keep the first root category closed when loading children in another root category', async () => {
-        const wrapper = await createInteractiveWrapper();
-        await flushPromises();
+    /**
+     * Root categories expanded although the selected category was in another tree.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/17264
+     */
+    describe('expansion of root categories', () => {
+        /**
+         * Collapsed root categories expanded again whenever children loaded in another tree.
+         * @regression
+         */
+        it('should keep the first root category closed when loading children in another root category', async () => {
+            const wrapper = await createInteractiveWrapper();
+            await flushPromises();
 
-        const getFirstRoot = () => wrapper.get('[data-item-id="first-root"]');
+            const getFirstRoot = () => wrapper.get('[data-item-id="first-root"]');
 
-        expect(getFirstRoot().attributes('aria-expanded')).toBe('true');
+            expect(getFirstRoot().attributes('aria-expanded')).toBe('true');
 
-        await getFirstRoot().get('.sw-tree-item__toggle').trigger('click');
-        await flushPromises();
+            await getFirstRoot().get('.sw-tree-item__toggle').trigger('click');
+            await flushPromises();
 
-        expect(getFirstRoot().attributes('aria-expanded')).toBe('false');
+            expect(getFirstRoot().attributes('aria-expanded')).toBe('false');
 
-        await wrapper.get('[data-item-id="second-child"] .sw-tree-item__toggle').trigger('click');
-        await flushPromises();
+            await wrapper.get('[data-item-id="second-child"] .sw-tree-item__toggle').trigger('click');
+            await flushPromises();
 
-        expect(wrapper.get('[data-item-id="second-grand-child"]').isVisible()).toBe(true);
-        expect(getFirstRoot().attributes('aria-expanded')).toBe('false');
-    });
-
-    it('should not initially expand root categories when a category is selected', async () => {
-        Shopware.Store.get('swCategoryDetail').category = interactiveCategories.secondChild;
-
-        const wrapper = await createWrapper(interactiveCategories, {
-            categoryId: 'second-child',
+            expect(wrapper.get('[data-item-id="second-grand-child"]').isVisible()).toBe(true);
+            expect(getFirstRoot().attributes('aria-expanded')).toBe('false');
         });
-        await flushPromises();
 
-        expect(wrapper.get('.sw-tree').attributes('data-initially-expanded-root')).toBe('false');
+        /**
+         * Root categories were force-expanded even when the selected category was in another tree.
+         * @regression
+         */
+        it('should not initially expand root categories when a category is selected', async () => {
+            Shopware.Store.get('swCategoryDetail').category = interactiveCategories.secondChild;
+
+            const wrapper = await createWrapper(interactiveCategories, {
+                categoryId: 'second-child',
+            });
+            await flushPromises();
+
+            expect(wrapper.get('.sw-tree').attributes('data-initially-expanded-root')).toBe('false');
+        });
     });
 
     [
@@ -518,6 +533,11 @@ describe('src/module/sw-category/component/sw-category-tree', () => {
         expect(wrapper.vm.$refs.categoryTree.checkedElementsCount).toBe(1);
     });
 
+    /**
+     * A negative checked count after deleting a category hid the delete button afterwards.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15837
+     */
     it('should not allow checked elements count to become negative when deleting the last checked category', async () => {
         const wrapper = await createWrapper();
 
@@ -627,6 +647,11 @@ describe('src/module/sw-category/component/sw-category-tree', () => {
         expect(wrapper.vm.loadedCategories[6].afterCategoryId).toBe('3');
     });
 
+    /**
+     * Selecting a category not loaded in the tree left no category selected.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/12023
+     */
     it('should open the tree for active category on category change', async () => {
         const loadedCategories = {
             1: {
@@ -728,5 +753,32 @@ describe('src/module/sw-category/component/sw-category-tree', () => {
             initialLoadedCategoryCount + Object.keys(toLoadCategories).length,
         );
         expect(wrapper.vm.$refs.categoryTree.openTreeById).toHaveBeenCalled();
+    });
+
+    it('should not index the products of a category moved to another parent', async () => {
+        jest.useFakeTimers();
+
+        const categoryRepository = {
+            search: () => Promise.resolve([{ id: '1a' }]),
+            get: () => Promise.resolve(),
+            sync: jest.fn(() => Promise.resolve()),
+        };
+        const repositoryFactory = { create: jest.fn(() => categoryRepository) };
+
+        const wrapper = await createWrapper(null, {}, repositoryFactory);
+        await flushPromises();
+
+        wrapper.findComponent('.sw-tree').vm.$emit('drag-end', {
+            draggedItem: { id: 'moved', children: [] },
+            oldParentId: 'old-parent',
+            newParentId: 'new-parent',
+        });
+        jest.runAllTimers();
+        await flushPromises();
+
+        expect(categoryRepository.sync).toHaveBeenCalledTimes(2);
+        expect(repositoryFactory.create).not.toHaveBeenCalledWith('product');
+
+        jest.useRealTimers();
     });
 });

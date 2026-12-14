@@ -4,6 +4,7 @@ namespace Shopware\Core\Checkout\DependencyInjection;
 
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Customer\Service\GuestAuthenticator;
 use Shopware\Core\Checkout\Document\Service\DocumentGenerator as LegacyDocumentGenerator;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigDefinition;
@@ -37,6 +38,8 @@ use Shopware\Core\Checkout\DocumentV2\Service\DocumentFileNameBuilder;
 use Shopware\Core\Checkout\DocumentV2\Service\DocumentFileResolver;
 use Shopware\Core\Checkout\DocumentV2\Service\DocumentMediaGuard;
 use Shopware\Core\Checkout\DocumentV2\Service\DocumentReader;
+use Shopware\Core\Checkout\DocumentV2\Service\DocumentUploader;
+use Shopware\Core\Checkout\DocumentV2\Service\DocumentUploadRequestResolver;
 use Shopware\Core\Checkout\DocumentV2\Service\ReferenceInvoiceLoader;
 use Shopware\Core\Checkout\DocumentV2\Subscriber\DocumentBaseConfigSyncSubscriber;
 use Shopware\Core\Checkout\DocumentV2\Subscriber\DocumentTypeNameSyncSubscriber;
@@ -131,7 +134,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(DocumentConfigLoader::class),
             service(DocumentTypeRegistry::class),
-            service('validator'),
+            service(IntraCommunityTaxResolver::class),
         ])
         ->tag('shopware.document_v2.provider');
 
@@ -271,6 +274,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('event_dispatcher'),
         ]);
 
+    $services->set(DocumentUploader::class)
+        ->args([
+            service(DocumentPersister::class),
+            service(DocumentConfigLoader::class),
+            service('order.repository'),
+            service('document.repository'),
+            service('media.repository'),
+            service(DocumentMediaGuard::class),
+        ]);
+
     $services->set(DocumentReader::class)
         ->args([
             service('document.repository'),
@@ -324,6 +337,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('controller.argument_value_resolver');
 
+    $services->set(DocumentUploadRequestResolver::class)
+        ->args([
+            service(DataValidator::class),
+            service(DocumentTypeRegistry::class),
+        ])
+        ->tag('controller.argument_value_resolver');
+
     $services->set(DocumentV2Controller::class)
         ->public()
         ->args([
@@ -332,11 +352,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DocumentTypeRegistry::class),
             service(DocumentArchiveGenerator::class),
             service('document.repository'),
-            service(DocumentPersister::class),
+            service(DocumentUploader::class),
             service(MediaService::class),
-            service(FileNameProvider::class),
-            service('media.repository'),
-            service(DocumentMediaGuard::class),
             service('number_range.repository'),
         ])
         ->call('setContainer', [

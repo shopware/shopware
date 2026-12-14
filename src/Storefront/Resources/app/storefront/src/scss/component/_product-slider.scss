@@ -7,10 +7,23 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
 */
 
 .product-slider {
+    // How far outside arrows reach beyond the slider. ProductSliderPlugin sets `has-nav-overhang` only if the layout leaves this much free room.
+    --product-slider-nav-overhang: 15px;
+
     &.has-border {
         border: 1px solid $border-color;
         border-radius: $border-radius;
         padding: 25px;
+    }
+
+    // The base slider clips everything at its edge, which would cut the arrows off.
+    // Clipping the slide track horizontally instead still hides the neighbouring slides.
+    &.has-nav-overhang {
+        overflow: visible;
+
+        .tns-ovh {
+            overflow-x: clip;
+        }
     }
 }
 
@@ -45,6 +58,23 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
     &.is-nav-prev-outside,
     &.is-nav-next-outside {
         width: 20px;
+
+        // With free room around the slider, the arrows keep their full width and reach into that room instead.
+        .has-nav-overhang & {
+            width: 30px;
+        }
+    }
+
+    &.is-nav-prev-outside {
+        .has-nav-overhang & {
+            left: calc(var(--product-slider-nav-overhang) * -1);
+        }
+    }
+
+    &.is-nav-next-outside {
+        .has-nav-overhang & {
+            right: calc(var(--product-slider-nav-overhang) * -1);
+        }
     }
 
     &.is-nav-prev-inside,

@@ -10,6 +10,55 @@ component sw-product-properties  public  js
   source src/module/sw-product/component/sw-product-properties/index.js
   template src/module/sw-product/component/sw-product-properties/sw-product-properties.html.twig
 
+inject
+  acl
+  repositoryFactory
+
+props
+  disabled?: boolean  default=false
+  emptyStateDescription?: string  default=null
+  emptyStateTitle?: string  default=null
+  isAssociation?: boolean  default=true
+  showInheritanceSwitcher?: boolean  default=true
+
+data
+  groupIds: any
+  isPropertiesLoading: any
+  newProperties: any
+  properties: any
+  propertiesAvailable: any
+  searchTerm: any
+  showAddPropertiesModal: any
+
+computed
+  assetFilter: any
+  isChild: any
+  isLoading: any
+  parentProduct: any
+  product: any
+  productHasProperties: any
+  productProperties: any
+  propertyColumns: any
+  propertyExistsCriteria: any
+  propertyGroupCriteria: any
+  propertyGroupRepository: any
+  propertyOptionRepository: any
+
+methods
+  checkIfPropertiesExists(): any
+  createdComponent(): any
+  getGroupIds(): any
+  getProperties(): Promise<any>
+  onCancelAddPropertiesModal(): any
+  onChangeSearchTerm(searchTerm: any): any
+  onDeleteProperties(): any
+  onDeleteProperty(property: any): any
+  onDeletePropertyValue(propertyValue: any): any
+  onSaveAddPropertiesModal(newProperties: any, callbackUpdateCurrentValues: any): any
+  turnOffAddPropertiesModal(): any
+  turnOnAddPropertiesModal(): any
+  updateNewProperties(): any
+
 blocks
   sw_product_properties
     sw_product_properties_add_properties_modal  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
@@ -31,4 +80,12 @@ blocks
         sw_product_properties_filled_state_header  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
           sw_product_properties_filled_state_header_button  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
           sw_product_properties_filled_state_header_form_control  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
+
+position-ids
+  sw-product-properties  card  host=mt-card  block=sw_product_properties_card
+  sw-product-properties__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_properties_card
+  sw-product-properties__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_properties_card
+
+refs
+  entityListing  -> sw-entity-listing  block=sw_product_properties_filled_state_body_filled_state
 ```

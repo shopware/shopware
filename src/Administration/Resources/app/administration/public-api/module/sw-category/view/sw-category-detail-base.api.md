@@ -10,6 +10,27 @@ component sw-category-detail-base  public  js
   source src/module/sw-category/view/sw-category-detail-base/index.js
   template src/module/sw-category/view/sw-category-detail-base/sw-category-detail-base.html.twig
 
+mixins
+  placeholder
+
+inject
+  acl
+  repositoryFactory
+
+props
+  isLoading: boolean
+
+computed
+  category: any
+  categoryNameError: any
+  categoryTypeError: any
+  categoryTypeHelpText: any
+  categoryTypes: any
+  customFieldSetsArray: any
+  isCategoryColumn: any
+  isSalesChannelEntryPoint: any
+  typeLinkLabel: any
+
 blocks
   sw_category_detail_base
     sw_category_detail_attribute_sets  [after v-if]
@@ -22,4 +43,12 @@ blocks
         sw_category_detail_information_type_select
     sw_category_detail_link  [after v-if]
     sw_category_detail_menu
+
+position-ids
+  sw-category-detail-attribute-sets  card  host=mt-card  block=sw_category_detail_attribute_sets
+  sw-category-detail-attribute-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_attribute_sets
+  sw-category-detail-attribute-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_attribute_sets
+  sw-category-detail-base  card  host=mt-card  block=sw_category_detail_information
+  sw-category-detail-base__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_information
+  sw-category-detail-base__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_information
 ```

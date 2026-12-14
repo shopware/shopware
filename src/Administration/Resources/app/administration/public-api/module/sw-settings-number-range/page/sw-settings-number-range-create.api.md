@@ -11,6 +11,24 @@ component sw-settings-number-range-create  public  js
   source src/module/sw-settings-number-range/page/sw-settings-number-range-create/index.js
   template src/module/sw-settings-number-range/page/sw-settings-number-range-create/sw-settings-number-range-create.html.twig
 
+data
+  hasProductNumberRange: any
+  isShowProductWarning: any
+
+computed
+  disableNumberRangeTypeSelect: any
+  numberRangeTypeCriteria: any
+  productNumberRangeCriteria: any
+  showNumberRangeStateFields: any
+
+methods
+  checkPatternCollision(): Promise<any>
+  createdComponent(): Promise<any>
+  getProductNumberRanges(): Promise<any>
+  onChangeType(id: any, numberRange: any): any
+  onSave(): any
+  saveFinish(): any
+
 blocks
   sw_settings_number_range_detail  [inherited]
     sw_settings_number_range_detail_actions  [inherited]
@@ -38,4 +56,15 @@ blocks
       sw_settings_number_range_detail_language_info  [inherited]
     sw_settings_number_range_detail_header  [inherited]
     sw_settings_number_range_detail_language_switch  [replaced]
+
+position-ids
+  sw-settings-number-range-detail-assignment  card  host=mt-card  block=sw_settings_number_range_detail_assignment_card
+  sw-settings-number-range-detail-assignment__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_number_range_detail_assignment_card
+  sw-settings-number-range-detail-assignment__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_number_range_detail_assignment_card
+  sw-settings-number-range-detail-content  card  host=mt-card  block=sw_settings_number_range_detail_content_card
+  sw-settings-number-range-detail-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_number_range_detail_content_card
+  sw-settings-number-range-detail-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_number_range_detail_content_card
+  sw-settings-number-range-detail-custom-field-sets  card  host=mt-card  block=sw_settings_number_range_detail_custom_field_sets
+  sw-settings-number-range-detail-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_number_range_detail_custom_field_sets
+  sw-settings-number-range-detail-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_number_range_detail_custom_field_sets
 ```

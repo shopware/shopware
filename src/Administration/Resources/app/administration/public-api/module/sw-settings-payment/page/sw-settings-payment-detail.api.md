@@ -10,6 +10,60 @@ component sw-settings-payment-detail  public  js
   source src/module/sw-settings-payment/page/sw-settings-payment-detail/index.js
   template src/module/sw-settings-payment/page/sw-settings-payment-detail/sw-settings-payment-detail.html.twig
 
+mixins
+  notification, placeholder
+
+inject
+  acl
+  customFieldDataProviderService
+  repositoryFactory
+
+data
+  customFieldSets: any
+  deletionInProcess: any
+  isLoading: any
+  isSaveSuccessful: any
+  mediaItem: any
+  paymentMethod: any
+  showDeleteModal: any
+  uploadTag: any
+
+computed
+  forbidDelete: any
+  identifier: any
+  isNewPaymentMethod: any
+  mediaRepository: any
+  paymentMethodCriteria: any
+  paymentMethodNameError: any
+  paymentMethodRepository: any
+  paymentMethodTechnicalNameError: any
+  ruleFilter: any
+  ruleRepository: any
+  showCustomFields: any
+  technicalNameIsProvided: any
+  tooltipCancel: any
+  tooltipSave: any
+
+methods
+  abortOnLanguageChange(): any
+  createdComponent(): any
+  deletePaymentMethod(): Promise<any>
+  loadCustomFieldSets(): any
+  loadEntityData(): any
+  onCancel(): any
+  onChangeLanguage(): any
+  onDismissRule(): any
+  onDropMedia(mediaItem: any): any
+  onError(error: any): any
+  onSave(): Promise<any>
+  onSaveRule(ruleId: any): any
+  onUnlinkLogo(): any
+  openMediaSidebar(): any
+  saveFinish(): any
+  saveOnLanguageChange(): any
+  setMediaFromSidebar(mediaEntity: any): any
+  setMediaItem(arg0: any): any
+
 blocks
   sw_settings_payment_detail
     sw_settings_payment_detail_actions
@@ -37,4 +91,21 @@ blocks
         sw_settings_payment_detail_top_rule_select
     sw_settings_payment_detail_header
     sw_settings_payment_detail_language_switch
+
+position-ids
+  sw-settings-payment-detail-condition-container  card  host=mt-card  block=sw_settings_payment_detail_top_rule
+  sw-settings-payment-detail-condition-container__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_top_rule
+  sw-settings-payment-detail-condition-container__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_top_rule
+  sw-settings-payment-detail-content  card  host=mt-card  block=sw_settings_payment_detail_content_card
+  sw-settings-payment-detail-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_content_card
+  sw-settings-payment-detail-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_content_card
+  sw-settings-payment-detail-custom-field-sets  card  host=mt-card  block=sw_settings_payment_detail_custom_field_sets
+  sw-settings-payment-detail-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_custom_field_sets
+  sw-settings-payment-detail-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_custom_field_sets
+  sw-settings-payment-detail-delete  card  host=mt-card  block=sw_settings_payment_detail_delete_payment_method
+  sw-settings-payment-detail-delete__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_delete_payment_method
+  sw-settings-payment-detail-delete__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_delete_payment_method
+
+refs
+  mediaSidebarItem  -> sw-sidebar-media-item  block=sw_settings_payment_detail
 ```

@@ -10,6 +10,25 @@ component sw-users-permissions-detailed-permissions-grid  public  js
   source src/module/sw-users-permissions/components/sw-users-permissions-detailed-permissions-grid/index.js
   template src/module/sw-users-permissions/components/sw-users-permissions-detailed-permissions-grid/sw-users-permissions-detailed-permissions-grid.html.twig
 
+inject
+  privileges
+
+props
+  detailedPrivileges: any[]
+  disabled?: boolean  default=false
+  isLoading?: boolean  default=false
+  role?: object  default=null
+
+computed
+  allEntities: any
+  allGeneralSelectedPrivileges: any
+  permissionTypes: any
+
+methods
+  changePermissionForEntity(entity: any, role: any): any
+  isEntityDisabled(entity: any, role: any): any
+  isEntitySelected(entity: any, role: any): any
+
 blocks
   sw_users_permissions_detailed_permissions_grid
     sw_users_permissions_detailed_permissions_grid_header
@@ -20,4 +39,9 @@ blocks
       sw_users_permissions_detailed_permissions_grid_permissions_roles  [scope: entity]
         sw_users_permissions_detailed_permissions_grid_permissions_roles_field  [scope: entity, permissionType]
       sw_users_permissions_detailed_permissions_grid_permissions_title  [scope: entity]
+
+position-ids
+  sw-users-permissions-detailed-permissions-grid  card  host=mt-card  block=sw_users_permissions_detailed_permissions_grid
+  sw-users-permissions-detailed-permissions-grid__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_users_permissions_detailed_permissions_grid
+  sw-users-permissions-detailed-permissions-grid__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_users_permissions_detailed_permissions_grid
 ```

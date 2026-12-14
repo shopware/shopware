@@ -10,6 +10,58 @@ component sw-settings-country-detail  public  js
   source src/module/sw-settings-country/page/sw-settings-country-detail/index.js
   template src/module/sw-settings-country/page/sw-settings-country-detail/sw-settings-country-detail.html.twig
 
+mixins
+  notification, placeholder, discard-detail-page-changes
+
+inject
+  acl
+  customFieldDataProviderService
+  feature
+  repositoryFactory
+
+data
+  country: object
+    companyTax: object
+      enabled: any
+    customerTax: object
+      enabled: any
+  countryId: any
+  countryStateRepository: any
+  customFieldSets: any
+  isLoading: any
+  isSaveSuccessful: any
+  previewData: any
+  showPreviewModal: any
+  userConfig: object
+    value: any
+  userConfigValues: any
+
+computed
+  allowSave: any
+  countryNameError: any
+  countryRepository: any
+  countryTabs: any
+  identifier: any
+  isNewCountry: any
+  showCustomFields: any
+  stateColumns: any
+  tooltipSave: any
+
+methods
+  abortOnLanguageChange(): any
+  createdComponent(): any
+  getStateColumns(): any
+  loadCustomFieldSets(): any
+  loadEntityData(): any
+  loadUserConfig(): Promise<any>
+  onCancel(): any
+  onChangeLanguage(): any
+  onSave(): Promise<any>
+  onSaveModal(): any
+  onUpdateCountry(path: any, value: any): any
+  saveFinish(): any
+  saveOnLanguageChange(): any
+
 blocks
   sw_settings_country_detail
     sw_settings_country_detail_actions
@@ -27,4 +79,12 @@ blocks
         sw_settings_country_mt_tabs_header  [from v6.8.0]
     sw_settings_country_detail_header
     sw_settings_country_detail_language_switch
+
+position-ids
+  sw-settings-country-detail-custom-field-sets  card  host=mt-card  block=sw_settings_country_detail_custom_field_sets
+  sw-settings-country-detail-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_detail_custom_field_sets
+  sw-settings-country-detail-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_detail_custom_field_sets
+  sw-settings-country-detail-header  tabs  host=sw-tabs>mt-tabs  block=sw_settings_country_tabs_header  [until v6.8.0]
+  sw-settings-country-detail-header  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_settings_country_tabs_header  [until v6.8.0]
+  sw-settings-country-detail-header  tabs  host=mt-tabs  block=sw_settings_country_mt_tabs_header  [from v6.8.0]
 ```

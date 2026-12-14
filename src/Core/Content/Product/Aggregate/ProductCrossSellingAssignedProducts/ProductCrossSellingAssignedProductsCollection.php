@@ -21,12 +21,12 @@ class ProductCrossSellingAssignedProductsCollection extends EntityCollection
      */
     public function getProductIds(): array
     {
-        return $this->fmap(static fn (ProductCrossSellingAssignedProductsEntity $entity) => $entity->getProductId());
+        return $this->fmap(static fn (ProductCrossSellingAssignedProductsEntity $entity): string => $entity->getProductId());
     }
 
     public function sortByPosition(): void
     {
-        $this->sort(static fn (ProductCrossSellingAssignedProductsEntity $a, ProductCrossSellingAssignedProductsEntity $b) => $a->getPosition() <=> $b->getPosition());
+        $this->sortBy(static fn (ProductCrossSellingAssignedProductsEntity $entity): int => $entity->getPosition());
     }
 
     protected function getExpectedClass(): string

@@ -10,6 +10,25 @@ component sw-property-detail-base  public  js
   source src/module/sw-property/component/sw-property-detail-base/index.js
   template src/module/sw-property/component/sw-property-detail-base/sw-property-detail-base.html.twig
 
+mixins
+  placeholder
+
+props
+  allowEdit?: boolean  default=true
+  isLoading?: boolean  default=false
+  propertyGroup: object  default=factory
+
+data
+  displayTypes: any
+  sortingTypes: any
+
+computed
+  displayTypeOptions: any
+  propertyGroupDisplayTypeError: any
+  propertyGroupNameError: any
+  propertyGroupSortingTypeError: any
+  sortingTypeOptions: any
+
 blocks
   sw_property_detail_base
     sw_property_detail_base_description
@@ -21,4 +40,9 @@ blocks
       sw_property_detail_display_type
       sw_property_detail_position
       sw_property_detail_sorting_type
+
+position-ids
+  sw-property-detail-base  card  host=mt-card  block=sw_property_detail_base
+  sw-property-detail-base__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_property_detail_base
+  sw-property-detail-base__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_property_detail_base
 ```

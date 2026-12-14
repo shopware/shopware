@@ -87,11 +87,13 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           needs-opensearch: ${{ contains(matrix.test.path, 'Elasticsearch') }}
+          expected-phpunit: "13"
       - name: Run PHPUnit
         uses: ./.github/actions/phpunit-run
         with:
           test-path: ${{ matrix.test.path }}
           test-testsuite: ${{ matrix.test.testsuite }}
+          phpunit-options: --display-phpunit-notices --fail-on-phpunit-notice
           # no codecov-upload step: the major run's signal is the gate, not Test Analytics
       - name: Upload junit report for the failure tracking issue
         if: failure() && github.event_name != 'pull_request' && github.event_name != 'merge_group'
@@ -109,7 +111,7 @@ jobs:
     if: (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'major-js') || contains(github.event.pull_request.labels.*.name, 'major-tests')) && (github.event.action != 'labeled' || contains(fromJSON('["major-php", "major-js", "major-tests"]'), github.event.label.name))
     runs-on: ubuntu-24.04
     env:
-      NODE_VERSION: 'lts/*'
+      NODE_VERSION: '26'
       JEST_MAX_WORKERS: 100%
     steps:
       - name: Checkout

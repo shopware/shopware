@@ -10,6 +10,27 @@ component sw-import-export-activity-result-modal  public  js
   source src/module/sw-import-export/component/sw-import-export-activity-result-modal/index.js
   template src/module/sw-import-export/component/sw-import-export-activity-result-modal/sw-import-export-activity-result-modal.html.twig
 
+inject
+  importExport
+
+props
+  logEntity?: object  default=factory
+
+emits
+  result-close(...args: any[])
+
+computed
+  dateFilter: any  [deprecated tag:v6.8.0]
+  logTypeText: any
+  mainEntity: any
+  mainEntityResult: any
+  result: any
+
+methods
+  calculateFileSize(size: any): any
+  getStateLabel(state: any): any
+  openDownload(id: any): Promise<any>
+
 blocks
   sw_import_export_activity_result_modal
     sw_import_export_activity_result_modal_activity
@@ -44,4 +65,12 @@ blocks
           sw_import_export_activity_result_modal_info_mainEntity_list_update
           sw_import_export_activity_result_modal_info_mainEntity_list_update_error
           sw_import_export_activity_result_modal_info_mainEntity_list_update_skip
+
+position-ids
+  sw-import-export-activity-result-modal-log-info  card  host=mt-card  block=sw_import_export_activity_result_modal_info_log
+  sw-import-export-activity-result-modal-log-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_activity_result_modal_info_log
+  sw-import-export-activity-result-modal-log-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_activity_result_modal_info_log
+  sw-import-export-activity-result-modal-main-activity  card  host=mt-card  block=sw_import_export_activity_result_modal_info_mainEntity
+  sw-import-export-activity-result-modal-main-activity__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_activity_result_modal_info_mainEntity
+  sw-import-export-activity-result-modal-main-activity__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_activity_result_modal_info_mainEntity
 ```

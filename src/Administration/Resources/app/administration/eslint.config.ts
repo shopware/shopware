@@ -288,7 +288,7 @@ export default [
             '!scripts/generate-public-api/',
             '!scripts/generate-public-api/**/*',
             // Fixture source trees are inputs of the generator, not Administration code.
-            'scripts/generate-public-api/__fixtures__/**/*',
+            'scripts/generate-public-api/testing/__fixtures__/**/*',
             '!scripts/codemods/',
             '!scripts/codemods/sfc-migration/',
             '!scripts/codemods/sfc-migration/**/*',
@@ -662,6 +662,7 @@ export default [
                         'sw-checkbox-field',
                         'sw-number-field',
                         'sw-password-field',
+                        'sw-skeleton-bar',
                     ],
                 },
             ],
@@ -671,6 +672,7 @@ export default [
             ],
             'sw-deprecation-rules/no-sw-tabs-usage': 'error',
             'sw-deprecation-rules/no-sw-empty-state-usage': 'error',
+            'sw-deprecation-rules/no-sw-loader-usage': 'error',
             'vue/no-useless-template-attributes': 'error',
             'vue/no-lone-template': 'error',
             'vue/max-template-depth': [
@@ -827,6 +829,11 @@ export default [
                 { max: 1000 },
             ],
             'sw-test-rules/no-vm-access': 'error',
+            // Tagging is optional, the rule only checks tags that are present, see technical-docs/11-code-quality/04-test-annotations.md
+            'sw-test-rules/test-annotation': [
+                'error',
+                { repoRoot: path.resolve(__dirname, '../../../../..') },
+            ],
         },
     },
 

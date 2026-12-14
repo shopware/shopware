@@ -480,11 +480,22 @@ export default {
         },
 
         getDocumentFileFormats(document) {
-            const v2Formats = (document.documentFiles ?? []).map((documentFile) => documentFile.documentFormat);
+            const documentFiles = document.documentFiles ?? [];
+            const v2Formats = documentFiles.map((documentFile) => documentFile.documentFormat);
+            const v2MediaIds = documentFiles.map((documentFile) => documentFile.mediaId).filter((mediaId) => mediaId);
+
             const legacyFormats = [
-                document.documentMediaFile?.fileExtension,
-                document.documentA11yMediaFile?.fileExtension,
-            ].filter((fileType) => fileType);
+                {
+                    mediaId: document.documentMediaFileId ?? document.documentMediaFile?.id,
+                    fileType: document.documentMediaFile?.fileExtension,
+                },
+                {
+                    mediaId: document.documentA11yMediaFileId ?? document.documentA11yMediaFile?.id,
+                    fileType: document.documentA11yMediaFile?.fileExtension,
+                },
+            ]
+                .filter(({ mediaId, fileType }) => fileType && !v2MediaIds.includes(mediaId))
+                .map(({ fileType }) => fileType);
 
             return [...new Set([...v2Formats, ...legacyFormats])];
         },
@@ -648,6 +659,34 @@ export default {
             });
         },
 
+        createDocumentV2(params, referencedDocumentId) {
+            return this.documentV2ApiService.createDocument(
+                this.order.id,
+                this.currentDocumentType.technicalName,
+                params.requestedFileFormats ?? [],
+                params.documentNumber,
+                params.documentDate,
+                params.documentComment,
+                params.deliveryDate,
+                referencedDocumentId,
+                params.orderDeliveryId,
+            );
+        },
+
+        previewDocumentV2(params, fileType, referencedDocumentId) {
+            return this.documentV2ApiService.previewDocument(
+                this.order.id,
+                this.currentDocumentType.technicalName,
+                fileType,
+                params.documentNumber,
+                params.documentDate,
+                params.documentComment,
+                referencedDocumentId,
+                params.deliveryDate,
+                params.orderDeliveryId,
+            );
+        },
+
         async onCreateDocument(params, additionalAction, referencedDocumentId = null, file = null) {
             this.isLoadingDocument = true;
 
@@ -655,16 +694,7 @@ export default {
                 let documentCreateResponse;
 
                 try {
-                    documentCreateResponse = await this.documentV2ApiService.createDocument(
-                        this.order.id,
-                        this.currentDocumentType.technicalName,
-                        params.requestedFileFormats ?? [],
-                        params.documentNumber,
-                        params.documentDate,
-                        params.documentComment,
-                        params.deliveryDate,
-                        referencedDocumentId,
-                    );
+                    documentCreateResponse = await this.createDocumentV2(params, referencedDocumentId);
                 } catch (err) {
                     this.createNotificationError({
                         message:
@@ -816,19 +846,11 @@ export default {
             this.isLoadingDocument = false;
         },
 
-        onPreview(params, fileType) {
+        onPreview(params, fileType, referencedDocumentId = null) {
             this.isLoadingPreview = true;
 
             if (this.feature.isActive('DOCUMENT_GENERATION_REWORK')) {
-                return this.documentV2ApiService
-                    .previewDocument(
-                        this.order.id,
-                        this.currentDocumentType.technicalName,
-                        fileType,
-                        params.documentNumber,
-                        params.documentDate,
-                        params.documentComment,
-                    )
+                return this.previewDocumentV2(params, fileType, referencedDocumentId)
                     .then((documentFileResponse) => {
                         const link = document.createElement('a');
                         link.href = URL.createObjectURL(documentFileResponse.file);

@@ -10,6 +10,64 @@ component sw-order-new-customer-modal  public  js
   source src/module/sw-order/component/sw-order-new-customer-modal/index.js
   template src/module/sw-order/component/sw-order-new-customer-modal/sw-order-new-customer-modal.html.twig
 
+mixins
+  notification
+
+inject
+  companyAccountNameFieldsService
+  customerValidationService
+  customerVatIdService
+  feature
+  numberRangeService
+  repositoryFactory
+  systemConfigApiService
+
+emits
+  close(...args: any[])
+  on-select-existing-customer(...args: any[])
+
+data
+  activeTab: any
+  billingCountry: any
+  companyNamesRequired: any
+  customer: any
+  customerNumberPreview: any
+  defaultSalutationId: any
+  isLoading: any
+
+computed
+  addressRepository: any
+  billingAddress: any
+  contactPersonRequired: any
+  customerRepository: any
+  isSameBilling: any
+  isVatIdRequired: any
+  languageCriteria: any
+  languageId: any
+  languageRepository: any
+  newCustomerModalTabs: any
+  salutationCriteria: any
+  salutationRepository: any
+  shippingAddress: any
+  validCompanyField: any
+  validContactPersonFields: any
+
+methods
+  allowBlankContactPerson(): any
+  clearOwnApiErrors(): any
+  createErrorMessageForCompanyField(): any
+  createErrorMessageForContactPerson(): any
+  createdComponent(): Promise<any>
+  getDefaultSalutationId(): Promise<any>
+  loadCompanyNamesRequired(): Promise<any>
+  loadLanguage(salesChannelId: any): Promise<any>
+  onChangeSalesChannel(salesChannelId: any): any
+  onClose(): any
+  onSave(): Promise<any>
+  saveCustomer(): Promise<any>
+  validVatIdField(): Promise<any>
+  validateEmail(): Promise<any>
+
 blocks
   sw_order_new_customer_modal
     sw_order_new_customer_modal_actions
@@ -37,4 +95,12 @@ blocks
       sw_order_new_customer_modal_tabs_billing  [scope: active] [until v6.8.0]
       sw_order_new_customer_modal_tabs_details  [scope: active] [until v6.8.0]
       sw_order_new_customer_modal_tabs_shipping  [scope: active] [until v6.8.0]
+
+position-ids
+  sw-order-new-customer-modal  tabs  host=sw-tabs>mt-tabs  block=sw_order_new_customer_modal_tabs  [until v6.8.0]
+  sw-order-new-customer-modal  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_order_new_customer_modal_tabs  [until v6.8.0]
+  sw-order-new-customer-modal  tabs  host=mt-tabs  block=sw_order_new_customer_modal_mt_tabs  [from v6.8.0]
+
+notes
+  unresolved computed ...mapPageErrors({ 'sw.order.new.customer.detail': { customer: [ 'firstName', 'l...
 ```

@@ -11,6 +11,87 @@ component sw-cms-layout-assignment-modal  private  ts  [private]
   template src/module/sw-cms/component/sw-cms-layout-assignment-modal/sw-cms-layout-assignment-modal.html.twig  [private]
   visibility-source export  [private]
 
+mixins
+  notification  [private]
+
+inject
+  acl  [private]
+  feature  [private]
+  repositoryFactory  [private]
+  systemConfigApiService  [private]
+
+props
+  page: Entity<'cms_page'>  [private]
+
+emits
+  modal-close(...args: any[])  [private]
+
+data
+  activeTab: any  [private]
+  categoryIndex: any  [private]
+  confirmedCategories: any  [private]
+  confirmedLandingPages: any  [private]
+  confirmedProducts: any  [private]
+  confirmedShopPages: any  [private]
+  hasCategoriesWithAssignedLayouts: any  [private]
+  hasDeletedCategories: any  [private]
+  hasDeletedLandingPages: any  [private]
+  hasDeletedProducts: any  [private]
+  hasDeletedShopPages: any  [private]
+  hasLandingPagesWithAssignedLayouts: any  [private]
+  hasProductsWithAssignedLayouts: any  [private]
+  isCategoriesLoading: any  [private]
+  isLoading: any  [private]
+  isLoadingProducts: any  [private]
+  previousCategoryIds: any  [private]
+  previousLandingPageIds: any  [private]
+  previousLandingPages: any  [private]
+  previousProductIds: any  [private]
+  previousProducts: any  [private]
+  previousShopPages: any  [private]
+  removedCategoryIds: any  [private]
+  selectedShopPages: any  [private]
+  shopPageSalesChannelId: any  [private]
+  showConfirmChangesModal: any  [private]
+
+computed
+  allowedCategoryTypes: any  [private]
+  assetFilter: any  [deprecated tag:v6.8.0] [private]
+  categoryRepository: any  [private]
+  isModalLoading: any  [private]
+  isProductDetailPage: any  [private]
+  layoutAssignmentTabs: any  [private]
+  productColumns: any  [private]
+  productCriteria: any  [private]
+  productRepository: any  [private]
+  shopPages: any  [private]
+  systemConfigDomain: any  [private]
+
+methods
+  closeConfirmChangesModal(): any  [private]
+  createdComponent(): any  [private]
+  discardCategoryChanges(): any  [private]
+  discardLandingPageChanges(): any  [private]
+  discardProductChanges(): any  [private]
+  discardShopPageChanges(): any  [private]
+  loadProductsWithInheritance(): Promise<any>  [private]
+  loadSystemConfig(): any  [private]
+  onAbort(): any  [private]
+  onCategoryAdd(category: Entity<'category'>): any  [private]
+  onCategoryRemove(category: Entity<'category'>): any  [private]
+  onConfirm(): any  [private]
+  onConfirmChanges(): Promise<any>  [private]
+  onDiscardChanges(): Promise<any>  [private]
+  onExtraCategories(): Promise<any>  [private]
+  onInputSalesChannelSelect(): any  [private]
+  onKeepEditing(): any  [private]
+  onModalClose(saveAfterClose?: any = false): any  [private]
+  openConfirmChangesModal(): any  [private]
+  saveShopPages(): Promise<any>  [private]
+  validateCategories(): Promise<any>  [private]
+  validateLandingPages(): Promise<any>  [private]
+  validateProducts(): Promise<any>  [private]
+
 blocks
   sw_cms_layout_assignment_modal  [private]
     sw_cms_layout_assignment_modal_actions  [after v-if] [private]
@@ -62,4 +143,9 @@ blocks
       sw_cms_layout_assignment_modal_tab_categories  [scope: active] [until v6.8.0] [private]
       sw_cms_layout_assignment_modal_tab_landing_pages  [after v-if] [scope: active] [until v6.8.0] [private]
       sw_cms_layout_assignment_modal_tab_shop_pages  [after v-if] [scope: active] [until v6.8.0] [private]
+
+position-ids
+  sw-cms-layout-assignment-modal  tabs  host=sw-tabs>mt-tabs  block=sw_cms_layout_assignment_modal_tabs  [until v6.8.0] [public]
+  sw-cms-layout-assignment-modal  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_cms_layout_assignment_modal_tabs  [until v6.8.0] [public]
+  sw-cms-layout-assignment-modal  tabs  host=mt-tabs  block=sw_cms_layout_assignment_modal_mt_tabs  [from v6.8.0] [public]
 ```

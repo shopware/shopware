@@ -27,6 +27,16 @@ export default {
             type: String,
             default: '',
         },
+        /**
+         * Renders the `sw-media-quickinfo-usage` component section and publishes the
+         * `sw-media-quickinfo-usage__mediaId` dataset. Turn it off where the parent offers its own
+         * extension point for the media, as `sw-media-modal-delete` does, so apps render only once.
+         */
+        showExtensionPoint: {
+            required: false,
+            type: Boolean,
+            default: true,
+        },
     },
 
     data() {
@@ -153,6 +163,10 @@ export default {
         isNotUsed() {
             return this.getUsages.length === 0;
         },
+
+        mediaId() {
+            return this.item.id;
+        },
     },
 
     watch: {
@@ -162,6 +176,14 @@ export default {
     },
 
     created() {
+        if (this.showExtensionPoint) {
+            Shopware.ExtensionAPI.publishData({
+                id: 'sw-media-quickinfo-usage__mediaId',
+                path: 'mediaId',
+                scope: this,
+            });
+        }
+
         return this.createdComponent();
     },
 

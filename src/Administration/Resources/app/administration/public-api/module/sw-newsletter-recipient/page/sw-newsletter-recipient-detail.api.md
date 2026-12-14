@@ -10,6 +10,35 @@ component sw-newsletter-recipient-detail  public  js
   source src/module/sw-newsletter-recipient/page/sw-newsletter-recipient-detail/index.js
   template src/module/sw-newsletter-recipient/page/sw-newsletter-recipient-detail/sw-newsletter-recipient-detail.html.twig
 
+mixins
+  notification, salutation
+
+inject
+  acl
+  customFieldDataProviderService
+  repositoryFactory
+
+data
+  customFieldSets: any
+  isLoading: any
+  isSaveSuccessful: any
+  languages: any
+  newsletterRecipient: any
+  salesChannels: any
+  salutations: any
+
+computed
+  identifier: any
+  newsletterRecipientStore: any
+
+methods
+  createdComponent(): any
+  loadCustomFieldSets(): any
+  loadNewsletterRecipient(): Promise<any>
+  onCancel(): any
+  onSave(): any
+  onSaveFinish(): any
+
 blocks
   sw_newsletter_recipient_detail
     sw_newsletter_recipient_detail_actions
@@ -29,4 +58,15 @@ blocks
         sw_newsletter_recipient_detail_form_title
         sw_newsletter_recipient_detail_form_zip_code
     sw_newsletter_recipient_detail_header
+
+position-ids
+  sw-newsletter-customFields  card  host=mt-card  block=sw_newsletter_recipient_detail_custom_fields
+  sw-newsletter-customFields__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_newsletter_recipient_detail_custom_fields
+  sw-newsletter-customFields__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_newsletter_recipient_detail_custom_fields
+  sw-newsletter-recipient-detail  card  host=mt-card  block=sw_newsletter_recipient_detail_content
+  sw-newsletter-recipient-detail__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_newsletter_recipient_detail_content
+  sw-newsletter-recipient-detail__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_newsletter_recipient_detail_content
+
+data-sets
+  sw-newsletter-recipient-detail__newsletterRecipient  path=newsletterRecipient
 ```

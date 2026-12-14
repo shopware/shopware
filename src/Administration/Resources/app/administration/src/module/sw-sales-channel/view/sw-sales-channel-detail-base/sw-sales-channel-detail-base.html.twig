@@ -240,36 +240,44 @@
     </mt-card>
     {% endblock %}
 
-    <template v-if="isAgenticCommerce">
-        <mt-card
-            v-for="configEntry in resolvedAgenticCommerceExportConfig"
-            :key="configEntry.provider"
-            position-identifier="sw-sales-channel-detail-base-agentic-commerce-export-config-provider"
-            :title="getAgenticCommerceExportCardTitle(configEntry)"
-        >
-            <sw-skeleton v-if="configEntry.isLoading" />
+    {# @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension #}
+    <template v-if="!feature.isActive('v6.8.0.0')">
+        <template v-if="deprecatedIsAgenticCommerce">
+            <mt-card
+                v-for="configEntry in deprecatedResolvedAgenticCommerceExportConfig"
+                :key="configEntry.provider"
+                position-identifier="sw-sales-channel-detail-base-agentic-commerce-export-config-provider"
+                :title="deprecatedGetAgenticCommerceExportCardTitle(configEntry)"
+            >
+                <sw-skeleton v-if="configEntry.isLoading" />
 
-            <template v-else>
-                <sw-form-field-renderer
-                    v-for="element in configEntry.elements"
-                    v-bind="getAgenticCommerceExportElementBind(element)"
-                    :key="`${configEntry.provider}-${element.name}`"
-                    :value="configEntry.values[element.name]"
-                    :error="configEntry.errors && configEntry.errors[element.name] ? configEntry.errors[element.name] : null"
-                    :disabled="!acl.can('sales_channel.editor') || isLoading || configEntry.isLoading"
-                    @update:value="onAgenticCommerceExportFieldUpdate(configEntry, element.name, $event)"
-                />
-            </template>
-        </mt-card>
+                <template v-else>
+                    <sw-form-field-renderer
+                        v-for="element in configEntry.elements"
+                        v-bind="deprecatedGetAgenticCommerceExportElementBind(element)"
+                        :key="`${configEntry.provider}-${element.name}`"
+                        :value="configEntry.values[element.name]"
+                        :error="configEntry.errors && configEntry.errors[element.name] ? configEntry.errors[element.name] : null"
+                        :disabled="!acl.can('sales_channel.editor') || isLoading || configEntry.isLoading"
+                        @update:value="deprecatedOnAgenticCommerceExportFieldUpdate(configEntry, element.name, $event)"
+                    />
+                </template>
+            </mt-card>
+        </template>
     </template>
 
     {% block sw_sales_channel_detail_agentic_commerce_tracking %}
-    <sw-agentic-commerce-tracking-config
-        v-if="isAgenticCommerce"
-        :sales-channel="salesChannel"
-        :disabled="!acl.can('sales_channel.editor') || undefined"
-        @change="onTrackingConfigChange"
-    />
+    {# @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension #}
+    <template v-if="!feature.isActive('v6.8.0.0')">
+        <sw-silence-deprecations flag="V6_8_0_0">
+            <sw-agentic-commerce-tracking-config
+                v-if="deprecatedIsAgenticCommerce"
+                :sales-channel="salesChannel"
+                :disabled="!acl.can('sales_channel.editor') || undefined"
+                @change="onTrackingConfigChange"
+            />
+        </sw-silence-deprecations>
+    </template>
     {% endblock %}
 
     {% block sw_sales_channel_shipping_payment %}
@@ -627,7 +635,7 @@
 
     {% block sw_sales_channel_detail_base_options_api %}
     <mt-card
-        v-if="salesChannel && !isAgenticCommerce"
+        v-if="showOptionsApiCard"
         position-identifier="sw-sales-channel-detail-base-options-api"
         :is-loading="isLoading"
         :title="$t('sw-sales-channel.detail.titleOptionsApiKey')"

@@ -11,6 +11,17 @@ component sw-property-create  public  js
   source src/module/sw-property/page/sw-property-create/index.js
   template src/module/sw-property/page/sw-property-create/sw-property-create.html.twig
 
+data
+  newId: any
+
+computed
+  assetFilter: any
+
+methods
+  createdComponent(): any
+  onSave(): any
+  saveFinish(): any
+
 blocks
   sw_property_detail  [inherited]
     sw_property_detail_content  [inherited]
@@ -24,4 +35,12 @@ blocks
       sw_property_detail_smart_bar_actions_save  [inherited]
     sw_property_detail_smart_bar_header  [inherited]
       sw_property_detail_smart_bar_header_title  [inherited]
+
+position-ids
+  sw-property-create-empty-state  card  host=mt-card  block=sw_property_detail_content_option_list
+  sw-property-create-empty-state__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_property_detail_content_option_list
+  sw-property-create-empty-state__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_property_detail_content_option_list
+  sw-property-detail  card  host=mt-card  block=sw_property_detail_custom_field_sets
+  sw-property-detail__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_property_detail_custom_field_sets
+  sw-property-detail__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_property_detail_custom_field_sets
 ```

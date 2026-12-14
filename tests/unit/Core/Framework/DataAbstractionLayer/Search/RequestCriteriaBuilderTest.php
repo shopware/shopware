@@ -208,7 +208,7 @@ class RequestCriteriaBuilderTest extends TestCase
      * @param array<string>|array<int, array<string>> $expectedIds
      */
     #[DataProvider('validCriteriaIdsProvider')]
-    public function testValidCriteriaIds($idPayload, array $expectedIds): void
+    public function testValidCriteriaIds(array|string $idPayload, array $expectedIds): void
     {
         $body = ['ids' => $idPayload];
 

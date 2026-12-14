@@ -10,6 +10,44 @@ component sw-property-detail  public  js
   source src/module/sw-property/page/sw-property-detail/index.js
   template src/module/sw-property/page/sw-property-detail/sw-property-detail.html.twig
 
+mixins
+  notification, placeholder
+
+inject
+  acl
+  customFieldDataProviderService
+  repositoryFactory
+
+props
+  groupId?: string  default=null
+
+data
+  customFieldSets: any
+  isLoading: any
+  isSaveSuccessful: any
+  propertyGroup: any
+
+computed
+  defaultCriteria: any
+  identifier: any
+  optionRepository: any
+  propertyRepository: any
+  showCustomFields: any
+  tooltipCancel: any
+  tooltipSave: any
+  useNaturalSorting: any
+
+methods
+  abortOnLanguageChange(): any
+  createdComponent(): any
+  loadCustomFieldSets(): any
+  loadEntityData(): any
+  onCancel(): any
+  onChangeLanguage(): any
+  onSave(): Promise<any>
+  saveFinish(): any
+  saveOnLanguageChange(): any
+
 blocks
   sw_property_detail
     sw_property_detail_content
@@ -23,4 +61,15 @@ blocks
       sw_property_detail_smart_bar_actions_save
     sw_property_detail_smart_bar_header
       sw_property_detail_smart_bar_header_title
+
+position-ids
+  sw-property-detail  card  host=mt-card  block=sw_property_detail_custom_field_sets
+  sw-property-detail__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_property_detail_custom_field_sets
+  sw-property-detail__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_property_detail_custom_field_sets
+
+data-sets
+  sw-property-group-detail__propertyGroup  path=propertyGroup
+
+refs
+  optionListing  -> sw-property-option-list  block=sw_property_detail_content_option_list
 ```

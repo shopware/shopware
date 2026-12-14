@@ -10,6 +10,35 @@ component sw-category-entry-point-card  public  js
   source src/module/sw-category/component/sw-category-entry-point-card/index.js
   template src/module/sw-category/component/sw-category-entry-point-card/sw-category-entry-point-card.html.twig
 
+inject
+  acl
+
+props
+  category: object
+  isLoading?: boolean  default=false
+
+data
+  addedNavigationSalesChannels: any
+  configureHomeModalVisible: any
+  initialNavigationSalesChannels: any
+  selectedEntryPoint: any
+
+computed
+  associatedCollection: any
+  entryPoints: any
+  hasExistingNavigation: any
+  helpText: any
+  salesChannelCriteria: any
+  salesChannelSelectionLabel: any
+
+methods
+  closeConfigureHomeModal(): any
+  getInitialEntryPointFromCategory(): any
+  onEntryPointChange(): any
+  onSalesChannelChange(changedEntityCollection: any): any
+  openConfigureHomeModal(): any
+  resetSalesChannelCollections(): any
+
 blocks
   sw_category_entry_point_card
     sw_category_entry_point_card_button_configure_home  [after v-if]
@@ -19,4 +48,9 @@ blocks
       sw_category_detail_entry_point_navigation_list_link
     sw_category_entry_point_card_sales_channel_selection  [after v-if]
     sw_category_entry_point_card_selection
+
+position-ids
+  sw-category-entry-point  card  host=mt-card  block=sw_category_entry_point_card
+  sw-category-entry-point__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_entry_point_card
+  sw-category-entry-point__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_entry_point_card
 ```

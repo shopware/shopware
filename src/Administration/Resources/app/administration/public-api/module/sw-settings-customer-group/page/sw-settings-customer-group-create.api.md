@@ -11,6 +11,10 @@ component sw-settings-customer-group-create  private  js  [private]
   source src/module/sw-settings-customer-group/page/sw-settings-customer-group-create/index.js  [private]
   visibility-source export  [private]
 
+methods
+  createdComponent(): any  [private]
+  onSave(): Promise<any>  [private]
+
 blocks
   sw_settings_customer_group_detail  [inherited] [private]
     sw_settings_customer_group_detail_actions  [inherited] [private]
@@ -18,7 +22,7 @@ blocks
       sw_settings_customer_group_detail_actions_save  [inherited] [private]
     sw_settings_customer_group_detail_cardview  [inherited] [private]
       sw_settings_customer_group_detail_content_card  [inherited] [private]
-        sw_settings_customer_group_detail_content_card_display_gross  [inherited] [private]
+        sw_settings_customer_group_detail_content_card_display_gross  [inherited] [deprecated tag:v6.8.0] [private]
         sw_settings_customer_group_detail_content_card_name  [inherited] [private]
         sw_settings_customer_group_detail_content_card_price_basis  [inherited] [private]
         sw_settings_customer_group_detail_content_card_registration_form  [inherited] [private]
@@ -40,4 +44,18 @@ blocks
     sw_settings_customer_group_detail_smart_bar_header  [inherited] [private]
       sw_settings_customer_group_detail_smart_bar_header_title  [inherited] [private]
         sw_settings_customer_group_detail_smart_bar_header_title_text  [inherited] [private]
+
+position-ids
+  sw-settings-customer-group-detail-content  card  host=mt-card  block=sw_settings_customer_group_detail_content_card  [public]
+  sw-settings-customer-group-detail-content-registration-card  card  host=mt-card  block=sw_settings_customer_group_detail_content_registration_card  [public]
+  sw-settings-customer-group-detail-content-registration-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_content_registration_card  [public]
+  sw-settings-customer-group-detail-content-registration-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_content_registration_card  [public]
+  sw-settings-customer-group-detail-content-registration-url-card  card  host=mt-card  block=sw_settings_customer_group_detail_content_registration_url_card  [public]
+  sw-settings-customer-group-detail-content-registration-url-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_content_registration_url_card  [public]
+  sw-settings-customer-group-detail-content-registration-url-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_content_registration_url_card  [public]
+  sw-settings-customer-group-detail-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_content_card  [public]
+  sw-settings-customer-group-detail-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_content_card  [public]
+  sw-settings-customer-group-detail-custom-field-sets  card  host=mt-card  block=sw_settings_customer_group_detail_custom_field_sets  [public]
+  sw-settings-customer-group-detail-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_custom_field_sets  [public]
+  sw-settings-customer-group-detail-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_custom_field_sets  [public]
 ```

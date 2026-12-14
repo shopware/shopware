@@ -10,6 +10,112 @@ component sw-users-permissions-user-detail  public  js
   source src/module/sw-users-permissions/page/sw-users-permissions-user-detail/index.js
   template src/module/sw-users-permissions/page/sw-users-permissions-user-detail/sw-users-permissions-user-detail.html.twig
 
+mixins
+  notification, salutation
+
+inject
+  acl
+  feature
+  integrationService
+  loginService
+  mediaDefaultFolderService
+  repositoryFactory
+  userService
+  userValidationService
+  userVerificationService
+
+data
+  confirmPasswordModal: any
+  currentIntegration: any
+  currentUser: any
+  integrations: any
+  isEmailAlreadyInUse: any
+  isIntegrationsLoading: any
+  isLoading: any
+  isModalLoading: any
+  isSaveSuccessful: any
+  isUsernameUsed: any
+  languages: any
+  mediaDefaultFolderId: any
+  mediaItem: any
+  newPassword: any
+  newPasswordConfirm: any
+  showDeleteModal: any
+  showMediaModal: any
+  showSecretAccessKey: any
+  skeletonItemAmount: any
+  timezoneOptions: any
+  user: any
+  userId: any
+  userModuleIconColorsSelection: any
+  userThemeSelection: any
+
+computed
+  aclRoleCriteria: any
+  avatarMedia: any
+  canEditCredentials: any
+  canEditUserAccess: any
+  canManageAccessKeys: any
+  disableConfirm: any
+  fullName: any
+  hasLanguage: any
+  identifier: any
+  integrationColumns: any
+  isCurrentUser: any
+  isError: any
+  languageCriteria: any
+  languageId: any
+  languageRepository: any
+  localeOptions: any
+  localeRepository: any
+  mcpGrantedPrivileges: any
+  mediaRepository: any
+  moduleIconColorsOptions: any
+  tooltipCancel: any
+  tooltipSave: any
+  userCriteria: any
+  userEmailError: any
+  userFirstNameError: any
+  userLastNameError: any
+  userLocaleIdError: any
+  userModuleIconColors: any
+  userPasswordError: any
+  userRepository: any
+  userTheme: any
+  userUsernameError: any
+
+methods
+  addAccessKey(): any
+  checkEmail(): Promise<any>
+  checkUsername(): Promise<any>
+  createdComponent(): any
+  getMediaDefaultFolderId(): any
+  loadCurrentUser(): Promise<any>
+  loadKeys(): any
+  loadLanguages(): Promise<any>
+  loadMediaItem(targetId: any): any
+  loadUser(): Promise<any>
+  onCancel(): any
+  onCloseConfirmPasswordModal(): any
+  onCloseDeleteModal(): any
+  onCloseDetailModal(): any
+  onConfirmDelete(id: any): any
+  onDropMedia(mediaItem: any): any
+  onMcpAllowlistUpdate(allowlist: any): any
+  onMediaSelectionChange(arg0: any): any
+  onOpenMedia(): any
+  onSave(): any
+  onSaveIntegration(): any
+  onSearch(value: any): any
+  onShowDetailModal(id: any): any
+  onUnlinkLogo(): any
+  saveFinish(): any
+  saveUser(context: any): Promise<any>
+  setMediaItem(arg0: any): any
+  setPassword(password: any): any
+  updateAuthToken(): Promise<any>
+  updateCurrentUser(): Promise<any>
+
 blocks
   sw_settings_user_detail
     sw_settings_user_detail_actions
@@ -66,4 +172,25 @@ blocks
 
 crossings
   v-if  sw_settings_user_detail_detail_modal_inner_field_help_text -> sw_settings_user_detail_detail_modal_inner_help_text
+
+position-ids
+  sw-users-permissions-user-detail  card  host=mt-card  block=sw_setting_user_detail_card_basic_information
+  sw-users-permissions-user-detail-integrations  card  host=mt-card  block=sw_setting_user_detail_card_integrations
+  sw-users-permissions-user-detail-integrations__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_integrations
+  sw-users-permissions-user-detail-integrations__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_integrations
+  sw-users-permissions-user-detail-mcp-allowlist  card  host=mt-card  block=sw_setting_user_detail_card_mcp_allowlist
+  sw-users-permissions-user-detail-mcp-allowlist__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_mcp_allowlist
+  sw-users-permissions-user-detail-mcp-allowlist__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_mcp_allowlist
+  sw-users-permissions-user-detail-roles-permissions  card  host=mt-card  block=sw_setting_user_detail_card_roles_permissions
+  sw-users-permissions-user-detail-roles-permissions__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_roles_permissions
+  sw-users-permissions-user-detail-roles-permissions__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_roles_permissions
+  sw-users-permissions-user-detail-user-interface  card  host=mt-card  block=sw_setting_user_detail_card_user_interface
+  sw-users-permissions-user-detail-user-interface__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_user_interface
+  sw-users-permissions-user-detail-user-interface__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_user_interface
+  sw-users-permissions-user-detail__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_basic_information
+  sw-users-permissions-user-detail__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_setting_user_detail_card_basic_information
+
+data-sets
+  sw-users-permissions-user-detail__currentUser  path=currentUser
+  sw-users-permissions-user-detail__user  path=user
 ```

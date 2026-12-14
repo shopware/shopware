@@ -10,6 +10,38 @@ component sw-settings-number-range-list  public  js
   source src/module/sw-settings-number-range/page/sw-settings-number-range-list/index.js
   template src/module/sw-settings-number-range/page/sw-settings-number-range-list/sw-settings-number-range-list.html.twig
 
+mixins
+  notification, listing, placeholder
+
+inject
+  acl
+  repositoryFactory
+
+data
+  entityName: any
+  isLoading: any
+  naturalSorting: any
+  numberRange: any
+  showDeleteModal: any
+  sortBy: any
+  sortDirection: any
+
+computed
+  collapseButtonClass: any
+  expandButtonClass: any
+  filters: any
+  numberRangeRepository: any
+
+methods
+  getList(): any
+  getNumberRangeColumns(): any
+  invalidateNumberRangeCaches(): any
+  onChangeLanguage(): any
+  onCloseDeleteModal(): any
+  onConfirmDelete(id: any): Promise<any>
+  onDelete(id: any): any
+  onInlineEditSave(promise: any, numberRange: any): any
+
 blocks
   sw_settings_list
     sw_settings_number_range_index
@@ -36,4 +68,12 @@ blocks
         sw_settings_number_range_list_smart_bar_header_title
           sw_settings_number_range_list_smart_bar_header_amount
           sw_settings_number_range_list_smart_bar_header_title_text
+
+position-ids
+  sw-settings-number-range-list-content  card  host=mt-card  block=sw_settings_number_range_list_content_card
+  sw-settings-number-range-list-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_number_range_list_content_card
+  sw-settings-number-range-list-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_number_range_list_content_card
+
+refs
+  swSettingsNumberRangeGrid  -> sw-entity-listing  block=sw_settings_number_range_list_grid_inner
 ```

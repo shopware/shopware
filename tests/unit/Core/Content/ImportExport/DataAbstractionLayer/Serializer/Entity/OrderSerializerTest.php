@@ -55,11 +55,11 @@ class OrderSerializerTest extends TestCase
     }
 
     /**
-     * @param array<mixed>|Struct|null $entity
+     * @param array<mixed>|OrderEntity|null $entity
      * @param array<mixed> $expected
      */
     #[DataProvider('serializeDataProvider')]
-    public function testSerialize($entity, array $expected): void
+    public function testSerialize(array|OrderEntity|null $entity, array $expected): void
     {
         $logEntity = new ImportExportLogEntity();
         $logEntity->setId(Uuid::randomHex());
@@ -175,6 +175,7 @@ class OrderSerializerTest extends TestCase
                     'id' => 'delivery-1',
                     'customFields' => null,
                     'primaryOrder' => null,
+                    'identifier' => null,
                     'position' => 0,
                     'payload' => [],
                 ],
@@ -221,6 +222,7 @@ class OrderSerializerTest extends TestCase
                     'id' => 'transaction-1',
                     'validationData' => [],
                     'primaryOrder' => null,
+                    'identifier' => null,
                     'payload' => [],
                 ],
             ]),
@@ -252,6 +254,7 @@ class OrderSerializerTest extends TestCase
                     'id' => 'delivery-1',
                     'customFields' => null,
                     'primaryOrder' => null,
+                    'identifier' => null,
                     'position' => 0,
                     'payload' => [],
                 ],
@@ -285,6 +288,7 @@ class OrderSerializerTest extends TestCase
                     'id' => 'delivery-1',
                     'customFields' => null,
                     'primaryOrder' => null,
+                    'identifier' => null,
                     'position' => 0,
                     'payload' => [],
                 ],
@@ -323,6 +327,7 @@ class OrderSerializerTest extends TestCase
                     'id' => 'transaction-1',
                     'validationData' => [],
                     'primaryOrder' => null,
+                    'identifier' => null,
                     'payload' => [],
                 ],
             ]),
@@ -385,7 +390,6 @@ class OrderSerializerTest extends TestCase
                     'zipcode' => 'billing-address-zipcode',
                 ]),
             ]),
-            'billingAddressVersionId' => null,
         ];
 
         $mergedData = array_merge_recursive($rawData, $data);
@@ -582,7 +586,6 @@ class OrderSerializerTest extends TestCase
                 new TaxRuleCollection(),
             ),
             'stateMachineState' => new StateMachineStateEntity(),
-            'stateId' => null,
         ]);
 
         $transaction2 = (new OrderTransactionEntity())->assign([
@@ -594,7 +597,6 @@ class OrderSerializerTest extends TestCase
                 new TaxRuleCollection(),
             ),
             'stateMachineState' => null,
-            'stateId' => null,
         ]);
 
         return new OrderTransactionCollection([$transaction1, $transaction2]);

@@ -33,7 +33,7 @@ class ClientRepositoryTest extends TestCase
         $this->connection = $this->createMock(Connection::class);
         $publicClients = new PublicClientRegistry([
             'shopware-cli' => ['name' => 'Shopware CLI', 'redirect_uris' => ['http://127.0.0.1/callback']],
-        ]);
+        ], 'prod');
         $this->clientRepository = new ClientRepository($this->connection, new NativeClock(), $publicClients);
     }
 
@@ -82,7 +82,7 @@ class ClientRepositoryTest extends TestCase
     #[DataProvider('validateClientDataProvider')]
     public function testValidateClient(string $grantType, string $clientIdentifier, string $clientSecret, bool $expectedResult): void
     {
-        $this->connection->method('fetchAssociative')->willReturnCallback(static function () use ($clientIdentifier, $clientSecret) {
+        $this->connection->method('fetchAssociative')->willReturnCallback(static function () use ($clientIdentifier, $clientSecret): array|false {
             if ($clientIdentifier === 'SWUAADMIN' && $clientSecret === 'shopware') {
                 return [
                     'id' => '123',
@@ -108,7 +108,7 @@ class ClientRepositoryTest extends TestCase
         $this->connection
             ->method('fetchAssociative')
             ->willReturnCallback(
-                static function () {
+                static function (): array {
                     return [
                         'id' => '123',
                         'active' => true,
@@ -136,7 +136,7 @@ class ClientRepositoryTest extends TestCase
      */
     public function testGetClientEntity(string $clientIdentifier, ?ClientEntityInterface $expectedResult): void
     {
-        $this->connection->method('fetchAssociative')->willReturnCallback(static function () use ($clientIdentifier) {
+        $this->connection->method('fetchAssociative')->willReturnCallback(static function () use ($clientIdentifier): array|false {
             if ($clientIdentifier === 'SWUAUSERCORRECT') {
                 return [
                     'user_id' => Uuid::randomBytes(),

@@ -24,9 +24,9 @@ use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityD
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\CountryAddToSalesChannelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -35,7 +35,9 @@ use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
+use Symfony\Component\Validator\Constraints\NotNull;
 
 /**
  * @internal
@@ -103,15 +105,10 @@ class OrderRepositoryTest extends TestCase
 
         unset($orderData[0]['lineItems'][0]['price']['calculatedTaxes']);
 
-        $wasThrown = false;
-
-        try {
-            $this->orderRepository->create($orderData, $defaultContext);
-        } catch (WriteException) {
-            $wasThrown = true;
-        }
-
-        static::assertTrue($wasThrown);
+        WriteViolations::assertRejectedAt(
+            ['/0/lineItems/0/price/calculatedTaxes' => NotNull::IS_NULL_ERROR],
+            fn (): EntityWrittenContainerEvent => $this->orderRepository->create($orderData, $defaultContext)
+        );
 
         $criteria = new Criteria([$orderId]);
 
@@ -199,6 +196,51 @@ class OrderRepositoryTest extends TestCase
 
         $count = static::getContainer()->get(Connection::class)->fetchAllAssociative('SELECT * FROM `order` WHERE id = :id', ['id' => Uuid::fromHexToBytes($id)]);
         static::assertCount(0, $count);
+    }
+
+    public function testDeliveriesCreatedWithoutPositionGetTheNextFreePositionOfTheirOrderVersion(): void
+    {
+        $orderId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+        $this->orderRepository->create($this->getOrderData($orderId), $context);
+        $this->addDeliveryWithoutPosition($orderId, $context);
+
+        $versionContext = $context->createWithVersionId($this->orderRepository->createVersion($orderId, $context));
+        $this->addDeliveryWithoutPosition($orderId, $versionContext);
+        $this->addDeliveryWithoutPosition($orderId, $context);
+
+        static::assertSame([1, 2, 3], $this->getDeliveryPositions($orderId, $context));
+        static::assertSame([1, 2, 3], $this->getDeliveryPositions($orderId, $versionContext));
+    }
+
+    private function addDeliveryWithoutPosition(string $orderId, Context $context): void
+    {
+        $placedDelivery = $this->orderRepository->search((new Criteria([$orderId]))->addAssociation('deliveries'), $context)
+            ->getEntities()->first()?->getDeliveries()?->first();
+        static::assertNotNull($placedDelivery);
+
+        $this->orderRepository->update([[
+            'id' => $orderId,
+            'deliveries' => [[
+                'stateId' => $placedDelivery->getStateId(),
+                'shippingMethodId' => $placedDelivery->getShippingMethodId(),
+                'shippingOrderAddressId' => $placedDelivery->getShippingOrderAddressId(),
+                'shippingCosts' => $placedDelivery->getShippingCosts(),
+                'shippingDateEarliest' => $placedDelivery->getShippingDateEarliest(),
+                'shippingDateLatest' => $placedDelivery->getShippingDateLatest(),
+            ]],
+        ]], $context);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function getDeliveryPositions(string $orderId, Context $context): array
+    {
+        return array_map(intval(...), static::getContainer()->get(Connection::class)->fetchFirstColumn(
+            'SELECT position FROM order_delivery WHERE order_id = :orderId AND order_version_id = :versionId ORDER BY position',
+            ['orderId' => Uuid::fromHexToBytes($orderId), 'versionId' => Uuid::fromHexToBytes($context->getVersionId())]
+        ));
     }
 
     private function createCustomer(): string

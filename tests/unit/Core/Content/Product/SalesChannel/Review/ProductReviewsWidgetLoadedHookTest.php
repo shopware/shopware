@@ -23,6 +23,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Storefront\Page\Product\ProductPageLoader;
 use Shopware\Storefront\Page\Product\QuickView\MinimalQuickViewPageLoader;
 use Shopware\Tests\Unit\Storefront\Controller\Stub\ProductControllerStub;
@@ -52,6 +53,7 @@ class ProductReviewsWidgetLoadedHookTest extends TestCase
             $this->productReviewLoaderMock,
             static::createStub(AbstractProductPurchaseLimitRoute::class),
             static::createStub(AbstractGaranLabelRoute::class),
+            new StaticSystemConfigService(),
         );
     }
 

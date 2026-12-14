@@ -393,7 +393,7 @@ class LoginConfigServiceTest extends TestCase
                 'scope' => 'scope',
                 'register_url' => 'https://register.url',
             ],
-            'expectedUrl' => 'https://another-base-url.net/authorize?client_id=anotherClientID&redirect_uri=https%3A%2F%2Fanother-redirect-url.org&response_type=code&scope=scope&state=api.oauth.sso.code%3Frdm%3DjustARandomString&prompt=login',
+            'expectedUrl' => 'https://another-base-url.net/authorize?client_id=anotherClientID&redirect_uri=https%3A%2F%2Fanother-redirect-url.org&response_type=code&scope=scope&state=api.oauth.sso.code%3Frdm%3DjustARandomString&prompt=login&max_age=0',
             'addLoginPrompt' => true,
         ];
     }
@@ -430,7 +430,7 @@ class LoginConfigServiceTest extends TestCase
     public function createLoginConfigService(array $rawConfig, bool $passwordRecoveryEnabled = true): LoginConfigService
     {
         $router = static::createStub(RouterInterface::class);
-        $router->method('generate')->willReturnCallback(static function ($name, $parameter) {
+        $router->method('generate')->willReturnCallback(static function ($name, $parameter): string {
             return $name . '?' . \http_build_query($parameter);
         });
 
@@ -444,7 +444,7 @@ class LoginConfigServiceTest extends TestCase
         $routes->add('oauth.sso.auth', new Route('/api/oauth/sso/auth'));
         $routes->add('api.oauth.sso.code', new Route('/api/oauth/sso/code'));
 
-        return new Router(new ClosureLoader(), static fn () => $routes, [], $context);
+        return new Router(new ClosureLoader(), static fn (): RouteCollection => $routes, [], $context);
     }
 
     /**

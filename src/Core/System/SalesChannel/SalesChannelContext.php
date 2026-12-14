@@ -7,6 +7,7 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRule;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupEntity;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
+use Shopware\Core\Checkout\Customer\ProspectiveCustomer;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
 use Shopware\Core\Content\MeasurementSystem\MeasurementUnits;
@@ -43,12 +44,19 @@ class SalesChannelContext extends Struct
 
     protected ?string $imitatingUserId = null;
 
+    protected ?ProspectiveCustomer $prospectiveCustomer = null;
+
     protected MeasurementUnits $measurementSystem;
 
     /**
      * @internal
      */
     protected ?LockInterface $cartLock = null;
+
+    /**
+     * Private, so it is not part of the Store API context
+     */
+    private ?TaxCollection $billingTaxRules = null;
 
     /**
      * @internal
@@ -117,11 +125,9 @@ class SalesChannelContext extends Struct
         $firstTaxRule = $tax->getRules()->first();
 
         if ($firstTaxRule) {
-            // @codeCoverageIgnoreStart - This is covered randomly
             return new TaxRuleCollection([
                 new TaxRule($firstTaxRule->getTaxRate(), 100),
             ]);
-            // @codeCoverageIgnoreEnd
         }
 
         return new TaxRuleCollection([
@@ -129,9 +135,45 @@ class SalesChannelContext extends Struct
         ]);
     }
 
+    /**
+     * The tax rules of the customer's billing address, which decide a cart whose products are all digital.
+     * Null when that cart is taxed by the shipping address: the billing address is the shipping address,
+     * or the seller is outside the EU
+     *
+     * @internal
+     */
+    public function getBillingTaxRules(): ?TaxCollection
+    {
+        return $this->billingTaxRules;
+    }
+
+    /**
+     * @internal
+     */
+    public function setBillingTaxRules(?TaxCollection $billingTaxRules): void
+    {
+        $this->billingTaxRules = $billingTaxRules;
+    }
+
     public function getCustomer(): ?CustomerEntity
     {
         return $this->customer;
+    }
+
+    /**
+     * Only set while there is no customer, e.g. for a visitor who has entered an address in the checkout but is not registered yet
+     */
+    public function getProspectiveCustomer(): ?ProspectiveCustomer
+    {
+        return $this->prospectiveCustomer;
+    }
+
+    /**
+     * @internal
+     */
+    public function setProspectiveCustomer(?ProspectiveCustomer $prospectiveCustomer): void
+    {
+        $this->prospectiveCustomer = $prospectiveCustomer;
     }
 
     public function getPaymentMethod(): PaymentMethodEntity

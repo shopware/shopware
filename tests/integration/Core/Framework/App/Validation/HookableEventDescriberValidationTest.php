@@ -65,8 +65,7 @@ class HookableEventDescriberValidationTest extends TestCase
 
         static::assertCount(1, $validations);
         static::assertInstanceOf(MissingPermissionError::class, $validations[0]);
-        static::assertSame('The following permissions are missing:
-- described:read', $validations[0]->getMessage());
+        static::assertSame('Missing permissions: described:read', $validations[0]->getMessage());
     }
 
     private function createAppWithAclRole(string $appName): void
@@ -100,6 +99,9 @@ class TestHookableEventDescriber implements HookableEventDescriber
         return [];
     }
 
+    /**
+     * @return list<HookableEventDescription>
+     */
     public function describeForValidation(Manifest $manifest): array
     {
         return [

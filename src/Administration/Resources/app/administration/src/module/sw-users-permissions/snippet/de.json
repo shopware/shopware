@@ -51,7 +51,8 @@
                         "message": "Rolle \"{name}\" gelöscht."
                     },
                     "deleteError": {
-                        "message": "Die Rolle \"{name}\" konnte nicht gelöscht werden."
+                        "message": "Die Rolle \"{name}\" konnte nicht gelöscht werden.",
+                        "FRAMEWORK__WEBHOOK_ACL_ROLE_USED_BY_WEBHOOK": "Der Webhook {webhookNames} verwendet sie. | Die Webhooks {webhookNames} verwenden sie."
                     }
                 }
             },
@@ -151,6 +152,9 @@
                 "errorUsernameUsed": "Dieser Benutzername wird schon benutzt.",
                 "labelUsername": "Benutzername",
                 "labelPassword": "Passwort",
+                "credentialsOwnershipHelpText": "Nur der Benutzer selbst oder ein Administrator kann die E-Mail-Adresse und das Passwort ändern.",
+                "adminActiveHelpText": "Nur Administratoren können Administratorkonten aktivieren oder deaktivieren.",
+                "adminUsernameHelpText": "Nur Administratoren können den Benutzernamen eines Administrators ändern.",
                 "labelProfilePicture": "Profilbild",
                 "labelUserInterface": "Benutzeroberfläche",
                 "labelLanguage": "Sprache",
@@ -171,6 +175,8 @@
                 "contextMenuEdit": "Integration bearbeiten",
                 "textChangePassword": "Mit einem Klick auf 'Ändern' wird das Passwort direkt gespeichert.",
                 "addAccessKey": "Zugangsschlüssel erstellen",
+                "accessKeyOwnershipHelpText": "Nur der Benutzer selbst oder ein Administrator kann persönliche Zugangsschlüssel erstellen.",
+                "accessKeySaveUserHelpText": "Speichere den Benutzer, bevor Du persönliche Zugangsschlüssel erstellst.",
                 "noAccessKeysTitle": "Noch keine Zugangsschlüssel",
                 "noAccessKeysSubline": "Erstelle hier Zugangsschlüssel",
                 "labelAccessKey": "Zugangsschlüssel",

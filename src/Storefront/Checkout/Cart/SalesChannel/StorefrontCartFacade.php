@@ -11,15 +11,12 @@ use Shopware\Core\Checkout\Gateway\SalesChannel\AbstractCheckoutGatewayRoute;
 use Shopware\Core\Checkout\Gateway\SalesChannel\CheckoutGatewayRouteResponse;
 use Shopware\Core\Checkout\Payment\Cart\Error\PaymentMethodBlockedError;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
-use Shopware\Core\Checkout\Shipping\Cart\Error\ShippingMethodBlockedError;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannel\AbstractContextSwitchRoute;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
-use Shopware\Storefront\Checkout\Cart\Error\PaymentMethodChangedError;
-use Shopware\Storefront\Checkout\Cart\Error\ShippingMethodChangedError;
 use Shopware\Storefront\Checkout\Payment\BlockedPaymentMethodSwitcher;
 use Shopware\Storefront\Checkout\Shipping\BlockedShippingMethodSwitcher;
 use Symfony\Component\HttpFoundation\Request;
@@ -49,9 +46,11 @@ class StorefrontCartFacade
     ): Cart {
         $originalCart = $this->cartService->getCart($token, $originalContext, $caching, $taxed);
         $cartErrors = $originalCart->getErrors();
-        if (!$this->cartContainsBlockedMethods($cartErrors)) {
+        if (!$this->isContextMethodBlocked($cartErrors, $originalContext)) {
             return $originalCart;
         }
+
+        $errorsBeforeSwitch = new ErrorCollection($cartErrors->getElements());
 
         // Switch shipping method if blocked
         $contextShippingMethod = $this->blockedShippingMethodSwitcher->switch($cartErrors, $originalContext);
@@ -59,7 +58,7 @@ class StorefrontCartFacade
         // Switch payment method if blocked
         $contextPaymentMethod = $this->blockedPaymentMethodSwitcher->switch($cartErrors, $originalContext);
 
-        return $this->switchCartMethods($originalCart, $originalContext, $contextShippingMethod, $contextPaymentMethod);
+        return $this->switchCartMethods($originalCart, $originalContext, $contextShippingMethod, $contextPaymentMethod, $errorsBeforeSwitch);
     }
 
     public function getWithCheckoutGateway(
@@ -72,7 +71,7 @@ class StorefrontCartFacade
         $cart = $this->get($token, $context, $caching, $taxed);
         $gatewayResponse = $this->checkoutGatewayRoute->load($request, $cart, $context);
 
-        if ($this->cartContainsBlockedMethods($gatewayResponse->getErrors())) {
+        if ($this->isContextMethodBlocked($gatewayResponse->getErrors(), $context)) {
             $cart = $this->resolveBlockedMethodsFromGatewayResponse($cart, $context, $gatewayResponse);
             $gatewayResponse->setErrors($cart->getErrors());
         }
@@ -84,7 +83,8 @@ class StorefrontCartFacade
         Cart $originalCart,
         SalesChannelContext $originalContext,
         ShippingMethodEntity $contextShippingMethod,
-        PaymentMethodEntity $contextPaymentMethod
+        PaymentMethodEntity $contextPaymentMethod,
+        ErrorCollection $errorsBeforeSwitch,
     ): Cart {
         if ($contextShippingMethod->getId() === $originalContext->getShippingMethod()->getId()
             && $contextPaymentMethod->getId() === $originalContext->getPaymentMethod()->getId()
@@ -101,15 +101,15 @@ class StorefrontCartFacade
         $newCart = $this->calculator->calculate($originalCart, $updatedContext);
 
         // Recalculated cart successfully unblocked
-        if (!$this->cartContainsBlockedMethods($newCart->getErrors())) {
+        if (!$this->isContextMethodBlocked($newCart->getErrors(), $updatedContext)) {
             $this->cartPersister->save($newCart, $updatedContext);
             $this->updateSalesChannelContext($updatedContext, $originalContext);
 
             return $newCart;
         }
 
-        // Recalculated cart contains one or more blocked shipping/payment method, rollback changes
-        $this->removeSwitchNotices($originalCart->getErrors());
+        // The context's shipping or payment method is still blocked in the recalculated cart, rollback changes
+        $originalCart->setErrors($errorsBeforeSwitch);
 
         return $originalCart;
     }
@@ -117,6 +117,7 @@ class StorefrontCartFacade
     private function resolveBlockedMethodsFromGatewayResponse(Cart $cart, SalesChannelContext $context, CheckoutGatewayRouteResponse $gatewayResponse): Cart
     {
         $cartErrors = $gatewayResponse->getErrors();
+        $errorsBeforeSwitch = new ErrorCollection($cart->getErrors()->getElements());
 
         $contextShippingMethod = $this->blockedShippingMethodSwitcher->switch(
             $cartErrors,
@@ -129,13 +130,17 @@ class StorefrontCartFacade
             $gatewayResponse->getPaymentMethods()
         );
 
-        return $this->switchCartMethods($cart, $context, $contextShippingMethod, $contextPaymentMethod);
+        return $this->switchCartMethods($cart, $context, $contextShippingMethod, $contextPaymentMethod, $errorsBeforeSwitch);
     }
 
-    private function cartContainsBlockedMethods(ErrorCollection $errors): bool
+    private function isContextMethodBlocked(ErrorCollection $errors, SalesChannelContext $context): bool
     {
+        if ($this->blockedShippingMethodSwitcher->isContextShippingMethodBlocked($errors, $context)) {
+            return true;
+        }
+
         foreach ($errors as $error) {
-            if ($error instanceof ShippingMethodBlockedError || $error instanceof PaymentMethodBlockedError) {
+            if ($error instanceof PaymentMethodBlockedError) {
                 return true;
             }
         }
@@ -161,35 +166,5 @@ class StorefrontCartFacade
         // inherit rule changes done by CartRuleLoader
         $originalContext->setRuleIds($updatedContext->getRuleIds());
         $originalContext->setAreaRuleIds($updatedContext->getAreaRuleIds());
-    }
-
-    /**
-     * Remove all PaymentMethodChangedErrors and ShippingMethodChangedErrors from cart
-     */
-    private function removeSwitchNotices(ErrorCollection $cartErrors): void
-    {
-        foreach ($cartErrors as $error) {
-            if (!$error instanceof ShippingMethodChangedError && !$error instanceof PaymentMethodChangedError) {
-                continue;
-            }
-
-            if ($error instanceof ShippingMethodChangedError) {
-                $cartErrors->add(new ShippingMethodBlockedError(
-                    id: $error->getOldShippingMethodId(),
-                    name: $error->getOldShippingMethodName(),
-                    reason: $error->getReason(),
-                ));
-            }
-
-            if ($error instanceof PaymentMethodChangedError) {
-                $cartErrors->add(new PaymentMethodBlockedError(
-                    id: $error->getOldPaymentMethodId(),
-                    name: $error->getOldPaymentMethodName(),
-                    reason: $error->getReason(),
-                ));
-            }
-
-            $cartErrors->remove($error->getId());
-        }
     }
 }

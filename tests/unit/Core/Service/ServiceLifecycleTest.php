@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -128,7 +129,7 @@ class ServiceLifecycleTest extends TestCase
         $this->eventDispatcher
             ->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static fn ($event) => $event instanceof ServiceInstalledEvent && $event->service === 'MyCoolService'));
+            ->with(static::callback(static fn ($event): bool => $event instanceof ServiceInstalledEvent && $event->service === 'MyCoolService'));
 
         $this->logger->expects($this->once())->method('debug');
 
@@ -181,7 +182,7 @@ class ServiceLifecycleTest extends TestCase
 
         $this->appManager->expects($this->once())
             ->method('install')
-            ->willThrowException(AppException::validationFailedFromError(new IncompatibleAppError('MyCoolService')));
+            ->willThrowException(AppException::validationFailedFromErrors([new IncompatibleAppError('MyCoolService')]));
 
         $this->logger
             ->expects($this->once())
@@ -212,7 +213,7 @@ class ServiceLifecycleTest extends TestCase
 
         $this->appManager->expects($this->once())
             ->method('install')
-            ->willThrowException(AppException::validationFailedFromError(new IncompatibleAppError('MyCoolService')));
+            ->willThrowException(AppException::validationFailedFromErrors([new IncompatibleAppError('MyCoolService')]));
 
         $this->appManager->expects($this->once())
             ->method('uninstall')
@@ -268,7 +269,7 @@ class ServiceLifecycleTest extends TestCase
 
         $this->appManager->expects($this->once())
             ->method('install')
-            ->willThrowException(AppException::validationFailedFromError(new IncompatibleAppError('MyCoolService')));
+            ->willThrowException(AppException::validationFailedFromErrors([new IncompatibleAppError('MyCoolService')]));
 
         $this->appManager->expects($this->never())->method('uninstall');
 
@@ -295,7 +296,7 @@ class ServiceLifecycleTest extends TestCase
 
         $this->appManager->expects($this->once())
             ->method('install')
-            ->willThrowException(AppException::validationFailedFromError(new IncompatibleAppError('MyCoolService')));
+            ->willThrowException(AppException::validationFailedFromErrors([new IncompatibleAppError('MyCoolService')]));
 
         $this->appManager->expects($this->once())
             ->method('uninstall')
@@ -350,7 +351,7 @@ class ServiceLifecycleTest extends TestCase
 
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
         $appRepo = StaticEntityRepository::of(AppCollection::class, [
-            static function (Criteria $criteria) use ($app) {
+            static function (Criteria $criteria) use ($app): array {
                 static::assertCount(2, $criteria->getFilters());
 
                 $filters = $criteria->getFilters();
@@ -365,12 +366,12 @@ class ServiceLifecycleTest extends TestCase
 
                 return [$app];
             },
-            static function (Criteria $criteria) use ($app) { // load service for activation
+            static function (Criteria $criteria) use ($app): array { // load service for activation
                 $app->setSelfManaged(true);
 
                 return [$app];
             },
-            static function (Criteria $criteria) use ($app) { // load service during update
+            static function (Criteria $criteria) use ($app): array { // load service during update
                 $app->setSelfManaged(true);
 
                 return [$app];
@@ -401,12 +402,101 @@ class ServiceLifecycleTest extends TestCase
         $this->eventDispatcher
             ->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static fn ($event) => $event instanceof ServiceUpdatedEvent && $event->service === 'MyCoolService'));
+            ->with(static::callback(static fn ($event): bool => $event instanceof ServiceUpdatedEvent && $event->service === 'MyCoolService'));
 
         $this->logger->expects($this->once())->method('debug');
 
         static::assertTrue($this->createLifecycle($appRepo)->install($this->entry, $context));
         static::assertSame([[['id' => $app->getId(), 'selfManaged' => true]]], $appRepo->updates);
+    }
+
+    public function testInstallDoesNotUpgradeAppToServiceWhenPrivilegeRequirementsAreNotMet(): void
+    {
+        $this->fetchReturnsAppInfo();
+        $this->requirementsValidator->expects($this->exactly(2))
+            ->method('isSatisfied')
+            ->willReturnCallback(static fn (array $requirements, Gate $gate): bool => $gate === Gate::INSTALLATION);
+
+        $app = AppFixture::createAppEntity(name: 'MyCoolService');
+        $appRepo = $this->buildAppRepository([$app]);
+
+        $this->expectInstallMachineryIsNotUsed();
+        $this->appManager->expects($this->never())->method('activate');
+        $this->appManager->expects($this->never())->method('update');
+        $this->appManager->expects($this->never())->method('install');
+        $this->logger->expects($this->once())
+            ->method('debug')
+            ->with('Not converting app "MyCoolService" into a service: its privilege requirements are not met');
+
+        static::assertFalse($this->createLifecycle($appRepo)->install($this->entry, Context::createDefaultContext()));
+        static::assertSame([], $appRepo->updates);
+    }
+
+    public function testInstallInstallsFreshServiceWhenPrivilegeRequirementsAreNotMet(): void
+    {
+        $this->fetchReturnsAppInfo();
+        $this->requirementsValidator->expects($this->once())
+            ->method('isSatisfied')
+            ->with($this->appInfo->requirements, Gate::INSTALLATION)
+            ->willReturn(true);
+
+        $this->sourceResolver->expects($this->once())
+            ->method('filesystemForVersion')
+            ->willReturn(new StaticFilesystem());
+        $this->manifestFactory->expects($this->once())
+            ->method('createFromXmlFile')
+            ->willReturn($this->createManifest());
+        $this->appManager->expects($this->once())->method('install');
+        $this->eventDispatcher->expects($this->once())
+            ->method('dispatch')
+            ->with(static::callback(static fn ($event): bool => $event instanceof ServiceInstalledEvent && $event->service === 'MyCoolService'));
+        $this->logger->expects($this->once())->method('debug')->with('Installed service "MyCoolService"');
+
+        static::assertTrue($this->createLifecycle($this->buildAppRepository())->install($this->entry, Context::createDefaultContext()));
+    }
+
+    /**
+     * @param list<Gate> $satisfiedGates
+     */
+    #[TestWith([[Gate::INSTALLATION, Gate::PRIVILEGES], true])]
+    #[TestWith([[Gate::INSTALLATION], false])]
+    #[TestWith([[Gate::PRIVILEGES], false])]
+    #[TestWith([[], false])]
+    public function testConvertsAppOnInstallOnlyWhenInstallationAndPrivilegeRequirementsAreMet(array $satisfiedGates, bool $converts): void
+    {
+        $this->fetchReturnsAppInfo();
+        $this->requirementsValidator->expects($this->atLeastOnce())
+            ->method('isSatisfied')
+            ->willReturnCallback(static fn (array $requirements, Gate $gate): bool => \in_array($gate, $satisfiedGates, true));
+        $this->expectNothingIsInstalled();
+
+        static::assertSame($converts, $this->createLifecycle($this->buildAppRepository())->convertsAppOnInstall($this->entry));
+    }
+
+    public function testConvertsAppOnInstallIsFalseWhenAppInfoCannotBeFetched(): void
+    {
+        $client = static::createStub(ServiceClient::class);
+        $client->method('latestAppInfo')->willThrowException(ServiceException::missingAppVersionInformation('app-version'));
+        $factory = static::createStub(ServiceClientFactory::class);
+        $factory->method('newFor')->willReturn($client);
+
+        $this->requirementsValidator->expects($this->never())->method('isSatisfied');
+        $this->expectNothingIsInstalled();
+
+        static::assertFalse($this->createLifecycle($this->buildAppRepository(), $factory)->convertsAppOnInstall($this->entry));
+    }
+
+    public function testConvertsAppOnInstallAsksForTheGivenShopwareVersion(): void
+    {
+        $client = $this->createMock(ServiceClient::class);
+        $client->expects($this->once())->method('latestAppInfo')->with('6.7.0.0')->willReturn($this->appInfo);
+        $factory = static::createStub(ServiceClientFactory::class);
+        $factory->method('newFor')->willReturn($client);
+
+        $this->requirementsMet(true);
+        $this->expectNothingIsInstalled();
+
+        static::assertTrue($this->createLifecycle($this->buildAppRepository(), $factory)->convertsAppOnInstall($this->entry, '6.7.0.0'));
     }
 
     public function testInstallDoesNotActivateIfRegistryEntrySpecifiesNotTo(): void
@@ -466,7 +556,7 @@ class ServiceLifecycleTest extends TestCase
         $this->eventDispatcher
             ->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static fn ($event) => $event instanceof ServiceUpdatedEvent && $event->service === 'MyCoolService'));
+            ->with(static::callback(static fn ($event): bool => $event instanceof ServiceUpdatedEvent && $event->service === 'MyCoolService'));
 
         $this->logger->expects($this->once())->method('debug');
 
@@ -553,7 +643,7 @@ class ServiceLifecycleTest extends TestCase
         $this->sourceResolver->expects($this->once())
             ->method('filesystemForVersion')
             ->with($this->appInfo)
-            ->willThrowException(AppException::validationFailedFromError(new IncompatibleAppError('MyCoolService')));
+            ->willThrowException(AppException::validationFailedFromErrors([new IncompatibleAppError('MyCoolService')]));
 
         $this->manifestFactory->expects($this->never())->method('createFromXmlFile');
         $this->appManager->expects($this->never())->method('update');
@@ -587,7 +677,7 @@ class ServiceLifecycleTest extends TestCase
 
         $this->appManager->expects($this->once())
             ->method('update')
-            ->willThrowException(AppException::validationFailedFromError(new IncompatibleAppError('MyCoolService')));
+            ->willThrowException(AppException::validationFailedFromErrors([new IncompatibleAppError('MyCoolService')]));
 
         $this->eventDispatcher->expects($this->never())->method('dispatch');
 
@@ -907,6 +997,12 @@ class ServiceLifecycleTest extends TestCase
      * The scenario must bail out (or operate on state only) before any manifest is fetched,
      * parsed, logged about, or announced via an event.
      */
+    private function expectNothingIsInstalled(): void
+    {
+        $this->expectInstallMachineryIsNotUsed();
+        $this->appManager->expects($this->never())->method('install');
+    }
+
     private function expectInstallMachineryIsNotUsed(): void
     {
         $this->logger->expects($this->never())->method('warning');
@@ -932,7 +1028,7 @@ class ServiceLifecycleTest extends TestCase
         }
 
         return new StaticEntityRepository(array_map(
-            static fn (array $apps) => new AppCollection($apps),
+            static fn (array $apps): AppCollection => new AppCollection($apps),
             $searches
         ));
     }

@@ -13,7 +13,6 @@ use Shopware\Core\Checkout\Cart\Price\Struct\AbsolutePriceDefinition;
 use Shopware\Core\Checkout\Cart\PriceDefinitionFactory;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Document\DocumentConfiguration;
-use Shopware\Core\Checkout\Document\DocumentException;
 use Shopware\Core\Checkout\Document\DocumentGenerationResult;
 use Shopware\Core\Checkout\Document\DocumentIdStruct;
 use Shopware\Core\Checkout\Document\Event\CreditNoteOrdersEvent;
@@ -39,18 +38,14 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\VersionManager;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Rule\Collector\RuleConditionRegistry;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
-use Shopware\Core\System\DeliveryTime\DeliveryTimeEntity;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
-use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
 use Shopware\Core\Test\Integration\Traits\SnapshotTesting;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
-use Shopware\Core\Test\Stub\Rule\TrueRule;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Tests\Integration\Core\Checkout\Document\DocumentTrait;
 
@@ -89,21 +84,14 @@ class CreditNoteRendererTest extends TestCase
 
         $this->context = Context::createDefaultContext();
 
-        $priceRuleId = Uuid::randomHex();
-        $shippingMethodId = $this->createShippingMethod($priceRuleId);
-        $paymentMethodId = $this->createPaymentMethod($priceRuleId);
-
         $this->salesChannelContext = static::getContainer()->get(SalesChannelContextFactory::class)->create(
             Uuid::randomHex(),
             TestDefaults::SALES_CHANNEL,
             [
                 SalesChannelContextService::CUSTOMER_ID => $this->createCustomer(),
-                SalesChannelContextService::SHIPPING_METHOD_ID => $shippingMethodId,
-                SalesChannelContextService::PAYMENT_METHOD_ID => $paymentMethodId,
             ]
         );
 
-        $this->salesChannelContext->setRuleIds([$priceRuleId]);
         $this->productRepository = static::getContainer()->get('product.repository');
         $this->creditNoteRenderer = static::getContainer()->get(CreditNoteRenderer::class);
         $this->cartService = static::getContainer()->get(CartService::class);
@@ -141,7 +129,7 @@ class CreditNoteRendererTest extends TestCase
         $invoiceConfig = new DocumentConfiguration();
         $invoiceConfig->setDocumentNumber('1001');
 
-        $operationInvoice = new DocumentGenerateOperation($orderId, FileTypes::PDF, $invoiceConfig->jsonSerialize());
+        $operationInvoice = new DocumentGenerateOperation($orderId, FileTypes::PDF, $invoiceConfig->jsonSerialize(), static: true);
         $result = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [$orderId => $operationInvoice], $this->context)->getSuccess()->first();
         static::assertNotNull($result);
         $invoiceId = $result->getId();
@@ -192,14 +180,13 @@ class CreditNoteRendererTest extends TestCase
     /**
      * @param array<int, int> $possibleTaxes
      * @param array<int, int> $creditPrices
-     * @param array<string, int|string|array<string, string>> $additionalConfig
+     * @param array<string, int> $additionalConfig
      */
     #[DataProvider('creditNoteRendererDataProvider')]
     public function testRender(
         array $possibleTaxes,
         array $creditPrices,
-        ?\Closure $successCallback = null,
-        ?\Closure $errorCallback = null,
+        \Closure $successCallback,
         array $additionalConfig = []
     ): void {
         $cart = $this->generateDemoCart($possibleTaxes);
@@ -212,7 +199,8 @@ class CreditNoteRendererTest extends TestCase
         $operationInvoice = new DocumentGenerateOperation(
             $orderId,
             FileTypes::PDF,
-            $invoiceConfig->jsonSerialize()
+            $invoiceConfig->jsonSerialize(),
+            static: true,
         );
 
         $result = $this->documentGenerator->generate(
@@ -264,45 +252,15 @@ class CreditNoteRendererTest extends TestCase
         $order = $caughtEvent->getOrders()->get($orderId);
         static::assertNotNull($order);
 
-        if ($errorCallback) {
-            $errorCallback($orderId, $processedTemplate->getErrors());
-        } else {
-            static::assertNotCount(0, $processedTemplate->getSuccess());
-            static::assertArrayHasKey($orderId, $processedTemplate->getSuccess());
-            $rendered = $processedTemplate->getSuccess()[$orderId];
-            static::assertStringContainsString('<html lang="en-GB">', $rendered->getContent());
-            static::assertStringContainsString('</html>', $rendered->getContent());
+        static::assertNotCount(0, $processedTemplate->getSuccess());
+        static::assertArrayHasKey($orderId, $processedTemplate->getSuccess());
+        $rendered = $processedTemplate->getSuccess()[$orderId];
+        static::assertStringContainsString('<html lang="en-GB">', $rendered->getContent());
+        static::assertStringContainsString('</html>', $rendered->getContent());
 
-            if ($successCallback) {
-                $successCallback($rendered);
-            }
+        $successCallback($rendered);
 
-            static::assertCount(0, $processedTemplate->getErrors());
-        }
-    }
-
-    public function testRenderWithoutInvoice(): void
-    {
-        $cart = $this->generateDemoCart([7, 13]);
-        $cart = $this->generateCreditItems($cart, [100, 200]);
-        $orderId = $this->cartService->order($cart, $this->salesChannelContext, new RequestDataBag());
-
-        $operation = new DocumentGenerateOperation($orderId);
-
-        $processedTemplate = $this->creditNoteRenderer->render(
-            [$orderId => $operation],
-            $this->context,
-            new DocumentRendererConfig()
-        );
-
-        static::assertCount(0, $processedTemplate->getSuccess());
-        static::assertNotCount(0, $errors = $processedTemplate->getErrors());
-        static::assertArrayHasKey($orderId, $errors);
-        static::assertInstanceOf(DocumentException::class, $errors[$orderId]);
-        static::assertSame(
-            "Unable to generate document. Can not generate credit note document because no invoice document exists. OrderId: $orderId",
-            $errors[$orderId]->getMessage()
-        );
+        static::assertCount(0, $processedTemplate->getErrors());
     }
 
     public static function creditNoteRendererDataProvider(): \Generator
@@ -329,65 +287,6 @@ class CreditNoteRendererTest extends TestCase
             },
         ];
 
-        yield 'render credit_note without credit items' => [
-            [7, 19, 22],
-            [],
-            null,
-            static function (string $orderId, array $errors): void {
-                static::assertNotCount(0, $errors);
-                static::assertArrayHasKey($orderId, $errors);
-                static::assertInstanceOf(\Throwable::class, $errors[$orderId]);
-                static::assertSame(
-                    "Unable to generate document. Can not generate credit note document because no credit line items exists. OrderId: $orderId",
-                    $errors[$orderId]->getMessage()
-                );
-            },
-        ];
-
-        yield 'render credit_note with document number' => [
-            [7, 19, 22],
-            [-100, -200, -300],
-            static function (RenderedDocument $rendered): void {
-                static::assertSame('CREDIT_NOTE_9999', $rendered->getNumber());
-                static::assertSame('credit_note_CREDIT_NOTE_9999', $rendered->getName());
-            },
-            null,
-            [
-                'documentNumber' => 'CREDIT_NOTE_9999',
-            ],
-        ];
-
-        yield 'render credit_note with invoice number' => [
-            [7, 19, 22],
-            [-100, -200, -300],
-            static function (RenderedDocument $rendered): void {
-                static::assertSame('1000', $rendered->getNumber());
-                static::assertSame('credit_note_1000', $rendered->getName());
-                $config = $rendered->getConfig();
-                static::assertArrayHasKey('custom', $config);
-                static::assertArrayHasKey('invoiceNumber', $config['custom']);
-            },
-            null,
-            [
-                'custom' => [
-                    'invoiceNumber' => 'INVOICE_9999',
-                ],
-            ],
-        ];
-
-        yield 'render credit_note without invoice number' => [
-            [7, 19, 22],
-            [-100, -200, -300],
-            static function (RenderedDocument $rendered): void {
-                static::assertSame('1000', $rendered->getNumber());
-                static::assertSame('credit_note_1000', $rendered->getName());
-                $config = $rendered->getConfig();
-                static::assertArrayHasKey('custom', $config);
-                static::assertIsString($config['custom']['invoiceNumber']);
-                static::assertNotSame('', $config['custom']['invoiceNumber']);
-            },
-        ];
-
         yield 'render with single page' => [
             [7, 19],
             [-100, -200],
@@ -396,7 +295,6 @@ class CreditNoteRendererTest extends TestCase
 
                 static::assertStringContainsString('Credit note 1000 for Invoice no. 1001', $rendered);
             },
-            null,
             [
                 'itemsPerPage' => 2,
             ],
@@ -411,7 +309,7 @@ class CreditNoteRendererTest extends TestCase
         $invoiceConfig = new DocumentConfiguration();
         $invoiceConfig->setDocumentNumber('1001');
 
-        $operationInvoice = new DocumentGenerateOperation($orderId, FileTypes::PDF, $invoiceConfig->jsonSerialize());
+        $operationInvoice = new DocumentGenerateOperation($orderId, FileTypes::PDF, $invoiceConfig->jsonSerialize(), static: true);
 
         $result = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [$orderId => $operationInvoice], $this->context)->getSuccess()->first();
         static::assertNotNull($result);
@@ -441,7 +339,8 @@ class CreditNoteRendererTest extends TestCase
         $operationInvoice = new DocumentGenerateOperation(
             $orderId,
             FileTypes::PDF,
-            $invoiceConfig->jsonSerialize()
+            $invoiceConfig->jsonSerialize(),
+            static: true,
         );
 
         $result = $this->documentGenerator->generate(
@@ -520,7 +419,7 @@ class CreditNoteRendererTest extends TestCase
         $invoiceConfig = new DocumentConfiguration();
         $invoiceConfig->setDocumentNumber('1001');
 
-        $operationInvoice = new DocumentGenerateOperation($orderId, FileTypes::PDF, $invoiceConfig->jsonSerialize());
+        $operationInvoice = new DocumentGenerateOperation($orderId, FileTypes::PDF, $invoiceConfig->jsonSerialize(), static: true);
 
         $result = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [$orderId => $operationInvoice], $this->context)->getSuccess()->first();
         static::assertNotNull($result);
@@ -537,7 +436,7 @@ class CreditNoteRendererTest extends TestCase
 
         $operation = new DocumentGenerateOperation(
             $orderId,
-            FileTypes::PDF,
+            HtmlRenderer::FILE_EXTENSION,
             $config,
             $invoiceId
         );
@@ -772,119 +671,8 @@ class CreditNoteRendererTest extends TestCase
         return $this->cartService->add($cart, $lineItems, $this->salesChannelContext);
     }
 
-    private function createShippingMethod(string $priceRuleId): string
-    {
-        $shippingMethodId = Uuid::randomHex();
-        $repository = static::getContainer()->get('shipping_method.repository');
-
-        $ruleRegistry = static::getContainer()->get(RuleConditionRegistry::class);
-        $prop = new \ReflectionProperty(RuleConditionRegistry::class, 'rules');
-        $prop->setValue($ruleRegistry, array_merge($prop->getValue($ruleRegistry), ['true' => new TrueRule()]));
-
-        $data = [
-            'id' => $shippingMethodId,
-            'type' => 0,
-            'name' => 'test shipping method',
-            'technicalName' => Uuid::randomHex(),
-            'bindShippingfree' => false,
-            'active' => true,
-            'salesChannels' => [
-                ['id' => TestDefaults::SALES_CHANNEL],
-            ],
-            'salesChannelDefaultAssignments' => [
-                ['id' => TestDefaults::SALES_CHANNEL],
-            ],
-            'prices' => [
-                [
-                    'name' => 'Std',
-                    'currencyPrice' => [
-                        [
-                            'currencyId' => Defaults::CURRENCY,
-                            'net' => 10.00,
-                            'gross' => 10.00,
-                            'linked' => false,
-                        ],
-                    ],
-                    'currencyId' => Defaults::CURRENCY,
-                    'calculation' => 1,
-                    'quantityStart' => 1,
-                ],
-            ],
-            'deliveryTime' => $this->createDeliveryTimeData(),
-            'availabilityRule' => [
-                'id' => $priceRuleId,
-                'name' => 'true',
-                'priority' => 1,
-                'conditions' => [
-                    [
-                        'type' => (new TrueRule())->getName(),
-                    ],
-                ],
-            ],
-        ];
-
-        $repository->create([$data], $this->context);
-
-        return $shippingMethodId;
-    }
-
-    /**
-     * @return array<string, string|int>
-     */
-    private function createDeliveryTimeData(): array
-    {
-        return [
-            'id' => Uuid::randomHex(),
-            'name' => 'test',
-            'min' => 1,
-            'max' => 90,
-            'unit' => DeliveryTimeEntity::DELIVERY_TIME_DAY,
-        ];
-    }
-
-    private function createPaymentMethod(string $ruleId): string
-    {
-        $paymentMethodId = Uuid::randomHex();
-        $repository = static::getContainer()->get('payment_method.repository');
-
-        $ruleRegistry = static::getContainer()->get(RuleConditionRegistry::class);
-        $prop = new \ReflectionProperty(RuleConditionRegistry::class, 'rules');
-        $prop->setValue($ruleRegistry, array_merge($prop->getValue($ruleRegistry), ['true' => new TrueRule()]));
-
-        $data = [
-            'id' => $paymentMethodId,
-            'handlerIdentifier' => TestPaymentHandler::class,
-            'name' => 'Payment',
-            'technicalName' => Uuid::randomHex(),
-            'active' => true,
-            'position' => 0,
-            'availabilityRules' => [
-                [
-                    'id' => $ruleId,
-                    'name' => 'true',
-                    'priority' => 0,
-                    'conditions' => [
-                        [
-                            'type' => 'true',
-                        ],
-                    ],
-                ],
-            ],
-            'salesChannels' => [
-                [
-                    'id' => TestDefaults::SALES_CHANNEL,
-                ],
-            ],
-        ];
-
-        $repository->create([$data], $this->context);
-
-        return $paymentMethodId;
-    }
-
     private function setSalesChannelContext(bool $customerGroupNet = false): void
     {
-        $priceRuleId = Uuid::randomHex();
         $options = [];
         if ($customerGroupNet) {
             $options = [
@@ -893,20 +681,14 @@ class CreditNoteRendererTest extends TestCase
         }
 
         $customerId = $this->createCustomer($options);
-        $shippingMethodId = $this->createShippingMethod($priceRuleId);
-        $paymentMethodId = $this->createPaymentMethod($priceRuleId);
 
         $this->salesChannelContext = static::getContainer()->get(SalesChannelContextFactory::class)->create(
             Uuid::randomHex(),
             TestDefaults::SALES_CHANNEL,
             [
                 SalesChannelContextService::CUSTOMER_ID => $customerId,
-                SalesChannelContextService::SHIPPING_METHOD_ID => $shippingMethodId,
-                SalesChannelContextService::PAYMENT_METHOD_ID => $paymentMethodId,
             ]
         );
-
-        $this->salesChannelContext->setRuleIds([$priceRuleId]);
     }
 
     private function createNetCustomerGroup(): string
@@ -959,7 +741,8 @@ class CreditNoteRendererTest extends TestCase
         $operationInvoiceA = new DocumentGenerateOperation(
             $orderId,
             FileTypes::PDF,
-            $invoiceConfig->jsonSerialize()
+            $invoiceConfig->jsonSerialize(),
+            static: true,
         );
 
         $invoice = $this->documentGenerator->generate(

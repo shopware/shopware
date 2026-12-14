@@ -147,6 +147,11 @@ export default {
 
         /** @deprecated tag:v6.8.0 - Will be removed, use mediaDefaultFolderService.getDefaultFolderId() instead. */
         defaultFolderRepository() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-cms-detail.defaultFolderRepository is deprecated. Use mediaDefaultFolderService.getDefaultFolderId() instead.',
+            );
+
             return this.repositoryFactory.create('media_default_folder');
         },
 
@@ -355,6 +360,11 @@ export default {
          * @deprecated tag:v6.8.0 - Replaced by "resetRelatedStores" method
          */
         resetCmsPageState() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-cms-detail.resetCmsPageState() is deprecated. Replaced by "resetRelatedStores" method.',
+            );
+
             this.cmsPageState.resetCmsPageState();
         },
 
@@ -783,6 +793,7 @@ export default {
             }
 
             this.validationWarnings = [];
+            this.missingElements = [];
             Shopware.Store.get('error').resetApiErrors();
 
             const valid = [
@@ -870,6 +881,7 @@ export default {
                         valid = false;
                     } else if (!uniqueSlotCount?.[index]) {
                         affectedWarningElements.push(this.$t(`sw-cms.elements.${index}.label`));
+                        this.missingElements.push(index);
                     }
                 });
 
@@ -1158,7 +1170,7 @@ export default {
 
         async onConfirmLayoutSetAsDefault() {
             let configKey = 'category_cms_page';
-            if (this.page.type === 'product_detail') {
+            if (this.page.type === CMS.PAGE_TYPES.PRODUCT_DETAIL) {
                 configKey = 'product_cms_page';
             }
 

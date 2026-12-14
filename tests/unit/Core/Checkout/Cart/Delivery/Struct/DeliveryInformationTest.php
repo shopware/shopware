@@ -63,6 +63,25 @@ class DeliveryInformationTest extends TestCase
         static::assertSame('cart_delivery_information', $info->getApiAlias());
     }
 
+    #[DataProvider('getShortestDimensionTestData')]
+    public function testGetShortestDimension(?float $height, ?float $width, ?float $length, float $expected): void
+    {
+        $info = new DeliveryInformation(1, null, false, null, null, $height, $width, $length);
+
+        static::assertSame($expected, $info->getShortestDimension());
+    }
+
+    /**
+     * @return \Traversable<string, array{0: ?float, 1: ?float, 2: ?float, 3: float}>
+     */
+    public static function getShortestDimensionTestData(): \Traversable
+    {
+        yield 'height is the shortest dimension' => [10.0, 20.0, 30.0, 10.0];
+        yield 'width is the shortest dimension' => [20.0, 10.0, 30.0, 10.0];
+        yield 'length is the shortest dimension' => [20.0, 30.0, 10.0, 10.0];
+        yield 'missing dimensions default to zero' => [null, null, null, 0.0];
+    }
+
     #[DataProvider('getLongestDimensionTestData')]
     public function testGetLongestDimension(?float $height, ?float $width, ?float $length, float $expected): void
     {

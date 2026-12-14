@@ -15,7 +15,6 @@ const { Criteria } = Shopware.Data;
  * @component-example
  * <sw-language-switch></sw-language-switch>
  */
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
     template,
 
@@ -91,11 +90,11 @@ export default {
             this.languageId = Shopware.Context.api.languageId;
             this.lastLanguageId = this.languageId;
 
-            Shopware.Utils.EventBus.on('on-change-language-clicked', this.changeToNewLanguage);
+            Shopware.Utils.EventBus.on('on-change-language-clicked', this.onInput);
         },
 
         destroyedComponent() {
-            Shopware.Utils.EventBus.off('on-change-language-clicked', this.changeToNewLanguage);
+            Shopware.Utils.EventBus.off('on-change-language-clicked', this.onInput);
         },
 
         onInput(newLanguageId) {

@@ -19,7 +19,7 @@ class UnmetRequirementError implements Error
     public function __construct(UnmetRequirement ...$violations)
     {
         $violationDetails = array_map(
-            fn (UnmetRequirement $violation) => \sprintf(
+            fn (UnmetRequirement $violation): string => \sprintf(
                 'App "%s" - Requirement "%s": %s',
                 $violation->appName,
                 $violation->requirementName,
@@ -46,5 +46,10 @@ class UnmetRequirementError implements Error
     public function getParameters(): array
     {
         return ['violations' => $this->violations];
+    }
+
+    public function getSeverity(): Severity
+    {
+        return Severity::Fail;
     }
 }

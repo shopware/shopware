@@ -33,6 +33,10 @@ export default () => {
         () => import('src/app/component/utils/sw-shortcut-overview-item/index'),
     );
     Shopware.Component.register('sw-shortcut-overview', () => import('src/app/component/utils/sw-shortcut-overview/index'));
+    Shopware.Component.register(
+        'sw-silence-deprecations',
+        () => import('src/app/component/utils/sw-silence-deprecations/index'),
+    );
     Shopware.Component.register('sw-provide', () => import('src/app/component/utils/sw-provide/index'));
     Shopware.Component.register('sw-progress-bar', () => import('src/app/component/utils/sw-progress-bar/index'));
     Shopware.Component.register(
@@ -97,6 +101,10 @@ export default () => {
     Shopware.Component.register(
         'sw-in-app-purchase-checkout',
         () => import('src/app/component/structure/sw-in-app-purchase-checkout/index'),
+    );
+    Shopware.Component.register(
+        'sw-user-verification',
+        () => import('src/app/component/structure/sw-user-verification/index'),
     );
     Shopware.Component.register('sw-hidden-iframes', () => import('src/app/component/structure/sw-hidden-iframes/index'));
     Shopware.Component.register('sw-error', () => import('src/app/component/structure/sw-error/index'));
@@ -369,6 +377,10 @@ export default () => {
     Shopware.Component.register(
         'sw-extension-component-section',
         () => import('src/app/component/extension-api/sw-extension-component-section/index'),
+    );
+    Shopware.Component.register(
+        'sw-extension-floating-section',
+        () => import('src/app/component/extension-api/sw-extension-floating-section/index'),
     );
     Shopware.Component.register(
         'sw-product-stream-grid-preview',

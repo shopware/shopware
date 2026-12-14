@@ -5,6 +5,7 @@ import { mount } from '@vue/test-utils';
 
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
+import { allowDeprecation } from 'test/_helper_/deprecations';
 
 const deviceMock = {
     onResize: jest.fn(),
@@ -196,6 +197,7 @@ async function createWrapper(options = {}) {
 
 describe('src/module/sw-newsletter-recipient/page/sw-newsletter-recipient-list', () => {
     beforeEach(() => {
+        allowDeprecation('sw-newsletter-recipient-list.dateFilter is deprecated');
         global.activeAclRoles = [];
     });
 
@@ -205,6 +207,11 @@ describe('src/module/sw-newsletter-recipient/page/sw-newsletter-recipient-list',
         expect(wrapper.vm.$options.shortcuts.OF).toBe('openFilterSidebar');
     });
 
+    /**
+     * The newsletter recipient filter offered only the first 100 sales channels.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/22017
+     */
     it('should filter the recipients by the sales channels picked in the lazy loading select', async () => {
         const salesChannelRepository = { search: jest.fn(() => Promise.resolve([])) };
         const newsletterRecipientRepository = {

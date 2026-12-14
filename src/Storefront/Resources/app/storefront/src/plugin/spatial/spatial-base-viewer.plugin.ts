@@ -3,7 +3,13 @@ import Plugin from 'src/plugin-system/plugin.class';
 // @ts-ignore
 import type NativeEventEmitter from 'src/helper/emitter.helper';
 import type { QuickView } from '@shopware-ag/dive/quickview';
+import type { StateData } from '@shopware-ag/dive/state';
 import { loadDIVE } from './utils/spatial-dive-load-util';
+
+/**
+ * How long the viewer waits for its scene state before it gives up and shows its error state, in milliseconds.
+ */
+const SCENE_STATE_TIMEOUT = 15000;
 
 /**
  * @package innovation
@@ -12,6 +18,13 @@ import { loadDIVE } from './utils/spatial-dive-load-util';
  */
 // @ts-ignore
 export default class SpatialBaseViewerPlugin extends Plugin {
+
+    /**
+     * Without a `sceneStateUrl`, the viewer shows the model behind `modelUrl`.
+     */
+    public static options: { sceneStateUrl: string | null } = {
+        sceneStateUrl: null,
+    };
 
     protected rendering = false;
 
@@ -23,6 +36,7 @@ export default class SpatialBaseViewerPlugin extends Plugin {
     public options!: {
         modelUrl: string;
         sliderPosition: number;
+        sceneStateUrl: string | null;
     };
 
     protected dive: QuickView | undefined;
@@ -141,10 +155,57 @@ export default class SpatialBaseViewerPlugin extends Plugin {
     }
 
     /**
-     * Builds the viewer for this canvas. Returning null leaves the canvas empty.
+     * Builds the viewer for this canvas: from the scene state behind `sceneStateUrl` when the option is set,
+     * from the model URL otherwise. Returning null leaves the canvas empty;
+     * a rejection, also when the scene state cannot be loaded, puts the viewer into its error state.
      */
     protected async createQuickView(modelUrl: string): Promise<QuickView | null> {
+        if (this.options.sceneStateUrl) {
+            const state = await this.loadSceneState(this.options.sceneStateUrl);
+
+            return window.DIVEQuickViewPlugin.QuickView(state, { autoStart: false, canvas: this.canvas });
+        }
+
         return window.DIVEQuickViewPlugin.QuickView(modelUrl, { autoStart: false, canvas: this.canvas });
+    }
+
+    /**
+     * Fetches the scene state for the viewer. Override it to change how the state is fetched.
+     * Rejects when the state cannot be loaded within 15 seconds or is not a JSON object,
+     * which puts the viewer into its error state.
+     * @param sceneStateUrl - The URL of the DIVE scene state JSON, from the `sceneStateUrl` option.
+     */
+    protected async loadSceneState(sceneStateUrl: string): Promise<StateData> {
+        const request = new AbortController();
+        const timeout = window.setTimeout(() => request.abort(), SCENE_STATE_TIMEOUT);
+
+        try {
+            const response = await fetch(sceneStateUrl, {
+                headers: { Accept: 'application/json' },
+                signal: request.signal,
+            });
+
+            if (!response.ok) {
+                throw new Error(`The scene state at ${sceneStateUrl} could not be loaded: HTTP ${response.status}`);
+            }
+
+            const state: unknown = await response.json();
+
+            // A string would be loaded as a model URI, so only a plain object counts as scene state.
+            if (typeof state !== 'object' || state === null || Array.isArray(state)) {
+                throw new Error(`The scene state at ${sceneStateUrl} is not a JSON object`);
+            }
+
+            return state as StateData;
+        } catch (error) {
+            if (request.signal.aborted) {
+                throw new Error(`The scene state at ${sceneStateUrl} did not load within ${SCENE_STATE_TIMEOUT} ms`);
+            }
+
+            throw error;
+        } finally {
+            window.clearTimeout(timeout);
+        }
     }
 
     /**

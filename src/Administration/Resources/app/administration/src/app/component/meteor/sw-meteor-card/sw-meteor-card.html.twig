@@ -66,7 +66,10 @@
             {% endblock %}
         </template>
 
-        <template v-else>
+        <sw-silence-deprecations
+            v-else
+            flag="V6_9_0_0"
+        >
             <sw-tabs
                 v-if="hasTabs"
                 position-identifier="sw-meteor-card"
@@ -79,7 +82,7 @@
                     v-bind="{ activeTab }"
                 ></slot>
             </sw-tabs>
-        </template>
+        </sw-silence-deprecations>
         {% endblock %}
     </div>
     {% endblock %}
@@ -110,7 +113,10 @@
         </slot>
 
         {% block sw_meteor_card_loader %}
-        <sw-loader v-if="isLoading" />
+        <mt-loader
+            v-if="isLoading"
+            :backdrop="false"
+        />
         {% endblock %}
     </div>
     {% endblock %}

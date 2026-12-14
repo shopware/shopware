@@ -55,7 +55,7 @@ export default Shopware.Component.wrapComponentConfig({
                 };
             }
 
-            if (this.page.locked && this.page.type !== 'page') {
+            if (this.page.locked && this.page.type !== Shopware.Constants.CMS.PAGE_TYPES.SHOP) {
                 return {
                     'background-image': this.defaultLayoutAsset,
                 };

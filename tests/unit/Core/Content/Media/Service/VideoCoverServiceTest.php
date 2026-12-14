@@ -54,7 +54,7 @@ class VideoCoverServiceTest extends TestCase
         $this->mediaRepository
             ->expects($this->exactly(2))
             ->method('search')
-            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $coverId, $video, $cover) {
+            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $coverId, $video, $cover): EntitySearchResult {
                 $id = $criteria->getIds()[0];
                 if ($id === $videoId) {
                     return $this->createSearchResult($video);
@@ -158,7 +158,7 @@ class VideoCoverServiceTest extends TestCase
         $this->mediaRepository
             ->expects($this->exactly(2))
             ->method('search')
-            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $video) {
+            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $video): EntitySearchResult {
                 $id = $criteria->getIds()[0];
                 if ($id === $videoId) {
                     return $this->createSearchResult($video);
@@ -183,7 +183,7 @@ class VideoCoverServiceTest extends TestCase
         $this->mediaRepository
             ->expects($this->exactly(2))
             ->method('search')
-            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $coverId, $video, $cover) {
+            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $coverId, $video, $cover): EntitySearchResult {
                 $id = $criteria->getIds()[0];
                 if ($id === $videoId) {
                     return $this->createSearchResult($video);
@@ -216,7 +216,7 @@ class VideoCoverServiceTest extends TestCase
         $this->mediaRepository
             ->expects($this->exactly(2))
             ->method('search')
-            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $coverId, $video, $cover) {
+            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $coverId, $video, $cover): EntitySearchResult {
                 $id = $criteria->getIds()[0];
                 if ($id === $videoId) {
                     return $this->createSearchResult($video);

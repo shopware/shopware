@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\System\CustomField;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerDefinition;
@@ -193,6 +194,7 @@ class CustomFieldServiceTest extends TestCase
         );
     }
 
+    #[DoesNotPerformAssertions]
     public function testValidateWithoutNameShouldSkipValidation(): void
     {
         $command = $this->createCommand(null);
@@ -202,11 +204,10 @@ class CustomFieldServiceTest extends TestCase
             [$command],
         );
 
-        static::expectNotToPerformAssertions();
-
         $this->customFieldService->validateBeforeWrite($event);
     }
 
+    #[DoesNotPerformAssertions]
     public function testValidateWithDifferentEntityShouldSkipValidation(): void
     {
         $command = $this->createCommand(
@@ -220,11 +221,10 @@ class CustomFieldServiceTest extends TestCase
             [$command],
         );
 
-        static::expectNotToPerformAssertions();
-
         $this->customFieldService->validateBeforeWrite($event);
     }
 
+    #[DoesNotPerformAssertions]
     public function testValidateWithEmptyCommandsShouldSkipValidation(): void
     {
         $event = EntityWriteEvent::create(
@@ -232,11 +232,10 @@ class CustomFieldServiceTest extends TestCase
             [],
         );
 
-        static::expectNotToPerformAssertions();
-
         $this->customFieldService->validateBeforeWrite($event);
     }
 
+    #[DoesNotPerformAssertions]
     public function testValidNameShouldPassValidation(): void
     {
         $command = $this->createCommand(self::VALID_NAME);
@@ -245,8 +244,6 @@ class CustomFieldServiceTest extends TestCase
             $this->writeContext,
             [$command],
         );
-
-        static::expectNotToPerformAssertions();
 
         $this->customFieldService->validateBeforeWrite($event);
     }

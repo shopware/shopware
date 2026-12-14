@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Content\ImportExport\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ImportExport\Service\SupportedFeaturesService;
 use Shopware\Core\Framework\Log\Package;
@@ -28,6 +29,7 @@ class SupportedFeaturesServiceTest extends TestCase
      * @param class-string<\Exception>|null $expectedException
      */
     #[DataProvider('constructDataProvider')]
+    #[DoesNotPerformAssertions]
     public function testConstruct(
         iterable $entities,
         iterable $fileTypes,
@@ -40,8 +42,6 @@ class SupportedFeaturesServiceTest extends TestCase
 
         /** @phpstan-ignore argument.type,argument.type (Intentionally pass wrong types) */
         new SupportedFeaturesService($entities, $fileTypes);
-
-        $this->expectNotToPerformAssertions();
     }
 
     public static function constructDataProvider(): \Generator

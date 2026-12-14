@@ -200,6 +200,14 @@ class ProductDetailRoute extends AbstractProductDetailRoute
      */
     private function buildMergedCmsSlotConfig(SalesChannelProductEntity $product, SalesChannelContext $context): ?array
     {
+        if (
+            \array_key_exists('slotConfig', $product->getTranslated())
+            && $product->getTranslation('slotConfig') === null
+            && ($product->getParentId() === null || $context->getContext()->considerInheritance())
+        ) {
+            return null;
+        }
+
         return $this->cmsSlotConfigInheritanceBuilder->build(
             $this->loadProductTranslations($product, $context),
             $context,

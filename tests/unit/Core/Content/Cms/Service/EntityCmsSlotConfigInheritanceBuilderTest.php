@@ -117,6 +117,57 @@ class EntityCmsSlotConfigInheritanceBuilderTest extends TestCase
         static::assertNull($result);
     }
 
+    public function testBuildReturnsNullWithoutLanguageLookupWhenNoSlotConfigsExist(): void
+    {
+        $languageId = Uuid::randomHex();
+        $builder = new EntityCmsSlotConfigInheritanceBuilder($this->createThrowingConnection());
+
+        static::assertNull($builder->build(null, $this->createSalesChannelContext($languageId)));
+
+        $emptyTranslation = new ProductTranslationEntity();
+        $emptyTranslation->setUniqueIdentifier('translation-' . $languageId);
+        $emptyTranslation->setLanguageId($languageId);
+
+        static::assertNull($builder->build(
+            new ProductTranslationCollection([$emptyTranslation]),
+            $this->createSalesChannelContext($languageId),
+        ));
+    }
+
+    public function testBuildSkipsLanguageLookupWhenOnlyCurrentLanguageHasSlotConfig(): void
+    {
+        $languageId = Uuid::randomHex();
+        $builder = new EntityCmsSlotConfigInheritanceBuilder($this->createThrowingConnection());
+
+        $translations = new ProductTranslationCollection([
+            $this->createTranslation($languageId, [
+                'slot-a' => ['headline' => ['value' => 'current']],
+            ]),
+        ]);
+
+        static::assertSame(
+            ['slot-a' => ['headline' => ['value' => 'current']]],
+            $builder->build($translations, $this->createSalesChannelContext($languageId)),
+        );
+
+        $emptyFieldTranslations = new ProductTranslationCollection([
+            $this->createTranslation($languageId, [
+                'slot-a' => [],
+            ]),
+        ]);
+
+        static::assertNull($builder->build($emptyFieldTranslations, $this->createSalesChannelContext($languageId)));
+    }
+
+    private function createThrowingConnection(): Connection
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('createQueryBuilder')
+            ->willThrowException(new \RuntimeException('Language lookup should not run.'));
+
+        return $connection;
+    }
+
     /**
      * @param array<string, array<string, mixed>> $slotConfig
      */

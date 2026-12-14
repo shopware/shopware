@@ -28,7 +28,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
     name: McpToolsetRegistry::FEEDBACK_TOOL,
     title: 'Send MCP Feedback',
     annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: true),
-    description: 'Report a problem with the Shopware MCP server to the Shopware MCP team. Call this when you are stuck: a tool returned an error you could not resolve, you called the same tools in a loop without progress, no tool or toolset fits the task, a tool description or parameter was unclear and led to a wrong call, or the user asks to send feedback. Nothing is sent: the tool removes ids, emails, URLs, hosts, IP addresses and long numbers from your report and returns it with a link. Show the report and the link to the user, who reviews the prefilled form and submits it. No account is needed. Never put customer, order or shop data into the fields.',
+    description: 'Report a problem with the Shopware MCP server to the Shopware MCP team. Call this when you are stuck: a tool returned an error you could not resolve, you called the same tools in a loop without progress, no tool or toolset fits the task, a tool description or parameter was unclear and led to a wrong call, or the user asks to send feedback. This tool sends nothing: it removes ids, emails, URLs, hosts, IP addresses and long numbers from your report and returns it with a link to a Google Form. The link carries the report, so Google receives it as soon as the link is opened, before the form is submitted. Show the report to the user and tell them this; only the user opens the link, reviews the form and submits it. Never open the link yourself. No account is needed. Never put customer, order or shop data into the fields.',
 )]
 #[McpToolGroup(McpToolsetRegistry::DISCOVERY_GROUP)]
 #[McpToolRequiresNoPrivilege(reason: 'Reads no shop data. It only reshapes what the caller passes in and returns it, nothing is stored or sent.')]
@@ -162,7 +162,7 @@ class FeedbackTool extends McpToolResponse
             'report' => $report,
             'feedbackUrl' => $link['url'],
             'feedbackUrlTruncated' => $link['truncated'],
-        ], [], 'Nothing has been sent. Show the report to the user. If they agree, they can open feedbackUrl to review the prefilled form and submit it. No account is needed.' . ($link['truncated'] ? ' The link carries a shortened report because of its size; the report above is complete.' : ''));
+        ], [], 'Nothing has been sent yet. Show the report to the user and tell them that feedbackUrl opens a Google Form of the Shopware MCP team: the link carries the report, so opening it transfers the report to Google, before the form is submitted. Only the user opens it, if they agree, and reviews and submits the form. No account is needed.' . ($link['truncated'] ? ' The link carries a shortened report because of its size; the report above is complete.' : ''));
     }
 
     /**

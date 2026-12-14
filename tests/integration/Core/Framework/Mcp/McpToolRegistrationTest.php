@@ -115,6 +115,19 @@ class McpToolRegistrationTest extends TestCase
         static::assertGreaterThan(0, $checked);
     }
 
+    /**
+     * The link carries the report, so the agent has to tell the user where it goes and that opening it already sends it.
+     */
+    public function testTheFeedbackToolNamesTheExternalDestinationAndWhenTheReportIsTransferred(): void
+    {
+        $description = $this->registry(self::ADMIN)->getTool('shopware-mcp-feedback')->tool->description;
+        static::assertIsString($description);
+
+        static::assertStringContainsString('Google Form', $description);
+        static::assertStringContainsString('Google receives it as soon as the link is opened, before the form is submitted', $description);
+        static::assertStringContainsString('Never open the link yourself', $description);
+    }
+
     public static function servers(): \Generator
     {
         yield 'admin' => [self::ADMIN];

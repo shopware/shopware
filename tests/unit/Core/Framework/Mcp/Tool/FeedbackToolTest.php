@@ -88,6 +88,9 @@ class FeedbackToolTest extends TestCase
         static::assertFalse($result->data['feedbackUrlTruncated']);
         static::assertStringStartsWith(McpFeedbackFormLink::FORM_URL . '?usp=pp_url&', $result->data['feedbackUrl']);
         static::assertStringContainsString('Nothing has been sent', (string) $result->summary);
+        // The user has to know where the report goes and that opening the link already sends it there.
+        static::assertStringContainsString('Google Form', (string) $result->summary);
+        static::assertStringContainsString('opening it transfers the report to Google, before the form is submitted', (string) $result->summary);
     }
 
     public function testNothingIdentifyingLeavesTheShopInTheResultOrTheLink(): void

@@ -111,6 +111,11 @@ blocks
 crossings
   v-if  sw_custom_field_set_renderer_card -> sw_custom_field_set_renderer_media  [private]
 
+position-ids
+  sw-custom-field-set-renderer  tabs  host=sw-tabs>mt-tabs  block=sw_custom_field_set_renderer_card  [until v6.8.0] [public]
+  sw-custom-field-set-renderer  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_custom_field_set_renderer_card  [until v6.8.0] [public]
+  sw-custom-field-set-renderer  tabs  host=mt-tabs  block=sw_custom_field_set_renderer_card_mt_tabs  [from v6.8.0] [public]
+
 refs
   tabComponent  -> sw-tabs  block=sw_custom_field_set_renderer_card  [until v6.8.0] [private]
 ```

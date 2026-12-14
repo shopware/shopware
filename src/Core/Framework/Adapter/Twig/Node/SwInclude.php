@@ -15,7 +15,7 @@ use Twig\Node\IncludeNode;
 #[YieldReady]
 class SwInclude extends IncludeNode
 {
-    protected function addGetTemplate(Compiler $compiler): void
+    protected function addGetTemplate(Compiler $compiler, string $template = ''): void
     {
         $compiler
             ->write("((function () use (\$context, \$blocks) {\n")

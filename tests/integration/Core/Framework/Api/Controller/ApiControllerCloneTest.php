@@ -7,6 +7,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Api\Controller;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Order\OrderStates;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Acl\Event\CommandAclValidationEvent;
 use Shopware\Core\Framework\Api\ApiException;
@@ -17,8 +18,10 @@ use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
+use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
+use Shopware\Core\Test\Integration\Traits\OrderFixture;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -30,6 +33,7 @@ class ApiControllerCloneTest extends TestCase
     use AdminApiTestBehaviour;
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
+    use OrderFixture;
 
     public function testCloneEntity(): void
     {
@@ -605,6 +609,39 @@ class ApiControllerCloneTest extends TestCase
         $response = $browser->getResponse();
         static::assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode(), (string) $response->getContent());
         static::assertSame($countBefore, (int) $connection->fetchOne('SELECT COUNT(*) FROM integration'));
+    }
+
+    public function testCloneCanSetTheStateOfTheClonedEntity(): void
+    {
+        $orderId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+        static::getContainer()->get('order.repository')->create($this->getOrderData($orderId, $context), $context);
+
+        $connection = $this->getBrowser()->getContainer()->get(Connection::class);
+        $completedStateId = $connection->fetchOne(
+            'SELECT LOWER(HEX(state.id)) FROM state_machine_state state
+             INNER JOIN state_machine machine ON machine.id = state.state_machine_id
+             WHERE machine.technical_name = :machine AND state.technical_name = :state',
+            ['machine' => OrderStates::STATE_MACHINE, 'state' => OrderStates::STATE_COMPLETED]
+        );
+        static::assertIsString($completedStateId);
+
+        $this->getBrowser()->jsonRequest('POST', '/api/_action/clone/order/' . $orderId, [
+            'overwrites' => [
+                'deepLinkCode' => Random::getBase64UrlString(32),
+                'stateId' => $completedStateId,
+            ],
+            'cloneChildren' => false,
+        ]);
+
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+
+        $cloneId = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR)['id'];
+        static::assertSame($completedStateId, $connection->fetchOne(
+            'SELECT LOWER(HEX(state_id)) FROM `order` WHERE id = :id AND version_id = :version',
+            ['id' => Uuid::fromHexToBytes($cloneId), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
+        ));
     }
 
     private function createProduct(): string

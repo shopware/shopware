@@ -89,7 +89,7 @@ describe('module/sw-cms/elements/category-name/config', () => {
         Shopware.Store.get('cmsPage').resetCmsPageState();
         Shopware.Store.get('cmsPage').setCurrentMappingEntity('category');
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_list',
+            type: Shopware.Constants.CMS.PAGE_TYPES.LISTING,
         });
     });
 

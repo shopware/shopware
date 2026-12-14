@@ -100,6 +100,11 @@ class DeliveryInformation extends Struct
         $this->length = $length;
     }
 
+    public function getShortestDimension(): float
+    {
+        return \min($this->getLength() ?? 0, $this->getWidth() ?? 0, $this->getHeight() ?? 0);
+    }
+
     public function getLongestDimension(): float
     {
         return \max($this->getLength() ?? 0, $this->getWidth() ?? 0, $this->getHeight() ?? 0);

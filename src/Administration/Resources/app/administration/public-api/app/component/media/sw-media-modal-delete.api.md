@@ -25,11 +25,14 @@ emits
 
 data
   folders: any
+  linkedCaptionVideo: any
   mediaItems: any
   notificationId: any
 
 computed
+  captionFileWarning: any
   mediaFolderRepository: any
+  mediaIds: any
   mediaInUsages: any
   mediaNameFilter: any
   mediaQuickInfo: any
@@ -43,12 +46,21 @@ methods
   createdComponent(): any
   deleteSelection(): Promise<any>
   getEntityRepository(entityName: any): any
+  loadLinkedCaptionVideo(): Promise<any>
   updateSuccessNotification(successAmount: any, failureAmount: any, totalAmount: any): Promise<any>
 
 blocks
   sw_media_modal_delete
     sw_media_modal_body
+      sw_media_modal_delete_caption_file_warning
+      sw_media_modal_delete_usage_extension  [after v-if]
     sw_media_modal_footer
       sw_media_modal_delete_cancel_button
       sw_media_modal_delete_confirm_button
+
+position-ids
+  sw-media-modal-delete-usage  componentSection  host=sw-extension-component-section  block=sw_media_modal_delete_usage_extension
+
+data-sets
+  sw-media-modal-delete__mediaIds  path=mediaIds
 ```

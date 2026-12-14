@@ -219,6 +219,16 @@ class DocumentBaseConfigSyncSubscriberTest extends TestCase
             ],
         ];
 
+        yield 'update: config payload promotes displayInCustomerAccount to its column' => [
+            'commandClass' => UpdateCommand::class,
+            'payload' => ['config' => '{"displayInCustomerAccount":true,"companyName":"shopware"}'],
+            'existingJson' => null,
+            'expected' => [
+                'display_in_customer_account' => 1,
+                'config' => '{"displayInCustomerAccount":true,"companyName":"shopware"}',
+            ],
+        ];
+
         yield 'insert: unmapped JSON keys are preserved without column promotion' => [
             'commandClass' => InsertCommand::class,
             'payload' => ['config' => '{"companyName":"shopware"}'],

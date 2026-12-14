@@ -9,16 +9,30 @@ import RetryHelper from '../../../core/helper/retry.helper';
 const { deepCopyObject, hasOwnProperty } = Shopware.Utils.object;
 const { md5 } = Shopware.Utils.format;
 
+const SYNC_HEADERS = { 'indexing-behavior': 'use-queue-indexing' };
+
+const RESTRICTIONS_SYNC_HEADERS = { 'indexing-behavior': 'disable-indexing' };
+
+const CHUNK_SIZE = 100;
+
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default class VariantsGenerator extends EventEmitter {
     constructor() {
         super();
 
         this.product = null;
+
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement
+         */
         this.productIds = [];
 
         // set dependencies
         this.syncService = Shopware.Service('syncService');
+
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement
+         */
         this.cacheService = Shopware.Service('cacheApiService');
         this.httpClient = this.syncService.httpClient;
 
@@ -59,11 +73,15 @@ export default class VariantsGenerator extends EventEmitter {
 
                 return newOptionIds.has(setting.optionId);
             })
-            .map((setting) => {
-                const settingData = deepCopyObject(setting);
-                settingData.productId = this.product.id;
-                return settingData;
-            });
+            .map((setting) => ({
+                id: setting.id,
+                productId: this.product.id,
+                optionId: setting.optionId,
+                mediaId: setting.mediaId,
+                price: setting.price,
+                position: setting.position ?? 0,
+                customFields: setting.customFields,
+            }));
 
         if (payload.length === 0) {
             return Promise.resolve();
@@ -78,7 +96,7 @@ export default class VariantsGenerator extends EventEmitter {
                 },
             ],
             {},
-            { 'single-operation': 1 },
+            SYNC_HEADERS,
         );
     }
 
@@ -105,7 +123,9 @@ export default class VariantsGenerator extends EventEmitter {
                 },
             ],
             {},
-            { 'single-operation': 1 },
+            // No indexer reads the variant restrictions, they only decide which variants get generated.
+            // Indexing this write would re-index the parent and all its variants for nothing.
+            RESTRICTIONS_SYNC_HEADERS,
         );
     }
 
@@ -145,7 +165,7 @@ export default class VariantsGenerator extends EventEmitter {
                 },
             ],
             {},
-            { 'single-operation': 1 },
+            SYNC_HEADERS,
         );
     }
 
@@ -159,7 +179,7 @@ export default class VariantsGenerator extends EventEmitter {
      * Saves the variants to the database via sync api.
      */
     saveVariants(queues) {
-        return new Promise((resolveDelete) => {
+        return new Promise((resolveDelete, rejectDelete) => {
             // notify view to refresh progress
             this.emit('progress-max', {
                 type: 'delete',
@@ -172,23 +192,19 @@ export default class VariantsGenerator extends EventEmitter {
             });
 
             // send api calls for delete
-            this.processQueue('delete', mapped, 0, 10, resolveDelete);
-        })
-            .then(() => {
-                // notify view to refresh progress
-                this.emit('progress-max', {
-                    type: 'upsert',
-                    progress: queues.createQueue.length,
-                });
-
-                return new Promise((resolve) => {
-                    // send api calls for create
-                    this.processQueue('upsert', queues.createQueue, 0, 10, resolve);
-                });
-            })
-            .then(() => {
-                this.indexProducts(this.productIds);
+            this.processQueue('delete', mapped, 0, CHUNK_SIZE, resolveDelete, rejectDelete);
+        }).then(() => {
+            // notify view to refresh progress
+            this.emit('progress-max', {
+                type: 'upsert',
+                progress: queues.createQueue.length,
             });
+
+            return new Promise((resolve, reject) => {
+                // send api calls for create
+                this.processQueue('upsert', queues.createQueue, 0, CHUNK_SIZE, resolve, reject);
+            });
+        });
     }
 
     generateVariants(currencies, product, isAddOnly = false) {
@@ -560,7 +576,7 @@ export default class VariantsGenerator extends EventEmitter {
         return all;
     }
 
-    processQueue(type, queue, offset, limit, resolve) {
+    processQueue(type, queue, offset, limit, resolve, reject) {
         // Create a chunk
         const chunk = queue.slice(offset, offset + limit);
         if (chunk.length <= 0) {
@@ -579,18 +595,25 @@ export default class VariantsGenerator extends EventEmitter {
             },
         ];
 
-        // Send the payload to the server
-        const header = { 'single-operation': 1 };
-
         RetryHelper.retry(() => {
-            return this.syncService.sync(payload, { 'indexing-behavior': 'disable-indexing' }, header);
-        }).then((response) => {
-            this.productIds.concat(response.data?.product ?? []).concat(response.data?.deleted?.product ?? []);
-            this.processQueue(type, queue, offset + limit, limit, resolve);
-        });
+            return this.syncService.sync(payload, {}, SYNC_HEADERS);
+        })
+            .then(() => {
+                this.processQueue(type, queue, offset + limit, limit, resolve, reject);
+            })
+            .catch(reject);
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement, the sync requests of the generator already queue
+     * the indexing of the products they write
+     */
     indexProducts(productIds) {
+        Shopware.Feature.triggerDeprecationOrThrow(
+            'V6_8_0_0',
+            'VariantsGenerator.indexProducts() is deprecated. Will be removed without replacement.',
+        );
+
         if (productIds.length <= 0) {
             return;
         }

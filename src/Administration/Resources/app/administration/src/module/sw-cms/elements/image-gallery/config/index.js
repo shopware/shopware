@@ -75,7 +75,7 @@ export default {
         },
 
         isProductPage() {
-            return (this.cmsPageState?.currentPage?.type ?? '') === 'product_detail';
+            return (this.cmsPageState?.currentPage?.type ?? '') === Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL;
         },
 
         displayModeValueOptions() {

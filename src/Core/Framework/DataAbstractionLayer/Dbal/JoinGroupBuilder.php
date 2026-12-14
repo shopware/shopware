@@ -228,9 +228,6 @@ class JoinGroupBuilder
                 continue;
             }
 
-            // A previous build may have cached an EXISTS predicate, even if this build now needs a join.
-            $filter->resetResolved();
-
             // find the first to many association path
             $association = $this->findToManyPath($filter, $definition);
             if ($association === null) {
@@ -239,6 +236,9 @@ class JoinGroupBuilder
 
                 continue;
             }
+
+            // A previous build may have cached an EXISTS predicate, even if this build now needs a join.
+            $filter->resetResolved();
 
             // checks if the current filter should check if the records has entries for the to many association
             if ($this->isEmptyFilter($filter)) {

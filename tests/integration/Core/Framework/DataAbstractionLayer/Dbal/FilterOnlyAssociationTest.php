@@ -23,6 +23,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\SingleFieldFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
@@ -189,6 +190,20 @@ class FilterOnlyAssociationTest extends TestCase
         $criteria->addFilter(new EqualsFilter('navigationCategory.products.id', $this->ids->get('other-product')));
 
         static::assertSame([], $repository->searchIds($criteria, $context)->getIds());
+    }
+
+    public function testPreResolvedScalarFiltersRemainUsable(): void
+    {
+        $context = Context::createDefaultContext();
+        $repository = static::getContainer()->get('product.repository');
+        $repository->create([
+            (new ProductBuilder($this->ids, 'matching'))->price(10)->build(),
+            (new ProductBuilder($this->ids, 'other'))->price(10)->build(),
+        ], $context);
+        $criteria = new Criteria($this->ids->getList(['matching', 'other']));
+        $criteria->addFilter(new PreResolvedProductNumberFilter());
+
+        static::assertSame([$this->ids->get('matching')], $repository->searchIds($criteria, $context)->getIds());
     }
 
     public function testVisibilityPredicatesMustMatchTheSameRow(): void
@@ -448,5 +463,26 @@ class FilterOnlyAssociationTest extends TestCase
         static::getContainer()->get(EntityDefinitionQueryHelper::class)->addGroupBy($definition, $criteria, $context, $query, 'product');
 
         return $query;
+    }
+}
+
+/**
+ * @internal
+ */
+class PreResolvedProductNumberFilter extends SingleFieldFilter
+{
+    public function __construct()
+    {
+        $this->setResolved('`product`.`product_number` = \'matching\'');
+    }
+
+    public function getField(): string
+    {
+        return 'productNumber';
+    }
+
+    public function getFields(): array
+    {
+        return [$this->getField()];
     }
 }

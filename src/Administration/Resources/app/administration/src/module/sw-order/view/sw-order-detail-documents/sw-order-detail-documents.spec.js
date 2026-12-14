@@ -88,6 +88,8 @@ describe('src/module/sw-order/view/sw-order-detail-documents', () => {
             Shopware.Component.override('sw-order-detail-documents', {
                 computed: {
                     isV68Active() {
+                        this.$super('isV68Active');
+
                         return true;
                     },
                 },

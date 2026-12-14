@@ -549,9 +549,15 @@ describe('sw-bulk-edit-save-modal-process', () => {
         it.deprecated('DOCUMENT_GENERATION_REWORK')(
             'applies an override of createDocument() without reporting it',
             async () => {
-                const createDocument = jest.fn().mockResolvedValue({ requested: 1, failed: 0, skipped: 0 });
+                const createDocument = jest.fn();
                 Shopware.Component.override('sw-bulk-edit-save-modal-process', {
-                    methods: { createDocument },
+                    methods: {
+                        createDocument(documentType, payload) {
+                            createDocument(documentType, payload);
+
+                            return this.$super('createDocument', documentType, payload);
+                        },
+                    },
                 });
                 Shopware.Store.get('swBulkEdit').setOrderDocumentsIsChanged({
                     type: 'invoice',

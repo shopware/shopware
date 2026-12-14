@@ -188,7 +188,7 @@ export default {
                 let documentCreation;
                 // @deprecated tag:v6.9.0 - The `if` branch will be removed and only the content of the `else` branch stays, document generation v1 is removed
                 if (!this.feature.isActive('DOCUMENT_GENERATION_REWORK')) {
-                    // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
+                    // `silence()` throws on a returned promise; `createDocument()` silences its own calls after its `await`s.
                     Shopware.Feature.silence('V6_9_0_0', () => {
                         documentCreation = this.createDocument(documentType, documents);
                     });

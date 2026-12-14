@@ -1985,6 +1985,8 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                 Shopware.Component.override('sw-order-document-card', {
                     computed: {
                         documentModal() {
+                            this.$super('documentModal');
+
                             return 'sw-order-document-settings-modal';
                         },
                     },

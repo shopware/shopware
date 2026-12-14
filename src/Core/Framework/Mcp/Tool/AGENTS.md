@@ -27,7 +27,7 @@ Each file in this directory is a single MCP tool -- an action that AI clients ca
 
 The `description` argument on `#[McpTool]` is what the agent reads to pick a tool. It is a **routing surface**, not a docblock. Lessons captured from the GPT-4o eval suite:
 
-- **Lead with the user's trigger phrases.** A description that opens with "The correct tool for count, sum, average, and other aggregate questions" routes correctly when the user asks "how many products?". A description that opens with "Run aggregations over any Shopware entity" does not.
+- **Lead with the user's trigger phrases.** A description that opens with "The correct tool for count, sum, total, average, and other aggregate questions" routes correctly when the user asks "how many products?". A description that opens with "Run aggregations over any Shopware entity" does not.
 - **`shopware-tool-search` ranks the first sentence above the rest.**
   It matches whole words of the query, in their singular form, against the tool name, the title and the first sentence of the description before the parameter names and the rest of the description.
   A word that only a later sentence names, such as "count" in "for counts, use shopware-entity-aggregate instead", ranks the tool low.

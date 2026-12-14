@@ -11,13 +11,13 @@ store experienceStudioMappingCandidate  private  ts  untyped  options  [private]
   visibility-source export  [private]
 
 state
-  candidatesByRootSource: Record<string, ContentSystemMappingCandidate[]>  [private]
+  candidatesBySource: Record<string, ContentSystemMappingCandidate[]>  [private]
   hasLoaded: boolean  [private]
   isLoading: boolean  [private]
   loadError: string | null  [private]
 
 getters
-  getByRootSource: any  [private]
+  getBySource: any  [private]
 
 actions
   loadMappingCandidates(force?: any = false): Promise<void>  [private]

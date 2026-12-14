@@ -94,6 +94,7 @@ keys
   sw-experience-studio.detail.elementSettings.mapping.groups.media
   sw-experience-studio.detail.elementSettings.mapping.groups.seo
   sw-experience-studio.detail.elementSettings.mapping.insertAction
+  sw-experience-studio.detail.elementSettings.mapping.itemLabel  {label}
   sw-experience-studio.detail.elementSettings.mapping.loadError
   sw-experience-studio.detail.elementSettings.mapping.loadingCandidates
   sw-experience-studio.detail.elementSettings.mapping.loadingText
@@ -107,6 +108,7 @@ keys
   sw-experience-studio.detail.elementSettings.mapping.searchLabel
   sw-experience-studio.detail.elementSettings.mapping.searchPlaceholder
   sw-experience-studio.detail.elementSettings.mapping.sourceIntro
+  sw-experience-studio.detail.elementSettings.mapping.sources.currentItem
   sw-experience-studio.detail.elementSettings.mapping.sources.navigationLabel
   sw-experience-studio.detail.elementSettings.mapping.sources.rootEntity
   sw-experience-studio.detail.elementSettings.mapping.unmapAction
@@ -120,6 +122,7 @@ keys
   sw-experience-studio.detail.elementSettings.typeLoadError
   sw-experience-studio.detail.elementSettings.typeMissing
   sw-experience-studio.detail.mappingMutationErrors.invalidMappingSource
+  sw-experience-studio.detail.mappingMutationErrors.itemMappingOutsideRepeatedSlot
   sw-experience-studio.detail.mappingMutationErrors.mappingTypeMismatch
   sw-experience-studio.detail.mappingMutationErrors.missingRootSource
   sw-experience-studio.detail.mappingMutationErrors.propertyAliasCollision
@@ -135,6 +138,7 @@ keys
   sw-experience-studio.detail.mutationErrors.bindingRootSourceNotScoped
   sw-experience-studio.detail.mutationErrors.generic
   sw-experience-studio.detail.mutationErrors.invalidStructure
+  sw-experience-studio.detail.mutationErrors.itemBindingDetached
   sw-experience-studio.detail.mutationErrors.targetNotFound
   sw-experience-studio.detail.mutationErrors.unknownElementType
   sw-experience-studio.detail.mutationErrors.unknownRootSource
@@ -157,6 +161,9 @@ keys
   sw-experience-studio.detail.sidebarTree.deleteElement
   sw-experience-studio.detail.sidebarTree.duplicateElement
   sw-experience-studio.detail.sidebarTree.emptyState
+  sw-experience-studio.detail.sidebarTree.itemBindingMoveBlocked
+  sw-experience-studio.detail.sidebarTree.repeatedSlot
+  sw-experience-studio.detail.sidebarTree.repeatedSlotHint  {over}
   sw-experience-studio.detail.sidebarTree.title
   sw-experience-studio.detail.toolbar.discardLayout  {name}
   sw-experience-studio.detail.toolbar.previewEntity
@@ -370,6 +377,41 @@ keys
   sw-experience-studio.elements.navigation-tree.navigationTree.title
   sw-experience-studio.elements.product-buy-button.label
   sw-experience-studio.elements.product-buy-button.product.title
+  sw-experience-studio.elements.product-card.border.title
+  sw-experience-studio.elements.product-card.label
+  sw-experience-studio.elements.product-card.layout.options.default.label
+  sw-experience-studio.elements.product-card.layout.options.horizontal.label
+  sw-experience-studio.elements.product-card.layout.options.listing.label
+  sw-experience-studio.elements.product-card.layout.title
+  sw-experience-studio.elements.product-card.product.title
+  sw-experience-studio.elements.product-card.rounded.title
+  sw-experience-studio.elements.product-card.showTaxInfo.title
+  sw-experience-studio.elements.product-card.slots.actions.description
+  sw-experience-studio.elements.product-card.slots.actions.title
+  sw-experience-studio.elements.product-card.slots.badges.description
+  sw-experience-studio.elements.product-card.slots.badges.title
+  sw-experience-studio.elements.product-card.slots.body-bottom.description
+  sw-experience-studio.elements.product-card.slots.body-bottom.title
+  sw-experience-studio.elements.product-card.slots.body-top.description
+  sw-experience-studio.elements.product-card.slots.body-top.title
+  sw-experience-studio.elements.product-card.slots.footer-bottom.description
+  sw-experience-studio.elements.product-card.slots.footer-bottom.title
+  sw-experience-studio.elements.product-card.slots.footer-top.description
+  sw-experience-studio.elements.product-card.slots.footer-top.title
+  sw-experience-studio.elements.product-card.slots.header-bottom.description
+  sw-experience-studio.elements.product-card.slots.header-bottom.title
+  sw-experience-studio.elements.product-card.slots.header-top.description
+  sw-experience-studio.elements.product-card.slots.header-top.title
+  sw-experience-studio.elements.product-card.slots.media.description
+  sw-experience-studio.elements.product-card.slots.media.title
+  sw-experience-studio.elements.product-card.slots.price.description
+  sw-experience-studio.elements.product-card.slots.price.title
+  sw-experience-studio.elements.product-card.slots.rating.description
+  sw-experience-studio.elements.product-card.slots.rating.title
+  sw-experience-studio.elements.product-card.slots.title.description
+  sw-experience-studio.elements.product-card.slots.title.title
+  sw-experience-studio.elements.product-card.slots.variants.description
+  sw-experience-studio.elements.product-card.slots.variants.title
   sw-experience-studio.elements.product-cross-selling.crossSellings.title
   sw-experience-studio.elements.product-cross-selling.itemSizing.helpText
   sw-experience-studio.elements.product-cross-selling.itemSizing.options.fit.label
@@ -393,6 +435,8 @@ keys
   sw-experience-studio.elements.product-listing.slots.filters-panel.title
   sw-experience-studio.elements.product-listing.slots.pagination.description
   sw-experience-studio.elements.product-listing.slots.pagination.title
+  sw-experience-studio.elements.product-listing.slots.product-card.description
+  sw-experience-studio.elements.product-listing.slots.product-card.title
   sw-experience-studio.elements.product-listing.slots.product-grid.description
   sw-experience-studio.elements.product-listing.slots.product-grid.title
   sw-experience-studio.elements.product-manufacturer.label
@@ -433,6 +477,8 @@ keys
   sw-experience-studio.elements.product-slider.scrollBehaviour.title
   sw-experience-studio.elements.product-slider.showNavigationArrows.title
   sw-experience-studio.elements.product-slider.showScrollbar.title
+  sw-experience-studio.elements.product-slider.slots.product-card.description
+  sw-experience-studio.elements.product-slider.slots.product-card.title
   sw-experience-studio.elements.product-slider.title.title
   sw-experience-studio.elements.product-variant-selection.configuratorSettings.title
   sw-experience-studio.elements.product-variant-selection.label

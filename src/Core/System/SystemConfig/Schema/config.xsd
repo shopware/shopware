@@ -8,6 +8,7 @@
             </xs:choice>
         </xs:complexType>
         <xs:unique name="uniqueInputFieldName">
+            <!-- @deprecated tag:v6.8.0 - selector will be `card/input-field/name|tab/card/input-field/name`, then remove ConfigReader::checkUniqueInputFieldNamesInTabs() -->
             <xs:selector xpath="card/input-field/name"/>
             <xs:field xpath="."/>
         </xs:unique>

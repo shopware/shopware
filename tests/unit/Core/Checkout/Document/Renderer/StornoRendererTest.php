@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Checkout\Document\Renderer;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Document\Renderer\DocumentRendererConfig;
 use Shopware\Core\Checkout\Document\Renderer\StornoRenderer;
 use Shopware\Core\Checkout\Document\Service\DocumentConfigLoader;
@@ -23,7 +24,6 @@ use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInt
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\Doctrine\FakeQueryBuilder;
 use Symfony\Component\Clock\NativeClock;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -79,8 +79,8 @@ class StornoRendererTest extends TestCase
             new ReferenceInvoiceLoader($referenceInvoiceLoaderConnection),
             $connection,
             static::createStub(DocumentFileRendererRegistry::class),
-            static::createStub(ValidatorInterface::class),
-            new NativeClock()
+            new NativeClock(),
+            static::createStub(IntraCommunityTaxResolver::class),
         );
 
         $renderer->render([self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID)], $context, new DocumentRendererConfig());

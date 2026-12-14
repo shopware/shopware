@@ -212,7 +212,7 @@ class FirstRunWizardService
         $currentLicenseDomain = $this->configService->getString(StoreService::CONFIG_KEY_STORE_LICENSE_DOMAIN);
         $currentLicenseDomain = $currentLicenseDomain ? idn_to_utf8($currentLicenseDomain) : null;
 
-        $domains = array_map(static function ($data) use ($currentLicenseDomain) {
+        $domains = array_map(static function (array $data) use ($currentLicenseDomain) {
             $domain = idn_to_utf8($data['domain']);
 
             return (new LicenseDomainStruct())->assign([

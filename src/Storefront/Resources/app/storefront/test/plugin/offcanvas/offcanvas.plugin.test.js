@@ -300,6 +300,93 @@ describe('OffCanvas tests', () => {
         expect(OffCanvas.exists()).toBe(false);
     });
 
+    /**
+     * Closing the OffCanvas with its close button left its history entry, so the back button did nothing.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/8017
+     */
+    it('removes its history entry when closed with the close button', () => {
+        jest.useFakeTimers();
+        const backSpy = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+
+        OffCanvas.open('<button class="js-offcanvas-close">Close</button>');
+        jest.runAllTimers();
+        expect(window.history.state).toBe('offcanvas-open');
+
+        document.querySelector('.js-offcanvas-close').dispatchEvent(new Event('click', { bubbles: true }));
+        jest.runAllTimers();
+
+        expect(OffCanvas.exists()).toBe(false);
+        expect(backSpy).toHaveBeenCalledTimes(1);
+
+        backSpy.mockRestore();
+        window.history.replaceState(null, '');
+    });
+
+    it('removes its history entry only once when the content was set several times', () => {
+        jest.useFakeTimers();
+        const backSpy = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+
+        OffCanvas.open('Loading');
+        OffCanvas.setContent('<button class="js-offcanvas-close">Close</button>');
+        jest.runAllTimers();
+
+        document.querySelector('.js-offcanvas-close').dispatchEvent(new Event('click', { bubbles: true }));
+        jest.runAllTimers();
+
+        expect(OffCanvas.exists()).toBe(false);
+        expect(backSpy).toHaveBeenCalledTimes(1);
+
+        backSpy.mockRestore();
+        window.history.replaceState(null, '');
+    });
+
+    /**
+     * Opening the cookie preferences from the consent OffCanvas closed the new OffCanvas right away,
+     * because the history back of the closed one ran after the new one had opened.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23750#discussion_r4826241309
+     */
+    it('keeps the next OffCanvas open when it opens right after another one closed', () => {
+        jest.useFakeTimers();
+        const backSpy = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+        const pushStateSpy = jest.spyOn(window.history, 'pushState');
+
+        OffCanvas.open('First');
+        jest.runAllTimers();
+
+        OffCanvas.close();
+        OffCanvas.open('Second');
+        jest.advanceTimersByTime(1);
+
+        expect(OffCanvas.exists()).toBe(true);
+        expect(document.querySelector('.offcanvas').textContent).toBe('Second');
+        expect(backSpy).not.toHaveBeenCalled();
+        expect(pushStateSpy).toHaveBeenCalledTimes(1);
+        expect(window.history.state).toBe('offcanvas-open');
+
+        backSpy.mockRestore();
+        pushStateSpy.mockRestore();
+        window.history.replaceState(null, '');
+    });
+
+    it('does not go back again when closed with the browser back button', () => {
+        jest.useFakeTimers();
+        const backSpy = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+
+        OffCanvas.open('Interesting content');
+        jest.runAllTimers();
+
+        window.history.replaceState(null, '');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+        jest.runAllTimers();
+
+        expect(OffCanvas.exists()).toBe(false);
+        expect(backSpy).not.toHaveBeenCalled();
+
+        backSpy.mockRestore();
+    });
+
     it('should be able to pass initial CSS classes as an array', () => {
         jest.useFakeTimers();
 

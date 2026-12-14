@@ -85,12 +85,16 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
      */
     private function buildAndValidateToolDependencies(ContainerBuilder $container, string $tag, string $paramPrefix): void
     {
-        /** @var array<string, string> $toolNames  tool-name => class */
+        /** @var array<string, class-string> $toolNames  tool-name => class */
         $toolNames = [];
 
         foreach ($this->toolServiceIds($container, $tag) as $serviceId) {
             $definition = $container->getDefinition($serviceId);
             $class = $definition->getClass() ?? $serviceId;
+            if (!class_exists($class)) {
+                continue;
+            }
+
             $toolInfo = McpToolAttributeReader::resolveInfo($class, McpTool::class, ['name', 'description']);
 
             if ($toolInfo !== null && $toolInfo['name'] !== null) {
@@ -102,10 +106,6 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         $dependencyMap = [];
 
         foreach ($toolNames as $toolName => $class) {
-            if (!class_exists($class)) {
-                continue; // @codeCoverageIgnore
-            }
-
             $dependencies = [];
 
             foreach ((new \ReflectionClass($class))->getAttributes(McpToolDependsOn::class) as $attr) {

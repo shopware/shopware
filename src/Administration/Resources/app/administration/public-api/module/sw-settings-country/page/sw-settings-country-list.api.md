@@ -66,6 +66,11 @@ blocks
           sw_settings_country_list_smart_bar_header_amount
           sw_settings_country_list_smart_bar_header_title_text
 
+position-ids
+  sw-settings-country-list  card  host=mt-card  block=sw_settings_country_list_content_card
+  sw-settings-country-list__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_list_content_card
+  sw-settings-country-list__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_list_content_card
+
 refs
   swSettingsCountryGrid  -> sw-entity-listing  block=sw_settings_country_list_grid_inner
 ```

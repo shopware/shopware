@@ -26,7 +26,7 @@ class LegalGuaranteeNoticeTwigFilterTest extends TestCase
         static::assertCount(4, $filters);
         static::assertContainsOnlyInstancesOf(TwigFilter::class, $filters);
 
-        $names = array_map(static fn (TwigFilter $f) => $f->getName(), $filters);
+        $names = array_map(static fn (TwigFilter $f): string => $f->getName(), $filters);
         static::assertContains('sw_legal_guarantee_notice', $names);
         static::assertContains('sw_legal_guarantee_notice_text', $names);
         static::assertContains('sw_legal_guarantee_notice_link', $names);

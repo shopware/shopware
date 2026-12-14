@@ -1,0 +1,106 @@
+[
+    {
+        "group": "Break",
+        "rule": "module_missing",
+        "explanation": "The module is gone, so plugin code that reads Shopware.Module.getModuleRegistry().get('sw-example-reports') gets undefined.",
+        "fix": "pattern \"Removal\". Keep the module and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.",
+        "element": "module:sw-example-reports",
+        "states": [
+            "current",
+            "major"
+        ]
+    },
+    {
+        "group": "Break",
+        "rule": "navigation_missing",
+        "explanation": "The navigation entry sw-example-create is gone, so plugin navigation entries with the parent sw-example-create lose their place in the main menu.",
+        "fix": "pattern \"Removal\". Keep the navigation entry and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.",
+        "element": "module:sw-example/navigation:sw-example-create",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/module/sw-example/index.js:4"
+    },
+    {
+        "group": "Break",
+        "rule": "route_missing",
+        "explanation": "The route sw.example.reports.index is gone, so plugin code that opens sw.example.reports.index, links to it or names it as a parentPath finds no route.",
+        "fix": "pattern \"Removal\". Keep the route and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.",
+        "element": "module:sw-example-reports/route:sw.example.reports.index",
+        "states": [
+            "current",
+            "major"
+        ]
+    },
+    {
+        "group": "Break",
+        "rule": "route_missing",
+        "explanation": "The route sw.example.create is gone, so plugin code that opens sw.example.create, links to it or names it as a parentPath finds no route.",
+        "fix": "pattern \"Removal\". Keep the route and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.",
+        "element": "module:sw-example/route:sw.example.create",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/module/sw-example/index.js:4"
+    },
+    {
+        "group": "Break",
+        "rule": "route_param_missing",
+        "explanation": "The path of the route sw.example.detail is now /sw/example/detail/:exampleId and no longer has the parameter id, so plugin code that opens the route with it passes a value that the route ignores.",
+        "fix": "keep the parameter id in the path of the route.",
+        "element": "module:sw-example/route:sw.example.detail",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/module/sw-example/index.js:18"
+    },
+    {
+        "group": "Break",
+        "rule": "route_param_required",
+        "explanation": "The path of the route sw.example.detail is now /sw/example/detail/:exampleId and requires the parameter exampleId, so plugin code that opens the route without it fails with \"Missing required param\".",
+        "fix": "make the parameter exampleId optional with a ? after it.",
+        "element": "module:sw-example/route:sw.example.detail",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/module/sw-example/index.js:18"
+    },
+    {
+        "group": "Addition",
+        "rule": "route_added",
+        "explanation": "A new public route that plugins can rely on from now on.",
+        "fix": "mark it @private if it is not meant for plugins.",
+        "element": "module:sw-example/route:sw.example.detail.reviews",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/module/sw-example/index.js:31"
+    },
+    {
+        "group": "Allowed",
+        "rule": "deprecated_removal",
+        "explanation": "The route carries @deprecated tag:v6.7.0, which announced that it goes away.",
+        "element": "module:sw-example/route:sw.example.legacy",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/module/sw-example/index.js:4"
+    },
+    {
+        "group": "Info",
+        "rule": "route_component_changed",
+        "explanation": "The route sw.example.index now renders sw-example-grid instead of sw-example-list, so plugin overrides of sw-example-list no longer apply to this page.",
+        "element": "module:sw-example/route:sw.example.index",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/module/sw-example/index.js:11"
+    }
+]

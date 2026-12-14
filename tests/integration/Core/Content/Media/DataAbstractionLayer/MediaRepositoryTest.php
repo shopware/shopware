@@ -42,8 +42,10 @@ use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
+use Symfony\Component\Validator\Constraints\Length;
 
 /**
  * @internal
@@ -824,17 +826,9 @@ class MediaRepositoryTest extends TestCase
     {
         $mediaId = Uuid::randomHex();
 
-        try {
-            $this->mediaRepository->create([
-                ['id' => $mediaId, 'name' => 'test media', 'alt' => str_repeat('a', 256)],
-            ], $this->context);
-
-            static::fail('An alt text longer than 255 characters must be rejected');
-        } catch (WriteException $e) {
-            $errors = iterator_to_array($e->getErrors());
-            static::assertCount(1, $errors);
-            static::assertStringEndsWith('/alt', $errors[0]['source']['pointer']);
-        }
+        WriteViolations::assertRejectedAt(['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/alt' => Length::TOO_LONG_ERROR], fn (): EntityWrittenContainerEvent => $this->mediaRepository->create([
+            ['id' => $mediaId, 'name' => 'test media', 'alt' => str_repeat('a', 256)],
+        ], $this->context));
 
         $this->mediaRepository->create([
             ['id' => $mediaId, 'name' => 'test media', 'alt' => str_repeat('a', 255)],

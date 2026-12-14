@@ -11,12 +11,12 @@ use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteRegistry;
 use Shopware\Core\Content\Seo\Validation\Constraint\ValidSeoPathInfo;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
 
 /**
@@ -194,17 +194,10 @@ class SeoUrlRepositoryTest extends TestCase
 
         $context = Context::createDefaultContext();
 
-        try {
-            $this->seoUrlRepository->create([$url], $context);
-            static::fail(\sprintf('Expected WriteException for invalid SEO path "%s"', $invalidSeoPathInfo));
-        } catch (WriteException $exception) {
-            $violationException = $exception->getExceptions()[0] ?? null;
-            static::assertInstanceOf(WriteConstraintViolationException::class, $violationException);
-
-            $violation = $violationException->getViolations()->get(0);
-            static::assertSame(ValidSeoPathInfo::INVALID_CHARACTERS, $violation->getCode());
-            static::assertSame('/seoPathInfo', $violation->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(
+            ['/0/seoPathInfo' => ValidSeoPathInfo::INVALID_CHARACTERS],
+            fn (): EntityWrittenContainerEvent => $this->seoUrlRepository->create([$url], $context)
+        );
     }
 
     /**

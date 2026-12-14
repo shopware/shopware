@@ -235,17 +235,19 @@ describe('module/sw-product/page/sw-product-detail', () => {
          * @deprecated tag:v6.8.0 - Test will be removed together with the advanced mode members.
          */
         it.deprecated('v6.8.0.0')('runs overrides of the advanced mode members without reporting them', async () => {
-            Shopware.Component.override('sw-product-detail', {
-                computed: {
-                    getModeSettingGeneralTab() {
-                        return [{ key: 'override_card', label: 'override', enabled: true, name: 'general' }];
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                Shopware.Component.override('sw-product-detail', {
+                    computed: {
+                        getModeSettingGeneralTab() {
+                            return [{ key: 'override_card', label: 'override', enabled: true, name: 'general' }];
+                        },
                     },
-                },
-                methods: {
-                    createUserModeSetting() {
-                        return { key: 'mode.setting.advancedModeSettings', userId: 'override-user' };
+                    methods: {
+                        createUserModeSetting() {
+                            return { key: 'mode.setting.advancedModeSettings', userId: 'override-user' };
+                        },
                     },
-                },
+                });
             });
             Shopware.Service('userConfigService').search.mockResolvedValue({
                 data: { 'mode.setting.advancedModeSettings': { advancedMode: { enabled: true }, settings: [] } },

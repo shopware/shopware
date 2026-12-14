@@ -113,6 +113,29 @@ class McpToolRegistrationTest extends TestCase
         static::assertGreaterThan(0, $checked);
     }
 
+    /**
+     * Transitions are not applied in one transaction, so a model has to know every status a transition can end in,
+     * and that an indeterminate one may already be applied, before it calls the tool and retries.
+     */
+    #[DataProvider('stateTools')]
+    public function testStateToolsDescribeEveryTransitionStatusAndTheRetryRule(string $toolName): void
+    {
+        $description = $this->registry(self::ADMIN)->getTool($toolName)->tool->description;
+        static::assertIsString($description);
+
+        foreach (['applied', 'failed', 'notAttempted', 'indeterminate'] as $status) {
+            static::assertStringContainsString($status, $description);
+        }
+
+        static::assertStringContainsString('before you retry', $description);
+    }
+
+    public static function stateTools(): \Generator
+    {
+        yield 'shopware-state-transition' => ['shopware-state-transition'];
+        yield 'shopware-order-state' => ['shopware-order-state'];
+    }
+
     public static function servers(): \Generator
     {
         yield 'admin' => [self::ADMIN];

@@ -101,7 +101,7 @@ class DatabaseMigratorTest extends TestCase
             ->willReturn(['migration']);
 
         $this->connection->method('executeStatement')->willReturnCallback(
-            static fn () => static::fail('The install must not be recorded before all migrations ran.')
+            static fn (): never => static::fail('The install must not be recorded before all migrations ran.')
         );
 
         $result = $this->databaseMigrator->migrate(0, $this->connection);
@@ -212,7 +212,7 @@ class DatabaseMigratorTest extends TestCase
         static::assertSame(
             [[Kernel::SHOPWARE_FALLBACK_VERSION, 'install']],
             array_map(
-                static fn (array $entry) => [$entry['version'], $entry['type']],
+                static fn (array $entry): array => [$entry['version'], $entry['type']],
                 $writtenConfig[VersionHistory::STORAGE_KEY],
             ),
         );

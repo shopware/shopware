@@ -27,6 +27,7 @@
       "inheritanceModuleName": "Dieses Produkt",
       "backToParent": "zurück zur Variantenübersicht",
       "backToGeneralOverview": "Zurück zur allgemeinen Übersicht",
+      "backToMainProduct": "Hauptprodukt",
       "cloneSuffix": "Varianten",
       "cloneNotice": "Die Produktvarianten werden dupliziert. Sollte dieser Prozess unterbrochen werden, kann es sein, dass nicht alle Varianten vollständig dupliziert werden. In diesem Fall kannst Du die Varianten im neuen Produkt erneut generieren.",
       "cloneTitle": "Varianten duplizieren",
@@ -91,6 +92,14 @@
       "taxRateHelpText": {
         "label": "Passe den anzuwendenden Umsatzsteuersatz an. Wenn Du einen Steuerservice-Anbieter (Tax Provider) aktiviert hast, könnte der hier festgelegte Steuersatz überschrieben werden. Jeweils ein Standard-Umsatzsteuersatz und bis zu zwei ermäßigte Steuersätze sind für die meisten Länder vordefiniert. Du kannst die genauen Steuersätze {link} einsehen. Dort kannst Du auch Steuersätze anpassen, zusätzliche Steuersätze anlegen und Länder zuweisen.",
         "linkText": "Einstellungen"
+      },
+      "displayPrices": {
+        "title": "Verkaufspreis",
+        "description": "Für Kunden sichtbar."
+      },
+      "purchasePrices": {
+        "title": "Einkaufspreis",
+        "description": "Für Kunden nicht sichtbar. Nur für die interne Kalkulation."
       }
     },
     "seoForm": {
@@ -636,7 +645,6 @@
       "removeLanguageVersionSuccess": "Die Version auf {language} von „{name}“ wurde entfernt.",
       "removeLanguageVersionDescription": "Die Version auf {language} wird entfernt. Stattdessen werden Name und Datei aus der Fallback-Sprache verwendet. Die Datei bleibt unter „Medien“ verfügbar.",
       "changedForLanguage": "Für diese Sprache geändert.",
-      "switchContentLanguage": "Inhaltssprache wechseln",
       "columnPosition": "Position",
       "columnTitle": "Name",
       "columnFileName": "Datei",
@@ -671,7 +679,6 @@
       "removeFromVariantsHelp": "Entfernt das Dokument auch aus Varianten mit aufgehobener Vererbung, solange ihre Kopie noch denselben Namen und dieselbe Datei hat. Aus Varianten, die die Dokumente des Hauptprodukts erben, wird das Dokument in jedem Fall entfernt.",
       "errorLoadMedia": "Die hochgeladene Datei konnte nicht geladen werden. Versuche es erneut.",
       "errorDocumentDuplicated": "Diese Datei ist dem Produkt bereits zugewiesen.",
-      "languageHint": "Füge Dokumente in der Standardsprache hinzu. Wechsle die Inhaltssprache, um ihre Namen und Dateien zu übersetzen.",
       "fileUploadLabel": "Datei-Upload",
       "uploadHint": "{extensions}, jeweils bis zu {size}.",
       "unlinkToAdd": "Hebe die Vererbung der Karte auf, um Dokumente für diese Variante hinzuzufügen."

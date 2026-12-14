@@ -201,7 +201,7 @@ class DocumentControllerTest extends TestCase
         $document = $result->getSuccess()->first();
 
         static::assertNotNull($document, implode(', ', array_map(
-            static fn (\Throwable $e) => $e->getMessage(),
+            static fn (\Throwable $e): string => $e->getMessage(),
             $result->getErrors(),
         )));
 

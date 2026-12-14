@@ -132,7 +132,7 @@ describe('module/sw-cms/elements/buy-box/config', () => {
 
     it('should show alert information if page type is product detail', async () => {
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_detail',
+            type: Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL,
         });
         const wrapper = await createWrapper();
 

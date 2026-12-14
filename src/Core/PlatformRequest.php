@@ -97,6 +97,12 @@ final class PlatformRequest
     public const ATTRIBUTE_CLEAR_SITE_DATA = '_clearSiteData';
 
     /**
+     * Marks a synthetic request made by a system check probe. The HTTP cache is bypassed for it:
+     * nothing is read from or written to the cache, so the probe always renders the page itself.
+     */
+    public const ATTRIBUTE_SYSTEM_CHECK_PROBE = '_systemCheckProbe';
+
+    /**
      * Opts a read-only Store API route in to being evaluated against an existing order, given as `orderId`
      */
     public const ATTRIBUTE_ALLOW_ORDER_RESTORATION = '_allowOrderRestoration';

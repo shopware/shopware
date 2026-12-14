@@ -5,6 +5,7 @@
         v-if="isLoading"
         size="30px"
         class="sw-media-quickinfo-usage__loading-indicator"
+        :backdrop="false"
     />
     {% endblock %}
 
@@ -65,6 +66,13 @@
         v-if="!isLoading"
         class="sw-media-quickinfo-usage__unchecked-areas"
         :labels="uncheckedAreaLabels"
+    />
+    {% endblock %}
+
+    {% block sw_media_quickinfo_usage_extension %}
+    <sw-extension-component-section
+        v-if="showExtensionPoint"
+        position-identifier="sw-media-quickinfo-usage"
     />
     {% endblock %}
 </div>

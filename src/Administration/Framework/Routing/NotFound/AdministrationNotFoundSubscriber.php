@@ -2,6 +2,7 @@
 
 namespace Shopware\Administration\Framework\Routing\NotFound;
 
+use Shopware\Administration\Framework\Routing\AdministrationRouteScope;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -20,8 +21,9 @@ readonly class AdministrationNotFoundSubscriber implements EventSubscriberInterf
      * @internal
      */
     public function __construct(
-        private string $adminPath,
         private ContainerInterface $container,
+        // @deprecated tag:v6.8.0 - Remove the path argument and use AdministrationRouteScope::ALLOWED_PATH.
+        private string $adminPath = AdministrationRouteScope::ALLOWED_PATH,
     ) {
     }
 

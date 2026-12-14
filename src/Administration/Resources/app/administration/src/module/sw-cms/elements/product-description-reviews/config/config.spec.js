@@ -4,6 +4,8 @@
 import { mount } from '@vue/test-utils';
 import 'src/module/sw-cms/mixin/sw-cms-element.mixin';
 
+const { CMS } = Shopware.Constants;
+
 const productMock = {
     name: 'Awesome Product',
     description: 'This product is awesome',
@@ -121,7 +123,7 @@ describe('src/module/sw-cms/elements/product-description-reviews/config', () => 
             state() {
                 return {
                     currentPage: {
-                        type: 'landingpage',
+                        type: CMS.PAGE_TYPES.LANDING,
                     },
                     currentMappingEntity: null,
                     currentDemoEntity: productMock,
@@ -147,7 +149,7 @@ describe('src/module/sw-cms/elements/product-description-reviews/config', () => 
     it('should show alert information if page type is product detail', async () => {
         const wrapper = await createWrapper();
 
-        Shopware.Store.get('cmsPage').currentPage.type = 'product_detail';
+        Shopware.Store.get('cmsPage').currentPage.type = CMS.PAGE_TYPES.PRODUCT_DETAIL;
         await flushPromises();
 
         const productSelector = wrapper.find('sw-entity-single-select-stub');

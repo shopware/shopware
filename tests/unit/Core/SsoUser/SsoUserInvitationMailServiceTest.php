@@ -36,7 +36,7 @@ class SsoUserInvitationMailServiceTest extends TestCase
         $abstractMailService = $this->createMock(AbstractMailService::class);
         $abstractMailService->expects($this->once())
             ->method('send')
-            ->with(static::callback(static function (array $data) {
+            ->with(static::callback(static function (array $data): bool {
                 self::assertNull($data['senderEmail']);
                 self::assertSame('ShopName', $data['senderName']);
 

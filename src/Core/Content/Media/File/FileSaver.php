@@ -205,7 +205,7 @@ class FileSaver
                     );
                 }
 
-                $updateData['thumbnails'] = array_map(static function ($id, $path) {
+                $updateData['thumbnails'] = array_map(static function ($id, $path): array {
                     return ['id' => $id, 'path' => $path];
                 }, array_keys($thumbnails), $thumbnails);
             }
@@ -213,7 +213,6 @@ class FileSaver
 
         try {
             $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($updateData): void {
-                // also triggers the indexing, so that the thumbnails_ro is recalculated
                 $this->mediaRepository->update([$updateData], $context);
             });
 

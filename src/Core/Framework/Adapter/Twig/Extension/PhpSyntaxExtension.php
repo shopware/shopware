@@ -31,6 +31,7 @@ use Squirrel\TwigPhpSyntax\TokenParser\ForeachTokenParser;
 use Twig\Extension\AbstractExtension;
 use Twig\Node\Expression\Binary\AndBinary;
 use Twig\Node\Expression\Binary\OrBinary;
+use Twig\TokenParser\AbstractTokenParser;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
 use Twig\TwigTest;
@@ -39,6 +40,9 @@ use Twig\TwigTest;
 #[BecomesInternal(version: 'v6.8.0')] // Class should be renamed after that, as it is no longer only about PHP syntax
 class PhpSyntaxExtension extends AbstractExtension
 {
+    /**
+     * @return list<AbstractTokenParser>
+     */
     public function getTokenParsers(): array
     {
         return [
@@ -51,6 +55,9 @@ class PhpSyntaxExtension extends AbstractExtension
         ];
     }
 
+    /**
+     * @return list<MacroCallNodeVisitor>
+     */
     public function getNodeVisitors(): array
     {
         return [new MacroCallNodeVisitor()];
@@ -103,7 +110,7 @@ class PhpSyntaxExtension extends AbstractExtension
                 /**
                  * @param int<1, max> $depth
                  */
-                static function (mixed $var, int $options = 0, $depth = 512) {
+                static function (mixed $var, int $options = 0, $depth = 512): string|false {
                     try {
                         FieldVisibility::$isInTwigRenderingContext = true;
 
@@ -113,8 +120,8 @@ class PhpSyntaxExtension extends AbstractExtension
                     }
                 }
             ),
-            new TwigFilter('md5', fn (mixed $var) => $this->hashValue($var, 'md5')),
-            new TwigFilter('sha256', fn (mixed $var) => $this->hashValue($var, 'sha256')),
+            new TwigFilter('md5', fn (mixed $var): string => $this->hashValue($var, 'md5')),
+            new TwigFilter('sha256', fn (mixed $var): string => $this->hashValue($var, 'sha256')),
         ];
     }
 
@@ -137,6 +144,9 @@ class PhpSyntaxExtension extends AbstractExtension
         return new ArrayFacade($array);
     }
 
+    /**
+     * @return list<TwigTest>
+     */
     public function getTests(): array
     {
         return [

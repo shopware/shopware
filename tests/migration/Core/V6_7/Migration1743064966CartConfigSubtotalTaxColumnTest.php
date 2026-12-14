@@ -75,7 +75,7 @@ class Migration1743064966CartConfigSubtotalTaxColumnTest extends TestCase
     private function getConditionValues(string $key): array
     {
         return array_map(
-            static fn (string $json) => json_decode($json, true),
+            static fn (string $json): mixed => json_decode($json, true),
             static::getContainer()->get(Connection::class)->fetchAllKeyValue(
                 'SELECT LOWER(HEX(`id`)), `configuration_value` FROM `system_config` WHERE `configuration_key` = :key',
                 ['key' => $key],

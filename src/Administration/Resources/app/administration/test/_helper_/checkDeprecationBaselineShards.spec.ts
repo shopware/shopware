@@ -2,6 +2,7 @@
  * @sw-package framework
  */
 
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -103,6 +104,71 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
             writeFileSync(join(directory, 'cobertura-coverage.xml'), '<coverage/>');
 
             expect(checkShardFiles(directory, baselinePath).failed).toBe(false);
+        });
+    });
+
+    describe('run as a script, as CI does', () => {
+        const directory = mkdtempSync(join(tmpdir(), 'deprecation-baseline-shards-cli-spec-'));
+        const baselinePath = join(directory, 'baseline.json');
+        const secondShardPath = join(directory, 'deprecation-baseline-used-entries-2-of-2.json');
+
+        /**
+         * Runs the script in a separate Node process and returns its exit code and output.
+         *
+         * @example
+         * runScript(directory, baselinePath); // { status: 0, stdout: 'Deprecation baseline: checked ...', stderr: '' }
+         */
+        function runScript(...args: string[]) {
+            return spawnSync(process.execPath, [require.resolve('./checkDeprecationBaselineShards'), ...args], {
+                encoding: 'utf8',
+            });
+        }
+
+        beforeEach(() => {
+            writeFileSync(baselinePath, JSON.stringify(baseline));
+            writeFileSync(
+                join(directory, 'deprecation-baseline-used-entries-1-of-2.json'),
+                JSON.stringify(shard(1, 2, [[message, 'sw-author']])),
+            );
+            writeFileSync(secondShardPath, JSON.stringify(shard(2, 2, [[message, 'sw-page']])));
+        });
+
+        afterAll(() => {
+            rmSync(directory, { recursive: true, force: true });
+        });
+
+        it('exits with 0 and prints the summary when every shard is there', () => {
+            const result = runScript(directory, baselinePath);
+
+            expect(result.status).toBe(0);
+            expect(result.stdout).toBe(
+                'Deprecation baseline: checked the 2 usages listed for the default run across 2 shards.\n',
+            );
+        });
+
+        it('exits with 1 when a shard is missing', () => {
+            rmSync(secondShardPath);
+
+            const result = runScript(directory, baselinePath);
+
+            expect(result.status).toBe(1);
+            expect(result.stderr).toContain('expected the shards 1, 2 of 2, but got 1.');
+        });
+
+        it('exits with 1 on a stale usage', () => {
+            writeFileSync(secondShardPath, JSON.stringify(shard(2, 2, [])));
+
+            const result = runScript(directory, baselinePath);
+
+            expect(result.status).toBe(1);
+            expect(result.stderr).toContain('Stale usages:');
+        });
+
+        it('exits with 2 without a directory', () => {
+            const result = runScript();
+
+            expect(result.status).toBe(2);
+            expect(result.stderr).toContain('Usage: node checkDeprecationBaselineShards.js');
         });
     });
 });

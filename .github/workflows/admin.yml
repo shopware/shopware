@@ -139,8 +139,10 @@ jobs:
       - name: Generate unit test setup artifacts
         run: npm --prefix src/Administration/Resources/app/administration run unit-setup
 
-      # Jest keys its transform cache by file content and configuration, so an older cache stays valid for unchanged files
+      # Jest keys its transform cache by file content and configuration, so the cache of trunk stays valid for unchanged files.
+      # Jest never evicts entries, so trunk starts cold and its saved cache holds one run's transforms only.
       - name: Restore Jest transform cache
+        if: ${{ github.ref != 'refs/heads/trunk' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: var/cache/jest
@@ -153,9 +155,10 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: npm --prefix src/Administration/Resources/app/administration run unit -- --silent --shard="${SHARD}/4"
 
+      # Only trunk saves: every branch can restore its cache, and pull requests do not fill the repository's cache quota
       - name: Save Jest transform cache
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always()
+        if: ${{ !cancelled() && github.ref == 'refs/heads/trunk' }}
         with:
           path: var/cache/jest
           key: "jest-admin-cache-${{ matrix.shard }}-${{ github.run_id }}"
@@ -168,6 +171,8 @@ jobs:
           name: jest-admin-deprecation-baseline-${{ matrix.shard }}
           path: build/artifacts/jest/deprecation-baseline-used-entries-*.json
           if-no-files-found: error
+          # A rerun of failed jobs uploads the artifact of a shard a second time
+          overwrite: true
           retention-days: 1
 
       - name: Upload coverage

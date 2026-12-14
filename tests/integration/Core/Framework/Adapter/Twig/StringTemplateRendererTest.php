@@ -15,6 +15,7 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Translation\Translator;
 use Twig\Environment;
 use Twig\Extension\CoreExtension;
+use Twig\Extension\DebugExtension;
 use Twig\Loader\ArrayLoader;
 
 /**
@@ -151,5 +152,23 @@ TWIG;
         // Twig 3.28 appends the column to syntax error messages, older versions stop at the line
         $this->expectExceptionMessageMatches('/Failed rendering Twig string template due syntax error: "Unexpected "}" in "[^"]+" at line 1( column \d+)?."/');
         $renderer->render($template, [], $context);
+    }
+
+    #[DataProvider('debugProvider')]
+    public function testDumpFollowsTheDebugModeOfThePlatformTwig(bool $debug, bool $expectDump): void
+    {
+        $environment = new Environment(new ArrayLoader(), ['debug' => $debug]);
+        $environment->addExtension(new DebugExtension());
+
+        $renderer = new StringTemplateRenderer($environment, $this->cacheDir);
+        $result = $renderer->render('{{ dump(value) }}', ['value' => 'dumped-mail-value'], Context::createDefaultContext());
+
+        static::assertSame($expectDump, str_contains($result, 'dumped-mail-value'));
+    }
+
+    public static function debugProvider(): \Generator
+    {
+        yield 'debug mode' => [true, true];
+        yield 'production mode' => [false, false];
     }
 }

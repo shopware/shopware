@@ -527,6 +527,14 @@ The error now has the code `FRAMEWORK__IMMUTABLE_FIELD_CHANGED` instead of `FRAM
 Its `source.pointer` names the row and the property, for example `/0/productId`, instead of the storage name `product_id`.
 Adjust clients that match this error by the old code or pointer.
 
+### HTTP QUERY support for custom read routes
+
+Custom read-only routes can accept `QUERY` with a JSON request body, including criteria and listing filters.
+Register `QUERY` explicitly in the route's allowed methods.
+The built-in HTTP cache separates QUERY responses by method, body and content type and applies the route's existing cache policy and context restrictions.
+Store API HTTP caching still requires `CACHE_REWORK`.
+When an external reverse proxy is enabled, QUERY responses use `Cache-Control: private, no-store` because body-aware QUERY caching is not supported there yet.
+
 ### Guest order lookup and document downloads accept internationalized email domains
 
 Guest order lookup and document downloads now accept the original Unicode-domain email address used at checkout, alongside its ASCII domain form.
@@ -1954,13 +1962,6 @@ Proxy all enabled files, as `llms.txt` links to `/robots.txt` and `/AGENTS.md`.
 For headless sales channels, the Store API links in `llms.txt` point to `APP_URL`.
 `.well-known/ai-catalog.json` lists the Store API MCP server for every sales channel type, with its URL pointing to `APP_URL`.
 Extensions can adjust or replace the response through the `SalesChannelFileRouteExtension`.
-### HTTP QUERY support for custom read routes
-
-Custom read-only routes can accept `QUERY` with a JSON request body, including criteria and listing filters.
-Register `QUERY` explicitly in the route's allowed methods.
-The built-in HTTP cache separates QUERY responses by method, body and content type and applies the route's existing cache policy and context restrictions.
-Store API HTTP caching still requires `CACHE_REWORK`.
-When an external reverse proxy is enabled, QUERY responses use `Cache-Control: private, no-store` because body-aware QUERY caching is not supported there yet.
 
 ### Assign products to a sales channel by product group or category
 

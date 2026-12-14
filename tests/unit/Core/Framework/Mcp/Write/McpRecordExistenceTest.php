@@ -66,6 +66,7 @@ class McpRecordExistenceTest extends TestCase
     {
         yield 'the version of the context without one in the record' => [['id' => self::ID_A], [['id' => self::ID_A], ['versionId' => self::CONTEXT_VERSION]]];
         yield 'the version of the record' => [['id' => self::ID_A, 'versionId' => self::DRAFT], [['id' => self::ID_A], ['versionId' => self::DRAFT]]];
+        yield 'an upper case version, which the DAL writes as given' => [['id' => self::ID_A, 'versionId' => strtoupper(self::DRAFT)], [['id' => self::ID_A], ['versionId' => self::DRAFT]]];
         yield 'an invalid version falls back to the version of the context' => [['id' => self::ID_A, 'versionId' => 'draft'], [['id' => self::ID_A], ['versionId' => self::CONTEXT_VERSION]]];
         yield 'no id' => [['name' => 'a'], null];
         yield 'an id that is no uuid' => [['id' => 'a'], null];
@@ -98,6 +99,10 @@ class McpRecordExistenceTest extends TestCase
         ];
         yield 'the reference version of the record' => [
             ['productId' => self::ID_A, 'languageId' => self::ID_B, 'productVersionId' => self::DRAFT],
+            [['productId' => self::ID_A, 'languageId' => self::ID_B], ['productVersionId' => self::DRAFT]],
+        ];
+        yield 'an upper case reference version, which the DAL writes as given' => [
+            ['productId' => self::ID_A, 'languageId' => self::ID_B, 'productVersionId' => strtoupper(self::DRAFT)],
             [['productId' => self::ID_A, 'languageId' => self::ID_B], ['productVersionId' => self::DRAFT]],
         ];
         yield 'a missing key field' => [['productId' => self::ID_A], null];

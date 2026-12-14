@@ -52,10 +52,15 @@
     {% endblock %}
 
     {% block sw_product_detail_specifications_property %}
-    {# @deprecated tag:v6.9.0 - The `v-show` will be removed, the product detail page always shows all cards since the advanced mode was removed #}
-    <sw-product-properties
-        v-show="feature.isActive('v6.9.0.0') || deprecatedShowProductCard('properties')"
-    />
+    {# @deprecated tag:v6.9.0 - The `v-if` template will be removed and only the content of the `v-else` template stays, the product detail page always shows all cards since the advanced mode was removed #}
+    <template v-if="!feature.isActive('v6.9.0.0')">
+        <sw-product-properties
+            v-show="deprecatedShowProductCard('properties')"
+        />
+    </template>
+    <template v-else>
+        <sw-product-properties />
+    </template>
     {% endblock %}
 
     {% block sw_product_detail_specifications_essential_characteristics %}

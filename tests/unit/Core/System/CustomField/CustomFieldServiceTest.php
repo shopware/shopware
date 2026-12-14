@@ -93,41 +93,54 @@ class CustomFieldServiceTest extends TestCase
         yield 'unknown' => ['type' => 'unknown', 'expected' => JsonField::class];
     }
 
-    #[DataProvider('getCustomFieldNames')]
-    public function testValidateCustomFieldInvalidName(string $name, bool $error): void
+    #[DoesNotPerformAssertions]
+    #[DataProvider('getValidCustomFieldNames')]
+    public function testValidateCustomFieldValidName(string $name): void
     {
-        $command = $this->createCommand($name);
-
         $event = EntityWriteEvent::create(
             $this->writeContext,
-            [$command],
+            [$this->createCommand($name)],
         );
 
-        if ($error) {
-            static::expectExceptionObject(
-                CustomFieldException::customFieldNameInvalid($name)
-            );
-        } else {
-            static::expectNotToPerformAssertions();
-        }
+        $this->customFieldService->validateBeforeWrite($event);
+    }
+
+    #[DataProvider('getInvalidCustomFieldNames')]
+    public function testValidateCustomFieldInvalidName(string $name): void
+    {
+        $event = EntityWriteEvent::create(
+            $this->writeContext,
+            [$this->createCommand($name)],
+        );
+
+        static::expectExceptionObject(
+            CustomFieldException::customFieldNameInvalid($name)
+        );
 
         $this->customFieldService->validateBeforeWrite($event);
     }
 
     /**
-     * @return iterable<string, array{name: string, error: bool}>
+     * @return iterable<string, array{name: string}>
      */
-    public static function getCustomFieldNames(): iterable
+    public static function getValidCustomFieldNames(): iterable
     {
-        yield 'valid' => ['name' => self::VALID_NAME, 'error' => false];
-        yield 'valid: start with underscore' => ['name' => '_valid_name', 'error' => false];
-        yield 'valid: contains digits' => ['name' => 'valid_name_123', 'error' => false];
-        yield 'valid: contains ASCII chars' => ['name' => 'valid_name_äöü', 'error' => false];
-        yield 'invalid: start with digits' => ['name' => '123_invalid_name', 'error' => true];
-        yield 'invalid: start with special chars' => ['name' => '@_invalid_name', 'error' => true];
-        yield 'invalid: contains spaces' => ['name' => 'invalid name', 'error' => true];
-        yield 'invalid: contains hyphens' => ['name' => 'invalid-name', 'error' => true];
-        yield 'invalid: contains new line' => ['name' => 'invalid\nName', 'error' => true];
+        yield 'valid' => ['name' => self::VALID_NAME];
+        yield 'valid: start with underscore' => ['name' => '_valid_name'];
+        yield 'valid: contains digits' => ['name' => 'valid_name_123'];
+        yield 'valid: contains ASCII chars' => ['name' => 'valid_name_äöü'];
+    }
+
+    /**
+     * @return iterable<string, array{name: string}>
+     */
+    public static function getInvalidCustomFieldNames(): iterable
+    {
+        yield 'invalid: start with digits' => ['name' => '123_invalid_name'];
+        yield 'invalid: start with special chars' => ['name' => '@_invalid_name'];
+        yield 'invalid: contains spaces' => ['name' => 'invalid name'];
+        yield 'invalid: contains hyphens' => ['name' => 'invalid-name'];
+        yield 'invalid: contains new line' => ['name' => 'invalid\nName'];
     }
 
     public function testGetCustomFieldNameNotExistingWillFallbackToJson(): void

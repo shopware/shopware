@@ -43,20 +43,28 @@ An instance gets one of these optional conditions:
 
 - `whenArgument` needs the privilege only when the call sets that argument, `whenArgumentEquals` narrows it to one string value.
   An argument that is missing, `null`, `false`, an empty string or an empty array is not set, so a boolean flag needs the privilege only while it is `true`.
-- `exceptDryRun` drops the privilege while the `dryRun` argument is `true` or missing.
+- `exceptDryRun` drops the privilege while the `dryRun` argument is `true`.
 - `recordsArgument` with `entityParam` and the operations `create` and `update` reads the records from a JSON argument and needs `create` for a record that does not exist yet and `update` for one that does.
   A record without an `id`, with an `id` that is no UUID, or with an `id` that matches no row needs `create`, as the DAL writes it as a new record.
   A record whose `id` exists needs `update`.
-  The enforcer finds the existing ids with one primary key query per version on the table of the entity.
-  For a versioned entity it looks in the `versionId` of the record if that is a valid id, else in the version of the context, as that is where the DAL writes the record.
+  The enforcer resolves the full primary key of every record the way the DAL writes it, with `McpRecordExistence`, which the upsert tool and the payload validator share.
+  For a versioned entity the key holds the `versionId` of the record if that is a valid id, else the version of the context.
   An entity without an `id` primary key, such as a translation or a mapping, is identified by its primary key fields instead, for example `productId` and `languageId`.
-  A record that does not set all of them to valid ids needs `create`, and a complete key is looked up with one query per record.
+  Its reference version field, such as `productVersionId`, is the one of the record if that is a valid id, else the live version, as the DAL writes a record without it to the live version.
+  A record that does not set every key field to a valid id needs `create`.
+  The keys are looked up with one query per entity and version that matches the stored columns exactly.
+  A DAL search is no option, as in a draft version it also finds the records that exist only live.
   It only runs that query when the caller holds exactly one of `<entity>:create` and `<entity>:update`, as only then the answer decides the call.
   A caller that holds both needs no query.
   A caller that holds neither gets both privileges named for any record with an `id`, so the error does not tell it which ids exist in a table it may not even read.
   Clients may generate the id of a new record, which a batch with cross-references needs, so the id alone does not tell the operations apart.
 
-The enforcer reads the arguments as the client sent them and does not apply the defaults of the tool, so a missing argument counts as not set, except `dryRun`, which defaults to a dry run on every write tool.
+The MCP SDK calls `__invoke()` with the PHP default of every parameter the call leaves out or sets to `null`.
+The enforcer decides on the same values, as a tool with `bool $dryRun = false` would otherwise write while the enforcer assumed a dry run.
+`McpToolAnalysisCompilerPass` keeps the defaults of the parameters the rules read in the `tool_argument_defaults` container parameter.
+An enum default is kept as the value a client would send, and a default that the container cannot dump, such as an object, as a value every condition reads as set.
+An argument without a default counts as not set, so a `dryRun` without a default is no dry run and needs the privilege.
+A `whenArgument` with a default that counts as set, for example `string $mode = 'live'`, needs the privilege on every call that leaves it out.
 A value it cannot interpret, such as records that are no valid JSON, needs every privilege of the instance, so the stricter reading never lets a call through that the tool would run.
 
 Operators still see every privilege a tool can need, conditional ones included, in `debug:mcp`, the capabilities API and the allowlist.

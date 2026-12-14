@@ -653,7 +653,7 @@ class EntityWriteGatewayTest extends TestCase
         static::assertInstanceOf(EntityWrittenEvent::class, $event);
         static::assertCount($expectedSize, $event->getWriteResults());
 
-        return array_map(static function (EntityWriteResult $writeResult) {
+        return array_map(static function (EntityWriteResult $writeResult): ChangeSet {
             $changeSet = $writeResult->getChangeSet();
             static::assertInstanceOf(ChangeSet::class, $changeSet);
 

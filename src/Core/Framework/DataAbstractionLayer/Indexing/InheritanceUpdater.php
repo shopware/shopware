@@ -50,7 +50,7 @@ class InheritanceUpdater
 
         $definition = $this->registry->getByEntityName($entity);
 
-        $inherited = $definition->getFields()->filter(static fn (Field $field) => $field->is(Inherited::class) && $field instanceof AssociationField);
+        $inherited = $definition->getFields()->filter(static fn (Field $field): bool => $field->is(Inherited::class) && $field instanceof AssociationField);
 
         if ($inherited->count() === 0) {
             return;
@@ -62,13 +62,13 @@ class InheritanceUpdater
             $params['version'] = Uuid::fromHexToBytes($context->getVersionId());
         }
 
-        $associations = $inherited->filter(static fn (Field $field) => $field instanceof OneToManyAssociationField || $field instanceof ManyToManyAssociationField || $field instanceof OneToOneAssociationField);
+        $associations = $inherited->filter(static fn (Field $field): bool => $field instanceof OneToManyAssociationField || $field instanceof ManyToManyAssociationField || $field instanceof OneToOneAssociationField);
 
         if ($associations->count() > 0) {
             $this->updateToManyAssociations($definition, $associations, $params);
         }
 
-        $associations = $inherited->filter(static fn (Field $field) => $field instanceof ManyToOneAssociationField);
+        $associations = $inherited->filter(static fn (Field $field): bool => $field instanceof ManyToOneAssociationField);
 
         if ($associations->count() > 0) {
             $this->updateToOneAssociations($definition, $associations, $params);

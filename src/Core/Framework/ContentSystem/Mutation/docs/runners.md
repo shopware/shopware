@@ -33,7 +33,6 @@ An element new to the tree, such as attached content, had no item source before 
 Attaching it into a repeated slot with a different item source, or with bindings the target's item catalogue does not offer, is left to diagnostics and the write gate.
 An element that already sat outside every repeated slot is exempt, so an edit can bring it back; a duplicate of it is new and is rejected.
 Otherwise the pipeline throws `mutationItemBindingDetached` (`CONTENT_SYSTEM__MUTATION_ITEM_BINDING_DETACHED`, 400) before any seeding, so no edit takes an existing binding out of its item source.
-`ReplaceElement` drops the item-scoped mappings its type swap breaks before this check runs ([replace-element](replace-element.md)), so only an item token in its kept subtree can still reject a replace.
 The Administration blocks the same drops in the sidebar tree, see `util/element-mapping.util.ts`.
 `MutationPipelineTest` pins the rejected and the admitted edits.
 

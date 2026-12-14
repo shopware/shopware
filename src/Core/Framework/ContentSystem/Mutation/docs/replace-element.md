@@ -32,11 +32,10 @@ only when its shape strictly matches that branch (a string for `entity`, a list 
 
 With a bound source, whole-field mapping consumers survive only when they remain valid for the new type; invalid mappings are removed and reported as dropped wiring. An intentionally unbound tree drops root-scoped mapping consumers without source-specific inspection, while compatible authored properties remain. An item-scoped mapping does not depend on the root source: it survives when it remains valid for the new type against the catalogue of the repeated slot enclosing the replaced element, bound tree or not, and is dropped and reported otherwise, also when no repeated slot encloses the element. Inline tokens remain authored property text rather than consumer wiring.
 
-Carried descendants keep their root-scoped mapping consumers, and their problems are reported against those descendants by normal diagnostics.
-A carried descendant loses an item-scoped mapping that is no longer valid, because the new type may repeat other slots than the old one, so the item source above the descendant can change or vanish; each such key is reported as dropped wiring like a key of the replacement.
-`droppedWiring()` lists keys only, de-duplicated across elements, so such a key names no element: it may belong to the replacement or to any kept descendant, and a caller re-wiring it has to find the element by its mappings.
-A finding is removed only from the element it names, so a descendant's finding never removes a same-named consumer from the replacement.
-An item token in a carried descendant stays authored text, and the pipeline rejects a replace that would take it out of its item source ([item bindings](runners.md#item-bindings)).
+Carried descendants keep all their mapping consumers, and their problems are reported against those descendants by normal diagnostics.
+The new type may repeat other slots than the old one, so the item source above a carried descendant can change or vanish.
+A carried descendant that reads the current item, through an item-scoped mapping or an item token, then makes the pipeline reject the replace ([item bindings](runners.md#item-bindings)).
+`droppedWiring()` therefore lists only keys of the replacement itself.
 
 ## The default overlay
 

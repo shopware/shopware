@@ -787,23 +787,27 @@ class ReplaceElementTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, bool}>
+     * @return iterable<string, array{string, string, bool}>
      */
     public static function keptSubtreeItemMappingProvider(): iterable
     {
-        yield 'a new type repeating the slot keeps the descendants\' item mappings' => ['Sw:Slider', true];
-        yield 'a new type rendering the slot once drops and reports them' => ['Sw:Stack', false];
+        yield 'a new type repeating the slot' => ['Sw:Slider', 'product.name', true];
+        yield 'a new type rendering the slot once, so the item mappings lose their item source' => ['Sw:Stack', 'product.name', true];
+        yield 'a descendant item mapping the catalogue does not offer, under a slot that still repeats' => ['Sw:Slider', 'product.missing', false];
     }
 
     #[DataProvider('keptSubtreeItemMappingProvider')]
-    #[TestDox('judges the item-scoped mappings of the kept subtree against the item source the new type gives them: $_dataName')]
-    public function testReplaceDropsItemMappingsOfTheKeptSubtreeThatLoseTheirItemSource(string $newType, bool $retained): void
+    #[TestDox('keeps the mappings of the kept subtree and reports only the replaced element\'s own dropped mapping: $_dataName')]
+    public function testReplaceKeepsTheMappingsOfTheKeptSubtreeAndReportsOnlyItsOwn(string $newType, string $nestedSourcePath, bool $withOwnItemMapping): void
     {
+        $ownerProperties = ContentSystemElementTypeSpecificationBuilder::create('Sw:Owner')
+            ->primitive('title', 'string', mappable: true)
+            ->build()->properties();
         $slotsOf = static fn (bool $repeated): array => [
             new SlotSpecification('card', null, [], '', repeat: $repeated ? new SlotRepeatSpecification('products', 'product') : null),
             new SlotSpecification('header', null, [], ''),
         ];
-        $owner = static fn (string $name, bool $repeated): ContentSystemElementTypeSpecification => new ContentSystemElementTypeSpecification($name, $name, '', null, null, new CopilotSpecification('', []), [], $slotsOf($repeated));
+        $owner = static fn (string $name, bool $repeated): ContentSystemElementTypeSpecification => new ContentSystemElementTypeSpecification($name, $name, '', null, null, new CopilotSpecification('', []), $ownerProperties, $slotsOf($repeated));
         $registry = TestElementTypeRegistry::of([
             'Sw:Listing' => $owner('Sw:Listing', true),
             'Sw:Slider' => $owner('Sw:Slider', true),
@@ -823,11 +827,16 @@ class ReplaceElementTest extends TestCase
             ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::fromRootPath('product.name'))
             ->build();
         $nested = StoredElementBuilder::create('Sw:Text', 'nested-text')
-            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::fromRootPath('product.name'))
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::fromRootPath($nestedSourcePath))
             ->build();
         $box = StoredElementBuilder::create('Sw:Box', 'box')->withSlot('content', [$nested])->build();
         $header = StoredElementBuilder::create('Sw:Text', 'header-text')->build();
-        $listing = StoredElementBuilder::create('Sw:Listing', 'listing')
+        $listingBuilder = StoredElementBuilder::create('Sw:Listing', 'listing');
+        if ($withOwnItemMapping) {
+            // The listing sits in no repeated slot, so the replacement drops its own item-scoped mapping.
+            $listingBuilder->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::fromRootPath('product.name'));
+        }
+        $listing = $listingBuilder
             ->withSlot('card', [$card, $box])
             ->withSlot('header', [$header])
             ->build();
@@ -836,14 +845,9 @@ class ReplaceElementTest extends TestCase
         $result = $replace->apply(new StoredTree([$listing], 'product'));
 
         $replaced = $result->roots[0];
-        $keptCard = $replaced->slots['card'][0]->contextDefinitions->getAllConsumers();
-        $keptNested = $replaced->slots['card'][1]->slots['content'][0]->contextDefinitions->getAllConsumers();
-        static::assertSame($retained, isset($keptCard['text']));
-        static::assertArrayHasKey('title', $keptCard);
-        static::assertSame($retained, isset($keptNested['title']));
-        static::assertSame($retained ? [] : ['text', 'title'], $replace->droppedWiring());
-        static::assertSame(['card', 'header'], array_keys($replaced->slots));
-        static::assertSame($header, $replaced->slots['header'][0]);
+        static::assertArrayNotHasKey('title', $replaced->contextDefinitions->getAllConsumers());
+        static::assertSame($withOwnItemMapping ? ['title'] : [], $replace->droppedWiring());
+        static::assertSame(['card' => [$card, $box], 'header' => [$header]], $replaced->slots);
     }
 
     #[DataProvider('childMappingProblems')]

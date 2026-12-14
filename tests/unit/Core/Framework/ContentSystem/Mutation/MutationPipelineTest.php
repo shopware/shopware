@@ -387,8 +387,23 @@ class MutationPipelineTest extends TestCase
         ];
     }
 
-    #[TestDox('rejects a replace whose new type repeats other items over a carried descendant holding an item token')]
-    public function testRejectsAReplaceTakingACarriedItemTokenOutOfItsItemSource(): void
+    /**
+     * @return iterable<string, array{StoredElement, string}>
+     */
+    public static function carriedItemBindingProvider(): iterable
+    {
+        yield 'an item-scoped mapping' => [self::itemMapped('mapped'), 'mapped'];
+        yield 'an item token' => [
+            new StoredElement('box', 'Sw:Grid:Container', slots: ['content' => [
+                new StoredElement('tokened', 'Sw:Content:Text', properties: ['text' => StoredValue::ofString('Buy {{map:item@product.name}}')]),
+            ]]),
+            'tokened',
+        ];
+    }
+
+    #[DataProvider('carriedItemBindingProvider')]
+    #[TestDox('rejects a replace whose new type repeats other items over a carried descendant holding $_dataName')]
+    public function testRejectsAReplaceTakingACarriedItemBindingOutOfItsItemSource(StoredElement $card, string $detachedId): void
     {
         $registry = $this->repeatingTypeRegistry();
         $candidates = static::createStub(AbstractContentSystemMappingCandidateRegistry::class);
@@ -403,10 +418,12 @@ class MutationPipelineTest extends TestCase
             new RepeatedSlotResolver($registry),
         );
 
-        $this->expectExceptionObject(ContentSystemException::mutationItemBindingDetached('tokened', 'product', 'category'));
+        $tree = new StoredTree([new StoredElement('products', 'Sw:Product:Listing', slots: ['card' => [$card]])]);
+
+        $this->expectExceptionObject(ContentSystemException::mutationItemBindingDetached($detachedId, 'product', 'category'));
 
         $this->pipeline($this->diagnosticsReturning(new LayoutAnalysis(new DiagnosticsReport([]), [])), $registry)
-            ->run($replace, $this->repeatingTree(), null);
+            ->run($replace, $tree, null);
     }
 
     #[DataProvider('itemBindingKeepingEditProvider')]

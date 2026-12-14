@@ -253,67 +253,29 @@ final class ReplaceElement extends AbstractLayoutMutation
     }
 
     /**
-     * The replacement loses every whole-field mapping its new type or position cannot hold. A kept descendant loses
-     * only an item-scoped one, because the swap can change which slots repeat and so the item source above it, while
-     * its root-scoped mappings are as valid as before. Each dropped key is reported as dropped wiring.
+     * The replacement loses every whole-field mapping its new type or position cannot hold, and each dropped key is
+     * reported as dropped wiring. Kept descendants keep their mappings: one that reads the current item and loses its
+     * item source makes the pipeline reject the replace instead.
      */
     private function dropInvalidMappings(StoredElement $replacement, ?string $rootSource, ?string $enclosingItemSource): StoredElement
     {
-        $problemKeys = [];
+        $definitions = $replacement->contextDefinitions;
+        $consumers = $definitions->getAllConsumers();
+        $droppedKeys = [];
 
-        foreach ($this->mappingInspector->inspectWholeField([$replacement], $rootSource, $enclosingItemSource) as $problem) {
-            $problemKeys[$problem->elementId][] = $problem->propertyKey;
+        // Without its slots only the replacement is inspected; its own item source is the enclosing one either way.
+        foreach ($this->mappingInspector->inspectWholeField([$replacement->withSlots([])], $rootSource, $enclosingItemSource) as $problem) {
+            unset($consumers[$problem->propertyKey]);
+            $droppedKeys[] = $problem->propertyKey;
         }
 
-        if ($problemKeys === []) {
+        if ($droppedKeys === []) {
             return $replacement;
         }
 
-        $cleaned = $this->withoutProblemMappings($replacement, $problemKeys, new MappingConsumers(), isReplacement: true);
-        $this->droppedWiring = array_values(array_unique($this->droppedWiring));
+        $this->droppedWiring = array_values(array_unique([...$this->droppedWiring, ...$droppedKeys]));
 
-        return $cleaned;
-    }
-
-    /**
-     * Rebuilds only the elements on the way to a dropped key; every other subtree is carried by reference.
-     *
-     * @param array<string, list<string>> $problemKeys element id => keys of its mappings with a problem
-     */
-    private function withoutProblemMappings(StoredElement $element, array $problemKeys, MappingConsumers $mappingConsumers, bool $isReplacement = false): StoredElement
-    {
-        $definitions = $element->contextDefinitions;
-        $consumers = $definitions->getAllConsumers();
-        $changed = false;
-
-        foreach ($problemKeys[$element->id] ?? [] as $key) {
-            if (!$isReplacement && !$mappingConsumers->isItemMapping($consumers[$key])) {
-                continue;
-            }
-
-            unset($consumers[$key]);
-            $this->droppedWiring[] = $key;
-            $changed = true;
-        }
-
-        $slots = [];
-        foreach ($element->slots as $slotName => $children) {
-            $slots[$slotName] = [];
-
-            foreach ($children as $child) {
-                $cleaned = $this->withoutProblemMappings($child, $problemKeys, $mappingConsumers);
-                $changed = $changed || $cleaned !== $child;
-                $slots[$slotName][] = $cleaned;
-            }
-        }
-
-        if (!$changed) {
-            return $element;
-        }
-
-        return $element
-            ->withContextDefinitions(new ContextDefinitions($definitions->getAllProviders(), $consumers))
-            ->withSlots($slots);
+        return $replacement->withContextDefinitions(new ContextDefinitions($definitions->getAllProviders(), $consumers));
     }
 
     /**

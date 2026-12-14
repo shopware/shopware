@@ -1136,10 +1136,14 @@ Get the latest order transaction with `order.primaryOrderTransaction` so you sho
 The Administration's order detail no longer treats every delivery besides the primary one as a shipping discount.
 A delivery with negative shipping costs is a discount, every other delivery is a shipment, which matches how `Shopware\Core\Checkout\Cart\Order\RecalculationService` already tells the two apart.
 The general tab shows one shipping cost row per shipment and the details tab one delivery card per shipment, sorted by delivery `position` like the storefront, mails and documents.
-The order overview, the order list, the state history and the bulk edit keep showing and changing the primary delivery.
+The order overview, the order list and the bulk edit keep showing and changing the primary delivery.
+The state history leaves out shipping discounts and names the shipment of each delivery state change.
+Each of its rows shows the state of every shipment that existed by then; a shipment created after the first state change of the order gets a row of its own when it was created.
 
 Overrides of the Twig blocks inside `sw_order_detail_details_shipping` of `sw-order-detail-details` run once per shipment and must use the loop variable `shipment` instead of the `delivery` computed, which still points at the primary delivery.
 App component sections at the `sw-order-details-state-delivery` positions are rendered in every shipment card as well.
+Overrides of the `sw_order_state_history_modal_content_columns_delivery_state` block of `sw-order-state-history-modal` replace that list of shipment states; each row carries it in `shipmentStates`, which holds `undefined` for a shipment that did not exist yet.
+A row's `delivery` holds the state of the first shipment.
 
 ## Fixed `ListField` overwrites during entity clone
 
@@ -3181,6 +3185,8 @@ The following Administration Twig blocks were deprecated in 6.7 and have been re
   - `sw-product-properties`: `sw_product_properties_filled_state_body_empty_state_image` -> `sw_product_properties_filled_state_body_empty_state` and `sw_product_properties_empty_state_image` -> `sw_product_properties_empty_state`
   - `sw-sales-channel-detail-products`: `sw_sales_channel_detail_products_card_section_primary_image` -> `sw_sales_channel_detail_products_card_section_primary_empty_state` and `sw_sales_channel_detail_products_empty_state_image` -> `sw_sales_channel_detail_products_empty_state`
   - `sw-promotion-v2-list`: `sw_promotion_v2_list_empty_state_actions` -> `sw_promotion_v2_list_empty_state`
+- `sw-promotion-v2-cart-condition-form`: `sw_promotion_v2_cart_condition_setgroup_card_title`, without replacement, because the set group title is the `title` property of the card.
+  Extend `sw_promotion_v2_cart_condition_setgroup_card` instead.
 - `sw-product-detail`: `sw_product_settings_mode`, without replacement.
   The `sw-product-settings-mode` component and its blocks are removed as well.
 - `sw-promotion-v2-empty-state-hero`: the component and its blocks are removed without replacement.

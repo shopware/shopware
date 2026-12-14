@@ -169,6 +169,7 @@ test(
         });
 
         await test.step('Validate that a product number is suggested', async () => {
+            await ShopAdmin.expects(AdminProductCreate.productNumberInput).toBeVisible();
             await ShopAdmin.expects(AdminProductCreate.productNumberInput).toHaveValue(/^\D*\d+$/);
             previewProductNumber = splitProductNumber(await AdminProductCreate.productNumberInput.inputValue());
         });

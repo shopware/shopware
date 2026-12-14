@@ -42,20 +42,14 @@ test(
             await ShopAdmin.fillsIn(AdminProductDetail.stockInput, updatedStock);
         });
 
-        await test.step('Assign a category and a Sales Channel', async () => {
-            await ShopAdmin.fillsIn(AdminProductDetail.categoriesSearchInput, category.name);
-            await AdminProductDetail.categorySearchResult(category.name).click();
-            // The category tree keeps its result popover open, which would cover the Sales Channel
-            // select. Escape would cancel the whole edit, and a click can land on the popover itself
-            // when the category list is long, so it is closed with Tab like an outside click.
-            await AdminProductDetail.categoriesSearchInput.press('Tab');
-            await ShopAdmin.expects(
-                AdminProductDetail.page.locator('.sw-category-tree-field__results_popover'),
-            ).toBeHidden();
+        await test.step('Assign a Sales Channel and a category', async () => {
+            // The Sales Channel select opens its result list on click, typing alone does not open it.
             await AdminProductDetail.saleChannelsSearchInput.click();
-
             await ShopAdmin.fillsIn(AdminProductDetail.saleChannelsSearchInput, DefaultSalesChannel.salesChannel.name);
             await AdminProductDetail.saleChannelSearchResult(DefaultSalesChannel.salesChannel.name).click();
+
+            await ShopAdmin.fillsIn(AdminProductDetail.categoriesSearchInput, category.name);
+            await AdminProductDetail.categorySearchResult(category.name).click();
         });
 
         await test.step('Upload a product image', async () => {

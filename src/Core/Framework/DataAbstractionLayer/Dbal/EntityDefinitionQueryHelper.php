@@ -550,30 +550,39 @@ class EntityDefinitionQueryHelper
             return;
         }
 
-        $fields = $translationDefinition->getFields()->filter(
-            static fn (Field $field): bool => $field instanceof StorageAware
-                && $definition->getFields()->get($field->getPropertyName()) instanceof TranslatedField,
-        );
-        if ($partial !== []) {
-            $fields = $fields->filter(static fn (Field $field): bool => isset($partial[$field->getPropertyName()]));
-        }
-        if ($excludedFields !== []) {
+        $definitionFields = $definition->getFields();
+        $translationChain = null;
+
+        foreach ($translationDefinition->getFields() as $field) {
+            if (!$field instanceof StorageAware) {
+                continue;
+            }
+
+            $propertyName = $field->getPropertyName();
+            if (!$definitionFields->get($propertyName) instanceof TranslatedField) {
+                continue;
+            }
+
+            if ($partial !== [] && !isset($partial[$propertyName])) {
+                continue;
+            }
+
             // honor Criteria::excludeFields() for translated columns (e.g. product description)
-            $fields = $fields->filter(static fn (Field $field): bool => !\in_array($field->getPropertyName(), $excludedFields, true));
-        }
+            if ($excludedFields !== [] && \in_array($propertyName, $excludedFields, true)) {
+                continue;
+            }
 
-        $translationChain = self::buildTranslationChain(
-            $root,
-            $context,
-            includeParent: $definition->isInheritanceAware() && $context->considerInheritance(),
-        );
+            $translationChain ??= self::buildTranslationChain(
+                $root,
+                $context,
+                includeParent: $definition->isInheritanceAware() && $context->considerInheritance(),
+            );
 
-        foreach ($fields as $field) {
             $selects = [];
             foreach ($translationChain as $select) {
                 $vars = [
                     '#root#' => $select,
-                    '#field#' => $field->getPropertyName(),
+                    '#field#' => $propertyName,
                 ];
                 $select = str_replace(
                     array_keys($vars),
@@ -588,7 +597,7 @@ class EntityDefinitionQueryHelper
             $selects = array_unique($selects);
 
             if (\count($selects) === 1) {
-                $query->addSelect(\sprintf('%s as %s', $selects[0], self::escape($root . '.' . $field->getPropertyName())));
+                $query->addSelect(\sprintf('%s as %s', $selects[0], self::escape($root . '.' . $propertyName)));
 
                 continue;
             }
@@ -596,7 +605,7 @@ class EntityDefinitionQueryHelper
             // add selection for resolved parent-child and language inheritance
             $query->addSelect(
                 \sprintf('COALESCE(%s)', implode(',', $selects)) . ' as '
-                . self::escape($root . '.' . $field->getPropertyName())
+                . self::escape($root . '.' . $propertyName)
             );
         }
     }

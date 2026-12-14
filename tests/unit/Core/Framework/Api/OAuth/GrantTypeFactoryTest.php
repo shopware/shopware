@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\Api\OAuth;
 
 use Doctrine\DBAL\Connection;
+use League\OAuth2\Server\Grant\GrantTypeInterface;
 use League\OAuth2\Server\Repositories\AuthCodeRepositoryInterface;
 use League\OAuth2\Server\Repositories\UserRepositoryInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -62,7 +63,7 @@ class GrantTypeFactoryTest extends TestCase
 
         $grantTypes = $factory->createGrantTypes();
 
-        $identifiers = array_map(static fn ($grantType) => $grantType->getIdentifier(), $grantTypes);
+        $identifiers = array_map(static fn (GrantTypeInterface $grantType): string => $grantType->getIdentifier(), $grantTypes);
         static::assertSame(
             ['password', 'refresh_token', 'client_credentials', ShopwareGrantType::TYPE, 'authorization_code'],
             $identifiers

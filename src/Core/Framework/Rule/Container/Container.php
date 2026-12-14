@@ -7,7 +7,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Rule\UnknownConditionRule;
 use Shopware\Core\Framework\Validation\Constraint\ArrayOfType;
-use Symfony\Component\VarExporter\Hydrator;
 
 /**
  * AbstractContainer implements setRules and addRule of the container interface
@@ -43,7 +42,7 @@ abstract class Container extends Rule implements ContainerInterface
      */
     public function __unserialize(array $data): void
     {
-        Hydrator::hydrate($this, $data);
+        \deepclone_hydrate($this, $data);
 
         foreach ($this->rules as $i => $rule) {
             if ($rule instanceof \__PHP_Incomplete_Class) {

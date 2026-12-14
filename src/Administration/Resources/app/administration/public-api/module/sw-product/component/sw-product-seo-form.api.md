@@ -89,6 +89,6 @@ blocks
       sw_product_seo_form_og_title
 
 refs
-  canonicalProductSelect  -> sw-entity-single-select  block=sw_product_seo_form_canonical_url_entity_select  [from v6.8.0]
   canonicalProductSelect  -> sw-single-select  block=sw_product_seo_form_canonical_url_select  [until v6.8.0]
+  canonicalProductSelect  -> sw-entity-single-select  block=sw_product_seo_form_canonical_url_entity_select  [from v6.8.0]
 ```

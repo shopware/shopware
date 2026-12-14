@@ -108,6 +108,17 @@ export function memberValue(member: ts.ObjectLiteralElementLike, source: ts.Sour
 /**
  * @private
  *
+ * What the object literal assigns to `name`, `undefined` without such a property.
+ */
+export function optionValue(object: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
+    const property = object.properties.find((candidate) => memberName(candidate) === name);
+
+    return property !== undefined && ts.isPropertyAssignment(property) ? property.initializer : undefined;
+}
+
+/**
+ * @private
+ *
  * Every node below `node`, and `node` itself, that the guard accepts.
  */
 export function collect<Found extends ts.Node>(node: ts.Node, guard: (candidate: ts.Node) => candidate is Found): Found[] {
@@ -217,8 +228,17 @@ function commentBody({ pos, end, kind }: ts.CommentRange, source: ts.SourceFile)
     return source.text.slice(pos + 2, kind === ts.SyntaxKind.MultiLineCommentTrivia ? end - 2 : end);
 }
 
+/**
+ * @private
+ *
+ * The content of the comments that start at `position`, as in front of the `.method(` of a chained call.
+ */
+export function commentsAt(position: number, source: ts.SourceFile): string[] {
+    return (ts.getLeadingCommentRanges(source.text, position) ?? []).map((range) => commentBody(range, source));
+}
+
 function commentsAbove(node: ts.Node, source: ts.SourceFile): string[] {
-    return (ts.getLeadingCommentRanges(source.text, node.getFullStart()) ?? []).map((range) => commentBody(range, source));
+    return commentsAt(node.getFullStart(), source);
 }
 
 /**

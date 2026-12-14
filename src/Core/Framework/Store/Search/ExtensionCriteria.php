@@ -29,6 +29,9 @@ class ExtensionCriteria extends Struct
      */
     private array $filter = [];
 
+    /**
+     * @param array<string, mixed> $parameter
+     */
     public static function fromArray(array $parameter): ExtensionCriteria
     {
         $criteria = new ExtensionCriteria();
@@ -142,6 +145,9 @@ class ExtensionCriteria extends Struct
         return $this->orderSequence;
     }
 
+    /**
+     * @param array<string, mixed> $filter
+     */
     public function addFilter(array $filter): void
     {
         $this->filter[] = FilterStruct::fromArray($filter);

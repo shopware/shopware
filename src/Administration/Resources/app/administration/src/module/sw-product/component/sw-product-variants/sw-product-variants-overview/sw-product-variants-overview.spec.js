@@ -810,4 +810,27 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
             message: 'sw-product.variations.generatedListMessageDeleteError',
         });
     });
+
+    /**
+     * The price fields of all currency columns got the same default name and thereby the same input id.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/1379
+     */
+    it('should give the inline edit price field of every currency column a unique name', async () => {
+        global.activeAclRoles = ['product.editor'];
+        Shopware.Store.get('swProductDetail').currencies = [
+            { id: 'euro-id', name: 'Euro', isoCode: 'EUR', isSystemDefault: true, translated: { name: 'Euro' } },
+            { id: 'dollar-id', name: 'Dollar', isoCode: 'USD', isSystemDefault: true, translated: { name: 'Dollar' } },
+        ];
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        await wrapper.find('.sw-data-grid__row--0 .sw-data-grid__cell').trigger('dblclick');
+        await flushPromises();
+
+        const names = wrapper.findAll('sw-price-field-stub').map((priceField) => priceField.attributes('name'));
+
+        expect(names).toEqual(['1-EUR', '1-USD']);
+    });
 });

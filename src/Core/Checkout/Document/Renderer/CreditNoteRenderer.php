@@ -230,17 +230,11 @@ final class CreditNoteRenderer extends AbstractDocumentRenderer
         Context $context,
         DocumentRendererConfig $rendererConfig
     ): OrderEntity {
-        $languageId = $this->getOrdersLanguageId(
+        $languageIdChain = $this->getOrderLanguageIdChain($this->getOrdersLanguageId(
             [$operation->getOrderId()],
             $versionId,
             $this->connection
-        )[0]['language_id'];
-
-        $languageIdChain = array_values(
-            array_unique(
-                array_filter([$languageId, ...$context->getLanguageIdChain()])
-            )
-        );
+        )[0] ?? throw DocumentException::orderNotFound($operation->getOrderId()));
 
         $order = $this->loadOrder($operation, $versionId, $context, $languageIdChain, $rendererConfig);
 

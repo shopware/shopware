@@ -94,7 +94,7 @@ async function createWrapper(props = {}) {
                 'sw-help-text': true,
                 'sw-tree': await wrapTestComponent('sw-tree'),
                 'sw-tree-item': await wrapTestComponent('sw-tree-item'),
-                'sw-loader': true,
+                'mt-loader': true,
                 'sw-color-badge': true,
                 'sw-skeleton': true,
                 'sw-vnode-renderer': true,
@@ -275,6 +275,11 @@ describe('src/app/component/entity/sw-category-tree-field', () => {
         expect(wrapper.emitted('categories-load-more')).toHaveLength(1);
     });
 
+    /**
+     * Already assigned product categories showed unchecked in the category tree.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/4544
+     */
     it('should have checked categories', async () => {
         const selectedCategories = [
             {

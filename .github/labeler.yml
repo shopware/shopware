@@ -12,6 +12,8 @@ labels:
       body: "Extension:CMS-Extensions"
     - label: "extension/Custom-Products"
       body: "Extension:Custom-Products"
+    - label: "extension/Digital-Sales-Room"
+      body: "Extension:Digital-Sales-Room"
     - label: "extension/Dynamic-Access"
       body: "Extension:Dynamic-Access"
     - label: "extension/Language-Pack"

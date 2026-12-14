@@ -1,0 +1,139 @@
+{% block sw_media_modal_caption_link %}
+<sw-modal
+    class="sw-media-modal-caption-link"
+    :title="$t('sw-media.captions.linkModal.title')"
+    :is-loading="isLoading"
+    @modal-close="closeModal"
+>
+    {% block sw_media_modal_caption_link_content %}
+    <div class="sw-media-modal-caption-link__content">
+        <sw-simple-search-field
+            class="sw-media-modal-caption-link__search"
+            variant="form"
+            :value="term"
+            :placeholder="$t('sw-media.captions.linkModal.placeholderSearch')"
+            @search-term-change="onSearchTermChange"
+        />
+
+        <ul
+            v-if="visibleVideos.length > 0"
+            class="sw-media-modal-caption-link__list"
+            role="listbox"
+        >
+            <li
+                v-for="video in visibleVideos"
+                :key="video.id"
+            >
+                <button
+                    type="button"
+                    role="option"
+                    class="sw-media-modal-caption-link__video"
+                    :class="{ 'is--selected': selectedVideoId === video.id }"
+                    :aria-selected="selectedVideoId === video.id"
+                    @click="selectVideo(video)"
+                >
+                    <span class="sw-media-modal-caption-link__thumbnail">
+                        <mt-icon
+                            name="regular-video"
+                            size="20px"
+                        />
+                        <img
+                            v-if="coverUrls[video.id]"
+                            class="sw-media-modal-caption-link__thumbnail-image"
+                            :src="coverUrls[video.id]"
+                            alt=""
+                        >
+                        <video
+                            v-else-if="video.url"
+                            class="sw-media-modal-caption-link__thumbnail-video"
+                            :src="previewUrl(video)"
+                            preload="metadata"
+                            muted
+                            tabindex="-1"
+                            aria-hidden="true"
+                        ></video>
+                    </span>
+                    <span class="sw-media-modal-caption-link__name">{{ fullName(video) }}</span>
+                    <span
+                        class="sw-media-modal-caption-link__path"
+                        :title="folderPath(video)"
+                    >
+                        <mt-icon
+                            name="regular-folder"
+                            size="12px"
+                        />
+                        <span class="sw-media-modal-caption-link__path-text">{{ folderPath(video) }}</span>
+                    </span>
+                </button>
+            </li>
+        </ul>
+
+        {% block sw_media_modal_caption_link_load_more %}
+        <mt-button
+            v-if="hasMore && visibleVideos.length > 0"
+            class="sw-media-modal-caption-link__load-more"
+            variant="secondary"
+            size="small"
+            :is-loading="isLoadingMore"
+            @click="loadMoreVideos"
+        >
+            {{ $t('sw-media.mediaLibrary.labelButtonLoadMore') }}
+        </mt-button>
+        {% endblock %}
+
+        <p
+            v-if="visibleVideos.length === 0 && !isLoading"
+            class="sw-media-modal-caption-link__empty"
+        >
+            {{ $t('sw-media.captions.linkModal.empty') }}
+        </p>
+
+        <mt-select
+            v-if="selectedVideo"
+            v-model="language"
+            class="sw-media-modal-caption-link__language"
+            hide-clearable-button
+            :label="$t('sw-media.captions.linkModal.labelLanguage')"
+            :placeholder="$t('sw-media.captions.linkModal.placeholderLanguage')"
+            :options="languageOptions"
+        />
+    </div>
+    {% endblock %}
+
+    {% block sw_media_modal_caption_link_convert_confirm %}
+    <sw-confirm-modal
+        v-if="showConvertConfirm"
+        class="sw-media-modal-caption-link__convert-confirm"
+        type="yesno"
+        :title="$t('sw-media.captions.convert.title')"
+        :text="convertConfirmText"
+        @confirm="onConfirmConvert"
+        @cancel="onCancelConvert"
+        @close="onCancelConvert"
+    />
+    {% endblock %}
+
+    {% block sw_media_modal_caption_link_footer %}
+    <template #modal-footer>
+        <mt-button
+            class="sw-media-modal-caption-link__cancel"
+            variant="secondary"
+            size="small"
+            @click="closeModal"
+        >
+            {{ $t('global.default.cancel') }}
+        </mt-button>
+        <mt-button
+            class="sw-media-modal-caption-link__confirm"
+            variant="primary"
+            size="small"
+            :disabled="!canLink"
+            :is-loading="isSaving"
+            @click="linkToVideo"
+        >
+            {{ $t('sw-media.captions.linkModal.buttonLink') }}
+        </mt-button>
+    </template>
+    {% endblock %}
+</sw-modal>
+{% endblock %}

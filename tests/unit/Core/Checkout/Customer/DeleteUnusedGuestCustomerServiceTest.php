@@ -71,7 +71,7 @@ class DeleteUnusedGuestCustomerServiceTest extends TestCase
             ->willReturn(1);
 
         $ids = [Uuid::randomHex(), Uuid::randomHex(), Uuid::randomHex()];
-        $deleteIds = \array_values(\array_map(static fn (string $id) => ['id' => $id], $ids));
+        $deleteIds = \array_values(\array_map(static fn (string $id): array => ['id' => $id], $ids));
         $searchResultIds = [];
         foreach ($ids as $id) {
             $searchResultIds[$id] = ['primaryKey' => $id, 'data' => []];

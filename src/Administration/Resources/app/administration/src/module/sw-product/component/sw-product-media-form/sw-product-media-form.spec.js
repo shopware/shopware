@@ -61,7 +61,7 @@ async function createWrapper() {
                 'sw-context-menu': await wrapTestComponent('sw-context-menu'),
                 'sw-context-menu-item': await wrapTestComponent('sw-context-menu-item'),
                 'sw-context-button': await wrapTestComponent('sw-context-button'),
-                'sw-loader': true,
+                'mt-loader': true,
                 'router-link': true,
             },
         },
@@ -319,6 +319,11 @@ describe('module/sw-product/component/sw-product-media-form', () => {
             Shopware.Store.get('swProductDetail').product = loadedProduct;
         });
 
+        /**
+         * The product detail view rendered before the product loaded and crashed in the media form.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/18943
+         */
         it('should render without a media association', async () => {
             global.activeAclRoles = ['product.editor'];
             const wrapper = await createWrapper();

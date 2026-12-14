@@ -97,7 +97,7 @@ class ConvertGuestRouteTest extends TestCase
             ->with([
                 'email' => 'test@example.com',
                 'password' => 'new-password',
-            ], static::callback(function (DataValidationDefinition $definition) {
+            ], static::callback(function (DataValidationDefinition $definition): bool {
                 static::assertSame('customer.guest.convert', $definition->getName());
                 static::assertEquals([
                     'password' => [new NotBlank()],
@@ -159,7 +159,7 @@ class ConvertGuestRouteTest extends TestCase
             ->with([
                 'email' => 'test@example.com',
                 'password' => '',
-            ], static::callback(function (DataValidationDefinition $definition) {
+            ], static::callback(function (DataValidationDefinition $definition): bool {
                 static::assertSame('customer.guest.convert', $definition->getName());
                 static::assertEquals([
                     'password' => [new NotBlank()],

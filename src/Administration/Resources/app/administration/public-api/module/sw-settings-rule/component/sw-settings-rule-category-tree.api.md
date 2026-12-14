@@ -45,6 +45,11 @@ blocks
         sw_settings_rule_category_tree_item  [scope: checkItem, disableContextMenu, draggedItem, newElementId, onChangeRoute, sortable, translationContext, treeItems] [private]
     sw_settings_rule_category_tree_toolbar  [private]
 
+position-ids
+  sw-settings-rule-category-tree  card  host=mt-card  block=sw_settings_rule_category_tree  [public]
+  sw-settings-rule-category-tree__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_rule_category_tree  [public]
+  sw-settings-rule-category-tree__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_rule_category_tree  [public]
+
 refs
   swTree  -> sw-settings-rule-tree  block=sw_settings_rule_category_tree_component  [private]
 ```

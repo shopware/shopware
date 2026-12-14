@@ -20,7 +20,9 @@ export default {
         'numberRangeService',
         'systemConfigApiService',
         'customerValidationService',
+        'customerVatIdService',
         'feature',
+        'companyAccountNameFieldsService',
     ],
 
     emits: ['on-select-existing-customer', 'close'],
@@ -34,6 +36,8 @@ export default {
             customerNumberPreview: '',
             defaultSalutationId: null,
             activeTab: 'details',
+            companyNamesRequired: true,
+            billingCountry: null,
         };
     },
 
@@ -101,6 +105,10 @@ export default {
             return this.customer !== null ? this.customer.addresses.get(this.customer.defaultBillingAddressId) : null;
         },
 
+        isVatIdRequired() {
+            return this.customerVatIdService.isVatIdRequired(this.customer, this.billingCountry);
+        },
+
         isSameBilling: {
             get() {
                 if (this.customer === null) {
@@ -136,10 +144,22 @@ export default {
             },
         },
 
+        contactPersonRequired() {
+            return this.customer?.accountType !== CUSTOMER.ACCOUNT_TYPE_BUSINESS || this.companyNamesRequired;
+        },
+
         validCompanyField() {
             return this.customer?.accountType === CUSTOMER.ACCOUNT_TYPE_BUSINESS
                 ? this.customer?.company?.trim().length
                 : true;
+        },
+
+        validContactPersonFields() {
+            if (!this.contactPersonRequired) {
+                return true;
+            }
+
+            return Boolean(this.customer?.firstName?.trim().length && this.customer?.lastName?.trim().length);
         },
 
         languageRepository() {
@@ -175,6 +195,10 @@ export default {
     },
 
     watch: {
+        async 'billingAddress.countryId'(countryId) {
+            this.billingCountry = await this.customerVatIdService.loadCountry(countryId);
+        },
+
         'customer.salesChannelId'(salesChannelId) {
             this.systemConfigApiService.getValues('core.systemWideLoginRegistration').then((response) => {
                 if (response['core.systemWideLoginRegistration.isCustomerBoundToSalesChannel']) {
@@ -198,6 +222,7 @@ export default {
 
     methods: {
         async createdComponent() {
+            this.loadCompanyNamesRequired();
             this.customer = this.customerRepository.create();
 
             this.defaultSalutationId = await this.getDefaultSalutationId();
@@ -228,8 +253,19 @@ export default {
                 hasError = true;
             }
 
+            if (!this.validContactPersonFields) {
+                this.createErrorMessageForContactPerson();
+                hasError = true;
+            }
+
             if (this.customer.accountType === CUSTOMER.ACCOUNT_TYPE_PRIVATE) {
                 this.customer.vatIds = [];
+            } else if (this.customer.vatIds) {
+                this.customer.vatIds = this.customerVatIdService.normalizeVatIds(this.customer.vatIds);
+            }
+
+            if (!(await this.validVatIdField())) {
+                hasError = true;
             }
 
             if (hasError) {
@@ -256,7 +292,41 @@ export default {
             });
         },
 
+        allowBlankContactPerson() {
+            if (this.contactPersonRequired) {
+                return;
+            }
+
+            this.customer.firstName ??= '';
+            this.customer.lastName ??= '';
+
+            this.customer.addresses.forEach((address) => {
+                address.firstName ??= '';
+                address.lastName ??= '';
+
+                if (!address.company?.trim()) {
+                    address.company = this.customer.company;
+                }
+            });
+        },
+
+        async loadCompanyNamesRequired() {
+            const salesChannelId = this.customer?.salesChannelId;
+
+            this.companyNamesRequired = true;
+
+            const required = await this.companyAccountNameFieldsService.isContactPersonRequired(salesChannelId);
+
+            if (this.customer?.salesChannelId !== salesChannelId) {
+                return;
+            }
+
+            this.companyNamesRequired = required;
+        },
+
         async saveCustomer() {
+            this.allowBlankContactPerson();
+
             const languageId = await this.languageId;
 
             const context = { ...Shopware.Context.api, ...{ languageId } };
@@ -279,8 +349,13 @@ export default {
                 });
         },
 
+        async validVatIdField() {
+            return this.customerVatIdService.validateVatIdsByCountryId(this.customer, this.billingAddress?.countryId);
+        },
+
         onChangeSalesChannel(salesChannelId) {
             this.customer.salesChannelId = salesChannelId;
+            this.loadCompanyNamesRequired();
             this.numberRangeService.reserve('customer', salesChannelId, true).then((response) => {
                 this.customerNumberPreview = response.number;
                 this.customer.customerNumber = response.number;
@@ -306,7 +381,27 @@ export default {
 
             if (this.customer?.id) {
                 errorStore.removeApiError(`customer.${this.customer.id}.email`);
+                errorStore.removeApiError(`customer.${this.customer.id}.firstName`);
+                errorStore.removeApiError(`customer.${this.customer.id}.lastName`);
             }
+        },
+
+        createErrorMessageForContactPerson() {
+            [
+                'firstName',
+                'lastName',
+            ].forEach((field) => {
+                if (this.customer[field]?.trim().length) {
+                    return;
+                }
+
+                Shopware.Store.get('error').addApiError({
+                    expression: `customer.${this.customer.id}.${field}`,
+                    error: new Shopware.Classes.ShopwareError({
+                        code: EntityValidationService.ERROR_CODE_REQUIRED,
+                    }),
+                });
+            });
         },
 
         createErrorMessageForCompanyField() {

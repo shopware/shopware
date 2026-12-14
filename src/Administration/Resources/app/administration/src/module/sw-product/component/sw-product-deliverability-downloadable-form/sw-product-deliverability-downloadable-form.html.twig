@@ -2,8 +2,33 @@
 <sw-container class="product-deliverability-downloadable-form">
 
     {% block sw_product_deliverability_downloadable_form_delivery_time_field %}
-    {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all fields since the advanced mode was removed #}
-    <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowModeSetting">
+    {# @deprecated tag:v6.8.0 - The `v-if` template will be removed and only the content of the `v-else` template stays, the product detail page always shows all fields since the advanced mode was removed #}
+    <template v-if="!feature.isActive('v6.8.0.0')">
+        <sw-inherit-wrapper
+            v-if="deprecatedShowModeSetting"
+            v-model:value="product.deliveryTimeId"
+            :inherited-value="parentProduct.deliveryTimeId"
+            :has-parent="!!parentProduct.id"
+            :label="$t('sw-product.settingsForm.labelDeliveryTime')"
+        >
+            <template #content="{ currentValue, updateCurrentValue, isInherited }">
+
+                <sw-entity-single-select
+                    id="deliveryTimeId"
+                    :key="isInherited"
+                    :value="currentValue"
+                    entity="delivery_time"
+                    :disabled="isInherited || disabled"
+                    class="product-deliverability-downloadable-form__delivery-time"
+                    :error="productDeliveryTimeIdError"
+                    :placeholder="$t('sw-product.settingsForm.placeholderDeliveryTime')"
+                    show-clearable-button
+                    @update:value="updateCurrentValue"
+                />
+            </template>
+        </sw-inherit-wrapper>
+    </template>
+    <template v-else>
         <sw-inherit-wrapper
             v-model:value="product.deliveryTimeId"
             :inherited-value="parentProduct.deliveryTimeId"
@@ -87,8 +112,20 @@
     </sw-container>
 
     {% block sw_product_deliverability_downloadable_form_order_quantity_switch %}
-    {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all fields since the advanced mode was removed #}
-    <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowModeSetting">
+    {# @deprecated tag:v6.8.0 - The `v-if` template will be removed and only the content of the `v-else` template stays, the product detail page always shows all fields since the advanced mode was removed #}
+    <template v-if="!feature.isActive('v6.8.0.0')">
+        <mt-switch
+            v-if="deprecatedShowModeSetting"
+            class="product-deliverability-downloadable-form__order-quantity-switch"
+            name="sw-field--product-allow-multiple-units"
+            :label="$t('sw-product.settingsForm.labelAllowMultipleUnits')"
+            :help-text="$t('sw-product.settingsForm.helpTextAllowMultipleUnits')"
+            :disabled="disabled"
+            :model-value="showOrderQuantitySetting"
+            @update:model-value="onOrderQuantitySwitchInput"
+        />
+    </template>
+    <template v-else>
         <mt-switch
             class="product-deliverability-downloadable-form__order-quantity-switch"
             name="sw-field--product-allow-multiple-units"

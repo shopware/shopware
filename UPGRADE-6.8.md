@@ -492,6 +492,25 @@ In 6.7, these requested associations and their nested criteria, and these field 
 Remove associations that are not exposed in the relevant API scope and field selections that traverse them from your criteria before upgrading.
 App permissions do not change association visibility through `services.store`.
 
+## Compressed GET criteria removed
+
+Support for the compressed `_criteria` query parameter in GET requests was removed from the Admin API, Store API and storefront.
+Requests that use it are rejected with HTTP 400 and `FRAMEWORK__INVALID_COMPRESSED_CRITERIA_PARAMETER`.
+Send the decoded JSON object as a `QUERY` request body with `Content-Type: application/json` where the route supports QUERY.
+Use a POST body on API routes that support POST but not QUERY, for example order lookup or cart loading.
+For storefront routes, send ordinary query parameters instead.
+Plain GET query parameters remain supported.
+
+For example, replace `GET /store-api/product?_criteria=<base64url-gzip-json>` encoding `{"limit":2}` with:
+
+```http
+QUERY /store-api/product
+Content-Type: application/json
+sw-access-key: <sales-channel-access-key>
+
+{"limit":2}
+```
+
 ## Product reviews require a rating
 
 `POST /store-api/product/{productId}/review` rejects a request without `points`, or with `"points": null`, with `400` and a `VIOLATION::IS_BLANK_ERROR` on `/points`. Before, such a review was saved without a rating. Headless frontends that let customers skip the rating have to send `points` between 1 and 5.

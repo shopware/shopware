@@ -89,6 +89,8 @@ class ScriptStoreApiRouteTest extends TestCase
 
     public function testIncludesOfTheCompressedCriteriaAreApplied(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $this->loadAppsFromDir(__DIR__ . '/_fixtures');
 
         $compressed = gzencode(json_encode(['includes' => ['store_api_simple_script_response' => ['apiAlias']]], \JSON_THROW_ON_ERROR));

@@ -151,6 +151,8 @@ class StoreApiGeneratorTest extends TestCase
         static::assertSame('array', $purchaseBody['properties']['ids']['type']);
         $crossSellingBody = $schema['paths']['/product/{productId}/cross-selling']['query']['requestBody']['content']['application/json']['schema'];
         static::assertSame(['$ref' => '#/components/schemas/NoneFieldsCriteria'], $crossSellingBody);
+        static::assertTrue($schema['components']['parameters']['CompressedCriteria']['deprecated']);
+        static::assertTrue($schema['components']['parameters']['CompressedNoneFieldsCriteria']['deprecated']);
     }
 
     public function testSchemaContainsCorrectEntities(): void

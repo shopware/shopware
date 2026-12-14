@@ -27,6 +27,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\Annotation\CriteriaValueResolver;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -158,6 +159,8 @@ class ProductSearchRouteTest extends TestCase
 
     public function testLimitOfTheCompressedCriteriaIsApplied(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $browser = self::$browser;
         $this->productSearchConfigRepository->update([
             ['id' => $this->productSearchConfigId, 'andLogic' => false],
@@ -199,6 +202,8 @@ class ProductSearchRouteTest extends TestCase
 
     public function testSearchTermOfTheCompressedCriteriaIsReadBySuggest(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $browser = self::$browser;
         $this->productSearchConfigRepository->update([
             ['id' => $this->productSearchConfigId, 'andLogic' => false],

@@ -20,6 +20,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\MaxResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\StatsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
@@ -114,6 +115,8 @@ class ProductListingRouteTest extends TestCase
 
     public function testCustomListingParametersOfTheCompressedCriteriaAreReadLikeQueryParameters(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $this->createData();
 
         $queries = [];

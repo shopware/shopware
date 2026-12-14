@@ -94,6 +94,8 @@ class CartLoadRouteTest extends TestCase
 
     public function testIncludesOfTheCompressedCriteriaAreApplied(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $compressed = gzencode(json_encode(['includes' => ['cart' => ['token']]], \JSON_THROW_ON_ERROR));
         static::assertNotFalse($compressed, 'Gzip compressing failed');
 

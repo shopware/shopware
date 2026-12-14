@@ -12,6 +12,7 @@ use Shopware\Core\Content\LandingPage\SalesChannel\LandingPageRoute;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
@@ -89,6 +90,8 @@ class LandingPageRouteTest extends TestCase
     #[DataProvider('requestParameterProvider')]
     public function testCompressedCriteriaIsReadLikeTheRequestBody(array $parameters): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $url = '/store-api/landing-page/' . $this->ids->get('landing-page');
 
         $this->browser->request('POST', $url);

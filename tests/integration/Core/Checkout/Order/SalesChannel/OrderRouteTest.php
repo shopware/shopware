@@ -305,6 +305,8 @@ class OrderRouteTest extends TestCase
     #[DataProvider('guestCredentialsProvider')]
     public function testGuestCredentialsAreReadFromTheCompressedCriteria(string $zipcode, int $expectedStatus, ?string $expectedErrorCode): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $this->browser->setServerParameter('HTTP_SW_CONTEXT_TOKEN', '');
 
         $criteria = new Criteria([$this->orderId]);

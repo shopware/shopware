@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Routing\KernelListenerPriorities;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Util\Base64;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -25,6 +26,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 #[Package('framework')]
 #[CoversClass(CompressedCriteriaRequestListener::class)]
+#[DisabledFeatures(['v6.8.0.0'])]
 class CompressedCriteriaRequestListenerTest extends TestCase
 {
     private CompressedCriteriaRequestListener $listener;

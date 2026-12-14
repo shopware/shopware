@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
@@ -126,6 +127,8 @@ class SnippetRouteTest extends TestCase
 
     public function testPrefixesAreReadFromTheCompressedCriteria(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $this->createSnippet('myPrefix.inside.key', 'Inside');
         $this->createSnippet('myPrefixOther.key', 'Outside');
 

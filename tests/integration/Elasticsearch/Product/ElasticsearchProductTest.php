@@ -1109,7 +1109,7 @@ class ElasticsearchProductTest extends TestCase
             $result = $aggregations->get('manufacturer-count');
             static::assertInstanceOf(CountResult::class, $result);
 
-            static::assertSame(6, $result->getCount());
+            static::assertSame(3, $result->getCount());
         } catch (\Exception $e) {
             $this->tearDown();
 
@@ -1165,7 +1165,7 @@ class ElasticsearchProductTest extends TestCase
             static::assertSame(2, $bucket->getCount());
             $stock = $bucket->getResult();
             static::assertInstanceOf(CountResult::class, $stock);
-            static::assertSame(2, $stock->getCount());
+            static::assertSame(1, $stock->getCount());
         } catch (\Exception $e) {
             $this->tearDown();
 

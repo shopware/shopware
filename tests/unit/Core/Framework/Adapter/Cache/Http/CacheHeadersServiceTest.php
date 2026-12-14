@@ -162,6 +162,39 @@ class CacheHeadersServiceTest extends TestCase
         yield 'Test with guest customer' => [$guest, $emptyCart, true, 'guest'];
     }
 
+    #[DataProvider('clearedCookieSecureProvider')]
+    public function testClearedCacheHashCookieUsesRequestScheme(string $uri, bool $expectedSecure): void
+    {
+        $request = Request::create($uri);
+        $request->cookies->set(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, 'foo');
+
+        $response = new Response();
+
+        $this->cacheHeadersService->applyCacheHash(
+            $request,
+            $this->createCacheHashContext(Defaults::LANGUAGE_SYSTEM),
+            new Cart('empty'),
+            $response,
+        );
+
+        $cookies = array_values(array_filter(
+            $response->headers->getCookies(),
+            static fn (Cookie $cookie): bool => $cookie->getName() === HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE,
+        ));
+
+        static::assertCount(1, $cookies);
+        static::assertSame($expectedSecure, $cookies[0]->isSecure());
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function clearedCookieSecureProvider(): iterable
+    {
+        yield 'HTTP request clears an insecure cookie' => ['http://localhost', false];
+        yield 'HTTPS request clears a secure cookie' => ['https://localhost', true];
+    }
+
     public function testTheSameContextHashesTheSameInEveryScope(): void
     {
         $storefront = $this->cacheHeadersService->applyCacheHash(

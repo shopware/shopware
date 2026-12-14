@@ -52,6 +52,7 @@ class ProductSliderTemplateTest extends TestCase
 
         $product = static::getContainer()->get('sales_channel.product.repository')
             ->search(new Criteria([$ids->get('slider-product')]), $context)
+            ->getEntities()
             ->first();
         static::assertInstanceOf(SalesChannelProductEntity::class, $product);
 

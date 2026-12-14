@@ -11,8 +11,8 @@ class StaticCalls extends TestCase
 {
     public function testRealClosureIsReported(): void
     {
-        $a = static fn () => 1;
-        $b = static fn () => 1;
+        $a = static fn (): int => 1;
+        $b = static fn (): int => 1;
 
         static::assertEquals($a, $b);
     }

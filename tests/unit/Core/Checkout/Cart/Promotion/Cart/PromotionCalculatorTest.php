@@ -365,22 +365,22 @@ class PromotionCalculatorTest extends TestCase
         $lineItemQuantitySplitter = static::createStub(LineItemQuantitySplitter::class);
         $lineItemQuantitySplitter
             ->method('split')
-            ->willReturnCallback(static fn (LineItem $item) => $item);
+            ->willReturnCallback(static fn (LineItem $item): LineItem => $item);
 
         $packageFilter = static::createStub(PackageFilter::class);
         $packageFilter
             ->method('filterPackages')
-            ->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages) => $packages);
+            ->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages): DiscountPackageCollection => $packages);
 
         $advancedPackagePicker = static::createStub(AdvancedPackagePicker::class);
         $advancedPackagePicker
             ->method('pickItems')
-            ->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages) => $packages);
+            ->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages): DiscountPackageCollection => $packages);
 
         $setGroupScopeFilter = static::createStub(SetGroupScopeFilter::class);
         $setGroupScopeFilter
             ->method('filter')
-            ->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages, SalesChannelContext $context) => $packages);
+            ->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages, SalesChannelContext $context): DiscountPackageCollection => $packages);
 
         $absolutePriceCalculator = static::createStub(AbsolutePriceCalculator::class);
         $absolutePriceCalculator
@@ -445,27 +445,27 @@ class PromotionCalculatorTest extends TestCase
         $lineItemQuantitySplitter = static::createStub(LineItemQuantitySplitter::class);
         $lineItemQuantitySplitter
             ->method('split')
-            ->willReturnCallback(static fn (LineItem $item) => $item);
+            ->willReturnCallback(static fn (LineItem $item): LineItem => $item);
 
         $packageFilter = static::createStub(PackageFilter::class);
         $packageFilter
             ->method('filterPackages')
-            ->willReturnCallback(static fn (DiscountLineItem $d, DiscountPackageCollection $p) => $p);
+            ->willReturnCallback(static fn (DiscountLineItem $d, DiscountPackageCollection $p): DiscountPackageCollection => $p);
 
         $advancedPackagePicker = static::createStub(AdvancedPackagePicker::class);
         $advancedPackagePicker
             ->method('pickItems')
-            ->willReturnCallback(static fn (DiscountLineItem $d, DiscountPackageCollection $p) => $p);
+            ->willReturnCallback(static fn (DiscountLineItem $d, DiscountPackageCollection $p): DiscountPackageCollection => $p);
 
         $setGroupScopeFilter = static::createStub(SetGroupScopeFilter::class);
         $setGroupScopeFilter
             ->method('filter')
-            ->willReturnCallback(static fn (DiscountLineItem $d, DiscountPackageCollection $p) => $p);
+            ->willReturnCallback(static fn (DiscountLineItem $d, DiscountPackageCollection $p): DiscountPackageCollection => $p);
 
         $absolutePriceCalculator = static::createStub(AbsolutePriceCalculator::class);
         $absolutePriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static fn (float $price) => new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection()));
+            ->willReturnCallback(static fn (float $price): CalculatedPrice => new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection()));
 
         $calculator = new PromotionCalculator(
             static::createStub(AmountCalculator::class),
@@ -651,15 +651,15 @@ class PromotionCalculatorTest extends TestCase
         $cartPackager->method('getMatchingItems')->willReturn($packages);
 
         $splitter = static::createStub(LineItemQuantitySplitter::class);
-        $splitter->method('split')->willReturnCallback(static fn (LineItem $item) => $item);
+        $splitter->method('split')->willReturnCallback(static fn (LineItem $item): LineItem => $item);
         $filter = static::createStub(PackageFilter::class);
-        $filter->method('filterPackages')->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages) => $packages);
+        $filter->method('filterPackages')->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages): DiscountPackageCollection => $packages);
         $picker = static::createStub(AdvancedPackagePicker::class);
-        $picker->method('pickItems')->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages) => $packages);
+        $picker->method('pickItems')->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages): DiscountPackageCollection => $packages);
         $rules = static::createStub(SetGroupScopeFilter::class);
-        $rules->method('filter')->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages) => $packages);
+        $rules->method('filter')->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages): DiscountPackageCollection => $packages);
         $priceCalculator = static::createStub(AbsolutePriceCalculator::class);
-        $priceCalculator->method('calculate')->willReturnCallback(static fn (float $price) => new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection()));
+        $priceCalculator->method('calculate')->willReturnCallback(static fn (float $price): CalculatedPrice => new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection()));
 
         return new PromotionCalculator(
             static::createStub(AmountCalculator::class),

@@ -12,13 +12,12 @@ use Shopware\Core\Content\ImportExport\ImportExportProfileEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Test\Assert\WriteViolations;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\NotNull;
@@ -127,7 +126,7 @@ class ImportExportProfileRepositoryTest extends TestCase
 
         static::assertInstanceOf(ImportExportProfileEntity::class, $entity);
         static::assertNull($entity->getVars()['label']);
-        static::assertSame('', Feature::silent('v6.8.0.0', static fn () => $entity->getLabel()));
+        static::assertSame('', Feature::silent('v6.8.0.0', static fn (): string => $entity->getLabel()));
     }
 
     #[DataProvider('provideNonNullableFields')]
@@ -138,7 +137,7 @@ class ImportExportProfileRepositoryTest extends TestCase
         $profile[$field] = null;
 
         if (Feature::isActive('v6.8.0.0')) {
-            WriteViolations::assertRejected([$constraintCode], fn () => $this->repository->create([$profile], $this->context));
+            WriteViolations::assertRejected([$constraintCode], fn (): EntityWrittenContainerEvent => $this->repository->create([$profile], $this->context));
 
             return;
         }
@@ -174,12 +173,7 @@ class ImportExportProfileRepositoryTest extends TestCase
             $entry = array_shift($data);
             unset($entry[$property]);
 
-            try {
-                $this->repository->create([$entry], $this->context);
-                static::fail(\sprintf('Create without required property \'%s\'', $property));
-            } catch (\Exception $e) {
-                static::assertInstanceOf(WriteException::class, $e);
-            }
+            WriteViolations::assertRejectedAt(['/0/' . $property => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->repository->create([$entry], $this->context));
         }
     }
 
@@ -234,24 +228,7 @@ class ImportExportProfileRepositoryTest extends TestCase
             $data[] = $entry;
         }
 
-        try {
-            $this->repository->create(array_values($data), $this->context);
-            static::fail('Create without required properties');
-        } catch (WriteException $e) {
-            static::assertCount(\count($requiredProperties), $e->getExceptions());
-            $foundViolations = [];
-
-            foreach ($e->getExceptions() as $violations) {
-                static::assertInstanceOf(WriteConstraintViolationException::class, $violations);
-                foreach ($violations->getViolations() as $violation) {
-                    $foundViolations[] = $violation->getPropertyPath();
-                }
-            }
-
-            $missingPropertyPaths = array_map(static fn (string $property): string => '/' . $property, $requiredProperties);
-
-            static::assertSame($missingPropertyPaths, $foundViolations);
-        }
+        WriteViolations::assertRejectedAt(['/2/sourceEntity' => NotBlank::IS_BLANK_ERROR, '/3/fileType' => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->repository->create(array_values($data), $this->context));
     }
 
     public function testImportExportProfileReadSuccess(): void
@@ -491,7 +468,7 @@ class ImportExportProfileRepositoryTest extends TestCase
     {
         return array_reduce(
             $this->connection->fetchAllAssociative('SELECT * FROM import_export_profile_translation'),
-            static function (array $carry, array $translationRecord) {
+            static function (array $carry, array $translationRecord): array {
                 $carry[$translationRecord['import_export_profile_id']] = $translationRecord;
 
                 return $carry;

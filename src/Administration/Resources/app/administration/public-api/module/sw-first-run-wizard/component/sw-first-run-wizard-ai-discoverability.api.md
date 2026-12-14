@@ -39,5 +39,6 @@ blocks
   sw_first_run_wizard_ai_discoverability  [private]
     sw_first_run_wizard_ai_discoverability_checkbox  [private]
     sw_first_run_wizard_ai_discoverability_description  [private]
+    sw_first_run_wizard_ai_discoverability_link  [private]
     sw_first_run_wizard_ai_discoverability_title  [private]
 ```

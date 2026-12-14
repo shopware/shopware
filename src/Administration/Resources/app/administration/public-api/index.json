@@ -5890,6 +5890,7 @@
                 "sw_first_run_wizard_ai_discoverability",
                 "sw_first_run_wizard_ai_discoverability_checkbox",
                 "sw_first_run_wizard_ai_discoverability_description",
+                "sw_first_run_wizard_ai_discoverability_link",
                 "sw_first_run_wizard_ai_discoverability_title"
             ]
         },
@@ -30882,6 +30883,12 @@
             "sw-first-run-wizard"
         ],
         "sw-first-run-wizard.defaults.aiDiscoverability.label": [
+            "sw-first-run-wizard"
+        ],
+        "sw-first-run-wizard.defaults.aiDiscoverability.linkLabel": [
+            "sw-first-run-wizard"
+        ],
+        "sw-first-run-wizard.defaults.aiDiscoverability.linkUrl": [
             "sw-first-run-wizard"
         ],
         "sw-first-run-wizard.defaults.aiDiscoverability.messageLoadError": [

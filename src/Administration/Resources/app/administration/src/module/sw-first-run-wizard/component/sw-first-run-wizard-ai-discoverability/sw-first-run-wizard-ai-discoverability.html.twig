@@ -23,5 +23,19 @@
         {{ $t('sw-first-run-wizard.defaults.aiDiscoverability.description') }}
     </p>
     {% endblock %}
+
+    {% block sw_first_run_wizard_ai_discoverability_link %}
+    <mt-link
+        class="sw-first-run-wizard-ai-discoverability__link"
+        as="a"
+        :href="$t('sw-first-run-wizard.defaults.aiDiscoverability.linkUrl')"
+        variant="primary"
+        type="external"
+        target="_blank"
+        rel="noopener noreferrer"
+    >
+        {{ $t('sw-first-run-wizard.defaults.aiDiscoverability.linkLabel') }}
+    </mt-link>
+    {% endblock %}
 </div>
 {% endblock %}

@@ -19,6 +19,8 @@ keys
   sw-first-run-wizard.dataImport.modalTitle
   sw-first-run-wizard.defaults.aiDiscoverability.description
   sw-first-run-wizard.defaults.aiDiscoverability.label
+  sw-first-run-wizard.defaults.aiDiscoverability.linkLabel
+  sw-first-run-wizard.defaults.aiDiscoverability.linkUrl
   sw-first-run-wizard.defaults.aiDiscoverability.messageLoadError
   sw-first-run-wizard.defaults.aiDiscoverability.title
   sw-first-run-wizard.defaults.messageSaveError

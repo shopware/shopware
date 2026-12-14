@@ -39,6 +39,17 @@ describe('src/module/sw-first-run-wizard/component/sw-first-run-wizard-ai-discov
     });
 
     /** @characterization */
+    it('should link to the agentic files documentation in a new tab', async () => {
+        const wrapper = await createWrapper(searchResolving([{ id: 'storefront', salesChannelFiles: [] }]));
+
+        const link = wrapper.find('.sw-first-run-wizard-ai-discoverability__link');
+
+        expect(link.text()).toBe('sw-first-run-wizard.defaults.aiDiscoverability.linkLabel');
+        expect(link.attributes('href')).toBe('sw-first-run-wizard.defaults.aiDiscoverability.linkUrl');
+        expect(link.attributes('target')).toBe('_blank');
+    });
+
+    /** @characterization */
     it('should search storefront and headless sales channels with their agentic files', async () => {
         const search = searchResolving([]);
         await createWrapper(search);

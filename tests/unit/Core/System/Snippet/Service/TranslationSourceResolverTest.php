@@ -266,6 +266,20 @@ class TranslationSourceResolverTest extends TestCase
         yield 'forbidden' => [[new Response(403)]];
     }
 
+    public function testFailingRequestReadsTheFirstPackageThatIsNotKnownToBeMissing(): void
+    {
+        $resolver = $this->createResolver('6.7.18.1', [
+            new Response(404),
+            new ConnectException('Connection timed out', new Request('HEAD', self::FILES_URL)),
+        ]);
+
+        static::assertSame('v6.7.18.0', $resolver->getPackage(), 'v6.7.18.1 answered 404, so its metadata cannot be read');
+        static::assertSame([
+            'HEAD ' . self::FILES_URL . '/v6.7.18.1/crowdin-metadata.json',
+            'HEAD ' . self::FILES_URL . '/v6.7.18.0/crowdin-metadata.json',
+        ], $this->requests);
+    }
+
     public function testFailingRequestIsAskedAgainAfterAQuarterOfAnHour(): void
     {
         $resolver = $this->createResolver('6.7.17.0', [

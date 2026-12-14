@@ -190,6 +190,10 @@ export default {
             return !this.allowEdit || !this.updatableLocales.length || this.isSwitchingTranslationSource;
         },
 
+        isUpdateSnippetsDisabled() {
+            return !this.allowEdit || this.isSwitchingTranslationSource;
+        },
+
         isTranslationSourceDisabled() {
             return !this.allowEdit || this.isUpdatingSnippets || this.isSwitchingTranslationSource;
         },
@@ -305,21 +309,29 @@ export default {
 
             try {
                 await this.translationService.setSource(useReleasePackage);
-                this.createNotificationSuccess({
-                    message: useReleasePackage
-                        ? this.$t('sw-settings-language.list.translationSource.loadReleaseSuccess', {
-                              version: this.translationSource.releasePackage,
-                          })
-                        : this.$t('sw-settings-language.list.translationSource.loadNewestSuccess'),
-                });
             } catch {
                 this.createNotificationError({
                     message: this.$t('sw-settings-language.list.translationSource.loadError'),
                 });
-            } finally {
                 this.isSwitchingTranslationSource = false;
                 await this.loadTranslationMetadata();
+
+                return;
             }
+
+            // The release package can be unpublished, so the message names the package that was read instead
+            await this.loadTranslationMetadata();
+            this.isSwitchingTranslationSource = false;
+
+            const loadedPackage = this.translationSource?.package;
+
+            this.createNotificationSuccess({
+                message: loadedPackage
+                    ? this.$t('sw-settings-language.list.translationSource.loadReleaseSuccess', {
+                          version: loadedPackage,
+                      })
+                    : this.$t('sw-settings-language.list.translationSource.loadNewestSuccess'),
+            });
         },
 
         salesChannelLabel(item) {
@@ -406,7 +418,7 @@ export default {
         async onUpdateSnippets(item) {
             const localeCode = item.locale?.code;
 
-            if (!localeCode) {
+            if (!localeCode || this.isSwitchingTranslationSource) {
                 return;
             }
 
@@ -448,7 +460,7 @@ export default {
         },
 
         async runSnippetUpdate(locales) {
-            if (!locales.length) {
+            if (!locales.length || this.isSwitchingTranslationSource) {
                 return;
             }
 

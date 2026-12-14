@@ -285,7 +285,7 @@ class SnippetException extends HttpException
         return new self(
             Response::HTTP_BAD_REQUEST,
             self::SNIPPET_TRANSLATION_RELEASE_PACKAGE_ENFORCED,
-            'The translation package of the installed Shopware version is set by "shopware.translation.use_release_package" and cannot be changed.',
+            'The translation package of the installed Shopware version is set by "shopware.translation.enforce_release_package" and cannot be changed.',
         );
     }
 

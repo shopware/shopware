@@ -123,7 +123,7 @@
                                                     "type": "boolean"
                                                 },
                                                 "enforced": {
-                                                    "description": "Whether `useReleasePackage` is set by the configuration `shopware.translation.use_release_package` and cannot be changed.",
+                                                    "description": "Whether `useReleasePackage` is set by the configuration `shopware.translation.enforce_release_package` and cannot be changed.",
                                                     "type": "boolean"
                                                 },
                                                 "selectable": {
@@ -202,7 +202,7 @@
                         }
                     },
                     "400": {
-                        "description": "The source cannot be chosen. Error code `SYSTEM__TRANSLATION_RELEASE_PACKAGE_UNAVAILABLE` when there is no translation package for the installed Shopware version, `SYSTEM__TRANSLATION_RELEASE_PACKAGE_ENFORCED` when the source is set by the configuration `shopware.translation.use_release_package`."
+                        "description": "The source cannot be chosen. Error code `SYSTEM__TRANSLATION_RELEASE_PACKAGE_UNAVAILABLE` when there is no translation package for the installed Shopware version, `SYSTEM__TRANSLATION_RELEASE_PACKAGE_ENFORCED` when the source is set by the configuration `shopware.translation.enforce_release_package`."
                     }
                 }
             }

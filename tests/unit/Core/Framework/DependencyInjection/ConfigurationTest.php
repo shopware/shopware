@@ -305,7 +305,7 @@ class ConfigurationTest extends TestCase
             'archive_manifest_url' => null,
             'archive_packages_url' => null,
             'package_files_url' => null,
-            'use_release_package' => false,
+            'enforce_release_package' => false,
             'community_translations_url' => null,
             'documentation_url_snippet_key' => null,
             'completeness_threshold' => null,

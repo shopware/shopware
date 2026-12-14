@@ -223,6 +223,66 @@ Apps that need such a section should require that version in `<compatibility>`.
 On an installation that can choose its translation source, the "Update all snippets" button of `sw-settings-language-list` is wrapped in a `sw-button-group` and got a dropdown.
 The dropdown is rendered in the new block `sw_settings_language_list_smart_bar_actions_translation_source`.
 `translationService` got the method `setSource(useReleasePackage)`.
+### User verification before sensitive actions through `userVerificationService`
+
+The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.
+`verify()` returns a promise that resolves with the API context carrying the verified token.
+It opens the verify user modal: a password session confirms its password, an SSO session signs in again at the identity provider in a separate window.
+The promise rejects with a `UserVerificationError` when the user closes the modal.
+Its `isCancelled` property tells that rejection apart from an error of the action itself.
+
+```ts
+this.userVerificationService.verify()
+    .then((context) => this.repository.save(this.entity, context))
+    .catch((error) => {
+        if (!error.isCancelled) {
+            throw error;
+        }
+    });
+```
+
+Extensions that render `sw-verify-user-modal` themselves keep working: on an SSO session the modal offers the identity provider instead of the password and emits `verified` after the sign-in.
+New code should request the verification through the service.
+The core pages for users, roles and the profile no longer render the modal in their templates; the Twig blocks that held it stay in place.
+
+### Captions for videos in the Media module
+
+A video in `Content > Media` has a new `Captions` section in its sidebar, where caption files (WebVTT) from the media library are linked with a language, an optional label and a default.
+A caption file shows its text as preview and the video it is linked to.
+The video player of the sidebar preview offers the linked captions.
+`sw-media-quickinfo`, `sw-media-media-item`, `sw-media-modal-delete` and `sw-media-preview-v2` got new Twig blocks for these parts.
+SubRip files can be linked as well, after a confirmation they are converted to a WebVTT copy.
+`mediaService.assignVideoCaptions(videoId, captions)`, `mediaService.getVideoCaptionFile(captionMediaId)` and `mediaService.convertCaptionFile(subRipMediaId)` call the new API routes.
+
+### Custom Administration paths are deprecated
+
+Shopware 6.8 hard-codes the path to `/admin` and removes the `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and `shopware_administration.path_name` container parameter.
+If you use a custom path, remove these settings and update your reverse proxy rules and integrations to use `/admin` before upgrading.
+
+### Address and canonical variant selects load their options page by page in 6.8
+
+With the `v6.8.0.0` feature flag, the customer address select in order creation and the "Variant for canonical URL" select of the product SEO form are based on `sw-entity-single-select`.
+They load their options page by page and search on the server.
+The old members and Twig blocks are deprecated, see `UPGRADE-6.8.md`.
+
+### Product prices card restructured behind the `v6.8.0.0` feature flag
+
+With the `v6.8.0.0` feature flag, the product prices card renders the new `sw-product-price-card-form`.
+Display prices and purchase prices are separate sections with their own inheritance, and the advanced pricing link is a button in the card header.
+Without the flag, the card renders `sw-product-price-form` as before.
+
+Deprecated for 6.8, see [Product prices card extension points](./UPGRADE-6.8.md#product-prices-card-extension-points) for the replacements:
+
+* The `sw-product-price-form` component.
+* The `sw_product_detail_base_advanced_prices_link` block of `sw-product-detail-base`.
+* The `purchasePrices` and `hidePurchasePrices` props and the purchase price blocks of `sw-list-price-field`.
+* The `getDefaultPurchasePrices()` and `syncVariantPriceInheritance()` methods of `sw-product-detail`.
+
+These shared price fields changed also without the flag:
+
+* `sw-price-field`: the lock button is an `mt-button` instead of a plain `button`; the class `sw-price-field__lock` stays.
+* `sw-purchase-price-field`: `update:value` emits a new array instead of changing the passed one, and `null` once all purchase prices are cleared.
+* `sw-list-price-field`: the purchase price field only renders when the `purchasePrices` prop is passed.
 
 ### Meteor Component Library updated to 5.12.0
 
@@ -417,14 +477,21 @@ Without the Administration, set the system config, which applies from the next t
 bin/console system:config:set --json core.translation.useReleasePackage false
 ```
 
-Set `use_release_package` to enforce the package of the installed release.
+Set `enforce_release_package` to enforce the package of the installed release.
 The Administration does not offer the dropdown then.
 
 ```yaml
 shopware:
     translation:
-        use_release_package: true
+        enforce_release_package: true
 ```
+
+### Main product detail pages can show the URL of the displayed variant
+
+The new listing setting `core.listing.showDisplayedVariantUrl` ("Show URL of displayed variant") is disabled by default.
+When it is enabled, the detail page of a main product that displays a variant, for example the main variant or the best variant, replaces the URL in the address bar with the SEO URL of that variant.
+Query string and hash are kept, and the response itself does not change.
+The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the new block `page_product_detail_displayed_variant_url` in `storefront/page/content/product-detail.html.twig`.
 
 # 6.7.17.0
 

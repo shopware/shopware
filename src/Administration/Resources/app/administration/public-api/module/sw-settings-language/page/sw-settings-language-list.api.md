@@ -51,6 +51,7 @@ computed
   getColumns: any
   isTranslationSourceDisabled: any
   isUpdateAllSnippetsDisabled: any
+  isUpdateSnippetsDisabled: any
   isUpdatingSnippets: any
   languageRepository: any
   listingCriteria: any

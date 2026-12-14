@@ -373,19 +373,56 @@ class TranslationMetadataStoreTest extends TestCase
         static::assertCount(0, $store->getRemoteMetadata());
     }
 
+    public function testTranslationListReadsTheMetadataOfTheNewSourceAfterASwitch(): void
+    {
+        $this->config = new TranslationConfig(
+            new Uri('http://localhost:8000'),
+            ['es-ES'],
+            [],
+            new LanguageCollection([new Language('es-ES', 'Español')]),
+            new PluginMappingCollection(),
+            new Uri('http://localhost:8000/metadata.json'),
+            [],
+            packageFilesUrl: new Uri('http://localhost:8000/packages'),
+        );
+
+        $progressByUrl = [
+            'http://localhost:8000/packages/v6.7.16.2/crowdin-metadata.json' => 80,
+            'http://localhost:8000/metadata.json' => 95,
+        ];
+
+        $client = static::createStub(ClientInterface::class);
+        $client->method('request')->willReturnCallback(
+            static fn (string $method, Uri $url): Response => new Response(body: json_encode([
+                ['locale' => 'es-ES', 'updatedAt' => '2025-08-07T11:26:28.974+00:00', 'progress' => $progressByUrl[(string) $url]],
+            ], \JSON_THROW_ON_ERROR))
+        );
+
+        $sourceResolver = $this->createSourceResolver('6.7.16.2', releasePackageEnforced: false);
+        $store = new TranslationMetadataStore($this->config, $client, $this->filesystem, new ArrayAdapter(), $sourceResolver);
+
+        static::assertSame(80, $store->getTranslationList()[0]['progress']);
+
+        $sourceResolver->useReleasePackage(false);
+
+        static::assertSame(95, $store->getTranslationList()[0]['progress'], 'The cached metadata of the release package must not be served for the newest translations');
+    }
+
     private function getTranslationMetadataStore(): TranslationMetadataStore
     {
         return new TranslationMetadataStore($this->config, $this->client, $this->filesystem, new ArrayAdapter(), $this->createSourceResolver());
     }
 
-    private function createSourceResolver(string $shopwareVersion = '6.7.9999999.9999999-dev'): TranslationSourceResolver
-    {
+    private function createSourceResolver(
+        string $shopwareVersion = '6.7.9999999.9999999-dev',
+        bool $releasePackageEnforced = true,
+    ): TranslationSourceResolver {
         return new TranslationSourceResolver(
             $this->config,
             static::createStub(ClientInterface::class),
             new ArrayAdapter(),
             $shopwareVersion,
-            releasePackageEnforced: true,
+            releasePackageEnforced: $releasePackageEnforced,
             systemConfigService: new StaticSystemConfigService(),
         );
     }

@@ -141,21 +141,26 @@ class TranslationSourceResolver
 
             $item->expiresAfter(self::PENDING_CACHE_TTL);
 
-            try {
-                foreach ($candidates as $candidate) {
-                    if (!$this->isPublished($candidate)) {
-                        continue;
-                    }
-
-                    if ($candidate === $releasePackage) {
-                        $item->expiresAfter(self::CACHE_TTL);
-                    }
-
+            foreach ($candidates as $candidate) {
+                try {
+                    $published = $this->isPublished($candidate);
+                } catch (GuzzleException) {
+                    /**
+                     * Not knowing the published packages must not make a release read the newest translations.
+                     * The candidates before this one are known to be missing, so it is the best guess.
+                     */
                     return $candidate;
                 }
-            } catch (GuzzleException) {
-                // Not knowing the published packages must not make a release read the newest translations
-                return $releasePackage;
+
+                if (!$published) {
+                    continue;
+                }
+
+                if ($candidate === $releasePackage) {
+                    $item->expiresAfter(self::CACHE_TTL);
+                }
+
+                return $candidate;
             }
 
             return self::NEWEST_TRANSLATIONS;

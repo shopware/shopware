@@ -178,7 +178,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopware.translation.client'),
             service('cache.object'),
             param('kernel.shopware_version'),
-            param('shopware.translation.use_release_package'),
+            param('shopware.translation.enforce_release_package'),
             service(SystemConfigService::class),
         ]);
 

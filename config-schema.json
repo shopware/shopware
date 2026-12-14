@@ -1705,7 +1705,7 @@
                     ],
                     "default": null
                 },
-                "use_release_package": {
+                "enforce_release_package": {
                     "description": "Always read the translation package of the installed Shopware release. The Administration cannot switch to the newest translations then.",
                     "type": "boolean",
                     "default": false

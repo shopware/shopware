@@ -1902,7 +1902,7 @@ class Configuration implements ConfigurationInterface
                     ->info('Base URL of the single files of a translation package. An installation of a Shopware release reads `<url>/<package>/translations` and `<url>/<package>/crowdin-metadata.json`.')
                     ->defaultNull()
                 ->end()
-                ->booleanNode('use_release_package')
+                ->booleanNode('enforce_release_package')
                     ->info('Always read the translation package of the installed Shopware release. The Administration cannot switch to the newest translations then.')
                     ->defaultFalse()
                 ->end()

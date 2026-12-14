@@ -43,12 +43,18 @@ const clickableMenuItemStub = {
 
 async function createWrapper(
     source: TranslationSource,
-    { privileges = ['language.editor'], items = [] as object[], stubs = {} as Record<string, unknown> } = {},
+    {
+        privileges = ['language.editor'],
+        items = [] as object[],
+        stubs = {} as Record<string, unknown>,
+        mocks = {} as Record<string, unknown>,
+    } = {},
 ) {
     const translationService = {
         getList: jest.fn().mockResolvedValue({ total: items.length, items }),
         getMeta: jest.fn().mockResolvedValue({ builtInLocales: ['de-DE', 'en-GB'], source }),
         setSource: jest.fn().mockResolvedValue({ updated: [], skipped: [], unavailable: [] }),
+        install: jest.fn().mockResolvedValue({}),
     };
 
     const wrapper = mount(await wrapTestComponent('sw-settings-language-list', { sync: true }), {
@@ -56,6 +62,7 @@ async function createWrapper(
             mocks: {
                 $route: { params: {}, query: { page: 1, limit: 25 } },
                 $router: { push: jest.fn() },
+                ...mocks,
             },
             provide: {
                 repositoryFactory: {
@@ -137,6 +144,7 @@ describe('module/sw-settings-language/page/sw-settings-language-list translation
      */
     it('loads the translations of the installed release', async () => {
         const { wrapper, translationService } = await createWrapper(newestSource);
+        translationService.getMeta.mockResolvedValue({ builtInLocales: [], source: releaseSource });
 
         await wrapper.get('.sw-settings-language-list__load-release-translations').trigger('click');
         await flushPromises();
@@ -146,10 +154,114 @@ describe('module/sw-settings-language/page/sw-settings-language-list translation
     });
 
     /**
+     * The success message named the release package, although the package of an older release was read.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23648#discussion_r4868476989
+     */
+    describe('unpublished release package', () => {
+        /** @regression */
+        it('names the package that was read instead', async () => {
+            const { wrapper, translationService } = await createWrapper(newestSource, {
+                mocks: { $t: (key: string, params?: { version?: string }) => [key, params?.version].join(' ') },
+            });
+            translationService.getMeta.mockResolvedValue({
+                builtInLocales: [],
+                source: { ...releaseSource, package: 'v6.7.15.0' },
+            });
+
+            await wrapper.get('.sw-settings-language-list__load-release-translations').trigger('click');
+            await flushPromises();
+
+            expect(notificationMessages()).toContain(
+                'sw-settings-language.list.translationSource.loadReleaseSuccess v6.7.15.0',
+            );
+        });
+
+        /** @regression */
+        it('reports the newest translations when no package was read', async () => {
+            const { wrapper, translationService } = await createWrapper(newestSource);
+            translationService.getMeta.mockResolvedValue({
+                builtInLocales: [],
+                source: { ...releaseSource, package: null },
+            });
+
+            await wrapper.get('.sw-settings-language-list__load-release-translations').trigger('click');
+            await flushPromises();
+
+            expect(notificationMessages()).toContain('sw-settings-language.list.translationSource.loadNewestSuccess');
+        });
+    });
+
+    /**
+     * A snippet update started while the source was switched, so two installs wrote the same locale.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23648#discussion_r4868471314
+     */
+    describe('snippet updates while the source is switched', () => {
+        const listingStub = {
+            template: `<div>
+                <slot name="more-actions" :item="{ locale: { code: 'es-ES' } }"></slot>
+                <slot name="bulk-additional"></slot>
+            </div>`,
+        };
+
+        /** @regression */
+        it('disables the update of a language and hides the update of the selection', async () => {
+            const { wrapper, translationService } = await createWrapper(newestSource, {
+                items: [updatableLocale],
+                stubs: { 'sw-entity-listing': listingStub },
+            });
+            translationService.setSource.mockReturnValue(new Promise(() => {}));
+            await wrapper.setData({ snippetSelection: { id: { locale: { code: 'es-ES' } } } });
+
+            expect(wrapper.find('.sw-settings-language-list__bulk-update-snippets').exists()).toBe(true);
+
+            await wrapper.get('.sw-settings-language-list__load-release-translations').trigger('click');
+            await flushPromises();
+
+            const rowAction = wrapper.get<HTMLButtonElement>('.sw-settings-language-list__update-snippets-action');
+
+            expect(rowAction.element.disabled).toBe(true);
+            expect(wrapper.find('.sw-settings-language-list__bulk-update-snippets').exists()).toBe(false);
+        });
+
+        /** @regression */
+        it('does not update the snippets of a language', async () => {
+            const { wrapper, translationService } = await createWrapper(newestSource, {
+                items: [updatableLocale],
+                stubs: { 'sw-entity-listing': listingStub, 'sw-context-menu-item': clickableMenuItemStub },
+            });
+            translationService.setSource.mockReturnValue(new Promise(() => {}));
+
+            await wrapper.get('.sw-settings-language-list__load-release-translations').trigger('click');
+            await wrapper.get('.sw-settings-language-list__update-snippets-action').trigger('click');
+            await flushPromises();
+
+            expect(translationService.install).not.toHaveBeenCalled();
+        });
+    });
+
+    /**
+     * The label sat on the inner button, so the focused button was announced as "Open context menu".
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23648#discussion_r4868482974
+     */
+    it('labels the button that opens the menu', async () => {
+        const { wrapper } = await createWrapper(newestSource, {
+            stubs: { 'sw-context-button': await wrapTestComponent('sw-context-button', { sync: true }) },
+        });
+
+        expect(wrapper.get('.sw-settings-language-list__translation-source').attributes('aria-label')).toBe(
+            'sw-settings-language.list.translationSource.buttonLabel',
+        );
+    });
+
+    /**
      * @characterization
      */
     it('loads the newest translations', async () => {
         const { wrapper, translationService } = await createWrapper(releaseSource);
+        translationService.getMeta.mockResolvedValue({ builtInLocales: [], source: newestSource });
 
         await wrapper.get('.sw-settings-language-list__load-newest-translations').trigger('click');
         await flushPromises();

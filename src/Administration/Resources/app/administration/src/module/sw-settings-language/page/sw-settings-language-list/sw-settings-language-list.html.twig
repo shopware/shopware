@@ -58,6 +58,7 @@
                 showOnDisabledElements: true
             }"
             class="sw-settings-language-list__translation-source"
+            aria-label="sw-settings-language.list.translationSource.buttonLabel"
             :disabled="isTranslationSourceDisabled"
         >
             <template #button>
@@ -263,7 +264,7 @@
                                 <sw-context-menu-item
                                     v-if="getSnippetStatus(item) === 'updateAvailable'"
                                     class="sw-settings-language-list__update-snippets-action"
-                                    :disabled="!allowEdit || undefined"
+                                    :disabled="isUpdateSnippetsDisabled || undefined"
                                     @click="onUpdateSnippets(item)"
                                 >
                                     {{ $t('sw-settings-language.list.contextMenuUpdateSnippets') }}
@@ -294,7 +295,7 @@
                             {% block sw_settings_language_list_content_list_bulk %}
                             <template #bulk-additional>
                                 <a
-                                    v-if="allowEdit && selectedUpdatableLocales.length"
+                                    v-if="!isUpdateSnippetsDisabled && selectedUpdatableLocales.length"
                                     class="sw-settings-language-list__bulk-update-snippets link link-primary"
                                     role="button"
                                     tabindex="0"

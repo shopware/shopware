@@ -21,7 +21,7 @@ class TranslationConfigLoaderTest extends TestCase
     {
         static::assertSame([
             'use_local_filesystem' => false,
-            'use_release_package' => false,
+            'enforce_release_package' => false,
             'scheduled_task' => [
                 'enabled' => true,
             ],

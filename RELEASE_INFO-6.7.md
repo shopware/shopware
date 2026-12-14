@@ -509,6 +509,7 @@ It reads every record first and changes nothing when a record cannot take its fi
 In a real run the transitions are applied one by one in their own database transactions, and the call stops at the first failure.
 There is no transaction around the whole call, because a transition dispatches its events, for example flows, mails and webhooks, right away and a rollback could not take those back.
 The result lists the status of every transition: `applied`, `failed`, `notAttempted`, or `indeterminate` when a transition failed and it could not be read afterwards whether its state was written.
+Read the record before you retry an `indeterminate` transition: its state may already have been written, and the action may no longer be available.
 A transition counts as `applied` after an error when the record is in the state the action leads to.
 A transition with a key other than `entity`, `id`, `action` and `stateField` is rejected.
 The tool needs `<entity>:read` and `<entity>:update` for every entity named in `transitions`.

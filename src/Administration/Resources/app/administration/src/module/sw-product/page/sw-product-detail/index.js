@@ -145,11 +145,11 @@ export default {
         },
 
         /**
-         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         * @deprecated tag:v6.9.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
          */
         modeSettings() {
             Shopware.Feature.triggerDeprecationOrThrow(
-                'V6_8_0_0',
+                'V6_9_0_0',
                 'sw-product-detail.modeSettings is deprecated. Will be removed without replacement.',
             );
 

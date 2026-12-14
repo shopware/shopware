@@ -70,7 +70,7 @@ const swProductDetail = Shopware.Store.register({
              */
             advancedModeSetting: {} as { value?: { advancedMode: { enabled: boolean } } },
             /**
-             * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+             * @deprecated tag:v6.9.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
              */
             modeSettings: [
                 'general_information',
@@ -218,12 +218,12 @@ const swProductDetail = Shopware.Store.register({
 
     actions: {
         /**
-         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         * @deprecated tag:v6.9.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
          */
         // eslint-disable-next-line @typescript-eslint/no-unused-vars -- callers still pass the card key until the action is removed
         showProductCard(key: string) {
             Shopware.Feature.triggerDeprecationOrThrow(
-                'V6_8_0_0',
+                'V6_9_0_0',
                 'swProductDetail.showProductCard() is deprecated. Will be removed without replacement.',
             );
 

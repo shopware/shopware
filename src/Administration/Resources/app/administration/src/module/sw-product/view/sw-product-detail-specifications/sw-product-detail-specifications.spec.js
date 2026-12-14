@@ -355,19 +355,29 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
 
     /**
      * @characterization
-     * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting` and `showProductCard()`.
+     * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
      */
-    it.deprecated('v6.8.0.0')('reports `showModeSetting` and `showProductCard()` as deprecated', async () => {
+    it.deprecated('v6.8.0.0')('reports `showModeSetting` as deprecated', async () => {
         const wrapper = await createWrapper();
 
         // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
         expect(wrapper.vm.showModeSetting).toBe(true);
-        // eslint-disable-next-line sw-test-rules/no-vm-access -- calling the deprecated method directly is what reports it
-        expect(wrapper.vm.showProductCard('measurement')).toBe(true);
 
         expect(deprecations).toHaveTriggered(
             'sw-product-detail-specifications.showModeSetting is deprecated. Will be removed without replacement.',
         );
+    });
+
+    /**
+     * @characterization
+     * @deprecated tag:v6.9.0 - Test will be removed together with `showProductCard()`.
+     */
+    it.deprecated('v6.9.0.0')('reports `showProductCard()` as deprecated', async () => {
+        const wrapper = await createWrapper();
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- calling the deprecated method directly is what reports it
+        expect(wrapper.vm.showProductCard('measurement')).toBe(true);
+
         expect(deprecations).toHaveTriggered(
             'sw-product-detail-specifications.showProductCard() is deprecated. Will be removed without replacement.',
         );
@@ -380,20 +390,38 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
 
         /**
          * @characterization
-         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting` and `showProductCard()`.
+         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
          */
-        it.deprecated('v6.8.0.0')('hides what overrides of `showModeSetting` and `showProductCard()` hide', async () => {
-            Shopware.Component.override('sw-product-detail-specifications', {
-                computed: {
-                    showModeSetting() {
-                        return false;
+        it.deprecated('v6.8.0.0')('hides the packaging fields that an override of `showModeSetting` hides', async () => {
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                Shopware.Component.override('sw-product-detail-specifications', {
+                    computed: {
+                        showModeSetting() {
+                            return false;
+                        },
                     },
-                },
-                methods: {
-                    showProductCard(key) {
-                        return !['measurement', 'properties', 'custom_fields'].includes(key);
+                });
+            });
+
+            const wrapper = await createWrapper();
+            await flushPromises();
+
+            expect(wrapper.get('.sw-product-packaging-form .sw-inherit-wrapper').attributes().style).toBe('display: none;');
+        });
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.9.0 - Test will be removed together with `showProductCard()`.
+         */
+        it.deprecated('v6.9.0.0')('hides the cards that an override of `showProductCard()` hides', async () => {
+            Shopware.Feature.silence('V6_9_0_0', () => {
+                Shopware.Component.override('sw-product-detail-specifications', {
+                    methods: {
+                        showProductCard(key) {
+                            return !['measurement', 'properties', 'custom_fields'].includes(key);
+                        },
                     },
-                },
+                });
             });
 
             const wrapper = await createWrapper();
@@ -407,7 +435,26 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
             expect(
                 wrapper.get('.sw-product-detail-specification__essential-characteristics').attributes().style,
             ).toBeFalsy();
-            expect(wrapper.get('.sw-product-packaging-form .sw-inherit-wrapper').attributes().style).toBe('display: none;');
+        });
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14272
+     */
+    it.activeFeatureFlags(['v6.9.0.0'])('shows every card of a physical product', async () => {
+        const wrapper = await createWrapper();
+        Shopware.Store.get('swProductDetail').customFieldSets = [{ customFields: [1, 2] }];
+        await flushPromises();
+
+        expect(wrapper.find('.sw-product-detail-specification__measurement').exists()).toBe(true);
+        expect(wrapper.find('.sw-product-detail-specification__selling-packaging').exists()).toBe(true);
+        [
+            'sw-product-properties-stub',
+            '.sw-product-detail-specification__essential-characteristics',
+            '.sw-product-detail-specification__custom-fields',
+        ].forEach((selector) => {
+            expect(wrapper.get(selector).attributes().style).toBeFalsy();
         });
     });
 

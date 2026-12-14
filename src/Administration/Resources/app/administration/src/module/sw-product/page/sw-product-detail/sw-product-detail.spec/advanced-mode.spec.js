@@ -61,18 +61,27 @@ describe('module/sw-product/page/sw-product-detail', () => {
 
     /**
      * @characterization
-     * @deprecated tag:v6.8.0 - Test will be removed together with `modeSettings`, `showModeSetting` and `advanceModeEnabled`.
+     * @deprecated tag:v6.9.0 - Test will be removed together with `modeSettings`.
      */
-    it.deprecated('v6.8.0.0')('reports `modeSettings`, `showModeSetting` and `advanceModeEnabled` as deprecated', () => {
-        /* eslint-disable sw-test-rules/no-vm-access -- reading the deprecated computeds directly is what reports them */
+    it.deprecated('v6.9.0.0')('reports `modeSettings` as deprecated', () => {
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
         expect(wrapper.vm.modeSettings).toEqual(Shopware.Store.get('swProductDetail').modeSettings);
-        expect(wrapper.vm.showModeSetting).toBe(true);
-        expect(wrapper.vm.advanceModeEnabled).toBe(true);
-        /* eslint-enable sw-test-rules/no-vm-access */
 
         expect(deprecations).toHaveTriggered(
             'sw-product-detail.modeSettings is deprecated. Will be removed without replacement.',
         );
+    });
+
+    /**
+     * @characterization
+     * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting` and `advanceModeEnabled`.
+     */
+    it.deprecated('v6.8.0.0')('reports `showModeSetting` and `advanceModeEnabled` as deprecated', () => {
+        /* eslint-disable sw-test-rules/no-vm-access -- reading the deprecated computeds directly is what reports them */
+        expect(wrapper.vm.showModeSetting).toBe(true);
+        expect(wrapper.vm.advanceModeEnabled).toBe(true);
+        /* eslint-enable sw-test-rules/no-vm-access */
+
         expect(deprecations).toHaveTriggered(
             'sw-product-detail.showModeSetting is deprecated. Will be removed without replacement.',
         );
@@ -199,12 +208,14 @@ describe('module/sw-product/page/sw-product-detail', () => {
          * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
          */
         it.deprecated('v6.8.0.0')('hides the tabs that an override of `showModeSetting` hides', async () => {
-            Shopware.Component.override('sw-product-detail', {
-                computed: {
-                    showModeSetting() {
-                        return false;
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                Shopware.Component.override('sw-product-detail', {
+                    computed: {
+                        showModeSetting() {
+                            return false;
+                        },
                     },
-                },
+                });
             });
 
             wrapper.unmount();

@@ -6,8 +6,8 @@
 
 <div v-else>
     {% block sw_product_detail_specifications_measurement %}
-    {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all cards since the advanced mode was removed #}
-    <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('measurement')">
+    {# @deprecated tag:v6.9.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all cards since the advanced mode was removed #}
+    <template v-if="feature.isActive('v6.9.0.0') || deprecatedShowProductCard('measurement')">
         <mt-card
             v-if="!isDigitalProduct"
             class="sw-product-detail-specification__measurement"
@@ -24,8 +24,8 @@
     {% endblock %}
 
     {% block sw_product_detail_specifications_measures_packaging %}
-    {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all cards since the advanced mode was removed #}
-    <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('selling_packaging')">
+    {# @deprecated tag:v6.9.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all cards since the advanced mode was removed #}
+    <template v-if="feature.isActive('v6.9.0.0') || deprecatedShowProductCard('selling_packaging')">
         <mt-card
             v-if="!isDigitalProduct"
             class="sw-product-detail-specification__selling-packaging"
@@ -52,21 +52,16 @@
     {% endblock %}
 
     {% block sw_product_detail_specifications_property %}
-    {# @deprecated tag:v6.8.0 - The `v-if` template will be removed and only the content of the `v-else` template stays, the product detail page always shows all cards since the advanced mode was removed #}
-    <template v-if="!feature.isActive('v6.8.0.0')">
-        <sw-product-properties
-            v-show="deprecatedShowProductCard('properties')"
-        />
-    </template>
-    <template v-else>
-        <sw-product-properties />
-    </template>
+    {# @deprecated tag:v6.9.0 - The `v-show` will be removed, the product detail page always shows all cards since the advanced mode was removed #}
+    <sw-product-properties
+        v-show="feature.isActive('v6.9.0.0') || deprecatedShowProductCard('properties')"
+    />
     {% endblock %}
 
     {% block sw_product_detail_specifications_essential_characteristics %}
-    {# @deprecated tag:v6.8.0 - The `v-show` will be removed, the product detail page always shows all cards since the advanced mode was removed #}
+    {# @deprecated tag:v6.9.0 - The `v-show` will be removed, the product detail page always shows all cards since the advanced mode was removed #}
     <mt-card
-        v-show="feature.isActive('v6.8.0.0') || deprecatedShowProductCard('essential_characteristics')"
+        v-show="feature.isActive('v6.9.0.0') || deprecatedShowProductCard('essential_characteristics')"
         class="sw-product-detail-specification__essential-characteristics"
         position-identifier="sw-product-detail-specifications-essential-characteristics"
         :title="$t('sw-product.specifications.cardTitleEssentialCharacteristics')"

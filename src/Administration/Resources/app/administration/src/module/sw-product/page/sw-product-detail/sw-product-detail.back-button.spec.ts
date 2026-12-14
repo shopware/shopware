@@ -113,12 +113,14 @@ describe('module/sw-product/page/sw-product-detail back button', () => {
         it.deprecated('v6.8.0.0')(
             'leads a variant back to the main product when an override of `advanceModeEnabled` says so',
             async () => {
-                Shopware.Component.override('sw-product-detail', {
-                    computed: {
-                        advanceModeEnabled() {
-                            return false;
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    Shopware.Component.override('sw-product-detail', {
+                        computed: {
+                            advanceModeEnabled() {
+                                return false;
+                            },
                         },
-                    },
+                    });
                 });
 
                 wrapper = await createWrapper();

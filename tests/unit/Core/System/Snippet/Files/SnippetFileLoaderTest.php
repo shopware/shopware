@@ -414,7 +414,7 @@ class SnippetFileLoaderTest extends TestCase
         $platformPath = mb_ltrim($platformPath, '/\\');
         $activePluginPath = Path::join($loader->getLocalePath('es-ES'), 'Plugins', 'activePlugin');
         $activePluginPath = mb_ltrim($activePluginPath, '/\\');
-        $actualPaths = array_map(static fn (RemoteSnippetFile $file) => $file->getPath(), $files);
+        $actualPaths = array_map(static fn (RemoteSnippetFile $file): string => $file->getPath(), $files);
 
         $expectedPaths = [
             Path::join($platformPath, 'storefront.json'),

@@ -71,7 +71,7 @@ class BlockedShippingMethodSwitcherTest extends TestCase
 
         // Assert notices
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof ShippingMethodChangedError
+            static fn ($error): bool => $error instanceof ShippingMethodChangedError
         );
 
         static::assertCount(0, $errorCollectionFiltered);
@@ -88,7 +88,7 @@ class BlockedShippingMethodSwitcherTest extends TestCase
 
         // Assert notices
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof ShippingMethodChangedError
+            static fn ($error): bool => $error instanceof ShippingMethodChangedError
         );
         static::assertCount(1, $errorCollectionFiltered);
         $error = $errorCollectionFiltered->first();
@@ -121,7 +121,7 @@ class BlockedShippingMethodSwitcherTest extends TestCase
 
         // Assert notices
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof ShippingMethodChangedError
+            static fn ($error): bool => $error instanceof ShippingMethodChangedError
         );
         static::assertCount(1, $errorCollectionFiltered);
         $error = $errorCollectionFiltered->first();
@@ -148,7 +148,7 @@ class BlockedShippingMethodSwitcherTest extends TestCase
         static::assertCount(2, $errorCollection);
         static::assertInstanceOf(ShippingMethodBlockedError::class, $errorCollection->get('shipping-method-blocked-default-shipping-method-id'));
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof ShippingMethodChangedError
+            static fn ($error): bool => $error instanceof ShippingMethodChangedError
         );
         static::assertCount(1, $errorCollectionFiltered);
         $error = $errorCollectionFiltered->first();
@@ -190,7 +190,7 @@ class BlockedShippingMethodSwitcherTest extends TestCase
 
         // Assert notices
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof ShippingMethodChangedError
+            static fn ($error): bool => $error instanceof ShippingMethodChangedError
         );
 
         static::assertCount(1, $errorCollectionFiltered);
@@ -234,7 +234,7 @@ class BlockedShippingMethodSwitcherTest extends TestCase
         static::assertSame('default-shipping-method-id', $newShippingMethod->getId());
 
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof ShippingMethodChangedError
+            static fn ($error): bool => $error instanceof ShippingMethodChangedError
         );
         static::assertCount(1, $errorCollectionFiltered);
         $error = $errorCollectionFiltered->first();
@@ -263,7 +263,7 @@ class BlockedShippingMethodSwitcherTest extends TestCase
 
         // Assert notices
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof ShippingMethodChangedError
+            static fn ($error): bool => $error instanceof ShippingMethodChangedError
         );
 
         static::assertCount(0, $errorCollectionFiltered);
@@ -289,7 +289,7 @@ class BlockedShippingMethodSwitcherTest extends TestCase
 
         // Assert notices
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof ShippingMethodChangedError
+            static fn ($error): bool => $error instanceof ShippingMethodChangedError
         );
         static::assertCount(1, $errorCollectionFiltered);
         $error = $errorCollectionFiltered->first();

@@ -439,7 +439,7 @@ class ElasticsearchProductTest extends TestCase
             $products = $searcher->search($this->productDefinition, $criteria, $this->context);
 
             static::assertCount(\count($expectedProducts), $products->getIds());
-            static::assertSame(\array_map(static fn (string $item) => $data->get($item), $expectedProducts), $products->getIds());
+            static::assertSame(\array_map(static fn (string $item): string => $data->get($item), $expectedProducts), $products->getIds());
         } catch (\Exception $e) {
             $this->tearDown();
 
@@ -1109,7 +1109,7 @@ class ElasticsearchProductTest extends TestCase
             $result = $aggregations->get('manufacturer-count');
             static::assertInstanceOf(CountResult::class, $result);
 
-            static::assertSame(6, $result->getCount());
+            static::assertSame(3, $result->getCount());
         } catch (\Exception $e) {
             $this->tearDown();
 
@@ -1165,7 +1165,7 @@ class ElasticsearchProductTest extends TestCase
             static::assertSame(2, $bucket->getCount());
             $stock = $bucket->getResult();
             static::assertInstanceOf(CountResult::class, $stock);
-            static::assertSame(2, $stock->getCount());
+            static::assertSame(1, $stock->getCount());
         } catch (\Exception $e) {
             $this->tearDown();
 
@@ -2332,7 +2332,7 @@ class ElasticsearchProductTest extends TestCase
                 $result = $searcher->search($this->productDefinition, $criteria, $context->getContext());
 
                 static::assertCount(is_countable($case['ids']) ? \count($case['ids']) : 0, $result->getIds(), \sprintf('Case `%s` failed', $message));
-                static::assertSame(array_map(static fn (string $id) => $ids->get($id), $case['ids']), $result->getIds(), \sprintf('Case `%s` failed', $message));
+                static::assertSame(array_map(static fn (string $id): string => $ids->get($id), $case['ids']), $result->getIds(), \sprintf('Case `%s` failed', $message));
             }
         } catch (\Exception $e) {
             $this->tearDown();

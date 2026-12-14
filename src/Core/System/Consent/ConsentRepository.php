@@ -35,7 +35,7 @@ class ConsentRepository
         );
 
         return array_map(
-            static fn (array $row) => new ConsentStateRecord(
+            static fn (array $row): ConsentStateRecord => new ConsentStateRecord(
                 $row['name'],
                 $row['identifier'],
                 ConsentStatus::from($row['state']),

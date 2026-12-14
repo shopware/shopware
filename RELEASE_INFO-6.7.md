@@ -477,6 +477,12 @@ It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
+### Product sets of a promotion use every item only once
+
+Since 6.6.10.0, an item in the cart could count for several product sets of the same promotion.
+A promotion with a set of 3 items and a set of 1 item was already granted for 3 items instead of 4.
+Every item counts for one product set again, so these carts can get a smaller discount than before.
+
 ## API
 
 ### App template priority requires a value when set explicitly

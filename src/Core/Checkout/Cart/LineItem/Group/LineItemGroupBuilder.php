@@ -15,7 +15,7 @@ use Symfony\Contracts\Service\ResetInterface;
 class LineItemGroupBuilder implements ResetInterface
 {
     /**
-     * @var array<string, LineItemGroupBuilderResult|null>
+     * @var array<string, LineItemGroupBuilderResult>
      */
     private array $results = [];
 
@@ -44,21 +44,17 @@ class LineItemGroupBuilder implements ResetInterface
      */
     public function findGroupPackages(array $groupDefinitions, Cart $cart, SalesChannelContext $context): LineItemGroupBuilderResult
     {
+        // the groups share the items of the cart, so a result is only valid for the same combination of groups
+        $cacheKey = implode('-', array_map(
+            static fn (LineItemGroupDefinition $groupDefinition): string => $groupDefinition->getId(),
+            $groupDefinitions
+        ));
+
+        if (isset($this->results[$cacheKey])) {
+            return $this->results[$cacheKey];
+        }
+
         $result = new LineItemGroupBuilderResult();
-
-        foreach ($groupDefinitions as $index => $groupDefinition) {
-            if (!\array_key_exists($groupDefinition->getId(), $this->results) || $this->results[$groupDefinition->getId()] === null) {
-                continue;
-            }
-
-            $result->addGroupResult($groupDefinition->getId(), $this->results[$groupDefinition->getId()]);
-
-            unset($groupDefinitions[$index]);
-        }
-
-        if ($groupDefinitions === []) {
-            return $result;
-        }
 
         // filter out all promotion items
         $cartProducts = $this->lineItemProvider->getProducts($cart);
@@ -68,48 +64,67 @@ class LineItemGroupBuilder implements ResetInterface
         // them when holding it in our actual hands.
         $restOfCart = $this->splitQuantities($cartProducts, $context);
 
-        foreach ($groupDefinitions as $groupDefinition) {
-            $sorter = $this->registry->getSorter($groupDefinition->getSorterKey());
-            $packager = $this->registry->getPackager($groupDefinition->getPackagerKey());
-
+        $itemsToConsider = [];
+        foreach ($groupDefinitions as $index => $groupDefinition) {
             // we have to sort our items first
             // otherwise it would be a "random" order when
             // adjusting the rest of our cart...
-            $restOfCart = $sorter->sort($restOfCart);
+            $sortedItems = $this->registry->getSorter($groupDefinition->getSorterKey())->sort($restOfCart);
 
             // get all items that match the current group definition
-            $itemsToConsider = $this->ruleMatcher->getMatchingItems($groupDefinition, $restOfCart, $context);
-
-            if ($itemsToConsider->count() <= 0) {
-                continue;
-            }
-
-            // try as long as groups can be
-            // found for the current definition
-            while (true) {
-                // now build a package with our packager
-                $group = $packager->buildGroupPackage($groupDefinition->getValue(), $itemsToConsider, $context);
-
-                // if we have no found items in our group, quit
-                if (!$group->hasItems()) {
-                    break;
-                }
-
-                // append the currently found group of items
-                // to our group definition inside our result object
-                $result->addGroup($groupDefinition, $group);
-
-                $itemsToConsider = $this->adjustRestOfCart($group->getItems(), $itemsToConsider);
-
-                if ($itemsToConsider->count() <= 0) {
-                    break;
-                }
-            }
-
-            $this->results[$groupDefinition->getId()] = $result->getResult($groupDefinition->getId());
+            $itemsToConsider[$index] = $this->ruleMatcher->getMatchingItems($groupDefinition, $sortedItems, $context);
         }
 
-        return $result;
+        // the group with the fewest matching items picks first,
+        // otherwise a group without rules could take the only item that another group needs
+        uasort($itemsToConsider, static fn (LineItemFlatCollection $a, LineItemFlatCollection $b): int => $a->count() <=> $b->count());
+
+        // build one complete set of groups after another,
+        // otherwise the first group could take the items of all sets
+        do {
+            $canHaveAnotherSet = $this->addSet($groupDefinitions, $itemsToConsider, $result, $context);
+        } while ($canHaveAnotherSet);
+
+        return $this->results[$cacheKey] = $result;
+    }
+
+    /**
+     * Adds one package for every group and takes its items from the rest of the cart.
+     *
+     * @param LineItemGroupDefinition[] $groupDefinitions
+     * @param array<LineItemFlatCollection> $itemsToConsider
+     *
+     * @return bool if there can be another set
+     */
+    private function addSet(array $groupDefinitions, array $itemsToConsider, LineItemGroupBuilderResult $result, SalesChannelContext $context): bool
+    {
+        foreach ($itemsToConsider as $index => $items) {
+            if ($items->count() === 0) {
+                return false;
+            }
+
+            $groupDefinition = $groupDefinitions[$index];
+
+            // now build a package with our packager
+            $group = $this->registry->getPackager($groupDefinition->getPackagerKey())
+                ->buildGroupPackage($groupDefinition->getValue(), $items, $context);
+
+            // if we have no found items in our group, quit
+            if (!$group->hasItems()) {
+                return false;
+            }
+
+            // append the currently found group of items
+            // to our group definition inside our result object
+            $result->addGroup($groupDefinition, $group);
+
+            // an item can only be part of one group
+            foreach ($itemsToConsider as $otherItems) {
+                $this->adjustRestOfCart($group->getItems(), $otherItems);
+            }
+        }
+
+        return $itemsToConsider !== [];
     }
 
     /**

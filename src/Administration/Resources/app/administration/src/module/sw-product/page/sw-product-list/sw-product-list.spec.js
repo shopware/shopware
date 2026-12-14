@@ -16,6 +16,7 @@ const CURRENCY_ID = {
 };
 
 let lastProductSearchCriteria = null;
+let currencyDataOverride = null;
 
 function mockContext() {
     return {
@@ -279,7 +280,7 @@ async function createWrapper() {
                             }
 
                             return {
-                                search: () => Promise.resolve(getCurrencyData()),
+                                search: () => Promise.resolve(currencyDataOverride ?? getCurrencyData()),
                             };
                         },
                     },
@@ -386,6 +387,7 @@ describe('module/sw-product/page/sw-product-list', () => {
         allowDeprecation('sw-product-list.dateFilter is deprecated');
         jest.restoreAllMocks();
         lastProductSearchCriteria = null;
+        currencyDataOverride = null;
         jest.spyOn(Shopware.Service('userConfigService'), 'search').mockResolvedValue({ data: {} });
         jest.spyOn(Shopware.Service('userConfigService'), 'upsert').mockResolvedValue();
 
@@ -428,6 +430,30 @@ describe('module/sw-product/page/sw-product-list', () => {
         // verify that grid did not crash when sorting for prices
         const skeletonElement = wrapper.find('.sw-data-grid-skeleton');
         expect(skeletonElement.exists()).toBe(false);
+    });
+
+    /**
+     * The price column header showed "null" when a currency had no translation in the Admin language.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/1519
+     */
+    it('labels price columns with the translated currency name', async () => {
+        currencyDataOverride = [
+            {
+                ...getCurrencyData()[0],
+                name: null,
+                translated: { name: 'Euro' },
+            },
+        ];
+
+        wrapper.unmount();
+        wrapper = (await createWrapper()).wrapper;
+        await flushPromises();
+
+        const headerTexts = wrapper.findAll('.sw-data-grid__cell--header').map((header) => header.text());
+
+        expect(headerTexts).toContain('Euro');
+        expect(headerTexts).not.toContain('null');
     });
 
     it('loads currencies through the shared cache path', async () => {

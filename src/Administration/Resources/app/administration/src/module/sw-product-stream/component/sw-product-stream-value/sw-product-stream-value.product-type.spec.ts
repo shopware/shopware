@@ -74,15 +74,13 @@ describe('sw-product-stream-value product type', () => {
          */
         it.deprecated('v6.8.0.0')('offers the options of an override of productStateOptions', async () => {
             const options = [{ label: 'Custom', value: 'is-custom' }];
-            Shopware.Feature.silence('V6_8_0_0', () =>
-                Shopware.Component.override('sw-product-stream-value', {
-                    computed: {
-                        productStateOptions() {
-                            return options;
-                        },
+            Shopware.Component.override('sw-product-stream-value', {
+                computed: {
+                    productStateOptions() {
+                        return options;
                     },
-                }),
-            );
+                },
+            });
 
             const wrapper = await createWrapper('states', 'json_list');
 

@@ -287,15 +287,13 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
          * @characterization
          */
         it.deprecated('v6.8.0.0')('shows the files card from an override of productStates', async () => {
-            Shopware.Feature.silence('V6_8_0_0', () =>
-                Shopware.Component.override('sw-product-detail-base', {
-                    computed: {
-                        productStates() {
-                            return ['is-download'];
-                        },
+            Shopware.Component.override('sw-product-detail-base', {
+                computed: {
+                    productStates() {
+                        return ['is-download'];
                     },
-                }),
-            );
+                },
+            });
 
             const wrapper = await createWrapper();
             await flushPromises();

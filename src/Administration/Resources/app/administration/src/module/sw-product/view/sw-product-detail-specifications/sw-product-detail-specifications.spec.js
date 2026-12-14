@@ -647,15 +647,13 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
          * @characterization
          */
         it.deprecated('v6.8.0.0')('hides the Measurement card from an override of productStates', async () => {
-            Shopware.Feature.silence('V6_8_0_0', () =>
-                Shopware.Component.override('sw-product-detail-specifications', {
-                    computed: {
-                        productStates() {
-                            return ['is-download'];
-                        },
+            Shopware.Component.override('sw-product-detail-specifications', {
+                computed: {
+                    productStates() {
+                        return ['is-download'];
                     },
-                }),
-            );
+                },
+            });
 
             const wrapper = await createWrapper();
             await flushPromises();

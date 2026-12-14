@@ -1931,6 +1931,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                         },
                     }),
                 );
+                const setListener = jest.spyOn(DocumentApiService.prototype, 'setListener');
 
                 wrapper = await createWrapper();
 
@@ -1947,9 +1948,11 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
 
                 expect(wrapper.find('.sw-order-document-settings-modal').exists()).toBe(true);
                 expect(wrapper.find('.sw-order-document-settings-invoice-modal__document-number').exists()).toBe(false);
-                expect(documentService.$listener).toEqual(expect.any(Function));
+                expect(setListener).toHaveBeenCalledTimes(1);
                 expect(deprecations).not.toHaveTriggered('sw-order-document-card.');
                 expect(deprecations).not.toHaveTriggered('documentService.setListener()');
+
+                setListener.mockRestore();
             },
         );
     });

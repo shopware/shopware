@@ -25,7 +25,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  *
  * A record is identified by the full primary key of its entity, as the DAL writes it:
  * - an entity with an `id` by its `id`, a translation or a mapping by its key fields, for example `productId` and `languageId`;
- * - the `versionId` of a versioned entity is the one of the record if that is a valid id, else the version of the context;
+ * - the `versionId` of a versioned entity is the one of the record if that is a valid id, in any case, else the version of the context;
  * - a reference version field, such as the `productVersionId` of a product translation, is the one of the record if
  *   that is a valid id, else the live version, as the DAL writes a record without it to the live version.
  *
@@ -135,13 +135,13 @@ final class McpRecordExistence
         foreach ($definition->getPrimaryKeys() as $field) {
             $name = $field->getPropertyName();
             $value = $record[$name] ?? null;
-            $valid = \is_string($value) && Uuid::isValid($value);
 
-            if ($field instanceof VersionField) {
-                $version[$name] = $valid ? $value : $contextVersionId;
-            } elseif ($field instanceof ReferenceVersionField) {
-                $version[$name] = $valid ? $value : Defaults::LIVE_VERSION;
-            } elseif ($valid) {
+            if ($field instanceof VersionField || $field instanceof ReferenceVersionField) {
+                // The DAL writes a version as given, upper case included, without validating it as an id.
+                $value = \is_string($value) ? strtolower($value) : null;
+                $valid = $value !== null && Uuid::isValid($value);
+                $version[$name] = $valid ? $value : ($field instanceof VersionField ? $contextVersionId : Defaults::LIVE_VERSION);
+            } elseif (\is_string($value) && Uuid::isValid($value)) {
                 $identity[$name] = $value;
             } else {
                 return null;

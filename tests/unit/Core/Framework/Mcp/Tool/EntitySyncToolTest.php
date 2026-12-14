@@ -38,6 +38,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
 use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
+use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\Tax\TaxDefinition;
@@ -657,7 +658,7 @@ class EntitySyncToolTest extends TestCase
 
     private function validator(): McpWritePayloadValidator
     {
-        return new McpWritePayloadValidator($this->mapper(), static::createStub(DefinitionInstanceRegistry::class), static::createStub(Connection::class));
+        return new McpWritePayloadValidator($this->mapper(), new McpRecordExistence(static::createStub(Connection::class)));
     }
 
     private function contextProvider(Context $context): McpContextProvider

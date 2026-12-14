@@ -42,4 +42,8 @@ blocks
       sw_settings_content_card_view
         sw_settings_content_card_content_grid
         sw_settings_content_card_view_header
+
+position-ids
+  sw-settings-index  componentSection  host=sw-extension-component-section  block=sw_settings_content_card_view
+  sw-settings-index-content  attribute  host=div  block=sw_settings_content_card_content_grid
 ```

@@ -13,6 +13,7 @@ use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufactu
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturerTranslation\ProductManufacturerTranslationDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
@@ -41,6 +42,48 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[CoversClass(EntityDefinitionQueryHelper::class)]
 class EntityDefinitionQueryHelperTest extends TestCase
 {
+    /**
+     * @param non-empty-list<string> $expected
+     */
+    #[DataProvider('translationChainProvider')]
+    public function testTranslationChain(int $languageCount, bool $includeParent, array $expected): void
+    {
+        $context = Context::createDefaultContext();
+        $context->assign(['languageIdChain' => array_fill(0, $languageCount, Defaults::LANGUAGE_SYSTEM)]);
+
+        static::assertSame($expected, EntityDefinitionQueryHelper::buildTranslationChain('product', $context, $includeParent));
+        static::assertSame($expected[0], EntityDefinitionQueryHelper::getTranslationRoot('product', $context));
+    }
+
+    /**
+     * @return iterable<string, array{positive-int, bool, non-empty-list<string>}>
+     */
+    public static function translationChainProvider(): iterable
+    {
+        yield 'system language' => [1, false, ['product.translation']];
+        yield 'system language with parent' => [1, true, ['product.translation', 'product.parent.translation']];
+        yield 'one fallback' => [2, false, ['product.translation.override_1', 'product.translation']];
+        yield 'one fallback with parent' => [2, true, [
+            'product.translation.override_1', 'product.parent.translation.override_1',
+            'product.translation', 'product.parent.translation',
+        ]];
+        yield 'two fallbacks' => [3, false, [
+            'product.translation.override_2', 'product.translation.override_1', 'product.translation',
+        ]];
+        yield 'two fallbacks with parent' => [3, true, [
+            'product.translation.override_2', 'product.parent.translation.override_2',
+            'product.translation.override_1', 'product.parent.translation.override_1',
+            'product.translation', 'product.parent.translation',
+        ]];
+    }
+
+    public function testTranslationRootSupportsNestedAliases(): void
+    {
+        $context = Context::createDefaultContext();
+
+        static::assertSame('product.manufacturer.translation', EntityDefinitionQueryHelper::getTranslationRoot('product.manufacturer', $context));
+    }
+
     #[DataProvider('provideTestGetRoot')]
     public function testGetRoot(string $accessor, ?string $expectedRoot): void
     {

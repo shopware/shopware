@@ -101,11 +101,11 @@ class ScriptResponseFactoryFacade
 
         $method = __METHOD__;
         if ($this->scriptController === null) {
-            Feature::silent('v6.8.0.0', static fn () => throw ScriptException::storefrontBundleMissingForHookMethod($method));
+            Feature::silent('v6.8.0.0', static fn (): never => throw ScriptException::storefrontBundleMissingForHookMethod($method));
         }
 
         if ($this->salesChannelContext === null) {
-            Feature::silent('v6.8.0.0', static fn () => throw ScriptException::hookMethodOutsideOfSalesChannelContext($method));
+            Feature::silent('v6.8.0.0', static fn (): never => throw ScriptException::hookMethodOutsideOfSalesChannelContext($method));
         }
 
         $inner = $this->scriptController->renderStorefrontForScript($view, $parameters);

@@ -42,11 +42,13 @@ class CustomerRecoveryRouteTest extends TestCase
         $this->hash = Random::getAlphanumericString(32);
         $this->hashId = Uuid::randomHex();
 
+        $hasher = static::getContainer()->get('shopware.recovery_token_hasher.customer');
+
         static::getContainer()->get('customer_recovery.repository')->create([
             [
                 'id' => $this->hashId,
                 'customerId' => $customerId,
-                'hash' => $this->hash,
+                'hash' => $hasher->fingerprint($this->hash),
             ],
         ], Context::createDefaultContext());
     }

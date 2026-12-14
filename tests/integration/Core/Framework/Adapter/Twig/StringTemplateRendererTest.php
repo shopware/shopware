@@ -112,7 +112,7 @@ TWIG;
         $translator = static::createStub(Translator::class);
         $translator
             ->method('trans')
-            ->willReturnCallback(static function (string $id) {
+            ->willReturnCallback(static function (string $id): string {
                 if ($id === 'general.homeLink') {
                     return 'Home';
                 }

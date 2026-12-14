@@ -37,8 +37,7 @@ class ProductSearchConfigHydrator extends EntityHydrator
         }
         $entity->language = $this->manyToOne($row, $root, $definition->getField('language'), $context);
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context);
 
         return $entity;
     }

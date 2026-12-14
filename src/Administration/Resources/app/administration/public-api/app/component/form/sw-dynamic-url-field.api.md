@@ -40,6 +40,7 @@ methods
   createdComponent(): void  [private]
   getCategoryCollection(categoryId: EntityKey<'category'>): Promise<EntityCollection<'category'>>  [private]
   getEmptyCategoryCollection(): EntityCollection<'category'>  [private]
+  onLinkChange(link: string): void  [private]
   onSelectFieldChange(selectedLinkCategory: string): void  [private]
   parseLink(link: string): Promise<{ type: LinkCategories; target: string }>  [private]
   prepareLink(): string  [private]

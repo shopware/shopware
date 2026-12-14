@@ -113,6 +113,25 @@ class McpToolRegistrationTest extends TestCase
         static::assertGreaterThan(0, $checked);
     }
 
+    /**
+     * A model that has to write two entities together reads the descriptions to choose between upsert and sync, so
+     * both have to say which one is atomic.
+     */
+    public function testUpsertAndSyncDescriptionsSayWhichWritesAtomically(): void
+    {
+        $registry = $this->registry(self::ADMIN);
+
+        $sync = $registry->getTool('shopware-entity-sync')->tool->description;
+        static::assertIsString($sync);
+        static::assertStringContainsString('in a single call and one database transaction', $sync);
+        static::assertStringContainsString('Either every operation is written or none is', $sync);
+
+        $upsert = $registry->getTool('shopware-entity-upsert')->tool->description;
+        static::assertIsString($upsert);
+        static::assertStringContainsString('Each call writes one entity and commits on its own', $upsert);
+        static::assertStringContainsString('use shopware-entity-sync', $upsert);
+    }
+
     public static function servers(): \Generator
     {
         yield 'admin' => [self::ADMIN];

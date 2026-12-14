@@ -397,6 +397,8 @@ class Kernel extends HttpKernel
         // @deprecated tag:v6.8.0 - remove the `property_exists` check, the property always exists with Symfony 8
         if (property_exists($this, 'bundleClasses')) {
             $this->bundleClasses = [];
+            // `dumpContainer()` removes the compiled bundle list, but a process that stops before that leaves it behind.
+            (new Filesystem())->remove($this->getBuildDir() . \DIRECTORY_SEPARATOR . $this->getContainerClass() . '.bundles.php');
         }
 
         parent::initializeBundles();

@@ -17,6 +17,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Controller\AuthController as AdminAuthController;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\RateLimiter\RateLimiterFactory;
@@ -253,7 +254,8 @@ class RateLimiterTest extends TestCase
 
             if ($i >= self::TEST_THROTTLE_LIMIT) {
                 static::assertSame(429, (int) $response['errors'][0]['status']);
-                static::assertSame('FRAMEWORK__NOTIFICATION_THROTTLED', $response['errors'][0]['code']);
+                // @deprecated tag:v6.8.0 - Only `FRAMEWORK__AUTH_THROTTLED` remains
+                static::assertSame(Feature::isActive('v6.8.0.0') ? 'FRAMEWORK__AUTH_THROTTLED' : 'FRAMEWORK__NOTIFICATION_THROTTLED', $response['errors'][0]['code']);
             } else {
                 static::assertSame(400, (int) $response['errors'][0]['status']);
                 static::assertSame('6', $response['errors'][0]['code']);
@@ -285,7 +287,8 @@ class RateLimiterTest extends TestCase
 
             if ($i >= self::TEST_THROTTLE_LIMIT) {
                 static::assertSame(429, (int) $response['errors'][0]['status']);
-                static::assertSame('FRAMEWORK__NOTIFICATION_THROTTLED', $response['errors'][0]['code']);
+                // @deprecated tag:v6.8.0 - Only `FRAMEWORK__AUTH_THROTTLED` remains
+                static::assertSame(Feature::isActive('v6.8.0.0') ? 'FRAMEWORK__AUTH_THROTTLED' : 'FRAMEWORK__NOTIFICATION_THROTTLED', $response['errors'][0]['code']);
             } else {
                 static::assertSame(400, (int) $response['errors'][0]['status']);
                 static::assertSame('6', $response['errors'][0]['code']);
@@ -317,7 +320,8 @@ class RateLimiterTest extends TestCase
 
             if ($i >= self::TEST_THROTTLE_LIMIT) {
                 static::assertSame(429, (int) $response['errors'][0]['status']);
-                static::assertSame('FRAMEWORK__NOTIFICATION_THROTTLED', $response['errors'][0]['code']);
+                // @deprecated tag:v6.8.0 - Only `FRAMEWORK__AUTH_THROTTLED` remains
+                static::assertSame(Feature::isActive('v6.8.0.0') ? 'FRAMEWORK__AUTH_THROTTLED' : 'FRAMEWORK__NOTIFICATION_THROTTLED', $response['errors'][0]['code']);
             } else {
                 static::assertSame(400, (int) $response['errors'][0]['status']);
                 static::assertSame('6', $response['errors'][0]['code']);

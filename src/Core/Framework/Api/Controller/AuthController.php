@@ -8,6 +8,7 @@ use League\OAuth2\Server\Exception\OAuthServerException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Shopware\Core\Framework\Api\ApiException;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
@@ -49,7 +50,12 @@ class AuthController extends AbstractController
             $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::OAUTH_USER, $usernameKey);
             $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::OAUTH_CLIENT, $clientIpKey);
         } catch (RateLimitExceededException $exception) {
-            throw ApiException::notificationThrottled($exception->getWaitTime(), $exception);
+            if (!Feature::isActive('v6.8.0.0')) {
+                // @deprecated tag:v6.8.0 - Remove this branch, only `ApiException::authThrottled` remains
+                throw ApiException::notificationThrottled($exception->getWaitTime(), $exception);
+            }
+
+            throw ApiException::authThrottled($exception->getWaitTime(), $exception);
         }
 
         $psr7Request = $this->psrHttpFactory->createRequest($request);

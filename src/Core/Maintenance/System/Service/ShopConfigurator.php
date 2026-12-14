@@ -378,11 +378,11 @@ class ShopConfigurator
 
     private function swapDefaultLanguageId(string $newLanguageId): void
     {
-        RetryableTransaction::retryable($this->connection, static function (Connection $connection) use ($newLanguageId): void {
+        RetryableTransaction::retryable($this->connection, function (Connection $connection) use ($newLanguageId): void {
             $systemLanguageId = Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM);
             $previousSystemLanguageNewId = Uuid::randomBytes();
 
-            $detached = self::detachLanguageRestrictedRows($connection, [$systemLanguageId, $newLanguageId]);
+            $detached = $this->detachLanguageRestrictedRows($connection, [$systemLanguageId, $newLanguageId]);
 
             $stmt = $connection->prepare(
                 'UPDATE language
@@ -402,7 +402,7 @@ class ShopConfigurator
                 'oldId' => $newLanguageId,
             ]);
 
-            self::reattachLanguageRestrictedRows($connection, $detached, [
+            $this->reattachLanguageRestrictedRows($connection, $detached, [
                 Defaults::LANGUAGE_SYSTEM => $previousSystemLanguageNewId,
                 Uuid::fromBytesToHex($newLanguageId) => $systemLanguageId,
             ]);
@@ -419,7 +419,7 @@ class ShopConfigurator
      *
      * @return array<string, array{column: string, rows: list<array<string, string>>}>
      */
-    private static function detachLanguageRestrictedRows(Connection $connection, array $languageIds): array
+    private function detachLanguageRestrictedRows(Connection $connection, array $languageIds): array
     {
         /** @var array<string, string> $columns table => column */
         $columns = $connection->fetchAllKeyValue(
@@ -464,7 +464,7 @@ class ShopConfigurator
      * @param array<string, array{column: string, rows: list<array<string, string>>}> $detached
      * @param array<string, string> $languageIdMapping previous language id (hex) => new language id (bytes)
      */
-    private static function reattachLanguageRestrictedRows(Connection $connection, array $detached, array $languageIdMapping): void
+    private function reattachLanguageRestrictedRows(Connection $connection, array $detached, array $languageIdMapping): void
     {
         $queue = new MultiInsertQueryQueue($connection);
 

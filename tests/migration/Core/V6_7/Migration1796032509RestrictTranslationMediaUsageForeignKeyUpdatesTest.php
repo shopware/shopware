@@ -43,7 +43,7 @@ class Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdatesTest exte
         (new Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates())->update($this->connection);
         (new IndexerQueuer($this->connection))->finishIndexer([
             'cms_page_media_usage.indexer',
-            ...array_map(static fn (string $table) => $table . '.indexer', self::TABLES),
+            ...array_map(static fn (string $table): string => $table . '.indexer', self::TABLES),
         ]);
     }
 

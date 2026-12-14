@@ -712,6 +712,12 @@ The method `loadLanguage()` and the computed property `languageCriteria` of the 
 `Shopware.Context.api.language` is already loaded at startup and on every language switch, so the page stops calling `loadLanguage()` on a language switch with v6.8.0.
 Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
 
+### The variants view no longer passes `productStates` to the variants overview
+
+`sw-product-detail-variants` no longer passes the deprecated `productStates` prop to `sw-product-variants-overview`.
+Overrides of `sw-product-variants-overview` that read the prop get its default `['all']`; read the `productType` prop instead, which carries the active tab.
+The prop is removed in 6.8.
+
 ### Core popovers render with `mt-floating-ui` before 6.8
 
 `sw-context-button`, `sw-select-result-list`, `sw-multi-tag-select`, `sw-media-field` and `sw-condition-unit-menu` render their popovers with `mt-floating-ui` instead of the deprecated `sw-popover`, also while `V6_8_0_0` is off.

@@ -7,17 +7,22 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductException;
+use Shopware\Core\Content\Product\SalesChannel\Document\ProductDocumentRoute;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * @internal
@@ -182,6 +187,27 @@ class ProductDocumentRouteTest extends TestCase
 
         static::assertSame(404, $this->browser->getResponse()->getStatusCode());
         static::assertSame(ProductException::productNotFound($this->ids->get('hidden'))->getErrorCode(), $this->decode()['errors'][0]['code']);
+    }
+
+    public function testLoadForProductLoadsInheritedPublicDocumentsInDefaultOrder(): void
+    {
+        $this->browser->request('GET', '/store-api/context');
+        $contextResponse = $this->decode();
+        $salesChannelContext = static::getContainer()->get(SalesChannelContextFactory::class)->create(
+            $contextResponse['token'],
+            $this->ids->get('sales-channel'),
+        );
+
+        $variant = new SalesChannelProductEntity();
+        $variant->setId($this->ids->get('drill-red'));
+        $variant->setParentId($this->ids->get('drill'));
+
+        $documents = static::getContainer()->get(ProductDocumentRoute::class)
+            ->loadForProduct($variant, new Request(), $salesChannelContext, new Criteria())
+            ->getDocuments();
+
+        static::assertSame([$this->ids->get('manual-document')], array_values($documents->getIds()));
+        static::assertSame($this->ids->get('manual'), $documents->first()?->getMedia()?->getId());
     }
 
     /**

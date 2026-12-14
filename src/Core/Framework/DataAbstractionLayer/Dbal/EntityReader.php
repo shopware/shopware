@@ -262,7 +262,7 @@ class EntityReader implements EntityReaderInterface
                 if (!$projection instanceof Projection) {
                     throw DataAbstractionLayerException::invalidProjection($projected->serviceId);
                 }
-                $projection->project($criteria, $definition, $field, $root, $query);
+                $projection->project($criteria, $definition, $field, $root, $query, $context);
 
                 continue;
             }
@@ -1245,7 +1245,7 @@ class EntityReader implements EntityReaderInterface
         $wrapper->andWhere($root . '.id IN (:rootIds)');
 
         $bytes = $collection->map(
-            static fn (Entity $entity) => Uuid::fromHexToBytes($entity->getUniqueIdentifier())
+            static fn (Entity $entity): string => Uuid::fromHexToBytes($entity->getUniqueIdentifier())
         );
 
         if ($definition->isInheritanceAware() && $context->considerInheritance()) {

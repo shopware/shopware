@@ -793,6 +793,7 @@ export default {
             }
 
             this.validationWarnings = [];
+            this.missingElements = [];
             Shopware.Store.get('error').resetApiErrors();
 
             const valid = [
@@ -880,6 +881,7 @@ export default {
                         valid = false;
                     } else if (!uniqueSlotCount?.[index]) {
                         affectedWarningElements.push(this.$t(`sw-cms.elements.${index}.label`));
+                        this.missingElements.push(index);
                     }
                 });
 

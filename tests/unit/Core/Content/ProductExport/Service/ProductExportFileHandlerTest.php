@@ -6,6 +6,7 @@ use League\Flysystem\DirectoryListing;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
+use League\Flysystem\StorageAttributes;
 use League\Flysystem\UnableToMoveFile;
 use League\Flysystem\UnableToWriteFile;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -165,7 +166,7 @@ class ProductExportFileHandlerTest extends TestCase
     private function listFiles(FilesystemOperator $fileSystem): array
     {
         return array_values(array_map(
-            static fn ($item) => $item->path(),
+            static fn (StorageAttributes $item): string => $item->path(),
             $fileSystem->listContents('export', true)->toArray()
         ));
     }

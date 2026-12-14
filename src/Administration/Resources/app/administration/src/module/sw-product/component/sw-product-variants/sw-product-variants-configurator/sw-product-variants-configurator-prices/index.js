@@ -44,7 +44,7 @@ export default {
             return this.currencies.map((currency) => {
                 return {
                     id: currency.id,
-                    name: currency.name,
+                    name: currency.translated?.name || currency.name,
                     symbol: currency.symbol,
                 };
             });

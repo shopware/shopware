@@ -73,10 +73,20 @@ class UpdateHtaccess implements EventSubscriberInterface
         }
     }
 
+    /**
+     * @codeCoverageIgnore
+     *
+     * @see \Shopware\Tests\Integration\Core\Framework\Update\Services\UpdateHtaccessTest
+     */
     private function updateByMarkers(string $path): void
     {
         [$pre, $_, $post] = $this->getLinesFromMarkedFile($path);
         [$_, $existing, $_] = $this->getLinesFromMarkedFile($path . '.dist');
+
+        // Without a block from the dist file there is nothing to update, an empty block would remove the rules.
+        if ($existing === []) {
+            return;
+        }
 
         if (!\in_array(self::INSTRUCTIONS, $existing, true)) {
             array_unshift($existing, self::INSTRUCTIONS);
@@ -97,14 +107,16 @@ class UpdateHtaccess implements EventSubscriberInterface
 
     /**
      * @return array{0: list<string>, 1: list<string>, 2: list<string>}
+     *
+     * @codeCoverageIgnore
+     *
+     * @see \Shopware\Tests\Integration\Core\Framework\Update\Services\UpdateHtaccessTest
      */
     private function getLinesFromMarkedFile(string $path): array
     {
-        $fp = fopen($path, 'rb+');
+        $fp = is_readable($path) ? fopen($path, 'rb') : false;
         if (!$fp) {
-            // @codeCoverageIgnoreStart
             return [[], [], []];
-            // @codeCoverageIgnoreEnd
         }
 
         $lines = [];
@@ -113,6 +125,7 @@ class UpdateHtaccess implements EventSubscriberInterface
                 $lines[] = rtrim($line, "\r\n");
             }
         }
+        fclose($fp);
 
         $foundStart = false;
         $foundStop = false;

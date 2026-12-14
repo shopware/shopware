@@ -117,7 +117,7 @@ class ProductPriceCalculator extends AbstractProductPriceCalculator
         if ($prices === null) {
             return;
         }
-        $prices->sort(fn (Entity $a, Entity $b) => $a->get('quantityStart') <=> $b->get('quantityStart'));
+        $prices->sort(fn (Entity $a, Entity $b): int => $a->get('quantityStart') <=> $b->get('quantityStart'));
 
         $reference = ReferencePriceDto::createFromEntity($product);
 
@@ -319,7 +319,7 @@ class ProductPriceCalculator extends AbstractProductPriceCalculator
                 continue;
             }
 
-            return $rules->filter(fn (Entity $price) => $ruleId === $price->get('ruleId'));
+            return $rules->filter(fn (Entity $price): bool => $ruleId === $price->get('ruleId'));
         }
 
         return null;

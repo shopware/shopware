@@ -90,30 +90,6 @@ describe('module/sw-product/page/sw-product-detail', () => {
         );
     });
 
-    it('should always show the correct menu, even with the defaults not matching the userConfig', async () => {
-        const keys = ['general_information', 'prices', 'deliverability'];
-        const mockKey = 'mock_key_without_result';
-        const settings = [...keys].map((key) => {
-            return {
-                enabled: false,
-                key,
-                label: key,
-                name: 'general',
-            };
-        });
-        await flushPromises();
-
-        settings.forEach((entry) => {
-            expect(entry.enabled).toBe(!keys.includes(entry.key));
-        });
-
-        keys.forEach((key) => {
-            expect(settings.some((entry) => entry.key === key)).toBe(true);
-        });
-
-        expect(settings.some((entry) => entry.key === mockKey)).toBeFalsy();
-    });
-
     /**
      * Cards hidden while editing a product stayed hidden when creating a new one.
      * @regression

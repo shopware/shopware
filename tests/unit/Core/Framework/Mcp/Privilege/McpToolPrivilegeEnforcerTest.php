@@ -490,7 +490,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             $connection->expects($this->never())->method('fetchOne');
         } elseif (\is_callable($exists)) {
             $connection->expects($this->once())->method('fetchOne')->willReturnCallback(
-                static fn (string $query, array $params) => $exists($query, $params) ? 1 : false
+                static fn (string $query, array $params): int|false => $exists($query, $params) ? 1 : false
             );
         } else {
             $connection->expects($this->once())->method('fetchOne')->willReturn($exists ? 1 : false);

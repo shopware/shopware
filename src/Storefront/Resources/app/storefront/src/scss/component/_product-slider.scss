@@ -12,10 +12,38 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
         border-radius: $border-radius;
         padding: 25px;
     }
+
+    // Make room for the 30px wide arrow buttons plus a small gap, so they do not touch the first and last box.
+    &.has-nav-outside {
+        padding-left: 40px;
+        padding-right: 40px;
+
+        // The padding is wider than the gutter, so clip the slides to keep the next one from showing in it.
+        .tns-ovh {
+            overflow: hidden;
+        }
+    }
 }
 
 .product-slider-container {
     padding-bottom: 1px; // prevents border cut-off from tiny-slider
+
+    // tiny-slider renders the slides as `inline-block`, so each product box only gets the height of its own content.
+    // As flex items the slides stretch to the tallest one, and the box grows to fill its slide.
+    // `flex-grow` instead of the box's `height: 100%` keeps a margin on the box (e.g. in cross-selling) inside the slide.
+    &.tns-horizontal.tns-subpixel {
+        display: flex;
+
+        .product-slider-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .product-box {
+            height: auto;
+            flex-grow: 1;
+        }
+    }
 }
 
 .product-slider-controls-prev,
@@ -30,11 +58,7 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
 }
 
 .product-slider-controls-prev {
-    left: -10px;
-
-    &.has-border {
-        left: 0;
-    }
+    left: 0;
 
     &.is-nav-prev-inside {
         left: 0;
@@ -46,11 +70,7 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
 }
 
 .product-slider-controls-next {
-    right: -10px;
-
-    &.has-border {
-        right: 0;
-    }
+    right: 0;
 
     &.is-nav-next-inside {
         right: 0;

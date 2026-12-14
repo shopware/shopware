@@ -134,6 +134,7 @@ use Shopware\Core\Framework\ContentSystem\Rendering\ContextDeliveryResolver;
 use Shopware\Core\Framework\ContentSystem\Rendering\ContextDistributor;
 use Shopware\Core\Framework\ContentSystem\Rendering\ElementDataResolver;
 use Shopware\Core\Framework\ContentSystem\Rendering\ElementLowering;
+use Shopware\Core\Framework\ContentSystem\Rendering\NestedRepeatedSlotEmptier;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElementFactory;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedTreeFactory;
 use Shopware\Core\Framework\ContentSystem\Rendering\WiringPlanner;
@@ -452,6 +453,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(VirtualRootWrapper::class),
             service(PartialRenderer::class),
             service(ResolvedValueIndexFactory::class),
+            service(NestedRepeatedSlotEmptier::class),
+        ]);
+
+    $services->set(NestedRepeatedSlotEmptier::class)
+        ->args([
+            service(RepeatedSlotResolver::class),
+            service('logger'),
         ]);
 
     // Rendering Specification Factory
@@ -805,6 +813,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(LanguageLoader::class),
             service(MappingConsumers::class),
             service(StoredMappingInspector::class),
+            service(RepeatedSlotResolver::class),
         ]);
 
     $services->set(LayoutGate::class)

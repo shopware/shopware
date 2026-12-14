@@ -36,6 +36,8 @@ use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\LayoutReference;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
@@ -61,6 +63,7 @@ use Shopware\Core\Framework\ContentSystem\Rendering\ContextDeliveryResolver;
 use Shopware\Core\Framework\ContentSystem\Rendering\ContextDistributor;
 use Shopware\Core\Framework\ContentSystem\Rendering\ElementDataResolver;
 use Shopware\Core\Framework\ContentSystem\Rendering\ElementLowering;
+use Shopware\Core\Framework\ContentSystem\Rendering\NestedRepeatedSlotEmptier;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElement;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElementFactory;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedTreeFactory;
@@ -201,6 +204,39 @@ class ContentPipelineTest extends TestCase
         $elements = $result->tree;
         static::assertCount(1, $elements);
         static::assertSame('injected-id', $elements[0]->id);
+    }
+
+    #[DataProvider('supportsRenderingModeProvider')]
+    #[TestDox('renders a filled repeated slot inside another, even one a preparation subscriber put back, as an empty slot')]
+    public function testLoadEmptiesANestedRepeatedSlotOfTheTreeReplacedDuringPreparation(RenderingMode $mode): void
+    {
+        $layout = RenderableLayout::fromEntity($this->createLayoutEntity($this->ids->get('layout')));
+
+        // WHY: The item mapping makes the outer slot render per item, the case that failed the render before.
+        $innerCard = StoredElementBuilder::create('text', 'inner-card')
+            ->withConsumer('title', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::fromRootPath('product.name'))
+            ->build();
+        $inner = StoredElementBuilder::create('listing', 'inner-listing')->withSlot('card', [$innerCard])->build();
+        $outer = StoredElementBuilder::create('listing', 'outer-listing')->withSlot('card', [$inner])->build();
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(
+            ContentTreePreparationEvent::class,
+            static function (ContentTreePreparationEvent $event) use ($outer): void {
+                $event->replaceTree([$outer]);
+            }
+        );
+
+        $result = $this->createPipeline($dispatcher)->load(
+            $layout,
+            new RenderingSpecification([], PlaceholderValues::from([]), new Request()),
+            new RenderingCacheContext(),
+            $mode,
+            false,
+            Generator::generateSalesChannelContext(),
+        );
+
+        static::assertSame([], $this->renderedElement($result->tree, 'inner-listing')->slots['card']);
+        static::assertNull($this->findRenderedElement($result->tree, 'inner-card'));
     }
 
     #[TestDox('exposes the layout roots to preparation subscribers, before the virtual-root wrap')]
@@ -1838,6 +1874,7 @@ class ContentPipelineTest extends TestCase
             new VirtualRootWrapper(),
             new PartialRenderer(new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([]))), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
             new ResolvedValueIndexFactory($this->typeRegistry(), new ValueFingerprinter()),
+            new NestedRepeatedSlotEmptier(new RepeatedSlotResolver($this->typeRegistry()), new NullLogger()),
         );
     }
 
@@ -1927,7 +1964,8 @@ class ContentPipelineTest extends TestCase
      * only renders where the type declares it. `text` therefore declares the primitives whose stored values
      * the tests below read back off the served element: a plain one, an inline-mappable one, a translatable
      * one and a translatable inline-mappable one. Every other component these fixtures use stores nothing it
-     * serves and stays unregistered, which is also the shape the virtual root is in.
+     * serves and stays unregistered, which is also the shape the virtual root is in. `listing` declares only its
+     * repeated `card` slot.
      */
     private function typeRegistry(): AbstractContentSystemElementTypeRegistry
     {
@@ -1937,6 +1975,9 @@ class ContentPipelineTest extends TestCase
                 ->primitive('literal', 'string')
                 ->primitive('headline', 'string', translatable: true)
                 ->primitive('body', 'string', translatable: true, inlineMappable: true)
+                ->build(),
+            'listing' => ContentSystemElementTypeSpecificationBuilder::create('listing')
+                ->slot(new SlotSpecification('card', null, [], '', repeat: new SlotRepeatSpecification('products', 'product')))
                 ->build(),
         ];
 

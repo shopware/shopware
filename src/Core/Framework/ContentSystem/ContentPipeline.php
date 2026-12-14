@@ -15,6 +15,7 @@ use Shopware\Core\Framework\ContentSystem\Output\Index\ResolvedValueIndexFactory
 use Shopware\Core\Framework\ContentSystem\Output\PartialRenderer;
 use Shopware\Core\Framework\ContentSystem\Output\RenderResult;
 use Shopware\Core\Framework\ContentSystem\Rendering\ElementLowering;
+use Shopware\Core\Framework\ContentSystem\Rendering\NestedRepeatedSlotEmptier;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElement;
 use Shopware\Core\Framework\ContentSystem\Rendering\WiringPlanner;
 use Shopware\Core\Framework\Log\Package;
@@ -37,6 +38,7 @@ class ContentPipeline
         private readonly VirtualRootWrapper $virtualRootWrapper,
         private readonly PartialRenderer $partialRenderer,
         private readonly ResolvedValueIndexFactory $indexFactory,
+        private readonly NestedRepeatedSlotEmptier $nestedRepeatedSlotEmptier,
     ) {
     }
 
@@ -65,7 +67,10 @@ class ContentPipeline
         );
         $this->eventDispatcher->dispatch($preparationEvent);
 
-        $preparation = $this->storedTreePreparer->prepare($preparationEvent->tree(), $specification, $mode, $salesChannelContext);
+        // WHY: Runs after the event, so a tree a listener hands back is emptied too.
+        $renderableTree = $this->nestedRepeatedSlotEmptier->emptyNestedRepeatedSlots($preparationEvent->tree(), $layout->reference);
+
+        $preparation = $this->storedTreePreparer->prepare($renderableTree, $specification, $mode, $salesChannelContext);
         $scaffolding = $preparation->scaffolding;
 
         $this->rejectRepeatedStoredId($preparation->prePruneForest);

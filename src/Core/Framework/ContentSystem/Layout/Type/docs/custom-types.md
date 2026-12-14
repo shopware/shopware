@@ -227,7 +227,9 @@ Inside a repeated slot, an element must not derive a document-unique value, such
 `Sw:Tabs:Panel`, `Sw:Tabs:Tab` and `Sw:Product:CrossSelling` derive HTML ids this way, so they render duplicate ids when placed in a repeated slot.
 
 The layout write rejects a filled repeated slot inside the content of another repeated slot as `nested_repeated_slot`.
-A stored tree that bypassed the write gate fails the render with `CONTENT_SYSTEM__NESTED_REPEATED_SLOT_RENDERED` once the outer slot renders per item.
+Adding `repeat` to a slot of a type that layouts already use can create that shape in stored layouts, when the slot's content holds an element with a filled repeated slot.
+The render then empties the inner slot and logs a warning naming the layout, the element and the slot, so the inner element renders its built-in content, such as a slider's default card.
+The stored layout keeps the content, and every later save fails with `nested_repeated_slot` until an editor empties the inner slot.
 
 ### Default slot content
 

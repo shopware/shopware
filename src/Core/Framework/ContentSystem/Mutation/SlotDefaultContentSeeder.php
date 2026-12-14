@@ -87,7 +87,7 @@ final readonly class SlotDefaultContentSeeder
             return false;
         }
 
-        return $slot->repeat() === null || $this->repeatedSlots->enclosingItemSource($tree->roots, $element->id) === null;
+        return !$this->repeatedSlots->isNestedRepeatedSlot($tree->roots, $element, $slot->name());
     }
 
     /**

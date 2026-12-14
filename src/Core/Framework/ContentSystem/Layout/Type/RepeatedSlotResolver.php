@@ -9,7 +9,8 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * Reads the `repeat` declarations of the registered element types over a stored forest: which slot of an element
- * repeats, and which item source applies to an element inside a repeated slot.
+ * repeats, which item source applies to an element inside a repeated slot, and which repeated slot nests inside
+ * another.
  *
  * @internal
  */
@@ -78,6 +79,55 @@ final readonly class RepeatedSlotResolver
         }
 
         return null;
+    }
+
+    /**
+     * Whether the slot repeats and its owner sits inside another repeated slot. `RenderedElement::forItem()` hands
+     * the outer item index to the whole subtree, so such a slot cannot render its own items once filled.
+     *
+     * @param list<StoredElement> $forest
+     */
+    public function isNestedRepeatedSlot(array $forest, StoredElement $owner, string $slotName): bool
+    {
+        return $this->repeatOf($owner->component, $slotName) !== null
+            && $this->enclosingItemSource($forest, $owner->id) !== null;
+    }
+
+    /**
+     * Every filled slot {@see isNestedRepeatedSlot()} describes, at any depth, an outer slot before the slots
+     * inside its content.
+     *
+     * @param list<StoredElement> $forest
+     *
+     * @return list<array{elementId: string, slot: string}> the owner of each slot and the slot name
+     */
+    public function filledNestedRepeatedSlots(array $forest): array
+    {
+        $slots = [];
+
+        foreach ($forest as $element) {
+            $this->collectFilledNestedRepeatedSlots($element, insideRepeatedSlot: false, slots: $slots);
+        }
+
+        return $slots;
+    }
+
+    /**
+     * @param list<array{elementId: string, slot: string}> $slots
+     */
+    private function collectFilledNestedRepeatedSlots(StoredElement $element, bool $insideRepeatedSlot, array &$slots): void
+    {
+        foreach ($element->slots as $slotName => $children) {
+            $repeated = $this->repeatOf($element->component, (string) $slotName) !== null;
+
+            if ($repeated && $insideRepeatedSlot && $children !== []) {
+                $slots[] = ['elementId' => $element->id, 'slot' => (string) $slotName];
+            }
+
+            foreach ($children as $child) {
+                $this->collectFilledNestedRepeatedSlots($child, $insideRepeatedSlot || $repeated, $slots);
+            }
+        }
     }
 
     /**

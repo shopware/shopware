@@ -503,6 +503,7 @@ class LayoutDiagnosticsTest extends TestCase
             $this->languageLoader(),
             new MappingConsumers(),
             $this->mappingInspector($registry, []),
+            new RepeatedSlotResolver($registry),
         );
 
         $report = $diagnostics->analyze([new StoredElement('el-1', 'Sw:Block')], [])->report;
@@ -2187,6 +2188,7 @@ class LayoutDiagnosticsTest extends TestCase
             $languageLoader ?? $this->languageLoader(),
             new MappingConsumers(),
             $mappingInspector,
+            new RepeatedSlotResolver($registry),
         );
     }
 

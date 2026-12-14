@@ -367,6 +367,7 @@ class ContentDiagnoseControllerTest extends TestCase
             static::createStub(LanguageLoaderInterface::class),
             new MappingConsumers(),
             $mappingInspector,
+            new RepeatedSlotResolver($registry),
         );
     }
 

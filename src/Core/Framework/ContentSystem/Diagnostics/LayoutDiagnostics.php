@@ -18,6 +18,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Registry\Abstract
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\StyleOptionSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertySpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
@@ -69,6 +70,7 @@ class LayoutDiagnostics
         private readonly LanguageLoaderInterface $languageLoader,
         private readonly MappingConsumers $mappingConsumers,
         private readonly StoredMappingInspector $mappingInspector,
+        private readonly RepeatedSlotResolver $repeatedSlots,
     ) {
     }
 
@@ -109,7 +111,7 @@ class LayoutDiagnostics
             $violations[] = Violation::duplicateElementId($id);
         }
 
-        foreach ($this->nestedRepeatedSlotViolations($tree, insideRepeatedSlot: false) as $violation) {
+        foreach ($this->nestedRepeatedSlotViolations($tree) as $violation) {
             $violations[] = $violation;
         }
 
@@ -250,58 +252,25 @@ class LayoutDiagnostics
     }
 
     /**
-     * @param list<StoredElement> $elements
+     * @param list<StoredElement> $tree
      *
      * @return list<Violation>
      */
-    private function nestedRepeatedSlotViolations(array $elements, bool $insideRepeatedSlot): array
+    private function nestedRepeatedSlotViolations(array $tree): array
     {
         $violations = [];
 
-        foreach ($elements as $element) {
-            $repeatedSlotNames = $this->repeatedSlotNames($element->component);
-
-            foreach ($element->slots as $slotName => $children) {
-                $repeated = \in_array($slotName, $repeatedSlotNames, true);
-
-                // WHY: The owner of the inner slot is reported, because that slot adds the second loop.
-                if ($repeated && $insideRepeatedSlot && $children !== []) {
-                    $violations[] = new Violation(
-                        ViolationCode::NestedRepeatedSlot,
-                        $element->id,
-                        null,
-                        \sprintf('Repeated slot "%s" is filled inside another repeated slot. Nested repeated slots are not supported.', $slotName),
-                    );
-                }
-
-                foreach ($this->nestedRepeatedSlotViolations($children, $insideRepeatedSlot || $repeated) as $violation) {
-                    $violations[] = $violation;
-                }
-            }
+        // WHY: The owner of the inner slot is reported, because that slot adds the second loop.
+        foreach ($this->repeatedSlots->filledNestedRepeatedSlots($tree) as $slot) {
+            $violations[] = new Violation(
+                ViolationCode::NestedRepeatedSlot,
+                $slot['elementId'],
+                null,
+                \sprintf('Repeated slot "%s" is filled inside another repeated slot. Nested repeated slots are not supported.', $slot['slot']),
+            );
         }
 
         return $violations;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function repeatedSlotNames(string $component): array
-    {
-        // WHY: An unregistered component is reported as UnregisteredComponent, not as a slot defect.
-        if (!$this->registry->has($component)) {
-            return [];
-        }
-
-        $names = [];
-
-        foreach ($this->registry->get($component)->slots() as $slot) {
-            if ($slot->repeat() !== null) {
-                $names[] = $slot->name();
-            }
-        }
-
-        return $names;
     }
 
     /**

@@ -85,6 +85,7 @@ Decode throws on a malformed persisted row, on read as on write. A well-formed r
 Why: Uninstalling a plugin must not make layouts unreadable. A row that no supported path produces is corruption that an operator sees.
 
 Exceptions: Decode throws instead on a data requirement whose loader source lost its config serializer.
+A type update that adds `repeat` to a slot keeps a stored layout rendering, but the render empties a filled repeated slot that the update nested inside another, as [failure-and-loss.md](failure-and-loss.md#a-component-throws-where-it-meets-invalid-data-and-nothing-degrades-silently) states.
 
 In code:
 

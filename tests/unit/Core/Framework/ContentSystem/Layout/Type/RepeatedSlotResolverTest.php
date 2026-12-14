@@ -136,6 +136,49 @@ class RepeatedSlotResolverTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{string, string, bool}>
+     */
+    public static function nestedRepeatedSlotProvider(): iterable
+    {
+        yield 'a repeated slot whose owner sits in a repeated slot nests' => ['inner-listing', 'card', true];
+        yield 'a slot rendered once never nests' => ['inner-listing', 'pagination', false];
+        yield 'a repeated slot whose owner sits in no repeated slot does not nest' => ['outer-listing', 'card', false];
+    }
+
+    #[DataProvider('nestedRepeatedSlotProvider')]
+    #[TestDox('tells whether one slot is a repeated slot nested in another: $_dataName')]
+    public function testIsNestedRepeatedSlot(string $ownerId, string $slotName, bool $expected): void
+    {
+        $inner = StoredElementBuilder::create('Sw:Listing', 'inner-listing')->build();
+        $outer = StoredElementBuilder::create('Sw:Listing', 'outer-listing')->withSlot('card', [$inner])->build();
+        $owner = $ownerId === 'outer-listing' ? $outer : $inner;
+
+        static::assertSame($expected, $this->resolver->isNestedRepeatedSlot([$outer], $owner, $slotName));
+    }
+
+    #[TestDox('lists each filled repeated slot inside another at any depth, outer before inner, and skips empty ones and slots rendered once')]
+    public function testFilledNestedRepeatedSlots(): void
+    {
+        $slider = StoredElementBuilder::create('Sw:Slider', 'slider')->withSlot('slide', [new StoredElement('image', 'Sw:Image')])->build();
+        $innerListing = StoredElementBuilder::create('Sw:Listing', 'inner-listing')
+            ->withSlot('card', [$slider])
+            ->withSlot('pagination', [new StoredElement('pager', 'Sw:Pager')])
+            ->build();
+        $emptySlider = StoredElementBuilder::create('Sw:Slider', 'empty-slider')->withSlot('slide', [])->build();
+        $container = StoredElementBuilder::create('Sw:Container', 'container')->withSlot('content', [$innerListing, $emptySlider])->build();
+        $outer = StoredElementBuilder::create('Sw:Listing', 'outer-listing')->withSlot('card', [$container])->build();
+        $standalone = StoredElementBuilder::create('Sw:Slider', 'standalone')->withSlot('slide', [new StoredElement('other', 'Sw:Image')])->build();
+
+        static::assertSame(
+            [
+                ['elementId' => 'inner-listing', 'slot' => 'card'],
+                ['elementId' => 'slider', 'slot' => 'slide'],
+            ],
+            $this->resolver->filledNestedRepeatedSlots([$outer, $standalone]),
+        );
+    }
+
+    /**
      * @param list<SlotSpecification> $slots
      */
     private function type(string $name, array $slots): ContentSystemElementTypeSpecification

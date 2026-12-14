@@ -11,6 +11,10 @@ Why: A skipped defect appears later as a state that no write could produce. A de
 Decided against: A first-wins pick or a precedence rule that resolves an ambiguous entity-name derivation or an ambiguous default specification into a value.
 
 Exceptions: Mapping missing/empty values use documented fallback or token removal, and withdrawn/incompatible mappings are omitted. These are explicit [mapping outcomes](data-mapping.md#admission-and-missing-data-are-separate-outcomes). Provider errors and parser/output-limit faults still abort the pipeline. The Storefront may catch the outer failure, while Store API and preview propagate it. A data loader degrades to a not-found result on a collaborator's HTTP exception, under the [degradation rule](data-loading.md#a-loader-degrades-on-a-named-domain-outcome-and-lets-every-other-fault-propagate). It degrades on an entity id that `Uuid::isValid()` rejects, so an unsubstituted placeholder never reaches an id parser. The attribution reconciler drops a diverged attribution, as [extension-surface.md](extension-surface.md#an-app-shipped-declaration-is-validated-and-reconciled-by-the-module-never-trusted-or-patched) states. The type declaration reader reads the `meta`, `properties` and `slots` keys only and ignores every other top-level key. It stays lenient because the binding system reads the inline `bindings:` section of the same file.
+The render empties a filled repeated slot inside another repeated slot and logs a warning naming the layout, the element and the slot.
+The write gate rejects that shape as `nested_repeated_slot`, but a type update that adds `repeat` to a slot produces it in stored layouts, and such registry drift must not fail the whole page.
+The emptied slot renders its built-in content, the stored layout keeps the authored content, and the log and the diagnose report keep the loss visible.
+The render empties every slot the write gate rejects, also one whose outer slot reads no item, so the render and the write gate apply one rule.
 
 In code:
 

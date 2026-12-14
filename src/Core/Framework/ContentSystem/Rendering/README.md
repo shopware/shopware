@@ -4,6 +4,9 @@ Turns one stored element forest into the rendered forest it serves as: resolves 
 
 ## Render Layers
 
+Before the stored forest reaches these stages, `NestedRepeatedSlotEmptier` empties every filled [repeated slot](../Layout/Type/docs/custom-types.md#repeated-slots) inside another one, because `RenderedElement::forItem()` hands the outer item index to the whole subtree.
+`ContentPipeline` runs it after the preparation event, so a forest a listener put back is emptied too.
+
 `ElementLowering::lower()` drives these stages:
 
 1. **Data resolution**: `ElementDataResolver` runs ONE element's `DataRequirement`s and returns one `ResolvedLoaderValue` per requirement key: the loader's value and the `Output/Index/LoaderValueIdentity` it dedups by. `LoaderInputResolver` builds the requirement's `LoaderInputs` from its input source element before `load()`: the element itself, or for page-level requirements the [virtual root](../docs/principles/README.md#glossary), whose stored properties are the specification's placeholder values. Each loader returns `ContentDataLoaderResult` with cache info. The walk over the whole forest lives in `ElementLowering`, each element before the elements under it, slot by slot. See [Hydration/DataLoader/AGENTS.md](../Hydration/DataLoader/AGENTS.md).

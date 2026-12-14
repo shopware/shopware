@@ -84,7 +84,7 @@ class CustomerZipcodeValidatorTest extends TestCase
         $countryRepository->expects($this->once())->method('search')->willReturn($result);
 
         $executionContext = $this->createMock(ExecutionContext::class);
-        $executionContext->expects($this->once())->method('buildViolation')->willReturnCallback(function (string $message, array $parameters = []) {
+        $executionContext->expects($this->once())->method('buildViolation')->willReturnCallback(function (string $message, array $parameters = []): ConstraintViolationBuilder {
             static::assertSame($message, $this->constraint->getMessageRequired());
 
             $translator = $this->createMock(TranslatorInterface::class);
@@ -203,7 +203,7 @@ class CustomerZipcodeValidatorTest extends TestCase
         $countryRepository->expects($this->once())->method('search')->willReturn($result);
 
         $executionContext = $this->createMock(ExecutionContext::class);
-        $executionContext->expects($this->once())->method('buildViolation')->willReturnCallback(function (string $message, array $parameters = []) {
+        $executionContext->expects($this->once())->method('buildViolation')->willReturnCallback(function (string $message, array $parameters = []): ConstraintViolationBuilder {
             static::assertSame($message, $this->constraint->getMessage());
 
             $translator = $this->createMock(TranslatorInterface::class);
@@ -278,7 +278,7 @@ class CustomerZipcodeValidatorTest extends TestCase
         $countryRepository->expects($this->once())->method('search')->willReturn($result);
 
         $executionContext = $this->createMock(ExecutionContext::class);
-        $executionContext->expects($this->once())->method('buildViolation')->willReturnCallback(function (string $message, array $parameters = []) {
+        $executionContext->expects($this->once())->method('buildViolation')->willReturnCallback(function (string $message, array $parameters = []): ConstraintViolationBuilder {
             static::assertSame($message, $this->constraint->getMessage());
 
             $translator = $this->createMock(TranslatorInterface::class);

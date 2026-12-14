@@ -75,13 +75,13 @@ class OrderGenerator implements DemodataGeneratorInterface
         $context->getConsole()->progressStart($numberOfItems);
 
         $productLineItems = array_map(
-            fn ($productId) => (new LineItem($productId, LineItem::PRODUCT_LINE_ITEM_TYPE, $productId, $this->faker->randomDigit() + 1))
+            fn ($productId): LineItem => (new LineItem($productId, LineItem::PRODUCT_LINE_ITEM_TYPE, $productId, $this->faker->randomDigit() + 1))
                 ->setStackable(true)
                 ->setRemovable(true),
             $productIds
         );
         $promotionLineItems = array_map(
-            static function ($promotionCode) {
+            static function ($promotionCode): LineItem {
                 $uniqueKey = PromotionItemBuilder::PLACEHOLDER_PREFIX . $promotionCode;
 
                 return (new LineItem(Uuid::fromStringToHex($uniqueKey), LineItem::PROMOTION_LINE_ITEM_TYPE))
@@ -150,7 +150,7 @@ class OrderGenerator implements DemodataGeneratorInterface
 
             if ($chosenTags !== []) {
                 $tagAssignments = array_map(
-                    static fn (string $id) => ['id' => $id],
+                    static fn (string $id): array => ['id' => $id],
                     $chosenTags
                 );
             }

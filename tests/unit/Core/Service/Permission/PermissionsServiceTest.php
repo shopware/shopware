@@ -62,7 +62,7 @@ class PermissionsServiceTest extends TestCase
         $this->systemConfigService
             ->expects($this->once())
             ->method('set')
-            ->with('core.services.permissionsConsent', static::callback(static function ($value) use ($revision) {
+            ->with('core.services.permissionsConsent', static::callback(static function ($value) use ($revision): bool {
                 $decodedValue = json_decode($value, true);
                 if (!\is_array($decodedValue) || !isset($decodedValue['revision'])) {
                     return false;
@@ -78,7 +78,7 @@ class PermissionsServiceTest extends TestCase
         $this->eventDispatcher
             ->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(function (PermissionsGrantedEvent $event) use ($revision) {
+            ->with(static::callback(function (PermissionsGrantedEvent $event) use ($revision): bool {
                 return $event->permissionsConsent->revision === $revision
                     && $event->context === $this->context;
             }));
@@ -155,7 +155,7 @@ class PermissionsServiceTest extends TestCase
         $this->eventDispatcher
             ->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(function (PermissionsRevokedEvent $event) {
+            ->with(static::callback(function (PermissionsRevokedEvent $event): bool {
                 return $event->context === $this->context;
             }));
 

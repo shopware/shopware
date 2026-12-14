@@ -14,6 +14,9 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Checkout\CartRuleFixture;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 
 /**
  * @internal
@@ -22,6 +25,16 @@ use Shopware\Core\Test\Checkout\CartRuleFixture;
 #[CoversClass(LineItemListPriceRule::class)]
 class LineItemListPriceRuleTest extends TestCase
 {
+    public function testGetAmountConstraints(): void
+    {
+        $constraints = (new LineItemListPriceRule(Rule::OPERATOR_EQ))->getConstraints();
+
+        static::assertEquals([
+            new NotBlank(),
+            new AtLeastOneOf([new Type('float'), new Type('int')]),
+        ], $constraints['amount']);
+    }
+
     #[DataProviderExternal(CartRuleFixture::class, 'lineItemTypeProvider')]
     public function testLineItemWithListPriceIsEvaluated(string $type, bool $lineItemScope): void
     {

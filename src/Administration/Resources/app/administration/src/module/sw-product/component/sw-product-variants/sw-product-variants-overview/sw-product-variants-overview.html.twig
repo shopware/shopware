@@ -580,11 +580,13 @@
         @modal-close="onCloseDeleteModal"
     >
 
+        {% block sw_product_variants_overview_data_grid_action_modals_confirm_delete_text %}
         <p
             class="sw-product-variants-overview__modal--confirm-delete-text"
         >
             {{ toBeDeletedVariantIds.length > 1 ? $t('sw-product.variations.generatedListDeleteModalMessagePlural') : $t('sw-product.variations.generatedListDeleteModalMessage') }}
         </p>
+        {% endblock %}
 
         <template #modal-footer>
             {% block sw_product_variants_overview_data_grid_action_modals_buttons %}

@@ -149,7 +149,7 @@ class SwTwigFunctionTest extends TestCase
         yield 'scope switch with a callback' => [
             'object' => Context::createDefaultContext(),
             'item' => 'scope',
-            'arguments' => [Context::USER_SCOPE, static fn () => null],
+            'arguments' => [Context::USER_SCOPE, static fn (): null => null],
             'type' => Template::METHOD_CALL,
             'method' => 'scope',
         ];
@@ -173,7 +173,7 @@ class SwTwigFunctionTest extends TestCase
         yield 'callback with extra permissions on the sales channel context' => [
             'object' => Generator::generateSalesChannelContext(),
             'item' => 'withPermissions',
-            'arguments' => [['permission' => true], static fn () => null],
+            'arguments' => [['permission' => true], static fn (): null => null],
             'type' => Template::METHOD_CALL,
             'method' => 'withPermissions',
         ];

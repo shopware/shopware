@@ -13,11 +13,17 @@
             "cweagans/composer-patches": true,
             "bamarni/composer-bin-plugin": true,
             "phpstan/extension-installer": true
+        },
+        "platform": {
+            "php": "8.5.0"
         }
     },
     "require": {
-        "roave/backward-compatibility-check": "^8.14",
+        "roave/backward-compatibility-check": "^8.20",
         "cweagans/composer-patches": "^1.7"
+    },
+    "conflict": {
+        "roave/backward-compatibility-check": ">=8.26"
     },
     "extra": {
         "patches": {

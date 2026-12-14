@@ -23,6 +23,9 @@ class PcreExtension extends AbstractExtension
         ];
     }
 
+    /**
+     * @return list<TwigFunction>
+     */
     public function getFunctions(): array
     {
         return [

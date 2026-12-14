@@ -27,7 +27,7 @@ class CheckoutTest extends TestCase
 
         $cartRedisCompilerPass = \array_filter(
             $container->getCompiler()->getPassConfig()->getBeforeOptimizationPasses(),
-            static fn (CompilerPassInterface $pass) => $pass instanceof CartStorageCompilerPass
+            static fn (CompilerPassInterface $pass): bool => $pass instanceof CartStorageCompilerPass
         );
 
         static::assertCount(1, $cartRedisCompilerPass);

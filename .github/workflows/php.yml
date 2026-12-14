@@ -185,9 +185,12 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: "8.2"
+          php-version: "8.5"
 
+      # Without this the Composer patches plugin skips a patch that no longer applies
       - name: Install Dependencies
+        env:
+          COMPOSER_EXIT_ON_PATCH_FAILURE: "1"
         run: |
           composer install
       - name: Prepare repo
@@ -195,6 +198,9 @@ jobs:
           set -e
           git remote add bc-checker-upstream https://github.com/shopware/platform.git
           git fetch bc-checker-upstream
+      # The baseline still requires predis 2, which Composer refuses because of these advisories
+      - name: Unblock the BC baseline install
+        run: composer config --global --json policy.advisories.ignore-id '["PKSA-f9j7-4qg7-xnh7", "PKSA-b567-hr8h-6y87"]'
       - name: BC Checker lastest tag
         if: github.event_name != 'pull_request'
         run: composer run bc-check

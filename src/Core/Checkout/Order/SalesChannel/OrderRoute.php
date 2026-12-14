@@ -92,7 +92,7 @@ class OrderRoute extends AbstractOrderRoute
 
         $deepLinkFilter = \current(array_filter(
             $criteria->getFilters(),
-            static fn (Filter $filter) => $filter instanceof EqualsFilter && ($filter->getField() === 'order.deepLinkCode' || $filter->getField() === 'deepLinkCode')
+            static fn (Filter $filter): bool => $filter instanceof EqualsFilter && ($filter->getField() === 'order.deepLinkCode' || $filter->getField() === 'deepLinkCode')
         )) ?: null;
 
         \assert($deepLinkFilter === null || $deepLinkFilter instanceof EqualsFilter);
@@ -172,7 +172,7 @@ class OrderRoute extends AbstractOrderRoute
         // Search with deepLinkCode needs updatedAt Filter
         $latestOrderDate = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->modify(-abs($this->deepLinkExpireDays) . ' Day');
 
-        return $orders->filter(static fn (OrderEntity $order) => $order->getCreatedAt() > $latestOrderDate || $order->getUpdatedAt() > $latestOrderDate);
+        return $orders->filter(static fn (OrderEntity $order): bool => $order->getCreatedAt() > $latestOrderDate || $order->getUpdatedAt() > $latestOrderDate);
     }
 
     /**

@@ -127,7 +127,7 @@ class UninstallAppCommandTest extends TestCase
                 $captured = ['context' => $context, 'keepUserData' => $keepUserData];
             });
 
-        return function () use (&$captured) {
+        return function () use (&$captured): ?array {
             return $captured;
         };
     }

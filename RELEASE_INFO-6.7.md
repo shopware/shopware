@@ -24,6 +24,12 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Partial reads load inherited to-many associations of variants
+
+A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.
+When a partial read requests such an association with inheritance enabled, `parentId` is now loaded as well, and it is part of the partial result.
+This also applies when the association is read through a to-one association, for example `product.prices.quantityStart` on an order line item.
+
 ### New company address blocks in letter header document template
 
 The following new blocks have been added to the `letter_header.html.twig` document template for easier customization of the company address side info parts:
@@ -364,6 +370,12 @@ For extension developers:
   Themes overriding `address-personal-vat-id.html.twig` should switch to `data-form-validation-pattern-message` and keep the new `data-eu-vat-id-patterns` attribute.
 - The new Twig function `sw_eu_vat_id_patterns()` returns the VAT ID patterns of all EU member states.
 - `CountryStateSelectPlugin::_getFormFieldToggleInstance()` and `_onFormFieldToggleChange()` are deprecated and will be removed in 6.8.0.
+
+### Flows generate the delivery note of the shipment that changed
+
+When an order has more than one shipment, the Flow Builder action "Generate document" (`action.generate.document`) creates the delivery note of the shipment the flow carries as `orderDelivery`, for example on the delivery state triggers.
+The note lists only that shipment, like a note generated with `custom.orderDeliveryId`.
+Orders with one shipment and flows without a delivery get the note of the whole order as before.
 
 ### Price sorted listings can display the variant that determines the position
 

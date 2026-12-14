@@ -534,6 +534,9 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
         const wrapper = await createWrapper();
         const field = wrapper.get('.sw-sales-channel-detail__tax-calculation');
 
+        expect(field.getComponent({ name: 'mt-help-text' }).props('text')).toContain(
+            'sw-sales-channel.detail.helpTextTaxCalculation.label',
+        );
         expect(field.text()).toContain('sw-sales-channel.detail.descriptionTaxCalculation');
         expect(field.text()).toContain('sw-sales-channel.detail.taxCalculation.verticalDescription');
 

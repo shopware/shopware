@@ -209,7 +209,7 @@ abstract class AbstractAdminIndexer
             return [];
         }
 
-        return array_map(static fn (string $tagId) => [
+        return array_map(static fn (string $tagId): array => [
             'id' => $tagId,
             '_count' => 1,
         ], explode(' ', (string) $row[$key]));

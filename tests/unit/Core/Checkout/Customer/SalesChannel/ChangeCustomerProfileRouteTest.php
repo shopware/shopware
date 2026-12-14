@@ -163,7 +163,7 @@ class ChangeCustomerProfileRouteTest extends TestCase
 
         $vatIdConstraints = $validation->getProperty('vatIds');
 
-        $vatIdentification = array_values(array_filter($vatIdConstraints, static fn (Constraint $constraint) => $constraint instanceof CustomerVatIdentification))[0] ?? null;
+        $vatIdentification = array_values(array_filter($vatIdConstraints, static fn (Constraint $constraint): bool => $constraint instanceof CustomerVatIdentification))[0] ?? null;
         static::assertInstanceOf(CustomerVatIdentification::class, $vatIdentification);
         static::assertSame($activeCountry->getId(), $vatIdentification->getCountryId());
         static::assertContainsEquals(new NotBlank(), $vatIdConstraints);

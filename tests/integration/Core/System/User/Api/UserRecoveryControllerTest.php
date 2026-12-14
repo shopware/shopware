@@ -12,7 +12,6 @@ use Shopware\Core\Framework\Log\Monolog\ExcludeFlowEventHandler;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Maintenance\User\Service\UserProvisioner;
-use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity;
 use Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent;
 use Shopware\Core\System\User\Recovery\UserRecoveryService;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
@@ -27,15 +26,24 @@ class UserRecoveryControllerTest extends TestCase
 
     private const VALID_EMAIL = UserProvisioner::USER_EMAIL_FALLBACK;
 
+    public function testCheckUserRecoveryAcceptsAValidToken(): void
+    {
+        $token = $this->createRecovery(self::VALID_EMAIL);
+
+        $this->getBrowser()->request('GET', '/api/_action/user/user-recovery/hash', ['hash' => $token]);
+
+        static::assertSame(200, $this->getBrowser()->getResponse()->getStatusCode());
+    }
+
     public function testUpdateUserPassword(): void
     {
-        $this->createRecovery(self::VALID_EMAIL);
+        $token = $this->createRecovery(self::VALID_EMAIL);
 
         $this->getBrowser()->request(
             'PATCH',
             '/api/_action/user/user-recovery/password',
             [
-                'hash' => $this->getHash(),
+                'hash' => $token,
                 'password' => 'NewPassword!',
                 'passwordConfirm' => 'NewPassword!',
             ]
@@ -120,24 +128,21 @@ class UserRecoveryControllerTest extends TestCase
         $logger->setHandlers($handlers);
     }
 
-    private function createRecovery(string $email): void
+    /**
+     * @return string the plaintext token taken from the mailed reset URL
+     */
+    private function createRecovery(string $email): string
     {
+        $resetUrl = '';
+        EventHookDispatcher::fromContainer(static::getContainer())->on(UserRecoveryRequestEvent::EVENT_NAME, static function (UserRecoveryRequestEvent $event) use (&$resetUrl): void {
+            $resetUrl = $event->getResetUrl();
+        });
+
         static::getContainer()->get(UserRecoveryService::class)->generateUserRecovery(
             $email,
             Context::createDefaultContext()
         );
-    }
 
-    private function getHash(): string
-    {
-        $criteria = new Criteria();
-        $criteria->setLimit(1);
-
-        static::assertInstanceOf(UserRecoveryEntity::class, $recovery = static::getContainer()->get('user_recovery.repository')->search(
-            $criteria,
-            Context::createDefaultContext()
-        )->getEntities()->first());
-
-        return $recovery->getHash();
+        return basename($resetUrl);
     }
 }

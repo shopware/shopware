@@ -63,6 +63,7 @@ class ImportExportFileEntity extends Entity
     #[ReturnTypeWidening(version: 'v6.8.0', newType: '?int')]
     public function getSize(): int
     {
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
         return $this->size ?? 0;
     }
 

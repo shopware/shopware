@@ -516,7 +516,7 @@ class InstallTranslationCommandTest extends TestCase
         $this->metadataStore->expects($this->never())->method('getUpdatedLocalMetadata');
         $this->metadataStore->expects($this->never())->method('save');
         $this->translationLoader->method('hasTranslationFiles')
-            ->willReturnCallback(static fn (string $locale) => $locale === 'en-GB');
+            ->willReturnCallback(static fn (string $locale): bool => $locale === 'en-GB');
 
         $this->translationLoader->expects($this->never())->method('link');
 
@@ -552,7 +552,7 @@ class InstallTranslationCommandTest extends TestCase
         $this->metadataStore->expects($this->never())->method('getUpdatedLocalMetadata');
         $this->metadataStore->expects($this->never())->method('save');
         $this->translationLoader->method('hasTranslationFiles')
-            ->willReturnCallback(static fn (string $locale) => $locale !== 'es-ES');
+            ->willReturnCallback(static fn (string $locale): bool => $locale !== 'es-ES');
 
         $linked = [];
         $this->translationLoader->expects($this->exactly(2))

@@ -237,7 +237,7 @@ class ShippingMethodRouteTest extends TestCase
 
         $priceFilters = array_filter(
             $usedCriteria->getFilters(),
-            static fn (Filter $filter) => $filter instanceof RangeFilter && $filter->getField() === 'prices.currencyPrice',
+            static fn (Filter $filter): bool => $filter instanceof RangeFilter && $filter->getField() === 'prices.currencyPrice',
         );
 
         static::assertSame([], $priceFilters);

@@ -128,8 +128,8 @@ blocks
       sw_settings_language_list_search_bar
       sw_settings_language_list_smart_bar_actions
         sw_settings_language_list_smart_bar_actions_add  [after v-if]
+        sw_settings_language_list_smart_bar_actions_translation_source  [after v-if]
         sw_settings_language_list_smart_bar_actions_update_snippets
-          sw_settings_language_list_smart_bar_actions_translation_source
       sw_settings_language_list_smart_bar_header
         sw_settings_language_list_smart_bar_header_title
           sw_settings_language_list_smart_bar_header_amount  [deprecated tag:v6.8.0]

@@ -68,7 +68,6 @@ async function createWrapper(
             stubs: {
                 'sw-page': { template: '<div><slot name="smart-bar-actions"></slot><slot name="content"></slot></div>' },
                 'sw-card-view': slotStub,
-                'sw-button-group': slotStub,
                 'sw-context-button': { template: '<div><slot name="button"></slot><slot></slot></div>' },
                 'sw-context-menu-item': {
                     props: ['disabled'],
@@ -104,7 +103,8 @@ describe('module/sw-settings-language/page/sw-settings-language-list translation
     it('offers no translation source when the installation cannot choose one', async () => {
         const { wrapper } = await createWrapper(fixedSource);
 
-        expect(wrapper.find('.sw-settings-language-list__update-snippets-group').exists()).toBe(false);
+        expect(wrapper.find('.sw-settings-language-list__button-update-snippets').exists()).toBe(false);
+        expect(wrapper.find('.sw-settings-language-list__translation-source').exists()).toBe(false);
     });
 
     /**
@@ -123,9 +123,7 @@ describe('module/sw-settings-language/page/sw-settings-language-list translation
     it('offers both translation sources without available updates', async () => {
         const { wrapper } = await createWrapper(newestSource);
 
-        const updateButton = wrapper.get<HTMLButtonElement>('.sw-settings-language-list__button-update-snippets');
-
-        expect(updateButton.element.disabled).toBe(true);
+        expect(wrapper.find('.sw-settings-language-list__button-update-snippets').exists()).toBe(false);
         expect(wrapper.get('.sw-settings-language-list__load-newest-translations').text()).toBe(
             'sw-settings-language.list.translationSource.loadNewest',
         );

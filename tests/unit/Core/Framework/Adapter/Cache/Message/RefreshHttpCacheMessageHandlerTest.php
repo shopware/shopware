@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\Adapter\Cache\Message;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Cache\Message\RefreshHttpCacheMessage;
@@ -19,7 +20,7 @@ use Symfony\Contracts\Cache\CacheInterface;
  * @internal
  */
 #[Package('framework')]
-#[CoversClass(RefreshHttpCacheMessage::class)]
+#[CoversClass(RefreshHttpCacheMessageHandler::class)]
 class RefreshHttpCacheMessageHandlerTest extends TestCase
 {
     private HttpKernelInterface&MockObject $kernel;
@@ -36,6 +37,35 @@ class RefreshHttpCacheMessageHandlerTest extends TestCase
         $this->store = $this->createMock(StoreInterface::class);
         $this->cache = $this->createMock(CacheInterface::class);
         $this->handler = new RefreshHttpCacheMessageHandler($this->kernel, $this->store, $this->cache);
+    }
+
+    /**
+     * @param array<string, mixed> $parameters
+     */
+    #[DataProvider('queryBodies')]
+    public function testQueryRefreshPreservesTheBodyForTheKernelAndCacheKey(string $content, string $contentType, array $parameters): void
+    {
+        $request = Request::create('https://shop.example/store-api/search', 'QUERY', $parameters, server: ['CONTENT_TYPE' => $contentType], content: $content);
+        $message = RefreshHttpCacheMessage::fromRequest('lock-key', $request, 'session');
+        $response = new Response('query result');
+        $matchesRequest = static::callback(static fn (Request $request): bool => $request->isMethod('QUERY')
+            && $request->getContent() === $content
+            && $request->headers->get('Content-Type') === $contentType
+            && $request->request->all() === $parameters);
+
+        $this->kernel->expects($this->once())->method('handle')
+            ->with($matchesRequest, HttpKernelInterface::MAIN_REQUEST, false)
+            ->willReturn($response);
+        $this->store->expects($this->once())->method('write')->with($matchesRequest, $response);
+        $this->cache->expects($this->once())->method('delete')->with('lock-key');
+
+        ($this->handler)($message);
+    }
+
+    public static function queryBodies(): \Generator
+    {
+        yield 'JSON is parsed by the kernel listener' => ['{"limit":2}', 'application/json', []];
+        yield 'form parameters parsed before entering the cache are preserved' => ['limit=2', 'application/x-www-form-urlencoded', ['limit' => '2']];
     }
 
     public function testInvokeHandlesMessage(): void

@@ -76,6 +76,15 @@ class HttpCacheKeyGeneratorTest extends TestCase
         static::assertTrue($keyB->isCacheable);
     }
 
+    public function testExistingGetHeadAndPostKeysDoNotChange(): void
+    {
+        foreach ([Request::METHOD_GET, Request::METHOD_HEAD, Request::METHOD_POST] as $method) {
+            $request = Request::create('https://domain.com/search', $method);
+
+            static::assertSame('http-cache-f92474d1514dd71ec0933b1168b106f9', $this->cacheKeyGenerator->generate($request)->key);
+        }
+    }
+
     public function testNonCacheableCacheCookieSetsNoCacheOnCacheKey(): void
     {
         $request = Request::create('https://domain.com/method', 'GET', [], [HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE => HttpCacheCookieEvent::NOT_CACHEABLE]);
@@ -213,6 +222,11 @@ class HttpCacheKeyGeneratorTest extends TestCase
 
     public static function sameKeyProvider(): \Generator
     {
+        yield 'identical QUERY bodies share a key' => [
+            Request::create('https://domain.com/search', 'QUERY', content: '{"limit":2}'),
+            Request::create('https://domain.com/search', 'QUERY', content: '{"limit":2}'),
+        ];
+
         yield 'same Url with same get Parameter in different order' => [
             Request::create('https://domain.com/method?limit=1&order=ASC'),
             Request::create('https://domain.com/method?order=ASC&limit=1'),
@@ -251,6 +265,31 @@ class HttpCacheKeyGeneratorTest extends TestCase
 
     public static function differentKeyProvider(): \Generator
     {
+        yield 'different QUERY bodies do not share a key' => [
+            Request::create('https://domain.com/search', 'QUERY', content: '{"limit":2}'),
+            Request::create('https://domain.com/search', 'QUERY', content: '{"limit":3}'),
+        ];
+
+        yield 'GET and empty QUERY do not share a key' => [
+            Request::create('https://domain.com/search'),
+            Request::create('https://domain.com/search', 'QUERY', server: ['CONTENT_TYPE' => '']),
+        ];
+
+        yield 'QUERY content types do not share a key' => [
+            Request::create('https://domain.com/search', 'QUERY', server: ['CONTENT_TYPE' => 'application/json'], content: '{}'),
+            Request::create('https://domain.com/search', 'QUERY', server: ['CONTENT_TYPE' => 'text/plain'], content: '{}'),
+        ];
+
+        yield 'QUERY context hashes do not share a key' => [
+            Request::create('https://domain.com/search', 'QUERY', cookies: [HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE => 'context-a'], content: '{}'),
+            Request::create('https://domain.com/search', 'QUERY', cookies: [HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE => 'context-b'], content: '{}'),
+        ];
+
+        yield 'QUERY languages do not share a key' => [
+            Request::create('https://domain.com/search', 'QUERY', server: ['HTTP_SW_LANGUAGE_ID' => 'language-a'], content: '{}'),
+            Request::create('https://domain.com/search', 'QUERY', server: ['HTTP_SW_LANGUAGE_ID' => 'language-b'], content: '{}'),
+        ];
+
         yield 'Urls with different actions' => [
             Request::create('https://domain.com/actionA'),
             Request::create('https://domain.com/actionB'),

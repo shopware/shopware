@@ -22,15 +22,26 @@ final class RefreshHttpCacheMessage implements AsyncMessageInterface
         'HTTP_PROXY', // usually an environment variable with proxy credentials
     ];
 
+    // Property defaults keep refresh messages queued before QUERY support readable.
+    public string $content = '';
+
+    /**
+     * @var array<string, mixed>
+     */
+    public array $request = [];
+
     /**
      * @param array<mixed> $query
      * @param array<mixed> $attributes
      * @param array<mixed> $cookies
      * @param array<mixed> $server
      * @param array<mixed> $trustedIps
+     * @param array<string, mixed> $request
      */
-    public function __construct(public string $lockKey, public array $query = [], public array $attributes = [], public array $cookies = [], public array $server = [], public array $trustedIps = [], public int $trustedHeaderSet = Request::HEADER_FORWARDED)
+    public function __construct(public string $lockKey, public array $query = [], public array $attributes = [], public array $cookies = [], public array $server = [], public array $trustedIps = [], public int $trustedHeaderSet = Request::HEADER_FORWARDED, string $content = '', array $request = [])
     {
+        $this->content = $content;
+        $this->request = $request;
     }
 
     /**
@@ -47,6 +58,8 @@ final class RefreshHttpCacheMessage implements AsyncMessageInterface
             server: self::getServerParameters($request),
             trustedIps: Request::getTrustedProxies(),
             trustedHeaderSet: Request::getTrustedHeaderSet(),
+            content: $request->isMethod(Request::METHOD_QUERY) ? $request->getContent() : '',
+            request: $request->isMethod(Request::METHOD_QUERY) ? $request->request->all() : [],
         );
     }
 
@@ -59,7 +72,7 @@ final class RefreshHttpCacheMessage implements AsyncMessageInterface
     private static function getServerParameters(Request $request): array
     {
         // Only the names are used. The URL just has to be https, so that Symfony also sets HTTPS and the scheme is kept
-        $symfonyNames = array_keys(Request::create('https://localhost/')->server->all());
+        $symfonyNames = [...array_keys(Request::create('https://localhost/')->server->all()), 'CONTENT_TYPE', 'CONTENT_LENGTH'];
         $droppedNames = [...self::DROPPED_HEADERS, ...self::getDotenvNames($request)];
 
         $parameters = [];

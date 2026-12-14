@@ -741,6 +741,27 @@ class CacheResponseSubscriberTest extends TestCase
             'expectedCacheControl' => 'public, s-maxage=200',
         ];
 
+        yield 'Store API QUERY uses the cacheable policy' => [
+            'requestResponseOptions' => array_merge($storeApiRequestAttributes, ['_method' => Request::METHOD_QUERY]),
+            'subscriberConfig' => [
+                'policies' => $basePolicies,
+                'defaultPolicies' => $defaultPolicies,
+            ],
+            'expectedCacheControl' => 'public, s-maxage=200',
+        ];
+
+        yield 'Store API QUERY without a cache attribute remains uncacheable' => [
+            'requestResponseOptions' => array_merge($storeApiRequestAttributes, [
+                '_method' => Request::METHOD_QUERY,
+                PlatformRequest::ATTRIBUTE_HTTP_CACHE => null,
+            ]),
+            'subscriberConfig' => [
+                'policies' => $basePolicies,
+                'defaultPolicies' => $defaultPolicies,
+            ],
+            'expectedCacheControl' => 'max-age=0, no-cache, private, s-maxage=0',
+        ];
+
         yield 'Store API policy overwrites response cache-control' => [
             'requestResponseOptions' => array_merge($storeApiRequestAttributes, [
                 'responseOriginalCacheControl' => 'no-cache, private',
@@ -886,7 +907,7 @@ class CacheResponseSubscriberTest extends TestCase
      * @param array{header?: string, cookie?: string} $clientHash
      */
     #[DataProvider('cacheHashValidationProvider')]
-    public function testCacheHashValidation(array $clientHash, ?string $serviceHash, bool $expectCacheable, bool $expectBypassHeader): void
+    public function testCacheHashValidation(array $clientHash, ?string $serviceHash, bool $expectCacheable, bool $expectBypassHeader, string $method = Request::METHOD_GET): void
     {
         // the shared setUp doubles are unused here; the SUT is built with the local doubles below
         $this->cartService->expects($this->never())
@@ -918,7 +939,7 @@ class CacheResponseSubscriberTest extends TestCase
             $policyProvider,
         );
 
-        $request = new Request();
+        $request = Request::create('/store-api/search', $method);
         $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, static::createStub(SalesChannelContext::class));
         $request->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
 
@@ -965,10 +986,34 @@ class CacheResponseSubscriberTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{clientHash: array{header?: string, cookie?: string}, serviceHash: ?string, expectCacheable: bool, expectBypassHeader: bool}>
+     * @return iterable<string, array{clientHash: array{header?: string, cookie?: string}, serviceHash: ?string, expectCacheable: bool, expectBypassHeader: bool, method?: string}>
      */
     public static function cacheHashValidationProvider(): iterable
     {
+        yield 'QUERY with a matching context hash is cacheable' => [
+            'clientHash' => ['header' => 'context-hash'],
+            'serviceHash' => 'context-hash',
+            'expectCacheable' => true,
+            'expectBypassHeader' => false,
+            'method' => Request::METHOD_QUERY,
+        ];
+
+        yield 'QUERY with a mismatched context hash bypasses the cache' => [
+            'clientHash' => ['header' => 'wrong-hash'],
+            'serviceHash' => 'context-hash',
+            'expectCacheable' => false,
+            'expectBypassHeader' => true,
+            'method' => Request::METHOD_QUERY,
+        ];
+
+        yield 'QUERY with an uncacheable context bypasses the cache' => [
+            'clientHash' => [],
+            'serviceHash' => HttpCacheCookieEvent::NOT_CACHEABLE,
+            'expectCacheable' => false,
+            'expectBypassHeader' => true,
+            'method' => Request::METHOD_QUERY,
+        ];
+
         yield 'No client hash, null from service -> cacheable' => [
             'clientHash' => [],
             'serviceHash' => null,

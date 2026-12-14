@@ -43,7 +43,7 @@ class ManufacturerListingFilterHandler extends AbstractListingFilterHandler
     private function getManufacturerIds(Request $request): array
     {
         $ids = $request->query->get('manufacturer', '');
-        if ($request->isMethod(Request::METHOD_POST)) {
+        if ($request->isMethod(Request::METHOD_POST) || $request->isMethod(Request::METHOD_QUERY)) {
             $ids = $request->request->get('manufacturer', '');
         }
 

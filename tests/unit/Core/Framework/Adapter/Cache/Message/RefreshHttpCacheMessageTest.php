@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Cache\Message\RefreshHttpCacheMessage;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\Test\Assert\Serialization;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -54,6 +55,34 @@ class RefreshHttpCacheMessageTest extends TestCase
         'SHOPWARE_HTTP_DEFAULT_TTL',
     ];
 
+    public function testQueryBodyAndContentHeadersSurviveSerialization(): void
+    {
+        $content = '{"limit":2}';
+        $request = Request::create('https://shop.example/store-api/search', 'QUERY', server: [
+            'CONTENT_TYPE' => 'application/json',
+            'CONTENT_LENGTH' => (string) \strlen($content),
+        ], content: $content);
+
+        $message = Serialization::assertRoundTrip(RefreshHttpCacheMessage::fromRequest('lock-key', $request, 'session'));
+
+        static::assertSame('QUERY', $message->server['REQUEST_METHOD']);
+        static::assertSame('application/json', $message->server['CONTENT_TYPE']);
+        static::assertSame((string) \strlen($content), $message->server['CONTENT_LENGTH']);
+        static::assertSame($content, $message->content);
+    }
+
+    public function testMessagesQueuedBeforeQuerySupportHaveAnEmptyBody(): void
+    {
+        $message = new RefreshHttpCacheMessage('lock-key');
+        unset($message->content);
+        unset($message->request);
+
+        $restored = Serialization::assertRoundTrip($message);
+
+        static::assertSame('', $restored->content);
+        static::assertSame([], $restored->request);
+    }
+
     public function testFromRequestKeepsOnlyWhatIsNeededToRebuildTheRequest(): void
     {
         $leakedValue = 'leaked-environment-value';
@@ -96,6 +125,7 @@ class RefreshHttpCacheMessageTest extends TestCase
         static::assertSame($keptServer, $message->server);
         static::assertSame(Request::getTrustedProxies(), $message->trustedIps);
         static::assertSame(Request::getTrustedHeaderSet(), $message->trustedHeaderSet);
+        static::assertSame('', $message->content);
         static::assertStringNotContainsString($leakedValue, serialize($message));
     }
 }

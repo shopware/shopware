@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\Adapter\Cache\Http;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Cache\CacheCompressor;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
@@ -401,12 +402,14 @@ class CacheStoreTest extends TestCase
      *
      * @see RefreshHttpCacheMessageTest
      */
-    public function testLookupWithSoftPurgeAndStaleCache(): void
+    #[DataProvider('refreshMethods')]
+    public function testLookupWithSoftPurgeAndStaleCache(string $method, string $content): void
     {
         $leakedValue = 'leaked-environment-value';
         $request = new Request(
             cookies: [PlatformRequest::FALLBACK_SESSION_NAME => $leakedValue],
-            server: ['HTTP_HOST' => 'shop.example', 'REQUEST_URI' => '/detail/1', 'DATABASE_URL' => $leakedValue],
+            server: ['HTTP_HOST' => 'shop.example', 'REQUEST_URI' => '/detail/1', 'REQUEST_METHOD' => $method, 'DATABASE_URL' => $leakedValue],
+            content: $content,
         );
         $response = new Response();
         $response->headers->set('date', date('Y-m-d H:i:s', time() - 3600)); // 1 hour ago
@@ -457,8 +460,15 @@ class CacheStoreTest extends TestCase
 
         $message = $messages[0]->getMessage();
         static::assertInstanceOf(RefreshHttpCacheMessage::class, $message);
-        static::assertSame(['HTTP_HOST' => 'shop.example', 'REQUEST_URI' => '/detail/1'], $message->server);
+        static::assertSame(['HTTP_HOST' => 'shop.example', 'REQUEST_URI' => '/detail/1', 'REQUEST_METHOD' => $method], $message->server);
+        static::assertSame($content, $message->content);
         static::assertStringNotContainsString($leakedValue, serialize($message));
+    }
+
+    public static function refreshMethods(): \Generator
+    {
+        yield 'GET refreshes keep their method' => [Request::METHOD_GET, ''];
+        yield 'QUERY refreshes keep their method and body' => [Request::METHOD_QUERY, '{"limit":2}'];
     }
 
     #[DisabledFeatures(['v6.8.0.0', 'PERFORMANCE_TWEAKS', 'CACHE_REWORK'])]

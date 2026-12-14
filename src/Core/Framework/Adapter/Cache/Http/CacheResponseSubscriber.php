@@ -165,7 +165,7 @@ class CacheResponseSubscriber implements EventSubscriberInterface
         // It should be called here as side effects (cookie, header) should also appy for non-cacheable responses
         $cacheHashEvent = $this->cacheHeadersService->applyCacheHash($request, $context, $cart, $response);
 
-        if (!$request->isMethod(Request::METHOD_GET)) {
+        if (!$request->isMethod(Request::METHOD_GET) && !$request->isMethod(Request::METHOD_QUERY)) {
             $this->noCache($request, $response, $area);
 
             return;

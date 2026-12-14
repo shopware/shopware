@@ -8,6 +8,7 @@ const OFF_CANVAS_FULLWIDTH_CLASS = 'is-fullwidth';
 const OFF_CANVAS_CLOSE_TRIGGER_CLASS = 'js-offcanvas-close';
 const REMOVE_OFF_CANVAS_DELAY = 350;
 const backgroundAccessibilityStates = new WeakMap();
+const offCanvasOptions = new WeakMap();
 let closeOnPopState = null;
 let historyBackTimeout = null;
 
@@ -45,7 +46,7 @@ class OffCanvasSingleton {
      * @param {array|string} cssClass
      */
     open(content, callback, position, closable, delay, fullwidth, cssClass) {
-        if (this._getOpenOffCanvas()) {
+        if (this._getOpenOffCanvas(position, fullwidth, cssClass, closable)) {
             this.setContent(content, delay);
 
             if (typeof callback === 'function') {
@@ -278,21 +279,30 @@ class OffCanvasSingleton {
     }
 
     /**
-     * Returns the existing offcanvas element if it is currently open or opening.
+     * Returns the existing offcanvas element if it is currently open or opening
+     * with the same configuration.
+     * @param {'left'|'right'|'bottom'} position
+     * @param {boolean} fullwidth
+     * @param {array|string} cssClass
+     * @param {boolean} closable
      * @returns {HTMLElement|null}
      * @private
      */
-    _getOpenOffCanvas() {
+    _getOpenOffCanvas(position, fullwidth, cssClass, closable) {
         const offCanvas = this.getOffCanvas()[0];
         if (!offCanvas || !offCanvas.matches('.show, .showing') || offCanvas.classList.contains('hiding')) {
             return null;
         }
 
-        if (!bootstrap.Offcanvas.getInstance(offCanvas)) {
-            return null;
-        }
+        const options = offCanvasOptions.get(offCanvas);
+        const cssClasses = Array.isArray(cssClass) ? cssClass : (cssClass ? [cssClass] : []);
+        const sameOptions = options.positionClass === this._getPositionClass(position)
+            && options.fullwidth === (fullwidth === true)
+            && options.closable === (closable !== false)
+            && options.cssClasses.length === cssClasses.length
+            && options.cssClasses.every((cls, index) => cls === cssClasses[index]);
 
-        return offCanvas;
+        return sameOptions ? offCanvas : null;
     }
 
     /**
@@ -304,8 +314,14 @@ class OffCanvasSingleton {
         offCanvasElements.forEach(offCanvas => {
             // Properly dispose of Bootstrap Offcanvas instance to clean up backdrop
             const offCanvasInstance = bootstrap.Offcanvas.getInstance(offCanvas);
-            if (offCanvasInstance && typeof offCanvasInstance.dispose === 'function') {
-                offCanvasInstance.dispose();
+            if (offCanvasInstance) {
+                if (offCanvas.matches('.showing, .hiding')) {
+                    offCanvas.dispatchEvent(new Event('transitionend'));
+                }
+
+                if (typeof offCanvasInstance.dispose === 'function') {
+                    offCanvasInstance.dispose();
+                }
             }
 
             offCanvas.remove();
@@ -376,6 +392,13 @@ class OffCanvasSingleton {
         OffCanvasSingleton.bsOffcanvas = new bootstrap.Offcanvas(offCanvas, {
             // Only use "static" mode (no close via click on backdrop) when "closable" option is explicitly set to "false".
             backdrop: closable === false ? 'static' : true,
+        });
+
+        offCanvasOptions.set(offCanvas, {
+            positionClass: this._getPositionClass(position),
+            fullwidth: fullwidth === true,
+            closable: closable !== false,
+            cssClasses: Array.isArray(cssClass) ? [...cssClass] : (cssClass ? [cssClass] : []),
         });
 
         return offCanvas;

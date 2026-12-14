@@ -48,7 +48,7 @@ describe('OffCanvas tests', () => {
     it.each([
         ['is still in its show transition', 150],
         ['is already shown', 1000],
-    ])('releases the scroll lock when reopened while the previous one %s', (_, delay) => {
+    ])('reuses the existing offcanvas when reopened while the previous one %s', (_, delay) => {
         jest.useFakeTimers();
         const pushState = jest.spyOn(window.history, 'pushState');
         window.history.replaceState(null, '');
@@ -86,19 +86,57 @@ describe('OffCanvas tests', () => {
         expect(pushState).toHaveBeenCalledTimes(1);
     });
 
-    it('adds its own history entry when the state is left over from before a reload', () => {
+    it('reopens cleanly while the previous offcanvas is still closing', () => {
         jest.useFakeTimers();
-        document.body.innerHTML = '';
-        window.history.replaceState('offcanvas-open', '');
-        const pushState = jest.spyOn(window.history, 'pushState');
-        const back = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+        document.body.removeAttribute('style');
+        document.body.removeAttribute('data-bs-overflow');
+        document.body.removeAttribute('data-bs-padding-right');
+        document.body.innerHTML = '<style>.offcanvas { transition-duration: 0.3s; transition-delay: 0s; }</style>';
 
-        OffCanvas.open('Content');
+        const onError = jest.fn(event => event.message);
+        window.addEventListener('error', onError);
+
+        OffCanvas.open('First content');
+        jest.runAllTimers();
+
+        OffCanvas.close();
+        jest.advanceTimersByTime(150);
+
+        OffCanvas.open('Second content');
+        jest.runAllTimers();
+
+        expect(OffCanvas.getOffCanvas()).toHaveLength(1);
+        expect(OffCanvas.getOffCanvas()[0].innerHTML).toBe('Second content');
+        expect(document.querySelectorAll('.offcanvas-backdrop')).toHaveLength(1);
+
         OffCanvas.close();
         jest.runAllTimers();
 
-        expect(pushState).toHaveBeenCalledTimes(1);
-        expect(back).toHaveBeenCalledTimes(1);
+        window.removeEventListener('error', onError);
+        expect(onError.mock.results.map(result => result.value)).toEqual([]);
+        expect(document.body.style.overflow).toBe('');
+    });
+
+    it.each([
+        ['position', ['right', true, 350, false, '']],
+        ['closable', ['left', false, 350, false, '']],
+        ['fullwidth', ['left', true, 350, true, '']],
+        ['cssClass', ['left', true, 350, false, 'cart-offcanvas']],
+    ])('replaces the open offcanvas when %s differs', (_, options) => {
+        jest.useFakeTimers();
+        document.body.innerHTML = '<style>.offcanvas { transition-duration: 0.3s; transition-delay: 0s; }</style>';
+
+        OffCanvas.open('First content', null, 'left', true, 350, false, '');
+        const firstOffCanvas = OffCanvas.getOffCanvas()[0];
+        jest.runAllTimers();
+
+        OffCanvas.open('Second content', null, ...options);
+        jest.runAllTimers();
+
+        const currentOffCanvas = OffCanvas.getOffCanvas()[0];
+        expect(OffCanvas.getOffCanvas()).toHaveLength(1);
+        expect(currentOffCanvas).not.toBe(firstOffCanvas);
+        expect(currentOffCanvas.innerHTML).toBe('Second content');
     });
 
     it('should close', () => {

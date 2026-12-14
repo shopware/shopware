@@ -112,7 +112,6 @@ jobs:
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
           keep-composer-tools: true
-          php-version: "8.5"
 
       - name: Install Danger # analysed via phpstan-paths.php + registered in phpstan-bootstrap.php
         run: composer install -d vendor-bin/danger-php --no-interaction

@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\TermsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -130,6 +131,40 @@ class FilterOnlyAssociationTest extends TestCase
         $criteria->addFilter(new EqualsAnyFilter('id', $this->ids->getList(['inherited', 'overridden'])));
         $criteria->addFilter(new EqualsFilter('tags.id', $this->ids->get('allowed-rule')));
         static::assertSame([$this->ids->get('inherited')], array_values(static::getContainer()->get('product.repository')->searchIds($criteria, $context)->getIds()));
+    }
+
+    public function testAssociationSortingCanBeAddedAfterAFilterOnlySearch(): void
+    {
+        $context = Context::createDefaultContext();
+        $repository = static::getContainer()->get('product.repository');
+        $repository->create([
+            (new ProductBuilder($this->ids, 'last'))->price(10)->tag('z')->build(),
+            (new ProductBuilder($this->ids, 'first'))->price(10)->tag('a')->build(),
+            (new ProductBuilder($this->ids, 'excluded'))->price(10)->tag('other')->build(),
+        ], $context);
+        $criteria = new Criteria($this->ids->getList(['last', 'first', 'excluded']));
+        $criteria->addFilter(new EqualsAnyFilter('tags.name', ['a', 'z']));
+        $searcher = static::getContainer()->get(EntitySearcherInterface::class);
+        $definition = static::getContainer()->get(ProductDefinition::class);
+
+        static::assertEqualsCanonicalizing(
+            array_values($this->ids->getList(['first', 'last'])),
+            array_values($searcher->search($definition, $criteria, $context)->getIds())
+        );
+
+        $criteria->addSorting(new FieldSorting('tags.name'));
+
+        static::assertSame(
+            array_values($this->ids->getList(['first', 'last'])),
+            array_values($searcher->search($definition, $criteria, $context)->getIds())
+        );
+
+        $criteria->resetSorting();
+
+        static::assertEqualsCanonicalizing(
+            array_values($this->ids->getList(['first', 'last'])),
+            array_values($searcher->search($definition, $criteria, $context)->getIds())
+        );
     }
 
     public function testVisibilityPredicatesMustMatchTheSameRow(): void

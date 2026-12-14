@@ -81,4 +81,15 @@ blocks
       sw_order_create_modal_tabs_extension  [scope: active] [until v6.8.0]
       sw_order_create_modal_tabs_options  [scope: active] [until v6.8.0]
       sw_order_create_modal_tabs_products  [scope: active] [until v6.8.0]
+
+position-ids
+  sw-order-create-initial-modal  tabs  host=sw-tabs>mt-tabs  block=sw_order_create_modal_tabs  [until v6.8.0]
+  sw-order-create-initial-modal  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_order_create_modal_tabs  [until v6.8.0]
+  sw-order-create-initial-modal  tabs  host=mt-tabs  block=sw_order_create_modal_mt_tabs  [from v6.8.0]
+  sw-order-line-items-grid-sales-channel  card  host=sw-order-line-items-grid-sales-channel>mt-card  block=sw_order_create_modal_tabs_content_products  [until v6.8.0]
+  sw-order-line-items-grid-sales-channel  card  host=sw-order-line-items-grid-sales-channel>mt-card  block=sw_order_create_modal_mt_tabs_content_products  [from v6.8.0]
+  sw-order-line-items-grid-sales-channel__after  componentSection  host=sw-order-line-items-grid-sales-channel>mt-card>sw-extension-component-section  block=sw_order_create_modal_tabs_content_products  [until v6.8.0]
+  sw-order-line-items-grid-sales-channel__after  componentSection  host=sw-order-line-items-grid-sales-channel>mt-card>sw-extension-component-section  block=sw_order_create_modal_mt_tabs_content_products  [from v6.8.0]
+  sw-order-line-items-grid-sales-channel__before  componentSection  host=sw-order-line-items-grid-sales-channel>mt-card>sw-extension-component-section  block=sw_order_create_modal_tabs_content_products  [until v6.8.0]
+  sw-order-line-items-grid-sales-channel__before  componentSection  host=sw-order-line-items-grid-sales-channel>mt-card>sw-extension-component-section  block=sw_order_create_modal_mt_tabs_content_products  [from v6.8.0]
 ```

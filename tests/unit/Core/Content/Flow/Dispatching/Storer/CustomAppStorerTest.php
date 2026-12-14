@@ -6,11 +6,16 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Flow\Dispatching\Action\FlowMailVariables;
 use Shopware\Core\Content\Flow\Dispatching\Aware\ScalarValuesAware;
+use Shopware\Core\Content\Flow\Dispatching\StorableFlow;
 use Shopware\Core\Content\Flow\Dispatching\Storer\CustomAppStorer;
+use Shopware\Core\Content\Flow\Dispatching\Storer\MailStorer;
+use Shopware\Core\Content\Flow\Dispatching\Storer\ScalarValuesStorer;
 use Shopware\Core\Content\Test\Flow\TestFlowBusinessEvent;
 use Shopware\Core\Framework\App\Event\CustomAppEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Event\CustomerAware;
+use Shopware\Core\Framework\Event\EventData\MailRecipientStruct;
+use Shopware\Core\Framework\Event\MailAware;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -86,6 +91,35 @@ class CustomAppStorerTest extends TestCase
         $stored = $this->customAppStorer->store($event, $stored);
 
         static::assertEquals($expected, $stored);
+    }
+
+    public function testStoredMailStructIsRestoredAsMailRecipientStruct(): void
+    {
+        $salesChannelId = Uuid::randomHex();
+        $event = new CustomAppEvent('custom_app_event', [
+            MailAware::MAIL_STRUCT => [
+                'recipients' => ['test@example.com' => 'Test'],
+                'bcc' => 'bcc@example.com',
+            ],
+            MailAware::SALES_CHANNEL_ID => $salesChannelId,
+            FlowMailVariables::SHOP_NAME => 'shopware',
+        ], $this->context);
+
+        $stored = $this->customAppStorer->store($event, []);
+
+        static::assertArrayHasKey(MailAware::MAIL_STRUCT, $stored);
+        static::assertArrayNotHasKey(MailAware::MAIL_STRUCT, $stored[ScalarValuesAware::STORE_VALUES]);
+
+        $flow = new StorableFlow('custom_app_event', $this->context, $stored);
+        (new MailStorer())->restore($flow);
+        (new ScalarValuesStorer())->restore($flow);
+
+        $mailStruct = $flow->getData(MailAware::MAIL_STRUCT);
+        static::assertInstanceOf(MailRecipientStruct::class, $mailStruct);
+        static::assertSame(['test@example.com' => 'Test'], $mailStruct->getRecipients());
+        static::assertSame('bcc@example.com', $mailStruct->getBcc());
+        static::assertSame($salesChannelId, $flow->getData(MailAware::SALES_CHANNEL_ID));
+        static::assertSame('shopware', $flow->getData(FlowMailVariables::SHOP_NAME));
     }
 
     public function testStoreWithNotAware(): void

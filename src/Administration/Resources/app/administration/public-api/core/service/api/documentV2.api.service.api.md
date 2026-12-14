@@ -21,13 +21,13 @@ properties
   type: any  [private]
 
 methods
-  createDocument(orderId: string, documentTypeName: string, formats: string[], documentNumber: string, documentDate: string, documentComment?: string = '', deliveryDate?: string | null = null, referencedDocumentId?: string | null = null, additionalHeaders?: Record<string, string> = {}): Promise<DocumentCreateResponse>  [private]
+  createDocument(orderId: string, documentTypeName: string, formats: string[], documentNumber: string, documentDate: string, documentComment?: string = '', deliveryDate?: string | null = null, referencedDocumentId?: string | null = null, orderDeliveryId?: string | null = null, additionalHeaders?: Record<string, string> = {}): Promise<DocumentCreateResponse>  [private]
   getApiBasePath(id?: string | number, prefix?: any = ''): string  [private]
   getAvailableTypes(): Promise<AvailableDocumentTypesResponse>  [private]
   getBasicHeaders(additionalHeaders?: any = {}): BasicHeaders  [private]
   getDocument(documentId: string, format?: any = 'pdf'): Promise<DocumentFileResponse>  [private]
   getDocumentArchive(documentIds: string[]): Promise<DocumentFileResponse>  [private]
   getNumberRangePatternCollisions(numberRangeTypeId: string, pattern: string, numberRangeId?: string | null = null): Promise<NumberRangePatternCollisionsResponse>  [private]
-  previewDocument(orderId: string, documentTypeName: string, format: string, documentNumber: string, documentDate: string, documentComment?: any = '', referencedDocumentId?: string | null = null, additionalHeaders?: Record<string, string> = {}): Promise<DocumentFileResponse>  [private]
+  previewDocument(orderId: string, documentTypeName: string, format: string, documentNumber: string, documentDate: string, documentComment?: any = '', referencedDocumentId?: string | null = null, deliveryDate?: string | null = null, orderDeliveryId?: string | null = null, additionalHeaders?: Record<string, string> = {}): Promise<DocumentFileResponse>  [private]
   uploadDocument(orderId: string, orderVersionId: string, documentTypeName: string, format: string, documentNumber: string, mediaId?: string | null = null, file?: File | null = null, additionalHeaders?: Record<string, string> = {}): Promise<DocumentCreateResponse>  [private]
 ```

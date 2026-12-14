@@ -104,7 +104,7 @@ class ProductDetailRoute extends AbstractProductDetailRoute
 
     private function _load(string $productId, Request $request, SalesChannelContext $context, Criteria $criteria): ProductDetailRouteResponse
     {
-        return Profiler::trace('product-detail-route', function () use ($productId, $request, $context, $criteria) {
+        return Profiler::trace('product-detail-route', function () use ($productId, $request, $context, $criteria): ProductDetailRouteResponse {
             $requestedProductId = $productId;
             [$mainVariantId, $parentProductId] = $this->checkVariantListingConfig($productId, $context);
             $searchVariantId = $this->resolveSearchVariantId(

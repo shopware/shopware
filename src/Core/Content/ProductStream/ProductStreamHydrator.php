@@ -23,10 +23,10 @@ class ProductStreamHydrator extends EntityHydrator
         if (isset($row[$root . '.invalid'])) {
             $entity->invalid = (bool) $row[$root . '.invalid'];
         }
-        if (\array_key_exists($root . '.internal', $row)) {
+        if (isset($row[$root . '.internal'])) {
             $entity->internal = (bool) $row[$root . '.internal'];
         }
-        if (\array_key_exists($root . '.displayAsGroup', $row)) {
+        if (isset($row[$root . '.displayAsGroup'])) {
             $entity->displayAsGroup = (bool) $row[$root . '.displayAsGroup'];
         }
         if (isset($row[$root . '.createdAt'])) {
@@ -36,9 +36,8 @@ class ProductStreamHydrator extends EntityHydrator
             $entity->updatedAt = new \DateTimeImmutable($row[$root . '.updatedAt']);
         }
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
-        $this->customFields($definition, $row, $root, $entity, $definition->getField('customFields'), $context);
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context, ['customFields' => true]);
+        $this->manyToMany($row, $root, $entity, $definition->getField('products'));
 
         return $entity;
     }

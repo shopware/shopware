@@ -48,7 +48,6 @@
     "POST /_action/order/{orderId}/toggleAutomaticPromotions",
     "GET /_action/order/{orderId}/{deepLinkCode}/document/{documentTypeName}/preview",
     "POST /_action/product-export/preview",
-    "POST /_action/product-export/validate",
     "GET /_action/product/types",
     "GET /_action/product/{productId}/combinations",
     "POST /_action/promotion/codes/add-individual",

@@ -116,7 +116,7 @@ class DispatchEntityMessageHandlerTest extends TestCase
         $usageDataAllowListService->method('isEntityAllowed')
             ->willReturn(true);
         $usageDataAllowListService->method('getFieldsToSelectFromDefinition')
-            ->willReturnCallback(static function (EntityDefinition $definition) {
+            ->willReturnCallback(static function (EntityDefinition $definition): FieldCollection {
                 return new FieldCollection($definition->getFields());
             });
 
@@ -170,7 +170,7 @@ class DispatchEntityMessageHandlerTest extends TestCase
         $usageDataAllowListService->method('isEntityAllowed')
             ->willReturn(true);
         $usageDataAllowListService->method('getFieldsToSelectFromDefinition')
-            ->willReturnCallback(static function (EntityDefinition $definition) {
+            ->willReturnCallback(static function (EntityDefinition $definition): FieldCollection {
                 return new FieldCollection($definition->getFields());
             });
 
@@ -255,7 +255,7 @@ class DispatchEntityMessageHandlerTest extends TestCase
         $usageDataAllowListService->method('isEntityAllowed')
             ->willReturn(true);
         $usageDataAllowListService->method('getFieldsToSelectFromDefinition')
-            ->willReturnCallback(static function (EntityDefinition $definition) {
+            ->willReturnCallback(static function (EntityDefinition $definition): FieldCollection {
                 return new FieldCollection($definition->getFields());
             });
 
@@ -361,11 +361,11 @@ class DispatchEntityMessageHandlerTest extends TestCase
         $usageDataAllowListService->method('isEntityAllowed')
             ->willReturn(true);
         $usageDataAllowListService->method('getFieldsToSelectFromDefinition')
-            ->willReturnCallback(static function (EntityDefinition $definition) {
+            ->willReturnCallback(static function (EntityDefinition $definition): FieldCollection {
                 $fields = $definition->getFields()->getElements();
 
                 // filter out all VersionFields
-                $fields = array_filter($fields, static function (Field $field) {
+                $fields = array_filter($fields, static function (Field $field): bool {
                     return !$field instanceof VersionField;
                 });
 
@@ -440,7 +440,7 @@ class DispatchEntityMessageHandlerTest extends TestCase
         $usageDataAllowListService->method('isEntityAllowed')
             ->willReturn(true);
         $usageDataAllowListService->method('getFieldsToSelectFromDefinition')
-            ->willReturnCallback(static function (EntityDefinition $definition) {
+            ->willReturnCallback(static function (EntityDefinition $definition): FieldCollection {
                 return new FieldCollection($definition->getFields());
             });
 
@@ -538,7 +538,7 @@ class DispatchEntityMessageHandlerTest extends TestCase
         $manyToManyAssociationService = $this->createMock(ManyToManyAssociationService::class);
         $manyToManyAssociationService->expects($this->once())
             ->method('getMappingIdsForAssociationFields')
-            ->with(static::callback(static function (array $associationFields) {
+            ->with(static::callback(static function (array $associationFields): bool {
                 return $associationFields[0] === 'missing';
             }))
             ->willReturn(['associationName' => ['primaryKeyValue' => 'associationValue']]);
@@ -593,7 +593,7 @@ class DispatchEntityMessageHandlerTest extends TestCase
         $usageDataAllowListService->method('isEntityAllowed')
             ->willReturn(true);
         $usageDataAllowListService->method('getFieldsToSelectFromDefinition')
-            ->willReturnCallback(static function (EntityDefinition $definition) {
+            ->willReturnCallback(static function (EntityDefinition $definition): FieldCollection {
                 return new FieldCollection($definition->getFields());
             });
 
@@ -695,11 +695,11 @@ class DispatchEntityMessageHandlerTest extends TestCase
         $usageDataAllowListService->method('isEntityAllowed')
             ->willReturn(true);
         $usageDataAllowListService->method('getFieldsToSelectFromDefinition')
-            ->willReturnCallback(static function (EntityDefinition $definition) {
+            ->willReturnCallback(static function (EntityDefinition $definition): FieldCollection {
                 $fields = $definition->getFields()->getElements();
 
                 // filter out all VersionFields
-                $fields = array_filter($fields, static function (Field $field) {
+                $fields = array_filter($fields, static function (Field $field): bool {
                     return !$field instanceof VersionField;
                 });
 

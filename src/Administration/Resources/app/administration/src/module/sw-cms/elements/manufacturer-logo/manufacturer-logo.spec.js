@@ -15,6 +15,6 @@ describe('src/module/sw-cms/elements/manufacturer-logo', () => {
     it('is only allowed on the product detail page', () => {
         const elementConfig = Shopware.Service('cmsService').getCmsElementConfigByName('manufacturer-logo');
 
-        expect(elementConfig.allowedPageTypes).toEqual(['product_detail']);
+        expect(elementConfig.allowedPageTypes).toEqual([Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL]);
     });
 });

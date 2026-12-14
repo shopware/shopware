@@ -1,27 +1,34 @@
 {% block component_line_item_label %}
     {% set label = lineItem.label|trans|sw_sanitize %}
     {% set label = label !== '' ? label : lineItem.label %}
+    {% set truncatedLabel = label|u.truncate(60, '...', false) %}
 
-    <div class="line-item-label-descriptor visually-hidden">
-        {{ 'checkout.lineItemLabelDescriptor'|trans|sw_sanitize }}:
-    </div>
+    {% block component_line_item_label_descriptor %}
+        <div class="line-item-label-descriptor visually-hidden">
+            {{ 'checkout.lineItemLabelDescriptor'|trans|sw_sanitize }}:
+        </div>
+    {% endblock %}
 
     {% if lineItemLink %}
-        <a href="{{ lineItemLink }}"
-           class="line-item-label"
-           title="{{ label }}"
-            {% if lineItemModalLink %}
-                data-ajax-modal="true"
-                data-modal-class="quickview-modal"
-                data-url="{{ lineItemModalLink }}"
-                aria-haspopup="dialog"
-            {% endif %}
-        >
-            {{ label|u.truncate(60, '...', false)|raw }}
-        </a>
+        {% block component_line_item_label_link %}
+            <a href="{{ lineItemLink }}"
+               class="line-item-label"
+               title="{{ label }}"
+               {% if lineItemModalLink %}
+                   data-ajax-modal="true"
+                   data-modal-class="quickview-modal"
+                   data-url="{{ lineItemModalLink }}"
+                   aria-haspopup="dialog"
+               {% endif %}
+            >
+                {{ truncatedLabel|raw }}
+            </a>
+        {% endblock %}
     {% else %}
-        <div class="line-item-label">
-            {{ label|u.truncate(60, '...', false)|raw }}
-        </div>
+        {% block component_line_item_label_no_link %}
+            <div class="line-item-label">
+                {{ truncatedLabel|raw }}
+            </div>
+        {% endblock %}
     {% endif %}
 {% endblock %}

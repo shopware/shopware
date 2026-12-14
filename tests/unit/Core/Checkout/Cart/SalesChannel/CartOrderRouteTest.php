@@ -213,7 +213,7 @@ class CartOrderRouteTest extends TestCase
         $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
         $eventDispatcher->expects($this->exactly(2))
             ->method('dispatch')
-            ->with(static::callback(static function ($event) use ($orderID, $orderEntity) {
+            ->with(static::callback(static function ($event) use ($orderID, $orderEntity): bool {
                 if ($event instanceof CheckoutOrderPlacedCriteriaEvent) {
                     return $event->getCriteria()->getIds() === [$orderID];
                 }

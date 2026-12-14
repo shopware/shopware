@@ -14,24 +14,28 @@
     {% endif %}
 
     {% set countryStateOptions %}
-        <option value=""
-                selected="selected"
-                data-placeholder-option="true">
-            {{ 'address.countryStatePlaceholder'|trans|sw_sanitize }}
-        </option>
+        {% block component_address_field_country_state_option_placeholder %}
+            <option value=""
+                    selected="selected"
+                    data-placeholder-option="true">
+                {{ 'address.countryStatePlaceholder'|trans|sw_sanitize }}
+            </option>
+        {% endblock %}
     {% endset %}
 
-    {% sw_include '@Storefront/storefront/component/form/form-select.html.twig' with {
-        label: 'address.countryStateLabel'|trans|sw_sanitize,
-        id: idPrefix ~ prefix ~ 'AddressCountryState',
-        name: prefix ~ '[countryStateId]',
-        autocomplete: countryStateAutocomplete,
-        options: countryStateOptions,
-        violationPath: violationPath,
-        additionalClass: additionalClass ?? 'col-md-6',
-        additionalSelectClass: 'country-state-select',
-        attributes: {
-            'data-initial-country-state-id': data.get('countryStateId'),
-        }
-    } %}
+    {% block component_address_field_country_state_select %}
+        {% sw_include '@Storefront/storefront/component/form/form-select.html.twig' with {
+            label: 'address.countryStateLabel'|trans|sw_sanitize,
+            id: idPrefix ~ prefix ~ 'AddressCountryState',
+            name: prefix ~ '[countryStateId]',
+            autocomplete: countryStateAutocomplete,
+            options: countryStateOptions,
+            violationPath: violationPath,
+            additionalClass: additionalClass ?? 'col-md-6',
+            additionalSelectClass: 'country-state-select',
+            attributes: {
+                'data-initial-country-state-id': data.get('countryStateId'),
+            }
+        } %}
+    {% endblock %}
 {% endblock %}

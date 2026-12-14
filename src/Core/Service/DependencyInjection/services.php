@@ -15,7 +15,6 @@ use Shopware\Core\Framework\App\Privileges\Privileges;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Notification\NotificationService;
-use Shopware\Core\Framework\Store\Services\AbstractExtensionDataProvider;
 use Shopware\Core\Framework\Store\Services\FirstRunWizardService;
 use Shopware\Core\Service\AllServiceInstaller;
 use Shopware\Core\Service\Api\PermissionController;
@@ -191,7 +190,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(ExtensionCompatibilitiesResolvedSubscriber::class)
         ->args([
             service(Client::class),
-            service(AbstractExtensionDataProvider::class),
+            service(ServiceLifecycle::class),
+            service(LifecycleManager::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -204,6 +204,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(SystemUpdateSubscriber::class)
         ->args([
             service(LifecycleManager::class),
+            service(AllServiceInstaller::class),
             service('logger'),
         ])
         ->tag('kernel.event_subscriber');
@@ -239,23 +240,25 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(PermissionsService::class),
         ])
-        ->tag('shopware.service.requirement');
+        ->tag('shopware.service.requirement', ['name' => ServiceConsentRequirement::NAME]);
 
     $services->set(ServicesEnabledRequirement::class)
         ->args([
             service(SystemConfigService::class),
         ])
-        ->tag('shopware.service.requirement');
+        ->tag('shopware.service.requirement', ['name' => ServicesEnabledRequirement::NAME]);
 
     $services->set(ShopwareAccountRequirement::class)
         ->args([
             service(Connection::class),
         ])
-        ->tag('shopware.service.requirement');
+        ->tag('shopware.service.requirement', ['name' => ShopwareAccountRequirement::NAME]);
 
     $services->set(RequirementsValidator::class)
         ->args([
-            tagged_iterator('shopware.service.requirement', null, 'getName'),
+            // Each requirement gets its key from the `name` attribute of its tag, or from its static `getName()` if the tag has none.
+            // @deprecated tag:v6.8.0 - remove the `getName` argument, Symfony 8 deprecates this fallback
+            tagged_iterator('shopware.service.requirement', 'name', 'getName'),
         ]);
 
     $services->set(LifecycleManager::class)

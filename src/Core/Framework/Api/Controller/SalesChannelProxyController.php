@@ -199,7 +199,7 @@ class SalesChannelProxyController extends AbstractController
 
             $token = $this->imitateCustomerTokenGenerator->encode($token);
         } else {
-            $token = Feature::silent('v6.8.0.0', fn () => $this->imitateCustomerTokenGenerator->generate($salesChannelId, $customerId, $userId));
+            $token = Feature::silent('v6.8.0.0', fn (): string => $this->imitateCustomerTokenGenerator->generate($salesChannelId, $customerId, $userId));
         }
 
         return new JsonResponse([

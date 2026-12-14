@@ -20,7 +20,7 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
     name: 'shopware-system-config-write',
     title: 'System Config Write',
     annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false),
-    description: 'Modify or overwrite a Shopware system configuration value — use this whenever the user wants to change, set, or update a config key. Provide the full dotted key (e.g. \'core.basicInformation.shopName\') and the new value. dryRun=true (default) shows a before/after diff without saving; set dryRun=false to persist. Optionally scope to a sales channel.'
+    description: 'Modify or overwrite a Shopware system configuration value — use this whenever the user wants to change, set, or update a config key. Provide the full dotted key (e.g. \'core.basicInformation.shopName\') and the new value. dryRun=true (default) shows a before/after diff without saving; set dryRun=false to persist. Settings of a single sales channel, such as maintenance mode, its active state, languages, currencies and domains, are no system config keys but fields of the sales_channel entity: change them with shopware-entity-upsert. Optionally scope to a sales channel.'
 )]
 #[McpToolDependsOn('shopware-system-config-read')]
 #[McpToolGroup('system-config')]

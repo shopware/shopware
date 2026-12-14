@@ -105,6 +105,8 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     #[DataProvider('callProvider')]
     public function testACallWithoutADeclaredPrivilegeNeverReachesTheTool(string $toolName, string $toolClass, array $arguments, array $privileges, array $reported = []): void
     {
+        $before = $this->writableState();
+
         foreach ($privileges as $missing) {
             $this->useContext($this->contextWith(array_values(array_diff($privileges, [$missing]))));
 
@@ -114,6 +116,7 @@ class McpToolDeclaredPrivilegesTest extends TestCase
             static::assertSame(McpToolError::MISSING_PRIVILEGE, $result->error?->code, \sprintf('The call ran without %s.', $missing));
             static::assertSame(['privileges' => $expected], $result->error->details);
             static::assertSame('Missing privilege: ' . implode(', ', $expected), $result->error->message);
+            static::assertSame($before, $this->writableState(), \sprintf('A call denied for %s changed data.', $missing));
         }
     }
 
@@ -143,9 +146,12 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'entity upsert creates with a client generated id' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::MISSING_ID . '","name":"MCP","taxRate":5}'], ['tax:create'], ['tax:create' => ['tax:create', 'tax:update']]];
         yield 'entity upsert updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}'], ['tax:update'], ['tax:update' => ['tax:create', 'tax:update']]];
         yield 'entity upsert creates and updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '[{"name":"MCP","taxRate":5},{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}]'], ['tax:create', 'tax:update']];
+        yield 'entity upsert commits an update' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}', 'dryRun' => false], ['tax:update'], ['tax:update' => ['tax:create', 'tax:update']]];
+        yield 'entity upsert commits a translation by its composite key' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'currency_translation', 'payload' => '{"currencyId":"' . Defaults::CURRENCY . '","languageId":"' . Defaults::LANGUAGE_SYSTEM . '","shortName":"MCP"}', 'dryRun' => false], ['currency:update']];
         yield 'system config read' => ['shopware-system-config-read', SystemConfigReadTool::class, ['key' => 'core.listing.defaultSorting'], ['system_config:read']];
         yield 'system config write' => ['shopware-system-config-write', SystemConfigWriteTool::class, ['key' => 'core.mcp.privileges', 'value' => '"x"'], ['system_config:update']];
         yield 'order state preview' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'deliveryAction' => 'ship'], ['order:read']];
+        yield 'order state preview with an explicit dryRun' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'deliveryAction' => 'ship', 'dryRun' => true], ['order:read']];
         yield 'order state commit' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'transactionAction' => 'paid', 'deliveryAction' => 'ship', 'dryRun' => false], ['order:read', 'order:update', 'order_transaction:update', 'order_delivery:update']];
         yield 'media upload' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url'], ['media:create']];
         yield 'media upload to a product' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url', 'productId' => self::MISSING_ID], ['media:create', 'product:update']];
@@ -197,6 +203,21 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         \assert($enforcer instanceof McpToolPrivilegeEnforcer);
 
         return $enforcer;
+    }
+
+    /**
+     * The rows a denied call in callProvider() could write: the existing tax and the currency translation.
+     *
+     * @return array<string, mixed>
+     */
+    private function writableState(): array
+    {
+        $connection = static::getContainer()->get(Connection::class);
+
+        return [
+            'taxes' => $connection->fetchAllAssociative('SELECT LOWER(HEX(id)) AS id, name, tax_rate FROM tax ORDER BY id'),
+            'currencyTranslations' => $connection->fetchAllAssociative('SELECT LOWER(HEX(currency_id)) AS currency_id, LOWER(HEX(language_id)) AS language_id, short_name, name FROM currency_translation ORDER BY currency_id, language_id'),
+        ];
     }
 
     /**

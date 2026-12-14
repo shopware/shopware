@@ -64,6 +64,10 @@ class DocumentBaseConfigSyncSubscriber implements EventSubscriberInterface
             'column' => 'display_customer_vat_id',
             'type' => 'bool',
         ],
+        'displayInCustomerAccount' => [
+            'column' => 'display_in_customer_account',
+            'type' => 'bool',
+        ],
     ];
 
     /**

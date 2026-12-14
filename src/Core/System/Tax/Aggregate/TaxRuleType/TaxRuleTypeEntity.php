@@ -4,6 +4,7 @@ namespace Shopware\Core\System\Tax\Aggregate\TaxRuleType;
 
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Tax\Aggregate\TaxRule\TaxRuleCollection;
 use Shopware\Core\System\Tax\Aggregate\TaxRuleTypeTranslation\TaxRuleTypeTranslationCollection;
@@ -16,7 +17,7 @@ class TaxRuleTypeEntity extends Entity
 {
     use EntityIdTrait;
 
-    protected string $typeName;
+    protected ?string $typeName = null;
 
     protected string $technicalName;
 
@@ -26,11 +27,12 @@ class TaxRuleTypeEntity extends Entity
 
     protected ?TaxRuleTypeTranslationCollection $translations = null;
 
-    public function getTypeName(): string
+    public function getTypeName(): ?string
     {
         return $this->typeName;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'typeName', newType: '?string')]
     public function setTypeName(string $typeName): void
     {
         $this->typeName = $typeName;

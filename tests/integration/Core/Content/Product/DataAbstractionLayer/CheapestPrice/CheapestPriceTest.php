@@ -21,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Util\StatementHelper;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -145,7 +146,12 @@ class CheapestPriceTest extends TestCase
             ->getContainer()
             ->get(Connection::class);
 
-        $cheapestPriceQuery = $connection->prepare('UPDATE product SET cheapest_price = :price WHERE id = :id AND version_id = :version');
+        $priceAssignment = 'cheapest_price_blob = :price';
+        // @deprecated tag:v6.9.0 - Remove the legacy fixture assignment after the column is removed.
+        if (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0')) {
+            $priceAssignment .= Feature::isActive('v6.8.0.0') ? ', cheapest_price = NULL' : ', cheapest_price = :price';
+        }
+        $cheapestPriceQuery = $connection->prepare('UPDATE product SET ' . $priceAssignment . ' WHERE id = :id AND version_id = :version');
 
         $prices = file_get_contents(__DIR__ . '/_fixtures/serialized_prices.json');
         static::assertIsString($prices);

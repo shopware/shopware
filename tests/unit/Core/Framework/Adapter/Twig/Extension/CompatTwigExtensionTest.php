@@ -11,6 +11,7 @@ use Twig\Environment;
 use Twig\Error\RuntimeError;
 use Twig\Loader\ArrayLoader;
 use Twig\Source;
+use Twig\TwigFunction;
 
 /**
  * @internal
@@ -26,7 +27,7 @@ class CompatTwigExtensionTest extends TestCase
         static::assertSame([
             'sw_breadcrumb_full',
             'sw_breadcrumb_full_by_id',
-        ], array_map(static fn ($function) => $function->getName(), $extension->getFunctions()));
+        ], array_map(static fn (TwigFunction $function): string => $function->getName(), $extension->getFunctions()));
     }
 
     #[DisabledFeatures(['v6.8.0.0'])]

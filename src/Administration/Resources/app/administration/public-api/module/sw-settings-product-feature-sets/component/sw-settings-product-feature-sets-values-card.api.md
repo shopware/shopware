@@ -71,6 +71,11 @@ blocks
         sw_product_feature_set_toolbar_delete
         sw_product_feature_set_toolbar_search
 
+position-ids
+  sw-settings-product-feature-sets-values-card  card  host=mt-card  block=sw_product_feature_set_card
+  sw-settings-product-feature-sets-values-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_feature_set_card
+  sw-settings-product-feature-sets-values-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_feature_set_card
+
 refs
   columnPosition  -> sw-data-grid-column-position  block=sw_settings_product_feature_set_card_grid_column_position
 ```

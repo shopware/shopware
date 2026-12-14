@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\Routing;
 
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
@@ -20,6 +21,8 @@ use Symfony\Component\Routing\RouterInterface;
 #[Package('framework')]
 final class TrustedOriginUrlGenerator
 {
+    private const DEFAULT_ADMIN_PATH = 'admin';
+
     /**
      * @param array<string, string> $parameters
      */
@@ -55,7 +58,18 @@ final class TrustedOriginUrlGenerator
 
     private static function buildAdministrationUrlFromAppUrl(): string
     {
-        $pathName = trim((string) EnvironmentHelper::getVariable('SHOPWARE_ADMINISTRATION_PATH_NAME', 'admin'), '/');
+        if (Feature::isActive('v6.8.0.0')) {
+            return self::getAppUrl() . '/' . self::DEFAULT_ADMIN_PATH;
+        }
+
+        /** @deprecated tag:v6.8.0 - Remove support for custom Administration paths. */
+        $pathName = trim((string) EnvironmentHelper::getVariable('SHOPWARE_ADMINISTRATION_PATH_NAME', self::DEFAULT_ADMIN_PATH), '/');
+        if ($pathName !== self::DEFAULT_ADMIN_PATH) {
+            Feature::triggerDeprecationOrThrow(
+                'v6.8.0.0',
+                'Custom Administration path configured via SHOPWARE_ADMINISTRATION_PATH_NAME is deprecated. Use /admin before upgrading to Shopware 6.8.',
+            );
+        }
 
         return self::getAppUrl() . '/' . $pathName;
     }

@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\Struct;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryEntity;
 use Shopware\Core\Content\Product\ProductEntity;
@@ -90,6 +91,16 @@ class CollectionTest extends TestCase
         static::assertTrue($collection->has(1));
     }
 
+    public function testANullKeyIsAMissingElement(): void
+    {
+        $collection = new TestCollection(['element']);
+
+        /** @phpstan-ignore argument.type (a null key was treated as '' and stays accepted) */
+        static::assertFalse($collection->has(null));
+        /** @phpstan-ignore argument.type (a null key was treated as '' and stays accepted) */
+        static::assertNull($collection->get(null));
+    }
+
     public function testMap(): void
     {
         $collection = new TestCollection();
@@ -99,7 +110,7 @@ class CollectionTest extends TestCase
 
         $collection->add('a');
         $collection->add('b');
-        $result = $collection->map(static fn ($element) => $element . '_test');
+        $result = $collection->map(static fn ($element): string => $element . '_test');
         static::assertSame(['a_test', 'b_test'], $result);
     }
 
@@ -113,7 +124,7 @@ class CollectionTest extends TestCase
 
         $collection->add('a');
         $collection->add('b');
-        $filtered = $collection->fmap(static fn ($element) => $element === 'a' ? false : $element . '_test');
+        $filtered = $collection->fmap(static fn ($element): bool|string => $element === 'a' ? false : $element . '_test');
         static::assertSame([1 => 'b_test'], $filtered);
     }
 
@@ -130,9 +141,69 @@ class CollectionTest extends TestCase
         $collection->add('c');
         $collection->add('a');
 
-        $collection->sort(static fn ($a, $b) => strcmp($a, $b));
+        $collection->sort(static fn ($a, $b): int => strcmp($a, $b));
 
         static::assertSame([2 => 'a', 0 => 'b', 1 => 'c'], $collection->getElements());
+    }
+
+    /**
+     * @param array<array-key, array{value: scalar|null}> $elements
+     * @param list<array-key> $expectedKeys
+     */
+    #[DataProvider('computedSortCases')]
+    public function testSortByPreservesKeysAndComputesValuesAtMostOnce(array $elements, int $flags, array $expectedKeys): void
+    {
+        $collection = new TestCollection($elements);
+        $calls = 0;
+        $collection->sortBy(static function (array $element) use (&$calls): string|int|float|bool|null {
+            ++$calls;
+
+            return $element['value'];
+        }, $flags);
+
+        static::assertSame(\count($elements), $calls);
+        static::assertSame($expectedKeys, $collection->getKeys());
+        foreach ($elements as $key => $element) {
+            static::assertSame($element, $collection->get($key));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{array<array-key, array{value: scalar|null}>, int, list<array-key>}>
+     */
+    public static function computedSortCases(): iterable
+    {
+        yield 'scalar natural sorting preserves stable ties and mixed keys' => [
+            [7 => ['value' => 'Shoes 10'], 'z' => ['value' => 'shoes 2'], -3 => ['value' => 'SHOES 2']],
+            \SORT_NATURAL | \SORT_FLAG_CASE,
+            ['z', -3, 7],
+        ];
+        yield 'regular scalar sorting retains numeric string comparison and ties' => [
+            ['z' => ['value' => '10'], 5 => ['value' => '02'], 'a' => ['value' => 2]],
+            \SORT_REGULAR,
+            [5, 'a', 'z'],
+        ];
+        yield 'string sorting compares numeric names lexically' => [
+            ['z' => ['value' => '2'], 9 => ['value' => '10']],
+            \SORT_STRING,
+            [9, 'z'],
+        ];
+        yield 'null and empty strings retain their order' => [
+            ['z' => ['value' => null], 9 => ['value' => ''], 'a' => ['value' => 'Alpha']],
+            \SORT_REGULAR,
+            ['z', 9, 'a'],
+        ];
+    }
+
+    public function testSortByAcceptsEmptyAndSingleCollections(): void
+    {
+        $empty = new TestCollection();
+        $empty->sortBy(static fn (array $element): string => $element['value']);
+        static::assertSame([], $empty->getElements());
+
+        $single = new TestCollection([9 => ['value' => 'Only']]);
+        $single->sortBy(static fn (array $element): string => $element['value']);
+        static::assertSame([9 => ['value' => 'Only']], $single->getElements());
     }
 
     public function testFilterInstance(): void
@@ -162,7 +233,7 @@ class CollectionTest extends TestCase
         $collection->add('b');
         $collection->add('c');
 
-        $filtered = $collection->filter(static fn ($element) => $element !== 'b');
+        $filtered = $collection->filter(static fn ($element): bool => $element !== 'b');
         static::assertSame(['a', 'c'], array_values($filtered->getElements()));
     }
 
@@ -245,7 +316,7 @@ class CollectionTest extends TestCase
     public function testFirstWhereWithEmptyCollectionWillReturnNull(): void
     {
         $collection = new TestCollection();
-        static::assertNull($collection->firstWhere(static fn ($element) => $element === 'a'));
+        static::assertNull($collection->firstWhere(static fn ($element): bool => $element === 'a'));
     }
 
     public function testFirstWhereWithMatchingElementWillReturnFirstElement(): void
@@ -254,7 +325,7 @@ class CollectionTest extends TestCase
         $collection->add('a1');
         $collection->add('a2');
         $collection->add('a3');
-        static::assertSame('a1', $collection->firstWhere(static fn ($element) => str_starts_with($element, 'a')));
+        static::assertSame('a1', $collection->firstWhere(static fn ($element): bool => str_starts_with($element, 'a')));
     }
 
     public function testFromAssociative(): void

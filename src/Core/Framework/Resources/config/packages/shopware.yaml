@@ -219,23 +219,27 @@ shopware:
 
     increment:
         user_activity:
+            # supported types: mysql, array, redis
+            # for redis also the shopware.increment.user_activity.config.connection is required to point to a valid redis connection
             type: 'mysql'
 
             # type: 'array'
 
             # type: 'redis'
-            #     config:
-            #         url: 'redis://localhost'
+            # config:
+            #     connection: 'persistent' # name of a connection defined under shopware.redis.connections
 
         # @deprecated tag:v6.8.0, will be removed
         message_queue:
+            # supported types: mysql, array, redis
+            # for redis also the shopware.increment.message_queue.config.connection is required to point to a valid redis connection
             type: 'mysql'
 
             # type: 'array'
 
             # type: 'redis'
-            #     config:
-            #         url: 'redis://localhost'
+            # config:
+            #     connection: 'persistent' # name of a connection defined under shopware.redis.connections
 
     api:
         max_limit: 500
@@ -504,6 +508,40 @@ shopware:
         max_rule_prices: 100
         versioning:
             expire_days: 30
+        validation:
+            ignored_tables:
+                - admin_elasticsearch_index_task
+                - app_config
+                - app_feature
+                - app_recovery
+                - cart
+                - deleted_apps
+                - migration
+                - sales_channel_api_context
+                - elasticsearch_index_task
+                - increment
+                - messenger_messages
+                - messenger_stats
+                - payment_token
+                - refresh_token
+                - oauth_auth_code
+                - usage_data_entity_deletion
+                - one_time_tasks
+                - invalidation_tags
+                - subscription_cart
+                - oauth_user
+                - theme_runtime_config
+                - consent_state
+                - consent_log
+                - mcp_tool_result_cache
+                - mcp_toolset_session
+                - mcp_list_version
+                - cms_page_media_usage
+                - category_translation_media_usage
+                - product_translation_media_usage
+                - landing_page_translation_media_usage
+                - webhook_delivery
+                - webhook_stream
 
     mail:
         update_mail_variables_on_send: true

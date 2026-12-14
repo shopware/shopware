@@ -9,6 +9,7 @@ use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHier
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Bundle\MonologBundle\DependencyInjection\MonologExtension;
 use Symfony\Component\Config\FileLocator;
+use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
@@ -44,8 +45,20 @@ class TwigServiceConfigTest extends TestCase
 
         static::assertSame(['twig.loader', null, 0], $decorator->getDecoratedService());
         static::assertEquals(
-            [new Reference(HierarchyAwareLoader::class . '.inner'), new Reference(CurrentNamespaceHierarchy::class)],
+            [
+                new Reference(HierarchyAwareLoader::class . '.inner'),
+                new Reference(CurrentNamespaceHierarchy::class),
+                new ServiceClosureArgument(new Reference('twig')),
+            ],
             $decorator->getArguments(),
+        );
+    }
+
+    public function testHierarchyAwareLoaderIsResetBetweenRequests(): void
+    {
+        static::assertSame(
+            [['method' => 'reset']],
+            $this->container->getDefinition(HierarchyAwareLoader::class)->getTag('kernel.reset'),
         );
     }
 }

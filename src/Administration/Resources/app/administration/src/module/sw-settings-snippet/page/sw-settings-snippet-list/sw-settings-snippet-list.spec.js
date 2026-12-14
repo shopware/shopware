@@ -71,15 +71,14 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-list', () => {
         privileges = [],
         query = {},
         getCustomList = jest.fn(() => Promise.resolve(getSnippets())),
-    ) {
-        const snippetSetSearch = jest.fn((criteria) => {
+        snippetSetSearch = jest.fn((criteria) => {
             if (criteria.term) {
                 return Promise.resolve([]);
             }
 
             return Promise.resolve(getSnippetSets());
-        });
-
+        }),
+    ) {
         wrapper = mount(
             await wrapTestComponent('sw-settings-snippet-list', {
                 sync: true,
@@ -195,6 +194,47 @@ describe('module/sw-settings-snippet/page/sw-settings-snippet-list', () => {
                 }),
             ]),
         );
+    });
+
+    /**
+     * Opening more than 25 snippet sets only loaded the first 25 translation columns.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/2216
+     */
+    it('should load all selected snippet sets without a limit', async () => {
+        const snippetSets = Array.from({ length: 26 }, (_, index) => ({
+            baseFile: `messages.set-${index}`,
+            id: index === 0 ? 'a2f95068665e4498ae98a2318a7963df' : `snippet-set-${index}`,
+            iso: 'en-GB',
+            name: `Set ${String(index).padStart(2, '0')}`,
+        }));
+        const snippetSetSearch = jest.fn((criteria) => {
+            return Promise.resolve(snippetSets.slice(0, criteria.limit ?? snippetSets.length));
+        });
+        const getCustomList = jest.fn(() =>
+            Promise.resolve({
+                total: 1,
+                data: {
+                    'account.addressCreateBtn': snippetSets.map((snippetSet) => ({
+                        author: 'Shopware',
+                        id: null,
+                        origin: 'Add address',
+                        resetTo: 'Add address',
+                        setId: snippetSet.id,
+                        translationKey: 'account.addressCreateBtn',
+                        value: 'Add address',
+                    })),
+                },
+            }),
+        );
+        const wrapper = await createWrapper([], {}, getCustomList, snippetSetSearch);
+
+        await flushPromises();
+
+        const headers = wrapper.findAll('.sw-data-grid__cell--header').map((header) => header.text());
+
+        expect(headers).toContain('Set 00');
+        expect(headers).toContain('Set 25');
     });
 
     it.each([

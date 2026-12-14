@@ -82,7 +82,7 @@ class NewsletterRecipientTaskHandlerTest extends TestCase
     {
         return new NewsletterRecipientTaskHandler(
             static::getContainer()->get('scheduled_task.repository'),
-            $this->createMock(LoggerInterface::class),
+            static::createStub(LoggerInterface::class),
             static::getContainer()->get('newsletter_recipient.repository'),
             $clock
         );

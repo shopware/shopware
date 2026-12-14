@@ -126,7 +126,7 @@ class DocsAppEventCommandTest extends TestCase
             ->method('render')
             ->with(
                 'hookable-events-list.md.twig',
-                static::callback(static function ($context) {
+                static::callback(static function ($context): bool {
                     return \is_array($context['eventDocs']);
                 })
             )

@@ -3,6 +3,8 @@
 namespace Shopware\Tests\Unit\Core\Content\Product\DataAbstractionLayer;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\PDO\Exception as DriverException;
+use Doctrine\DBAL\Exception\DeadlockException;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
@@ -10,6 +12,7 @@ use Doctrine\DBAL\Statement;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductCategoryDenormalizer;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -45,15 +48,82 @@ class ProductCategoryDenormalizerTest extends TestCase
         static::assertCount(1, array_unique($writes), 'The category tree was written in more than one transaction.');
     }
 
+    public function testReplaysAllCategoryWritesWhenTransactionIsRetried(): void
+    {
+        $productId = Uuid::randomHex();
+        $writes = $this->captureWrites(
+            [['product_id' => $productId, 'paths' => '', 'ids' => Uuid::randomHex()]],
+            static fn (ProductCategoryDenormalizer $denormalizer) => $denormalizer->update([$productId], Context::createDefaultContext()),
+            retryFirstCommit: true,
+            storedTree: [['product_id' => $productId, 'category_id' => Uuid::randomHex()]]
+        );
+
+        static::assertSame([1, 1, 1, 2, 2, 2], $writes, 'The retry must replay the delete, product update and mapping insert.');
+    }
+
+    public function testDiffsAgainstTheTreeReadAfterLockingTheProducts(): void
+    {
+        $productId = Uuid::randomHex();
+        $keptId = Uuid::randomHex();
+        $addedId = Uuid::randomHex();
+        $staleId = Uuid::randomHex();
+
+        $result = static::createStub(Result::class);
+        $result->method('fetchAllAssociative')->willReturn([
+            ['product_id' => $productId, 'paths' => '', 'ids' => $keptId . '|' . $addedId, 'tree' => null],
+        ]);
+
+        /** @var list<array{sql: string, params: array<mixed>}> $statements */
+        $statements = [];
+
+        $connection = $this->createMock(Connection::class);
+        $connection->method('createQueryBuilder')->willReturnCallback(static fn (): QueryBuilder => new QueryBuilder($connection));
+        $connection->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
+        $connection->method('executeQuery')->willReturn($result);
+        $connection->method('getTransactionNestingLevel')->willReturn(0);
+        $connection->method('transactional')->willReturnCallback(static fn (\Closure $closure): mixed => $closure($connection));
+        $connection->expects($this->once())->method('fetchAllKeyValue')->willReturn([$productId => null]);
+        $connection->expects($this->exactly(2))->method('fetchAllAssociative')->willReturnOnConsecutiveCalls(
+            [],
+            [
+                ['product_id' => $productId, 'category_id' => $keptId],
+                ['product_id' => $productId, 'category_id' => $staleId],
+            ],
+        );
+        $connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql, array $params = []) use (&$statements): int {
+                $statements[] = ['sql' => $sql, 'params' => $params];
+
+                return 1;
+            }
+        );
+
+        (new ProductCategoryDenormalizer($connection))->update([$productId], Context::createDefaultContext());
+
+        $deletes = array_values(array_filter($statements, static fn (array $statement): bool => str_starts_with($statement['sql'], 'DELETE FROM product_category_tree')));
+        $inserts = array_values(array_filter($statements, static fn (array $statement): bool => str_contains($statement['sql'], 'INTO `product_category_tree`')));
+
+        static::assertCount(1, $deletes);
+        static::assertSame(
+            [Uuid::fromHexToBytes(Defaults::LIVE_VERSION), Uuid::fromHexToBytes($productId), Uuid::fromHexToBytes($staleId)],
+            $deletes[0]['params']
+        );
+
+        static::assertCount(1, $inserts);
+        static::assertContains(Uuid::fromHexToBytes($addedId), $inserts[0]['params']);
+        static::assertNotContains(Uuid::fromHexToBytes($keptId), $inserts[0]['params']);
+    }
+
     /**
      * @param list<array{product_id: string, paths: string, ids: string}> $mapping category mapping the read side returns per product
      * @param \Closure(ProductCategoryDenormalizer): void $action
+     * @param list<array{product_id: string, category_id: string}> $storedTree tree rows already stored for the products
      *
      * @return list<int|null> for every write, the number of the outermost transaction it ran in, or null outside of one
      */
-    private function captureWrites(array $mapping, \Closure $action): array
+    private function captureWrites(array $mapping, \Closure $action, bool $retryFirstCommit = false, array $storedTree = []): array
     {
-        $recorder = new TransactionRecorder();
+        $recorder = new TransactionRecorder($retryFirstCommit);
 
         $result = static::createStub(Result::class);
         $result->method('fetchAllAssociative')->willReturn($mapping);
@@ -65,6 +135,8 @@ class ProductCategoryDenormalizerTest extends TestCase
         $connection->method('createQueryBuilder')->willReturnCallback(static fn (): QueryBuilder => new QueryBuilder($connection));
         $connection->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
         $connection->method('executeQuery')->willReturn($result);
+        $connection->method('fetchAllAssociative')->willReturn($storedTree);
+        $connection->method('fetchAllKeyValue')->willReturn(array_fill_keys(array_column($mapping, 'product_id'), null));
         $connection->method('prepare')->willReturn($statement);
         $connection->method('executeStatement')->willReturnCallback($recorder->write(...));
         $connection->method('getTransactionNestingLevel')->willReturnCallback(static fn (): int => $recorder->depth);
@@ -94,6 +166,10 @@ class TransactionRecorder
 
     private int $outermost = 0;
 
+    public function __construct(private readonly bool $retryFirstCommit = false)
+    {
+    }
+
     public function transactional(\Closure $closure, Connection $connection): mixed
     {
         if ($this->depth === 0) {
@@ -103,7 +179,13 @@ class TransactionRecorder
         ++$this->depth;
 
         try {
-            return $closure($connection);
+            $result = $closure($connection);
+
+            if ($this->retryFirstCommit && $this->depth === 1 && $this->outermost === 1) {
+                throw new DeadlockException(new DriverException('Deadlock on commit'), null);
+            }
+
+            return $result;
         } finally {
             --$this->depth;
         }

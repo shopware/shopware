@@ -1,4 +1,5 @@
-import OffCanvas from 'src/plugin/offcanvas/offcanvas.plugin';
+import OffCanvas, { OffCanvasInstance } from 'src/plugin/offcanvas/offcanvas.plugin';
+import FocusHandler from 'src/helper/focus-handler.helper';
 
 /**
  * @package storefront
@@ -9,6 +10,7 @@ describe('OffCanvas tests', () => {
         window.focusHandler = {
             saveFocusState: jest.fn(),
             resumeFocusState: jest.fn(),
+            setInitialFocus: jest.fn(),
             // @todo: Remove when upstream issue https://github.com/twbs/bootstrap/issues/42503 is resolved.
             _addFocusTrapGuard: jest.fn(),
             _removeFocusTrapGuard: jest.fn(),
@@ -124,6 +126,46 @@ describe('OffCanvas tests', () => {
         jest.runAllTimers();
 
         expect(document.activeElement).toBe(trigger);
+    });
+
+    it('moves the focus to the first focusable element when opened', () => {
+        const focusHandler = new FocusHandler();
+        window.focusHandler.setInitialFocus = focusHandler.setInitialFocus.bind(focusHandler);
+
+        jest.useFakeTimers();
+        OffCanvas.open('<button class="js-offcanvas-close">Close</button><a href="#">Link</a>');
+        jest.runAllTimers();
+
+        expect(document.activeElement).toBe(document.querySelector('.offcanvas .js-offcanvas-close'));
+    });
+
+    it('moves the focus to the first focusable element when the content is loaded after opening', () => {
+        const focusHandler = new FocusHandler();
+        window.focusHandler.setInitialFocus = focusHandler.setInitialFocus.bind(focusHandler);
+
+        jest.useFakeTimers();
+        OffCanvas.open('<div class="loader"></div>');
+        jest.runAllTimers();
+
+        const offCanvasElement = document.querySelector('.offcanvas');
+        expect(document.activeElement).toBe(offCanvasElement);
+
+        OffCanvasInstance.setContent('<button class="js-offcanvas-close">Close</button>', 350);
+
+        expect(document.activeElement).toBe(offCanvasElement.querySelector('.js-offcanvas-close'));
+    });
+
+    it('keeps the focus untouched when the content changes while the offcanvas itself is not focused', () => {
+        jest.useFakeTimers();
+        OffCanvas.open('<button class="js-offcanvas-close">Close</button>');
+        jest.runAllTimers();
+
+        window.focusHandler.setInitialFocus.mockClear();
+        document.querySelector('.offcanvas .js-offcanvas-close').focus();
+
+        OffCanvasInstance.setContent('<button class="js-offcanvas-close">Close</button>', 350);
+
+        expect(window.focusHandler.setInitialFocus).not.toHaveBeenCalled();
     });
 
     it('should close via click on backdrop', () => {
@@ -256,6 +298,93 @@ describe('OffCanvas tests', () => {
 
         // OffCanvas should not exist after closing it via the close button
         expect(OffCanvas.exists()).toBe(false);
+    });
+
+    /**
+     * Closing the OffCanvas with its close button left its history entry, so the back button did nothing.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/8017
+     */
+    it('removes its history entry when closed with the close button', () => {
+        jest.useFakeTimers();
+        const backSpy = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+
+        OffCanvas.open('<button class="js-offcanvas-close">Close</button>');
+        jest.runAllTimers();
+        expect(window.history.state).toBe('offcanvas-open');
+
+        document.querySelector('.js-offcanvas-close').dispatchEvent(new Event('click', { bubbles: true }));
+        jest.runAllTimers();
+
+        expect(OffCanvas.exists()).toBe(false);
+        expect(backSpy).toHaveBeenCalledTimes(1);
+
+        backSpy.mockRestore();
+        window.history.replaceState(null, '');
+    });
+
+    it('removes its history entry only once when the content was set several times', () => {
+        jest.useFakeTimers();
+        const backSpy = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+
+        OffCanvas.open('Loading');
+        OffCanvas.setContent('<button class="js-offcanvas-close">Close</button>');
+        jest.runAllTimers();
+
+        document.querySelector('.js-offcanvas-close').dispatchEvent(new Event('click', { bubbles: true }));
+        jest.runAllTimers();
+
+        expect(OffCanvas.exists()).toBe(false);
+        expect(backSpy).toHaveBeenCalledTimes(1);
+
+        backSpy.mockRestore();
+        window.history.replaceState(null, '');
+    });
+
+    /**
+     * Opening the cookie preferences from the consent OffCanvas closed the new OffCanvas right away,
+     * because the history back of the closed one ran after the new one had opened.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23750#discussion_r4826241309
+     */
+    it('keeps the next OffCanvas open when it opens right after another one closed', () => {
+        jest.useFakeTimers();
+        const backSpy = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+        const pushStateSpy = jest.spyOn(window.history, 'pushState');
+
+        OffCanvas.open('First');
+        jest.runAllTimers();
+
+        OffCanvas.close();
+        OffCanvas.open('Second');
+        jest.advanceTimersByTime(1);
+
+        expect(OffCanvas.exists()).toBe(true);
+        expect(document.querySelector('.offcanvas').textContent).toBe('Second');
+        expect(backSpy).not.toHaveBeenCalled();
+        expect(pushStateSpy).toHaveBeenCalledTimes(1);
+        expect(window.history.state).toBe('offcanvas-open');
+
+        backSpy.mockRestore();
+        pushStateSpy.mockRestore();
+        window.history.replaceState(null, '');
+    });
+
+    it('does not go back again when closed with the browser back button', () => {
+        jest.useFakeTimers();
+        const backSpy = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+
+        OffCanvas.open('Interesting content');
+        jest.runAllTimers();
+
+        window.history.replaceState(null, '');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+        jest.runAllTimers();
+
+        expect(OffCanvas.exists()).toBe(false);
+        expect(backSpy).not.toHaveBeenCalled();
+
+        backSpy.mockRestore();
     });
 
     it('should be able to pass initial CSS classes as an array', () => {

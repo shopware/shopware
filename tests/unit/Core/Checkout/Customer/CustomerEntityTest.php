@@ -19,6 +19,7 @@ use Shopware\Core\Content\Product\Aggregate\ProductReview\ProductReviewCollectio
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldVisibility;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\Salutation\SalutationEntity;
@@ -64,6 +65,7 @@ class CustomerEntityTest extends TestCase
         $lastLogin = new \DateTimeImmutable('2024-01-04 10:00:00');
         $birthday = new \DateTimeImmutable('1990-05-06');
         $lastOrderDate = new \DateTimeImmutable('2024-01-05 10:00:00');
+        $vatIdCountry = new CountryEntity();
 
         $customer = new CustomerEntity();
         $customer->setGroupId('group-id');
@@ -76,10 +78,13 @@ class CustomerEntityTest extends TestCase
         $customer->setSalutationId('salutation-id');
         $customer->setFirstName('Ada');
         $customer->setLastName('Lovelace');
+        $customer->setDisplayName('Ada Lovelace');
         $customer->setCompany('Analytical Engines');
         $customer->setEmail('ada@example.com');
         $customer->setTitle('Dr.');
         $customer->setVatIds(['DE123456789']);
+        $customer->setVatIdCountryId('vat-id-country-id');
+        $customer->setVatIdCountry($vatIdCountry);
         $customer->setActive(true);
         $customer->setDoubleOptInRegistration(true);
         $customer->setDoubleOptInEmailSentDate($emailSentDate);
@@ -133,11 +138,14 @@ class CustomerEntityTest extends TestCase
         static::assertSame('salutation-id', $customer->getSalutationId());
         static::assertSame('Ada', $customer->getFirstName());
         static::assertSame('Lovelace', $customer->getLastName());
+        static::assertSame('Ada Lovelace', $customer->getDisplayName());
         static::assertSame('Ada Lovelace', (string) $customer);
         static::assertSame('Analytical Engines', $customer->getCompany());
         static::assertSame('ada@example.com', $customer->getEmail());
         static::assertSame('Dr.', $customer->getTitle());
         static::assertSame(['DE123456789'], $customer->getVatIds());
+        static::assertSame('vat-id-country-id', $customer->getVatIdCountryId());
+        static::assertSame($vatIdCountry, $customer->getVatIdCountry());
         static::assertTrue($customer->getActive());
         static::assertTrue($customer->getDoubleOptInRegistration());
         static::assertSame($emailSentDate, $customer->getDoubleOptInEmailSentDate());
@@ -194,6 +202,32 @@ class CustomerEntityTest extends TestCase
         static::assertTrue($customer->hasLegacyPassword());
     }
 
+    public function testDisplayNameIsEmptyUntilAssigned(): void
+    {
+        $customer = new CustomerEntity();
+        $customer->setFirstName('Ada');
+        $customer->setLastName('Lovelace');
+
+        static::assertSame('', $customer->getDisplayName());
+
+        $customer->setDisplayName('Analytical Engines');
+
+        static::assertSame('Analytical Engines', $customer->getDisplayName());
+    }
+
+    public function testTheStringRepresentationFollowsTheDisplayName(): void
+    {
+        $customer = new CustomerEntity();
+        $customer->setFirstName('Ada');
+        $customer->setLastName('Lovelace');
+
+        static::assertSame('Ada Lovelace', (string) $customer);
+
+        $customer->setDisplayName('Analytical Engines');
+
+        static::assertSame('Analytical Engines', (string) $customer);
+    }
+
     /**
      * @param \Closure(CustomerEntity): void $write
      * @param \Closure(CustomerEntity): mixed $read
@@ -232,28 +266,28 @@ class CustomerEntityTest extends TestCase
     {
         yield 'password' => [
             static fn (CustomerEntity $customer) => $customer->setPassword('secret'),
-            static fn (CustomerEntity $customer) => $customer->getPassword(),
+            static fn (CustomerEntity $customer): ?string => $customer->getPassword(),
             'secret',
             'password',
         ];
 
         yield 'newsletterSalesChannelIds' => [
             static fn (CustomerEntity $customer) => $customer->setNewsletterSalesChannelIds(['a' => 'b']),
-            static fn (CustomerEntity $customer) => $customer->getNewsletterSalesChannelIds(),
+            static fn (CustomerEntity $customer): ?array => $customer->getNewsletterSalesChannelIds(),
             ['a' => 'b'],
             'newsletterSalesChannelIds',
         ];
 
         yield 'legacyEncoder' => [
             static fn (CustomerEntity $customer) => $customer->setLegacyEncoder('md5'),
-            static fn (CustomerEntity $customer) => $customer->getLegacyEncoder(),
+            static fn (CustomerEntity $customer): ?string => $customer->getLegacyEncoder(),
             'md5',
             'legacyEncoder',
         ];
 
         yield 'legacyPassword' => [
             static fn (CustomerEntity $customer) => $customer->setLegacyPassword('hash'),
-            static fn (CustomerEntity $customer) => $customer->getLegacyPassword(),
+            static fn (CustomerEntity $customer): ?string => $customer->getLegacyPassword(),
             'hash',
             'legacyPassword',
         ];

@@ -1,4 +1,5 @@
 import template from './sw-order-document-settings-delivery-note-modal.html.twig';
+import { getShipments } from '../../order-delivery.helper';
 
 /**
  * @sw-package after-sales
@@ -35,6 +36,37 @@ export default {
     computed: {
         documentPreconditionsFulfilled() {
             return this.documentConfig.custom.deliveryDate && this.documentConfig.custom.deliveryNoteDate;
+        },
+
+        shipmentOptions() {
+            const shipments = getShipments(this.order);
+
+            if (shipments.length < 2) {
+                return [];
+            }
+
+            return [
+                { value: '', label: this.$t('sw-order.documentModal.labelWholeOrder') },
+                ...shipments.map((shipment, index) => ({
+                    value: shipment.id,
+                    label: this.$t('sw-order.detailDeliveries.cardTitleItems', { count: index + 1 }),
+                })),
+            ];
+        },
+
+        orderDeliveryId: {
+            get() {
+                return this.documentConfig.custom.orderDeliveryId ?? '';
+            },
+            set(orderDeliveryId) {
+                if (orderDeliveryId) {
+                    this.documentConfig.custom.orderDeliveryId = orderDeliveryId;
+
+                    return;
+                }
+
+                delete this.documentConfig.custom.orderDeliveryId;
+            },
         },
     },
 

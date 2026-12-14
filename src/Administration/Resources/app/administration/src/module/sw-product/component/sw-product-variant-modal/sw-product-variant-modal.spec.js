@@ -433,6 +433,11 @@ describe('module/sw-product/component/sw-product-variant-modal', () => {
         await flushPromises();
     }
 
+    /**
+     * Variants loading before the currency left prices blank and threw on currency.id.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22257
+     */
     it('should wait for the currency before loading variants', async () => {
         let resolveCurrency;
         const currencyRepository = {
@@ -454,6 +459,31 @@ describe('module/sw-product/component/sw-product-variant-modal', () => {
         expect(productRepository.search).not.toHaveBeenCalled();
 
         resolveCurrency();
+        await flushPromises();
+        expect(productRepository.search).toHaveBeenCalledTimes(1);
+    });
+
+    it('should wait for the media of the parent product before loading variants', async () => {
+        let resolveProductMedia;
+        const productMediaRepository = {
+            search: jest.fn(
+                () =>
+                    new Promise((resolve) => {
+                        resolveProductMedia = resolve;
+                    }),
+            ),
+        };
+        const productRepository = {
+            search: jest.fn().mockResolvedValue(getVariants()),
+        };
+
+        await remountWrapper({
+            product_media: productMediaRepository,
+            product: productRepository,
+        });
+        expect(productRepository.search).not.toHaveBeenCalled();
+
+        resolveProductMedia(getMedias());
         await flushPromises();
         expect(productRepository.search).toHaveBeenCalledTimes(1);
     });
@@ -586,6 +616,7 @@ describe('module/sw-product/component/sw-product-variant-modal', () => {
         expect(productMediaRepository.search.mock.calls[0][0].filters).toContainEqual(
             expect.objectContaining({ field: 'productId', value: '72bfaf5d90214ce592715a9649d8760a' }),
         );
+        expect(productMediaRepository.search.mock.calls[0][0].hasAssociation('media')).toBe(true);
     });
 
     it('should omit empty search terms created by leading whitespace', async () => {

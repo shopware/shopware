@@ -25,7 +25,7 @@ class FileNameValidatorTest extends TestCase
     public static function restrictedCharacters(): array
     {
         return array_map(
-            static fn ($value) => [$value],
+            static fn (string $value): array => [$value],
             [
                 '\\',
                 '/',

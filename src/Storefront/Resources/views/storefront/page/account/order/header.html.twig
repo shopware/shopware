@@ -3,17 +3,21 @@
 {% block layout_header_minimal_button %}
     <div class="col-6 col-md-4 header-minimal-back-to-shop">
         {% if context.customer and context.customer.guest %}
-            <a href="{{ path('frontend.account.order.single.page', {deepLinkCode: page.order.deepLinkCode}) }}"
-            class="btn btn-outline-primary header-minimal-back-to-shop-button"
-            title="{{ 'account.editOrderBackToAccountButton'|trans|striptags }}">
-                {{ 'account.editOrderBackToOrderButton'|trans|striptags }}
-            </a>
+            {% block layout_header_minimal_button_guest %}
+                <a href="{{ path('frontend.account.order.single.page', {deepLinkCode: page.order.deepLinkCode}) }}"
+                   class="btn btn-outline-primary header-minimal-back-to-shop-button"
+                   title="{{ 'account.editOrderBackToAccountButton'|trans|striptags }}">
+                    {{ 'account.editOrderBackToOrderButton'|trans|striptags }}
+                </a>
+            {% endblock %}
         {% else %}
-            <a href="{{ path('frontend.account.home.page') }}"
-               class="btn btn-outline-primary header-minimal-back-to-shop-button"
-               title="{{ 'account.editOrderBackToAccountButton'|trans|striptags }}">
-                {{ 'account.editOrderBackToAccountButton'|trans|striptags }}
-            </a>
+            {% block layout_header_minimal_button_registered %}
+                <a href="{{ path('frontend.account.home.page') }}"
+                   class="btn btn-outline-primary header-minimal-back-to-shop-button"
+                   title="{{ 'account.editOrderBackToAccountButton'|trans|striptags }}">
+                    {{ 'account.editOrderBackToAccountButton'|trans|striptags }}
+                </a>
+            {% endblock %}
         {% endif %}
     </div>
 {% endblock %}

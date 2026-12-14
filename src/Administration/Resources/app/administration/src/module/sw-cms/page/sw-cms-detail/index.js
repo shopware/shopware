@@ -793,6 +793,7 @@ export default {
             }
 
             this.validationWarnings = [];
+            this.missingElements = [];
             Shopware.Store.get('error').resetApiErrors();
 
             const valid = [
@@ -880,6 +881,7 @@ export default {
                         valid = false;
                     } else if (!uniqueSlotCount?.[index]) {
                         affectedWarningElements.push(this.$t(`sw-cms.elements.${index}.label`));
+                        this.missingElements.push(index);
                     }
                 });
 
@@ -1168,7 +1170,7 @@ export default {
 
         async onConfirmLayoutSetAsDefault() {
             let configKey = 'category_cms_page';
-            if (this.page.type === 'product_detail') {
+            if (this.page.type === CMS.PAGE_TYPES.PRODUCT_DETAIL) {
                 configKey = 'product_cms_page';
             }
 

@@ -19,7 +19,7 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
     name: 'shopware-system-config-read',
     title: 'System Config Read',
     annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: false),
-    description: 'Read Shopware application configuration values in the core.* namespace. Pass a domain prefix (e.g. "core.listing") to get all keys, or a full dotted key to read a single value. For theme appearance settings (colors, logos, fonts), use shopware-theme-config instead. Settings of a single sales channel, such as maintenance mode, its active state, languages, currencies and domains, are no system config keys but fields of the sales_channel entity: look them up with shopware-entity-schema and read them with shopware-entity-search. Optionally scope to a sales channel.'
+    description: 'Read Shopware application configuration values in the core.* namespace. Pass a domain prefix (e.g. "core.listing") to get all keys, or a full dotted key to read a single value. For theme appearance settings (colors, logos, fonts), use shopware-theme-config instead. Settings of a single sales channel, such as its active state, languages, currencies and domains, are no system config keys but fields of the sales_channel entity: look them up with shopware-entity-schema and read them with shopware-entity-search. Optionally scope to a sales channel.'
 )]
 #[McpToolGroup('system-config', description: 'Read and change shop settings in the core.* system configuration, for all sales channels or one. Theme colors, logos and fonts are in the theme toolset.')]
 #[McpToolRequires('system_config:read')]

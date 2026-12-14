@@ -36,6 +36,7 @@ The `description` argument on `#[McpTool]` is what the agent reads to pick a too
   So does a tool whose entity privileges all carry `whenArgument`: without that argument it needs no privilege, so the privilege does not gate the match.
   The entity does not add to its score, so its description must still name the operation, such as "count" or "delete".
   A field of that entity, such as "price" in "average price of a product", matches the same way, when no other part of the tool matches the word.
+  A query of only an entity and its fields, such as "sales channel maintenance", names no operation, so it reads as "search" and finds `shopware-entity-search`.
   A few everyday verbs also match as the verb the tools use: "find" and "show" as "search", "get" and "fetch" as "read", "add" and "new" as "create", "rename" and "deactivate" as "update", and "remove" as "delete".
   Name the operation with these tool verbs; add a verb to `ToolSearch::VERB_SYNONYMS` only when it fixes a query of the evals' tool-search corpus without making another one miss.
   The search ignores numbers in a query, so "import 100 products" matches like "import products".

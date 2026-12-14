@@ -25,7 +25,9 @@ use Shopware\Core\Framework\Log\Package;
  * An entity the query names, such as "products" or "shipping methods", matches a tool that takes any entity as a
  * parameter, see {@see ToolSearchEntities}. It does not add to the score of such a tool: the other words of the
  * query, such as "count" or "delete", decide which of these tools fits. A field of that entity, such as "price" in
- * "average price of a product", matches such a tool the same way, when the word matches nothing else.
+ * "average price of a product", matches such a tool the same way, when the word matches nothing else. A query of
+ * only an entity and its fields, such as "sales channel maintenance", names no operation; it reads as "search", so
+ * the entity search finds the record.
  *
  * Filler words such as "the", "a" or "of" are ignored, and so are the words of a date range such as "last month".
  * "How many" and "number of" read as "count". An everyday verb such as "remove" also matches as the verb the tools
@@ -57,6 +59,11 @@ class ToolSearch
     private const QUERY_IN_DESCRIPTION = 2.0;
     private const QUERY_IN_PARAMETER = 1.0;
     private const UNMATCHED_NAME_WORD = 0.3;
+
+    /**
+     * The verb a query of only an entity and its fields, such as "sales channel maintenance", is read with.
+     */
+    private const IMPLIED_VERB = 'search';
 
     /**
      * Filler words, and the words of a date range such as "last month" or "today": a tool takes the range as a
@@ -178,26 +185,7 @@ class ToolSearch
                 continue;
             }
 
-            [$wordScore, $match, $wordNameMatches] = [0.0, null, []];
-            // A verb also matches as the verb the tools use for it: "remove" as "delete".
-            foreach (array_unique([$word, self::VERB_SYNONYMS[$word] ?? $word]) as $form) {
-                $formNameMatches = [];
-                [$formScore, $formMatch] = $this->scoreNameWord($form, $nameWords, $formNameMatches);
-
-                foreach ([
-                    [$leadWords, self::LEAD_WORD, 'description:token'],
-                    [$propertyWords, self::PARAMETER_WORD, 'parameter:token'],
-                    [$restWords, self::DESCRIPTION_WORD, 'description:token'],
-                ] as [$fieldWords, $fieldScore, $fieldMatch]) {
-                    if ($fieldScore > $formScore && $this->containsWord($fieldWords, $form)) {
-                        [$formScore, $formMatch] = [$fieldScore, $fieldMatch];
-                    }
-                }
-
-                if ($formScore > $wordScore) {
-                    [$wordScore, $match, $wordNameMatches] = [$formScore, $formMatch, $formNameMatches];
-                }
-            }
+            [$wordScore, $match, $wordNameMatches] = $this->scoreWord($word, $nameWords, $leadWords, $propertyWords, $restWords);
             array_push($matchedNameWords, ...$wordNameMatches);
 
             if ($match === null) {
@@ -216,6 +204,17 @@ class ToolSearch
             $matches[] = $match;
             ++$matchedWords;
             ++$scoredWords;
+        }
+
+        // A query of only an entity and its fields, such as "sales channel maintenance", names no operation. It asks
+        // for the record, so it matches as if it said "search": the verb ranks the tools that run on the entity.
+        if ($scoredWords === 0 && $matchedWords === \count($words) && \in_array('field', $matches, true)) {
+            [$impliedScore, $impliedMatch] = $this->scoreWord(self::IMPLIED_VERB, $nameWords, $leadWords, $propertyWords, $restWords);
+            if ($impliedMatch !== null) {
+                $score += $impliedScore;
+                $matches[] = $impliedMatch;
+                ++$scoredWords;
+            }
         }
 
         // A tool that matches only some of the words, such as "mode" of "maintenance mode status", is a chance hit.
@@ -246,6 +245,42 @@ class ToolSearch
         $score += $this->scoreWholeQuery($nameLower, $descriptionLower, $propertyNames, $queryLower, $words, $matches);
 
         return [$score, array_values(array_unique($matches)), $entity, $matchedWords];
+    }
+
+    /**
+     * The best score of a word of the query on a tool, in its own form or as the verb the tools use for it.
+     *
+     * @param list<string> $nameWords
+     * @param array<string, int> $leadWords
+     * @param array<string, int> $propertyWords
+     * @param array<string, int> $restWords
+     *
+     * @return array{float, ?string, list<string>} the score, where it matched, and the words of the name it matched
+     */
+    private function scoreWord(string $word, array $nameWords, array $leadWords, array $propertyWords, array $restWords): array
+    {
+        [$wordScore, $match, $wordNameMatches] = [0.0, null, []];
+        // A verb also matches as the verb the tools use for it: "remove" as "delete".
+        foreach (array_unique([$word, self::VERB_SYNONYMS[$word] ?? $word]) as $form) {
+            $formNameMatches = [];
+            [$formScore, $formMatch] = $this->scoreNameWord($form, $nameWords, $formNameMatches);
+
+            foreach ([
+                [$leadWords, self::LEAD_WORD, 'description:token'],
+                [$propertyWords, self::PARAMETER_WORD, 'parameter:token'],
+                [$restWords, self::DESCRIPTION_WORD, 'description:token'],
+            ] as [$fieldWords, $fieldScore, $fieldMatch]) {
+                if ($fieldScore > $formScore && $this->containsWord($fieldWords, $form)) {
+                    [$formScore, $formMatch] = [$fieldScore, $fieldMatch];
+                }
+            }
+
+            if ($formScore > $wordScore) {
+                [$wordScore, $match, $wordNameMatches] = [$formScore, $formMatch, $formNameMatches];
+            }
+        }
+
+        return [$wordScore, $match, $wordNameMatches];
     }
 
     /**

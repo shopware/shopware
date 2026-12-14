@@ -400,6 +400,32 @@ class ToolSearchTest extends TestCase
         static::assertGreaterThan($withoutField[0]->score, $withField[0]->score);
     }
 
+    public function testReadsAQueryOfAnEntityAndItsFieldAsSearch(): void
+    {
+        $results = (new ToolSearch())->search(self::catalogue(), 'product stock', 10, self::entities());
+
+        static::assertSame('shopware-entity-search', $results[0]->tool->name);
+        static::assertSame('product', $results[0]->entity);
+        static::assertContains('field', $results[0]->matchedIn);
+    }
+
+    public function testAQueryOfAnEntityAndItsFieldFindsTheEntityBeforeAToolThatOnlyNamesTheField(): void
+    {
+        // A tool whose description names the field, as the system config tools name maintenance mode to send the
+        // caller to the sales channel, must not win over the entity search that reads the field.
+        $catalogue = [
+            ...self::catalogue(),
+            self::tool('acme-config-read', 'Read configuration values. Maintenance mode is a field of the sales channel.', ['salesChannelId' => ['type' => 'string']], new ToolAnnotations(readOnlyHint: true)),
+        ];
+
+        foreach (['sales channel maintenance', 'sales_channel maintenance'] as $query) {
+            $results = (new ToolSearch())->search($catalogue, $query, 10, self::entities());
+
+            static::assertSame('shopware-entity-search', $results[0]->tool->name, $query);
+            static::assertSame('sales_channel', $results[0]->entity, $query);
+        }
+    }
+
     public function testMatchesAFieldOfSeveralWords(): void
     {
         $results = (new ToolSearch())->search(self::catalogue(), 'average purchase unit of products', 10, self::entities());
@@ -503,6 +529,7 @@ class ToolSearchTest extends TestCase
         yield 'average of an entity field' => ['average price of a product', 'shopware-entity-aggregate'];
         yield 'total of an entity field' => ['total stock of all products', 'shopware-entity-aggregate'];
         yield 'listing an entity' => ['list orders', 'shopware-entity-search'];
+        yield 'an entity and its field' => ['stock of the products', 'shopware-entity-search'];
         yield 'deleting an entity' => ['delete customer', 'shopware-entity-delete'];
         yield 'a tool named after the entity' => ['best selling products', 'acme-bestseller-report'];
         yield 'a date range does not count against the tool' => ['best selling products last month', 'acme-bestseller-report'];
@@ -553,7 +580,11 @@ class ToolSearchTest extends TestCase
                 'shopware-entity-upsert' => ['create', 'update'],
             ],
             $isAllowed ?? static fn (string $privilege): bool => true,
-            static fn (string $entity): array => $entity === 'product' ? ['price', 'purchaseUnit', 'stock'] : [],
+            static fn (string $entity): array => match ($entity) {
+                'product' => ['price', 'purchaseUnit', 'stock'],
+                'sales_channel' => ['maintenance'],
+                default => [],
+            },
             ['shopware-entity-schema'],
         );
     }

@@ -167,6 +167,30 @@ class FilterOnlyAssociationTest extends TestCase
         );
     }
 
+    public function testToManyFilterUsesTheCustomVersionFieldOfAToOneAncestor(): void
+    {
+        $context = Context::createDefaultContext();
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($this->ids, 'navigation-product'))->price(10)->category('navigation')->build(),
+            (new ProductBuilder($this->ids, 'other-product'))->price(10)->category('other')->build(),
+        ], $context);
+        $repository = static::getContainer()->get('sales_channel.repository');
+        $repository->update([[
+            'id' => TestDefaults::SALES_CHANNEL,
+            'navigationCategoryId' => $this->ids->get('navigation'),
+            'navigationCategoryVersionId' => Defaults::LIVE_VERSION,
+        ]], $context);
+        $criteria = new Criteria([TestDefaults::SALES_CHANNEL]);
+        $criteria->addFilter(new EqualsFilter('navigationCategory.products.id', $this->ids->get('navigation-product')));
+
+        static::assertSame([TestDefaults::SALES_CHANNEL], $repository->searchIds($criteria, $context)->getIds());
+
+        $criteria->resetFilters();
+        $criteria->addFilter(new EqualsFilter('navigationCategory.products.id', $this->ids->get('other-product')));
+
+        static::assertSame([], $repository->searchIds($criteria, $context)->getIds());
+    }
+
     public function testVisibilityPredicatesMustMatchTheSameRow(): void
     {
         $context = Context::createDefaultContext();

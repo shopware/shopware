@@ -174,7 +174,7 @@ class CriteriaPartResolver
             $versionWhere = '';
             if ($reference->isVersionAware()) {
                 $aliasVersionId = $this->getVersionIdFieldForManyToOneRelation($reference, $definition);
-                $rootVersionId = $this->getVersionIdFieldForManyToOneRelation($definition, $reference);
+                $rootVersionId = $this->getVersionIdFieldForManyToOneRelation($definition, $reference, $field->getStorageName());
 
                 $versionWhere = ' AND #root#.`' . $rootVersionId . '` = #alias#.`' . $aliasVersionId . '`';
             }
@@ -385,14 +385,20 @@ class CriteriaPartResolver
         throw DataAbstractionLayerException::unexpectedAssociationFieldClass($association::class);
     }
 
-    private function getVersionIdFieldForManyToOneRelation(EntityDefinition $definition, EntityDefinition $reference): string
+    private function getVersionIdFieldForManyToOneRelation(EntityDefinition $definition, EntityDefinition $reference, ?string $foreignKey = null): string
     {
-        $rootVersionId = 'version_id';
-        // it could be the case that we have a reverse join and the reference is the "parent" definition
-        if ($definition->getFields()->getByStorageName($reference->getEntityName() . '_version_id')) {
-            $rootVersionId = $reference->getEntityName() . '_version_id';
+        $versionFields = [$reference->getEntityName() . '_version_id'];
+        if ($foreignKey !== null) {
+            $versionFields[] = substr($foreignKey, 0, -3) . '_version_id';
         }
 
-        return $rootVersionId;
+        // it could be the case that we have a reverse join and the reference is the "parent" definition
+        foreach ($versionFields as $versionField) {
+            if ($definition->getFields()->getByStorageName($versionField)) {
+                return $versionField;
+            }
+        }
+
+        return 'version_id';
     }
 }

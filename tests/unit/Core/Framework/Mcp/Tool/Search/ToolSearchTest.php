@@ -457,6 +457,35 @@ class ToolSearchTest extends TestCase
         static::assertSame(['shopware-entity-aggregate', 'shopware-entity-schema', 'shopware-entity-search'], self::names($results));
     }
 
+    public function testListsTheToolThatMatchesMoreWordsFirstOnAnEqualScore(): void
+    {
+        // "find" and "customer" match the storefront search, all three words the entity search: both score 4.7.
+        $storefront = self::tool('acme-storefront-search', 'Customer-facing product discovery.', [], new ToolAnnotations(readOnlyHint: true));
+        $catalogue = [...self::catalogue(), $storefront];
+
+        foreach ([$catalogue, array_reverse($catalogue)] as $tools) {
+            $scores = [];
+            foreach ((new ToolSearch())->search($tools, 'find orders of a customer', 10, self::entities()) as $result) {
+                $scores[$result->tool->name] = $result->score;
+            }
+
+            static::assertSame($scores['shopware-entity-search'] ?? null, $scores['acme-storefront-search'] ?? null);
+            $ranked = array_keys($scores);
+            static::assertLessThan(array_search('acme-storefront-search', $ranked, true), array_search('shopware-entity-search', $ranked, true));
+        }
+    }
+
+    public function testRanksToolsOfAnEqualScoreByNameWhateverOrderTheyAreRegisteredIn(): void
+    {
+        $tools = [
+            self::tool('acme-beta-report', 'A report.'),
+            self::tool('acme-alpha-report', 'A report.'),
+        ];
+
+        static::assertSame(['acme-alpha-report', 'acme-beta-report'], self::names((new ToolSearch())->search($tools, 'report')));
+        static::assertSame(['acme-alpha-report', 'acme-beta-report'], self::names((new ToolSearch())->search(array_reverse($tools), 'report')));
+    }
+
     #[DataProvider('catalogueQueryProvider')]
     public function testRanksTheCatalogue(string $query, string $expected): void
     {

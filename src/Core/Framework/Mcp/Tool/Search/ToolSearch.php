@@ -29,7 +29,9 @@ use Shopware\Core\Framework\Log\Package;
  *
  * Filler words such as "the", "a" or "of" are ignored, and so are the words of a date range such as "last month".
  * "How many" and "number of" read as "count". An everyday verb such as "remove" also matches as the verb the tools
- * use for it, such as "delete", and scores where either matches best. On an equal score, read-only tools come first.
+ * use for it, such as "delete", and scores where either matches best. On an equal score, the tool that matches more
+ * words of the query comes first, then the read-only tools, then the tools by name, so the ranking does not depend on
+ * the order the tools are registered in.
  *
  * A tool must match more than half of the words of a query. One word in common, such as "mode" of "maintenance mode
  * status", is a chance hit, and no result serves the caller better than a wrong one.
@@ -112,21 +114,24 @@ class ToolSearch
         $queryEntities = $entities === null ? [] : $this->recognizeEntities($words, $writtenWords, $entities);
         $queryFields = $entities === null ? [] : $this->recognizeFields($words, $queryEntities, $entities);
 
-        $results = [];
+        $ranked = [];
         foreach ($tools as $tool) {
-            [$score, $matchedIn, $entity] = $this->scoreTool($tool, $queryLower, $words, $queryEntities, $queryFields, $entities);
+            [$score, $matchedIn, $entity, $matchedWords] = $this->scoreTool($tool, $queryLower, $words, $queryEntities, $queryFields, $entities);
             if ($score <= self::MIN_SCORE) {
                 continue;
             }
 
-            $results[] = new ToolSearchResult($tool, $score, $matchedIn, $entity);
+            $ranked[] = [new ToolSearchResult($tool, $score, $matchedIn, $entity), $matchedWords];
         }
 
+        // On an equal score, the tool that matches more words of the query fits it better: "find orders of a customer"
+        // finds the entity search, which matches all three words, before a tool that matches "search" and "customer".
         // A query that names no operation, such as "taxes", finds the tools that only read before those that write.
-        usort($results, static fn (ToolSearchResult $a, ToolSearchResult $b): int => [$b->score, $b->tool->annotations?->readOnlyHint === true]
-            <=> [$a->score, $a->tool->annotations?->readOnlyHint === true]);
+        // The name decides the rest, so the ranking does not depend on the order the tools are registered in.
+        usort($ranked, static fn (array $a, array $b): int => [$b[0]->score, $b[1], $b[0]->tool->annotations?->readOnlyHint === true, $a[0]->tool->name]
+            <=> [$a[0]->score, $a[1], $a[0]->tool->annotations?->readOnlyHint === true, $b[0]->tool->name]);
 
-        return \array_slice($results, 0, $maxResults);
+        return array_map(static fn (array $entry): ToolSearchResult => $entry[0], \array_slice($ranked, 0, $maxResults));
     }
 
     /**
@@ -134,14 +139,14 @@ class ToolSearch
      * @param array<int, string> $queryEntities word position => entity name
      * @param array<int, string> $queryFields word position => name of the entity the word is a field of
      *
-     * @return array{float, list<string>, ?string}
+     * @return array{float, list<string>, ?string, int} the score, where it matched, the entity, and how many words of the query matched
      */
     private function scoreTool(Tool $tool, string $queryLower, array $words, array $queryEntities, array $queryFields, ?ToolSearchEntities $entities): array
     {
         // A query of only filler words and numbers, such as "the", names nothing a tool could match. Without this, the
         // whole-query checks below would match it as a raw substring, "the" in "shopware-theme-config".
         if ($words === []) {
-            return [0.0, [], null];
+            return [0.0, [], null, 0];
         }
 
         $nameLower = mb_strtolower($tool->name);
@@ -216,7 +221,7 @@ class ToolSearch
         // A tool that matches only some of the words, such as "mode" of "maintenance mode status", is a chance hit.
         // An empty result sends the caller to the toolsets list instead, which serves it better than a wrong tool.
         if (\count($words) > 1 && $matchedWords * 2 <= \count($words)) {
-            return [0.0, [], null];
+            return [0.0, [], null, 0];
         }
 
         // An entity alone, such as "shipping methods", says nothing about which tool to run on it.
@@ -240,7 +245,7 @@ class ToolSearch
 
         $score += $this->scoreWholeQuery($nameLower, $descriptionLower, $propertyNames, $queryLower, $words, $matches);
 
-        return [$score, array_values(array_unique($matches)), $entity];
+        return [$score, array_values(array_unique($matches)), $entity, $matchedWords];
     }
 
     /**

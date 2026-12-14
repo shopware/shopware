@@ -547,6 +547,164 @@ class CategoryBreadcrumbBuilderTest extends TestCase
         static::assertSame($this->ids->get('navigation-a-1'), $seoCategory->getId());
     }
 
+    public function testVariantWithOtherSalesChannelMainCategoryInheritsParentMainCategory(): void
+    {
+        $this->createTestData('navigation-sc2');
+        $this->createSalesChannel([
+            'id' => $this->ids->create('sales-channel-2'),
+            'navigationCategoryId' => $this->ids->get('navigation-sc2'),
+            'domains' => [
+                [
+                    'languageId' => Defaults::LANGUAGE_SYSTEM,
+                    'currencyId' => Defaults::CURRENCY,
+                    'snippetSetId' => $this->getSnippetSetIdForLocale('en-GB'),
+                    'url' => 'http://test-sc2.to',
+                ],
+            ],
+        ]);
+
+        $optionId = Uuid::randomHex();
+        $groupId = Uuid::randomHex();
+
+        $this->createTestProduct([
+            [
+                'id' => $this->ids->get('parent-sc'),
+                'visibilities' => [
+                    ['salesChannelId' => $this->ids->get('sales-channel'), 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL],
+                    ['salesChannelId' => $this->ids->get('sales-channel-2'), 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL],
+                ],
+                'categories' => [
+                    ['id' => $this->ids->get('navigation-a-2')],
+                    ['id' => $this->ids->get('navigation-b-2')],
+                    ['id' => $this->ids->get('navigation-sc2-a-1')],
+                ],
+                'mainCategories' => [
+                    [
+                        'id' => Uuid::randomHex(),
+                        'categoryId' => $this->ids->get('navigation-a-2'),
+                        'salesChannelId' => $this->ids->get('sales-channel'),
+                    ],
+                ],
+                'configuratorSettings' => [
+                    [
+                        'option' => [
+                            'id' => $optionId,
+                            'name' => 'Default',
+                            'group' => [
+                                'id' => $groupId,
+                                'name' => 'Group',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'id' => $this->ids->get('variant-sc2-only'),
+                'parentId' => $this->ids->get('parent-sc'),
+                'productNumber' => 'v-sc2',
+                'stock' => 1,
+                'active' => true,
+                'options' => [['id' => $optionId]],
+                'mainCategories' => [
+                    [
+                        'id' => Uuid::randomHex(),
+                        'categoryId' => $this->ids->get('navigation-sc2-a-1'),
+                        'salesChannelId' => $this->ids->get('sales-channel-2'),
+                    ],
+                ],
+            ],
+        ], false);
+
+        $salesChannelProductRepository = static::getContainer()->get('sales_channel.product.repository');
+        $variant = $salesChannelProductRepository
+            ->search($this->createSeoCriteria([$this->ids->get('variant-sc2-only')]), $this->salesChannelContext)
+            ->getEntities()
+            ->first();
+        static::assertInstanceOf(ProductEntity::class, $variant);
+
+        $seoCategory = $this->breadcrumbBuilder->getProductSeoCategory($variant, $this->salesChannelContext);
+        static::assertInstanceOf(CategoryEntity::class, $seoCategory);
+        static::assertSame($this->ids->get('navigation-a-2'), $seoCategory->getId());
+    }
+
+    public function testVariantWithInactiveMainCategoryFallsBackToParentMainCategory(): void
+    {
+        $optionId = Uuid::randomHex();
+        $groupId = Uuid::randomHex();
+
+        $this->createTestProduct([
+            [
+                'id' => $this->ids->get('parent-inactive-fallback'),
+                'categories' => [
+                    ['id' => $this->ids->get('navigation-a-2')],
+                    ['id' => $this->ids->get('navigation-b-2')],
+                ],
+                'mainCategories' => [
+                    [
+                        'id' => Uuid::randomHex(),
+                        'categoryId' => $this->ids->get('navigation-a-2'),
+                        'salesChannelId' => $this->ids->get('sales-channel'),
+                    ],
+                ],
+                'configuratorSettings' => [
+                    [
+                        'option' => [
+                            'id' => $optionId,
+                            'name' => 'Default',
+                            'group' => [
+                                'id' => $groupId,
+                                'name' => 'Group',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'id' => $this->ids->get('variant-inactive-mc'),
+                'parentId' => $this->ids->get('parent-inactive-fallback'),
+                'productNumber' => 'v-inactive-mc',
+                'stock' => 1,
+                'active' => true,
+                'options' => [['id' => $optionId]],
+                'mainCategories' => [
+                    [
+                        'id' => Uuid::randomHex(),
+                        'categoryId' => $this->ids->get('navigation-b-2'),
+                        'salesChannelId' => $this->ids->get('sales-channel'),
+                    ],
+                ],
+            ],
+        ], false);
+
+        $this->categoryRepository->update(
+            [[
+                'id' => $this->ids->get('navigation-b-2'),
+                'active' => false,
+            ]],
+            Context::createDefaultContext()
+        );
+
+        $salesChannelProductRepository = static::getContainer()->get('sales_channel.product.repository');
+
+        $variantPreloaded = $salesChannelProductRepository
+            ->search($this->createSeoCriteria([$this->ids->get('variant-inactive-mc')]), $this->salesChannelContext)
+            ->getEntities()
+            ->first();
+        static::assertInstanceOf(ProductEntity::class, $variantPreloaded);
+        $seoCategory = $this->breadcrumbBuilder->getProductSeoCategory($variantPreloaded, $this->salesChannelContext);
+        static::assertInstanceOf(CategoryEntity::class, $seoCategory);
+        static::assertSame($this->ids->get('navigation-a-2'), $seoCategory->getId());
+
+        $variantUnloaded = $salesChannelProductRepository
+            ->search(new Criteria([$this->ids->get('variant-inactive-mc')]), $this->salesChannelContext)
+            ->getEntities()
+            ->first();
+        static::assertInstanceOf(ProductEntity::class, $variantUnloaded);
+        $seoCategoryUnloaded = $this->breadcrumbBuilder->getProductSeoCategory($variantUnloaded, $this->salesChannelContext);
+        static::assertInstanceOf(CategoryEntity::class, $seoCategoryUnloaded);
+        static::assertSame($this->ids->get('navigation-a-2'), $seoCategoryUnloaded->getId());
+    }
+
     /**
      * @param array<string> $ids
      */

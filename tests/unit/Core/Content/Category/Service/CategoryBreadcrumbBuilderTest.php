@@ -236,14 +236,11 @@ class CategoryBreadcrumbBuilderTest extends TestCase
         $product = $this->getProductEntity([], [$category->getId()]);
         $product->setMainCategories(new MainCategoryCollection([$mainCategory]));
 
-        $loadedMainCategory = clone $mainCategory;
-        $loadedMainCategory->setCategory($category);
-        $loadedProduct = clone $product;
-        $loadedProduct->setMainCategories(new MainCategoryCollection([$loadedMainCategory]));
-
         $builder = new CategoryBreadcrumbBuilder(
-            $this->getCategoryRepositoryMock([], []),
-            $this->getProductRepositoryMock([$loadedProduct], []),
+            StaticEntityRepository::of(CategoryCollection::class, [new CategoryCollection([$category])]),
+            StaticSalesChannelRepository::of(SalesChannelProductCollection::class, [
+                static fn (): never => static::fail('The product must not be reloaded when loading a missing main category association.'),
+            ]),
             $this->getConnectionMock(),
             $this->entityRouteResolver,
         );
@@ -303,13 +300,15 @@ class CategoryBreadcrumbBuilderTest extends TestCase
         $variant->setParentId($parentId);
         $variant->setMainCategories(new MainCategoryCollection([$this->createMainCategory($variant->getId(), $variantMainCategory)]));
 
-        $loadedVariant = clone $variant;
-        $loadedVariant->setMainCategories(new MainCategoryCollection([$this->createMainCategory($parentId, $parentMainCategory)]));
-
         $builder = new CategoryBreadcrumbBuilder(
-            StaticEntityRepository::of(CategoryCollection::class),
-            StaticSalesChannelRepository::of(SalesChannelProductCollection::class, [new SalesChannelProductCollection([$loadedVariant])]),
-            $this->getConnectionMock(),
+            StaticEntityRepository::of(CategoryCollection::class, [new CategoryCollection([$parentMainCategory])]),
+            StaticSalesChannelRepository::of(SalesChannelProductCollection::class, [
+                static fn (): never => static::fail('The product must not be reloaded when falling back to the parent main category.'),
+            ]),
+            $this->getConnectionMock(mainCategoryIds: [
+                $variant->getId() => $variantMainCategory->getId(),
+                $parentId => $parentMainCategory->getId(),
+            ]),
             $this->entityRouteResolver,
         );
 
@@ -338,6 +337,173 @@ class CategoryBreadcrumbBuilderTest extends TestCase
 
         static::assertSame($fallbackCategory, $builder->getProductSeoCategory($variant, $this->salesChannelContext));
         static::assertCount(1, $categoryRepository->searchedCriteria);
+    }
+
+    public function testGetProductSeoCategorySkipsMainCategoryLookupWhenPreloadedMainCategoriesAreEmptyForStandaloneProduct(): void
+    {
+        $fallbackCategory = $this->createCategory(true);
+        $dbMainCategoryId = Uuid::randomHex();
+
+        $product = $this->getProductEntity([], [$fallbackCategory->getId(), $dbMainCategoryId]);
+        $product->setMainCategories(new MainCategoryCollection());
+
+        $categoryRepository = StaticEntityRepository::of(CategoryCollection::class, [new CategoryCollection([$fallbackCategory])]);
+        $builder = new CategoryBreadcrumbBuilder(
+            $categoryRepository,
+            StaticSalesChannelRepository::of(SalesChannelProductCollection::class, [
+                static fn (): never => static::fail('The product must not be reloaded when mainCategories is preloaded and empty.'),
+            ]),
+            $this->getConnectionMock(mainCategoryIds: [$product->getId() => $dbMainCategoryId]),
+            $this->entityRouteResolver,
+        );
+
+        static::assertSame($fallbackCategory, $builder->getProductSeoCategory($product, $this->salesChannelContext));
+        static::assertCount(1, $categoryRepository->searchedCriteria);
+        static::assertSame('breadcrumb-builder', $categoryRepository->searchedCriteria[0]->getTitle());
+    }
+
+    public function testGetProductSeoCategorySkipsMainCategoryLookupWhenPreloadedMainCategoriesAreEmptyForSalesChannelVariant(): void
+    {
+        $parentId = Uuid::randomHex();
+        $fallbackCategory = $this->createCategory(true);
+        $dbMainCategoryId = Uuid::randomHex();
+
+        $variant = $this->getProductEntity([], [$fallbackCategory->getId(), $dbMainCategoryId]);
+        $variant->setParentId($parentId);
+        $variant->setMainCategories(new MainCategoryCollection());
+
+        $categoryRepository = StaticEntityRepository::of(CategoryCollection::class, [new CategoryCollection([$fallbackCategory])]);
+        $builder = new CategoryBreadcrumbBuilder(
+            $categoryRepository,
+            StaticSalesChannelRepository::of(SalesChannelProductCollection::class, [
+                static fn (): never => static::fail('The variant must not be reloaded when mainCategories was loaded with inheritance.'),
+            ]),
+            $this->getConnectionMock(mainCategoryIds: [$parentId => $dbMainCategoryId]),
+            $this->entityRouteResolver,
+        );
+
+        $result = $this->salesChannelContext->getContext()->enableInheritance(
+            fn (): ?CategoryEntity => $builder->getProductSeoCategory($variant, $this->salesChannelContext)
+        );
+
+        static::assertSame($fallbackCategory, $result);
+        static::assertCount(1, $categoryRepository->searchedCriteria);
+        static::assertSame('breadcrumb-builder', $categoryRepository->searchedCriteria[0]->getTitle());
+    }
+
+    public function testGetProductSeoCategoryFallsBackToDatabaseLookupForSalesChannelVariantWhenInheritanceIsDisabled(): void
+    {
+        $parentId = Uuid::randomHex();
+        $parentMainCategory = $this->createCategory(true);
+
+        $variant = $this->getProductEntity([], [$parentMainCategory->getId()]);
+        $variant->setParentId($parentId);
+        $variant->setMainCategories(new MainCategoryCollection());
+
+        $builder = new CategoryBreadcrumbBuilder(
+            StaticEntityRepository::of(CategoryCollection::class, [new CategoryCollection([$parentMainCategory])]),
+            StaticSalesChannelRepository::of(SalesChannelProductCollection::class, [
+                static fn (): never => static::fail('The variant must not be reloaded via product repository.'),
+            ]),
+            $this->getConnectionMock(mainCategoryIds: [$parentId => $parentMainCategory->getId()]),
+            $this->entityRouteResolver,
+        );
+
+        $result = $this->salesChannelContext->getContext()->disableInheritance(
+            fn (): ?CategoryEntity => $builder->getProductSeoCategory($variant, $this->salesChannelContext)
+        );
+
+        static::assertSame($parentMainCategory, $result);
+    }
+
+    public function testGetProductSeoCategoryFallsBackToDatabaseLookupForPlainProductVariantWithEmptyMainCategories(): void
+    {
+        $parentId = Uuid::randomHex();
+        $parentMainCategory = $this->createCategory(true);
+
+        $variant = new ProductEntity();
+        $variant->setId(Uuid::randomHex());
+        $variant->setParentId($parentId);
+        $variant->setCategoryIds([$parentMainCategory->getId()]);
+        $variant->setMainCategories(new MainCategoryCollection());
+
+        $builder = new CategoryBreadcrumbBuilder(
+            StaticEntityRepository::of(CategoryCollection::class, [new CategoryCollection([$parentMainCategory])]),
+            StaticSalesChannelRepository::of(SalesChannelProductCollection::class, [
+                static fn (): never => static::fail('The variant must not be reloaded via product repository.'),
+            ]),
+            $this->getConnectionMock(mainCategoryIds: [$parentId => $parentMainCategory->getId()]),
+            $this->entityRouteResolver,
+        );
+
+        static::assertSame($parentMainCategory, $builder->getProductSeoCategory($variant, $this->salesChannelContext));
+    }
+
+    public function testGetProductSeoCategoryPrefersVariantMainCategoryOverParentAndFallsBackWhenVariantUnavailable(): void
+    {
+        $parentId = Uuid::randomHex();
+        $variantCategory = $this->createCategory(true);
+        $parentCategory = $this->createCategory(true);
+
+        $variant = $this->getProductEntity([], [$variantCategory->getId(), $parentCategory->getId()]);
+        $variant->setParentId($parentId);
+
+        $connection = $this->getConnectionMock(mainCategoryIds: [
+            $parentId => $parentCategory->getId(),
+            $variant->getId() => $variantCategory->getId(),
+        ]);
+
+        $productRepository = StaticSalesChannelRepository::of(SalesChannelProductCollection::class, [
+            static fn (): never => static::fail('The product must not be reloaded via product repository.'),
+        ]);
+
+        $builderWithBoth = new CategoryBreadcrumbBuilder(
+            StaticEntityRepository::of(CategoryCollection::class, [new CategoryCollection([$parentCategory, $variantCategory])]),
+            $productRepository,
+            $connection,
+            $this->entityRouteResolver,
+        );
+        static::assertSame($variantCategory, $builderWithBoth->getProductSeoCategory($variant, $this->salesChannelContext));
+
+        $builderWithParentOnly = new CategoryBreadcrumbBuilder(
+            StaticEntityRepository::of(CategoryCollection::class, [new CategoryCollection([$parentCategory])]),
+            $productRepository,
+            $connection,
+            $this->entityRouteResolver,
+        );
+        static::assertSame($parentCategory, $builderWithParentOnly->getProductSeoCategory($variant, $this->salesChannelContext));
+    }
+
+    public function testGetProductSeoCategorySkipsDatabaseLookupWhenInheritedMainCategoriesAreOnlyForOtherSalesChannels(): void
+    {
+        $parentId = Uuid::randomHex();
+        $otherSalesChannelCategory = $this->createCategory(true);
+        $fallbackCategory = $this->createCategory(true);
+        $dbMainCategoryId = Uuid::randomHex();
+
+        $otherChannelMainCategory = new MainCategoryEntity();
+        $otherChannelMainCategory->setId(Uuid::randomHex());
+        $otherChannelMainCategory->setProductId($parentId);
+        $otherChannelMainCategory->setSalesChannelId(Uuid::randomHex());
+        $otherChannelMainCategory->setCategory($otherSalesChannelCategory);
+
+        $variant = $this->getProductEntity([], [$fallbackCategory->getId(), $dbMainCategoryId]);
+        $variant->setParentId($parentId);
+        $variant->setMainCategories(new MainCategoryCollection([$otherChannelMainCategory]));
+
+        $categoryRepository = StaticEntityRepository::of(CategoryCollection::class, [new CategoryCollection([$fallbackCategory])]);
+        $builder = new CategoryBreadcrumbBuilder(
+            $categoryRepository,
+            StaticSalesChannelRepository::of(SalesChannelProductCollection::class, [
+                static fn (): never => static::fail('The product must not be reloaded when parent mainCategories are already loaded.'),
+            ]),
+            $this->getConnectionMock(mainCategoryIds: [$parentId => $dbMainCategoryId]),
+            $this->entityRouteResolver,
+        );
+
+        static::assertSame($fallbackCategory, $builder->getProductSeoCategory($variant, $this->salesChannelContext));
+        static::assertCount(1, $categoryRepository->searchedCriteria);
+        static::assertSame('breadcrumb-builder', $categoryRepository->searchedCriteria[0]->getTitle());
     }
 
     public function testGetProductCategoryByReferrerShouldReturnReferrerCategoryHiddenInNavigation(): void
@@ -542,25 +708,28 @@ class CategoryBreadcrumbBuilderTest extends TestCase
 
     /**
      * @param array<int, array{categoryId: string, pathInfo: string, seoPathInfo: string}> $seoUrls
+     * @param array<string, string> $mainCategoryIds
      */
-    private function getConnectionMock(array $seoUrls = [
-        [
-            'categoryId' => '019192b9cd82711482744d7b456b6c01',
-            'pathInfo' => 'pathInfo/1',
-            'seoPathInfo' => 'seoPathInfo/1',
+    private function getConnectionMock(
+        array $seoUrls = [
+            [
+                'categoryId' => '019192b9cd82711482744d7b456b6c01',
+                'pathInfo' => 'pathInfo/1',
+                'seoPathInfo' => 'seoPathInfo/1',
+            ],
+            [
+                'categoryId' => '019192b9cd82711482744d7b456b6c02',
+                'pathInfo' => 'pathInfo/1',
+                'seoPathInfo' => '',
+            ],
+            [
+                'categoryId' => '019192b9cd82711482744d7b456b6c03',
+                'pathInfo' => 'navigation/1',
+                'seoPathInfo' => '',
+            ],
         ],
-        [
-            'categoryId' => '019192b9cd82711482744d7b456b6c02',
-            'pathInfo' => 'pathInfo/1',
-            'seoPathInfo' => '',
-        ],
-        [
-            'categoryId' => '019192b9cd82711482744d7b456b6c03',
-            'pathInfo' => 'navigation/1',
-            'seoPathInfo' => '',
-        ],
-    ]): Connection
-    {
+        array $mainCategoryIds = [],
+    ): Connection {
         $connection = static::createStub(Connection::class);
         $queryBuilder = static::createStub(QueryBuilder::class);
         $result = static::createStub(Result::class);
@@ -570,6 +739,7 @@ class CategoryBreadcrumbBuilderTest extends TestCase
         $queryBuilder->method('executeQuery')->willReturn($result);
 
         $connection->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->method('fetchAllKeyValue')->willReturn($mainCategoryIds);
 
         return $connection;
     }

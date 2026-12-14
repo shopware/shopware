@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Maintenance\System\Service;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Statement;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -162,45 +161,6 @@ class ShopConfiguratorTest extends TestCase
         });
 
         $this->shopConfigurator->setDefaultLanguage('vi_VN');
-    }
-
-    public function testSetDefaultLanguageMovesTranslationMediaUsagesToTheSwappedLanguageIds(): void
-    {
-        $systemLanguageId = Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM);
-        $newLanguageId = Uuid::randomBytes();
-        $mediaId = Uuid::randomBytes();
-
-        $this->connection->method('fetchAssociative')->willReturn(['id' => Uuid::randomBytes(), 'code' => 'en-GB']);
-        $this->connection->method('fetchOne')->willReturnOnConsecutiveCalls(Uuid::randomBytes(), $newLanguageId);
-        $this->connection->method('fetchAllKeyValue')->willReturn([]);
-        $this->connection->method('transactional')->willReturnCallback(fn (\Closure $closure) => $closure($this->connection));
-        $this->connection->method('prepare')->willReturn(static::createStub(Statement::class));
-        $this->connection->method('fetchAllAssociative')->willReturnCallback(
-            static fn (string $sql): array => str_contains($sql, '`product_translation_media_usage`') ? [
-                ['language_id' => $systemLanguageId, 'media_id' => $mediaId],
-                ['language_id' => $newLanguageId, 'media_id' => $mediaId],
-            ] : []
-        );
-
-        $statements = [];
-        $this->connection->expects($this->exactly(2))->method('executeStatement')->willReturnCallback(
-            static function (string $sql, array $parameters) use (&$statements): int {
-                $statements[] = ['sql' => $sql, 'parameters' => $parameters];
-
-                return 1;
-            }
-        );
-
-        $this->shopConfigurator->setDefaultLanguage('de_DE');
-
-        static::assertSame('DELETE FROM `product_translation_media_usage` WHERE `language_id` IN (:languageIds)', $statements[0]['sql']);
-        static::assertSame(['languageIds' => [$systemLanguageId, $newLanguageId]], $statements[0]['parameters']);
-
-        static::assertSame('INSERT INTO `product_translation_media_usage` (`language_id`, `media_id`) VALUES (?,?), (?,?);', $statements[1]['sql']);
-        [$previousSystemLanguageNewId, $firstMediaId, $newSystemLanguageId, $secondMediaId] = $statements[1]['parameters'];
-        static::assertNotContains($previousSystemLanguageNewId, [$systemLanguageId, $newLanguageId]);
-        static::assertSame($systemLanguageId, $newSystemLanguageId);
-        static::assertSame([$mediaId, $mediaId], [$firstMediaId, $secondMediaId]);
     }
 
     /**

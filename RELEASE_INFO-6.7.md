@@ -30,6 +30,11 @@ When the "Send email" flow action uses "Inquirer" as its sender, the mail was se
 Many mail providers reject such mails, because the shop may not send in the name of another domain.
 The mail is now sent from the shop's sender address, and the inquirer's name and address are set as the `Reply-To` header, so answering the mail still goes to the inquirer.
 A custom sender address configured in the action is still used as the `From` address.
+### Partial reads load inherited to-many associations of variants
+
+A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.
+When a partial read requests such an association with inheritance enabled, `parentId` is now loaded as well, and it is part of the partial result.
+This also applies when the association is read through a to-one association, for example `product.prices.quantityStart` on an order line item.
 
 ### New company address blocks in letter header document template
 
@@ -138,6 +143,27 @@ Shopware now requires Doctrine DBAL 4.6, which speeds up SQL parameter parsing.
 `dal:migration:create` now explicitly sets the `utf8mb4_unicode_ci` collation when generating a new table.
 Extensions that use DBAL schema introspection to convert date or time columns to PHP values now receive `DateTimeImmutable` instances.
 See the [DBAL 4.6 upgrade notes](https://github.com/doctrine/dbal/blob/4.6.0/UPGRADE.md#upgrade-to-46) for the affected types and migration guidance.
+
+### Password recovery tokens are no longer stored in plaintext with `v6.8.0.0`
+
+With the `v6.8.0.0` feature flag active, and by default in 6.8, `customer_recovery.hash` and `user_recovery.hash` hold a keyed digest of the recovery token instead of the token itself.
+A copy of the database no longer yields a usable reset link.
+The link the customer or admin user receives is unchanged.
+
+Nothing changes for shops and extensions that reset passwords through the Store API, the Storefront form or the Administration login.
+You are affected if your code:
+
+- writes `customer_recovery` or `user_recovery` rows itself, or looks a row up by the token.
+  With the flag active such rows are not accepted and such lookups find nothing.
+  Use the new `CustomerRecoveryService`, or `UserRecoveryService` for admin users; both work with and without the flag, so you can migrate now.
+- reads `getHash()` of a recovery entity, for example in a custom mail template.
+  It returns the digest; build links from `resetUrl` as the core templates do.
+- passes the token to `CustomerException::customerNotFoundByHash()`, `customerRecoveryHashExpired()` or the constructors of these exceptions.
+  The `$hash` parameter is deprecated, and the token no longer appears in the message or the parameters.
+
+A reset requested before the flag was enabled, or before a rotation of `APP_SECRET`, has to be requested again.
+`UserRecoveryService::getUserByHash()` now returns `null` for an expired token, as `checkHash()` and `updatePassword()` already did.
+The 6.8 upgrade guide has the details and examples.
 
 ### Locale codes in translations resolve to the system language first
 
@@ -351,6 +377,21 @@ For extension developers:
 - The new Twig function `sw_eu_vat_id_patterns()` returns the VAT ID patterns of all EU member states.
 - `CountryStateSelectPlugin::_getFormFieldToggleInstance()` and `_onFormFieldToggleChange()` are deprecated and will be removed in 6.8.0.
 
+### Documents and order flows use the order language whatever the Administration content language
+
+Document renderers now load the order in its own language, then that language's parent, then the system language.
+Flows and other listeners of order, transaction, delivery, capture and capture refund status changes get the same language chain in their context.
+App webhooks for these events send order data translated through that chain.
+The content language selected in the Administration is no longer part of that fallback, so translated data such as country, shipping method and payment method names no longer goes missing when that language has no translation.
+Status mails are no longer refused when that language has no translation of the mail template.
+A custom renderer that extends `AbstractDocumentRenderer` can build the same chain from a `getOrdersLanguageId()` row with `getOrderLanguageIdChain()`.
+
+### Flows generate the delivery note of the shipment that changed
+
+When an order has more than one shipment, the Flow Builder action "Generate document" (`action.generate.document`) creates the delivery note of the shipment the flow carries as `orderDelivery`, for example on the delivery state triggers.
+The note lists only that shipment, like a note generated with `custom.orderDeliveryId`.
+Orders with one shipment and flows without a delivery get the note of the whole order as before.
+
 ### Price sorted listings can display the variant that determines the position
 
 The new listing setting `core.listing.ignoreMainVariantOnPriceSorting` ("Ignore main variant on price sorting") is disabled by default.
@@ -462,6 +503,13 @@ Extensions should contribute API schema through the bundle schema JSON files und
 It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
+
+### Elasticsearch counts distinct values in `CountAggregation`
+
+With Elasticsearch or OpenSearch, a `CountAggregation` now counts distinct values, like the database search does.
+It used to count every value, so the result can be smaller than before when values repeat.
+The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
+Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
 
 ## API
 

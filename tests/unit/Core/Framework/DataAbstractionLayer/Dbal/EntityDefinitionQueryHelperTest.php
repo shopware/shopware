@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Dbal;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\Aggregate\CategoryTranslation\CategoryTranslationDefinition;
 use Shopware\Core\Content\Category\CategoryDefinition;
@@ -320,19 +321,17 @@ class EntityDefinitionQueryHelperTest extends TestCase
         EntityDefinitionQueryHelper::validateFieldIsApiAware($field, 'name', Context::createDefaultContext());
     }
 
+    #[DoesNotPerformAssertions]
     public function testCriteriaAwareFieldCanBeUsedWithoutApiAware(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $field = (new StringField('name', 'name'))->removeFlag(ApiAware::class)->addFlags(new ApiCriteriaAware());
 
         EntityDefinitionQueryHelper::validateFieldIsApiAware($field, 'name', new Context(new SalesChannelApiSource('test')));
     }
 
+    #[DoesNotPerformAssertions]
     public function testAdminApiCanUseItsExposedFields(): void
     {
-        $this->expectNotToPerformAssertions();
-
         EntityDefinitionQueryHelper::validateFieldIsApiAware(new StringField('name', 'name'), 'name', new Context(new AdminApiSource('test')));
     }
 

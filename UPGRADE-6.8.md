@@ -124,6 +124,46 @@ Remove the webhook from your manifest. The events remain available in Flow Build
 
 Events are opted out of webhook delivery with the `#[Shopware\Core\Framework\Webhook\NotHookable]` attribute.
 
+## Password recovery tokens are no longer stored in plaintext
+
+`customer_recovery.hash` and `user_recovery.hash` hold a keyed HMAC-SHA256 digest of the recovery token instead of the token itself, so a copy of the database no longer yields a usable reset link.
+The link the customer or admin user receives is unchanged.
+A reset requested before the update, or before a rotation of `APP_SECRET`, has to be requested again.
+
+Nothing changes for code that resets passwords through the Store API, the Storefront form or the Administration login.
+Code that works with the recovery rows directly has to change:
+
+- **Rows written with the plaintext token are not accepted, and a lookup by the submitted token finds nothing.**
+  Use `Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService` for customers and `Shopware\Core\System\User\Recovery\UserRecoveryService` for admin users.
+  `CustomerRecoveryService` exists since 6.7.18.0; both services work with and without the digest, so you can migrate before updating.
+  To support older versions from the same plugin build, inject `CustomerRecoveryService` as optional (`on-invalid="null"`) and keep the previous code as the fallback while it is `null`.
+- **`CustomerRecoveryEntity::getHash()` and `UserRecoveryEntity::getHash()` return the digest.**
+  A custom mail template that builds its own link from `customerRecovery.hash` or `userRecovery.hash` gets the digest; use `resetUrl` as the core templates do.
+
+`CustomerRecoveryService::generateRecovery($customerId, $salesChannelContext, $storefrontUrl)` replaces writing the row, building the URL and dispatching `CustomerAccountRecoverRequestEvent`;
+`$storefrontUrl` is the sales channel domain the link is built on.
+`resetPassword($token, $newPassword, $context)` redeems the token and returns the customer; `isTokenExpired($token, $context)` checks it.
+To mail a customer that passes the Store API checks (active, no guest, bound to the sales channel), `AbstractSendPasswordRecoveryMailRoute::sendRecoveryMail()` exists on all supported versions.
+For admin users, `UserRecoveryService::generateUserRecovery($email, $context)` issues the token and `updatePassword($token, $password, $context)` redeems it.
+
+<details>
+<summary>Example: replacing a self-written customer recovery row</summary>
+
+```php
+// Before:
+$this->customerRecoveryRepository->create([['customerId' => $customerId, 'hash' => Random::getAlphanumericString(32)]], $context->getContext());
+$recovery = $this->customerRecoveryRepository->search($criteria, $context->getContext())->getEntities()->first();
+$resetUrl = $storefrontUrl . '/account/recover/password?hash=' . $recovery->getHash();
+$this->eventDispatcher->dispatch(new CustomerAccountRecoverRequestEvent($context, $recovery, $resetUrl), CustomerAccountRecoverRequestEvent::EVENT_NAME);
+```
+
+```php
+// After:
+$this->customerRecoveryService->generateRecovery($customerId, $context, $storefrontUrl);
+```
+
+</details>
+
 ## `EventDataCollection` is final
 
 `\Shopware\Core\Framework\Event\EventData\EventDataCollection` is now `final` and `add()` takes `array $options = []` as third parameter.
@@ -965,6 +1005,31 @@ $lineItem = $lineItemFactoryRegistry->create([
 ], $salesChannelContext);
 ```
 
+## Removal of the `$hash` parameter of the customer recovery hash exceptions
+
+The submitted recovery token is a secret and is no longer part of the exception message or parameters, so the `$hash` parameter of these methods is removed:
+
+```
+\Shopware\Core\Checkout\Customer\CustomerException::customerNotFoundByHash()
+\Shopware\Core\Checkout\Customer\CustomerException::customerRecoveryHashExpired()
+\Shopware\Core\Checkout\Customer\Exception\CustomerNotFoundByHashException::__construct()
+\Shopware\Core\Checkout\Customer\Exception\CustomerRecoveryHashExpiredException::__construct()
+```
+
+```php
+// Before:
+throw CustomerException::customerNotFoundByHash($hash);
+throw new CustomerRecoveryHashExpiredException($hash);
+```
+
+```php
+// After:
+throw CustomerException::customerNotFoundByHash();
+throw new CustomerRecoveryHashExpiredException();
+```
+
+Catching the exceptions, their error codes and their HTTP status codes are unchanged.
+
 ## Removal of `$options` parameter in custom validator's constraints
 
 The `$options` of all Shopware's custom validator constraint are removed, if you use one of them, please use named argument instead
@@ -1071,10 +1136,14 @@ Get the latest order transaction with `order.primaryOrderTransaction` so you sho
 The Administration's order detail no longer treats every delivery besides the primary one as a shipping discount.
 A delivery with negative shipping costs is a discount, every other delivery is a shipment, which matches how `Shopware\Core\Checkout\Cart\Order\RecalculationService` already tells the two apart.
 The general tab shows one shipping cost row per shipment and the details tab one delivery card per shipment, sorted by delivery `position` like the storefront, mails and documents.
-The order overview, the order list, the state history and the bulk edit keep showing and changing the primary delivery.
+The order overview, the order list and the bulk edit keep showing and changing the primary delivery.
+The state history leaves out shipping discounts and names the shipment of each delivery state change.
+Each of its rows shows the state of every shipment that existed by then; a shipment created after the first state change of the order gets a row of its own when it was created.
 
 Overrides of the Twig blocks inside `sw_order_detail_details_shipping` of `sw-order-detail-details` run once per shipment and must use the loop variable `shipment` instead of the `delivery` computed, which still points at the primary delivery.
 App component sections at the `sw-order-details-state-delivery` positions are rendered in every shipment card as well.
+Overrides of the `sw_order_state_history_modal_content_columns_delivery_state` block of `sw-order-state-history-modal` replace that list of shipment states; each row carries it in `shipmentStates`, which holds `undefined` for a shipment that did not exist yet.
+A row's `delivery` holds the state of the first shipment.
 
 ## Fixed `ListField` overwrites during entity clone
 
@@ -3116,6 +3185,8 @@ The following Administration Twig blocks were deprecated in 6.7 and have been re
   - `sw-product-properties`: `sw_product_properties_filled_state_body_empty_state_image` -> `sw_product_properties_filled_state_body_empty_state` and `sw_product_properties_empty_state_image` -> `sw_product_properties_empty_state`
   - `sw-sales-channel-detail-products`: `sw_sales_channel_detail_products_card_section_primary_image` -> `sw_sales_channel_detail_products_card_section_primary_empty_state` and `sw_sales_channel_detail_products_empty_state_image` -> `sw_sales_channel_detail_products_empty_state`
   - `sw-promotion-v2-list`: `sw_promotion_v2_list_empty_state_actions` -> `sw_promotion_v2_list_empty_state`
+- `sw-promotion-v2-cart-condition-form`: `sw_promotion_v2_cart_condition_setgroup_card_title`, without replacement, because the set group title is the `title` property of the card.
+  Extend `sw_promotion_v2_cart_condition_setgroup_card` instead.
 - `sw-product-detail`: `sw_product_settings_mode`, without replacement.
   The `sw-product-settings-mode` component and its blocks are removed as well.
 - `sw-promotion-v2-empty-state-hero`: the component and its blocks are removed without replacement.

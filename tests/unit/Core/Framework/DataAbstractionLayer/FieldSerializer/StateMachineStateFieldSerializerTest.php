@@ -22,7 +22,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -61,18 +61,12 @@ class StateMachineStateFieldSerializerTest extends TestCase
     public function testEncodeRejectsStateChangeWhenScopeIsNotAllowed(): void
     {
         $this->withScope(Context::USER_SCOPE, function (WriteParameterBag $parameters): void {
-            try {
-                iterator_to_array($this->serializer->encode(
-                    $this->createField(),
-                    new EntityExistence(null, [], true, false, false, []),
-                    new KeyValuePair('stateId', Uuid::randomHex(), true),
-                    $parameters
-                ));
-
-                static::fail(WriteConstraintViolationException::class . ' not thrown.');
-            } catch (WriteConstraintViolationException $exception) {
-                static::assertSame('/stateId', $exception->getViolations()->get(0)->getPropertyPath());
-            }
+            WriteViolations::assertRejectedAt(['/stateId' => null], fn (): array => iterator_to_array($this->serializer->encode(
+                $this->createField(),
+                new EntityExistence(null, [], true, false, false, []),
+                new KeyValuePair('stateId', Uuid::randomHex(), true),
+                $parameters
+            )));
         });
     }
 
@@ -114,14 +108,14 @@ class StateMachineStateFieldSerializerTest extends TestCase
         $id = Uuid::randomHex();
         $queue = $this->createQueueWith($commandClass, $sameEntity ? $id : Uuid::randomHex());
 
-        $this->expectException(WriteConstraintViolationException::class);
-
-        $this->withScope(Context::USER_SCOPE, fn (WriteParameterBag $parameters): array => iterator_to_array($this->serializer->encode(
-            $this->createField(),
-            $this->createExistence($id),
-            new KeyValuePair('stateId', Uuid::randomHex(), true),
-            $parameters
-        )), $queue);
+        $this->withScope(Context::USER_SCOPE, function (WriteParameterBag $parameters) use ($id): void {
+            WriteViolations::assertRejectedAt(['/stateId' => null], fn (): array => iterator_to_array($this->serializer->encode(
+                $this->createField(),
+                $this->createExistence($id),
+                new KeyValuePair('stateId', Uuid::randomHex(), true),
+                $parameters
+            )));
+        }, $queue);
     }
 
     public static function queuedCommandsWithoutInsertOfTheEntity(): \Generator

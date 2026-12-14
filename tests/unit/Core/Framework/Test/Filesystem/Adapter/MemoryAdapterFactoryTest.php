@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Test\Filesystem\Adapter;
 use League\Flysystem\Filesystem;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
@@ -56,11 +57,10 @@ class MemoryAdapterFactoryTest extends TestCase
     }
 
     #[TestDox('clearInstancesMemory() is a no-op when no adapter has been created')]
+    #[DoesNotPerformAssertions]
     public function testClearInstancesMemoryWithoutAdaptersDoesNotFail(): void
     {
         MemoryAdapterFactory::clearInstancesMemory();
-
-        static::expectNotToPerformAssertions();
     }
 
     #[TestDox('resetInstances() stops tracking previously created adapters')]

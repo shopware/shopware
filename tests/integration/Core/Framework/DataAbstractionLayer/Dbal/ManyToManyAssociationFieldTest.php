@@ -140,7 +140,7 @@ class ManyToManyAssociationFieldTest extends TestCase
             new EqualsAnyFilter('visibilities.salesChannelId', [TestDefaults::SALES_CHANNEL]),
         ]));
 
-        $category = $this->categoryRepository->search($criteria, $this->context)->first();
+        $category = $this->categoryRepository->search($criteria, $this->context)->getEntities()->first();
 
         static::assertNotNull($category);
         static::assertNotNull($category->getProducts());

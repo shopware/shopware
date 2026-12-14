@@ -8,6 +8,8 @@ use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Log\Package;
 
 #[Package('framework')]
@@ -24,31 +26,31 @@ class AppFlowActionEntity extends Entity
 
     protected ?string $badge = null;
 
-    protected string $label;
+    protected ?string $label = null;
 
     protected ?string $description = null;
 
     protected ?string $headline = null;
 
     /**
-     * @var array<string, mixed>
+     * @var array<string, mixed>|null
      */
-    protected array $parameters;
+    protected ?array $parameters = null;
 
     /**
-     * @var array<string, mixed>
+     * @var array<string, mixed>|null
      */
-    protected array $config;
+    protected ?array $config = null;
 
     /**
-     * @var array<string, mixed>
+     * @var array<string, mixed>|null
      */
-    protected array $headers;
+    protected ?array $headers = null;
 
     /**
-     * @var array<string>
+     * @var array<string>|null
      */
-    protected array $requirements;
+    protected ?array $requirements = null;
 
     protected ?string $iconRaw = null;
 
@@ -104,11 +106,14 @@ class AppFlowActionEntity extends Entity
         $this->badge = $badge;
     }
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?string')]
     public function getLabel(): string
     {
-        return $this->label;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->label ?? '';
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'label', newType: '?string')]
     public function setLabel(string $label): void
     {
         $this->label = $label;
@@ -119,7 +124,7 @@ class AppFlowActionEntity extends Entity
      */
     public function getParameters(): array
     {
-        return $this->parameters;
+        return $this->parameters ?? [];
     }
 
     /**
@@ -135,7 +140,7 @@ class AppFlowActionEntity extends Entity
      */
     public function getConfig(): array
     {
-        return $this->config;
+        return $this->config ?? [];
     }
 
     /**
@@ -151,7 +156,7 @@ class AppFlowActionEntity extends Entity
      */
     public function getHeaders(): array
     {
-        return $this->headers;
+        return $this->headers ?? [];
     }
 
     /**
@@ -167,7 +172,7 @@ class AppFlowActionEntity extends Entity
      */
     public function getRequirements(): array
     {
-        return $this->requirements;
+        return $this->requirements ?? [];
     }
 
     /**

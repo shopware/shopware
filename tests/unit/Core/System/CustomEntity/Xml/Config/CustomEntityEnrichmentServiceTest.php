@@ -8,6 +8,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\CustomEntity\CustomEntityException;
 use Shopware\Core\System\CustomEntity\Xml\Config\AdminUi\AdminUiXmlSchema;
 use Shopware\Core\System\CustomEntity\Xml\Config\AdminUi\AdminUiXmlSchemaValidator;
+use Shopware\Core\System\CustomEntity\Xml\Config\AdminUi\XmlElements\Column;
 use Shopware\Core\System\CustomEntity\Xml\Config\AdminUi\XmlElements\Entity as AdminUiEntity;
 use Shopware\Core\System\CustomEntity\Xml\Config\CustomEntityEnrichmentService;
 use Shopware\Core\System\CustomEntity\Xml\CustomEntityXmlSchema;
@@ -97,7 +98,7 @@ class CustomEntityEnrichmentServiceTest extends TestCase
             $listingColumns = $adminUi->getListing()->getColumns()->getContent();
             static::assertCount(3, $listingColumns);
 
-            $listingColumnNames = array_map(static fn ($column) => $column->getVars()['ref'], $listingColumns);
+            $listingColumnNames = array_map(static fn (Column $column) => $column->getVars()['ref'], $listingColumns);
 
             static::assertContains('test_string', $listingColumnNames);
             static::assertFalse($listingColumns[0]->isHidden());

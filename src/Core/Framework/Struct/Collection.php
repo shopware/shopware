@@ -155,7 +155,7 @@ abstract class Collection extends Struct implements \IteratorAggregate, \Countab
      */
     public function flatMap(\Closure $closure): array
     {
-        return \array_merge(...$this->fmap(static fn ($value) => (array) $closure($value)));
+        return \array_merge(...$this->fmap(static fn ($value): array => (array) $closure($value)));
     }
 
     /**

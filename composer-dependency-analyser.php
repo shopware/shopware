@@ -60,7 +60,7 @@ return $config
     ->ignoreErrorsOnPackage('shopware/conflicts', [ErrorType::UNUSED_DEPENDENCY])
 
     /** Used by 3rd party libraries */
-    ->ignoreErrorsOnExtensions(['ext-pdo_mysql', 'ext-sodium', 'ext-xml'], [ErrorType::UNUSED_DEPENDENCY])
+    ->ignoreErrorsOnExtensions(['ext-sodium', 'ext-xml'], [ErrorType::UNUSED_DEPENDENCY])
 
     /** Only used if `function_exists` is successful @see \Shopware\Core\Framework\Plugin\ExtensionExtractor */
     ->ignoreErrorsOnExtension('ext-apcu', [ErrorType::SHADOW_DEPENDENCY])
@@ -111,5 +111,10 @@ function configurePolyfillSupport(Configuration $config): void
         if ($nativeSince <= \PHP_VERSION_ID) {
             $config->ignoreErrorsOnPackages($packages, [ErrorType::UNUSED_DEPENDENCY]);
         }
+    }
+
+    /** Before PHP 8.4 `Pdo\Mysql` comes from `symfony/polyfill-php84`, so the extension is only used by 3rd party libraries */
+    if (\PHP_VERSION_ID < 80400) {
+        $config->ignoreErrorsOnExtension('ext-pdo_mysql', [ErrorType::UNUSED_DEPENDENCY]);
     }
 }

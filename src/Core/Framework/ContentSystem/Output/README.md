@@ -13,6 +13,12 @@ Three formats write their own body out of the finished render, each through a pa
 
 The decomposed and data formats are siblings over the same `Index/ResolvedValueIndex` rather than one derived from the other.
 
+Overlay `i` in `itemProperties` and map `i` in `itemAssignments` belong to [item `i`](../Layout/Type/docs/custom-types.md#repeated-slots) of the collection under the slot owner's `repeat.over` property, in `properties` (full) or through `assignments` into `data` (decomposed, data).
+The response carries neither `repeat` nor that property name; a client takes it from the owner's type, such as `listing` for `Sw:Product:Listing`.
+For an `EntitySearchResult` the overlays follow its entities, but in 6.7 the response carries only its inherited `elements`, so a client pairs overlay `i` with `elements[i]`.
+Both lists match unless an extension changes only one of them: `getEntities()` directly, or the result through a deprecated collection method other than `add()` and `clear()`.
+From 6.8 the result holds a single collection.
+
 The full format pays for its self-contained elements in payload size.
 An element inside a repeated slot carries each item's values again in `itemProperties`, so the products of a listing whose card maps product values arrive once in the listing's own `listing` property and once more, per item, in the overlays of the card's elements.
 For a headless client that roughly doubles the product payload of such a listing.

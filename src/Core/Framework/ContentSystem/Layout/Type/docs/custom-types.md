@@ -169,6 +169,11 @@ Both are required, non-blank and free of dots, and the type load fails with `ELE
 The template performs it, so the declaration and the template must agree.
 The items are the entries of the element's value under `over` after loading and delivery, in iteration order: the entities of an `EntitySearchResult` through `getEntities()`, the values of an array, or the iteration of any other `Traversable`, such as an `EntityCollection` keyed by id.
 Any other value has no items.
+A Store API client pairs item `i` with overlay `i` of `itemProperties` or `itemAssignments` and reads the items in their serialized order.
+The response carries neither `repeat` nor the name of the `over` property, so the client takes it from this declaration.
+For an `EntitySearchResult` the overlays follow its entities, but in 6.7 the response carries only its inherited `elements`, so a client pairs overlay `i` with `elements[i]`.
+Both lists match unless an extension changes only one of them: `getEntities()` directly, or the result through a deprecated collection method other than `add()` and `clear()`.
+From 6.8 the result holds a single collection.
 The template loops over the same sequence in the same order, without skipping or slicing items, renders the slot content inside its loop and passes the index of the current item as `itemIndex`:
 
 ```twig

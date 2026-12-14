@@ -10,7 +10,7 @@ Defines the loader icon
     @extend .spinner-border;
     --#{$prefix}text-opacity: 1;
     --#{$prefix}spinner-border-width: 3px;
-    color: rgba(var(--bs-primary-rgb), var(--bs-text-opacity));
+    color: rgba(var(--#{$prefix}primary-rgb), var(--#{$prefix}text-opacity));
 }
 
 /*

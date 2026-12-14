@@ -122,7 +122,7 @@ final class DocumentRoute extends AbstractDocumentRoute
 
         $supportedRequestedFormats = array_filter(
             $requestedTypesMapping,
-            static fn (string $fileType) => isset($supportedTypesMapping[$fileType]),
+            static fn (string $fileType): bool => isset($supportedTypesMapping[$fileType]),
             \ARRAY_FILTER_USE_KEY
         );
 

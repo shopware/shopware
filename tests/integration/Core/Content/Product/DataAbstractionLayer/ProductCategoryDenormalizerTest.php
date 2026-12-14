@@ -53,7 +53,7 @@ class ProductCategoryDenormalizerTest extends TestCase
         $this->productRepository->update([
             [
                 'id' => $parentId,
-                'categories' => \array_map(static fn (string $categoryId) => ['id' => $categoryId], $categoryIds),
+                'categories' => \array_map(static fn (string $categoryId): array => ['id' => $categoryId], $categoryIds),
             ],
         ], $this->context);
 
@@ -189,7 +189,7 @@ class ProductCategoryDenormalizerTest extends TestCase
         $this->productRepository->update([
             [
                 'id' => $productId,
-                'categories' => \array_map(static fn (string $categoryId) => ['id' => $categoryId], $categoryIds),
+                'categories' => \array_map(static fn (string $categoryId): array => ['id' => $categoryId], $categoryIds),
             ],
         ], $this->context);
 

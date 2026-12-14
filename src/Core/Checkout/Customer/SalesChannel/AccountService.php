@@ -127,7 +127,7 @@ class AccountService
         try {
             $customer = $this->getCustomerByEmail($email, $context);
         } catch (CustomerNotFoundException) {
-            // Prevent customer enumeration via timing attacks by always running password_verify().
+            /** @phpstan-ignore function.resultUnused (Prevent customer enumeration via timing attacks by always running password_verify().) */
             password_verify($password, self::PLACEHOLDER_PASSWORD_HASH);
 
             throw CustomerException::badCredentials();
@@ -135,7 +135,7 @@ class AccountService
 
         if ($customer->hasLegacyPassword()) {
             if (!$this->legacyPasswordVerifier->verify($password, $customer)) {
-                // Legacy md5/sha256 verification is far cheaper than bcrypt; match its cost so a wrong password does not reveal migrated accounts.
+                /** @phpstan-ignore function.resultUnused (Legacy md5/sha256 verification is far cheaper than bcrypt; match its cost so a wrong password does not reveal migrated accounts.) */
                 password_verify($password, self::PLACEHOLDER_PASSWORD_HASH);
 
                 throw CustomerException::badCredentials();
@@ -148,6 +148,7 @@ class AccountService
 
         $passwordHash = $customer->getPassword();
         if ($passwordHash === null) {
+            /** @phpstan-ignore function.resultUnused (Match the verification cost of a failed login even without a password hash.) */
             password_verify($password, self::PLACEHOLDER_PASSWORD_HASH);
 
             throw CustomerException::badCredentials();
@@ -259,7 +260,7 @@ class AccountService
         // for guest accounts, real customer accounts should only occur once, otherwise the
         // wrong password will be validated
         if ($result->count() > 1) {
-            $result->sort(static fn (CustomerEntity $a, CustomerEntity $b) => ($a->getCreatedAt() <=> $b->getCreatedAt()) * -1);
+            $result->sort(static fn (CustomerEntity $a, CustomerEntity $b): int => ($a->getCreatedAt() <=> $b->getCreatedAt()) * -1);
         }
 
         return $result->first();

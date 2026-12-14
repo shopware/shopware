@@ -21,6 +21,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
+use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
 
 /**
@@ -153,7 +154,7 @@ class CreateMigrationCommand extends Command
         if (\count($plugins) !== 1) {
             throw DataAbstractionLayerException::migrationPluginNotUnique(
                 $pluginName,
-                array_map(static fn (Plugin $plugin) => $plugin->getName(), $plugins)
+                array_map(static fn (Plugin $plugin): string => $plugin->getName(), $plugins)
             );
         }
 
@@ -169,12 +170,12 @@ class CreateMigrationCommand extends Command
     {
         $plugins = array_values(array_filter(
             $this->kernel->getBundles(),
-            static fn ($bundle) => $bundle instanceof Plugin && str_starts_with($bundle->getName(), $pluginName)
+            static fn (BundleInterface $bundle): bool => $bundle instanceof Plugin && str_starts_with($bundle->getName(), $pluginName)
         ));
 
         $exactMatches = array_values(array_filter(
             $plugins,
-            static fn (Plugin $plugin) => $plugin->getName() === $pluginName
+            static fn (Plugin $plugin): bool => $plugin->getName() === $pluginName
         ));
 
         return \count($exactMatches) === 1 ? $exactMatches : $plugins;

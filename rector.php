@@ -6,18 +6,18 @@ use Rector\CodeQuality\Rector\BooleanAnd\SimplifyEmptyArrayCheckRector;
 use Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector;
 use Rector\CodeQuality\Rector\Identical\StrlenZeroToIdenticalEmptyStringRector;
 use Rector\CodeQuality\Rector\Ternary\TernaryEmptyArrayArrayDimFetchToCoalesceRector;
-use Rector\CodingStyle\Rector\FuncCall\CountArrayToEmptyArrayComparisonRector;
 use Rector\Config\RectorConfig;
 use Rector\Php55\Rector\Class_\ClassConstantToSelfClassRector;
-use Rector\Strict\Rector\Empty_\DisallowedEmptyRuleFixerRector;
+use Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\AddParamTypeBasedOnPHPUnitDataProviderRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\ReturnNeverTypeRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromReturnDirectArrayRector;
+use Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector;
+use Rector\TypeDeclaration\Rector\FuncCall\AddArrayFunctionClosureParamTypeRector;
 use Rector\TypeDeclaration\Rector\FuncCall\AddArrowFunctionParamArrayWhereDimFetchRector;
 use Rector\TypeDeclaration\Rector\FunctionLike\AddClosureParamTypeForArrayMapRector;
 use Rector\TypeDeclaration\Rector\FunctionLike\AddClosureParamTypeForArrayReduceRector;
 use Rector\TypeDeclarationDocblocks\Rector\ClassMethod\AddParamArrayDocblockFromDimFetchAccessRector;
-use Rector\TypeDeclarationDocblocks\Rector\ClassMethod\AddReturnDocblockForArrayDimAssignedObjectRector;
 use Rector\TypeDeclarationDocblocks\Rector\ClassMethod\AddReturnDocblockForJsonArrayRector;
 use Rector\TypeDeclarationDocblocks\Rector\ClassMethod\DocblockGetterReturnArrayFromPropertyDocblockVarRector;
 
@@ -53,22 +53,27 @@ return RectorConfig::configure()
     ->withRules([
         // Guards against the deprecated collection surface of EntitySearchResult (see #18655)
         EntitySearchResultGetEntitiesRector::class,
+
         ClassConstantToSelfClassRector::class,
         SimplifyEmptyArrayCheckRector::class,
         SimplifyEmptyCheckOnEmptyArrayRector::class,
         StrlenZeroToIdenticalEmptyStringRector::class,
         TernaryEmptyArrayArrayDimFetchToCoalesceRector::class,
 
-        // types
+        // return types
+        AddArrowFunctionReturnTypeRector::class,
+        ReturnTypeFromReturnDirectArrayRector::class,
+        ReturnNeverTypeRector::class,
+        ClosureReturnTypeRector::class,
+
+        // parameter types
+        AddArrayFunctionClosureParamTypeRector::class,
         AddArrowFunctionParamArrayWhereDimFetchRector::class,
         AddClosureParamTypeForArrayMapRector::class,
         AddClosureParamTypeForArrayReduceRector::class,
         AddParamTypeBasedOnPHPUnitDataProviderRector::class,
-        ReturnTypeFromReturnDirectArrayRector::class,
-        ReturnNeverTypeRector::class,
 
         // array docblocks
-        AddReturnDocblockForArrayDimAssignedObjectRector::class,
         AddReturnDocblockForJsonArrayRector::class,
         DocblockGetterReturnArrayFromPropertyDocblockVarRector::class,
         AddParamArrayDocblockFromDimFetchAccessRector::class,

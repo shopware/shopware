@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
+use Shopware\Core\Checkout\Document\DocumentException;
 use Shopware\Core\Checkout\Document\Renderer\DocumentRendererConfig;
 use Shopware\Core\Checkout\Document\Renderer\StornoRenderer;
 use Shopware\Core\Checkout\Document\Service\DocumentConfigLoader;
@@ -35,18 +36,51 @@ class StornoRendererTest extends TestCase
 {
     private const ORDER_ID = '0192b305fddb7347be83a311a82f0649';
 
+    /**
+     * @var list<string>|null
+     */
+    private ?array $orderSearchLanguageIdChain = null;
+
     public function testRenderLoadsTheOrderInItsOwnLanguage(): void
     {
         $context = Context::createDefaultContext();
         $context->assign(['languageIdChain' => [Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM]]);
 
+        $renderer = $this->createRenderer([
+            ['language_id' => Defaults::LANGUAGE_SYSTEM, 'parent_id' => null, 'ids' => self::ORDER_ID],
+        ]);
+
+        $renderer->render([self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID)], $context, new DocumentRendererConfig());
+
+        static::assertSame([Defaults::LANGUAGE_SYSTEM], $this->orderSearchLanguageIdChain);
+    }
+
+    public function testRenderReportsTheOrderAsNotFoundWhenTheInvoicedOrderVersionHasNoLanguage(): void
+    {
+        $renderer = $this->createRenderer(orderLanguages: []);
+
+        $result = $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID)],
+            Context::createDefaultContext(),
+            new DocumentRendererConfig()
+        );
+
+        $error = $result->getOrderError(self::ORDER_ID);
+        static::assertInstanceOf(DocumentException::class, $error);
+        static::assertSame(DocumentException::orderNotFound(self::ORDER_ID)->getMessage(), $error->getMessage());
+    }
+
+    /**
+     * @param list<array<string, string|null>> $orderLanguages rows of the order language query
+     */
+    private function createRenderer(array $orderLanguages): StornoRenderer
+    {
         $order = new OrderEntity();
         $order->setId(self::ORDER_ID);
 
-        $languageIdChain = null;
         $orderRepository = StaticEntityRepository::of(OrderCollection::class, [
-            static function (Criteria $criteria, Context $context) use (&$languageIdChain, $order): OrderCollection {
-                $languageIdChain = $context->getLanguageIdChain();
+            function (Criteria $criteria, Context $context) use ($order): OrderCollection {
+                $this->orderSearchLanguageIdChain = $context->getLanguageIdChain();
 
                 return new OrderCollection([$order]);
             },
@@ -67,11 +101,9 @@ class StornoRendererTest extends TestCase
         ));
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchAllAssociative')->willReturn([
-            ['language_id' => Defaults::LANGUAGE_SYSTEM, 'parent_id' => null, 'ids' => self::ORDER_ID],
-        ]);
+        $connection->method('fetchAllAssociative')->willReturn($orderLanguages);
 
-        $renderer = new StornoRenderer(
+        return new StornoRenderer(
             $orderRepository,
             new DocumentConfigLoader(static::createStub(EntityRepository::class), static::createStub(EntityRepository::class)),
             static::createStub(EventDispatcherInterface::class),
@@ -82,9 +114,5 @@ class StornoRendererTest extends TestCase
             new NativeClock(),
             static::createStub(IntraCommunityTaxResolver::class),
         );
-
-        $renderer->render([self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID)], $context, new DocumentRendererConfig());
-
-        static::assertSame([Defaults::LANGUAGE_SYSTEM], $languageIdChain);
     }
 }

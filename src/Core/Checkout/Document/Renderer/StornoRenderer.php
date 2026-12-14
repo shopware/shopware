@@ -184,7 +184,8 @@ final class StornoRenderer extends AbstractDocumentRenderer
     {
         $orderId = $operation->getOrderId();
 
-        $orderLanguage = $this->getOrdersLanguageId([$orderId], $versionId, $this->connection)[0];
+        $orderLanguage = $this->getOrdersLanguageId([$orderId], $versionId, $this->connection)[0]
+            ?? throw DocumentException::orderNotFound($orderId);
 
         // Get the order with the version from the reference invoice
         $versionContext = $context->createWithVersionId($versionId)->assign([

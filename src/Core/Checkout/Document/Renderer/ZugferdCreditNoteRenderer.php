@@ -255,7 +255,7 @@ final class ZugferdCreditNoteRenderer extends AbstractDocumentRenderer
             [$operation->getOrderId()],
             $versionId,
             $this->connection
-        )[0]);
+        )[0] ?? throw DocumentException::orderNotFound($operation->getOrderId()));
 
         $order = $this->loadOrder($operation, $versionId, $context, $languageIdChain, $rendererConfig);
 

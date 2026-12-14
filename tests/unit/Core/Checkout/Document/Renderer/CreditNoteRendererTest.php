@@ -216,6 +216,37 @@ class CreditNoteRendererTest extends TestCase
         static::assertSame(['language-test-id', Defaults::LANGUAGE_SYSTEM], $this->orderSearchLanguageIdChain);
     }
 
+    public function testRenderReportsTheOrderAsNotFoundWhenTheOrderHasNoLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+        $invoiceId = Uuid::randomHex();
+        $renderer = $this->createCreditNoteRenderer(
+            new EntitySearchResult(OrderDefinition::ENTITY_NAME, 1, new OrderCollection([$this->createOrder()]), null, new Criteria(), $context),
+            [[
+                'id' => $invoiceId,
+                'orderId' => self::ORDER_ID,
+                'orderVersionId' => Defaults::LIVE_VERSION,
+                'versionId' => Defaults::LIVE_VERSION,
+                'deepLinkCode' => 'deep-link-code',
+                'config' => '{"documentNumber": "INVOICE-1"}',
+                'documentNumber' => 'INVOICE-1',
+            ]],
+            [],
+            [],
+            orderLanguages: [],
+        );
+
+        $result = $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, HtmlRenderer::FILE_EXTENSION, [], $invoiceId)],
+            $context,
+            new DocumentRendererConfig()
+        );
+
+        $error = $result->getOrderError(self::ORDER_ID);
+        static::assertInstanceOf(DocumentException::class, $error);
+        static::assertSame(DocumentException::orderNotFound(self::ORDER_ID)->getMessage(), $error->getMessage());
+    }
+
     /**
      * @param array<string, string|array<string, string>> $operationConfig
      */
@@ -516,6 +547,7 @@ class CreditNoteRendererTest extends TestCase
      * @param array{}|array<int, array<string, string>> $invoiceData
      * @param array<int, string> $invoiceCreditIds
      * @param array<int, string> $creditNoteCreditIds
+     * @param list<array<string, string>> $orderLanguages rows of the order language query
      */
     private function createCreditNoteRenderer(
         EntitySearchResult $orderSearchResult,
@@ -523,6 +555,7 @@ class CreditNoteRendererTest extends TestCase
         array $invoiceCreditIds,
         array $creditNoteCreditIds,
         string $generatedNumber = '',
+        array $orderLanguages = [['language_id' => 'language-test-id', 'ids' => self::ORDER_ID]],
     ): CreditNoteRenderer {
         $orderRepository = static::createStub(EntityRepository::class);
         $orderRepository->method('search')->willReturnCallback(function (Criteria $criteria, Context $context) use ($orderSearchResult): EntitySearchResult {
@@ -551,12 +584,7 @@ class CreditNoteRendererTest extends TestCase
         $connection->method('createQueryBuilder')->willReturn($queryBuilder);
         $referenceInvoiceLoader = new ReferenceInvoiceLoader($connection);
 
-        $connection->method('fetchAllAssociative')->willReturn([
-            [
-                'language_id' => 'language-test-id',
-                'ids' => self::ORDER_ID,
-            ],
-        ]);
+        $connection->method('fetchAllAssociative')->willReturn($orderLanguages);
 
         /*
         fetchFirstColumn has to return different results based on the parameter shape:

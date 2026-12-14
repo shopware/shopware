@@ -234,7 +234,7 @@ class ZugferdCancellationInvoiceRenderer extends AbstractDocumentRenderer
             [$orderId],
             $versionId,
             $this->connection
-        )[0];
+        )[0] ?? throw DocumentException::orderNotFound($orderId);
 
         $versionContext = $context->createWithVersionId($versionId)->assign([
             'languageIdChain' => $this->getOrderLanguageIdChain($orderLanguage),

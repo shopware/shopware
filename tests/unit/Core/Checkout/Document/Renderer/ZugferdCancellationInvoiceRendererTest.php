@@ -104,6 +104,26 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
         static::assertSame([Defaults::LANGUAGE_SYSTEM], $this->orderSearchLanguageIdChain);
     }
 
+    public function testRenderReportsTheOrderAsNotFoundWhenTheInvoicedOrderVersionHasNoLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+
+        $renderer = $this->createRenderer(
+            $this->createOrderSearchResult($this->createOrder(), $context),
+            orderLanguages: [],
+        );
+
+        $result = $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, FileTypes::XML)],
+            $context,
+            new DocumentRendererConfig()
+        );
+
+        $error = $result->getOrderError(self::ORDER_ID);
+        static::assertInstanceOf(DocumentException::class, $error);
+        static::assertSame(DocumentException::orderNotFound(self::ORDER_ID)->getMessage(), $error->getMessage());
+    }
+
     public function testRenderThrowsErrorWhenNoInvoiceExists(): void
     {
         $renderer = $this->createRenderer(hasInvoice: false);
@@ -164,11 +184,13 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
 
     /**
      * @param EntitySearchResult<OrderCollection>|null $orderSearchResult
+     * @param list<array<string, string>> $orderLanguages rows of the order language query
      */
     private function createRenderer(
         ?EntitySearchResult $orderSearchResult = null,
         ?ZugferdBuilder $builder = null,
         ?bool $hasInvoice = true,
+        array $orderLanguages = [['language_id' => Defaults::LANGUAGE_SYSTEM, 'ids' => self::ORDER_ID]],
     ): ZugferdCancellationInvoiceRenderer {
         $invoiceData = [
             'id' => 'invoice-document-id',
@@ -203,9 +225,7 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
             );
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchAllAssociative')->willReturn([
-            ['language_id' => Defaults::LANGUAGE_SYSTEM, 'ids' => self::ORDER_ID],
-        ]);
+        $connection->method('fetchAllAssociative')->willReturn($orderLanguages);
 
         $eventDispatcher = static::createStub(EventDispatcherInterface::class);
         $eventDispatcher->method('dispatch')->willReturnArgument(0);

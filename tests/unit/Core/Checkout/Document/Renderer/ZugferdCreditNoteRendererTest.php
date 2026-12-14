@@ -149,6 +149,26 @@ class ZugferdCreditNoteRendererTest extends TestCase
         static::assertSame([Defaults::LANGUAGE_SYSTEM], $this->orderSearchLanguageIdChain);
     }
 
+    public function testRenderReportsTheOrderAsNotFoundWhenTheOrderHasNoLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+
+        $renderer = $this->createRenderer(
+            $this->createOrderSearchResult($this->createOrder(), $context),
+            orderLanguages: [],
+        );
+
+        $result = $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, FileTypes::XML, [], self::INVOICE_ID)],
+            $context,
+            new DocumentRendererConfig()
+        );
+
+        $error = $result->getOrderError(self::ORDER_ID);
+        static::assertInstanceOf(DocumentException::class, $error);
+        static::assertSame(DocumentException::orderNotFound(self::ORDER_ID)->getMessage(), $error->getMessage());
+    }
+
     public function testRenderThrowsErrorWhenNoInvoiceExists(): void
     {
         $context = Context::createDefaultContext();
@@ -300,6 +320,7 @@ class ZugferdCreditNoteRendererTest extends TestCase
      * @param EntitySearchResult<OrderCollection> $orderSearchResult
      * @param array<int, string> $invoicedCreditIds
      * @param array<int, string> $creditNoteCreditIds
+     * @param list<array<string, string>> $orderLanguages rows of the order language query
      */
     private function createRenderer(
         EntitySearchResult $orderSearchResult,
@@ -307,6 +328,7 @@ class ZugferdCreditNoteRendererTest extends TestCase
         array $creditNoteCreditIds = [],
         ?ZugferdBuilder $builder = null,
         ?bool $hasInvoice = true,
+        array $orderLanguages = [['language_id' => Defaults::LANGUAGE_SYSTEM, 'ids' => self::ORDER_ID]],
     ): ZugferdCreditNoteRenderer {
         $invoiceData = [
             'id' => self::INVOICE_ID,
@@ -335,9 +357,7 @@ class ZugferdCreditNoteRendererTest extends TestCase
             ));
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchAllAssociative')->willReturn([
-            ['language_id' => Defaults::LANGUAGE_SYSTEM, 'ids' => self::ORDER_ID],
-        ]);
+        $connection->method('fetchAllAssociative')->willReturn($orderLanguages);
 
         $connection->method('fetchFirstColumn')
             ->willReturnCallback(static function (string $sql, array $params) use ($invoicedCreditIds, $creditNoteCreditIds): array {

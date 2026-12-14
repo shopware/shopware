@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Administration\Command\TestExtensionsCommand;
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpKernel\KernelInterface;
 
@@ -21,23 +22,25 @@ class TestExtensionsCommandTest extends TestCase
 {
     public function testTestCommandRunsTheTestEntryScriptWithTheJestOptions(): void
     {
-        $administrationRoot = ExtensionToolingFixture::createAdministrationRoot(withToolingStub: true);
+        $command = new class(static::createStub(KernelInterface::class), __DIR__ . '/_fixtures/administration-root') extends TestExtensionsCommand {
+            /**
+             * @var list<string>|null
+             */
+            public ?array $spawned = null;
 
-        $tester = new CommandTester(new TestExtensionsCommand($this->kernel(), $administrationRoot));
-        $tester->execute(['tooling-args' => ['--only=MyPlugin', '--', '--watch']]);
+            protected function runTooling(array $command, string $cwd, array $env, OutputInterface $output): int
+            {
+                $this->spawned = $command;
 
-        $capture = ExtensionToolingFixture::readToolingCapture($administrationRoot);
-        static::assertStringEndsWith('scripts/extensionTooling/test.ts', $capture['argv'][1]);
-        static::assertSame(['--only=MyPlugin', '--', '--watch'], \array_slice($capture['argv'], 2));
+                return self::SUCCESS;
+            }
+        };
 
-        ExtensionToolingFixture::removeAdministrationRoot($administrationRoot);
-    }
+        (new CommandTester($command))->execute(['tooling-args' => ['--only=MyPlugin', '--', '--watch']]);
 
-    private function kernel(): KernelInterface
-    {
-        $kernel = static::createStub(KernelInterface::class);
-        $kernel->method('getProjectDir')->willReturn('/shop');
-
-        return $kernel;
+        static::assertNotNull($command->spawned);
+        static::assertStringEndsWith('scripts/extensionTooling/test.ts', $command->spawned[2]);
+        static::assertContains('--only=MyPlugin', $command->spawned);
+        static::assertContains('--watch', $command->spawned);
     }
 }

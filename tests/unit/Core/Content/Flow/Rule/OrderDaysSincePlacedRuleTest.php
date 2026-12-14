@@ -26,6 +26,7 @@ use Shopware\Core\Framework\Rule\RuleConfig;
 use Shopware\Core\Framework\Rule\RuleConstraints;
 use Shopware\Core\Framework\Rule\RuleScope;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -121,10 +122,21 @@ class OrderDaysSincePlacedRuleTest extends TestCase
         static::assertSame([], $this->validateDayCount(1.5));
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testRuleValidatorAcceptsLegacyNumericStringDayCount(): void
+    {
+        static::assertSame([], $this->validateDayCount('1.5'));
+    }
+
+    public function testRuleValidatorRejectsNumericStringDayCount(): void
+    {
+        static::assertSame(['/0/value/daysPassed'], $this->validateDayCount('1.5'));
+    }
+
     /**
      * @return list<string>
      */
-    private function validateDayCount(?float $daysPassed): array
+    private function validateDayCount(float|string|null $daysPassed): array
     {
         $registry = new StaticDefinitionInstanceRegistry(
             [RuleConditionDefinition::class],

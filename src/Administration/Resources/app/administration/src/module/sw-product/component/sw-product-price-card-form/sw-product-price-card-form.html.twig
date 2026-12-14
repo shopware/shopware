@@ -1,7 +1,7 @@
 {% block sw_product_price_card_form %}
 <div class="sw-product-price-card-form">
     {% block sw_product_price_card_form_tax_field %}
-    <sw-container columns="1fr var(--scale-size-56) 1fr">
+    <div class="sw-product-price-card-form__tax-row">
         <sw-inherit-wrapper
             v-if="!isLoading"
             v-model:value="product.taxId"
@@ -26,7 +26,7 @@
                 />
             </template>
         </sw-inherit-wrapper>
-    </sw-container>
+    </div>
     {% endblock %}
 
     {% block sw_product_price_card_form_display_prices %}

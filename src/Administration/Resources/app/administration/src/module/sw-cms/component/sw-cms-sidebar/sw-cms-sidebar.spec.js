@@ -849,6 +849,75 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
     });
 
     /**
+     * Dropped blocks of the same type shared the default slot data of the block registry.
+     * Choosing an image in one block set it in the others,
+     * and blocks dropped afterwards got no default image and the layout could not be saved.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23826
+     */
+    describe('default slot data of dropped blocks', () => {
+        const defaultMedia = { value: 'preview_mountain_large.webp', source: 'default' };
+
+        async function setup() {
+            const cmsBlockRegistry = {
+                image: {
+                    name: 'image',
+                    defaultConfig: {},
+                    slots: {
+                        image: { type: 'image', default: { config: {}, data: { media: { ...defaultMedia } } } },
+                    },
+                },
+            };
+            const wrapper = await createWrapper({ cmsBlockRegistry });
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- the drop handler is called by the v-draggable directive of the stage, which this spec does not mount
+            const { onBlockStageDrop } = wrapper.vm;
+
+            return {
+                cmsBlockRegistry,
+                dropImageBlock() {
+                    onBlockStageDrop(
+                        { block: { name: 'image' } },
+                        {
+                            dropIndex: 0,
+                            section: { position: 0 },
+                            sectionPosition: 'main',
+                        },
+                    );
+
+                    return wrapper.props('page').sections[0].blocks[0];
+                },
+            };
+        }
+
+        function chooseImage(block) {
+            block.slots[0].config.media.value = 'some-media-id';
+            block.slots[0].config.media.source = 'static';
+        }
+
+        /** @regression */
+        it('should not share default slot data between dropped blocks', async () => {
+            const { cmsBlockRegistry, dropImageBlock } = await setup();
+            const firstBlock = dropImageBlock();
+            const secondBlock = dropImageBlock();
+
+            chooseImage(firstBlock);
+
+            expect(secondBlock.slots[0].config.media).toStrictEqual(defaultMedia);
+            expect(cmsBlockRegistry.image.slots.image.default.data.media).toStrictEqual(defaultMedia);
+        });
+
+        /** @regression */
+        it('should apply default slot data to blocks dropped after an image was chosen', async () => {
+            const { dropImageBlock } = await setup();
+
+            chooseImage(dropImageBlock());
+            const laterBlock = dropImageBlock();
+
+            expect(laterBlock.slots[0].config.media).toStrictEqual(defaultMedia);
+        });
+    });
+
+    /**
      * Clicking a section's Settings opened layout settings and threw an error.
      * @regression
      * @see https://github.com/shopware/shopware/pull/3797

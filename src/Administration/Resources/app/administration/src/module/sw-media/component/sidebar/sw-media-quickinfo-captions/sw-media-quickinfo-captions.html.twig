@@ -1,0 +1,102 @@
+{% block sw_media_quickinfo_captions %}
+<sw-media-collapse
+    class="sw-media-quickinfo-captions"
+    :expand-on-loading="true"
+    :title="$t('sw-media.captions.sectionTitle')"
+>
+    <template #content>
+        {% block sw_media_quickinfo_captions_list %}
+        <ul
+            v-if="captions.length > 0"
+            class="sw-media-quickinfo-captions__list"
+        >
+            <li
+                v-for="caption in captions"
+                :key="caption.mediaId"
+                class="sw-media-quickinfo-captions__row"
+            >
+                {% block sw_media_quickinfo_captions_row %}
+                <button
+                    type="button"
+                    class="sw-media-quickinfo-captions__row-main"
+                    :disabled="!canEdit || isBusy"
+                    @click="openDetails(caption)"
+                >
+                    <mt-icon
+                        class="sw-media-quickinfo-captions__icon"
+                        name="regular-closed-captioning"
+                        size="20px"
+                    />
+                    <span class="sw-media-quickinfo-captions__text">
+                        <span class="sw-media-quickinfo-captions__language">{{ languageLine(caption) }}</span>
+                        <span class="sw-media-quickinfo-captions__file-name">{{ fileName(caption) }}</span>
+                    </span>
+                </button>
+
+                <span class="sw-media-quickinfo-captions__row-end">
+                    <span
+                        v-if="caption.default"
+                        class="sw-media-quickinfo-captions__default"
+                    >
+                        {{ $t('sw-media.captions.labelDefault') }}
+                    </span>
+                    <button
+                        v-if="canEdit"
+                        v-tooltip="{ message: $t('sw-media.captions.tooltipUnlink', { name: captionName(caption) }), width: 'auto' }"
+                        type="button"
+                        class="sw-media-quickinfo-captions__unlink"
+                        :aria-label="$t('sw-media.captions.tooltipUnlink', { name: captionName(caption) })"
+                        :disabled="isBusy"
+                        @click="onUnlink(caption)"
+                    >
+                        <mt-icon
+                            name="regular-times-xs"
+                            size="10px"
+                        />
+                    </button>
+                </span>
+                {% endblock %}
+            </li>
+        </ul>
+        {% endblock %}
+
+        {% block sw_media_quickinfo_captions_add %}
+        <mt-button
+            v-if="editable"
+            v-tooltip="{ message: $t('sw-privileges.tooltip.warning'), disabled: acl.can('media.editor'), showOnDisabledElements: true }"
+            class="sw-media-quickinfo-captions__add"
+            variant="secondary"
+            size="small"
+            :disabled="!acl.can('media.editor') || isBusy"
+            @click="openAddModal"
+        >
+            <template #iconFront>
+                <mt-icon
+                    name="regular-plus-xs"
+                    size="12px"
+                />
+            </template>
+            {{ $t('sw-media.captions.buttonAdd') }}
+        </mt-button>
+        {% endblock %}
+
+        {% block sw_media_quickinfo_captions_add_modal %}
+        <sw-media-modal-captions-add
+            v-if="showAddModal"
+            :video="item"
+            @modal-close="closeAddModal"
+        />
+        {% endblock %}
+
+        {% block sw_media_quickinfo_captions_details_modal %}
+        <sw-media-modal-caption-details
+            v-if="editedCaption"
+            :video="item"
+            :caption="editedCaption"
+            :file="editedFile"
+            @modal-close="closeDetails"
+        />
+        {% endblock %}
+    </template>
+</sw-media-collapse>
+{% endblock %}

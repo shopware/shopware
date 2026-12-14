@@ -48,4 +48,9 @@ blocks
       sw_settings_rule_add_assignment_listing_pagination  [private]
       sw_settings_rule_add_assignment_listing_tax_type  [scope: item] [private]
     sw_settings_rule_add_assignment_listing_toolbar  [private]
+
+position-ids
+  sw-settings-rule-add-assignment-listing  card  host=mt-card  block=sw_settings_rule_add_assignment_listing  [public]
+  sw-settings-rule-add-assignment-listing__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_rule_add_assignment_listing  [public]
+  sw-settings-rule-add-assignment-listing__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_rule_add_assignment_listing  [public]
 ```

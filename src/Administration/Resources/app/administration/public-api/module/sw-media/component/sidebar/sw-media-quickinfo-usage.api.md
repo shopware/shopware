@@ -83,4 +83,10 @@ blocks
 crossings
   v-if  sw_media_quickinfo_usage_empty_state -> sw_media_quickinfo_usage_list
   v-if  sw_media_quickinfo_usage_loader -> sw_media_quickinfo_usage_empty_state
+
+position-ids
+  sw-media-quickinfo-usage  componentSection  host=sw-extension-component-section  block=sw_media_quickinfo_usage_extension
+
+data-sets
+  sw-media-quickinfo-usage__mediaId  path=mediaId
 ```

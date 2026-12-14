@@ -4,9 +4,9 @@
     {% set path = 'additionalAddressLine' ~ index %}
 
     {% if formViolations.getViolations('/' ~ path) is not empty %}
-        {% set violationPath = formPath %}
-    {% elseif formViolations.getViolations("/#{prefix}/" ~ formPath) is not empty %}
-        {% set violationPath = "/#{prefix}/" ~ formPath %}
+        {% set violationPath = '/' ~ path %}
+    {% elseif formViolations.getViolations("/#{prefix}/" ~ path) is not empty %}
+        {% set violationPath = "/#{prefix}/" ~ path %}
     {% endif %}
 
     {% set additionalFieldAutocomplete = 'address-line' ~ (index + 1) %}
@@ -17,14 +17,16 @@
         {% set additionalFieldAutocomplete = 'billing ' ~ additionalFieldAutocomplete %}
     {% endif %}
 
-    {% sw_include '@Storefront/storefront/component/form/form-input.html.twig' with {
-        label: ('address.additionalField' ~ index ~ 'Label')|trans|sw_sanitize,
-        id: idPrefix ~ prefix ~ 'AdditionalField' ~ index,
-        name: prefix ~ '[' ~ path ~ ']',
-        value: data.get(path),
-        autocomplete: additionalFieldAutocomplete,
-        violationPath: violationPath,
-        validationRules: config('core.loginRegistration.additionalAddressField' ~ index ~ 'Required') ? 'required',
-        additionalClass: additionalClass ?? 'col-md-6',
-    } %}
+    {% block component_address_field_additional_line_input %}
+        {% sw_include '@Storefront/storefront/component/form/form-input.html.twig' with {
+            label: ('address.additionalField' ~ index ~ 'Label')|trans|sw_sanitize,
+            id: idPrefix ~ prefix ~ 'AdditionalField' ~ index,
+            name: prefix ~ '[' ~ path ~ ']',
+            value: data.get(path),
+            autocomplete: additionalFieldAutocomplete,
+            violationPath: violationPath,
+            validationRules: config('core.loginRegistration.additionalAddressField' ~ index ~ 'Required') ? 'required',
+            additionalClass: additionalClass ?? 'col-md-6',
+        } %}
+    {% endblock %}
 {% endblock %}

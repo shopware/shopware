@@ -6,8 +6,10 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Api\Acl\IdentityType;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\Flow\Action\Action;
+use Shopware\Core\Framework\App\Flow\Action\Xml\Action as XmlAction;
 use Shopware\Core\Framework\App\Lifecycle\Context\AppPersistContext;
 use Shopware\Core\Framework\App\Lifecycle\Context\AppRemovalContext;
 use Shopware\Core\Framework\App\Manifest\Manifest;
@@ -22,7 +24,7 @@ use Shopware\Core\Framework\Webhook\WebhookCacheClearer;
  * @internal only for use by the app-system
  *
  * @phpstan-type WebhookFromXml array{name: string, eventName: string, url: string, appId: string, active?: bool, onlyLiveVersion?: bool, errorCount?: int}
- * @phpstan-type WebhookRecord array{name: string, event_name: string, url: string, only_live_version: int, app_id: string, active: int, error_count: int}
+ * @phpstan-type WebhookRecord array{name: string, event_name: string, url: string, only_live_version: int, app_id: string, active: int, error_count: int, owner_type: string}
  */
 #[Package('framework')]
 class WebhookLifecycleHandler extends AbstractLifecycleHandler
@@ -153,6 +155,7 @@ class WebhookLifecycleHandler extends AbstractLifecycleHandler
             'error_count' => \array_key_exists('errorCount', $webhook) ? $webhook['errorCount'] : 0,
             'active' => 1,
             'app_id' => Uuid::fromHexToBytes($appId),
+            'owner_type' => IdentityType::App->value,
         ];
     }
 
@@ -183,7 +186,7 @@ class WebhookLifecycleHandler extends AbstractLifecycleHandler
             $actions = $flowActions->getActions()?->getActions() ?? [];
         }
 
-        $webhooks = array_map(static function ($action) use ($appId) {
+        $webhooks = array_map(static function (XmlAction $action) use ($appId): array {
             $name = $action->getMeta()->getName();
 
             return [

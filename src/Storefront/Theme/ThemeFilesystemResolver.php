@@ -46,7 +46,7 @@ class ThemeFilesystemResolver
         } catch (\InvalidArgumentException) {
             $bundles = $this->kernel->getPluginLoader()
                 ->getPluginInstances()
-                ->filter(static fn (Plugin $plugin) => $plugin->getName() === $configuration->getTechnicalName())
+                ->filter(static fn (Plugin $plugin): bool => $plugin->getName() === $configuration->getTechnicalName())
                 ->all();
 
             $bundle = array_values($bundles)[0];
@@ -54,6 +54,7 @@ class ThemeFilesystemResolver
 
         \assert($bundle instanceof BundleInterface);
 
-        return new Filesystem($bundle->getPath());
+        // themes of bundles may reference files outside of the bundle, e.g. in node_modules
+        return new Filesystem($bundle->getPath(), restrictToLocation: false);
     }
 }

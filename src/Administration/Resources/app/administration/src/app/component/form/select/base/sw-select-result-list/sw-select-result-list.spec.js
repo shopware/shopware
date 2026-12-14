@@ -3,6 +3,7 @@
  */
 
 import { mount } from '@vue/test-utils';
+import { deprecations } from 'test/_helper_/deprecations';
 
 describe('components/sw-select-result-list', () => {
     let swSelectResultList;
@@ -19,6 +20,11 @@ describe('components/sw-select-result-list', () => {
         await flushPromises();
     });
 
+    /**
+     * Keyboard navigation scrolled another list and let the highlight leave the visible area.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/17961
+     */
     it('scrolls the active item of its own list into view when navigating with the keyboard', async () => {
         document.body.insertAdjacentHTML(
             'beforeend',
@@ -76,6 +82,11 @@ describe('components/sw-select-result-list', () => {
         expect(swSelectResultList.emitted('paginate')).toHaveLength(1);
     });
 
+    /**
+     * Sub-pixel scroll offsets kept select lists from loading the next page at the bottom.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/13037
+     */
     it('emits the paginate event when the element is scrolled to the bottom with less than one pixel remaining', async () => {
         const scrollEvent = {
             target: {
@@ -106,20 +117,13 @@ describe('components/sw-select-result-list', () => {
     it.activeFeatureFlags(['v6.8.0.0'])(
         'forwards popoverResizeWidth without using the deprecated resizeWidth prop',
         async () => {
-            const warnSpy = jest.spyOn(Shopware.Utils.debug, 'warn').mockImplementation();
-
             await swSelectResultList.setProps({ popoverResizeWidth: true });
 
             const floatingUi = swSelectResultList.getComponent({ name: 'mt-floating-ui' });
 
             expect(floatingUi.props('matchReferenceWidth')).toBe(true);
             expect(floatingUi.vm.$attrs).not.toHaveProperty('resize-width');
-            expect(warnSpy).not.toHaveBeenCalledWith(
-                'sw-popover',
-                'The "resizeWidth" prop is deprecated and will be removed in v6.8.0. Please use "match-reference-width" instead.',
-            );
-
-            warnSpy.mockRestore();
+            expect(deprecations).not.toHaveTriggered('The prop "resizeWidth" of the component');
         },
     );
 });

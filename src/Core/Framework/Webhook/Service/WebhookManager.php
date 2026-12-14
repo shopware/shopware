@@ -184,7 +184,14 @@ class WebhookManager implements ResetInterface
                 continue;
             }
 
-            $requests[$message->getWebhookEventId()] = $this->webhookDeliveryService->buildRequest($message, $entry);
+            $request = $this->webhookDeliveryService->buildRequest($message, $entry);
+            if ($request === null) {
+                $this->webhookOutboxStore->markFailed($entry, null);
+
+                continue;
+            }
+
+            $requests[$message->getWebhookEventId()] = $request;
             $entries[$message->getWebhookEventId()] = $entry;
         }
 
@@ -294,7 +301,7 @@ class WebhookManager implements ResetInterface
             return $payload;
         }
 
-        return array_filter($payload, static function ($writeResult) {
+        return array_filter($payload, static function (array $writeResult): bool {
             return isset($writeResult['versionId']) && $writeResult['versionId'] === Defaults::LIVE_VERSION;
         });
     }

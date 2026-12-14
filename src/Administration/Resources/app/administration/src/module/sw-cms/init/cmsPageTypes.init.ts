@@ -1,21 +1,22 @@
+const { CMS } = Shopware.Constants;
 /**
  * @sw-package discovery
  */
 const defaultPageTypes = [
     {
-        name: 'page',
+        name: CMS.PAGE_TYPES.SHOP,
         icon: 'regular-lightbulb',
     },
     {
-        name: 'landingpage',
+        name: CMS.PAGE_TYPES.LANDING,
         icon: 'regular-dashboard',
     },
     {
-        name: 'product_list',
+        name: CMS.PAGE_TYPES.LISTING,
         icon: 'regular-shopping-basket',
     },
     {
-        name: 'product_detail',
+        name: CMS.PAGE_TYPES.PRODUCT_DETAIL,
         icon: 'regular-tag',
     },
 ];

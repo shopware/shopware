@@ -2,6 +2,8 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\Api\Controller;
 
+use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\OAuth\Scope\UserVerifiedScope;
 use Shopware\Core\Framework\Api\Util\AccessKeyHelper;
@@ -10,7 +12,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Integration\IntegrationCollection;
+use Shopware\Core\System\Integration\IntegrationException;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -41,6 +45,62 @@ class IntegrationControllerTest extends TestCase
         $response = $client->getResponse();
 
         static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
+    }
+
+    /**
+     * @param array<string, list<string>>|null $allowlist
+     */
+    #[DataProvider('genericAllowlistWriters')]
+    public function testGenericIntegrationUpdateRejectsMcpAllowlist(bool $admin, ?array $allowlist): void
+    {
+        $id = Uuid::randomHex();
+        static::getContainer()->get('integration.repository')->create([[
+            'id' => $id,
+            'label' => 'original',
+            'accessKey' => AccessKeyHelper::generateAccessKey('integration'),
+            'secretAccessKey' => AccessKeyHelper::generateSecretAccessKey(),
+        ]], Context::createDefaultContext());
+        $browser = $this->getBrowser(true, [], $admin ? null : ['integration:update', 'api_action_integration_mcp-allowlist']);
+
+        $browser->jsonRequest('PATCH', '/api/integration/' . $id, ['label' => 'changed', 'mcpAllowlist' => $allowlist]);
+
+        $response = $browser->getResponse();
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringContainsString('write-protected', (string) $response->getContent());
+        static::assertSame(['label' => 'original', 'mcp_allowlist' => null], static::getContainer()->get(Connection::class)->fetchAssociative(
+            'SELECT label, mcp_allowlist FROM integration WHERE id = UNHEX(:id)',
+            ['id' => $id]
+        ));
+    }
+
+    /**
+     * @return iterable<string, array{bool, array<string, list<string>>|null}>
+     */
+    public static function genericAllowlistWriters(): iterable
+    {
+        yield 'administrator setting' => [true, ['tools' => ['shopware-entity-search']]];
+        yield 'administrator clearing' => [true, null];
+        yield 'non-admin setting with action privilege' => [false, ['tools' => ['shopware-entity-search']]];
+        yield 'non-admin clearing with action privilege' => [false, null];
+    }
+
+    public function testGenericIntegrationCreationRejectsMcpAllowlist(): void
+    {
+        $id = Uuid::randomHex();
+        $browser = $this->getBrowser();
+
+        $browser->jsonRequest('POST', '/api/integration', [
+            'id' => $id,
+            'label' => 'integration',
+            'accessKey' => AccessKeyHelper::generateAccessKey('integration'),
+            'secretAccessKey' => AccessKeyHelper::generateSecretAccessKey(),
+            'mcpAllowlist' => ['tools' => ['shopware-entity-search']],
+        ]);
+
+        $response = $browser->getResponse();
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringContainsString('write-protected', (string) $response->getContent());
+        static::assertFalse(static::getContainer()->get(Connection::class)->fetchOne('SELECT id FROM integration WHERE id = UNHEX(:id)', ['id' => $id]));
     }
 
     public function testCreateIntegrationWithAdministratorRole(): void
@@ -226,5 +286,55 @@ class IntegrationControllerTest extends TestCase
         $integration = $assigned->getEntities()->first();
         static::assertNotNull($integration);
         static::assertFalse($integration->getAdmin());
+    }
+
+    public function testPreventUpdateAndDeleteOfAdminIntegrationAsNonAdmin(): void
+    {
+        $integrationId = $this->createIntegration(admin: true);
+        $this->authorizeBrowser($this->getBrowser(), [UserVerifiedScope::IDENTIFIER], ['integration:update', 'integration:delete']);
+
+        $this->getBrowser()->jsonRequest('PATCH', '/api/integration/' . $integrationId, [
+            'secretAccessKey' => AccessKeyHelper::generateSecretAccessKey(),
+        ]);
+        $this->assertAdminIntegrationChangeNotAllowed();
+
+        $this->getBrowser()->jsonRequest('DELETE', '/api/integration/' . $integrationId);
+        $this->assertAdminIntegrationChangeNotAllowed();
+    }
+
+    public function testUpdateRegularIntegrationAsNonAdmin(): void
+    {
+        $integrationId = $this->createIntegration(admin: false);
+        $this->authorizeBrowser($this->getBrowser(), [UserVerifiedScope::IDENTIFIER], ['integration:update']);
+
+        $this->getBrowser()->jsonRequest('PATCH', '/api/integration/' . $integrationId, [
+            'secretAccessKey' => AccessKeyHelper::generateSecretAccessKey(),
+        ]);
+
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode(), (string) $response->getContent());
+    }
+
+    private function createIntegration(bool $admin): string
+    {
+        $id = Uuid::randomHex();
+        Context::createDefaultContext()->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($id, $admin): void {
+            static::getContainer()->get('integration.repository')->create([[
+                'id' => $id,
+                'label' => 'integration',
+                'accessKey' => AccessKeyHelper::generateAccessKey('integration'),
+                'secretAccessKey' => AccessKeyHelper::generateSecretAccessKey(),
+                'admin' => $admin,
+            ]], $context);
+        });
+
+        return $id;
+    }
+
+    private function assertAdminIntegrationChangeNotAllowed(): void
+    {
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringContainsString(IntegrationException::ADMIN_INTEGRATION_CHANGE_NOT_ALLOWED, (string) $response->getContent());
     }
 }

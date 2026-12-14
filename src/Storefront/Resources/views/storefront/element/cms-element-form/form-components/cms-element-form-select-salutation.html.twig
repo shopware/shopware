@@ -1,26 +1,32 @@
 {% block cms_form_select_salutation_content %}
     {% set salutationOptions %}
         {% if not data.get('salutationId') %}
-            <option disabled="disabled" selected="selected" value="">
-                {{ 'account.personalSalutationPlaceholder'|trans }}
-            </option>
+            {% block cms_form_select_salutation_option_placeholder %}
+                <option disabled="disabled" selected="selected" value="">
+                    {{ 'account.personalSalutationPlaceholder'|trans }}
+                </option>
+            {% endblock %}
         {% endif %}
 
         {% for salutation in element.data %}
-            <option value="{{ salutation.id }}">
-                {{ salutation.translated.displayName }}
-            </option>
+            {% block cms_form_select_salutation_option_salutation %}
+                <option value="{{ salutation.id }}">
+                    {{ salutation.translated.displayName }}
+                </option>
+            {% endblock %}
         {% endfor %}
     {% endset %}
 
-    {% sw_include '@Storefront/storefront/component/form/form-select.html.twig' with {
-        label: 'account.personalSalutationLabel'|trans|sw_sanitize,
-        id: formPrefix ~ '-form-Salutation',
-        name: 'salutationId',
-        options: salutationOptions,
-        violationPath: '/salutationId',
-        validationRules: required ? 'required',
-        additionalClass: additionalClass,
-        additionalSelectClass: 'contact-select',
-    } %}
+    {% block cms_form_select_salutation_input %}
+        {% sw_include '@Storefront/storefront/component/form/form-select.html.twig' with {
+            label: 'account.personalSalutationLabel'|trans|sw_sanitize,
+            id: formPrefix ~ '-form-Salutation',
+            name: 'salutationId',
+            options: salutationOptions,
+            violationPath: '/salutationId',
+            validationRules: required ? 'required',
+            additionalClass: additionalClass,
+            additionalSelectClass: 'contact-select',
+        } %}
+    {% endblock %}
 {% endblock %}

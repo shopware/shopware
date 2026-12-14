@@ -4,20 +4,21 @@ namespace Shopware\Tests\Integration\Core\Checkout\Customer\SalesChannel;
 
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryCollection;
-use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryEntity;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
+use Shopware\Core\Checkout\Customer\Event\CustomerAccountRecoverRequestEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Util\Hasher;
+use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -73,35 +74,16 @@ class ResetPasswordRouteTest extends TestCase
 
     public function testSuccessReset(): void
     {
-        $customerId = $this->createCustomer('shopware1234', 'foo-test@test.de');
+        $this->createCustomer('shopware1234', 'foo-test@test.de');
 
-        $this->browser
-            ->request(
-                'POST',
-                '/store-api/account/recovery-password',
-                [
-                    'email' => 'foo-test@test.de',
-                    'storefrontUrl' => 'http://localhost',
-                ]
-            );
-
-        static::assertSame(200, $this->browser->getResponse()->getStatusCode());
-
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('customerId', $customerId));
-
-        /** @var EntityRepository<CustomerRecoveryCollection> $repo */
-        $repo = static::getContainer()->get('customer_recovery.repository');
-
-        $recovery = $repo->search($criteria, Context::createDefaultContext())->getEntities()->first();
-        static::assertInstanceOf(CustomerRecoveryEntity::class, $recovery);
+        $token = $this->requestRecoveryAndReturnToken('foo-test@test.de');
 
         $this->browser
             ->request(
                 'POST',
                 '/store-api/account/recovery-password-confirm',
                 [
-                    'hash' => $recovery->getHash(),
+                    'hash' => $token,
                     'newPassword' => 'password123456',
                     'newPasswordConfirm' => 'password123456',
                 ]
@@ -130,34 +112,14 @@ class ResetPasswordRouteTest extends TestCase
     {
         $customerId = $this->createCustomer('shopware1234', 'foo-test@test.de', true);
 
-        $this->browser
-            ->request(
-                'POST',
-                '/store-api/account/recovery-password',
-                [
-                    'email' => 'foo-test@test.de',
-                    'storefrontUrl' => 'http://localhost',
-                ]
-            );
-
-        static::assertSame(200, $this->browser->getResponse()->getStatusCode());
-
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('customerId', $customerId));
-
-        /** @var EntityRepository<CustomerRecoveryCollection> $repo */
-        $repo = static::getContainer()->get('customer_recovery.repository');
-
-        $recovery = $repo->search($criteria, Context::createDefaultContext())->getEntities()->first();
-
-        static::assertInstanceOf(CustomerRecoveryEntity::class, $recovery);
+        $token = $this->requestRecoveryAndReturnToken('foo-test@test.de');
 
         $this->browser
             ->request(
                 'POST',
                 '/store-api/account/recovery-password-confirm',
                 [
-                    'hash' => $recovery->getHash(),
+                    'hash' => $token,
                     'newPassword' => 'password123456',
                     'newPasswordConfirm' => 'password123456',
                 ]
@@ -194,33 +156,14 @@ class ResetPasswordRouteTest extends TestCase
     {
         $customerId = $this->createCustomer('shopware1234', 'double-opt-in@test.de', false, true);
 
-        $this->browser
-            ->request(
-                'POST',
-                '/store-api/account/recovery-password',
-                [
-                    'email' => 'double-opt-in@test.de',
-                    'storefrontUrl' => 'http://localhost',
-                ]
-            );
-
-        static::assertSame(200, $this->browser->getResponse()->getStatusCode());
-
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('customerId', $customerId));
-
-        /** @var EntityRepository<CustomerRecoveryCollection> $repo */
-        $repo = static::getContainer()->get('customer_recovery.repository');
-
-        $recovery = $repo->search($criteria, Context::createDefaultContext())->getEntities()->first();
-        static::assertInstanceOf(CustomerRecoveryEntity::class, $recovery);
+        $token = $this->requestRecoveryAndReturnToken('double-opt-in@test.de');
 
         $this->browser
             ->request(
                 'POST',
                 '/store-api/account/recovery-password-confirm',
                 [
-                    'hash' => $recovery->getHash(),
+                    'hash' => $token,
                     'newPassword' => 'password123456',
                     'newPasswordConfirm' => 'password123456',
                 ]
@@ -246,6 +189,93 @@ class ResetPasswordRouteTest extends TestCase
         // After login successfully, the context token will be set in the header
         $contextToken = $response->headers->get(PlatformRequest::HEADER_CONTEXT_TOKEN) ?? '';
         static::assertNotSame('', $contextToken);
+    }
+
+    public function testPlaintextRecoveryRowIsRejected(): void
+    {
+        Feature::skipTestIfInActive('v6.8.0.0', $this);
+
+        $token = $this->createPlaintextRecovery('plaintext@test.de');
+
+        $this->browser
+            ->request(
+                'POST',
+                '/store-api/account/recovery-password-confirm',
+                [
+                    'hash' => $token,
+                    'newPassword' => 'password123456',
+                    'newPasswordConfirm' => 'password123456',
+                ]
+            );
+
+        $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertArrayHasKey('errors', $response);
+        static::assertSame('CHECKOUT__CUSTOMER_RECOVERY_HASH_EXPIRED', $response['errors'][0]['code']);
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Removed with the plaintext storage of customer recovery tokens
+     */
+    public function testPlaintextRecoveryRowIsAcceptedBeforeV68(): void
+    {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
+        $token = $this->createPlaintextRecovery('plaintext@test.de');
+
+        $this->browser
+            ->request(
+                'POST',
+                '/store-api/account/recovery-password-confirm',
+                [
+                    'hash' => $token,
+                    'newPassword' => 'password123456',
+                    'newPasswordConfirm' => 'password123456',
+                ]
+            );
+
+        static::assertSame(200, $this->browser->getResponse()->getStatusCode(), (string) $this->browser->getResponse()->getContent());
+    }
+
+    /**
+     * @return string the token written to the row as an extension would before 6.8
+     */
+    private function createPlaintextRecovery(string $email): string
+    {
+        $customerId = $this->createCustomer('shopware1234', $email);
+        $token = Random::getAlphanumericString(32);
+
+        static::getContainer()->get('customer_recovery.repository')->create([[
+            'customerId' => $customerId,
+            'hash' => $token,
+        ]], Context::createDefaultContext());
+
+        return $token;
+    }
+
+    /**
+     * @return string the plaintext token taken from the mailed reset URL
+     */
+    private function requestRecoveryAndReturnToken(string $email): string
+    {
+        $resetUrl = '';
+        EventHookDispatcher::fromContainer(static::getContainer())->on(CustomerAccountRecoverRequestEvent::EVENT_NAME, static function (CustomerAccountRecoverRequestEvent $event) use (&$resetUrl): void {
+            $resetUrl = $event->getResetUrl();
+        });
+
+        $this->browser
+            ->request(
+                'POST',
+                '/store-api/account/recovery-password',
+                [
+                    'email' => $email,
+                    'storefrontUrl' => 'http://localhost',
+                ]
+            );
+
+        parse_str((string) parse_url($resetUrl, \PHP_URL_QUERY), $params);
+
+        return \is_string($params['hash'] ?? null) ? $params['hash'] : '';
     }
 
     private function createCustomer(string $password, ?string $email = null, bool $addLegacyPassword = false, bool $doubleOptInRegistration = false): string

@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\McpException;
+use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\System\SalesChannel\Exception\NoContextDataException;
 use Symfony\Component\HttpFoundation\Response;
@@ -51,6 +52,9 @@ class SalesChannelException extends HttpException
     final public const SALES_CHANNEL_FILE_INVALID_TEMPLATE_OVERRIDES = 'FRAMEWORK__SALES_CHANNEL_FILE_INVALID_TEMPLATE_OVERRIDES';
     final public const SALES_CHANNEL_FILE_NOT_FOUND = 'FRAMEWORK__SALES_CHANNEL_FILE_NOT_FOUND';
     final public const SALES_CHANNEL_UNEXPECTED_COMBINED_PRIMARY_KEY = 'FRAMEWORK__SALES_CHANNEL_UNEXPECTED_COMBINED_PRIMARY_KEY';
+    final public const PROSPECTIVE_ADDRESS_WITH_CUSTOMER = 'SYSTEM__PROSPECTIVE_ADDRESS_WITH_CUSTOMER';
+    final public const PROSPECTIVE_ADDRESS_WITH_COUNTRY = 'SYSTEM__PROSPECTIVE_ADDRESS_WITH_COUNTRY';
+    final public const INVALID_REQUEST_PARAMETER_CODE = 'SYSTEM__INVALID_REQUEST_PARAMETER';
     private const INVALID_UUID_MESSAGE_TEMPLATE = 'Provided %s is not a valid UUID';
 
     public static function tooManyNestedCriteria(int $limit): self
@@ -229,9 +233,44 @@ class SalesChannelException extends HttpException
         );
     }
 
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
+    public static function invalidRequestParameter(string $name): RoutingException|self
+    {
+        if (!Feature::isActive('v6.8.0.0')) {
+            return RoutingException::invalidRequestParameter($name);
+        }
+
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_REQUEST_PARAMETER_CODE,
+            'The parameter "{{ parameter }}" is invalid.',
+            ['parameter' => $name]
+        );
+    }
+
     public static function customerNotLoggedIn(): CartException
     {
         return CartException::customerNotLoggedIn();
+    }
+
+    public static function prospectiveAddressWithCustomer(string $field): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::PROSPECTIVE_ADDRESS_WITH_CUSTOMER,
+            'The field "{{ field }}" is only accepted without a logged in customer, use "{{ field }}Id" instead.',
+            ['field' => $field],
+        );
+    }
+
+    public static function prospectiveAddressWithCountry(string $field): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::PROSPECTIVE_ADDRESS_WITH_COUNTRY,
+            'The field "{{ field }}" can not be sent together with "shippingAddress", the context country is taken from the shipping address.',
+            ['field' => $field],
+        );
     }
 
     public static function contextPermissionsLocked(): self

@@ -6,14 +6,13 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Category\CategoryEntity;
 use Shopware\Core\Content\Sitemap\Provider\CategoryUrlProvider;
+use Shopware\Core\Content\Sitemap\Struct\Url;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\Seo\StorefrontSalesChannelTestHelper;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelFunctionalTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
-use Shopware\Storefront\Framework\Seo\SeoUrlRoute\ProductPageSeoUrlRoute;
 
 /**
  * @internal
@@ -21,26 +20,27 @@ use Shopware\Storefront\Framework\Seo\SeoUrlRoute\ProductPageSeoUrlRoute;
 #[Package('discovery')]
 class CategoryUrlProviderTest extends TestCase
 {
-    use IntegrationTestBehaviour;
-    use StorefrontSalesChannelTestHelper;
+    use SalesChannelFunctionalTestBehaviour;
 
     private SalesChannelContext $salesChannelContext;
 
     protected function setUp(): void
     {
-        if (!static::getContainer()->has(ProductPageSeoUrlRoute::class)) {
-            static::markTestSkipped('NEXT-16799: Sitemap module has a dependency on storefront routes');
-        }
-
         $navigationCategoryId = $this->createRootCategoryData();
 
-        $this->salesChannelContext = $this->createStorefrontSalesChannelContext(
-            Uuid::randomHex(),
-            'test-category-sitemap',
-            Defaults::LANGUAGE_SYSTEM,
-            [],
-            $navigationCategoryId
-        );
+        // A headless sales channel resolves its routes through the core store-api SEO URL routes,
+        // so the provider is tested without depending on the Storefront bundle.
+        $this->salesChannelContext = $this->createSalesChannelContext([
+            'typeId' => Defaults::SALES_CHANNEL_TYPE_API,
+            'navigationCategoryId' => $navigationCategoryId,
+            'domains' => [[
+                'languageId' => Defaults::LANGUAGE_SYSTEM,
+                'currencyId' => Defaults::CURRENCY,
+                'snippetSetId' => $this->getSnippetSetIdForLocale('en-GB'),
+                'url' => 'http://category-sitemap.headless.test',
+                'isExternalStorefront' => true,
+            ]],
+        ]);
 
         $this->createCategoryTree($navigationCategoryId);
     }
@@ -76,7 +76,7 @@ class CategoryUrlProviderTest extends TestCase
     public function testExcludeCategoryLinkAndFolder(): void
     {
         $urlResult = $this->getCategoryUrlProvider()->getUrls($this->salesChannelContext, 10);
-        $ids = array_map(static fn ($url) => $url->getIdentifier(), $urlResult->getUrls());
+        $ids = array_map(static fn (Url $url): string => $url->getIdentifier(), $urlResult->getUrls());
 
         // link
         static::assertNotContains('0191233394c57345a56e1b4df4db81c3', $ids);

@@ -11,6 +11,7 @@ use Shopware\Core\System\SalesChannel\Context\CachedSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\InvalidationRaceAwareCache;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
@@ -42,10 +43,10 @@ class CachedSalesChannelContextFactoryTest extends TestCase
     }
 
     #[DataProvider('injectedAddressOptionProvider')]
-    public function testContextWithInjectedAddressIsNotCached(string $option): void
+    public function testContextWithInjectedAddressIsNotCached(string $option, mixed $value): void
     {
         $context = Generator::generateSalesChannelContext();
-        $options = [$option => new CustomerAddressEntity()];
+        $options = [$option => $value];
 
         $inner = $this->createMock(SalesChannelContextFactory::class);
         $inner->expects($this->exactly(2))
@@ -64,8 +65,34 @@ class CachedSalesChannelContextFactoryTest extends TestCase
 
     public static function injectedAddressOptionProvider(): \Generator
     {
-        yield 'injected billing address' => [SalesChannelContextService::BILLING_ADDRESS];
-        yield 'injected shipping address' => [SalesChannelContextService::SHIPPING_ADDRESS];
+        yield 'injected billing address' => [SalesChannelContextService::BILLING_ADDRESS, new CustomerAddressEntity()];
+        yield 'injected shipping address' => [SalesChannelContextService::SHIPPING_ADDRESS, new CustomerAddressEntity()];
+        yield 'address of a visitor without a customer' => [SalesChannelContextService::PROSPECTIVE_CUSTOMER, ['shippingAddress' => ['countryId' => 'country-id']]];
+    }
+
+    #[DataProvider('prospectiveCustomerWithoutShippingAddressProvider')]
+    public function testProspectiveCustomerWithoutShippingAddressIsCached(mixed $prospectiveCustomer): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $options = [SalesChannelContextService::PROSPECTIVE_CUSTOMER => $prospectiveCustomer];
+
+        $inner = $this->createMock(SalesChannelContextFactory::class);
+        $inner->expects($this->once())
+            ->method('create')
+            ->willReturn($context);
+
+        $factory = new CachedSalesChannelContextFactory(
+            $inner,
+            new InvalidationRaceAwareCache(new TagAwareAdapter(new ArrayAdapter())),
+        );
+
+        $factory->create('token', 'sales-channel-id', $options);
+        $factory->create('token', 'sales-channel-id', $options);
+    }
+
+    public static function prospectiveCustomerWithoutShippingAddressProvider(): \Generator
+    {
+        yield 'billing address removed before a shipping address was sent' => [['billingAddress' => null]];
     }
 
     public function testFreshlyBuiltContextIsReturnedDirectly(): void
@@ -103,7 +130,7 @@ class CachedSalesChannelContextFactoryTest extends TestCase
         $inner = $this->createMock(SalesChannelContextFactory::class);
         $inner->expects($this->exactly(2))
             ->method('create')
-            ->willReturnCallback(function () use ($firstContext, $secondContext, $cache, &$calls) {
+            ->willReturnCallback(function () use ($firstContext, $secondContext, $cache, &$calls): SalesChannelContext {
                 if ($calls++ === 0) {
                     $cache->invalidateTags([CachedSalesChannelContextFactory::ALL_TAG]);
 

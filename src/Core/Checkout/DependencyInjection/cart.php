@@ -80,9 +80,11 @@ use Shopware\Core\Checkout\Cart\SalesChannel\CartLoadRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartOrderRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartReorderRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
+use Shopware\Core\Checkout\Cart\SalesChannel\CheckoutDraftRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\ProductShippingCostRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\ShippingCostRoute;
 use Shopware\Core\Checkout\Cart\Subscriber\CartOrderEventSubscriber;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Cart\Tax\PercentageTaxRuleBuilder;
 use Shopware\Core\Checkout\Cart\Tax\TaxCalculator;
 use Shopware\Core\Checkout\Cart\Tax\TaxDetector;
@@ -93,6 +95,7 @@ use Shopware\Core\Checkout\Cart\TaxProvider\TaxProviderRegistry;
 use Shopware\Core\Checkout\Cart\Telemetry\CartMetricsInstrumentor;
 use Shopware\Core\Checkout\Cart\Transaction\TransactionProcessor;
 use Shopware\Core\Checkout\Cart\Validator;
+use Shopware\Core\Checkout\Customer\Validation\VatIdPatternProvider;
 use Shopware\Core\Checkout\Gateway\Command\Executor\CheckoutGatewayCommandExecutor;
 use Shopware\Core\Checkout\Gateway\Command\Handler\AddCartErrorCommandHandler;
 use Shopware\Core\Checkout\Gateway\Command\Handler\AddPaymentMethodCommandHandler;
@@ -123,13 +126,16 @@ use Shopware\Core\Framework\App\TaxProvider\Payload\TaxProviderPayloadService;
 use Shopware\Core\Framework\DataAbstractionLayer\Cache\EntityCacheKeyGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
+use Shopware\Core\Framework\Gateway\Context\SalesChannel\ContextGatewayRoute;
 use Shopware\Core\Framework\Log\ExceptionLogger;
 use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\Framework\Telemetry\Telemetry;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
+use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannel\ContextSwitchRoute;
 use Shopware\Core\System\SalesChannel\Telemetry\SalesChannelTypeResolver;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -296,6 +302,22 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ExtensionDispatcher::class),
         ]);
 
+    $services->set(CheckoutDraftRoute::class)
+        ->public()
+        ->args([
+            service(ContextSwitchRoute::class),
+            service(ContextGatewayRoute::class),
+            service(SalesChannelContextService::class),
+            service(CartService::class),
+            service(TaxProviderProcessor::class),
+            service(ShippingMethodRoute::class),
+            service(PaymentMethodRoute::class),
+            service(CheckoutGatewayRoute::class),
+            service(ShippingCostRoute::class),
+            service('shopware.rate_limiter'),
+            service(ExtensionDispatcher::class),
+        ]);
+
     $services->set(CartOrderRoute::class)
         ->public()
         ->args([
@@ -382,7 +404,19 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     // Tax calculation
     $services->set(PercentageTaxRuleBuilder::class);
 
-    $services->set(TaxDetector::class);
+    $services->set(IntraCommunityTaxResolver::class)
+        ->args([
+            service(VatIdPatternProvider::class),
+            service(SystemConfigService::class),
+            service(ExtensionDispatcher::class),
+            service('order_line_item.repository'),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
+
+    $services->set(TaxDetector::class)
+        ->args([
+            service(IntraCommunityTaxResolver::class),
+        ]);
 
     $services->set(TaxCalculator::class);
 

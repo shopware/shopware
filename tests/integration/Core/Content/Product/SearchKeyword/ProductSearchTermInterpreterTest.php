@@ -60,7 +60,7 @@ class ProductSearchTermInterpreterTest extends TestCase
 
         $matches = $this->interpreter->interpret($term, $context);
 
-        $keywords = array_map(static fn (SearchTerm $term) => $term->getTerm(), $matches->getTerms());
+        $keywords = array_map(static fn (SearchTerm $term): string => $term->getTerm(), $matches->getTerms());
 
         static::assertEqualsCanonicalizing(array_values($expected), array_values($keywords));
     }
@@ -71,7 +71,7 @@ class ProductSearchTermInterpreterTest extends TestCase
 
         $matches = $this->interpreter->interpret('1000', $context);
 
-        $keywords = array_map(static fn (SearchTerm $term) => $term->getTerm(), $matches->getTerms());
+        $keywords = array_map(static fn (SearchTerm $term): string => $term->getTerm(), $matches->getTerms());
 
         static::assertNotContains('10100', $keywords);
     }
@@ -86,7 +86,7 @@ class ProductSearchTermInterpreterTest extends TestCase
 
         $matches = $this->interpreter->interpret($term, $context);
 
-        $keywords = array_map(static fn (SearchTerm $term) => $term->getTerm(), $matches->getTerms());
+        $keywords = array_map(static fn (SearchTerm $term): string => $term->getTerm(), $matches->getTerms());
 
         static::assertEqualsCanonicalizing(array_values($expected), array_values($keywords));
     }
@@ -124,7 +124,7 @@ class ProductSearchTermInterpreterTest extends TestCase
     }
 
     #[DataProvider('caseWithMatchingSearchPatternTermLength')]
-    public function testMatchingSearchPatternTermLength(bool $andLogic, string $words): void
+    public function testMatchingSearchPatternTermLength(bool $andLogic, string $words, int $expectedCount): void
     {
         $context = Context::createDefaultContext();
 
@@ -133,18 +133,18 @@ class ProductSearchTermInterpreterTest extends TestCase
         ], $context);
 
         $matches = $this->interpreter->interpret($words, $context);
-        $terms = array_map(static fn (SearchTerm $term) => $term->getTerm(), $matches->getTerms());
+        $terms = array_map(static fn (SearchTerm $term): string => $term->getTerm(), $matches->getTerms());
 
         if (!$andLogic) {
             $flatterTerms = ArrayNormalizer::flatten($matches->getTokenTerms());
 
             static::assertLessThanOrEqual(\count($flatterTerms), \count($terms));
-            static::assertLessThanOrEqual(8, \count($terms));
+            static::assertCount($expectedCount, $terms);
 
             return;
         }
 
-        static::assertGreaterThanOrEqual(0, \count($terms));
+        static::assertCount($expectedCount, $terms);
     }
 
     /**
@@ -156,7 +156,7 @@ class ProductSearchTermInterpreterTest extends TestCase
         $context = Context::createDefaultContext();
 
         $matches = $this->interpreter->interpret($term, $context);
-        $terms = array_map(static fn (SearchTerm $term) => $term->getTerm(), $matches->getTerms());
+        $terms = array_map(static fn (SearchTerm $term): string => $term->getTerm(), $matches->getTerms());
 
         static::assertSame($expected, \array_slice($terms, 0, \count($expected)));
     }
@@ -336,7 +336,7 @@ class ProductSearchTermInterpreterTest extends TestCase
     }
 
     /**
-     * @return array<array{0: bool, 1: string}>
+     * @return array<array{bool, string, int}>
      */
     public static function caseWithMatchingSearchPatternTermLength(): array
     {
@@ -344,42 +344,52 @@ class ProductSearchTermInterpreterTest extends TestCase
             [
                 true,
                 'zeichn zeichent Büronetz 1000',
+                8,
             ],
             [
                 true,
                 'zeichn zeichent 1000',
+                8,
             ],
             [
                 true,
                 'zeichn 1 2',
+                3,
             ],
             [
                 true,
                 '1 2',
+                0,
             ],
             [
                 true,
                 'again 2',
+                0,
             ],
             [
                 false,
                 'zeichn zeichent Büronetz 1000',
+                8,
             ],
             [
                 false,
                 'zeichn zeichent 1000',
+                8,
             ],
             [
                 false,
                 'zeichn 1 2',
+                3,
             ],
             [
                 false,
                 '1 2',
+                0,
             ],
             [
                 false,
                 'again 2',
+                0,
             ],
         ];
     }

@@ -35,9 +35,12 @@ use Shopware\Core\Checkout\Order\OrderAddressService;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderExceptionHandler;
 use Shopware\Core\Checkout\Order\SalesChannel\CancelOrderRoute;
+use Shopware\Core\Checkout\Order\SalesChannel\OrderPromotionPaymentChecker;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderRoute;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
 use Shopware\Core\Checkout\Order\SalesChannel\SetPaymentOrderRoute;
+use Shopware\Core\Checkout\Order\Subscriber\OrderCustomerDisplayNameSubscriber;
+use Shopware\Core\Checkout\Order\Subscriber\OrderDeliveryPositionSubscriber;
 use Shopware\Core\Checkout\Order\Subscriber\OrderSalutationSubscriber;
 use Shopware\Core\Checkout\Order\Subscriber\OrderTransactionVersionMergeSubscriber;
 use Shopware\Core\Checkout\Order\Telemetry\OrderMetricsSubscriber;
@@ -186,7 +189,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->public()
         ->args([
             service('order.repository'),
-            service('promotion.repository'),
+            service(OrderPromotionPaymentChecker::class),
             service('shopware.rate_limiter'),
             service('event_dispatcher'),
             service(AccountService::class),
@@ -217,6 +220,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(InitialStateIdLoader::class),
             service(CheckoutGatewayRoute::class),
             service(ExtensionDispatcher::class),
+            service(OrderPromotionPaymentChecker::class),
+        ]);
+
+    $services->set(OrderPromotionPaymentChecker::class)
+        ->args([
+            service('promotion.repository'),
         ]);
 
     // events
@@ -239,6 +248,15 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('kernel.event_subscriber');
 
     $services->set(OrderSalutationSubscriber::class)
+        ->args([
+            service(Connection::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(OrderCustomerDisplayNameSubscriber::class)
+        ->tag('kernel.event_subscriber');
+
+    $services->set(OrderDeliveryPositionSubscriber::class)
         ->args([
             service(Connection::class),
         ])

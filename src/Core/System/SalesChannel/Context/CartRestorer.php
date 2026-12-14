@@ -91,7 +91,7 @@ class CartRestorer
 
     private function mergeCart(Cart $customerCart, Cart $guestCart, SalesChannelContext $customerContext): Cart
     {
-        $mergeableLineItems = $guestCart->getLineItems()->filter(static fn (LineItem $item) => ($item->getQuantity() > 0 && $item->isStackable()) || !$customerCart->has($item->getId()));
+        $mergeableLineItems = $guestCart->getLineItems()->filter(static fn (LineItem $item): bool => ($item->getQuantity() > 0 && $item->isStackable()) || !$customerCart->has($item->getId()));
 
         $this->eventDispatcher->dispatch(new BeforeCartMergeEvent(
             $customerCart,
@@ -137,6 +137,7 @@ class CartRestorer
                 'customerId' => $customerId,
                 'billingAddressId' => null,
                 'shippingAddressId' => null,
+                SalesChannelContextService::PROSPECTIVE_CUSTOMER => null,
                 'permissions' => [],
             ],
             $currentContext->getSalesChannelId(),

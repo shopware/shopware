@@ -151,12 +151,14 @@ describe('module/sw-product/component/sw-product-category-form', () => {
          * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
          */
         it.deprecated('v6.8.0.0')('hides the advanced fields when an override of `showModeSetting` says so', async () => {
-            Shopware.Component.override('sw-product-category-form', {
-                computed: {
-                    showModeSetting() {
-                        return false;
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                Shopware.Component.override('sw-product-category-form', {
+                    computed: {
+                        showModeSetting() {
+                            return false;
+                        },
                     },
-                },
+                });
             });
 
             wrapper = await createWrapper();

@@ -2143,12 +2143,13 @@ All tabs and cards of the product detail page are always visible; the `modeSetti
 
 These parts were removed:
 
-- `sw-product-detail`: the computed properties `advancedModeSetting`, `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab` and `showAdvanceModeSetting`, and the methods `initAdvancedModeSettings()`, `createUserModeSetting()`, `getAdvancedModeDefaultSetting()`, `getAdvancedModeSetting()`, `saveAdvancedMode()`, `onChangeSetting()`, `changeModeSettings()` and `onChangeSettingItem()`
+- `sw-product-detail`: the computed properties `advancedModeSetting`, `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab`, `showAdvanceModeSetting`, `showModeSetting` and `advanceModeEnabled`, and the methods `initAdvancedModeSettings()`, `createUserModeSetting()`, `getAdvancedModeDefaultSetting()`, `getAdvancedModeSetting()`, `saveAdvancedMode()`, `onChangeSetting()`, `changeModeSettings()` and `onChangeSettingItem()`
 - the store `swProductDetail`: the state `advancedModeSetting`, the loading key `advancedMode` and the getters `showModeSetting` and `advanceModeEnabled`
 - the user config `mode.setting.advancedModeSettings`, which is no longer read or written
+- the component `sw-product-settings-mode`
+- the computed property `showModeSetting` of `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-price-form`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form` and `sw-product-category-form`
 
-The computed `showModeSetting` of `sw-product-detail`, `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-price-form`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form` and `sw-product-category-form` read the removed store getter.
-Overrides must no longer hide content based on it.
+Remove conditions on these members from your overrides, for example `v-if="showModeSetting"`, because the content they guarded always shows.
 
 ## Legacy rule condition components are removed
 
@@ -3523,19 +3524,6 @@ Set `selectedPageObject` through `selectItem(page)` or `onSelectPage(pageId)` in
 The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` were deprecated and are removed.
 The page no longer calls `loadLanguage()` on a language switch, because `Shopware.Context.api.language` is already loaded at startup and on every language switch.
 Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
-
-## Removed the product detail advanced mode
-
-The product detail page always shows all tabs, cards and fields.
-The advanced mode, which could hide some of them per user, was removed without replacement, together with the members that read it:
-
-- `sw-product-detail`: the computed properties `advancedModeSetting`, `showAdvanceModeSetting`, `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab`, `showModeSetting`, `advanceModeEnabled` and `modeSettings`, and the methods `initAdvancedModeSettings()`, `createUserModeSetting()`, `getAdvancedModeDefaultSetting()`, `getAdvancedModeSetting()`, `saveAdvancedMode()`, `onChangeSetting()`, `changeModeSettings()` and `onChangeSettingItem()`
-- the component `sw-product-settings-mode`
-- `sw-product-detail-base` and `sw-product-detail-specifications`: the computed property `showModeSetting` and the method `showProductCard()`
-- `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form`, `sw-product-category-form` and `sw-product-price-form`: the computed property `showModeSetting`
-- the `swProductDetail` store: the state properties `advancedModeSetting` and `modeSettings`, the getters `showModeSetting` and `advanceModeEnabled`, and the action `showProductCard()`
-
-Remove these conditions from your overrides, for example `v-if="showModeSetting"` or `v-show="showProductCard('media')"`, because the content they guarded always shows.
 
 # Storefront
 

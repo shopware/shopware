@@ -46,7 +46,7 @@ computed
 methods
   addMedia(media: any): Promise<any>
   createdComponent(): any
-  deprecatedShowProductCard(key: any): any  [deprecated tag:v6.8.0] [private]
+  deprecatedShowProductCard(key: any): any  [deprecated tag:v6.9.0] [private]
   getMediaDefaultFolderId(): any
   isExistingMedia(media: any): any
   isSpatial(productMedia: any): any
@@ -59,7 +59,7 @@ methods
   onOpenDownloadMediaModal(): any
   onOpenMediaModal(): any
   setMediaAsCover(media: any): any
-  showProductCard(key: any): any  [deprecated tag:v6.8.0]
+  showProductCard(key: any): any  [deprecated tag:v6.9.0]
   showRequiredDownloadsError(): any
 
 blocks

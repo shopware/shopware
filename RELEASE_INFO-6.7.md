@@ -716,15 +716,21 @@ Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.la
 
 The advanced mode switch of the product detail page was removed in 6.7.9.0, but an advanced mode setting saved before still hid tabs, cards and fields.
 The page now always shows all of them: the getters `showModeSetting` and `advanceModeEnabled` and the action `showProductCard()` of the `swProductDetail` store always return `true`.
-An extension that overrides `showModeSetting`, `advanceModeEnabled` or `showProductCard()` of a component below to hide a tab, card or field keeps doing so until v6.8.0.
+An extension that overrides `showModeSetting` or `advanceModeEnabled` of a component below to hide a tab, card or field keeps doing so until v6.8.0, and one that overrides `showProductCard()` until v6.9.0.
 Overrides of `modeSettings` no longer hide anything.
 Overrides of `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab` or `getAdvancedModeDefaultSetting()` of `sw-product-detail` no longer change which cards show.
-The members that read the advanced mode are deprecated and will be removed in v6.8.0 without replacement:
+The members that read the advanced mode report their deprecation and will be removed without replacement.
+These go with v6.8.0:
 
-- `sw-product-detail`: `showModeSetting`, `advanceModeEnabled` and `modeSettings`
-- `sw-product-detail-base` and `sw-product-detail-specifications`: `showModeSetting` and `showProductCard()`
-- `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form`, `sw-product-category-form` and `sw-product-price-form`: `showModeSetting`
-- the `swProductDetail` store: `modeSettings`, `showProductCard()`, and the getters `showModeSetting` and `advanceModeEnabled`, which were deprecated before and now report it
+- `sw-product-detail`: `showModeSetting` and `advanceModeEnabled`
+- `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form`, `sw-product-category-form` and `sw-product-price-form`: `showModeSetting`
+- the `swProductDetail` store: the getters `showModeSetting` and `advanceModeEnabled`
+
+These are deprecated now and go with v6.9.0:
+
+- `sw-product-detail`: `modeSettings`
+- `sw-product-detail-base` and `sw-product-detail-specifications`: `showProductCard()`
+- the `swProductDetail` store: the state `modeSettings` and the action `showProductCard()`
 
 ### Core popovers render with `mt-floating-ui` before 6.8
 

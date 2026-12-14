@@ -33,8 +33,8 @@ computed
   showModeSetting: any  [deprecated tag:v6.8.0]
 
 methods
-  deprecatedShowProductCard(key: any): any  [deprecated tag:v6.8.0] [private]
-  showProductCard(key: any): any  [deprecated tag:v6.8.0]
+  deprecatedShowProductCard(key: any): any  [deprecated tag:v6.9.0] [private]
+  showProductCard(key: any): any  [deprecated tag:v6.9.0]
 
 blocks
   sw_product_detail_specifications

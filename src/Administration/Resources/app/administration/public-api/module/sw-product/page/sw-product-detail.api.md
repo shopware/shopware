@@ -74,7 +74,7 @@ computed
   localMode: any
   measurementUnitsChanged: any
   mediaRepository: any
-  modeSettings: any  [deprecated tag:v6.8.0]
+  modeSettings: any  [deprecated tag:v6.9.0]
   parentProduct: any
   parentProductBackLabel: any
   parentProductRoute: any

@@ -188,26 +188,26 @@ export default {
         },
 
         /**
-         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         * @deprecated tag:v6.9.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
          */
         showProductCard(key) {
             Shopware.Feature.triggerDeprecationOrThrow(
-                'V6_8_0_0',
+                'V6_9_0_0',
                 'sw-product-detail-base.showProductCard() is deprecated. Will be removed without replacement.',
             );
 
-            return Shopware.Feature.silence('V6_8_0_0', () => Shopware.Store.get('swProductDetail').showProductCard(key));
+            return Shopware.Feature.silence('V6_9_0_0', () => Shopware.Store.get('swProductDetail').showProductCard(key));
         },
 
         /**
          * @private
-         * @deprecated tag:v6.8.0 - Will be removed with `showProductCard()`
+         * @deprecated tag:v6.9.0 - Will be removed with `showProductCard()`
          *
          * Calls `showProductCard()` for the template with its deprecation silenced,
          * so an override of it keeps working.
          */
         deprecatedShowProductCard(key) {
-            return Shopware.Feature.silence('V6_8_0_0', () => this.showProductCard(key));
+            return Shopware.Feature.silence('V6_9_0_0', () => this.showProductCard(key));
         },
 
         getMediaDefaultFolderId() {

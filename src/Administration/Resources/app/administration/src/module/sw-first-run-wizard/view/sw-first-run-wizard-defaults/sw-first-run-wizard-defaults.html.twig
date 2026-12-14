@@ -17,7 +17,8 @@
     {% block sw_first_run_wizard_defaults_ai_discoverability %}
     <sw-first-run-wizard-ai-discoverability
         ref="aiDiscoverability"
-        @loaded="aiDiscoverabilityLoaded = true"
+        @loading="aiDiscoverabilityLoading = true"
+        @loaded="aiDiscoverabilityLoading = false"
     />
     {% endblock %}
 </div>

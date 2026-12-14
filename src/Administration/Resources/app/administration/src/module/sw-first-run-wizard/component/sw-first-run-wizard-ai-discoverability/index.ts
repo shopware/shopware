@@ -29,7 +29,7 @@ export default Shopware.Component.wrapComponentConfig({
 
     inject: ['repositoryFactory'],
 
-    emits: ['loaded'],
+    emits: ['loading', 'loaded'],
 
     data(): ComponentData {
         return {
@@ -81,6 +81,7 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     created() {
+        this.$emit('loading');
         void this.createdComponent();
     },
 

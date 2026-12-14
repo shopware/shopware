@@ -18,7 +18,7 @@ export default {
         return {
             isLoading: false,
             defaultSalesChannelCardLoaded: false,
-            aiDiscoverabilityLoaded: false,
+            aiDiscoverabilityLoading: false,
             salesChannel: null,
             configData: {
                 null: {
@@ -43,7 +43,7 @@ export default {
                     position: 'right',
                     variant: 'primary',
                     action: this.nextAction.bind(this),
-                    disabled: !this.defaultSalesChannelCardLoaded || !this.aiDiscoverabilityLoaded || this.isLoading,
+                    disabled: !this.defaultSalesChannelCardLoaded || this.aiDiscoverabilityLoading || this.isLoading,
                 },
             ];
 
@@ -90,7 +90,7 @@ export default {
 
             try {
                 await this.$refs.defaultSalesChannelCard.saveSalesChannelVisibilityConfig();
-                await this.$refs.aiDiscoverability.save();
+                await this.$refs.aiDiscoverability?.save();
             } catch {
                 useNotification().createNotificationError({
                     message: this.$t('sw-first-run-wizard.defaults.messageSaveError'),

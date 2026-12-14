@@ -20,7 +20,7 @@ emits
   frw-set-title(...args: any[])  [private]
 
 data
-  aiDiscoverabilityLoaded: any  [private]
+  aiDiscoverabilityLoading: any  [private]
   configData: object  [private]
     null: object  [private]
           active: any  [private]

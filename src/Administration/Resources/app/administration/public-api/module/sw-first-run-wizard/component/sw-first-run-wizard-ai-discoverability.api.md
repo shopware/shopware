@@ -16,6 +16,7 @@ inject
 
 emits
   loaded(...args: any[])  [private]
+  loading(...args: any[])  [private]
 
 data
   isEnabled: any  [private]

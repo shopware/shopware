@@ -40,7 +40,7 @@ return $config
         __DIR__ . '/src/Core/Framework/Demodata/',
         __DIR__ . '/src/Core/Content/Cms/Command/CreatePageCommand.php',
     ], [ErrorType::SHADOW_DEPENDENCY]) // faker lib via `shopware/dev-tools`
-    ->ignoreErrorsOnPackageAndPath('defuse/php-encryption', __DIR__ . '/src/Core/Framework/DependencyInjection/services_test.php', [ErrorType::SHADOW_DEPENDENCY]) // via `league/oauth2-server`
+    ->ignoreErrorsOnPackageAndPath('defuse/php-encryption', __DIR__ . '/src/Core/Framework/Test/DependencyInjection/CompilerPass/FixedOAuthEncryptionKeyCompilerPass.php', [ErrorType::SHADOW_DEPENDENCY]) // via `league/oauth2-server`
     ->ignoreErrorsOnPackageAndPaths('symfony/var-dumper', [
         __DIR__ . '/src/Core/Framework/Script/Debugging/ScriptTraces.php',
         __DIR__ . '/src/Core/Profiling/',

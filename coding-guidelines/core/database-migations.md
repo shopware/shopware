@@ -74,6 +74,25 @@ Migrations are executed in following order.
 
 > **HINT:** You can run migrations specific to a major version with `bin/console database:migrate --all core.V6_7` where `core.V6_7` represents the major version you want to execute.
 
+## Migration helpers
+
+Use the existing helpers instead of writing your own existence checks or inserts.
+`\Shopware\Core\Framework\Util\Database\TableHelper` is `@internal`, so only core migrations use it.
+Plugin migrations use the helpers of `\Shopware\Core\Framework\Migration\MigrationStep` and its traits.
+
+### Structure helpers
+
+- `TableHelper` checks for tables, columns, indexes and foreign keys: `tableExists()`, `columnExists()`, `indexExists()`, `foreignKeyExists()` and `foreignKeyExistsByColumns()`.
+  Plugin migrations use `MigrationStep::indexExists()` and `\Shopware\Core\Framework\Migration\ColumnExistsTrait::columnExists()` instead.
+- `\Shopware\Core\Framework\Migration\AddColumnTrait::addColumn()` adds a column only if it does not exist yet.
+- `MigrationStep::dropTableIfExists()`, `dropColumnIfExists()`, `dropIndexIfExists()` and `dropForeignKeyIfExists()` drop a structure only if it exists.
+- `MigrationStep::executeDdlStatement()` runs any other DDL statement, e.g. `ADD INDEX` after an `indexExists()` check.
+
+### Data helpers
+
+- `MigrationStep::addAdditionalPrivileges()` adds new ACL privileges to every existing role that has the given privilege.
+- `\Shopware\Core\Migration\Traits\CreateMailTemplateTrait::createMail()` creates a new mail template type and its template, and skips the rows that already exist.
+
 ---
 
 ## Important Rules
@@ -98,18 +117,9 @@ A failure can happen for various reasons, such as a timeout, a connection error,
 A migration should check whether structures have already been created to avoid creating duplicates.
 
 You can easily achieve this by adding the `IF [NOT] EXISTS` condition to commands like `CREATE TABLE` or `DROP TABLE`.
-For everything else, use the existing helpers instead of writing your own existence checks:
-- `\Shopware\Core\Framework\Util\Database\TableHelper` checks for tables, columns, indexes and foreign keys: `tableExists()`, `columnExists()`, `indexExists()`, `foreignKeyExists()` and `foreignKeyExistsByColumns()`.
-  Prefer it over `MigrationStep::indexExists()` and `ColumnExistsTrait::columnExists()`, which throw on a missing table until 6.8.
-  `TableHelper` is `@internal`: plugin migrations use `MigrationStep::indexExists()` and `ColumnExistsTrait::columnExists()` instead.
-- `\Shopware\Core\Framework\Migration\AddColumnTrait::addColumn()` adds a column only if it does not exist yet.
-- `\Shopware\Core\Framework\Migration\MigrationStep::dropTableIfExists()`, `dropColumnIfExists()`, `dropIndexIfExists()` and `dropForeignKeyIfExists()` drop a structure only if it exists.
-- `\Shopware\Core\Framework\Migration\MigrationStep::executeDdlStatement()` runs any other DDL statement, e.g. `ADD INDEX` after a `TableHelper::indexExists()` check.
-  It retries once when MySQL 8.4 rejects the statement because of MySQL bug #118151.
-- `\Shopware\Core\Framework\Migration\MigrationStep::addAdditionalPrivileges()` adds new ACL privileges to every existing role that has the given privilege.
-- `\Shopware\Core\Migration\Traits\CreateMailTemplateTrait::createMail()` creates a new mail template type and its template, and skips the rows that already exist.
+For everything else, use the structure helpers listed in [Migration helpers](#migration-helpers) instead of writing your own existence checks.
 
-> **NOTE:** `ALTER TABLE` has no `IF [NOT] EXISTS` condition for columns, indexes or foreign keys. Use the helpers above instead of querying the table manually.
+> **NOTE:** `ALTER TABLE` has no `IF [NOT] EXISTS` condition for columns, indexes or foreign keys. Use the structure helpers instead of querying the table manually.
 
 ### 3. Do not trust any identifier
 

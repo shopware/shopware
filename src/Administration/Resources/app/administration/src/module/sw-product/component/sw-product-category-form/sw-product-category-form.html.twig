@@ -166,34 +166,8 @@
     {% endblock %}
 
     {% block sw_product_category_form_tags_field %}
-    {# @deprecated tag:v6.8.0 - The `v-if` template will be removed and only the content of the `v-else` template stays, the product detail page always shows all fields since the advanced mode was removed #}
-    <template v-if="!feature.isActive('v6.8.0.0')">
-        <sw-inherit-wrapper
-            v-if="deprecatedShowModeSetting"
-            v-model:value="product.tags"
-            class="sw-product-category-form__tag-field-wrapper"
-            :inherited-value="parentProduct.tags"
-            :has-parent="!!parentProduct.id"
-            is-association
-            :help-text="$t('sw-product.categoryForm.helpTextTags')"
-            :label="$t('global.sw-tag-field.title')"
-        >
-
-            <template #content="{ currentValue, isInherited, updateCurrentValue }">
-                <sw-entity-tag-select
-                    v-if="!loading.product && !loading.parentProduct"
-                    :key="isInherited"
-                    class="sw-product-category-form__tag-field"
-                    :disabled="isInherited || !allowEdit"
-                    :placeholder="$t('sw-product.categoryForm.placeholderTags')"
-                    :error="productTagsError"
-                    :entity-collection="currentValue ? currentValue : {}"
-                    @update:entity-collection="updateCurrentValue"
-                />
-            </template>
-        </sw-inherit-wrapper>
-    </template>
-    <template v-else>
+    {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the product detail page always shows all fields since the advanced mode was removed #}
+    <template v-if="feature.isActive('v6.8.0.0') || deprecatedShowModeSetting">
         <sw-inherit-wrapper
             v-model:value="product.tags"
             class="sw-product-category-form__tag-field-wrapper"

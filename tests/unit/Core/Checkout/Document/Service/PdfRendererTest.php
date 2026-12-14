@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Checkout\Document\Service;
 
+use Dompdf\Dompdf;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -159,6 +160,75 @@ class PdfRendererTest extends TestCase
 
         static::assertStringNotContainsString('DOMPDF_PAGE_COUNT_PLACEHOLDER', $text);
         static::assertStringContainsString('Page 1 / 1', $text);
+    }
+
+    public function testFontCacheIsReusedAcrossRenders(): void
+    {
+        $tempDir = sys_get_temp_dir() . '/shopware-pdf-font-cache-' . Uuid::randomHex();
+        $fontDir = $tempDir . '/fonts';
+        mkdir($fontDir, 0777, true);
+
+        $sourceFont = (new \ReflectionClass(Dompdf::class))->getFileName();
+        static::assertIsString($sourceFont);
+        $sourceFont = \dirname($sourceFont, 2) . '/lib/fonts/DejaVuSans.ttf';
+        $fontUrl = 'file://' . $sourceFont;
+
+        $html = <<<HTML
+            <html><head><style>
+                @font-face {
+                    font-family: 'CachedTestFont';
+                    src: url('{$fontUrl}') format('truetype');
+                }
+                body { font-family: 'CachedTestFont'; }
+            </style></head><body><p>Hello</p></body></html>
+            HTML;
+
+        try {
+            $options = [
+                'isRemoteEnabled' => false,
+                'isHtml5ParserEnabled' => true,
+                'fontDir' => $fontDir,
+                'chroot' => [\dirname($sourceFont)],
+            ];
+
+            $render = function () use ($options, $html): void {
+                $rendered = new RenderedDocument('1001', InvoiceRenderer::TYPE);
+                $rendered->setContext(Context::createDefaultContext());
+                $rendered->setOrder($this->getOrder());
+
+                $templateRenderer = static::createStub(DocumentTemplateRenderer::class);
+                $templateRenderer->method('render')->willReturn($html);
+
+                $pdfRenderer = new PdfRenderer(
+                    $options,
+                    $templateRenderer,
+                    '',
+                    new ExtensionDispatcher(new EventDispatcher()),
+                );
+
+                $pdfRenderer->render($rendered);
+            };
+
+            $render();
+
+            $installedFonts = $fontDir . '/installed-fonts.json';
+            static::assertFileExists($installedFonts);
+            static::assertNotEmpty(glob($fontDir . '/*.ufm.json'), 'Expected fontCache metrics in configured fontDir.');
+
+            touch($installedFonts, 1000000000);
+            clearstatcache(true, $installedFonts);
+
+            $render();
+
+            clearstatcache(true, $installedFonts);
+            static::assertSame(1000000000, filemtime($installedFonts), 'Expected cached installed-fonts.json not to be rewritten.');
+        } finally {
+            foreach (glob($fontDir . '/*') ?: [] as $file) {
+                unlink($file);
+            }
+            @rmdir($fontDir);
+            @rmdir($tempDir);
+        }
     }
 
     /**

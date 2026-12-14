@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\ContentSystem\Layout\Type\Specification;
 
+use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\Log\Package;
 
 /**
@@ -17,29 +18,29 @@ use Shopware\Core\Framework\Log\Package;
  *     description: string,
  *     repeat: SlotRepeatSchema|null
  * }
- * @phpstan-type SlotContentNode = array{component: string, properties?: array<string, mixed>, slots?: array<string, list<array<string, mixed>>>}
  */
 #[Package('framework')]
 final readonly class SlotSpecification
 {
     /**
      * @param list<string> $allowList
-     * @param list<SlotContentNode> $defaultContent
      * @param string|null $title English title the Administration shows instead of the slot name
      * @param string|null $titleSnippet Administration snippet key that translates the title
      * @param string|null $descriptionSnippet Administration snippet key for a short user-facing description of the slot
+     * @param list<SlotContentNode> $defaultContent
      */
     public function __construct(
         private string $name,
         private ?int $maxElements,
         private array $allowList,
         private string $description,
-        private ?SlotRepeatSpecification $repeat = null,
-        private array $defaultContent = [],
         private ?string $title = null,
         private ?string $titleSnippet = null,
         private ?string $descriptionSnippet = null,
+        private ?SlotRepeatSpecification $repeat = null,
+        private array $defaultContent = [],
     ) {
+        $this->rejectMalformedDefaultContent($defaultContent);
     }
 
     public function name(): string
@@ -72,8 +73,8 @@ final readonly class SlotSpecification
     }
 
     /**
-     * The elements a freshly scaffolded element of the declaring type receives in this slot while the slot holds none,
-     * in the shape a preset's `layout` nodes take. It stays a server-side detail of the declaration, so
+     * The elements a freshly scaffolded element of the declaring type receives in this slot while the slot holds none.
+     * It stays a server-side detail of the declaration, so
      * {@see self::toSchema()} leaves it out.
      *
      * @return list<SlotContentNode>
@@ -90,10 +91,10 @@ final readonly class SlotSpecification
             $this->maxElements,
             $this->allowList,
             $this->description,
+            $this->title,
+            $this->titleSnippet,
+            $this->descriptionSnippet,
             $this->repeat,
-            title: $this->title,
-            titleSnippet: $this->titleSnippet,
-            descriptionSnippet: $this->descriptionSnippet,
         );
     }
 
@@ -112,5 +113,24 @@ final readonly class SlotSpecification
             'description' => $this->description,
             'repeat' => $this->repeat?->toSchema(),
         ];
+    }
+
+    /**
+     * The YAML and app declarations build the nodes from a list `SlotDefaultContent` checked, so this guard serves a
+     * type loader that builds the specification itself.
+     *
+     * @param array<array-key, mixed> $defaultContent
+     */
+    private function rejectMalformedDefaultContent(array $defaultContent): void
+    {
+        if (!array_is_list($defaultContent)) {
+            throw ContentSystemException::invalidMapValue('Slot default content', $this->name, 'list', 'array');
+        }
+
+        foreach ($defaultContent as $node) {
+            if (!$node instanceof SlotContentNode) {
+                throw ContentSystemException::invalidMapValue('Slot default content', $this->name, SlotContentNode::class, get_debug_type($node));
+            }
+        }
     }
 }

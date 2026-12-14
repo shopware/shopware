@@ -17,6 +17,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotContentNode;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mutation\SlotDefaultContentSeeder;
@@ -38,26 +39,26 @@ class SlotDefaultContentSeederTest extends TestCase
         $this->types = TestElementTypeRegistry::of([
             'test:Listing' => ContentSystemElementTypeSpecificationBuilder::create('test:Listing')
                 ->declared('listing', 'array')
-                ->slot(new SlotSpecification('product-card', null, [], '', new SlotRepeatSpecification('listing', 'product'), [
-                    ['component' => 'test:Card', 'properties' => ['layout' => 'listing']],
+                ->slot(new SlotSpecification('product-card', null, [], '', repeat: new SlotRepeatSpecification('listing', 'product'), defaultContent: [
+                    new SlotContentNode('test:Card', properties: ['layout' => 'listing']),
                 ]))
                 ->slot(new SlotSpecification('pagination', null, [], ''))
                 ->build(),
             'test:Card' => ContentSystemElementTypeSpecificationBuilder::create('test:Card')
                 ->primitive('layout', 'string', default: 'default')
                 ->primitive('border', 'boolean', default: false)
-                ->slot(new SlotSpecification('badges', null, [], '', null, [['component' => 'test:Text']]))
+                ->slot(new SlotSpecification('badges', null, [], '', defaultContent: [new SlotContentNode('test:Text')]))
                 ->slot(new SlotSpecification('footer', null, [], ''))
                 ->build(),
             'test:Text' => ContentSystemElementTypeSpecificationBuilder::create('test:Text')
                 ->primitive('text', 'string', default: 'Badge', translatable: true)
                 ->build(),
             'test:Teaser' => ContentSystemElementTypeSpecificationBuilder::create('test:Teaser')
-                ->slot(new SlotSpecification('content', null, [], '', null, [[
-                    'component' => 'test:Card',
-                    'properties' => ['layout' => 'horizontal'],
-                    'slots' => ['footer' => [['component' => 'test:Text', 'properties' => ['text' => 'Declared']]]],
-                ]]))
+                ->slot(new SlotSpecification('content', null, [], '', defaultContent: [new SlotContentNode(
+                    'test:Card',
+                    properties: ['layout' => 'horizontal'],
+                    slots: ['footer' => [new SlotContentNode('test:Text', properties: ['text' => 'Declared'])]],
+                )]))
                 ->build(),
         ]);
     }

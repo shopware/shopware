@@ -1383,7 +1383,7 @@ class ContextDeliveryResolverTest extends TestCase
             [],
             [
                 new SlotSpecification('header', null, [], ''),
-                new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('products', 'product')),
+                new SlotSpecification('card', null, [], '', repeat: new SlotRepeatSpecification('products', 'product')),
             ],
         );
 

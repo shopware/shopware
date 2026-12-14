@@ -23,6 +23,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotContentNode;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\DefaultMappingSeeder;
@@ -523,7 +524,7 @@ class MutationPipelineTest extends TestCase
         $specs = [
             'Sw:New' => ContentSystemElementTypeSpecificationBuilder::create('Sw:New')->build(),
             'Sw:Box' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Box')
-                ->slot(new SlotSpecification('content', null, [], '', null, [['component' => 'Sw:Product:PriceDisplay']]))
+                ->slot(new SlotSpecification('content', null, [], '', defaultContent: [new SlotContentNode('Sw:Product:PriceDisplay')]))
                 ->build(),
             'Sw:Product:PriceDisplay' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Product:PriceDisplay')->build(),
         ];
@@ -666,7 +667,7 @@ class MutationPipelineTest extends TestCase
     {
         $repeating = static fn (string $name, string $itemSource): ContentSystemElementTypeSpecification => ContentSystemElementTypeSpecificationBuilder::create($name)
             ->slot(new SlotSpecification('header', null, [], ''))
-            ->slot(new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('items', $itemSource)))
+            ->slot(new SlotSpecification('card', null, [], '', repeat: new SlotRepeatSpecification('items', $itemSource)))
             ->build();
 
         return TestElementTypeRegistry::of([

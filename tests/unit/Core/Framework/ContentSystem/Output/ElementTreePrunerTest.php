@@ -403,7 +403,7 @@ class ElementTreePrunerTest extends TestCase
     {
         return new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([
             'Sw:Listing' => new ContentSystemElementTypeSpecification('Sw:Listing', 'Listing', '', null, null, new CopilotSpecification('', []), [], [
-                new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('listing', 'product')),
+                new SlotSpecification('card', null, [], '', repeat: new SlotRepeatSpecification('listing', 'product')),
                 new SlotSpecification('pagination', null, [], ''),
             ]),
         ])));

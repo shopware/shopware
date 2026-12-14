@@ -305,7 +305,7 @@ class MapPropertyTest extends TestCase
             [],
             [
                 new SlotSpecification('header', null, [], ''),
-                new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('entries', $itemSource)),
+                new SlotSpecification('card', null, [], '', repeat: new SlotRepeatSpecification('entries', $itemSource)),
             ],
         );
     }

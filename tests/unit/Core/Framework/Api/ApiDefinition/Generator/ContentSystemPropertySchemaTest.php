@@ -64,7 +64,7 @@ class ContentSystemPropertySchemaTest extends TestCase
         $once = new SlotSpecification('media', 1, ['Sw:Media:Image'], 'Media.');
         static::assertTrue($validator->validate(json_decode(json_encode($once->toSchema(), \JSON_THROW_ON_ERROR)), $schema)->isValid());
 
-        $repeated = new SlotSpecification('product-card', null, [], 'Per product.', new SlotRepeatSpecification('listing', 'product'));
+        $repeated = new SlotSpecification('product-card', null, [], 'Per product.', repeat: new SlotRepeatSpecification('listing', 'product'));
         $serialized = $repeated->toSchema();
         static::assertTrue($validator->validate(json_decode(json_encode($serialized, \JSON_THROW_ON_ERROR)), $schema)->isValid());
 

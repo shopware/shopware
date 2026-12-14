@@ -268,7 +268,7 @@ class DefaultMappingSeederTest extends TestCase
             null,
             new CopilotSpecification('', []),
             ['media' => $property],
-            [new SlotSpecification('content', null, [], '', $repeat)],
+            [new SlotSpecification('content', null, [], '', repeat: $repeat)],
         );
     }
 

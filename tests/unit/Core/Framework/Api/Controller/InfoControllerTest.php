@@ -349,10 +349,10 @@ class InfoControllerTest extends TestCase
         $elementTypeRegistry->method('all')->willReturn([
             'Sw:Product:Listing' => $this->repeatingType('Sw:Product:Listing', [
                 new SlotSpecification('pagination', null, [], ''),
-                new SlotSpecification('product-card', null, [], '', new SlotRepeatSpecification('listing', 'product')),
+                new SlotSpecification('product-card', null, [], '', repeat: new SlotRepeatSpecification('listing', 'product')),
             ]),
             'Sw:Review:List' => $this->repeatingType('Sw:Review:List', [
-                new SlotSpecification('review', null, [], '', new SlotRepeatSpecification('reviews', 'review')),
+                new SlotSpecification('review', null, [], '', repeat: new SlotRepeatSpecification('reviews', 'review')),
             ]),
         ]);
 

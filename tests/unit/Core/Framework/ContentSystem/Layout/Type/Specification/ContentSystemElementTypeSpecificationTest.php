@@ -9,6 +9,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSyste
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertySpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotContentNode;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\Log\Package;
 
@@ -140,13 +141,12 @@ class ContentSystemElementTypeSpecificationTest extends TestCase
                     null,
                     [],
                     '',
-                    null,
-                    [['component' => 'Sw:Product:Card']],
                     'Product card',
                     'listing.slots.product-card.title',
                     'listing.slots.product-card.description',
+                    defaultContent: [new SlotContentNode('Sw:Product:Card')],
                 ),
-                new SlotSpecification('pagination', null, [], '', null, [['component' => 'Sw:Content:Pagination']]),
+                new SlotSpecification('pagination', null, [], '', defaultContent: [new SlotContentNode('Sw:Content:Pagination')]),
             ],
             'core',
             100,
@@ -160,7 +160,7 @@ class ContentSystemElementTypeSpecificationTest extends TestCase
 
         static::assertSame($spec->toSchema(), $dropped->toSchema());
         static::assertSame([], $dropped->slots()[0]->defaultContent());
-        static::assertSame([['component' => 'Sw:Content:Pagination']], $dropped->slots()[1]->defaultContent());
+        static::assertEquals([new SlotContentNode('Sw:Content:Pagination')], $dropped->slots()[1]->defaultContent());
     }
 
     private function createSpecification(?string $icon, ?string $category): ContentSystemElementTypeSpecification

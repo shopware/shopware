@@ -32,11 +32,11 @@ class RepeatedSlotResolverTest extends TestCase
     {
         $this->resolver = new RepeatedSlotResolver(TestElementTypeRegistry::of([
             'Sw:Listing' => $this->type('Sw:Listing', [
-                new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('listing', 'product')),
+                new SlotSpecification('card', null, [], '', repeat: new SlotRepeatSpecification('listing', 'product')),
                 new SlotSpecification('pagination', null, [], ''),
             ]),
             'Sw:Slider' => $this->type('Sw:Slider', [
-                new SlotSpecification('slide', null, [], '', new SlotRepeatSpecification('slides', 'media')),
+                new SlotSpecification('slide', null, [], '', repeat: new SlotRepeatSpecification('slides', 'media')),
             ]),
             'Sw:Container' => $this->type('Sw:Container', [new SlotSpecification('content', null, [], '')]),
         ]));

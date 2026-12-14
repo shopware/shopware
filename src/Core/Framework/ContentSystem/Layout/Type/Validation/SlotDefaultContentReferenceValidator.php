@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\ContentSystem\Layout\Type\Validation;
 
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotContentNode;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\Log\Package;
 
@@ -17,8 +18,6 @@ use Shopware\Core\Framework\Log\Package;
  * The registry runs it on every load, the app lifecycle on the types an app proposes.
  *
  * @internal only for use by the content-system element types
- *
- * @phpstan-import-type SlotContentNode from SlotSpecification
  */
 #[Package('framework')]
 final readonly class SlotDefaultContentReferenceValidator
@@ -72,15 +71,14 @@ final readonly class SlotDefaultContentReferenceValidator
     private function firstUnresolvableNode(array $types, array $nodes, bool $insideRepeatedSlot): ?string
     {
         foreach ($nodes as $node) {
-            $component = $node['component'];
-            $type = $types[$component] ?? null;
+            $type = $types[$node->component] ?? null;
 
             if ($type === null) {
-                return \sprintf('component "%s" is not registered', $component);
+                return \sprintf('component "%s" is not registered', $node->component);
             }
 
-            $reason = $this->firstInvalidProperty($type, $node['properties'] ?? [])
-                ?? $this->firstInvalidSlot($types, $type, $node['slots'] ?? [], $insideRepeatedSlot);
+            $reason = $this->firstInvalidProperty($type, $node->properties)
+                ?? $this->firstInvalidSlot($types, $type, $node->slots, $insideRepeatedSlot);
 
             if ($reason !== null) {
                 return $reason;
@@ -120,7 +118,7 @@ final readonly class SlotDefaultContentReferenceValidator
 
     /**
      * @param array<string, ContentSystemElementTypeSpecification> $types
-     * @param array<string, list<array<string, mixed>>> $slotContents
+     * @param array<string, list<SlotContentNode>> $slotContents
      */
     private function firstInvalidSlot(array $types, ContentSystemElementTypeSpecification $type, array $slotContents, bool $insideRepeatedSlot): ?string
     {
@@ -140,10 +138,9 @@ final readonly class SlotDefaultContentReferenceValidator
                 return \sprintf('slot "%s" of "%s" takes at most %d elements', $slotName, $type->name(), $slot->maxElements());
             }
 
-            /** @var list<SlotContentNode> $children */
             foreach ($children as $child) {
-                if ($slot->allowList() !== [] && !\in_array($child['component'], $slot->allowList(), true)) {
-                    return \sprintf('slot "%s" of "%s" does not allow "%s"', $slotName, $type->name(), $child['component']);
+                if ($slot->allowList() !== [] && !\in_array($child->component, $slot->allowList(), true)) {
+                    return \sprintf('slot "%s" of "%s" does not allow "%s"', $slotName, $type->name(), $child->component);
                 }
             }
 
@@ -233,10 +230,9 @@ final readonly class SlotDefaultContentReferenceValidator
         $components = [];
 
         foreach ($nodes as $node) {
-            $components[] = $node['component'];
+            $components[] = $node->component;
 
-            foreach ($node['slots'] ?? [] as $children) {
-                /** @var list<SlotContentNode> $children */
+            foreach ($node->slots as $children) {
                 array_push($components, ...$this->namedComponents($children));
             }
         }

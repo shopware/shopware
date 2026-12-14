@@ -123,6 +123,7 @@ class InternalClassRule implements Rule
         'Shopware\\Core\\Framework\\ContentSystem\\Layout\\Type\\Specification\\PropertyType',
         'Shopware\\Core\\Framework\\ContentSystem\\Layout\\Type\\Specification\\SlotSpecification',
         'Shopware\\Core\\Framework\\ContentSystem\\Layout\\Type\\Specification\\SlotRepeatSpecification',
+        'Shopware\\Core\\Framework\\ContentSystem\\Layout\\Type\\Specification\\SlotContentNode',
         'Shopware\\Core\\Framework\\ContentSystem\\Layout\\Type\\Specification\\CopilotSpecification',
         'Shopware\\Core\\Framework\\ContentSystem\\Layout\\Element\\Style\\Specification\\StyleOptionSpecification',
         'Shopware\\Core\\Framework\\ContentSystem\\Layout\\Element\\Style\\Specification\\StyleOptionValueType',

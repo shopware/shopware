@@ -433,7 +433,7 @@ class LayoutDiagnosticsTest extends TestCase
                     ->primitive('text', 'string', inlineMappable: true)
                     ->build(),
                 'Sw:Loop' => new ContentSystemElementTypeSpecification('Sw:Loop', 'Loop', '', null, null, new CopilotSpecification('', []), [], [
-                    new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('items', 'item')),
+                    new SlotSpecification('card', null, [], '', repeat: new SlotRepeatSpecification('items', 'item')),
                 ]),
             ],
             candidates: ['item.name' => new MappingCandidate('item.name', 'Name', '', 'basic', 'string')],
@@ -2123,7 +2123,7 @@ class LayoutDiagnosticsTest extends TestCase
                 new CopilotSpecification('', []),
                 [],
                 [
-                    new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('items', 'item')),
+                    new SlotSpecification('card', null, [], '', repeat: new SlotRepeatSpecification('items', 'item')),
                     new SlotSpecification('plain', null, [], ''),
                 ],
             ),

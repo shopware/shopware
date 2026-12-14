@@ -266,6 +266,11 @@ A preset cannot keep such a slot empty, because the slot of each inserted preset
 A repeated slot inside another repeated slot stays empty, because the write gate rejects it filled.
 The field is part of the declaration only: the [introspection endpoint](introspection.md) does not expose it, and the Administration learns the content from the mutation response.
 
+A type loader that builds `SlotSpecification` instances itself passes `defaultContent` as a list of `SlotContentNode` objects.
+The `SlotSpecification` constructor rejects a `defaultContent` that is not such a list.
+The `SlotContentNode` constructor rejects a blank component, numeric property or slot keys, and a slot that does not hold a list of nodes.
+The registry still checks the references of that content as described above.
+
 ## Collision Detection
 
 Type names must be globally unique across core, bundles, plugins, and apps. Duplicates are detected at:

@@ -709,7 +709,7 @@ class StoredMappingInspectorTest extends TestCase
                 [],
                 [
                     new SlotSpecification('header', null, [], ''),
-                    new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('categories', 'category')),
+                    new SlotSpecification('card', null, [], '', repeat: new SlotRepeatSpecification('categories', 'category')),
                 ],
             ),
         ]);

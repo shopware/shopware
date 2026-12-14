@@ -764,7 +764,7 @@ class ReplaceElementTest extends TestCase
                 [],
                 [
                     new SlotSpecification('header', null, [], ''),
-                    new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('products', 'product')),
+                    new SlotSpecification('card', null, [], '', repeat: new SlotRepeatSpecification('products', 'product')),
                 ],
             ),
         ]);
@@ -800,7 +800,7 @@ class ReplaceElementTest extends TestCase
     public function testReplaceDropsItemMappingsOfTheKeptSubtreeThatLoseTheirItemSource(string $newType, bool $retained): void
     {
         $slotsOf = static fn (bool $repeated): array => [
-            new SlotSpecification('card', null, [], '', $repeated ? new SlotRepeatSpecification('products', 'product') : null),
+            new SlotSpecification('card', null, [], '', repeat: $repeated ? new SlotRepeatSpecification('products', 'product') : null),
             new SlotSpecification('header', null, [], ''),
         ];
         $owner = static fn (string $name, bool $repeated): ContentSystemElementTypeSpecification => new ContentSystemElementTypeSpecification($name, $name, '', null, null, new CopilotSpecification('', []), [], $slotsOf($repeated));

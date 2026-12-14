@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\SlotRepeatSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto\SlotSpecificationDto;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotContentNode;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\Log\Package;
@@ -94,11 +95,24 @@ class SlotSpecificationDtoTest extends TestCase
         static::assertEquals(new SlotRepeatSpecification('listing', 'product'), $dto->toSlotSpecification()->repeat());
     }
 
-    public function testCarriesTheDefaultContentIntoTheSlot(): void
+    public function testBuildsTheDefaultContentAsANodeTree(): void
     {
-        $defaultContent = [['component' => 'Sw:Product:Card', 'slots' => ['footer-bottom' => [['component' => 'Sw:Content:Text']]]]];
-        $dto = new SlotSpecificationDto('product-card', null, [], 'Per product.', defaultContent: $defaultContent);
+        $dto = new SlotSpecificationDto('product-card', null, [], 'Per product.', defaultContent: [
+            [
+                'component' => 'Sw:Product:Card',
+                'properties' => ['layout' => 'listing'],
+                'slots' => ['footer-bottom' => [['component' => 'Sw:Content:Text', 'properties' => ['text' => 'Badge']]]],
+            ],
+            ['component' => 'Sw:Content:Text'],
+        ]);
 
-        static::assertSame($defaultContent, $dto->toSlotSpecification()->defaultContent());
+        static::assertEquals([
+            new SlotContentNode(
+                'Sw:Product:Card',
+                properties: ['layout' => 'listing'],
+                slots: ['footer-bottom' => [new SlotContentNode('Sw:Content:Text', properties: ['text' => 'Badge'])]],
+            ),
+            new SlotContentNode('Sw:Content:Text'),
+        ], $dto->toSlotSpecification()->defaultContent());
     }
 }

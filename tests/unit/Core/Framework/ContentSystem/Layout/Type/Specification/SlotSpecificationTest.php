@@ -3,7 +3,10 @@
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Layout\Type\Specification;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotContentNode;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotRepeatSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\Log\Package;
@@ -61,7 +64,7 @@ class SlotSpecificationTest extends TestCase
     public function testPublishesTheRepeatOfARepeatedSlot(): void
     {
         $repeat = new SlotRepeatSpecification('listing', 'product');
-        $slot = new SlotSpecification('product-card', null, [], 'Per product.', $repeat);
+        $slot = new SlotSpecification('product-card', null, [], 'Per product.', repeat: $repeat);
 
         static::assertSame($repeat, $slot->repeat());
         static::assertSame(['over' => 'listing', 'as' => 'product'], $slot->toSchema()['repeat']);
@@ -69,8 +72,8 @@ class SlotSpecificationTest extends TestCase
 
     public function testKeepsItsDefaultContentOutOfTheSchema(): void
     {
-        $defaultContent = [['component' => 'Sw:Product:Card', 'properties' => ['layout' => 'listing']]];
-        $slot = new SlotSpecification('product-card', null, [], 'Per product.', null, $defaultContent);
+        $defaultContent = [new SlotContentNode('Sw:Product:Card', properties: ['layout' => 'listing'])];
+        $slot = new SlotSpecification('product-card', null, [], 'Per product.', defaultContent: $defaultContent);
 
         static::assertSame($defaultContent, $slot->defaultContent());
         static::assertArrayNotHasKey('defaultContent', $slot->toSchema());
@@ -97,16 +100,44 @@ class SlotSpecificationTest extends TestCase
             2,
             ['Sw:Product:Card'],
             'Per product.',
-            $repeat,
-            [['component' => 'Sw:Product:Card']],
             'Product card',
             'listing.slots.product-card.title',
             'listing.slots.product-card.description',
+            $repeat,
+            [new SlotContentNode('Sw:Product:Card')],
         );
 
         $withoutDefaultContent = $slot->withoutDefaultContent();
 
         static::assertSame([], $withoutDefaultContent->defaultContent());
         static::assertSame($slot->toSchema(), $withoutDefaultContent->toSchema());
+    }
+
+    /**
+     * @param array<array-key, mixed> $defaultContent
+     */
+    #[DataProvider('malformedDefaultContentProvider')]
+    public function testRejectsMalformedDefaultContent(array $defaultContent, ContentSystemException $expected): void
+    {
+        $this->expectExceptionObject($expected);
+
+        // @phpstan-ignore argument.type (the guard serves callers without static analysis)
+        new SlotSpecification('cards', null, [], 'Cards', defaultContent: $defaultContent);
+    }
+
+    /**
+     * @return iterable<string, array{array<array-key, mixed>, ContentSystemException}>
+     */
+    public static function malformedDefaultContentProvider(): iterable
+    {
+        yield 'nodes keyed by name instead of position' => [
+            ['card' => new SlotContentNode('Sw:Product:Card')],
+            ContentSystemException::invalidMapValue('Slot default content', 'cards', 'list', 'array'),
+        ];
+
+        yield 'a node in its declared array shape' => [
+            [['type' => 'Sw:Product:Card']],
+            ContentSystemException::invalidMapValue('Slot default content', 'cards', SlotContentNode::class, 'array'),
+        ];
     }
 }

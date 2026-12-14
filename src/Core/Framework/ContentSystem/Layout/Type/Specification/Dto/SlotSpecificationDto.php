@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto;
 
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotContentNode;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\SlotDefaultContent;
 use Shopware\Core\Framework\Log\Package;
@@ -9,8 +10,6 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * @internal
- *
- * @phpstan-import-type SlotContentNode from SlotSpecification
  */
 #[Package('framework')]
 #[SlotDefaultContent]
@@ -41,20 +40,29 @@ final readonly class SlotSpecificationDto
 
     public function toSlotSpecification(): SlotSpecification
     {
-        // INVARIANT: the type load rejects a declaration that violates SlotDefaultContent, so only well-formed nodes arrive here.
-        /** @var list<SlotContentNode> $defaultContent */
-        $defaultContent = $this->defaultContent;
-
         return new SlotSpecification(
             $this->name,
             $this->maxElements,
             $this->allowList,
             $this->description,
-            $this->repeat?->toSlotRepeatSpecification(),
-            $defaultContent,
             $this->title,
             $this->titleSnippet,
             $this->descriptionSnippet,
+            $this->repeat?->toSlotRepeatSpecification(),
+            array_values(array_map(self::toContentNode(...), $this->defaultContent)),
         );
+    }
+
+    /**
+     * @param array<array-key, mixed> $node a node {@see SlotDefaultContent} accepted
+     */
+    private static function toContentNode(array $node): SlotContentNode
+    {
+        $slots = [];
+        foreach ($node['slots'] ?? [] as $name => $children) {
+            $slots[(string) $name] = array_values(array_map(self::toContentNode(...), $children));
+        }
+
+        return new SlotContentNode($node['component'], $node['properties'] ?? [], $slots);
     }
 }

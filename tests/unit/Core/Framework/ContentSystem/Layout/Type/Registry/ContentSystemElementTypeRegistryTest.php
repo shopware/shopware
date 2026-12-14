@@ -13,6 +13,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\AbstractContentSyst
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\ContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotContentNode;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\SlotDefaultContentReferenceValidator;
 use Shopware\Core\Framework\Log\Package;
@@ -127,10 +128,10 @@ class ContentSystemElementTypeRegistryTest extends TestCase
     #[TestDox('accepts default content whose components, properties and slots every loaded type declares')]
     public function testAcceptsResolvableDefaultContent(): void
     {
-        $registry = $this->registryOf([$this->listing([['component' => 'Sw:Product:Card']]), $this->card()]);
+        $registry = $this->registryOf([$this->listing('Sw:Product:Card'), $this->card()]);
 
         static::assertSame(['Sw:Product:Listing', 'Sw:Product:Card'], array_keys($registry->all()));
-        static::assertSame([['component' => 'Sw:Product:Card']], $registry->get('Sw:Product:Listing')->slots()[0]->defaultContent());
+        static::assertEquals([new SlotContentNode('Sw:Product:Card')], $registry->get('Sw:Product:Listing')->slots()[0]->defaultContent());
     }
 
     #[TestDox('fails the load on unresolvable default content of a core or bundle type')]
@@ -142,7 +143,7 @@ class ContentSystemElementTypeRegistryTest extends TestCase
             'The default content of slot "product-card" of "Sw:Product:Listing" is invalid: component "Sw:Product:Box" is not registered',
         ));
 
-        $this->registryOf([$this->listing([['component' => 'Sw:Product:Box']], $source), $this->card()])->all();
+        $this->registryOf([$this->listing('Sw:Product:Box', $source), $this->card()])->all();
     }
 
     /**
@@ -169,7 +170,7 @@ class ContentSystemElementTypeRegistryTest extends TestCase
             ],
         );
 
-        $types = $this->registryOf([$this->listing([['component' => 'Sw:Product:Box']], $source), $this->card()], $logger)->all();
+        $types = $this->registryOf([$this->listing('Sw:Product:Box', $source), $this->card()], $logger)->all();
 
         static::assertSame([], $types['Sw:Product:Listing']->slots()[0]->defaultContent());
         static::assertSame($source, $types['Sw:Product:Listing']->source());
@@ -190,12 +191,12 @@ class ContentSystemElementTypeRegistryTest extends TestCase
     {
         $container = ContentSystemElementTypeSpecificationBuilder::create('Swag:Container')
             ->source($source)
-            ->slot(new SlotSpecification('content', null, [], '', null, [['component' => 'Sw:Product:Listing']]))
+            ->slot(new SlotSpecification('content', null, [], '', defaultContent: [new SlotContentNode('Sw:Product:Listing')]))
             ->build();
 
-        $types = $this->registryOf([$this->listing([['component' => 'Swag:Container']]), $container])->all();
+        $types = $this->registryOf([$this->listing('Swag:Container'), $container])->all();
 
-        static::assertSame([['component' => 'Swag:Container']], $types['Sw:Product:Listing']->slots()[0]->defaultContent());
+        static::assertEquals([new SlotContentNode('Swag:Container')], $types['Sw:Product:Listing']->slots()[0]->defaultContent());
         static::assertSame([], $types['Swag:Container']->slots()[0]->defaultContent());
     }
 
@@ -207,18 +208,14 @@ class ContentSystemElementTypeRegistryTest extends TestCase
             'Default content scaffolds without end: Sw:Product:Listing -> Sw:Product:Listing',
         ));
 
-        $this->registryOf([$this->listing([['component' => 'Sw:Product:Listing']])])->all();
+        $this->registryOf([$this->listing('Sw:Product:Listing')])->all();
     }
 
-    /**
-     * @param list<array<string, mixed>> $defaultContent
-     */
-    private function listing(array $defaultContent, string $source = ''): ContentSystemElementTypeSpecification
+    private function listing(string $defaultComponent, string $source = ''): ContentSystemElementTypeSpecification
     {
-        /** @var list<array{component: string}> $defaultContent */
         return ContentSystemElementTypeSpecificationBuilder::create('Sw:Product:Listing')
             ->source($source)
-            ->slot(new SlotSpecification('product-card', null, [], '', null, $defaultContent))
+            ->slot(new SlotSpecification('product-card', null, [], '', defaultContent: [new SlotContentNode($defaultComponent)]))
             ->build();
     }
 

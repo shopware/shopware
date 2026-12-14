@@ -1171,7 +1171,7 @@ class StoredTreePreparerTest extends TestCase
             new PartialRenderer(
                 new ElementTreePruner(new RepeatedSlotResolver(TestElementTypeRegistry::of([
                     'listing' => new ContentSystemElementTypeSpecification('listing', 'Listing', '', null, null, new CopilotSpecification('', []), [], [
-                        new SlotSpecification('card', null, [], '', new SlotRepeatSpecification('products', 'product')),
+                        new SlotSpecification('card', null, [], '', repeat: new SlotRepeatSpecification('products', 'product')),
                     ]),
                 ]))),
                 new ContextDependencyAnalyzer(),

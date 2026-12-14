@@ -9,6 +9,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotContentNode;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\StoredDefaultProvider;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\AttachElements;
@@ -25,8 +26,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * A repeated slot of an element that sits inside another repeated slot is not seeded from its type's own default
  * content, because the write gate rejects a filled one there (`nested_repeated_slot`); default content that
  * declares that slot filled explicitly is scaffolded as declared and the write gate rejects it.
- *
- * @phpstan-import-type SlotContentNode from SlotSpecification
  *
  * @internal
  */
@@ -94,28 +93,24 @@ final readonly class SlotDefaultContentSeeder
     /**
      * The element an insert of the node's component would scaffold, its stored defaults overlaid by the declared
      * properties. The attachment fill-applies the default binding and mints the final ids.
-     *
-     * @param SlotContentNode $node
      */
-    private function scaffold(array $node): StoredElement
+    private function scaffold(SlotContentNode $node): StoredElement
     {
-        $component = $node['component'];
-        $properties = $this->types->get($component)->properties();
-        $values = (new StoredDefaultProvider())->forType($this->types, $component);
+        $properties = $this->types->get($node->component)->properties();
+        $values = (new StoredDefaultProvider())->forType($this->types, $node->component);
 
-        foreach ($node['properties'] ?? [] as $key => $value) {
+        foreach ($node->properties as $key => $value) {
             $values[$key] = $properties[$key]->type()->inStoredShape($value);
         }
 
         $slots = [];
-        foreach ($node['slots'] ?? [] as $slot => $children) {
-            /** @var list<SlotContentNode> $children */
+        foreach ($node->slots as $slot => $children) {
             $slots[$slot] = array_map($this->scaffold(...), $children);
         }
 
         return new StoredElement(
             Uuid::randomHex(),
-            $component,
+            $node->component,
             properties: array_map(StoredValue::fromDecoded(...), $values),
             slots: $slots,
         );

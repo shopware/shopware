@@ -18,6 +18,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Flag;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\RestrictDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\SetNullOnDelete;
@@ -55,8 +56,10 @@ class DefinitionValidator
         'product.sortedProperties',
         'product.cheapestPriceContainer',
         'product.cheapest_price',
+        'product.cheapest_price_blob',
         'product.cheapest_price_accessor',
         'sales_channel_domain.external_storefront_language_id',
+        'product_document.media',
     ];
 
     /**
@@ -99,35 +102,6 @@ class DefinitionValidator
         'coverId',
         'productMediaVersionId',
         'featureSetId',
-    ];
-
-    private const TABLES_WITHOUT_DEFINITION = [
-        'admin_elasticsearch_index_task',
-        'app_config',
-        'app_feature',
-        'cart',
-        'deleted_apps',
-        'migration',
-        'sales_channel_api_context',
-        'elasticsearch_index_task',
-        'increment',
-        'messenger_messages',
-        'messenger_stats',
-        'payment_token',
-        'refresh_token',
-        'oauth_auth_code',
-        'usage_data_entity_deletion',
-        'one_time_tasks',
-        'invalidation_tags',
-        'subscription_cart',
-        'oauth_user',
-        'theme_runtime_config',
-        'consent_state',
-        'consent_log',
-        'mcp_tool_result_cache',
-        'mcp_toolset_session',
-        'webhook_delivery',
-        'webhook_stream',
     ];
 
     /**
@@ -185,10 +159,13 @@ class DefinitionValidator
 
     /**
      * @internal
+     *
+     * @param list<string> $ignoredTables
      */
     public function __construct(
         private readonly DefinitionInstanceRegistry $registry,
-        private readonly Connection $connection
+        private readonly Connection $connection,
+        private readonly array $ignoredTables = [],
     ) {
     }
 
@@ -256,13 +233,9 @@ class DefinitionValidator
             }
 
             // @phpstan-ignore variable.implicitArray (The `notices` were accidentally omitted during a refactor of the class, we should add them back later to the output)
+            $notices[$definitionClass] = $this->validateDataFieldNotPrefixedByEntityName($definition);
             $notices[$definitionClass] = array_merge_recursive(
-                $violations[$definitionClass],
-                $this->validateDataFieldNotPrefixedByEntityName($definition)
-            );
-
-            $notices[$definitionClass] = array_merge_recursive(
-                $violations[$definitionClass],
+                $notices[$definitionClass],
                 $this->checkParentDefinition($definition)
             );
 
@@ -309,7 +282,7 @@ class DefinitionValidator
 
         foreach ($tables as $table) {
             $tableName = $table->getObjectName()->toString();
-            if (\in_array($tableName, self::TABLES_WITHOUT_DEFINITION, true)) {
+            if (\in_array($tableName, $this->ignoredTables, true)) {
                 continue;
             }
 
@@ -639,7 +612,7 @@ class DefinitionValidator
 
         $parentDefinition = $translationDefinition->getParentDefinition();
         $translationsAssociationFields = $parentDefinition->getFields()
-            ->filter(static fn (Field $f) => $f instanceof TranslationsAssociationField && $f->getReferenceDefinition() === $translationDefinition)
+            ->filter(static fn (Field $f): bool => $f instanceof TranslationsAssociationField && $f->getReferenceDefinition() === $translationDefinition)
             ->getElements();
 
         $parentDefinitionClass = $this->displayName($parentDefinition);
@@ -663,7 +636,7 @@ class DefinitionValidator
     {
         $translatedFieldsInParent = array_keys($parentDefinition->getFields()->filterInstance(TranslatedField::class)->getElements());
 
-        $translatedFields = array_keys($translationDefinition->getFields()->filter(static fn (Field $f) => !$f->is(PrimaryKey::class)
+        $translatedFields = array_keys($translationDefinition->getFields()->filter(static fn (Field $f): bool => !$f->is(PrimaryKey::class)
             && !$f instanceof AssociationField
             && !\in_array($f->getPropertyName(), ['createdAt', 'updatedAt'], true))->getElements());
 
@@ -706,7 +679,7 @@ class DefinitionValidator
         $associationViolations = [];
 
         $reverseSide = $reference->getFields()->filter(
-            static function (Field $field) use ($association, $definition) {
+            static function (Field $field) use ($association, $definition): bool {
                 if (!$field instanceof OneToOneAssociationField) {
                     return false;
                 }
@@ -717,6 +690,11 @@ class DefinitionValidator
         )->first();
 
         $definitionClass = $this->displayName($definition);
+        // Recovery records deliberately have no incoming association.
+        if ($reverseSide === null && \in_array($definition->getEntityName() . '.' . $association->getPropertyName(), ['user_recovery.user', 'customer_recovery.customer'], true)) {
+            return $associationViolations;
+        }
+
         if ($reverseSide === null) {
             $associationViolations[$definitionClass][] = \sprintf(
                 'Missing reverse one-to-one association for %s <-> %s (%s)',
@@ -762,7 +740,7 @@ class DefinitionValidator
         $associationViolations = [];
 
         $reverseSide = $reference->getFields()->filter(
-            static function (Field $field) use ($association, $definition) {
+            static function (Field $field) use ($association, $definition): bool {
                 if (!$field instanceof OneToManyAssociationField) {
                     return false;
                 }
@@ -809,7 +787,7 @@ class DefinitionValidator
         $associationViolations = $this->validateSetterIsNotNull($definition, $association, $associationViolations);
 
         $reference->getFields()->filter(
-            static function (Field $field) use ($association, $definition) {
+            static function (Field $field) use ($association, $definition): bool {
                 if (!$field instanceof ManyToOneAssociationField) {
                     return false;
                 }
@@ -899,7 +877,7 @@ class DefinitionValidator
 
         if ($definition->isVersionAware() && $reference->isVersionAware()) {
             $versionField = $mapping->getFields()
-                ->filter(static fn (Field $field) => $field instanceof ReferenceVersionField && $field->getVersionReferenceDefinition() === $definition)->first();
+                ->filter(static fn (Field $field): bool => $field instanceof ReferenceVersionField && $field->getVersionReferenceDefinition() === $definition)->first();
 
             if (!$versionField) {
                 $violations[$this->displayName($mapping)][] = \sprintf(
@@ -910,7 +888,7 @@ class DefinitionValidator
             }
 
             $referenceVersionField = $mapping->getFields()
-                ->filter(static fn (Field $field) => $field instanceof ReferenceVersionField && $field->getVersionReferenceDefinition() === $reference)->first();
+                ->filter(static fn (Field $field): bool => $field instanceof ReferenceVersionField && $field->getVersionReferenceDefinition() === $reference)->first();
 
             if (!$referenceVersionField) {
                 $violations[$this->displayName($mapping)][] = \sprintf(
@@ -923,7 +901,7 @@ class DefinitionValidator
 
         $violations = $this->validateForeignKeyOnDeleteBehaviour($definition, $association, $reference, $violations, $schema);
 
-        $reverse = $reference->getFields()->filter(static fn (Field $field) => $field instanceof ManyToManyAssociationField
+        $reverse = $reference->getFields()->filter(static fn (Field $field): bool => $field instanceof ManyToManyAssociationField
             && $field->getToManyReferenceDefinition() === $definition
             && $field->getMappingDefinition() === $association->getMappingDefinition())->first();
 
@@ -971,7 +949,7 @@ class DefinitionValidator
                 continue;
             }
 
-            if ($field->getFlag(Runtime::class)) {
+            if ($field->isAny([Runtime::class, Projected::class])) {
                 continue;
             }
 
@@ -1361,7 +1339,7 @@ class DefinitionValidator
     private function getShortClassName(EntityDefinition $definition): string
     {
         if ($definition instanceof AttributeEntityDefinition) {
-            return lcfirst((string) preg_replace('/^.*\\\\|Entity$/', '', $definition->getEntityClass()));
+            return lcfirst((string) preg_replace('/^.*\\\\|Entity$/D', '', $definition->getEntityClass()));
         }
 
         return lcfirst((string) preg_replace('/.*\\\\([^\\\\]+)Definition/', '$1', $definition->getClass()));

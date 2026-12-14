@@ -134,7 +134,6 @@ class TokenQueryBuilderTest extends TestCase
                         'field' => 'tags.name',
                         'term' => 'foo',
                         'ranking' => 500,
-                        'type' => 'exact',
                         'weighted' => true,
                     ]),
                 ],
@@ -142,7 +141,6 @@ class TokenQueryBuilderTest extends TestCase
                     'field' => 'tags.name',
                     'term' => 'foo',
                     'ranking' => 500,
-                    'type' => 'exact',
                     'weighted' => true,
                 ]),
             ]),
@@ -919,7 +917,7 @@ class TokenQueryBuilderTest extends TestCase
             'analyzer' => $analyzer,
         ];
 
-        $filtered = array_filter($payload, static fn ($value) => $value !== null);
+        $filtered = array_filter($payload, static fn (string|int|float|true|null $value): bool => $value !== null);
 
         if ($name !== null) {
             $filtered['_name'] = $name;

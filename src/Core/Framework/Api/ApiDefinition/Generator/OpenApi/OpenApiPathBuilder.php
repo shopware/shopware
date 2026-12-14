@@ -11,12 +11,14 @@ use OpenApi\Annotations\Post;
 use OpenApi\Annotations\Response as OpenApiResponse;
 use OpenApi\Annotations\Tag;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 
 #[Package('framework')]
+#[BecomesInternal(version: 'v6.8.0')]
 class OpenApiPathBuilder
 {
     private const EXPERIMENTAL_ANNOTATION_NAME = 'experimental';
@@ -95,6 +97,20 @@ class OpenApiPathBuilder
                     'response' => Response::HTTP_OK,
                     'description' => 'List of ' . $humanReadableName . ' resources.',
                     'content' => [
+                        'application/json' => [
+                            'schema' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'total' => ['type' => 'integer'],
+                                    'data' => [
+                                        'type' => 'array',
+                                        'items' => [
+                                            '$ref' => '#/components/schemas/' . $schemaName,
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
                         'application/vnd.api+json' => [
                             'schema' => [
                                 'allOf' => [
@@ -127,20 +143,6 @@ class OpenApiPathBuilder
                                                     ],
                                                 ],
                                             ],
-                                        ],
-                                    ],
-                                ],
-                            ],
-                        ],
-                        'application/json' => [
-                            'schema' => [
-                                'type' => 'object',
-                                'properties' => [
-                                    'total' => ['type' => 'integer'],
-                                    'data' => [
-                                        'type' => 'array',
-                                        'items' => [
-                                            '$ref' => '#/components/schemas/' . $schemaName,
                                         ],
                                     ],
                                 ],
@@ -421,6 +423,17 @@ class OpenApiPathBuilder
             'response' => Response::HTTP_OK,
             'description' => 'Detail of ' . $schemaName,
             'content' => [
+                'application/json' => [
+                    'schema' => [
+                        'type' => 'object',
+                        'required' => ['data'],
+                        'properties' => [
+                            'data' => [
+                                '$ref' => '#/components/schemas/' . $schemaName,
+                            ],
+                        ],
+                    ],
+                ],
                 'application/vnd.api+json' => [
                     'schema' => [
                         'allOf' => [
@@ -436,17 +449,6 @@ class OpenApiPathBuilder
                         ],
                     ],
                 ],
-                'application/json' => [
-                    'schema' => [
-                        'type' => 'object',
-                        'required' => ['data'],
-                        'properties' => [
-                            'data' => [
-                                '$ref' => '#/components/schemas/' . $schemaName,
-                            ],
-                        ],
-                    ],
-                ],
             ],
         ]);
     }
@@ -457,6 +459,20 @@ class OpenApiPathBuilder
             'response' => Response::HTTP_OK,
             'description' => 'List of ' . $schemaName,
             'content' => [
+                'application/json' => [
+                    'schema' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'total' => ['type' => 'integer'],
+                            'data' => [
+                                'type' => 'array',
+                                'items' => [
+                                    '$ref' => '#/components/schemas/' . $schemaName,
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
                 'application/vnd.api+json' => [
                     'schema' => [
                         'allOf' => [
@@ -470,20 +486,6 @@ class OpenApiPathBuilder
                                             '$ref' => '#/components/schemas/' . $schemaName,
                                         ],
                                     ],
-                                ],
-                            ],
-                        ],
-                    ],
-                ],
-                'application/json' => [
-                    'schema' => [
-                        'type' => 'object',
-                        'properties' => [
-                            'total' => ['type' => 'integer'],
-                            'data' => [
-                                'type' => 'array',
-                                'items' => [
-                                    '$ref' => '#/components/schemas/' . $schemaName,
                                 ],
                             ],
                         ],

@@ -25,9 +25,9 @@ class FeatureFlagExtensionTest extends TestCase
         FeatureFlagExtension::addTestNamespace($namespaceTwo);
 
         static::assertCount(3, FeatureFlagExtension::getTestNamespaces());
-        static::assertCount(1, array_filter(FeatureFlagExtension::getTestNamespaces(), static fn (string $n) => $n === $defaultNamespace));
-        static::assertCount(1, array_filter(FeatureFlagExtension::getTestNamespaces(), static fn (string $n) => $n === $namespaceOne));
-        static::assertCount(1, array_filter(FeatureFlagExtension::getTestNamespaces(), static fn (string $n) => $n === $namespaceTwo));
+        static::assertCount(1, array_filter(FeatureFlagExtension::getTestNamespaces(), static fn (string $n): bool => $n === $defaultNamespace));
+        static::assertCount(1, array_filter(FeatureFlagExtension::getTestNamespaces(), static fn (string $n): bool => $n === $namespaceOne));
+        static::assertCount(1, array_filter(FeatureFlagExtension::getTestNamespaces(), static fn (string $n): bool => $n === $namespaceTwo));
     }
 
     /**
@@ -101,6 +101,12 @@ class FeatureFlagExtensionTest extends TestCase
             'valid\namespace\without\backslash\at\the\end',
             \InvalidArgumentException::class,
             'Namespace must be a valid PHP namespace ending with a backslash like this "Shopware\Tests\Unit\", "valid\namespace\without\backslash\at\the\end" given.',
+        ];
+
+        yield 'namespace with a trailing newline' => [
+            "Valid\\Namespace\\\n",
+            \InvalidArgumentException::class,
+            "Namespace must be a valid PHP namespace ending with a backslash like this \"Shopware\\Tests\\Unit\\\", \"Valid\\Namespace\\\n\" given.",
         ];
 
         yield 'namespace already present' => [

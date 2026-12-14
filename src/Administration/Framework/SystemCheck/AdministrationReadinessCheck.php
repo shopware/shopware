@@ -5,6 +5,7 @@ namespace Shopware\Administration\Framework\SystemCheck;
 use Psr\Clock\ClockInterface;
 use Shopware\Administration\Framework\Twig\ViteFileAccessorDecorator;
 use Shopware\Core\Defaults;
+use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Bundle as ShopwareBundle;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\BaseCheck;
@@ -15,6 +16,7 @@ use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\DependencyInjection\ServicesResetterInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Routing\RouterInterface;
 
@@ -35,6 +37,7 @@ class AdministrationReadinessCheck extends BaseCheck
         private readonly ViteFileAccessorDecorator $viteFileAccessorDecorator,
         private readonly Filesystem $filesystem,
         private readonly ClockInterface $clock,
+        private readonly ServicesResetterInterface $servicesResetter,
     ) {
     }
 
@@ -50,11 +53,16 @@ class AdministrationReadinessCheck extends BaseCheck
 
     public function run(): Result
     {
-        // check index route
-        $indexRoute = $this->router->generate('administration.index');
-        $indexRequest = Request::create($indexRoute);
+        // on APP_URL, as a hosted shop redirects a request for localhost to its real address
+        $appUrl = rtrim((string) EnvironmentHelper::getVariable('APP_URL', ''), '/');
+        $indexRequest = Request::create($appUrl . $this->router->generate('administration.index'));
         $indexRequestStart = (float) $this->clock->now()->format(Defaults::MICROTIME_FORMAT);
-        $indexResponse = $this->kernel->handle($indexRequest);
+        $this->servicesResetter->reset();
+        try {
+            $indexResponse = $this->kernel->handle($indexRequest);
+        } finally {
+            $this->servicesResetter->reset();
+        }
         $indexResponseTime = (float) $this->clock->now()->format(Defaults::MICROTIME_FORMAT) - $indexRequestStart;
 
         // Looks for JS modules injected in the body

@@ -4,23 +4,24 @@ namespace Shopware\Tests\Integration\Core\Content\ImportExport\Repository;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Content\ImportExport\Aggregate\ImportExportFile\ImportExportFileEntity;
+use Shopware\Core\Content\ImportExport\Aggregate\ImportExportFile\ImportExportFileCollection;
 use Shopware\Core\Content\ImportExport\Aggregate\ImportExportLog\ImportExportLogCollection;
 use Shopware\Core\Content\ImportExport\Aggregate\ImportExportLog\ImportExportLogEntity;
 use Shopware\Core\Content\ImportExport\ImportExportProfileEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\User\UserCollection;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * @internal
@@ -41,7 +42,7 @@ class ImportExportLogRepositoryTest extends TestCase
     private EntityRepository $profileRepository;
 
     /**
-     * @var EntityRepository<EntityCollection<ImportExportFileEntity>>
+     * @var EntityRepository<ImportExportFileCollection>
      */
     private EntityRepository $fileRepository;
 
@@ -111,14 +112,8 @@ class ImportExportLogRepositoryTest extends TestCase
             $entry = array_shift($data);
             unset($entry[$property]);
 
-            try {
-                static::assertNotNull($entry);
-                $this->logRepository->create([$entry], $this->context);
-                static::fail(\sprintf('Create without required property \'%s\'', $property));
-            } catch (\Exception $e) {
-                static::assertInstanceOf(WriteException::class, $e);
-                static::assertInstanceOf(WriteConstraintViolationException::class, $e->getExceptions()[0]);
-            }
+            static::assertNotNull($entry);
+            WriteViolations::assertRejectedAt(['/0/' . $property => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->logRepository->create([$entry], $this->context));
         }
     }
 
@@ -160,24 +155,7 @@ class ImportExportLogRepositoryTest extends TestCase
             $data[] = $entry;
         }
 
-        try {
-            $this->logRepository->create(array_values($data), $this->context);
-            static::fail('Create without required properties');
-        } catch (WriteException $e) {
-            static::assertCount(\count($requiredProperties), $e->getExceptions());
-            $foundViolations = [];
-
-            /** @var WriteConstraintViolationException $violations */
-            foreach ($e->getExceptions() as $violations) {
-                foreach ($violations->getViolations() as $violation) {
-                    $foundViolations[] = $violation->getPropertyPath();
-                }
-            }
-
-            $missingPropertyPaths = array_map(static fn ($property) => '/' . $property, $requiredProperties);
-
-            static::assertSame($missingPropertyPaths, $foundViolations);
-        }
+        WriteViolations::assertRejectedAt(['/2/activity' => NotBlank::IS_BLANK_ERROR, '/3/state' => NotBlank::IS_BLANK_ERROR, '/4/records' => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->logRepository->create(array_values($data), $this->context));
     }
 
     public function testImportExportLogReadSuccess(): void
@@ -190,8 +168,8 @@ class ImportExportLogRepositoryTest extends TestCase
         foreach ($data as $expect) {
             $id = $expect['id'];
             $result = $this->logRepository->search(new Criteria([$id]), $this->context)->getEntities();
-            /** @var ImportExportLogEntity $ImportExportLog */
             $ImportExportLog = $result->get($id);
+            static::assertInstanceOf(ImportExportLogEntity::class, $ImportExportLog);
             static::assertCount(1, $result);
             static::assertSame($expect['activity'], $ImportExportLog->getActivity());
             static::assertSame($expect['state'], $ImportExportLog->getState());
@@ -201,6 +179,25 @@ class ImportExportLogRepositoryTest extends TestCase
             static::assertSame($expect['username'], $ImportExportLog->getUsername());
             static::assertSame($expect['profileName'], $ImportExportLog->getProfileName());
         }
+    }
+
+    public function testLogsLoadAsAssociationOfProfileAndUser(): void
+    {
+        $data = $this->prepareImportExportLogTestData();
+        $log = current($data);
+        $this->logRepository->create([$log], $this->context);
+
+        $criteria = (new Criteria([$log['profileId']]))->addAssociation('importExportLogs');
+        $profile = $this->profileRepository->search($criteria, $this->context)->getEntities()->first();
+        static::assertInstanceOf(ImportExportProfileEntity::class, $profile);
+        static::assertInstanceOf(ImportExportLogCollection::class, $profile->getImportExportLogs());
+        static::assertTrue($profile->getImportExportLogs()->has($log['id']));
+
+        $criteria = (new Criteria([$log['userId']]))->addAssociation('importExportLogEntries');
+        $user = $this->userRepository->search($criteria, $this->context)->getEntities()->first();
+        static::assertNotNull($user);
+        static::assertInstanceOf(ImportExportLogCollection::class, $user->getImportExportLogEntries());
+        static::assertTrue($user->getImportExportLogEntries()->has($log['id']));
     }
 
     public function testImportExportLogReadNoResult(): void

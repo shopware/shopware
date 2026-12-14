@@ -49,7 +49,7 @@ describe('src/app/component/structure/sw-search-bar-item', () => {
     let spyOnClickSearchResult;
     let spyRecentlySearchServiceAdd;
 
-    async function createWrapper(props, mocks = {}) {
+    async function createWrapper(props, mocks = {}, searchTypes = searchTypeServiceTypes) {
         swSearchBarItemComponent = await wrapTestComponent('sw-search-bar-item', { sync: true });
         spyOnClickSearchResult = jest.spyOn(swSearchBarItemComponent.methods, 'onClickSearchResult');
         jest.spyOn(swSearchBarItemComponent.methods, 'registerEvents').mockImplementation(() => {});
@@ -71,7 +71,7 @@ describe('src/app/component/structure/sw-search-bar-item', () => {
                 provide: {
                     recentlySearchService,
                     searchTypeService: {
-                        getTypes: () => searchTypeServiceTypes,
+                        getTypes: () => searchTypes,
                     },
                 },
             },
@@ -105,7 +105,7 @@ describe('src/app/component/structure/sw-search-bar-item', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.find('.sw-search-bar-item__link').exists()).toBe(true);
 
@@ -131,7 +131,7 @@ describe('src/app/component/structure/sw-search-bar-item', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         await wrapper.find('.sw-search-bar-item__link').trigger('click');
 
         expect(wrapper.emitted('click-search-result')).toHaveLength(1);
@@ -164,7 +164,7 @@ describe('src/app/component/structure/sw-search-bar-item', () => {
             },
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.find('a.sw-search-bar-item__link').exists()).toBe(true);
 
@@ -271,47 +271,56 @@ describe('src/app/component/structure/sw-search-bar-item', () => {
             expect(wrapper.find('sw-shortcut-overview-item-stub').exists()).toBe(true);
         });
 
-        it('should not render a shortcut when the resolved value is the &nbsp; placeholder', async () => {
-            // "Add new landing page" reuses the category module (name: 'category') with
-            // action: true, whose "add" shortcut is the `&nbsp;` placeholder ("G C | &nbsp;").
-            wrapper = await createWrapper(
-                {
-                    entityIconName: '',
-                    entityIconColor: '',
-                    column: 1,
-                    index: 1,
-                    type: 'module',
-                    item: {
-                        name: 'category',
-                        entity: 'landing_page',
-                        action: true,
+        /**
+         * The search bar showed a literal &nbsp; as a keyboard shortcut.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/20310
+         */
+        describe('&nbsp; shortcut placeholder', () => {
+            /** @regression */
+            it('should not render a shortcut when the resolved value is the &nbsp; placeholder', async () => {
+                // "Add new landing page" reuses the category module (name: 'category') with
+                // action: true, whose "add" shortcut is the `&nbsp;` placeholder ("G C | &nbsp;").
+                wrapper = await createWrapper(
+                    {
+                        entityIconName: '',
+                        entityIconColor: '',
+                        column: 1,
+                        index: 1,
+                        type: 'module',
+                        item: {
+                            name: 'category',
+                            entity: 'landing_page',
+                            action: true,
+                        },
                     },
-                },
-                shortcutMocks((count) => (count === 2 ? '&nbsp;' : 'G C')),
-            );
+                    shortcutMocks((count) => (count === 2 ? '&nbsp;' : 'G C')),
+                );
 
-            expect(wrapper.vm.shortcut).toBe(false);
-            expect(wrapper.find('sw-shortcut-overview-item-stub').exists()).toBe(false);
-        });
+                expect(wrapper.vm.shortcut).toBe(false);
+                expect(wrapper.find('sw-shortcut-overview-item-stub').exists()).toBe(false);
+            });
 
-        it('should treat a &nbsp; placeholder with surrounding whitespace as no shortcut', async () => {
-            // e.g. sales-channel navigation state: "&nbsp; | A S".
-            wrapper = await createWrapper(
-                {
-                    entityIconName: '',
-                    entityIconColor: '',
-                    column: 1,
-                    index: 1,
-                    type: 'module',
-                    item: {
-                        name: 'sales-channel',
+            /** @regression */
+            it('should treat a &nbsp; placeholder with surrounding whitespace as no shortcut', async () => {
+                // e.g. sales-channel navigation state: "&nbsp; | A S".
+                wrapper = await createWrapper(
+                    {
+                        entityIconName: '',
+                        entityIconColor: '',
+                        column: 1,
+                        index: 1,
+                        type: 'module',
+                        item: {
+                            name: 'sales-channel',
+                        },
                     },
-                },
-                shortcutMocks((count) => (count === 2 ? 'A S' : '&nbsp; ')),
-            );
+                    shortcutMocks((count) => (count === 2 ? 'A S' : '&nbsp; ')),
+                );
 
-            expect(wrapper.vm.shortcut).toBe(false);
-            expect(wrapper.find('sw-shortcut-overview-item-stub').exists()).toBe(false);
+                expect(wrapper.vm.shortcut).toBe(false);
+                expect(wrapper.find('sw-shortcut-overview-item-stub').exists()).toBe(false);
+            });
         });
 
         it('should not render a shortcut when the module has no shortcut snippet', async () => {
@@ -349,5 +358,33 @@ describe('src/app/component/structure/sw-search-bar-item', () => {
         });
 
         expect(wrapper.vm.mediaNameFilter).toEqual(expect.any(Function));
+    });
+
+    it('should link to the custom item route supplied by the search type', async () => {
+        wrapper = await createWrapper(
+            {
+                entityIconName: 'regular-tag',
+                entityIconColor: 'blue',
+                column: 1,
+                index: 1,
+                type: 'custom_entity',
+                item: { id: 'itemId', name: 'Custom item', parentId: 'parentId' },
+            },
+            {},
+            {
+                custom_entity: {
+                    entityName: 'custom_entity',
+                    itemRoute: (item) => ({ name: 'custom.detail', params: { id: item.parentId } }),
+                },
+            },
+        );
+
+        expect(wrapper.findComponent('.sw-router-link').props('to')).toEqual({
+            name: 'custom.detail',
+            params: { id: 'parentId' },
+        });
+
+        await wrapper.find('.sw-router-link').trigger('click');
+        expect(spyOnClickSearchResult).toHaveBeenCalledWith('custom_entity', 'itemId');
     });
 });

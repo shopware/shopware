@@ -16,6 +16,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\ExceptionHandlerRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\RowLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
@@ -249,10 +250,10 @@ class EntityWriteGatewayTest extends TestCase
         $result = $this->productRepository->update($updates, Context::createDefaultContext());
 
         $changeSets = $this->getChangeSets(ProductDefinition::ENTITY_NAME, $result, 2);
-        $changeSetForProduct1 = array_values(array_filter($changeSets, static function (ChangeSet $changeSet) use (&$productId1) {
+        $changeSetForProduct1 = array_values(array_filter($changeSets, static function (ChangeSet $changeSet) use (&$productId1): bool {
             return $changeSet->getBefore('id') === hex2bin($productId1);
         }))[0];
-        $changeSetForProduct2 = array_values(array_filter($changeSets, static function (ChangeSet $changeSet) use (&$productId2) {
+        $changeSetForProduct2 = array_values(array_filter($changeSets, static function (ChangeSet $changeSet) use (&$productId2): bool {
             return $changeSet->getBefore('id') === hex2bin($productId2);
         }))[0];
 
@@ -348,7 +349,6 @@ class EntityWriteGatewayTest extends TestCase
 
         $this->productRepository->delete($delete, Context::createDefaultContext());
 
-        /** @var EntityDeleteEvent $event */
         $event = $spy->event;
         static::assertInstanceOf(EntityDeleteEvent::class, $event);
         static::assertTrue($event->filled());
@@ -439,7 +439,8 @@ class EntityWriteGatewayTest extends TestCase
             $connection,
             static::getContainer()->get('event_dispatcher'),
             static::getContainer()->get(ExceptionHandlerRegistry::class),
-            $definitionRegistry
+            $definitionRegistry,
+            new RowLoader($connection),
         );
 
         $writeContext = WriteContext::createFromContext(Context::createDefaultContext());
@@ -652,7 +653,7 @@ class EntityWriteGatewayTest extends TestCase
         static::assertInstanceOf(EntityWrittenEvent::class, $event);
         static::assertCount($expectedSize, $event->getWriteResults());
 
-        return array_map(static function (EntityWriteResult $writeResult) {
+        return array_map(static function (EntityWriteResult $writeResult): ChangeSet {
             $changeSet = $writeResult->getChangeSet();
             static::assertInstanceOf(ChangeSet::class, $changeSet);
 

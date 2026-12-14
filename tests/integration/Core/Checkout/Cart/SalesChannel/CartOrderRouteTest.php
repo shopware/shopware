@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\Cart\Event\CheckoutOrderPlacedCriteriaEvent;
 use Shopware\Core\Checkout\Cart\Rule\AlwaysValidRule;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
+use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\ProductCollection;
@@ -147,6 +148,70 @@ class CartOrderRouteTest extends TestCase
         static::assertSame('order', $response['apiAlias']);
         static::assertSame(10, $response['transactions'][0]['amount']['totalPrice']);
         static::assertCount(1, $response['lineItems']);
+    }
+
+    /**
+     * An admin repointing the customer's default shipping address while the
+     * confirm page is open must not silently end up on the order.
+     */
+    public function testOrderIsRejectedWhenTheShippingAddressChangedAfterTheCartWasRead(): void
+    {
+        $email = Uuid::randomHex() . '@example.com';
+        $customerId = $this->createCustomer('shopware', $email, false, $this->validSalutationId, $this->validCountryId);
+        $this->login($email, 'shopware');
+        $this->addProductToCart();
+
+        // the hash the confirm page renders into the order form
+        $staleHash = $this->fetchCartHash();
+
+        $orderRepository = static::getContainer()->get('order.repository');
+        $ordersBefore = $orderRepository->searchIds(new Criteria(), Context::createDefaultContext())->getTotal();
+
+        // an administrator points the customer at one of their other addresses
+        $otherAddressId = Uuid::randomHex();
+        static::getContainer()->get('customer_address.repository')->create([
+            [
+                'id' => $otherAddressId,
+                'customerId' => $customerId,
+                'firstName' => 'Erika',
+                'lastName' => 'Musterfrau',
+                'street' => 'Andere Straße 2',
+                'city' => 'Bruxelles',
+                'zipcode' => '1000',
+                'salutationId' => $this->validSalutationId,
+                'countryId' => $this->validCountryId,
+            ],
+        ], Context::createDefaultContext());
+
+        $this->customerRepository->update([
+            ['id' => $customerId, 'defaultShippingAddressId' => $otherAddressId],
+        ], Context::createDefaultContext());
+
+        $this->browser->request('POST', '/store-api/checkout/order', ['hash' => $staleHash]);
+
+        static::assertSame(Response::HTTP_CONFLICT, $this->browser->getResponse()->getStatusCode());
+
+        $content = $this->browser->getResponse()->getContent();
+        static::assertIsString($content);
+        $response = \json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertArrayHasKey('errors', $response);
+        static::assertSame(CartException::CART_HASH_MISMATCH, $response['errors'][0]['code']);
+
+        static::assertSame(
+            $ordersBefore,
+            $orderRepository->searchIds(new Criteria(), Context::createDefaultContext())->getTotal(),
+            'No order may be created when the cart context changed since the cart was read.'
+        );
+
+        // after the customer confirmed the new address, the very same request succeeds
+        $this->browser->request('POST', '/store-api/checkout/order', ['hash' => $this->fetchCartHash()]);
+
+        $content = $this->browser->getResponse()->getContent();
+        static::assertIsString($content);
+        $response = \json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertSame('order', $response['apiAlias']);
     }
 
     public function testOrderRouteDoesNotExposePurchasePricesInLineItemPayload(): void
@@ -402,7 +467,9 @@ class CartOrderRouteTest extends TestCase
         $transaction = $transactionRepo->search($criteria, Context::createDefaultContext())->getEntities()->first();
 
         static::assertNotNull($transaction);
-        static::assertContains('testValue', $transaction->getValidationData());
+        $validationData = $transaction->getValidationData();
+        static::assertIsArray($validationData);
+        static::assertContains('testValue', $validationData);
     }
 
     public function testTaxProviderAppliedIfGiven(): void
@@ -515,6 +582,41 @@ class CartOrderRouteTest extends TestCase
 
         static::assertNotNull($response['orderCustomer']);
         static::assertNull($response['orderCustomer']['salutationId']);
+    }
+
+    public function testBusinessCustomerNeedsVatIdWhenBillingCountryRequiresOne(): void
+    {
+        static::getContainer()->get('country.repository')->update([
+            ['id' => $this->validCountryId, 'vatIdRequired' => true],
+        ], Context::createDefaultContext());
+
+        $email = Uuid::randomHex() . '@example.com';
+        $customerId = $this->createCustomer('shopware', $email);
+        $this->customerRepository->update([
+            ['id' => $customerId, 'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS, 'company' => 'Example Inc.'],
+        ], Context::createDefaultContext());
+
+        $this->login($email, 'shopware');
+        $this->addProductToCart();
+
+        $this->browser->request('POST', '/store-api/checkout/order');
+
+        static::assertNotFalse($this->browser->getResponse()->getContent());
+        $response = \json_decode($this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertSame(CartException::CART_INVALID_CODE, $response['errors'][0]['code']);
+        static::assertStringContainsString('vat-id-missing', $response['errors'][0]['detail']);
+
+        $this->customerRepository->update([
+            ['id' => $customerId, 'vatIds' => ['DE123456789']],
+        ], Context::createDefaultContext());
+
+        $this->browser->request('POST', '/store-api/checkout/order');
+
+        static::assertNotFalse($this->browser->getResponse()->getContent());
+        $response = \json_decode($this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertSame('order', $response['apiAlias']);
     }
 
     public function testOrderLockedWhenAlreadyInProgress(): void
@@ -687,6 +789,19 @@ class CartOrderRouteTest extends TestCase
         ], Context::createDefaultContext());
 
         return $customerId;
+    }
+
+    private function fetchCartHash(): string
+    {
+        $this->browser->request('GET', '/store-api/checkout/cart');
+
+        $content = $this->browser->getResponse()->getContent();
+        static::assertIsString($content);
+
+        $hash = \json_decode($content, true, 512, \JSON_THROW_ON_ERROR)['hash'] ?? null;
+        static::assertIsString($hash);
+
+        return $hash;
     }
 
     private function addProductToCart(string $id = 'p1'): Response

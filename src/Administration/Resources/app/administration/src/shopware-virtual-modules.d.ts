@@ -165,6 +165,7 @@ declare module 'shopware:utils/string' {
     export const isUrl: (typeof member)['isUrl'];
     export const isValidIp: (typeof member)['isValidIp'];
     export const isValidCidr: (typeof member)['isValidCidr'];
+    export const avatarName: (typeof member)['avatarName'];
 }
 
 /** @experimental stableVersion:v6.8.0 */
@@ -261,7 +262,6 @@ declare module 'shopware:utils/genericRuleCondition' {
     const member: (typeof branch)['genericRuleCondition'];
 
     export default member;
-    export const getPlaceholderSnippet: (typeof member)['getPlaceholderSnippet'];
 }
 
 /** @experimental stableVersion:v6.8.0 */
@@ -271,7 +271,6 @@ declare module 'shopware:utils/unitConversion' {
     const member: (typeof branch)['unitConversion'];
 
     export default member;
-    export const convert: (typeof member)['convert'];
 }
 
 /** @experimental stableVersion:v6.8.0 */
@@ -281,7 +280,6 @@ declare module 'shopware:utils/extension' {
     const member: (typeof branch)['extension'];
 
     export default member;
-    export const getExtensionNameByOrigin: (typeof member)['getExtensionNameByOrigin'];
 }
 
 /** @experimental stableVersion:v6.8.0 */
@@ -729,6 +727,13 @@ declare module 'shopware:stores/inAppPurchaseCheckout' {
 }
 
 /** @experimental stableVersion:v6.8.0 */
+declare module 'shopware:stores/userVerification' {
+    const useStore: () => PiniaRootState['userVerification'];
+
+    export default useStore;
+}
+
+/** @experimental stableVersion:v6.8.0 */
 declare module 'shopware:stores/extensionComponentSections' {
     const useStore: () => PiniaRootState['extensionComponentSections'];
 
@@ -878,6 +883,13 @@ declare module 'shopware:stores/notification' {
 /** @experimental stableVersion:v6.8.0 */
 declare module 'shopware:stores/tabs' {
     const useStore: () => PiniaRootState['tabs'];
+
+    export default useStore;
+}
+
+/** @experimental stableVersion:v6.8.0 */
+declare module 'shopware:stores/whatsNew' {
+    const useStore: () => PiniaRootState['whatsNew'];
 
     export default useStore;
 }

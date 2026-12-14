@@ -82,7 +82,6 @@ use Shopware\Storefront\Theme\Twig\ThemeInheritanceBuilderInterface;
 use Shopware\Storefront\Theme\Twig\ThemeNamespaceHierarchyBuilder;
 use Shopware\Storefront\Theme\UnusedThemeDirectoryDeleter;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Filesystem;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -125,7 +124,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CopyBatchInputFactory::class),
             service(ThemeFileResolver::class),
             param('kernel.debug'),
-            service(EventDispatcherInterface::class),
+            service('event_dispatcher'),
             service(ThemeFilesystemResolver::class),
             tagged_iterator('shopware.asset'),
             service(CacheInvalidator::class),
@@ -202,7 +201,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(NotificationService::class),
             service(ThemeMergedConfigBuilder::class),
             service(ThemeRuntimeConfigService::class),
-        ]);
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(ResolvedConfigLoader::class)
         ->lazy()
@@ -387,6 +387,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(ThemeService::class),
             service(ScssPhpCompiler::class),
+            service(Connection::class),
+            service(ThemeRuntimeConfigService::class),
             param('storefront.theme.allowed_scss_values'),
         ])
         ->call('setContainer', [service('service_container')]);
@@ -516,7 +518,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->public()
         ->args([
             service(Connection::class),
-        ]);
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(ThemeExceptionHandler::class)
         ->tag('shopware.dal.exception_handler');

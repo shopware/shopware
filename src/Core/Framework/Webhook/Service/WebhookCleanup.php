@@ -41,7 +41,12 @@ class WebhookCleanup
         }
 
         // Delete older webhook log entries where the webhook won't be called anymore
-        $this->deleteLogsOlderThanWithStatus($entryLifetimeSeconds, WebhookEventLogDefinition::STATUS_SUCCESS, WebhookEventLogDefinition::STATUS_FAILED);
+        $this->deleteLogsOlderThanWithStatus(
+            $entryLifetimeSeconds,
+            WebhookEventLogDefinition::STATUS_SUCCESS,
+            WebhookEventLogDefinition::STATUS_FAILED,
+            WebhookEventLogDefinition::STATUS_NOT_PERMITTED,
+        );
         // after double the entry lifetime, we also delete queued entries,
         // because we assume they are stuck in queued state (as we rely on message retry to retry failed webhooks)
         $this->deleteQueuedLogsWithoutDeliveryOlderThan($entryLifetimeSeconds * 2);
@@ -54,6 +59,8 @@ class WebhookCleanup
         do {
             $deleted = $this->streamLockService->deleteOrphanedStreams(self::BATCH_SIZE);
         } while ($deleted === self::BATCH_SIZE);
+
+        $this->streamLockService->restoreMissingStreams();
     }
 
     private function deleteLogsOlderThanWithStatus(int $entryLifetimeSeconds, string ...$status): void

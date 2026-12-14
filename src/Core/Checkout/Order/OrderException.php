@@ -27,6 +27,8 @@ class OrderException extends HttpException
     final public const ORDER_MISSING_ORDER_NUMBER_CODE = 'CHECKOUT__ORDER_MISSING_ORDER_NUMBER';
     final public const ORDER_MISSING_TRANSACTIONS_CODE = 'CHECKOUT__ORDER_MISSING_TRANSACTIONS';
     final public const ORDER_ORDER_TRANSACTION_NOT_FOUND_CODE = 'CHECKOUT__ORDER_ORDER_TRANSACTION_NOT_FOUND';
+    final public const ORDER_ORDER_TRANSACTION_CAPTURE_NOT_FOUND_CODE = 'CHECKOUT__ORDER_ORDER_TRANSACTION_CAPTURE_NOT_FOUND';
+    final public const ORDER_ORDER_TRANSACTION_CAPTURE_REFUND_NOT_FOUND_CODE = 'CHECKOUT__ORDER_ORDER_TRANSACTION_CAPTURE_REFUND_NOT_FOUND';
     final public const ORDER_PAYMENT_METHOD_UNAVAILABLE = 'CHECKOUT__ORDER_PAYMENT_METHOD_NOT_AVAILABLE';
     final public const ORDER_ORDER_ALREADY_PAID_CODE = 'CHECKOUT__ORDER_ORDER_ALREADY_PAID';
     final public const ORDER_CAN_NOT_RECALCULATE_LIVE_VERSION_CODE = 'CHECKOUT__ORDER_CAN_NOT_RECALCULATE_LIVE_VERSION';
@@ -36,6 +38,8 @@ class OrderException extends HttpException
     final public const ORDER_CUSTOMER_ADDRESS_NOT_FOUND = 'CHECKOUT__ORDER_CUSTOMER_ADDRESS_NOT_FOUND';
     final public const ORDER_INVALID_ORDER_ADDRESS_MAPPING = 'CHECKOUT__INVALID_ORDER_ADDRESS_MAPPING';
     final public const ORDER_DELIVERY_WITHOUT_ADDRESS = 'CHECKOUT__DELIVERY_WITHOUT_ADDRESS';
+    final public const ORDER_DUPLICATE_DELIVERY_IDENTIFIER = 'CHECKOUT__ORDER_DUPLICATE_DELIVERY_IDENTIFIER';
+    final public const ORDER_DUPLICATE_TRANSACTION_IDENTIFIER = 'CHECKOUT__ORDER_DUPLICATE_TRANSACTION_IDENTIFIER';
     final public const CHECKOUT_GUEST_NOT_AUTHENTICATED = 'CHECKOUT__GUEST_NOT_AUTHENTICATED';
     final public const CHECKOUT_GUEST_WRONG_CREDENTIALS = 'CHECKOUT__GUEST_WRONG_CREDENTIALS';
     final public const CHECKOUT_INVALID_UUID = 'CHECKOUT__INVALID_UUID';
@@ -84,6 +88,26 @@ class OrderException extends HttpException
         );
     }
 
+    public static function orderTransactionCaptureNotFound(string $id): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::ORDER_ORDER_TRANSACTION_CAPTURE_NOT_FOUND_CODE,
+            self::$couldNotFindMessage,
+            ['entity' => 'order transaction capture', 'field' => 'id', 'value' => $id]
+        );
+    }
+
+    public static function orderTransactionCaptureRefundNotFound(string $id): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::ORDER_ORDER_TRANSACTION_CAPTURE_REFUND_NOT_FOUND_CODE,
+            self::$couldNotFindMessage,
+            ['entity' => 'order transaction capture refund', 'field' => 'id', 'value' => $id]
+        );
+    }
+
     public static function paymentMethodNotAvailable(string $id): self
     {
         return new self(
@@ -110,6 +134,15 @@ class OrderException extends HttpException
             Response::HTTP_FORBIDDEN,
             self::ORDER_PAYMENT_METHOD_NOT_CHANGEABLE_CODE,
             'Payment methods of order with current payment transaction type can not be changed.'
+        );
+    }
+
+    public static function paymentMethodLockedByPromotion(): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::ORDER_PAYMENT_METHOD_NOT_CHANGEABLE_CODE,
+            'The payment method can not be changed, because a promotion of the order depends on it.'
         );
     }
 
@@ -194,6 +227,26 @@ class OrderException extends HttpException
             Response::HTTP_BAD_REQUEST,
             self::ORDER_DELIVERY_WITHOUT_ADDRESS,
             'Delivery contains no shipping address',
+        );
+    }
+
+    public static function duplicateDeliveryIdentifier(string $identifier): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::ORDER_DUPLICATE_DELIVERY_IDENTIFIER,
+            'The cart holds more than one delivery with the identifier "{{ identifier }}".',
+            ['identifier' => $identifier]
+        );
+    }
+
+    public static function duplicateTransactionIdentifier(string $identifier): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::ORDER_DUPLICATE_TRANSACTION_IDENTIFIER,
+            'The cart holds more than one transaction with the identifier "{{ identifier }}".',
+            ['identifier' => $identifier]
         );
     }
 

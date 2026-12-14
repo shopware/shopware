@@ -15,7 +15,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\Salutation\SalutationEntity;
@@ -66,6 +68,10 @@ class CustomerEntity extends Entity implements \Stringable
      * @var array<string>|null
      */
     protected ?array $vatIds = null;
+
+    protected ?string $vatIdCountryId = null;
+
+    protected ?CountryEntity $vatIdCountry = null;
 
     protected ?string $affiliateCode = null;
 
@@ -149,6 +155,9 @@ class CustomerEntity extends Entity implements \Stringable
 
     protected ?PromotionCollection $promotions = null;
 
+    /**
+     * @deprecated tag:v6.8.0 - The recoveryCustomer association was removed.
+     */
     protected ?CustomerRecoveryEntity $recoveryCustomer = null;
 
     protected ?ProductReviewCollection $productReviews = null;
@@ -173,9 +182,30 @@ class CustomerEntity extends Entity implements \Stringable
 
     protected ?UserEntity $updatedBy = null;
 
+    protected string $displayName = '';
+
     public function __toString(): string
     {
+        if ($this->displayName !== '') {
+            return $this->displayName;
+        }
+
         return $this->getFirstName() . ' ' . $this->getLastName();
+    }
+
+    public function isBusinessAccount(): bool
+    {
+        return isset($this->accountType) && $this->accountType === self::ACCOUNT_TYPE_BUSINESS;
+    }
+
+    public function getDisplayName(): string
+    {
+        return $this->displayName;
+    }
+
+    public function setDisplayName(string $displayName): void
+    {
+        $this->displayName = $displayName;
     }
 
     public function getGroupId(): string
@@ -340,6 +370,26 @@ class CustomerEntity extends Entity implements \Stringable
     public function setVatIds(?array $vatIds): void
     {
         $this->vatIds = $vatIds;
+    }
+
+    public function getVatIdCountryId(): ?string
+    {
+        return $this->vatIdCountryId;
+    }
+
+    public function setVatIdCountryId(?string $vatIdCountryId): void
+    {
+        $this->vatIdCountryId = $vatIdCountryId;
+    }
+
+    public function getVatIdCountry(): ?CountryEntity
+    {
+        return $this->vatIdCountry;
+    }
+
+    public function setVatIdCountry(?CountryEntity $vatIdCountry): void
+    {
+        $this->vatIdCountry = $vatIdCountry;
     }
 
     public function getActive(): bool
@@ -711,13 +761,23 @@ class CustomerEntity extends Entity implements \Stringable
         $this->productReviews = $productReviews;
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - The recoveryCustomer association was removed.
+     */
     public function getRecoveryCustomer(): ?CustomerRecoveryEntity
     {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', 'The recoveryCustomer association was removed.');
+
         return $this->recoveryCustomer;
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - The recoveryCustomer association was removed.
+     */
     public function setRecoveryCustomer(?CustomerRecoveryEntity $recoveryCustomer): void
     {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', 'The recoveryCustomer association was removed.');
+
         $this->recoveryCustomer = $recoveryCustomer;
     }
 

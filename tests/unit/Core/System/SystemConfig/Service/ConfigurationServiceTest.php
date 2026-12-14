@@ -72,6 +72,22 @@ class ConfigurationServiceTest extends TestCase
         $configService->getSystemConfigDefinition('invalid!', Context::createDefaultContext());
     }
 
+    public function testInvalidDomainWithTrailingNewline(): void
+    {
+        $this->expectExceptionObject(SystemConfigException::invalidDomain());
+
+        $configService = new ConfigurationService(
+            [],
+            new ConfigReader(),
+            static::createStub(AppConfigReader::class),
+            new StaticEntityRepository([]),
+            new StaticSystemConfigService([]),
+            new NullLogger()
+        );
+
+        $configService->getSystemConfigDefinition("core.basicInformation\n", Context::createDefaultContext());
+    }
+
     public function testCheckConfigurationWithInvalidDomain(): void
     {
         $configService = new ConfigurationService(
@@ -741,6 +757,42 @@ class ConfigurationServiceTest extends TestCase
             $configuration[0]->cards,
             static fn (SystemConfigCard $card): bool => $card->name === 'companyInformation'
         ));
+    }
+
+    public function testBasicInformationOffersASellerCountrySelectDirectlyAboveTheShopOwnerAddress(): void
+    {
+        $configuration = $this->createConfigurationService([])->getSystemConfigDefinition(
+            'core.basicInformation',
+            Context::createDefaultContext()
+        );
+
+        static::assertInstanceOf(SystemConfigTab::class, $configuration[0]);
+        $elements = array_values($configuration[0]->cards[0]->elements);
+        $position = array_search('core.basicInformation.sellerCountryId', array_column($elements, 'name'), true);
+
+        static::assertIsInt($position);
+        static::assertSame('sw-entity-single-select', $elements[$position]->config['componentName']);
+        static::assertSame('country', $elements[$position]->config['entity']);
+        static::assertSame('core.basicInformation.address', $elements[$position + 1]->name ?? null);
+    }
+
+    public function testTheSellerCountrySelectExplainsThatTheEuRulesNeedAnEuCountry(): void
+    {
+        $configuration = $this->createConfigurationService([])->getSystemConfigDefinition(
+            'core.basicInformation',
+            Context::createDefaultContext()
+        );
+
+        static::assertInstanceOf(SystemConfigTab::class, $configuration[0]);
+        $sellerCountry = array_values(array_filter(
+            $configuration[0]->cards[0]->elements,
+            static fn (SystemConfigElement $element): bool => $element->name === 'core.basicInformation.sellerCountryId'
+        ))[0] ?? null;
+
+        static::assertSame(
+            'Tax-free (B2B) uses the EU rules for intra-community deliveries only when an EU country is selected here.',
+            $sellerCountry?->config['helpText']['en-GB'] ?? null
+        );
     }
 
     /**

@@ -464,6 +464,11 @@ describe('src/module/sw-settings-rule/page/sw-settings-rule-detail', () => {
         expect(conditionRepositoryMock.search).toHaveBeenCalledTimes(0);
     });
 
+    /**
+     * Accumulated id filters made the duplicated rule load forever.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16541
+     */
     it('should search only by the current rule id when the route id changes', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -576,7 +581,7 @@ describe('src/module/sw-settings-rule/page/sw-settings-rule-detail', () => {
             }),
         });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.getComponent({ name: 'mt-tabs' }).props('items')).toEqual([
             {
@@ -612,6 +617,11 @@ describe('src/module/sw-settings-rule/page/sw-settings-rule-detail', () => {
         });
     });
 
+    /**
+     * App condition fields disappear after reloading when their configuration is not requested.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/24018
+     */
     it.each([
         { name: 'product association', entity: 'product' },
         { name: 'no product association', entity: 'order' },
@@ -629,6 +639,7 @@ describe('src/module/sw-settings-rule/page/sw-settings-rule-detail', () => {
         expect(ruleRepositoryMock.search).toHaveBeenCalledTimes(1);
 
         const criteria = new Criteria(2);
+        criteria.addAssociation('appScriptCondition');
         criteria.addSorting(Criteria.sort('parentId'));
         criteria.addSorting(Criteria.sort('position'));
         criteria.addSorting(Criteria.sort('id'));
@@ -638,6 +649,7 @@ describe('src/module/sw-settings-rule/page/sw-settings-rule-detail', () => {
         }
 
         expect(conditionRepositoryMock.search).toHaveBeenCalledTimes(2);
+        expect(conditionRepositoryMock.search.mock.calls[0][0].hasAssociation('appScriptCondition')).toBe(true);
         expect(conditionRepositoryMock.search.mock.calls[1]).toEqual([criteria, Context.api]);
     });
 
@@ -712,7 +724,6 @@ describe('src/module/sw-settings-rule/page/sw-settings-rule-detail', () => {
         const wrapper = await createWrapper();
         await wrapper.setData(conditionTreeMock);
         await flushPromises();
-        await wrapper.vm.$nextTick();
 
         const conditions = {
             ...conditionTreeMock,

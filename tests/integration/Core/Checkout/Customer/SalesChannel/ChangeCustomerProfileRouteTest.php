@@ -418,6 +418,26 @@ class ChangeCustomerProfileRouteTest extends TestCase
             true,
             ['123456789'],
         ];
+
+        yield 'Success when vatIds is a valid EU vat id of a different country than the billing address' => [
+            ['NL123456789B01'],
+            [
+                'required' => false,
+                'validateFormat' => true,
+            ],
+            true,
+            ['NL123456789B01'],
+        ];
+
+        yield 'Error when vatIds belongs to no member state at all' => [
+            ['CHE123456789'],
+            [
+                'required' => false,
+                'validateFormat' => true,
+            ],
+            false,
+            null,
+        ];
     }
 
     /**
@@ -478,6 +498,62 @@ class ChangeCustomerProfileRouteTest extends TestCase
         static::assertSame($changeData['company'], $customer->getCompany());
         static::assertSame($changeData['firstName'], $customer->getFirstName());
         static::assertSame($changeData['lastName'], $customer->getLastName());
+    }
+
+    public function testVatIdIsRequiredWhenTheActiveBillingCountryRequiresIt(): void
+    {
+        $addressId = $this->createAddressInNewCountry(['vatIdRequired' => true]);
+        $this->browser->request('PATCH', '/store-api/context', ['billingAddressId' => $addressId]);
+        static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode());
+
+        $this->browser
+            ->request(
+                'POST',
+                '/store-api/account/change-profile',
+                [
+                    'salutationId' => $this->getValidSalutationId(),
+                    'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+                    'firstName' => 'Max',
+                    'lastName' => 'Mustermann',
+                    'company' => 'Test Company',
+                ]
+            );
+
+        $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertArrayHasKey('errors', $response);
+        static::assertContains('/vatIds', array_column(array_column($response['errors'], 'source'), 'pointer'));
+    }
+
+    public function testVatIdIsCheckedAgainstThePatternOfTheActiveBillingCountry(): void
+    {
+        $this->setVatIdOfTheCountryToValidateFormat();
+        $addressId = $this->createAddressInNewCountry(['checkVatIdPattern' => true, 'vatIdPattern' => 'ATU[0-9]{8}']);
+        $this->browser->request('PATCH', '/store-api/context', ['billingAddressId' => $addressId]);
+        static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode());
+
+        $changeData = [
+            'salutationId' => $this->getValidSalutationId(),
+            'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+            'firstName' => 'Max',
+            'lastName' => 'Mustermann',
+            'company' => 'Test Company',
+            'vatIds' => ['DE123456789'],
+        ];
+
+        $this->browser->request('POST', '/store-api/account/change-profile', $changeData);
+
+        $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertArrayHasKey('errors', $response);
+        static::assertContains('/vatIds', array_column(array_column($response['errors'], 'source'), 'pointer'));
+
+        $changeData['vatIds'] = ['ATU12345678'];
+
+        $this->browser->request('POST', '/store-api/account/change-profile', $changeData);
+
+        $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertTrue($response['success']);
+        static::assertSame(['ATU12345678'], $this->getCustomer()->getVatIds());
     }
 
     public function testChangeProfileDataWithPrivateAccount(): void
@@ -633,6 +709,48 @@ class ChangeCustomerProfileRouteTest extends TestCase
         static::assertSame($updateSalutationId, $customer->getSalutationId());
     }
 
+    public function testBusinessCustomerKeepsCompanyAndVatIdsWhenAccountTypeIsOmitted(): void
+    {
+        $this->customerRepository->update([
+            ['id' => $this->customerId, 'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS, 'company' => 'Example Inc.', 'vatIds' => ['DE123456789']],
+        ], Context::createDefaultContext());
+
+        $this->browser->request('POST', '/store-api/account/change-profile', [
+            'salutationId' => $this->getValidSalutationId(),
+            'firstName' => 'Jane',
+            'lastName' => 'Doe',
+        ]);
+
+        $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertTrue($response['success']);
+
+        $customer = $this->getCustomer();
+        static::assertSame('Jane', $customer->getFirstName());
+        static::assertSame(CustomerEntity::ACCOUNT_TYPE_BUSINESS, $customer->getAccountType());
+        static::assertSame('Example Inc.', $customer->getCompany());
+        static::assertSame(['DE123456789'], $customer->getVatIds());
+    }
+
+    public function testCompanySentWithoutAccountTypeIsValidatedForBusinessCustomers(): void
+    {
+        $this->customerRepository->update([
+            ['id' => $this->customerId, 'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS, 'company' => 'Example Inc.'],
+        ], Context::createDefaultContext());
+
+        $this->browser->request('POST', '/store-api/account/change-profile', [
+            'salutationId' => $this->getValidSalutationId(),
+            'firstName' => 'Jane',
+            'lastName' => 'Doe',
+            'company' => '',
+        ]);
+
+        $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+
+        static::assertArrayHasKey('errors', $response);
+        static::assertContains('/company', array_column(array_column($response['errors'], 'source'), 'pointer'));
+        static::assertSame('Example Inc.', $this->getCustomer()->getCompany());
+    }
+
     public function testChangeWithWrongAccountType(): void
     {
         $accountTypes = static::getContainer()->getParameter('customer.account_types');
@@ -736,6 +854,48 @@ class ChangeCustomerProfileRouteTest extends TestCase
         static::assertSame('initialValueShouldStay', $customFields['initialCustomField']);
     }
 
+    public function testChangingTheProfilePersistsTheMemberStateTheVatIdBelongsTo(): void
+    {
+        $this->setVatIdOfTheCountryToValidateFormat();
+
+        $this->changeProfileWithVatIds(['NL123456789B01']);
+
+        static::assertSame($this->getCountryIdByIsoCode('NL'), $this->getCustomer()->getVatIdCountryId());
+    }
+
+    public function testSwitchingBackToAPrivateAccountClearsTheResolvedMemberState(): void
+    {
+        $this->setVatIdOfTheCountryToValidateFormat();
+        $this->changeProfileWithVatIds(['NL123456789B01']);
+
+        $this->browser->request('POST', '/store-api/account/change-profile', [
+            'salutationId' => $this->getValidSalutationId(),
+            'accountType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE,
+            'firstName' => 'Max',
+            'lastName' => 'Mustermann',
+        ]);
+
+        static::assertNull($this->getCustomer()->getVatIdCountryId());
+    }
+
+    /**
+     * @param list<string> $vatIds
+     */
+    private function changeProfileWithVatIds(array $vatIds): void
+    {
+        $this->browser->request('POST', '/store-api/account/change-profile', [
+            'salutationId' => $this->getValidSalutationId(),
+            'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+            'firstName' => 'Max',
+            'lastName' => 'Mustermann',
+            'company' => 'Test Company',
+            'vatIds' => $vatIds,
+        ]);
+
+        $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertTrue($response['success'] ?? false, (string) $this->browser->getResponse()->getContent());
+    }
+
     /**
      * @return list<string>
      */
@@ -825,11 +985,34 @@ class ChangeCustomerProfileRouteTest extends TestCase
         return $customerId;
     }
 
+    /**
+     * @param array<string, mixed> $country
+     */
+    private function createAddressInNewCountry(array $country): string
+    {
+        $addressId = Uuid::randomHex();
+
+        static::getContainer()->get('customer_address.repository')->create([[
+            'id' => $addressId,
+            'customerId' => $this->customerId,
+            'firstName' => 'Max',
+            'lastName' => 'Mustermann',
+            'street' => 'Teststraße 1',
+            'city' => 'Wien',
+            'zipcode' => '1010',
+            'salutationId' => $this->getValidSalutationId(),
+            'country' => ['name' => 'VAT Test Country', ...$country],
+        ]], Context::createDefaultContext());
+
+        return $addressId;
+    }
+
     private function setVatIdOfTheCountryToValidateFormat(): void
     {
+        // Only a member state honours the VAT ID patterns of the other ones
         static::getContainer()->get(Connection::class)
             ->executeStatement(
-                'UPDATE `country` SET `check_vat_id_pattern` = 1, `vat_id_pattern` = "(DE)?[0-9]{9}"
+                'UPDATE `country` SET `is_eu` = 1, `check_vat_id_pattern` = 1, `vat_id_pattern` = "(DE)?[0-9]{9}"
                  WHERE id = :id',
                 [
                     'id' => Uuid::fromHexToBytes($this->getValidCountryId($this->ids->create('sales-channel'))),

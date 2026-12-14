@@ -140,6 +140,7 @@ describe('core/service/documentV2.service.ts', () => {
                 documentComment: '',
                 documentDate: expect.any(String),
                 documentNumber: '',
+                orderDeliveryId: null,
                 requestedFileFormats: [],
             },
         ],
@@ -195,6 +196,7 @@ describe('core/service/documentV2.service.ts', () => {
         [FILE_FORMATS.HTML, 'sw-order.components.createDocumentModal.fileFormats.html'],
         [FILE_FORMATS.PDF, 'sw-order.components.createDocumentModal.fileFormats.pdf'],
         [FILE_FORMATS.ZUGFERD_XML, 'sw-order.components.createDocumentModal.fileFormats.zugferdXml'],
+        ['xml', 'sw-order.components.createDocumentModal.fileFormats.zugferdXml'],
         [FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, 'sw-order.components.createDocumentModal.fileFormats.zugferdEmbeddedPdf'],
         ['foo', 'sw-order.components.createDocumentModal.fileFormats.foo'],
     ])('should get correct file format snippet', (fileFormat, expectedSnippet) => {
@@ -270,6 +272,27 @@ describe('core/service/documentV2.service.ts', () => {
         expect(documentV2Service.getDocumentTypeLabel('swag_warranty')).toBe('swag_warranty');
         expect(documentV2Service.getDocumentTypeLabel('swag_warranty', {})).toBe('swag_warranty');
 
+        snippetSpy.mockRestore();
+    });
+
+    it('names the translated document type in the duplicate document number error', () => {
+        const $t = jest.fn((key, values) => `${key} ${JSON.stringify(values)}`);
+        const appSpy = jest.spyOn(Shopware.Application, 'getApplicationRoot').mockReturnValue({ $t });
+        const snippetSpy = jest.spyOn(Shopware, 'Snippet', 'get').mockReturnValue({
+            t: () => 'Invoice',
+            te: () => true,
+        });
+
+        const documentV2Service = new DocumentV2Service();
+
+        expect(
+            documentV2Service.getErrorTranslation('DOCUMENT_V2__DOCUMENT_NUMBER_ALREADY_EXISTS', {
+                documentNumber: '1001',
+                documentType: DOCUMENT_TYPES.INVOICE,
+            }),
+        ).toBe('sw-order.documentCard.error.duplicateDocumentNumber {"documentNumber":"1001","documentType":"Invoice"}');
+
+        appSpy.mockRestore();
         snippetSpy.mockRestore();
     });
 

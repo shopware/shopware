@@ -8,23 +8,15 @@ const {
     ShopwareSetupInternalError,
     ShopwareSetupTransformError,
 } = require('../../build/vue-setup-transform');
+const path = require('node:path');
+const { isDependencyFile } = require('./isDependencyFile');
+
+/** The tools of the Administration, such as the compare page of the public API, build their `.vue` files themselves. */
+const TOOLING_ROOT = `${path.resolve(__dirname, '../../scripts')}/`.replace(/\\/g, '/');
 
 /**
  * @typedef {object} JestTransformerConfig
  */
-
-/**
- * Whether a file belongs to an installed dependency.
- *
- * Mirrors the Vite plugin's guard. Needed despite Jest's default `transformIgnorePatterns`, because
- * the Jest config un-ignores `@shopware-ag/meteor-component-library`, which ships Options-API `.vue` files.
- *
- * @param {string} filename
- * @returns {boolean}
- */
-function isDependencyFile(filename) {
-    return filename.replace(/\\/g, '/').includes('/node_modules/');
-}
 
 /**
  * Applies the shared pre-Vue transform before delegating to vue-jest.
@@ -34,7 +26,9 @@ function isDependencyFile(filename) {
  * @returns {string}
  */
 function transformSource(source, filename) {
-    if (isDependencyFile(filename)) {
+    // Mirrors the Vite plugin's guard. Needed because the Jest config transforms `node_modules` as well,
+    // and `@shopware-ag/meteor-component-library` ships Options-API `.vue` files.
+    if (isDependencyFile(filename) || filename.replace(/\\/g, '/').startsWith(TOOLING_ROOT)) {
         return source;
     }
 

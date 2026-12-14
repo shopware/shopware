@@ -12,10 +12,12 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
-use Shopware\Core\Framework\App\Exception\AppRegistrationException;
 use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
 use Shopware\Core\Framework\App\Hmac\Guzzle\AuthMiddleware;
 use Shopware\Core\Framework\App\Manifest\Manifest;
+use Shopware\Core\Framework\App\Recovery\AppSecret;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
+use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -28,6 +30,8 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 class AppRegistrationService
 {
+    public const APP_SECRET_TYPE_UNCONFIRMED = 'unconfirmed';
+
     /**
      * Upper bound on the unconfirmed-secret list. Each interrupted rotation or recovery prepends one mint;
      * without a cap the list would grow unbounded. An app realistically only holds its committed secret plus
@@ -47,6 +51,7 @@ class AppRegistrationService
         private readonly string $shopwareVersion,
         private readonly ClockInterface $clock,
         private readonly LoggerInterface $logger,
+        private readonly AppSecretStore $appSecretStore,
     ) {
     }
 
@@ -86,6 +91,8 @@ class AppRegistrationService
         }
 
         $app = $this->fetchApp($id, $context);
+        $shopId = $this->fetchShopId($app);
+
         $currentSecret = $appHeldSecret ?? $app->getAppSecret();
         $logContext = ['appId' => $app->getId(), 'appName' => $app->getName()];
 
@@ -107,14 +114,12 @@ class AppRegistrationService
             );
         }
 
-        // Build the payload first — a failure here (e.g. the shop id lookup) must not leave a false
-        // unconfirmed record, since no confirm was ever sent.
-        $confirmationPayload = $this->getConfirmationPayload($app, $secretAccessKey);
+        $confirmationPayload = $this->getConfirmationPayload($app, $secretAccessKey, $shopId);
 
         // Save the minted secret as unconfirmed BEFORE the confirm leaves. If we crash between confirm and
         // commit, this is the only record of a secret the app may already hold — what recovery re-registers
         // against.
-        $this->saveUnconfirmedAppSecrets($app->getId(), $context, $secret);
+        $this->saveUnconfirmedAppSecrets($app->getName(), $secret);
 
         try {
             // A re-registration confirm carries two signatures: shopware-shop-signature signed with the new
@@ -124,7 +129,7 @@ class AppRegistrationService
         } catch (ClientException $e) {
             // A 4xx means the app answered and clearly rejected the confirm. Drop the rejected secret so
             // app_secret stays on the current (old) value; both sides now agree on the old secret.
-            $this->dropRejectedAppSecret($app->getId(), $context, $secret);
+            $this->appSecretStore->forget(self::APP_SECRET_TYPE_UNCONFIRMED, $app->getName(), $secret);
 
             $this->logger->warning('App secret rotation rejected by app, kept current secret', $logContext);
 
@@ -138,9 +143,18 @@ class AppRegistrationService
         }
 
         // Confirmed (2xx): set app_secret to the new value and clear the unconfirmed secret.
-        $this->commitAppSecret($app->getId(), $context, $secret);
+        $this->commitAppSecret($app, $context, $secret);
 
         $this->logger->info('App secret committed after confirmation', $logContext);
+    }
+
+    private function fetchShopId(AppEntity $app): ShopId
+    {
+        try {
+            return $this->shopIdProvider->getShopId();
+        } catch (ShopIdChangeSuggestedException $e) {
+            throw AppException::registrationFailed($app->getName(), $e->getMessage());
+        }
     }
 
     private function registrationFailedFromResponse(AppEntity $app, GuzzleException $e): AppException
@@ -181,48 +195,33 @@ class AppRegistrationService
         return $this->parseResponse($manifest->getMetadata()->getName(), $handshake, $response);
     }
 
-    private function saveUnconfirmedAppSecrets(string $id, Context $context, #[\SensitiveParameter] string $secret): void
+    private function saveUnconfirmedAppSecrets(string $appName, #[\SensitiveParameter] string $secret): void
     {
-        $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($id, $secret): void {
-            // Prepend, most-recent first: a recovery adds its new mint ahead of the ones it is still trying.
-            $unconfirmed = $this->fetchApp($id, $context)->getUnconfirmedAppSecrets() ?? [];
-            $unconfirmed = array_values(array_unique(array_merge([$secret], $unconfirmed)));
-            if (\count($unconfirmed) > self::MAX_UNCONFIRMED_APP_SECRETS) {
-                // Evict the newest of the old mints, never the tail: in a stuck-ambiguous loop the oldest
-                // entry is the secret the app most likely holds, so it must survive the cap.
-                array_splice(
-                    $unconfirmed,
-                    self::MAX_UNCONFIRMED_APP_SECRETS - 1,
-                    \count($unconfirmed) - self::MAX_UNCONFIRMED_APP_SECRETS
-                );
+        $this->appSecretStore->add(self::APP_SECRET_TYPE_UNCONFIRMED, new AppSecret($appName, $secret));
+
+        $unconfirmed = $this->appSecretStore->find(self::APP_SECRET_TYPE_UNCONFIRMED, $appName);
+        if (\count($unconfirmed) > self::MAX_UNCONFIRMED_APP_SECRETS) {
+            // Evict the newest of the old mints, never the tail: in a stuck-ambiguous loop the oldest
+            // entry is the secret the app most likely holds, so it must survive the cap.
+            $evicted = \array_slice(
+                $unconfirmed,
+                self::MAX_UNCONFIRMED_APP_SECRETS - 1,
+                \count($unconfirmed) - self::MAX_UNCONFIRMED_APP_SECRETS
+            );
+
+            foreach ($evicted as $evictedSecret) {
+                $this->appSecretStore->forget(self::APP_SECRET_TYPE_UNCONFIRMED, $appName, $evictedSecret->secret);
             }
-
-            $this->appRepository->update([['id' => $id, 'unconfirmedAppSecrets' => $unconfirmed]], $context);
-        });
+        }
     }
 
-    private function commitAppSecret(string $id, Context $context, #[\SensitiveParameter] string $secret): void
+    private function commitAppSecret(AppEntity $app, Context $context, #[\SensitiveParameter] string $secret): void
     {
-        $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($id, $secret): void {
-            $this->appRepository->update([['id' => $id, 'appSecret' => $secret, 'unconfirmedAppSecrets' => null]], $context);
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($app, $secret): void {
+            $this->appRepository->update([['id' => $app->getId(), 'appSecret' => $secret]], $context);
         });
-    }
 
-    private function dropRejectedAppSecret(string $id, Context $context, #[\SensitiveParameter] string $rejectedSecret): void
-    {
-        $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($id, $rejectedSecret): void {
-            // A definitive 4xx rejected exactly this secret; remove it by value and keep any others a recovery
-            // is still trying. An empty list collapses to null so "has an unconfirmed" stays a null check.
-            $unconfirmed = array_values(array_filter(
-                $this->fetchApp($id, $context)->getUnconfirmedAppSecrets() ?? [],
-                static fn (string $secret): bool => $secret !== $rejectedSecret
-            ));
-
-            $this->appRepository->update([[
-                'id' => $id,
-                'unconfirmedAppSecrets' => $unconfirmed === [] ? null : $unconfirmed,
-            ]], $context);
-        });
+        $this->appSecretStore->forget(self::APP_SECRET_TYPE_UNCONFIRMED, $app->getName());
     }
 
     /**
@@ -288,23 +287,22 @@ class AppRegistrationService
             throw AppException::registrationFailed($appName, 'The app server provided an invalid proof');
         }
 
+        if (!isset($data['secret']) || !\is_string($data['secret']) || $data['secret'] === '') {
+            throw AppException::registrationFailed($appName, 'The app server provided no secret');
+        }
+
+        if (!isset($data['confirmation_url']) || !\is_string($data['confirmation_url']) || $data['confirmation_url'] === '') {
+            throw AppException::registrationFailed($appName, 'The app server provided no confirmation URL');
+        }
+
         return $data;
     }
 
     /**
      * @return array<string, string>
      */
-    private function getConfirmationPayload(AppEntity $app, #[\SensitiveParameter] string $secretAccessKey): array
+    private function getConfirmationPayload(AppEntity $app, #[\SensitiveParameter] string $secretAccessKey, ShopId $shopId): array
     {
-        try {
-            $shopId = $this->shopIdProvider->getShopId();
-        } catch (ShopIdChangeSuggestedException $e) {
-            throw AppRegistrationException::registrationFailed(
-                $app->getName(),
-                $e->getMessage(),
-            );
-        }
-
         // We can safely assume that the app has an integration because it is created together with the app
         // and explicitly fetched in the ::getApp() method below.
         $integration = $app->getIntegration();

@@ -27,13 +27,14 @@ use Shopware\Core\Checkout\Order\Exception\EmptyCartException;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\OrderException;
-use Shopware\Core\Checkout\Promotion\Cart\PromotionItemBuilder;
+use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
 use Shopware\Core\Content\Product\Exception\ProductNotFoundException;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InconsistentCriteriaIdsException;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
@@ -65,7 +66,6 @@ class RecalculationService
         protected EntityRepository $orderDeliveryRepository,
         protected Processor $processor,
         private readonly CartRuleLoader $cartRuleLoader,
-        private readonly PromotionItemBuilder $promotionItemBuilder,
         private readonly LineItemFactoryRegistry $lineItemFactory,
     ) {
     }
@@ -85,9 +85,9 @@ class RecalculationService
 
         $salesChannelContext = $this->orderConverter->assembleSalesChannelContext($order, $context, $salesChannelContextOptions);
         $cart = $this->orderConverter->convertToCart($order, $context);
-        $recalculatedCart = $this->recalculateCart($cart, $salesChannelContext);
+        $recalculatedCart = $this->recalculateCart($cart, $salesChannelContext, $order);
 
-        $conversionContext = $this->getOrderConversionContext()->setIncludeDeliveries($cart->getLineItems()->count() > 0);
+        $conversionContext = $this->getOrderConversionContext($order)->setIncludeDeliveries($cart->getLineItems()->count() > 0);
         $orderData = $this->orderConverter->convertToOrder($recalculatedCart, $salesChannelContext, $conversionContext);
 
         $this->upsertRecalculatedOrder($orderData, $order, $salesChannelContext->getContext(), true);
@@ -141,7 +141,7 @@ class RecalculationService
         $knownLineItemIds = $cart->getLineItems()->getKeys();
         $cart->add($lineItem);
 
-        $recalculatedCart = $this->recalculateCart($cart, $salesChannelContext);
+        $recalculatedCart = $this->recalculateCart($cart, $salesChannelContext, $order);
 
         foreach ($this->resolveAddedLineItems($recalculatedCart, $lineItem->getId(), $knownLineItemIds) as $addedLineItem) {
             if ($addedLineItem->isShippingCostAware()) {
@@ -149,7 +149,7 @@ class RecalculationService
             }
         }
 
-        $conversionContext = $this->getOrderConversionContext()->setIncludeDeliveries(true);
+        $conversionContext = $this->getOrderConversionContext($order)->setIncludeDeliveries(true);
         $orderData = $this->orderConverter->convertToOrder($recalculatedCart, $salesChannelContext, $conversionContext);
 
         $this->upsertRecalculatedOrder($orderData, $order, $salesChannelContext->getContext());
@@ -168,14 +168,14 @@ class RecalculationService
         $cart = $this->orderConverter->convertToCart($order, $context);
         $cart->add($lineItem);
 
-        $recalculatedCart = $this->recalculateCart($cart, $salesChannelContext);
+        $recalculatedCart = $this->recalculateCart($cart, $salesChannelContext, $order);
 
         $recalculatedLineItem = $recalculatedCart->get($lineItem->getId());
         if ($recalculatedLineItem?->isShippingCostAware()) {
             $this->addLineItemToDeliveryPosition($recalculatedLineItem, $recalculatedCart);
         }
 
-        $conversionContext = $this->getOrderConversionContext();
+        $conversionContext = $this->getOrderConversionContext($order);
         $orderData = $this->orderConverter->convertToOrder($recalculatedCart, $salesChannelContext, $conversionContext);
 
         $this->upsertRecalculatedOrder($orderData, $order, $salesChannelContext->getContext());
@@ -188,12 +188,15 @@ class RecalculationService
         $salesChannelContext = $this->orderConverter->assembleSalesChannelContext($order, $context);
         $cart = $this->orderConverter->convertToCart($order, $context);
 
-        $promotionLineItem = $this->promotionItemBuilder->buildPlaceholderItem($code);
+        $promotionLineItem = $this->lineItemFactory->create([
+            'type' => LineItem::PROMOTION_LINE_ITEM_TYPE,
+            'referencedId' => $code,
+        ], $salesChannelContext);
 
         $cart->add($promotionLineItem);
-        $recalculatedCart = $this->recalculateCart($cart, $salesChannelContext);
+        $recalculatedCart = $this->recalculateCart($cart, $salesChannelContext, $order);
 
-        $conversionContext = $this->getOrderConversionContext();
+        $conversionContext = $this->getOrderConversionContext($order);
         $orderData = $this->orderConverter->convertToOrder($recalculatedCart, $salesChannelContext, $conversionContext);
 
         $this->upsertRecalculatedOrder($orderData, $order, $salesChannelContext->getContext());
@@ -242,9 +245,9 @@ class RecalculationService
 
         $cart = $this->orderConverter->convertToCart($order, $context);
 
-        $recalculatedCart = $this->recalculateCart($cart, $salesChannelContext);
+        $recalculatedCart = $this->recalculateCart($cart, $salesChannelContext, $order);
 
-        $conversionContext = $this->getOrderConversionContext()->setIncludeDeliveries(!$skipAutomaticPromotions);
+        $conversionContext = $this->getOrderConversionContext($order)->setIncludeDeliveries(!$skipAutomaticPromotions);
         $orderData = $this->orderConverter->convertToOrder($recalculatedCart, $salesChannelContext, $conversionContext);
 
         $this->upsertRecalculatedOrder($orderData, $order, $salesChannelContext->getContext(), true);
@@ -266,7 +269,7 @@ class RecalculationService
             throw CartException::addressNotFound($customerAddressId);
         }
 
-        $newOrderAddress = AddressTransformer::transform($customerAddress);
+        $newOrderAddress = AddressTransformer::transformForUpdate($customerAddress);
         $newOrderAddress['id'] = $orderAddressId;
         $this->orderAddressRepository->upsert([$newOrderAddress], $context);
     }
@@ -283,13 +286,14 @@ class RecalculationService
         $orderData['id'] = $order->getId();
         $orderData['stateId'] = $order->getStateId();
 
-        if ($order->getPrimaryOrderDelivery()?->getStateId() && isset($orderData['deliveries'][0])) {
-            $orderData['deliveries'][0]['stateId'] = $order->getPrimaryOrderDelivery()->getStateId();
-        }
-
         if (!Feature::isActive('v6.8.0.0')) {
-            if ($order->getDeliveries()?->first()?->getStateId() && isset($orderData['deliveries'][0])) {
-                $orderData['deliveries'][0]['stateId'] = $order->getDeliveries()->first()->getStateId();
+            /** @var array<array{id?: string}> $deliveries */
+            $deliveries = $orderData['deliveries'] ?? [];
+            $existingDeliveryIds = $order->getDeliveries()?->getKeys() ?? [];
+            foreach ($deliveries as $index => $delivery) {
+                if (\in_array($delivery['id'] ?? null, $existingDeliveryIds, true)) {
+                    unset($orderData['deliveries'][$index]['stateId']);
+                }
             }
         }
 
@@ -300,7 +304,7 @@ class RecalculationService
         $this->deleteOldDiscountDeliveries($orderData, $order, $context);
 
         // change scope to be able to write protected state fields of transactions and deliveries
-        $context->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderRepository->upsert([$orderData], $context));
+        $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): EntityWrittenContainerEvent => $this->orderRepository->upsert([$orderData], $context));
     }
 
     /**
@@ -313,8 +317,8 @@ class RecalculationService
         $toDeleteIds = \array_values(\array_diff($originalIds, $newIds));
 
         if ($toDeleteIds !== []) {
-            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderLineItemRepository->delete(
-                \array_map(static fn (string $id) => ['id' => $id], $toDeleteIds),
+            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): EntityWrittenContainerEvent => $this->orderLineItemRepository->delete(
+                \array_map(static fn (string $id): array => ['id' => $id], $toDeleteIds),
                 $context
             ));
         }
@@ -337,17 +341,17 @@ class RecalculationService
         }
 
         $newIds = \array_column(
-            \array_filter($deliveries, static fn (array $delivery) => $delivery['shippingCosts']->getTotalPrice() < 0),
+            \array_filter($deliveries, static fn (array $delivery): bool => $delivery['shippingCosts']->getTotalPrice() < 0),
             'id',
         );
         $originalIds = $order->getDeliveries()?->filter(
-            static fn (OrderDeliveryEntity $delivery) => $delivery->getShippingCosts()->getTotalPrice() < 0,
+            static fn (OrderDeliveryEntity $delivery): bool => $delivery->getShippingCosts()->getTotalPrice() < 0,
         )->getKeys() ?? [];
         $toDeleteIds = \array_values(\array_diff($originalIds, $newIds));
 
         if ($toDeleteIds !== []) {
-            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderDeliveryRepository->delete(
-                \array_map(static fn (string $id) => ['id' => $id], $toDeleteIds),
+            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): EntityWrittenContainerEvent => $this->orderDeliveryRepository->delete(
+                \array_map(static fn (string $id): array => ['id' => $id], $toDeleteIds),
                 $context
             ));
         }
@@ -469,14 +473,21 @@ class RecalculationService
         $this->checkVersion($address);
     }
 
-    private function recalculateCart(Cart $cart, SalesChannelContext $context): Cart
+    private function recalculateCart(Cart $cart, SalesChannelContext $context, OrderEntity $order): Cart
     {
+        $keepOrderTransaction = $this->isAwaitingPayment($order);
+
         // we switch to the live version that we don't have to consider live version fallbacks inside the calculation
-        return $context->live(function ($live) use ($cart): Cart {
+        return $context->live(function ($live) use ($cart, $keepOrderTransaction): Cart {
+            $permissions = [
+                ...$live->getPermissions(),
+                CheckoutPermissions::KEEP_ORDER_TRANSACTION => $keepOrderTransaction,
+            ];
+
             /** @deprecated tag:v6.8.0 - `$isRecalculation` will be removed */
             $behavior = Feature::silent(
                 'v6.8.0.0',
-                fn (): CartBehavior => new CartBehavior($live->getPermissions(), true, isRecalculation: !Feature::isActive('v6.8.0.0')),
+                fn (): CartBehavior => new CartBehavior($permissions, true, isRecalculation: !Feature::isActive('v6.8.0.0')),
             );
 
             // all prices are now prepared for calculation - starts the cart calculation
@@ -484,22 +495,34 @@ class RecalculationService
 
             // validate cart against the context rules
             $validatedCart = $this->cartRuleLoader->loadByCart($live, $cart, $behavior)->getCart();
-            $validatedIds = $validatedCart->getErrors()->map(static fn (Error $error) => $error->getId());
+            $validatedIds = $validatedCart->getErrors()->map(static fn (Error $error): string => $error->getId());
 
             $validatedCart->addErrors(...$cart->getErrors()->filter(
-                static fn (Error $error) => !$error->isPersistent() && !\in_array($error->getId(), $validatedIds, true)
+                static fn (Error $error): bool => !$error->isPersistent() && !\in_array($error->getId(), $validatedIds, true)
             ));
 
             return $validatedCart;
         });
     }
 
-    private function getOrderConversionContext(): OrderConversionContext
+    private function getOrderConversionContext(OrderEntity $order): OrderConversionContext
     {
         return (new OrderConversionContext())
             ->setIncludeCustomer(false)
             ->setIncludeBillingAddress(false)
-            ->setIncludeTransactions(false)
+            ->setIncludeTransactions($this->isAwaitingPayment($order))
             ->setIncludePersistentData(false);
+    }
+
+    private function isAwaitingPayment(OrderEntity $order): bool
+    {
+        $primaryOrderTransactionId = $order->getPrimaryOrderTransactionId();
+        if ($primaryOrderTransactionId === null) {
+            return false;
+        }
+
+        $state = $order->getTransactions()?->get($primaryOrderTransactionId)?->getStateMachineState()?->getTechnicalName();
+
+        return \in_array($state, OrderService::ALLOWED_TRANSACTION_STATES, true);
     }
 }

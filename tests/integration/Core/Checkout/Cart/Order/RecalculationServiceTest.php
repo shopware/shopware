@@ -11,11 +11,14 @@ use Shopware\Core\Checkout\Cart\Delivery\DeliveryCalculator;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\DeliveryCollection;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\DeliveryDate;
+use Shopware\Core\Checkout\Cart\Delivery\Struct\DeliveryPosition;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\DeliveryPositionCollection;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\ShippingLocation;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItem\LineItemCollection;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\ProductLineItemFactory;
+use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\PromotionLineItemFactory;
+use Shopware\Core\Checkout\Cart\Order\OrderConversionContext;
 use Shopware\Core\Checkout\Cart\Order\OrderConverter;
 use Shopware\Core\Checkout\Cart\Order\OrderPersister;
 use Shopware\Core\Checkout\Cart\Order\RecalculationService;
@@ -25,18 +28,22 @@ use Shopware\Core\Checkout\Cart\Processor;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRule;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
-use Shopware\Core\Checkout\Cart\Transaction\Struct\TransactionCollection;
+use Shopware\Core\Checkout\Cart\Transaction\Struct\Transaction;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryStates;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionDefinition;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionDiscountUnknownConditionError;
-use Shopware\Core\Checkout\Promotion\Cart\PromotionItemBuilder;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionProcessor;
 use Shopware\Core\Checkout\Shipping\Aggregate\ShippingMethodPrice\ShippingMethodPriceCollection;
 use Shopware\Core\Checkout\Shipping\ShippingMethodCollection;
@@ -47,6 +54,7 @@ use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Feature;
@@ -63,6 +71,9 @@ use Shopware\Core\System\DeliveryTime\DeliveryTimeEntity;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\StateMachine\Aggregation\StateMachineTransition\StateMachineTransitionActions;
+use Shopware\Core\System\StateMachine\StateMachineRegistry;
+use Shopware\Core\System\StateMachine\Transition;
 use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
 use Shopware\Core\Test\Stub\Rule\TrueRule;
 use Shopware\Core\Test\TestDefaults;
@@ -336,13 +347,11 @@ class RecalculationServiceTest extends TestCase
         // set token to be equal for further comparison
         $cart->setToken($convertedCart->getToken());
 
-        // transactions are currently not supported so they are excluded for comparison
-        $cart->setTransactions(new TransactionCollection());
-
         $this->removeExtensions($cart);
         $this->removeExtensions($convertedCart);
 
         // remove delivery information from line items
+        // the order stores the GARAN label each product was placed with, none for these products
 
         foreach ($cart->getDeliveries() as $delivery) {
             // remove address from ShippingLocation
@@ -352,10 +361,12 @@ class RecalculationServiceTest extends TestCase
             foreach ($delivery->getPositions() as $position) {
                 $position->getLineItem()->setDeliveryInformation(null);
                 $position->getLineItem()->setQuantityInformation(null);
+                $position->getLineItem()->setPayloadValue('garanLabel', null);
 
                 foreach ($position->getLineItem()->getChildren() as $lineItem) {
                     $lineItem->setDeliveryInformation(null);
                     $lineItem->setQuantityInformation(null);
+                    $lineItem->setPayloadValue('garanLabel', null);
                 }
             }
 
@@ -365,11 +376,13 @@ class RecalculationServiceTest extends TestCase
         foreach ($cart->getLineItems()->getFlat() as $lineItem) {
             $lineItem->setDeliveryInformation(null);
             $lineItem->setQuantityInformation(null);
+            $lineItem->setPayloadValue('garanLabel', null);
         }
 
         $this->resetDataTimestamps($cart->getLineItems());
         foreach ($cart->getDeliveries() as $delivery) {
             $this->resetDataTimestamps($delivery->getPositions()->getLineItems());
+            $delivery->setRuleIds(null);
         }
         $cart->setRuleIds([]);
         // The behaviour will be set during the process, therefore we remove it here
@@ -565,6 +578,103 @@ class RecalculationServiceTest extends TestCase
         static::assertSame(19.0, $firstTax->getTaxRate());
         static::assertNotNull($lastTax);
         static::assertSame(5.0, $lastTax->getTaxRate());
+    }
+
+    public function testRecalculationMovesTheOpenTransactionToTheNewTotal(): void
+    {
+        $order = $this->persistCart($this->generateDemoCart());
+        $orderId = $order['orderId'];
+        $transactionId = $this->fetchOrderWithTransactions($orderId, $this->context)->getPrimaryOrderTransactionId();
+
+        $versionId = $this->createVersionedOrder($orderId);
+        $this->addProductToVersionedOrder('Test', 10.0, 19.0, $orderId, $versionId, $order['total']);
+
+        $versionedOrder = $this->fetchOrderWithTransactions($orderId, $this->context->createWithVersionId($versionId));
+        static::assertNotNull($versionedOrder->getTransactions());
+        static::assertCount(1, $versionedOrder->getTransactions());
+
+        $transaction = $versionedOrder->getTransactions()->first();
+        static::assertNotNull($transaction);
+        static::assertSame($transactionId, $transaction->getId());
+        static::assertSame(OrderTransactionStates::STATE_OPEN, $transaction->getStateMachineState()?->getTechnicalName());
+        static::assertSame($versionedOrder->getAmountTotal(), $transaction->getAmount()->getTotalPrice());
+        static::assertNotSame($order['total'], $transaction->getAmount()->getTotalPrice());
+    }
+
+    public function testRecalculationKeepsTheAmountOfAPaidTransaction(): void
+    {
+        $order = $this->persistCart($this->generateDemoCart());
+        $orderId = $order['orderId'];
+
+        $transactionId = $this->fetchOrderWithTransactions($orderId, $this->context)->getPrimaryOrderTransactionId();
+        static::assertNotNull($transactionId);
+        static::getContainer()->get(StateMachineRegistry::class)->transition(
+            new Transition(OrderTransactionDefinition::ENTITY_NAME, $transactionId, StateMachineTransitionActions::ACTION_PAID, 'stateId'),
+            $this->context
+        );
+
+        $versionId = $this->createVersionedOrder($orderId);
+        $this->addProductToVersionedOrder('Test', 10.0, 19.0, $orderId, $versionId, $order['total']);
+
+        $transaction = $this->fetchOrderWithTransactions($orderId, $this->context->createWithVersionId($versionId))->getTransactions()?->first();
+        static::assertNotNull($transaction);
+        static::assertSame(OrderTransactionStates::STATE_PAID, $transaction->getStateMachineState()?->getTechnicalName());
+        static::assertSame($order['total'], $transaction->getAmount()->getTotalPrice());
+    }
+
+    public function testRecalculationKeepsThePayloadOfDeliveriesAndTransactions(): void
+    {
+        $cart = $this->generateDemoCart();
+        $cart->getDeliveries()->first()?->setPayload(['group' => 'now']);
+        $cart->getTransactions()->first()?->setPayload(['psp' => 'reference-1']);
+        $order = $this->persistCart($cart);
+
+        $versionId = $this->createVersionedOrder($order['orderId']);
+        $this->addProductToVersionedOrder('Test', 10.0, 19.0, $order['orderId'], $versionId, $order['total']);
+
+        $criteria = (new Criteria([$order['orderId']]))->addAssociations(['deliveries', 'transactions']);
+        $versionedOrder = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->first();
+        static::assertNotNull($versionedOrder);
+        static::assertSame(['group' => 'now'], $versionedOrder->getDeliveries()?->first()?->getPayload());
+        static::assertSame(['psp' => 'reference-1'], $versionedOrder->getTransactions()?->first()?->getPayload());
+    }
+
+    #[DataProvider('liveTransactionTransitionProvider')]
+    public function testMergeMovesTheTransactionOnlyWhileItStillAwaitsPayment(?string $liveTransition, bool $followsTheNewTotal): void
+    {
+        $order = $this->persistCart($this->generateDemoCart());
+        $orderId = $order['orderId'];
+        $transactionId = $this->fetchOrderWithTransactions($orderId, $this->context)->getPrimaryOrderTransactionId();
+        static::assertNotNull($transactionId);
+
+        $versionId = $this->createVersionedOrder($orderId);
+        $this->addProductToVersionedOrder('Test', 10.0, 19.0, $orderId, $versionId, $order['total']);
+
+        if ($liveTransition !== null) {
+            static::getContainer()->get(StateMachineRegistry::class)->transition(
+                new Transition(OrderTransactionDefinition::ENTITY_NAME, $transactionId, $liveTransition, 'stateId'),
+                $this->context
+            );
+        }
+
+        $this->orderRepository->merge($versionId, $this->context);
+
+        $mergedOrder = $this->fetchOrderWithTransactions($orderId, $this->context);
+        static::assertNotSame($order['total'], $mergedOrder->getAmountTotal());
+
+        $transaction = $mergedOrder->getTransactions()?->get($transactionId);
+        static::assertNotNull($transaction);
+        static::assertSame(
+            $followsTheNewTotal ? $mergedOrder->getAmountTotal() : $order['total'],
+            $transaction->getAmount()->getTotalPrice()
+        );
+    }
+
+    public static function liveTransactionTransitionProvider(): \Generator
+    {
+        yield 'still open' => [null, true];
+        yield 'partially paid during the edit' => [StateMachineTransitionActions::ACTION_PAID_PARTIALLY, false];
+        yield 'paid during the edit' => [StateMachineTransitionActions::ACTION_PAID, false];
     }
 
     public function testAddProductToOrderWithCustomerComment(): void
@@ -785,7 +895,8 @@ class RecalculationServiceTest extends TestCase
                 new DeliveryDate(new \DateTime(), new \DateTime()),
                 $shippingMethod,
                 new ShippingLocation(new CountryEntity(), null, $this->getCustomerAddress(Uuid::randomHex())),
-                new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection())
+                new CalculatedPrice(5, 5, new CalculatedTaxCollection(), new TaxRuleCollection()),
+                Delivery::DEFAULT_IDENTIFIER
             ),
         ]));
 
@@ -869,12 +980,36 @@ class RecalculationServiceTest extends TestCase
         static::assertNotSame($newPromotionDelivery->getId(), $promotionDelivery->getId());
     }
 
+    public function testRecalculationKeepsTheIdentifiersOfDeliveriesAndTransactions(): void
+    {
+        ['orderId' => $orderId] = $this->persistCart($this->generateDemoCart());
+        $versionId = $this->createVersionedOrder($orderId);
+        $promotionId = $this->createShippingDiscount(5.0);
+
+        [$order] = $this->applyAutomaticPromotions($orderId, $versionId, $promotionId);
+        [$recalculatedOrder] = $this->applyAutomaticPromotions($orderId, $versionId, $promotionId);
+
+        $promotionLineItem = $order->getLineItems()?->filterByType(PromotionProcessor::LINE_ITEM_TYPE)->first();
+        static::assertNotNull($promotionLineItem);
+        $expectedDeliveryIdentifiers = [Delivery::DEFAULT_IDENTIFIER, Delivery::DEFAULT_IDENTIFIER . '-' . $promotionLineItem->getIdentifier()];
+
+        foreach ([$order, $recalculatedOrder] as $orderVersion) {
+            $deliveryIdentifiers = array_values($orderVersion->getDeliveries()?->map(static fn (OrderDeliveryEntity $orderDelivery): ?string => $orderDelivery->getIdentifier()) ?? []);
+            sort($deliveryIdentifiers);
+            static::assertSame($expectedDeliveryIdentifiers, $deliveryIdentifiers);
+        }
+
+        $transactions = $this->fetchOrderWithTransactions($orderId, $this->context->createWithVersionId($versionId))->getTransactions();
+        static::assertNotNull($transactions);
+        static::assertSame([Transaction::DEFAULT_IDENTIFIER], array_values($transactions->map(static fn (OrderTransactionEntity $transaction): ?string => $transaction->getIdentifier())));
+    }
+
     public function testEditOrderWithFreeShippingPromotionKeepsDeliveryPositions(): void
     {
         // checkout an order with a 100% shipping discount promotion (shipping delivery + discount delivery)
         $this->createShippingDiscount(100, 'FREESHIP');
         $cart = $this->generateDemoCart();
-        $cart->add(static::getContainer()->get(PromotionItemBuilder::class)->buildPlaceholderItem('FREESHIP'));
+        $cart->add((new PromotionLineItemFactory())->create(['referencedId' => 'FREESHIP'], $this->salesChannelContext));
         $cart = static::getContainer()->get(Processor::class)->process($cart, $this->salesChannelContext, new CartBehavior());
         $orderId = $this->persistCart($cart)['orderId'];
 
@@ -892,14 +1027,119 @@ class RecalculationServiceTest extends TestCase
         static::assertNotNull($deliveries);
         static::assertCount(2, $deliveries);
 
-        $shipping = $deliveries->filter(static fn (OrderDeliveryEntity $delivery) => $delivery->getShippingCosts()->getTotalPrice() >= 0)->first();
-        $discount = $deliveries->filter(static fn (OrderDeliveryEntity $delivery) => $delivery->getShippingCosts()->getTotalPrice() < 0)->first();
+        $shipping = $deliveries->filter(static fn (OrderDeliveryEntity $delivery): bool => $delivery->getShippingCosts()->getTotalPrice() >= 0)->first();
+        $discount = $deliveries->filter(static fn (OrderDeliveryEntity $delivery): bool => $delivery->getShippingCosts()->getTotalPrice() < 0)->first();
         static::assertNotNull($shipping);
         static::assertNotNull($discount);
 
         // both initial products plus the newly added one keep a shipping position; the discount delivery has none
         static::assertCount(3, $shipping->getPositions() ?? []);
         static::assertCount(0, $discount->getPositions() ?? []);
+    }
+
+    public function testRecalculationKeepsThePositionOfEveryDelivery(): void
+    {
+        $cart = $this->generateDemoCart();
+        $delivery = $cart->getDeliveries()->first();
+        static::assertNotNull($delivery);
+        [$firstPosition, $secondPosition] = array_values($delivery->getPositions()->getElements());
+
+        $split = static function (DeliveryPosition $position, float $shippingCosts, string $id) use ($delivery): Delivery {
+            $positions = new DeliveryPositionCollection();
+            $positions->add($position);
+
+            $split = new Delivery(
+                $positions,
+                $delivery->getDeliveryDate(),
+                $delivery->getShippingMethod(),
+                $delivery->getLocation(),
+                new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
+                $id
+            );
+
+            return $split;
+        };
+
+        // the expensive delivery gets the lower id, so the recalculation loads it first
+        $ids = [Uuid::randomHex(), Uuid::randomHex()];
+        sort($ids);
+        [$expensiveId, $cheapId] = $ids;
+
+        $cart->setDeliveries(new DeliveryCollection([
+            $split($firstPosition, 1.0, $cheapId),
+            $split($secondPosition, 10.0, $expensiveId),
+        ]));
+        $orderId = $this->persistCartWithIdentifiersAsDeliveryIds($cart);
+
+        $versionContext = $this->context->createWithVersionId($this->createVersionedOrder($orderId));
+        static::getContainer()->get(RecalculationService::class)->recalculate($orderId, $versionContext);
+
+        foreach ([$this->context, $versionContext] as $context) {
+            $order = $this->orderRepository->search((new Criteria([$orderId]))->addAssociation('deliveries'), $context)->getEntities()->first();
+            static::assertNotNull($order);
+            static::assertSame($expensiveId, $order->getPrimaryOrderDeliveryId());
+
+            $deliveries = $order->getDeliveries();
+            static::assertNotNull($deliveries);
+            static::assertSame(1, $deliveries->get($cheapId)?->getPosition());
+            static::assertSame(2, $deliveries->get($expensiveId)?->getPosition());
+            static::assertSame([$cheapId, $expensiveId], $deliveries->getShipments($order->getPrimaryOrderDeliveryId())->getKeys());
+        }
+    }
+
+    public function testRecalculationKeepsTheStateOfEveryShipment(): void
+    {
+        $cart = $this->generateDemoCart();
+        $delivery = $cart->getDeliveries()->first();
+        static::assertNotNull($delivery);
+
+        $shipments = new DeliveryCollection();
+        $shipmentIds = [];
+        foreach (array_values($delivery->getPositions()->getElements()) as $index => $position) {
+            $id = Uuid::randomHex();
+            $shippingCosts = 10.0 * ($index + 1);
+            $shipments->add(new Delivery(
+                new DeliveryPositionCollection([$position]),
+                $delivery->getDeliveryDate(),
+                $delivery->getShippingMethod(),
+                $delivery->getLocation(),
+                new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
+                $id
+            ));
+            $shipmentIds[] = $id;
+        }
+        $cart->setDeliveries($shipments);
+        $orderId = $this->persistCartWithIdentifiersAsDeliveryIds($cart);
+
+        $expectedStates = [
+            $shipmentIds[0] => OrderDeliveryStates::STATE_PARTIALLY_SHIPPED,
+            $shipmentIds[1] => OrderDeliveryStates::STATE_SHIPPED,
+        ];
+        $stateMachineRegistry = static::getContainer()->get(StateMachineRegistry::class);
+        $stateMachineRegistry->transition(new Transition(OrderDeliveryDefinition::ENTITY_NAME, $shipmentIds[0], StateMachineTransitionActions::ACTION_SHIP_PARTIALLY, 'stateId'), $this->context);
+        $stateMachineRegistry->transition(new Transition(OrderDeliveryDefinition::ENTITY_NAME, $shipmentIds[1], StateMachineTransitionActions::ACTION_SHIP, 'stateId'), $this->context);
+
+        $versionId = $this->createVersionedOrder($orderId);
+        $this->createShippingDiscount(5.0);
+        static::getContainer()->get(RecalculationService::class)->applyAutomaticPromotions($orderId, $this->context->createWithVersionId($versionId));
+        $this->orderRepository->merge($versionId, $this->context);
+
+        $deliveries = $this->orderRepository->search(
+            (new Criteria([$orderId]))->addAssociation('deliveries.stateMachineState'),
+            $this->context
+        )->getEntities()->first()?->getDeliveries();
+        static::assertNotNull($deliveries);
+
+        $discountDeliveries = $deliveries->filter(static fn (OrderDeliveryEntity $orderDelivery): bool => $orderDelivery->getShippingCosts()->getTotalPrice() < 0);
+        static::assertNotCount(0, $discountDeliveries);
+        foreach ($discountDeliveries as $discountDelivery) {
+            $expectedStates[$discountDelivery->getId()] = OrderDeliveryStates::STATE_OPEN;
+        }
+
+        $states = $deliveries->map(static fn (OrderDeliveryEntity $orderDelivery): ?string => $orderDelivery->getStateMachineState()?->getTechnicalName());
+        ksort($expectedStates);
+        ksort($states);
+        static::assertSame($expectedStates, $states);
     }
 
     public function testRecalculationOfPinnedDisabledPromotion(): void
@@ -1152,7 +1392,7 @@ class RecalculationServiceTest extends TestCase
         static::assertInstanceOf(OrderEntity::class, $order);
 
         $lineItemWithInactiveProduct = $order->getLineItems()?->filter(
-            static fn (OrderLineItemEntity $lineItem) => $lineItem->getIdentifier() === $inactiveProductId
+            static fn (OrderLineItemEntity $lineItem): bool => $lineItem->getIdentifier() === $inactiveProductId
         )->first();
 
         static::assertNotNull($lineItemWithInactiveProduct);
@@ -1174,7 +1414,7 @@ class RecalculationServiceTest extends TestCase
         static::assertInstanceOf(OrderEntity::class, $order);
 
         $lineItemWithInactiveProduct = $order->getLineItems()?->filter(
-            static fn (OrderLineItemEntity $lineItem) => $lineItem->getIdentifier() === $inactiveProductId
+            static fn (OrderLineItemEntity $lineItem): bool => $lineItem->getIdentifier() === $inactiveProductId
         )->first();
 
         static::assertNull($lineItemWithInactiveProduct);
@@ -1389,6 +1629,15 @@ class RecalculationServiceTest extends TestCase
         $orderAddressId = $order->getAddresses()->first()?->getId();
         static::assertIsString($orderAddressId);
 
+        static::getContainer()->get('order_address.repository')->update([
+            [
+                'id' => $orderAddressId,
+                'company' => 'ACME Corp',
+                'department' => 'Purchasing',
+                'additionalAddressLine1' => 'Building 2',
+            ],
+        ], $this->context->createWithVersionId($versionId));
+
         $firstName = 'Replace first name';
         $lastName = 'Replace last name';
         $street = 'Replace street';
@@ -1436,6 +1685,9 @@ class RecalculationServiceTest extends TestCase
         static::assertSame($street, $orderAddress->getStreet());
         static::assertSame($city, $orderAddress->getCity());
         static::assertSame($zipcode, $orderAddress->getZipcode());
+        static::assertNull($orderAddress->getCompany());
+        static::assertNull($orderAddress->getDepartment());
+        static::assertNull($orderAddress->getAdditionalAddressLine1());
     }
 
     public function testRecalculationControllerWithEmptyLineItems(): void
@@ -1473,7 +1725,7 @@ class RecalculationServiceTest extends TestCase
         static::assertSame($order->getLineItems()->count(), 2);
 
         // delete all line items
-        $ids = $order->getLineItems()->fmap(static fn (OrderLineItemEntity $lineItem) => ['id' => $lineItem->getId()]);
+        $ids = $order->getLineItems()->fmap(static fn (OrderLineItemEntity $lineItem): array => ['id' => $lineItem->getId()]);
         static::getContainer()->get('order_line_item.repository')->delete(array_values($ids), $versionContext);
 
         $order = $this->orderRepository->search($criteria, $versionContext)->getEntities()->get($orderId);
@@ -1567,6 +1819,10 @@ class RecalculationServiceTest extends TestCase
                 $position->setExtensions([]);
                 $this->removeLineItemsExtension(new LineItemCollection([$position->getLineItem()]));
             }
+        }
+
+        foreach ($cart->getTransactions() as $transaction) {
+            $transaction->setExtensions([]);
         }
 
         $cart->setExtensions([]);
@@ -1762,11 +2018,9 @@ class RecalculationServiceTest extends TestCase
 
         $cart = $this->addProduct($cart, $productId1 ?? Uuid::randomHex());
 
-        $cart = $this->addProduct($cart, $productId2 ?? Uuid::randomHex(), [
+        return $this->addProduct($cart, $productId2 ?? Uuid::randomHex(), [
             'tax' => ['id' => Uuid::randomHex(), 'taxRate' => 5, 'name' => 'test'],
         ]);
-
-        return $cart;
     }
 
     /**
@@ -1836,6 +2090,33 @@ class RecalculationServiceTest extends TestCase
         ];
     }
 
+    private function persistCartWithIdentifiersAsDeliveryIds(Cart $cart): string
+    {
+        $order = static::getContainer()->get(OrderConverter::class)->convertToOrder($cart, $this->salesChannelContext, new OrderConversionContext());
+
+        /** @var list<array{identifier: string}> $deliveries */
+        $deliveries = $order['deliveries'];
+        $order['deliveries'] = array_map(static fn (array $delivery): array => [...$delivery, 'id' => $delivery['identifier']], $deliveries);
+        $order['primaryOrderDeliveryId'] = $deliveries[0]['identifier'];
+
+        $this->salesChannelContext->getContext()->scope(Context::SYSTEM_SCOPE, fn (Context $context): EntityWrittenContainerEvent => $this->orderRepository->create([$order], $context));
+
+        $orderId = $order['id'];
+        static::assertIsString($orderId);
+
+        return $orderId;
+    }
+
+    private function fetchOrderWithTransactions(string $orderId, Context $context): OrderEntity
+    {
+        $criteria = (new Criteria([$orderId]))->addAssociation('transactions.stateMachineState');
+
+        $order = $this->orderRepository->search($criteria, $context)->getEntities()->first();
+        static::assertNotNull($order);
+
+        return $order;
+    }
+
     private function createVersionedOrder(string $orderId): string
     {
         $this->getBrowser()->request(
@@ -1903,7 +2184,7 @@ class RecalculationServiceTest extends TestCase
         static::assertNotNull($order->getLineItems());
 
         $product = $order->getLineItems()->firstWhere(
-            static fn (OrderLineItemEntity $item) => $item->getIdentifier() === $productId,
+            static fn (OrderLineItemEntity $item): bool => $item->getIdentifier() === $productId,
         );
 
         static::assertNotNull($product);

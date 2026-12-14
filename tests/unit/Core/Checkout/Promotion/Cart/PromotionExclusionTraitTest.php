@@ -13,6 +13,7 @@ use Shopware\Core\Checkout\Promotion\Cart\PromotionExclusionTrait;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionProcessor;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Tests\Unit\Core\Checkout\Promotion\Cart\Stub\ExclusionTraitUser;
 
 /**
  * @internal
@@ -127,28 +128,5 @@ class PromotionExclusionTraitTest extends TestCase
             ->setPayloadValue('priority', $priority)
             ->setPayloadValue('exclusions', $exclusions)
             ->setPayloadValue('preventCombination', $preventCombination);
-    }
-}
-
-/**
- * @internal
- */
-class ExclusionTraitUser
-{
-    use PromotionExclusionTrait {
-        buildExclusions as public;
-        isExcluded as public;
-    }
-
-    /**
-     * @param array<string, bool> $requirements requirement check result per line item id
-     */
-    public function __construct(private readonly array $requirements = [])
-    {
-    }
-
-    private function isRequirementValid(LineItem $lineItem, Cart $calculated, SalesChannelContext $context): bool
-    {
-        return $this->requirements[$lineItem->getId()] ?? true;
     }
 }

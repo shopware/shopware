@@ -6,6 +6,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -15,16 +16,19 @@ use Psr\Log\NullLogger;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
+use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
 use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
 use Shopware\Core\Framework\App\Lifecycle\Registration\HandshakeFactory;
 use Shopware\Core\Framework\App\Lifecycle\Registration\PrivateHandshake;
 use Shopware\Core\Framework\App\Lifecycle\Registration\StoreHandshake;
 use Shopware\Core\Framework\App\Manifest\Manifest;
+use Shopware\Core\Framework\App\Recovery\AppSecret;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
+use Shopware\Core\Framework\App\ShopId\FingerprintComparisonResult;
 use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
@@ -280,29 +284,20 @@ class AppRegistrationServiceTest extends TestCase
             )
         );
         // Two-phase commit: the new secret is saved as unconfirmed before the confirm call, then promoted
-        // to app_secret and the unconfirmed fields cleared once the app accepts it.
-        $update = $this->exactly(2);
-        $appRepositoryMock->expects($update)
+        // to app_secret and the unconfirmed secrets cleared once the app accepts it.
+        $appRepositoryMock->expects($this->once())
             ->method('update')
-            ->willReturnCallback(function (array $payload) use ($update): EntityWrittenContainerEvent {
-                if ($update->numberOfInvocations() === 1) {
-                    static::assertSame($this->testApp->getId(), $payload[0]['id']);
-                    static::assertSame(['4pp-s3cr3t'], $payload[0]['unconfirmedAppSecrets']);
-                } else {
-                    static::assertSame(
-                        [[
-                            'id' => $this->testApp->getId(),
-                            'appSecret' => '4pp-s3cr3t',
-                            'unconfirmedAppSecrets' => null,
-                        ]],
-                        $payload
-                    );
-                }
+            ->with([['id' => $this->testApp->getId(), 'appSecret' => '4pp-s3cr3t']]);
 
-                return static::createStub(EntityWrittenContainerEvent::class);
-            });
+        $appSecretStore = $this->createMock(AppSecretStore::class);
+        $appSecretStore->expects($this->once())
+            ->method('add')
+            ->with(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, new AppSecret('test', '4pp-s3cr3t'));
+        $appSecretStore->expects($this->once())
+            ->method('forget')
+            ->with(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, 'test');
 
-        $appRegistrationService = $this->createService($appRepositoryMock);
+        $appRegistrationService = $this->createService($appRepositoryMock, appSecretStore: $appSecretStore);
         $appRegistrationService->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
     }
 
@@ -450,6 +445,27 @@ class AppRegistrationServiceTest extends TestCase
         $this->appRegistrationService->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
     }
 
+    public function testRegistrationFailsWhenTheAppServerSendsNoSecret(): void
+    {
+        $this->expectExceptionObject(AppException::registrationFailed('test', 'The app server provided no secret'));
+
+        $this->registerWithAppServerResponse(['proof' => 'proof', 'confirmation_url' => 'https://app.server/confirm']);
+    }
+
+    public function testRegistrationFailsWhenTheAppServerSendsASecretThatIsNotAString(): void
+    {
+        $this->expectExceptionObject(AppException::registrationFailed('test', 'The app server provided no secret'));
+
+        $this->registerWithAppServerResponse(['proof' => 'proof', 'secret' => 1337, 'confirmation_url' => 'https://app.server/confirm']);
+    }
+
+    public function testRegistrationFailsWhenTheAppServerSendsNoConfirmationUrl(): void
+    {
+        $this->expectExceptionObject(AppException::registrationFailed('test', 'The app server provided no confirmation URL'));
+
+        $this->registerWithAppServerResponse(['proof' => 'proof', 'secret' => '4pp-s3cr3t']);
+    }
+
     public function testKeepsPendingSecretWhenHandshakeFailsWithClientError(): void
     {
         $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
@@ -498,69 +514,23 @@ class AppRegistrationServiceTest extends TestCase
             ->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
     }
 
-    public function testDoesNotPersistUnconfirmedSecretWhenConfirmationPayloadCannotBeBuilt(): void
-    {
-        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
-
-        $handshake = new PrivateHandshake(
-            'https://shopware.swag',
-            's3cr3t',
-            'https://app.server/register',
-            'test',
-            'shop-id',
-            '6.5.2.0',
-            new NativeClock()
-        );
-
-        $handshakeMock = static::createStub(PrivateHandshake::class);
-        $handshakeMock->method('assembleRequest')->willReturn($handshake->assembleRequest());
-        $handshakeMock->method('fetchAppProof')->willReturn('proof');
-
-        $this->handshakeFactoryMock->expects($this->once())
-            ->method('create')
-            ->willReturn($handshakeMock);
-
-        $this->mockHandler->append(
-            new Response(
-                SymfonyResponse::HTTP_OK,
-                body: json_encode([
-                    'proof' => 'proof',
-                    'secret' => '4pp-s3cr3t',
-                    'confirmation_url' => 'https://app.server/confirm',
-                ], \JSON_THROW_ON_ERROR)
-            ),
-        );
-
-        // A failure while building the confirm payload happens before any confirm is sent: no unconfirmed
-        // record may be written for a secret the app was never asked to confirm.
-        $shopIdProviderMock = static::createStub(ShopIdProvider::class);
-        $shopIdProviderMock->method('getShopId')->willThrowException(new \RuntimeException('shop id backend failed'));
-
-        $appRepositoryMock = $this->createMock(EntityRepository::class);
-        $appRepositoryMock->method('search')->willReturn(
-            new EntitySearchResult(
-                'app',
-                1,
-                new AppCollection([$this->testApp]),
-                null,
-                new Criteria(),
-                Context::createDefaultContext()
-            )
-        );
-        $appRepositoryMock->expects($this->never())->method('update');
-
-        $this->expectExceptionObject(new \RuntimeException('shop id backend failed'));
-
-        $this->createService($appRepositoryMock, $shopIdProviderMock)
-            ->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
-    }
-
     public function testMintingASixthUnconfirmedSecretEvictsTheNewestOldMintAndKeepsTheOldest(): void
     {
         $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
 
         // old-1 is the newest previous mint, old-5 the oldest — the secret the app most likely still holds.
-        $this->testApp->setUnconfirmedAppSecrets(['old-1', 'old-2', 'old-3', 'old-4', 'old-5']);
+        $appSecretStore = $this->createMock(AppSecretStore::class);
+        $appSecretStore->method('find')->willReturn([
+            new AppSecret('test', 'new-secret'),
+            new AppSecret('test', 'old-1'),
+            new AppSecret('test', 'old-2'),
+            new AppSecret('test', 'old-3'),
+            new AppSecret('test', 'old-4'),
+            new AppSecret('test', 'old-5'),
+        ]);
+        $appSecretStore->expects($this->once())
+            ->method('forget')
+            ->with(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, 'test', 'old-4');
 
         $handshake = new PrivateHandshake(
             'https://shopware.swag',
@@ -606,27 +576,50 @@ class AppRegistrationServiceTest extends TestCase
                 Context::createDefaultContext()
             )
         );
-        $appRepositoryMock->expects($this->once())
-            ->method('update')
-            ->willReturnCallback(function (array $payload): EntityWrittenContainerEvent {
-                static::assertSame(
-                    ['new-secret', 'old-1', 'old-2', 'old-3', 'old-5'],
-                    $payload[0]['unconfirmedAppSecrets']
-                );
-
-                return static::createStub(EntityWrittenContainerEvent::class);
-            });
+        $appRepositoryMock->expects($this->never())->method('update');
 
         $this->expectException(AppException::class);
 
-        $this->createService($appRepositoryMock)
+        $this->createService($appRepositoryMock, appSecretStore: $appSecretStore)
             ->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
+    }
+
+    public function testFailsTheRegistrationWhenTheShopIdChangeIsSuggested(): void
+    {
+        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
+
+        $exception = new ShopIdChangeSuggestedException(ShopId::v2('shop-id'), new FingerprintComparisonResult([], [], 75));
+        $shopIdProvider = static::createStub(ShopIdProvider::class);
+        $shopIdProvider->method('getShopId')->willThrowException($exception);
+
+        $this->handshakeFactoryMock->expects($this->never())->method('create');
+
+        $this->expectExceptionObject(AppException::registrationFailed('test', $exception->getMessage()));
+
+        $this->createService($this->appRepositoryMock, $shopIdProvider)
+            ->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
+    }
+
+    /**
+     * @param array<string, mixed> $responseBody
+     */
+    private function registerWithAppServerResponse(array $responseBody): void
+    {
+        $handshake = static::createStub(PrivateHandshake::class);
+        $handshake->method('assembleRequest')->willReturn(new Request('POST', 'https://app.server/register'));
+        $handshake->method('fetchAppProof')->willReturn('proof');
+        $this->handshakeFactoryMock->expects($this->once())->method('create')->willReturn($handshake);
+
+        $this->mockHandler->append(new Response(body: json_encode($responseBody, \JSON_THROW_ON_ERROR)));
+
+        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
+        $this->appRegistrationService->registerApp($manifest, $this->testApp->getId(), 's3cr3t-4cc3s-k3y', Context::createDefaultContext());
     }
 
     /**
      * @param EntityRepository<AppCollection> $appRepository
      */
-    private function createService(EntityRepository $appRepository, ?ShopIdProvider $shopIdProvider = null): AppRegistrationService
+    private function createService(EntityRepository $appRepository, ?ShopIdProvider $shopIdProvider = null, ?AppSecretStore $appSecretStore = null): AppRegistrationService
     {
         if ($shopIdProvider === null) {
             $shopIdProvider = static::createStub(ShopIdProvider::class);
@@ -642,6 +635,7 @@ class AppRegistrationServiceTest extends TestCase
             '6.5.2.0',
             new NativeClock(),
             new NullLogger(),
+            $appSecretStore ?? static::createStub(AppSecretStore::class),
         );
     }
 

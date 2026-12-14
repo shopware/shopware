@@ -10,15 +10,16 @@ use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
-use Shopware\Core\Content\Product\Exception\ProductLineItemDifferentIdException;
-use Shopware\Core\Content\Product\Exception\ProductLineItemInconsistentException;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Api\Sync\SyncBehavior;
+use Shopware\Core\Framework\Api\Sync\SyncOperation;
+use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\CountryAddToSalesChannelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -29,6 +30,7 @@ use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
 
 /**
@@ -89,8 +91,8 @@ class ProductLineItemCommandValidatorTest extends TestCase
         $lineItems = $this->lineItemRepository->search($criteria, $context)->getEntities();
 
         static::assertCount(1, $lineItems);
-        /** @var OrderLineItemEntity $first */
         $first = $lineItems->first();
+        static::assertInstanceOf(OrderLineItemEntity::class, $first);
 
         static::assertSame($id, $first->getReferencedId());
         static::assertSame($id, $first->getProductId());
@@ -113,8 +115,8 @@ class ProductLineItemCommandValidatorTest extends TestCase
         $lineItems = $this->lineItemRepository->search($criteria, $context)->getEntities();
 
         static::assertCount(1, $lineItems);
-        /** @var OrderLineItemEntity $first */
         $first = $lineItems->first();
+        static::assertInstanceOf(OrderLineItemEntity::class, $first);
 
         static::assertSame($id, $first->getReferencedId());
         static::assertSame($id, $first->getProductId());
@@ -158,15 +160,12 @@ class ProductLineItemCommandValidatorTest extends TestCase
         static::assertIsArray($first->getPayload());
         static::assertArrayHasKey('productNumber', $first->getPayload());
 
-        $this->expectExceptionObject(
-            (new WriteException())
-                ->add(new ProductLineItemDifferentIdException($first->getId()))
-                ->add(new ProductLineItemInconsistentException($first->getId()))
+        WriteViolations::assertRejected(
+            ['CONTENT__PRODUCT_REFERENCED_ID_DIFFERENT', 'CONTENT__PRODUCT_LINE_ITEM_INCONSISTENT'],
+            fn (): EntityWrittenContainerEvent => $this->lineItemRepository->update([
+                ['id' => $first->getId(), 'productId' => $secondId],
+            ], $context)
         );
-
-        $this->lineItemRepository->update([
-            ['id' => $first->getId(), 'productId' => $secondId],
-        ], $context);
     }
 
     public function testSwitchLineItemProduct(): void
@@ -194,6 +193,42 @@ class ProductLineItemCommandValidatorTest extends TestCase
         $this->lineItemRepository->update([
             ['id' => $first->getId(), 'productId' => $secondId, 'referencedId' => $secondId, 'payload' => ['productNumber' => $secondId]],
         ], $context);
+    }
+
+    public function testALineItemCanSwitchProductAcrossTwoWritesInOneRequest(): void
+    {
+        $id = $this->createProduct();
+        $secondId = $this->createProduct();
+        $orderId = $this->orderProduct($id, 1, $this->context);
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('orderId', $orderId));
+        $lineItem = $this->lineItemRepository->search($criteria, Context::createDefaultContext())->getEntities()->first();
+        static::assertNotNull($lineItem);
+
+        static::getContainer()->get(SyncService::class)->sync([
+            new SyncOperation('ids', 'order_line_item', SyncOperation::ACTION_UPSERT, [['id' => $lineItem->getId(), 'productId' => $secondId, 'referencedId' => $secondId]]),
+            new SyncOperation('payload', 'order_line_item', SyncOperation::ACTION_UPSERT, [['id' => $lineItem->getId(), 'payload' => ['productNumber' => $secondId]]]),
+        ], Context::createDefaultContext(), new SyncBehavior());
+
+        $lineItem = $this->lineItemRepository->search(new Criteria([$lineItem->getId()]), Context::createDefaultContext())->getEntities()->first();
+        static::assertNotNull($lineItem);
+        static::assertSame($secondId, $lineItem->getProductId());
+    }
+
+    public function testAnOrderedProductCanBeDeleted(): void
+    {
+        $id = $this->createProduct();
+        $orderId = $this->orderProduct($id, 1, $this->context);
+
+        $this->repository->delete([['id' => $id]], Context::createDefaultContext());
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('orderId', $orderId));
+        $lineItem = $this->lineItemRepository->search($criteria, Context::createDefaultContext())->getEntities()->first();
+
+        static::assertNotNull($lineItem);
+        static::assertNull($lineItem->getProductId());
     }
 
     private function orderProduct(string $id, int $quantity, SalesChannelContext $context): string

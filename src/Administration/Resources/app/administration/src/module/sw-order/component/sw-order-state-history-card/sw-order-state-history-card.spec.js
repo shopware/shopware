@@ -1,9 +1,32 @@
 import { mount } from '@vue/test-utils';
+import { allowDeprecation } from 'test/_helper_/deprecations';
 
 /**
  * @sw-package checkout
  */
-async function createWrapper() {
+function createTransactions() {
+    const transactions = ['open', 'paid_partially', 'paid'].map((technicalName, index) => ({
+        id: `transaction-${index}`,
+        paymentMethodId: `payment-method-${index}`,
+        stateMachineState: {
+            technicalName,
+            translated: {
+                name: technicalName,
+            },
+        },
+        paymentMethod: {
+            translated: {
+                distinguishableName: 'Payment Method',
+            },
+        },
+    }));
+    transactions.last = () => transactions[transactions.length - 1];
+    transactions.getIds = () => transactions.map((transaction) => transaction.id);
+
+    return transactions;
+}
+
+async function createWrapper(order = {}, stubs = {}) {
     const orderProp = {
         transactions: [],
         deliveries: [{}],
@@ -12,6 +35,7 @@ async function createWrapper() {
     orderProp.transactions.last = () => ({});
     orderProp.transactions.getIds = () => [];
     orderProp.deliveries.getIds = () => [];
+    Object.assign(orderProp, order);
 
     return mount(await wrapTestComponent('sw-order-state-history-card', { sync: true }), {
         global: {
@@ -26,6 +50,7 @@ async function createWrapper() {
                     template: '<div class="sw-modal"><slot></slot></div>',
                 },
                 'sw-order-state-change-modal-attach-documents': true,
+                ...stubs,
             },
             provide: {
                 orderService: {},
@@ -51,6 +76,10 @@ async function createWrapper() {
 }
 
 describe('src/module/sw-order/component/sw-order-state-history-card', () => {
+    beforeEach(() => {
+        allowDeprecation('The component "sw-order-state-history-card" is deprecated');
+    });
+
     let wrapper;
 
     // @deprecated tag:v6.8.0 - The test will be removed with sw-order-state-history-card.
@@ -93,9 +122,34 @@ describe('src/module/sw-order/component/sw-order-state-history-card', () => {
         wrapper = await createWrapper();
         await wrapper.setData({ showModal: true });
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         // Document selection should be visible
         expect(wrapper.find('sw-order-state-change-modal-attach-documents-stub').exists()).toBeTruthy();
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/3280
+     */
+    it('should use the primary transaction instead of the first open one', async () => {
+        global.activeAclRoles = [];
+        const transactions = createTransactions();
+        wrapper = await createWrapper(
+            {
+                transactions,
+                primaryOrderTransactionId: 'transaction-2',
+                primaryOrderTransaction: transactions[2],
+            },
+            {
+                'sw-order-state-history-card-entry': {
+                    props: ['history'],
+                    template: '<div>{{ history.map((entry) => entry.state?.technicalName).join() }}</div>',
+                },
+            },
+        );
+        await flushPromises();
+
+        expect(wrapper.find('.sw-order-state-history-card__payment-state').text()).toBe('paid');
     });
 });

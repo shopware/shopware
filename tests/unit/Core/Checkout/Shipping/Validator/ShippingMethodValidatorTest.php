@@ -10,6 +10,7 @@ use Shopware\Core\Checkout\Shipping\Aggregate\ShippingMethodPrice\ShippingMethod
 use Shopware\Core\Checkout\Shipping\ShippingMethodDefinition;
 use Shopware\Core\Checkout\Shipping\Validator\ShippingMethodValidator;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\RowLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\DeleteCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\InsertCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
@@ -17,13 +18,15 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\Doctrine\FakeConnection;
+use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\ConstraintViolationInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -92,14 +95,17 @@ class ShippingMethodValidatorTest extends TestCase
         $fakeConnection = new FakeConnection([]);
 
         $event = new PreWriteValidationEvent($this->context, $commands);
-        $validator = new ShippingMethodValidator($fakeConnection);
+        $validator = new ShippingMethodValidator($fakeConnection, new WriteOutcome(new RowLoader($fakeConnection)));
         $validator->preValidate($event);
 
         static::assertCount(0, $event->getExceptions()->getExceptions());
     }
 
+    /**
+     * @param array<string, string> $expectedViolations
+     */
     #[DataProvider('shippingMethodTaxProvider')]
-    public function testShippingMethodValidator(?string $taxType, ?string $taxId, bool $success): void
+    public function testShippingMethodValidator(?string $taxType, ?string $taxId, array $expectedViolations): void
     {
         $commands = [];
         $commands[] = new InsertCommand(
@@ -122,33 +128,26 @@ class ShippingMethodValidatorTest extends TestCase
         $fakeConnection = new FakeConnection([]);
 
         $event = new PreWriteValidationEvent($this->context, $commands);
-        $validator = new ShippingMethodValidator($fakeConnection);
+        $validator = new ShippingMethodValidator($fakeConnection, new WriteOutcome(new RowLoader($fakeConnection)));
         $validator->preValidate($event);
 
-        $exception = null;
+        if ($expectedViolations === []) {
+            WriteViolations::assertAccepted(static fn () => $event->getExceptions()->tryToThrow());
 
-        try {
-            $event->getExceptions()->tryToThrow();
-        } catch (WriteException $e) {
-            $exception = $e;
+            return;
         }
 
-        if (!$success) {
-            static::assertNotNull($exception);
-            static::assertSame(WriteConstraintViolationException::class, $exception->getExceptions()[0]::class);
-        } else {
-            static::assertNull($exception);
-        }
+        WriteViolations::assertRejectedAt($expectedViolations, static fn () => $event->getExceptions()->tryToThrow());
     }
 
     public static function shippingMethodTaxProvider(): \Generator
     {
-        yield 'Test tax type is null' => [null, null, true];
-        yield 'Test tax type is invalid' => ['invalid', null, false];
-        yield 'Test tax type is auto' => ['auto', null, true];
-        yield 'Test tax type is highest' => ['highest', null, true];
-        yield 'Test tax type is fixed without tax ID' => ['fixed', null, false];
-        yield 'Test tax type is fixed with tax ID' => ['fixed', Uuid::randomBytes(), true];
+        yield 'Test tax type is null' => [null, null, []];
+        yield 'Test tax type is invalid' => ['invalid', null, ['/0//taxType' => ShippingMethodValidator::VIOLATION_TAX_TYPE_INVALID]];
+        yield 'Test tax type is auto' => ['auto', null, []];
+        yield 'Test tax type is highest' => ['highest', null, []];
+        yield 'Test tax type is fixed without tax ID' => ['fixed', null, ['/0//taxId' => NotBlank::IS_BLANK_ERROR]];
+        yield 'Test tax type is fixed with tax ID' => ['fixed', Uuid::randomBytes(), []];
     }
 
     public function testDeletingTheLastPriceOfAnActiveShippingMethodIsRejected(): void
@@ -592,7 +591,7 @@ class ShippingMethodValidatorTest extends TestCase
 
         $event = new PreWriteValidationEvent($this->context, $commands);
 
-        (new ShippingMethodValidator($connection))->preValidate($event);
+        (new ShippingMethodValidator($connection, new WriteOutcome(new RowLoader($connection))))->preValidate($event);
 
         foreach ($event->getExceptions()->getExceptions() as $exception) {
             if (!$exception instanceof WriteConstraintViolationException) {
@@ -625,11 +624,17 @@ class ShippingMethodStateConnection extends FakeConnection
      */
     public array $states = [];
 
+    /**
+     * @return list<array{string|null, string|null, int}>
+     */
     public function fetchAllNumeric(string $query, array $params = [], array $types = []): array
     {
         return $this->priceOwners;
     }
 
+    /**
+     * @return list<array{id: string, active: int, price_count: int}>
+     */
     public function fetchAllAssociative(string $query, array $params = [], array $types = []): array
     {
         return $this->states;

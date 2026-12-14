@@ -38,7 +38,10 @@
         display: flex;
 
         img {
-            max-width: 40px;
+            flex-shrink: 0;
+            width: 40px;
+            height: 40px;
+            object-fit: contain;
             margin-right: 10px;
         }
 
@@ -59,6 +62,11 @@
 
     .sw-license-violation__table-action-remove {
         margin-right: 8px;
+    }
+
+    .sw-license-violation__removal-hint {
+        margin-top: 8px;
+        color: var(--color-text-secondary-default);
     }
 
     .sw-modal__footer {

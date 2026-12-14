@@ -32,7 +32,6 @@ use Shopware\Core\Framework\Plugin\Event\PluginPreUninstallEvent;
 use Shopware\Core\Framework\Plugin\Event\PluginPreUpdateEvent;
 use Shopware\Core\Framework\Plugin\Exception\PluginBaseClassNotFoundException;
 use Shopware\Core\Framework\Plugin\Exception\PluginComposerJsonInvalidException;
-use Shopware\Core\Framework\Plugin\Exception\PluginHasActiveDependantsException;
 use Shopware\Core\Framework\Plugin\Exception\PluginNotInstalledException;
 use Shopware\Core\Framework\Plugin\KernelPluginCollection;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
@@ -350,6 +349,29 @@ class PluginLifecycleServiceTest extends TestCase
         $this->pluginLifecycleService = $this->createService(customFieldSetPersister: $customFieldSetPersister);
 
         $this->pluginLifecycleService->uninstallPlugin($pluginEntityMock, $context);
+    }
+
+    public function testUninstallPluginStaysInstalledWhenCustomFieldCleanupFails(): void
+    {
+        $pluginEntityMock = $this->getPluginEntityMock();
+        $pluginEntityMock->setInstalledAt(new \DateTime());
+        $pluginEntityMock->setActive(false);
+
+        $this->pluginMock->expects($this->once())->method('uninstall');
+
+        $exception = new \RuntimeException('Custom field cleanup failed');
+
+        $customFieldSetPersister = static::createStub(CustomFieldSetPersister::class);
+        $customFieldSetPersister->method('sync')->willThrowException($exception);
+
+        $pluginRepo = $this->createMock(EntityRepository::class);
+        $pluginRepo->expects($this->never())->method('update');
+
+        $this->pluginLifecycleService = $this->createService(pluginRepo: $pluginRepo, customFieldSetPersister: $customFieldSetPersister);
+
+        $this->expectExceptionObject($exception);
+
+        $this->pluginLifecycleService->uninstallPlugin($pluginEntityMock, Context::createDefaultContext());
     }
 
     public function testUninstallPluginNotInstalled(): void
@@ -884,12 +906,12 @@ class PluginLifecycleServiceTest extends TestCase
         $requirementsValidator = $this->createMock(RequirementsValidator::class);
         $requirementsValidator
             ->expects($this->once())
-            ->method('resolveActiveDependants')->willReturn([$this->pluginMock]);
+            ->method('resolveActiveDependants')->willReturn([$pluginEntityMock]);
         $this->pluginLifecycleService = $this->createService(requirementsValidator: $requirementsValidator);
 
         $this->pluginMock->expects($this->never())->method('deactivate');
 
-        $this->expectException(PluginHasActiveDependantsException::class);
+        $this->expectExceptionObject(PluginException::hasActiveDependants('MockPlugin', [$pluginEntityMock]));
 
         $this->pluginLifecycleService->deactivatePlugin($pluginEntityMock, $context);
     }

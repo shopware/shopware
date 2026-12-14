@@ -31,9 +31,7 @@ class ProductManufacturerHydrator extends EntityHydrator
         }
         $entity->media = $this->manyToOne($row, $root, $definition->getField('media'), $context);
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
-        $this->customFields($definition, $row, $root, $entity, $definition->getField('customFields'), $context);
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context, ['customFields' => true]);
 
         return $entity;
     }

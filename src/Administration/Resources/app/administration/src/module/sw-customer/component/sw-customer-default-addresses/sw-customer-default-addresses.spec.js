@@ -53,7 +53,7 @@ describe('module/sw-customer-default-addresses', () => {
     it('should render formatting address for billing address and shipping address', async () => {
         wrapper = await createWrapper();
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const swAddress = wrapper.findAll('.sw-address');
 
@@ -68,6 +68,11 @@ describe('module/sw-customer-default-addresses', () => {
         );
     });
 
+    /**
+     * Default addresses kept showing the previous customer after switching customers.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4785
+     */
     it('should reload addresses on customer change', async () => {
         wrapper = await createWrapper();
         wrapper.vm.renderFormattingAddress = jest.fn();

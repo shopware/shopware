@@ -144,11 +144,12 @@ class CmsSlotsDataResolverTest extends TestCase
 
         $dispatcher = $this->createMock(EventDispatcher::class);
         $this->extensions = new ExtensionDispatcher($dispatcher);
+        $dispatcher->method('hasListeners')->willReturn(true);
         $dispatcher
             // 3 extensions, each dispatched as pre- and post-event
             ->expects($this->exactly(6))
             ->method('dispatch')
-            ->willReturnCallback(static function (Extension $extension) use ($slots, $resolverContext, $criteriaCollection) {
+            ->willReturnCallback(static function (Extension $extension) use ($slots, $resolverContext, $criteriaCollection): CmsSlotsDataResolveExtension|CmsSlotsDataCollectExtension|CmsSlotsDataEnrichExtension {
                 switch (true) {
                     case $extension instanceof CmsSlotsDataResolveExtension:
                         static::assertSame($slots, $extension->slots);

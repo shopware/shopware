@@ -5,18 +5,21 @@ namespace Shopware\Storefront\Controller;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartException;
 use Shopware\Core\Checkout\Cart\Error\Error;
+use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\LineItemFactoryInterface;
 use Shopware\Core\Checkout\Cart\LineItemFactoryRegistry;
+use Shopware\Core\Checkout\Cart\SalesChannel\CartReorderRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionCartAddedInformationError;
-use Shopware\Core\Checkout\Promotion\Cart\PromotionItemBuilder;
 use Shopware\Core\Content\Product\Exception\ProductNotFoundException;
 use Shopware\Core\Content\Product\SalesChannel\AbstractProductListRoute;
 use Shopware\Core\Framework\Adapter\Request\RequestParamHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
@@ -41,18 +44,18 @@ class CartLineItemController extends StorefrontController
      */
     public function __construct(
         private readonly CartService $cartService,
-        private readonly PromotionItemBuilder $promotionItemBuilder,
         private readonly LineItemFactoryInterface $productLineItemFactory,
         private readonly HtmlSanitizer $htmlSanitizer,
         private readonly AbstractProductListRoute $productListRoute,
-        private readonly LineItemFactoryRegistry $lineItemFactoryRegistry
+        private readonly LineItemFactoryRegistry $lineItemFactoryRegistry,
+        private readonly CartReorderRoute $cartReorderRoute
     ) {
     }
 
     #[Route(path: '/checkout/line-item/delete/{id}', name: 'frontend.checkout.line-item.delete', defaults: ['XmlHttpRequest' => true], methods: ['POST', 'DELETE'])]
     public function deleteLineItem(Cart $cart, string $id, Request $request, SalesChannelContext $context): Response
     {
-        return Profiler::trace('cart::delete-line-item', function () use ($cart, $id, $request, $context) {
+        return Profiler::trace('cart::delete-line-item', function () use ($cart, $id, $request, $context): Response {
             try {
                 if (!$cart->has($id)) {
                     throw CartException::lineItemNotFound($id);
@@ -90,7 +93,7 @@ class CartLineItemController extends StorefrontController
     #[Route(path: '/checkout/line-item/delete', name: 'frontend.checkout.line-items.delete', defaults: ['XmlHttpRequest' => true], methods: ['POST', 'DELETE'])]
     public function deleteLineItems(Cart $cart, Request $request, SalesChannelContext $context): Response
     {
-        return Profiler::trace('cart::delete-line-items', function () use ($cart, $request, $context) {
+        return Profiler::trace('cart::delete-line-items', function () use ($cart, $request, $context): Response {
             try {
                 $idData = RequestParamHelper::get($request, 'ids');
                 if (!\is_array($idData) || $idData === []) {
@@ -126,7 +129,7 @@ class CartLineItemController extends StorefrontController
     #[Route(path: '/checkout/promotion/add', name: 'frontend.checkout.promotion.add', defaults: ['XmlHttpRequest' => true], methods: ['POST'])]
     public function addPromotion(Cart $cart, Request $request, SalesChannelContext $context): Response
     {
-        return Profiler::trace('cart::add-promotion', function () use ($cart, $request, $context) {
+        return Profiler::trace('cart::add-promotion', function () use ($cart, $request, $context): Response {
             try {
                 $code = mb_trim((string) $request->request->get('code'));
 
@@ -136,11 +139,16 @@ class CartLineItemController extends StorefrontController
                     return $this->createActionResponse($request);
                 }
 
-                $lineItem = $this->promotionItemBuilder->buildPlaceholderItem($code);
+                $lineItem = $this->lineItemFactoryRegistry->create([
+                    'type' => LineItem::PROMOTION_LINE_ITEM_TYPE,
+                    'referencedId' => $code,
+                ], $context);
 
                 $cart = $this->cartService->add($cart, $lineItem, $context);
 
                 $this->traceErrors($cart);
+            } catch (RateLimitExceededException $exception) {
+                $this->addFlash(self::INFO, $this->trans('error.rateLimitExceeded', ['%seconds%' => $exception->getWaitTime()]));
             } catch (\Exception) {
                 $this->addFlash(self::DANGER, $this->trans('error.message-default'));
             }
@@ -152,7 +160,7 @@ class CartLineItemController extends StorefrontController
     #[Route(path: '/checkout/line-item/change-quantity/{id}', name: 'frontend.checkout.line-item.change-quantity', defaults: ['XmlHttpRequest' => true], methods: ['POST'])]
     public function changeQuantity(Cart $cart, string $id, Request $request, SalesChannelContext $context): Response
     {
-        return Profiler::trace('cart::change-quantity', function () use ($cart, $id, $request, $context) {
+        return Profiler::trace('cart::change-quantity', function () use ($cart, $id, $request, $context): Response {
             try {
                 $quantity = RequestParamHelper::get($request, 'quantity');
 
@@ -193,7 +201,7 @@ class CartLineItemController extends StorefrontController
     #[Route(path: '/checkout/line-item/update', name: 'frontend.checkout.line-items.update', defaults: ['XmlHttpRequest' => true], methods: ['POST', 'PATCH'])]
     public function updateLineItems(Cart $cart, RequestDataBag $requestDataBag, Request $request, SalesChannelContext $context): Response
     {
-        return Profiler::trace('cart::update-line-items', function () use ($cart, $requestDataBag, $request, $context) {
+        return Profiler::trace('cart::update-line-items', function () use ($cart, $requestDataBag, $request, $context): Response {
             try {
                 $lineItems = $requestDataBag->get('lineItems');
                 if (!$lineItems instanceof RequestDataBag) {
@@ -221,7 +229,7 @@ class CartLineItemController extends StorefrontController
     #[Route(path: '/checkout/product/add-by-number', name: 'frontend.checkout.product.add-by-number', methods: ['POST'])]
     public function addProductByNumber(Request $request, SalesChannelContext $context): Response
     {
-        return Profiler::trace('cart::add-product-by-number', function () use ($request, $context) {
+        return Profiler::trace('cart::add-product-by-number', function () use ($request, $context): Response {
             $number = (string) $request->request->get('number');
 
             if (mb_trim($number) === '') {
@@ -283,7 +291,7 @@ class CartLineItemController extends StorefrontController
     #[Route(path: '/checkout/line-item/add', name: 'frontend.checkout.line-item.add', defaults: ['XmlHttpRequest' => true], methods: ['POST'])]
     public function addLineItems(Cart $cart, RequestDataBag $requestDataBag, Request $request, SalesChannelContext $context): Response
     {
-        return Profiler::trace('cart::add-line-item', function () use ($cart, $requestDataBag, $request, $context) {
+        return Profiler::trace('cart::add-line-item', function () use ($cart, $requestDataBag, $request, $context): Response {
             /** @var RequestDataBag|null $lineItems */
             $lineItems = $requestDataBag->get('lineItems');
             if (!$lineItems) {
@@ -337,6 +345,86 @@ class CartLineItemController extends StorefrontController
         });
     }
 
+    #[Route(
+        path: '/checkout/cart/reorder/{orderId}',
+        name: 'frontend.checkout.cart.reorder',
+        defaults: [
+            'XmlHttpRequest' => true,
+            PlatformRequest::ATTRIBUTE_LOGIN_REQUIRED => true,
+            PlatformRequest::ATTRIBUTE_LOGIN_REQUIRED_ALLOW_GUEST => true,
+        ],
+        methods: ['POST']
+    )]
+    public function reorder(string $orderId, Cart $cart, Request $request, RequestDataBag $requestDataBag, SalesChannelContext $context): Response
+    {
+        return Profiler::trace('cart::reorder', function () use ($orderId, $cart, $request, $requestDataBag, $context): Response {
+            $quantityBefore = $cart->getLineItems()->getTotalQuantity();
+
+            try {
+                $postedLineItems = [];
+                if (!Feature::isActive('v6.8.0.0')) {
+                    // built first, so a posted line item that fails adds nothing
+                    $postedLineItems = $this->createPostedReorderLineItems($requestDataBag, $context);
+                }
+
+                $cart = $this->cartReorderRoute->reorder($orderId, $request, $cart, $context)->getCart();
+
+                if ($postedLineItems !== []) {
+                    $cart = $this->cartService->add($cart, $postedLineItems, $context);
+                }
+
+                $added = $cart->getLineItems()->getTotalQuantity() - $quantityBefore;
+
+                if (!$this->traceErrors($cart)) {
+                    if ($added > 0) {
+                        $this->addFlash(self::SUCCESS, $this->trans('checkout.addToCartSuccess', ['%count%' => $added]));
+                    } else {
+                        // an order of only line items that nothing re-adds
+                        $this->addFlash(self::DANGER, $this->trans('error.addToCartError'));
+                    }
+                }
+            } catch (RateLimitExceededException $exception) {
+                $this->addFlash(self::INFO, $this->trans('error.rateLimitExceeded', ['%seconds%' => $exception->getWaitTime()]));
+            } catch (CartException|ProductNotFoundException|RoutingException) {
+                $this->addFlash(self::DANGER, $this->trans('error.addToCartError'));
+            }
+
+            return $this->createActionResponse($request);
+        });
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed, the reorder form posts no line items anymore
+     *
+     * @return list<LineItem>
+     */
+    private function createPostedReorderLineItems(RequestDataBag $requestDataBag, SalesChannelContext $context): array
+    {
+        $lineItems = [];
+
+        foreach ($requestDataBag->get('lineItems') ?? [] as $lineItemData) {
+            // the route already adds the order's products
+            if (!$lineItemData instanceof RequestDataBag || $lineItemData->get('type') === LineItem::PRODUCT_LINE_ITEM_TYPE) {
+                continue;
+            }
+
+            $lineItems[] = $this->lineItemFactoryRegistry->create($this->getLineItemArray($lineItemData, [
+                'quantity' => 1,
+                'stackable' => true,
+                'removable' => true,
+            ]), $context);
+        }
+
+        if ($lineItems !== []) {
+            Feature::triggerDeprecationOrThrow(
+                'v6.8.0.0',
+                'Posting `lineItems` to `frontend.checkout.cart.reorder` is deprecated and ignored from v6.8.0.0 on. Use the `checkout.cart.collect-reorder-line-items` extension instead.'
+            );
+        }
+
+        return $lineItems;
+    }
+
     private function traceErrors(Cart $cart): bool
     {
         $this->filterSuccessErrorMessages($cart);
@@ -345,7 +433,7 @@ class CartLineItemController extends StorefrontController
             return false;
         }
 
-        $this->addCartErrors($cart, static fn (Error $error) => $error->isPersistent());
+        $this->addCartErrors($cart, static fn (Error $error): bool => $error->isPersistent());
 
         return true;
     }

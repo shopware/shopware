@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\Cart\Order\OrderConverter;
 use Shopware\Core\Checkout\Cart\Price\Struct\PercentagePriceDefinition;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Order\OrderDefinition;
+use Shopware\Core\Checkout\Promotion\Cart\PromotionItemBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriterInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
@@ -74,14 +75,14 @@ class OrderGenerator implements DemodataGeneratorInterface
         $context->getConsole()->progressStart($numberOfItems);
 
         $productLineItems = array_map(
-            fn ($productId) => (new LineItem($productId, LineItem::PRODUCT_LINE_ITEM_TYPE, $productId, $this->faker->randomDigit() + 1))
+            fn ($productId): LineItem => (new LineItem($productId, LineItem::PRODUCT_LINE_ITEM_TYPE, $productId, $this->faker->randomDigit() + 1))
                 ->setStackable(true)
                 ->setRemovable(true),
             $productIds
         );
         $promotionLineItems = array_map(
-            static function ($promotionCode) {
-                $uniqueKey = 'promotion-' . $promotionCode;
+            static function ($promotionCode): LineItem {
+                $uniqueKey = PromotionItemBuilder::PLACEHOLDER_PREFIX . $promotionCode;
 
                 return (new LineItem(Uuid::fromStringToHex($uniqueKey), LineItem::PROMOTION_LINE_ITEM_TYPE))
                     ->setLabel($uniqueKey)
@@ -149,7 +150,7 @@ class OrderGenerator implements DemodataGeneratorInterface
 
             if ($chosenTags !== []) {
                 $tagAssignments = array_map(
-                    static fn (string $id) => ['id' => $id],
+                    static fn (string $id): array => ['id' => $id],
                     $chosenTags
                 );
             }

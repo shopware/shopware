@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldAccessorBuilder
 
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateField;
@@ -33,28 +34,9 @@ class JsonFieldAccessorBuilder implements FieldAccessorBuilderInterface
             return null;
         }
 
-        $jsonPath = preg_replace(
-            '#^' . preg_quote($field->getPropertyName(), '#') . '#',
-            '',
-            $accessor
-        );
-
-        if ($jsonPath === null || $jsonPath === '') {
+        $jsonPath = $this->getJsonPath($field, $accessor);
+        if ($jsonPath === null) {
             return EntityDefinitionQueryHelper::escape($root) . '.' . EntityDefinitionQueryHelper::escape($field->getStorageName());
-        }
-
-        // enquote hyphenated json keys in path
-        if (str_contains($jsonPath, '-')) {
-            $jsonPathParts = explode('.', $jsonPath);
-            foreach ($jsonPathParts as $index => $jsonPathPart) {
-                if ($index === 0) {
-                    continue;
-                }
-                if (str_contains($jsonPathPart, '-')) {
-                    $jsonPathParts[$index] = \sprintf('"%s"', $jsonPathPart);
-                }
-            }
-            $jsonPath = implode('.', $jsonPathParts);
         }
 
         $jsonValueExpr = \sprintf(
@@ -74,6 +56,50 @@ class JsonFieldAccessorBuilder implements FieldAccessorBuilderInterface
          * For example: `JSON_EXTRACT('{"foo":null}', '$.foo') IS NOT NULL`
          */
         return \sprintf('IF(JSON_TYPE(%s) != "NULL", %s, NULL)', $jsonValueExpr, $accessor);
+    }
+
+    public function isDateTimeAccessor(Field $field, string $accessor): bool
+    {
+        if (!$field instanceof JsonField) {
+            return false;
+        }
+
+        $jsonPath = $this->getJsonPath($field, $accessor);
+
+        return $jsonPath !== null && $this->getField($jsonPath, $field->getPropertyMapping()) instanceof DateTimeField;
+    }
+
+    private function getJsonPath(JsonField $field, string $accessor): ?string
+    {
+        $jsonPath = preg_replace(
+            '#^' . preg_quote($field->getPropertyName(), '#') . '#',
+            '',
+            $accessor
+        );
+
+        if ($jsonPath === null || $jsonPath === '') {
+            return null;
+        }
+
+        if (!EntityDefinitionQueryHelper::isValidJsonPath($jsonPath)) {
+            throw DataAbstractionLayerException::invalidIdentifier($jsonPath);
+        }
+
+        // enquote hyphenated json keys in path
+        if (str_contains($jsonPath, '-')) {
+            $jsonPathParts = explode('.', $jsonPath);
+            foreach ($jsonPathParts as $index => $jsonPathPart) {
+                if ($index === 0) {
+                    continue;
+                }
+                if (str_contains($jsonPathPart, '-')) {
+                    $jsonPathParts[$index] = \sprintf('"%s"', $jsonPathPart);
+                }
+            }
+            $jsonPath = implode('.', $jsonPathParts);
+        }
+
+        return $jsonPath;
     }
 
     /**

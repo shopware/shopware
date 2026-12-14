@@ -12,10 +12,13 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\Check\Category;
 use Shopware\Core\Framework\SystemCheck\Check\Status;
 use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
+use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Test\Stub\Framework\BundleFixture;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\DependencyInjection\ServicesResetterInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Routing\RouterInterface;
 
@@ -26,6 +29,8 @@ use Symfony\Component\Routing\RouterInterface;
 #[CoversClass(AdministrationReadinessCheck::class)]
 class AdministrationReadinessCheckTest extends TestCase
 {
+    use EnvTestBehaviour;
+
     private RouterInterface&Stub $router;
 
     private KernelInterface&Stub $kernel;
@@ -43,14 +48,7 @@ class AdministrationReadinessCheckTest extends TestCase
         $this->kernel = static::createStub(KernelInterface::class);
         $this->viteFileAccessor = static::createStub(ViteFileAccessorDecorator::class);
         $this->filesystem = static::createStub(Filesystem::class);
-
-        $this->check = new AdministrationReadinessCheck(
-            $this->router,
-            $this->kernel,
-            $this->viteFileAccessor,
-            $this->filesystem,
-            new NativeClock()
-        );
+        $this->check = $this->createCheck(static::createStub(ServicesResetterInterface::class));
     }
 
     public function testName(): void
@@ -181,11 +179,85 @@ class AdministrationReadinessCheckTest extends TestCase
         static::assertSame(0, $result->extra['indexPageJsBundlesFound']);
     }
 
+    public function testRequestsTheAdministrationOnTheAppUrl(): void
+    {
+        $this->setEnvVars(['APP_URL' => 'https://shop.example/']);
+        $requests = [];
+        $this->kernel->method('handle')->willReturnCallback(static function (Request $request) use (&$requests): Response {
+            $requests[] = $request;
+
+            return new Response('<script type="module" src="/app.js"></script>');
+        });
+        $this->kernel->method('getBundles')->willReturn([]);
+
+        $this->check->run();
+
+        static::assertSame('https://shop.example/admin', $requests[0]->getUri());
+    }
+
+    public function testRequestsTheAdministrationOnLocalhostWithoutAnAppUrl(): void
+    {
+        $this->setEnvVars(['APP_URL' => null]);
+        $requests = [];
+        $this->kernel->method('handle')->willReturnCallback(static function (Request $request) use (&$requests): Response {
+            $requests[] = $request;
+
+            return new Response('<script type="module" src="/app.js"></script>');
+        });
+        $this->kernel->method('getBundles')->willReturn([]);
+
+        $this->check->run();
+
+        static::assertSame('http://localhost/admin', $requests[0]->getUri());
+    }
+
     public function testAllowedSystemCheckExecutionContexts(): void
     {
         static::assertTrue($this->check->allowedToRunIn(SystemCheckExecutionContext::PRE_ROLLOUT));
         static::assertFalse($this->check->allowedToRunIn(SystemCheckExecutionContext::RECURRENT));
         static::assertFalse($this->check->allowedToRunIn(SystemCheckExecutionContext::WEB));
         static::assertFalse($this->check->allowedToRunIn(SystemCheckExecutionContext::CLI));
+    }
+
+    public function testRunResetsServicesBeforeAndAfterTheRequest(): void
+    {
+        $resets = 0;
+        $resetter = static::createMock(ServicesResetterInterface::class);
+        $resetter->expects($this->exactly(2))->method('reset')->willReturnCallback(static function () use (&$resets): void {
+            ++$resets;
+        });
+        $this->kernel->method('handle')->willReturnCallback(static function () use (&$resets): Response {
+            static::assertSame(1, $resets);
+
+            return new Response('<script type="module" src="/app.js"></script>');
+        });
+        $this->kernel->method('getBundles')->willReturn([]);
+
+        static::assertTrue($this->createCheck($resetter)->run()->healthy);
+        static::assertSame(2, $resets);
+    }
+
+    public function testRunResetsServicesWhenTheRequestThrows(): void
+    {
+        $exception = new \RuntimeException('Rendering failed');
+        $resetter = static::createMock(ServicesResetterInterface::class);
+        $resetter->expects($this->exactly(2))->method('reset');
+        $this->kernel->method('handle')->willThrowException($exception);
+
+        $this->expectExceptionObject($exception);
+
+        $this->createCheck($resetter)->run();
+    }
+
+    private function createCheck(ServicesResetterInterface $servicesResetter): AdministrationReadinessCheck
+    {
+        return new AdministrationReadinessCheck(
+            $this->router,
+            $this->kernel,
+            $this->viteFileAccessor,
+            $this->filesystem,
+            new NativeClock(),
+            $servicesResetter
+        );
     }
 }

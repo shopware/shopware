@@ -7,6 +7,7 @@ use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartException;
 use Shopware\Core\Checkout\Cart\Exception\CustomerNotLoggedInException;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
+use Shopware\Core\Checkout\Customer\CompanyAccountNameFields;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerZipCode;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\State;
@@ -16,6 +17,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\BuildValidationEvent;
 use Shopware\Core\Framework\Validation\DataBag\DataBag;
+use Shopware\Core\Framework\Validation\DataValidationDefinition;
 use Shopware\Core\Framework\Validation\DataValidationFactoryInterface;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -39,7 +41,8 @@ class CheckoutConfirmPageLoader
         private readonly GenericPageLoaderInterface $genericPageLoader,
         private readonly DataValidationFactoryInterface $addressValidationFactory,
         private readonly DataValidator $validator,
-        private readonly AbstractTranslator $translator
+        private readonly AbstractTranslator $translator,
+        private readonly CompanyAccountNameFields $companyAccountNameFields
     ) {
     }
 
@@ -104,12 +107,22 @@ class CheckoutConfirmPageLoader
         $billingAddress = $customer->getActiveBillingAddress();
         $shippingAddress = $customer->getActiveShippingAddress();
 
-        $this->validateBillingAddress($billingAddress, $cart, $context);
+        $this->validateBillingAddress($billingAddress, $shippingAddress, $cart, $context);
         $this->validateShippingAddress($shippingAddress, $billingAddress, $cart, $context);
+    }
+
+    private function makeNameOptionalForCompanyAccounts(DataValidationDefinition $validation, SalesChannelContext $context): void
+    {
+        if (!$this->companyAccountNameFields->areOptional(new DataBag(), $context->getCustomer(), $context->getSalesChannelId())) {
+            return;
+        }
+
+        $this->companyAccountNameFields->makeNamesOptional($validation, requireCompany: false);
     }
 
     private function validateBillingAddress(
         ?CustomerAddressEntity $billingAddress,
+        ?CustomerAddressEntity $shippingAddress,
         Cart $cart,
         SalesChannelContext $context
     ): void {
@@ -118,6 +131,8 @@ class CheckoutConfirmPageLoader
             $validation->set('zipcode', new CustomerZipCode(countryId: $billingAddress->getCountryId()));
         }
 
+        $this->makeNameOptionalForCompanyAccounts($validation, $context);
+
         $validationEvent = new BuildValidationEvent($validation, new DataBag(), $context->getContext());
         $this->eventDispatcher->dispatch($validationEvent, $validationEvent->getName());
 
@@ -125,7 +140,14 @@ class CheckoutConfirmPageLoader
             return;
         }
 
-        $violations = $this->validator->getViolations($billingAddress->jsonSerialize(), $validation);
+        $addressData = $billingAddress->jsonSerialize();
+        $this->dispatchAddressValidationEvent($validation, $addressData, 'billing', $context);
+
+        if ($shippingAddress !== null && $shippingAddress->getId() === $billingAddress->getId()) {
+            $this->dispatchAddressValidationEvent($validation, $addressData, 'shipping', $context);
+        }
+
+        $violations = $this->validator->getViolations($addressData, $validation);
 
         if ($violations->count() > 0) {
             $cart->getErrors()->add(new AddressValidationError(true, $violations, $billingAddress->getId()));
@@ -143,6 +165,8 @@ class CheckoutConfirmPageLoader
             $validation->set('zipcode', new CustomerZipCode(countryId: $shippingAddress->getCountryId()));
         }
 
+        $this->makeNameOptionalForCompanyAccounts($validation, $context);
+
         $validationEvent = new BuildValidationEvent($validation, new DataBag(), $context->getContext());
         $this->eventDispatcher->dispatch($validationEvent, $validationEvent->getName());
 
@@ -154,9 +178,25 @@ class CheckoutConfirmPageLoader
             return;
         }
 
-        $violations = $this->validator->getViolations($shippingAddress->jsonSerialize(), $validation);
+        $addressData = $shippingAddress->jsonSerialize();
+        $this->dispatchAddressValidationEvent($validation, $addressData, 'shipping', $context);
+
+        $violations = $this->validator->getViolations($addressData, $validation);
         if ($violations->count() > 0) {
             $cart->getErrors()->add(new AddressValidationError(false, $violations, $shippingAddress->getId()));
         }
+    }
+
+    /**
+     * @param array<string, mixed> $address
+     */
+    private function dispatchAddressValidationEvent(
+        DataValidationDefinition $validation,
+        array $address,
+        string $addressType,
+        SalesChannelContext $context
+    ): void {
+        $validationEvent = new BuildValidationEvent($validation, new DataBag($address), $context->getContext());
+        $this->eventDispatcher->dispatch($validationEvent, $validationEvent->getName() . '.' . $addressType);
     }
 }

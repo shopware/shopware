@@ -33,7 +33,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteTypeIntendEx
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriterInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Write\NonUuidFkField\NonUuidFkFieldSerializer;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Write\NonUuidFkField\TestEntityOneDefinition;
@@ -41,7 +40,9 @@ use Shopware\Core\Framework\Test\DataAbstractionLayer\Write\NonUuidFkField\TestE
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Tax\TaxDefinition;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Symfony\Component\Validator\Constraints\Length;
 
 /**
  * @internal
@@ -667,7 +668,7 @@ class EntityWriterTest extends TestCase
 
         static::assertCount(2, $productTranslations, print_r($productTranslations, true));
 
-        $productTranslations = array_map(static function ($a) {
+        $productTranslations = array_map(static function (array $a): array {
             $a['language_id'] = Uuid::fromBytesToHex($a['language_id']);
 
             return $a;
@@ -697,13 +698,15 @@ class EntityWriterTest extends TestCase
             $tooLongValue .= '#';
         }
 
-        $this->expectException(WriteException::class);
-        $this->getWriter()->update(
-            static::getContainer()->get(ProductDefinition::class),
-            [
-                ['id' => $this->id, 'name' => $tooLongValue],
-            ],
-            $this->createWriteContext()
+        WriteViolations::assertRejectedAt(
+            ['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => Length::TOO_LONG_ERROR],
+            fn (): array => $this->getWriter()->update(
+                static::getContainer()->get(ProductDefinition::class),
+                [
+                    ['id' => $this->id, 'name' => $tooLongValue],
+                ],
+                $this->createWriteContext()
+            )
         );
     }
 
@@ -797,7 +800,6 @@ class EntityWriterTest extends TestCase
         $this->connection->commit();
         $container = static::getContainer();
         $context = Context::createDefaultContext();
-        /** @var DefinitionInstanceRegistry $definitionInstanceRegistry */
         $definitionInstanceRegistry = $container->get(DefinitionInstanceRegistry::class);
 
         // Prepare test entity 1 that has a non-uuid primary key
@@ -885,10 +887,7 @@ class EntityWriterTest extends TestCase
         static::assertCount(0, $fetchTwoDeleted->getEntities());
 
         // Clean up
-        $this->connection->executeStatement(
-            'DROP TABLE IF EXISTS `test_entity_two`;
-            DROP TABLE IF EXISTS `test_entity_one`;',
-        );
+        $this->connection->executeStatement('DROP TABLE IF EXISTS `test_entity_two`, `test_entity_one`');
         $this->connection->beginTransaction();
     }
 

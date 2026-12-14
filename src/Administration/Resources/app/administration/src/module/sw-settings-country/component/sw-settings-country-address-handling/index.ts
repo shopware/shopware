@@ -61,6 +61,8 @@ export default Component.wrapComponentConfig({
 
     inject: ['acl', 'customSnippetApiService'],
 
+    emits: ['update:country'],
+
     props: {
         country: {
             type: Object as PropType<Entity<'country'>>,
@@ -483,7 +485,7 @@ export default Component.wrapComponentConfig({
                 return '';
             }
 
-            return `${item.firstName}, ${item.lastName}`;
+            return item.displayName || `${item.firstName}, ${item.lastName}`;
         },
 
         onChangeCustomer(customerId: EntityKey<'customer'>, customer: Entity<'customer'>): void {

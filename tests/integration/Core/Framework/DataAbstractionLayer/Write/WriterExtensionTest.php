@@ -50,8 +50,8 @@ class WriterExtensionTest extends TestCase
 
         $this->connection->rollBack();
 
+        $this->connection->executeStatement('DROP TABLE IF EXISTS `extended_product`');
         $this->connection->executeStatement('
-            DROP TABLE IF EXISTS `extended_product`;
             CREATE TABLE `extended_product` (
                 `id` BINARY(16) NOT NULL,
                 `name` VARCHAR(255) NULL,
@@ -111,7 +111,7 @@ class WriterExtensionTest extends TestCase
         static::assertInstanceOf(EntityCollection::class, $productExtensions);
         static::assertContainsOnlyInstancesOf(ArrayEntity::class, $productExtensions);
         /** @var EntityCollection<ArrayEntity> $productExtensions */
-        $productExtensions->sort(static fn (ArrayEntity $a, ArrayEntity $b) => $a->get('name') <=> $b->get('name'));
+        $productExtensions->sort(static fn (ArrayEntity $a, ArrayEntity $b): int => $a->get('name') <=> $b->get('name'));
 
         static::assertCount(2, $productExtensions);
         $first = $productExtensions->first();
@@ -151,7 +151,7 @@ class WriterExtensionTest extends TestCase
         static::assertInstanceOf(EntityCollection::class, $productExtensions);
         static::assertContainsOnlyInstancesOf(ArrayEntity::class, $productExtensions);
         /** @var EntityCollection<ArrayEntity> $productExtensions */
-        $productExtensions->sort(static fn (ArrayEntity $a, ArrayEntity $b) => $a->get('name') <=> $b->get('name'));
+        $productExtensions->sort(static fn (ArrayEntity $a, ArrayEntity $b): int => $a->get('name') <=> $b->get('name'));
 
         static::assertCount(2, $productExtensions);
         $first = $productExtensions->first();

@@ -60,6 +60,7 @@ export default {
             customerAddressCustomFieldSets: null,
             orderAddressId: cloneDeep(this.address?.id),
             selectedAddressFormatting: '',
+            pendingDefaultAddressIds: {},
         };
     },
 
@@ -101,6 +102,11 @@ export default {
          * @deprecated tag:v6.8.0 - will be removed, the customer is loaded by the `swOrderDetail` store
          */
         customerCriteria() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-order-address-selection.customerCriteria is deprecated. Will be removed, the customer is loaded by the `swOrderDetail` store.',
+            );
+
             const criteria = new Criteria(1, 25);
             criteria.addAssociation('addresses.country');
 
@@ -231,6 +237,7 @@ export default {
                 return this.orderRepository
                     .save(this.order, this.versionContext)
                     .then(() => {
+                        this.pendingDefaultAddressIds = {};
                         this.currentAddress = null;
 
                         this.onAddressChange(this.address.id, true);
@@ -254,12 +261,15 @@ export default {
 
             this.customer.addresses.push(address);
 
+            Object.assign(this.customer, this.pendingDefaultAddressIds);
+
             const customerId = this.customer.id;
 
             return this.customerRepository
                 .save(this.customer)
                 .then(() => Store.get('swOrderDetail').loadCustomer(customerId, true))
                 .then(() => {
+                    this.pendingDefaultAddressIds = {};
                     this.currentAddress = null;
 
                     this.onAddressChange(address.id);
@@ -329,22 +339,20 @@ export default {
         },
 
         onChangeDefaultAddress(data) {
-            if (!data.value) {
-                if (this.defaultShippingAddressId) {
-                    this.customer.defaultShippingAddressId = this.defaultShippingAddressId;
-                }
-
-                if (this.defaultBillingAddressId) {
-                    this.customer.defaultBillingAddressId = this.defaultBillingAddressId;
-                }
-                return;
-            }
-
             const preFix = this.createPrefix(data.name, '-address');
             const name = `default${preFix}AddressId`;
 
-            this[name] = this.customer[name];
-            this.customer[name] = data.id;
+            if (!data.value) {
+                delete this.pendingDefaultAddressIds[name];
+                return;
+            }
+
+            this.pendingDefaultAddressIds[name] = data.id;
+        },
+
+        onCancelAddress() {
+            this.pendingDefaultAddressIds = {};
+            this.currentAddress = null;
         },
 
         createPrefix(string, replace) {

@@ -7,14 +7,12 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
-use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearchResult;
 
 /**
  * @internal
  */
 #[Package('framework')]
 #[CoversClass(ToolSearch::class)]
-#[CoversClass(ToolSearchResult::class)]
 class ToolSearchTest extends TestCase
 {
     public function testEmptyQueryReturnsNoResults(): void
@@ -59,7 +57,7 @@ class ToolSearchTest extends TestCase
             new Tool(
                 name: 'entity-read',
                 title: null,
-                inputSchema: ['type' => 'object'], // @phpstan-ignore argument.type (malformed schema covers defensive fallback)
+                inputSchema: ['type' => 'object'],
                 description: null,
                 annotations: null,
             ),

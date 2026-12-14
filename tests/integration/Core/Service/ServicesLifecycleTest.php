@@ -40,7 +40,7 @@ class ServicesLifecycleTest extends TestCase
 
     private const REGISTRY_URL = 'https://registry.services.example.com';
 
-    private const SERVICES_ENDPOINT = self::REGISTRY_URL . '/api/service/';
+    private const SERVICES_ENDPOINT = self::REGISTRY_URL . '/api/service/v2';
 
     private const SELECT_APP_ENDPOINT = self::REGISTRY_URL . '/api/distribution/service/select-app/';
 
@@ -432,12 +432,12 @@ class ServicesLifecycleTest extends TestCase
             self::TWO => self::appInfo(name: self::TWO, version: '1.2.0', requirements: ['service_consent']),
         ];
         $this->responses = [
-            self::SERVICES_ENDPOINT => fn () => new JsonMockResponse([
+            self::SERVICES_ENDPOINT => fn (): JsonMockResponse => new JsonMockResponse([
                 'services' => $this->listed,
-                'pagination' => ['page' => 1, 'total-pages' => 1, 'pages' => 1, 'total' => \count($this->listed), 'limit' => 10],
+                'pagination' => ['page' => 1, 'total-pages' => 1, 'pages' => 1, 'total' => \count($this->listed), 'limit' => 100],
             ]),
-            self::SELECT_APP_ENDPOINT . self::ONE => fn () => new JsonMockResponse($this->appInfo[self::ONE]),
-            self::SELECT_APP_ENDPOINT . self::TWO => fn () => new JsonMockResponse($this->appInfo[self::TWO]),
+            self::SELECT_APP_ENDPOINT . self::ONE => fn (): JsonMockResponse => new JsonMockResponse($this->appInfo[self::ONE]),
+            self::SELECT_APP_ENDPOINT . self::TWO => fn (): JsonMockResponse => new JsonMockResponse($this->appInfo[self::TWO]),
         ];
 
         $httpClient = new MockHttpClient(function (string $method, string $url): MockResponse {
@@ -521,6 +521,7 @@ class ServicesLifecycleTest extends TestCase
             'app-endpoint' => self::SELECT_APP_ENDPOINT . $name,
             'license-sync-endpoint' => '/api/service/license/commercial/sync',
             'activate-on-install' => true,
+            'status' => 'active',
         ];
     }
 

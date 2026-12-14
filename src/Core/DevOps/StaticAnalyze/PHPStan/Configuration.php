@@ -68,8 +68,32 @@ final readonly class Configuration
     /**
      * @return list<string>
      */
+    public function getPregDollarWithoutDEnabledNamespaces(): array
+    {
+        return $this->parameters['pregDollarWithoutDEnabledNamespaces'] ?? [];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getRealFilesystemInUnitTestsEnabledNamespaces(): array
+    {
+        return $this->parameters['realFilesystemInUnitTestsEnabledNamespaces'] ?? [];
+    }
+
+    /**
+     * @return list<string>
+     */
     public function getReflectionInUnitTestsEnabledNamespaces(): array
     {
         return $this->parameters['reflectionInUnitTestsEnabledNamespaces'] ?? [];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getRuntimeListenerOnSharedEventDispatcherEnabledNamespaces(): array
+    {
+        return $this->parameters['runtimeListenerOnSharedEventDispatcherEnabledNamespaces'] ?? [];
     }
 }

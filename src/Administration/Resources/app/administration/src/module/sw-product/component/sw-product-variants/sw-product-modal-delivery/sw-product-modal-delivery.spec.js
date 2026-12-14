@@ -140,7 +140,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-d
         await flushPromises();
 
         wrapper.getComponent({ name: 'mt-tabs' }).vm.$emit('new-item-active', 'media');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.activeTab).toBe('media');
         expect(wrapper.find('.sw-product-variants-delivery-order').exists()).toBe(false);
@@ -253,6 +253,11 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-d
             });
         });
 
+        /**
+         * Saving the product changed the listing configuration though the tab was never opened.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/21036
+         */
         it('should keep the configuration when the product listings tab was not opened', async () => {
             const savedProduct = await saveVariantListingConfig({
                 variantListingConfig: {

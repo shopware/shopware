@@ -4,30 +4,28 @@ namespace Shopware\Tests\Unit\Administration\Controller;
 
 use Doctrine\DBAL\Connection;
 use League\Flysystem\UnableToReadFile;
-use League\OAuth2\Server\Exception\OAuthServerException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Administration\Controller\AdministrationController;
 use Shopware\Administration\Events\PreResetExcludedSearchTermEvent;
 use Shopware\Administration\Framework\Routing\KnownIps\KnownIpsCollector;
-use Shopware\Administration\Snippet\SnippetFinderInterface;
+use Shopware\Administration\Snippet\AdministrationSnippetService;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Validation\CustomerEmailUniqueChecker;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\PrefixFilesystem;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Api\Context\SystemSource;
-use Shopware\Core\Framework\Api\OAuth\SymfonyBearerTokenValidator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Store\Services\FirstRunWizardService;
@@ -40,6 +38,7 @@ use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\Framework\DataAbstractionLayer\TestEntityDefinition;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
@@ -175,40 +174,7 @@ class AdministrationControllerTest extends TestCase
 
     public function testIndexSetsCacheHeaders(): void
     {
-        $this->parameterBag->method('has')->willReturn(true);
-        $this->parameterBag->method('get')->willReturn(true);
-
-        $currencyRepository = $this->createMock(EntityRepository::class);
-
-        $controller = $this->createAdministrationController(currencyRepository: $currencyRepository);
-
-        $container = new Container();
-        $twig = $this->createMock(Environment::class);
-
-        $twig->expects($this->once())->method('render')
-            ->willReturn('<html></html>');
-
-        $container->set('twig', $twig);
-        $controller->setContainer($container);
-
-        $currencyCollection = new CurrencyCollection();
-        $currency = new CurrencyEntity();
-        $currency->setId(Uuid::randomHex());
-        $currency->setIsoCode('EUR');
-        $currencyCollection->add($currency);
-
-        $currencyRepository->expects($this->once())->method('search')->willReturn(
-            new EntitySearchResult(
-                'currency',
-                1,
-                $currencyCollection,
-                null,
-                new Criteria(),
-                $this->context
-            )
-        );
-
-        $response = $controller->index(new Request(), $this->context);
+        $response = $this->createIndexController()->index(new Request(), $this->context);
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertTrue($response->headers->has('cache-control'));
@@ -218,13 +184,21 @@ class AdministrationControllerTest extends TestCase
         static::assertStringContainsString('max-age=0', $cacheControl);
         static::assertStringContainsString('public', $cacheControl);
         static::assertStringContainsString('stale-while-revalidate=86400', $cacheControl);
+        static::assertFalse($response->headers->has(AdministrationController::CACHE_ID_HEADER));
+    }
 
-        // @deprecated tag:v6.8.0 - remove whole block
-        if (Feature::isActive('v6.8.0.0')) {
-            static::assertFalse($response->headers->has(AdministrationController::CACHE_ID_HEADER));
-        } else {
-            static::assertSame(AdministrationController::CACHE_ID_ADMINISTRATION, $response->headers->get(AdministrationController::CACHE_ID_HEADER));
-        }
+    /**
+     * @deprecated tag:v6.8.0 - Remove together with the CACHE_ID_HEADER.
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testIndexSetsTheCacheIdHeaderWhileTheCacheReworkIsInactive(): void
+    {
+        $response = $this->createIndexController()->index(new Request(), $this->context);
+
+        static::assertSame(
+            AdministrationController::CACHE_ID_ADMINISTRATION,
+            $response->headers->get(AdministrationController::CACHE_ID_HEADER)
+        );
     }
 
     public function testIndexOmitsStaleWhileRevalidateWhenFrwIsActive(): void
@@ -464,14 +438,24 @@ class AdministrationControllerTest extends TestCase
         static::assertStringContainsString('max-age=0', $cacheControl);
         static::assertStringContainsString('public', $cacheControl);
         static::assertStringContainsString('stale-while-revalidate=86400', $cacheControl);
+        static::assertFalse($response->headers->has(AdministrationController::CACHE_ID_HEADER));
+    }
 
-        // @deprecated tag:v6.8.0 - CACHE_ID_HEADER is only emitted while the cache rework is inactive; the whole
-        // block is removed together with the CacheControlListener.
-        if (Feature::isActive('v6.8.0.0')) {
-            static::assertFalse($response->headers->has(AdministrationController::CACHE_ID_HEADER));
-        } else {
-            static::assertSame(AdministrationController::CACHE_ID_ADMINISTRATION, $response->headers->get(AdministrationController::CACHE_ID_HEADER));
-        }
+    /**
+     * @deprecated tag:v6.8.0 - Remove together with the CACHE_ID_HEADER.
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testPluginIndexSetsTheCacheIdHeaderWhileTheCacheReworkIsInactive(): void
+    {
+        $this->fileSystemOperator->method('read')->willReturn('<html><head></head><body></body></html>');
+        $this->fileSystemOperator->method('publicUrl')->willReturn('http://localhost/bundles/');
+
+        $response = $this->createAdministrationController()->pluginIndex('test-plugin');
+
+        static::assertSame(
+            AdministrationController::CACHE_ID_ADMINISTRATION,
+            $response->headers->get(AdministrationController::CACHE_ID_HEADER)
+        );
     }
 
     public function testResetExcludedSearchTermThrowsRoutingException(): void
@@ -520,7 +504,12 @@ class AdministrationControllerTest extends TestCase
                 ]
             );
 
-        $controller = $this->createAdministrationController(connection: $connection, eventDispatcher: $eventDispatcher);
+        $cacheInvalidator = $this->createMock(CacheInvalidator::class);
+        $cacheInvalidator->expects($this->once())
+            ->method('invalidate')
+            ->with([CachedSearchConfigLoader::CACHE_KEY], true);
+
+        $controller = $this->createAdministrationController(connection: $connection, eventDispatcher: $eventDispatcher, cacheInvalidator: $cacheInvalidator);
 
         $response = $controller->resetExcludedSearchTerm($context);
 
@@ -627,19 +616,32 @@ class AdministrationControllerTest extends TestCase
         static::assertJsonStringEqualsJsonString('{"preview":"' . $sanitized . '"}', $response->getContent());
     }
 
-    public function testSnippetFinderAddsEnglishSnippetWhenLocaleIsDifferent(): void
+    public function testSnippetsReturnsSnippetsFromService(): void
     {
-        $controller = $this->createAdministrationController();
+        $request = new Request(query: ['locale' => 'de-DE']);
 
-        $response = $controller->snippets(new Request(query: ['locale' => 'de-DE']));
+        $snippetService = $this->createMock(AdministrationSnippetService::class);
+        $snippetService
+            ->expects($this->once())
+            ->method('getSnippets')
+            ->with($request)
+            ->willReturn(['de-DE' => ['global' => ['title' => 'Titel']]]);
 
+        $controller = $this->createAdministrationController(snippetService: $snippetService);
+
+        $response = $controller->snippets($request);
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertNotFalse($response->getContent());
-        static::assertJsonStringEqualsJsonString('{"de-DE":[],"en-GB":[]}', $response->getContent());
+        static::assertJsonStringEqualsJsonString('{"de-DE":{"global":{"title":"Titel"}}}', $response->getContent());
     }
 
     public function testSnippetsReturnsEtagAndNotModifiedForMatchingIfNoneMatch(): void
     {
-        $controller = $this->createAdministrationController();
+        $snippetService = static::createStub(AdministrationSnippetService::class);
+        $snippetService->method('getSnippets')->willReturn(['de-DE' => ['global' => ['title' => 'Titel']]]);
+
+        $controller = $this->createAdministrationController(snippetService: $snippetService);
 
         $response = $controller->snippets(new Request(query: ['locale' => 'de-DE']));
         $etag = $response->headers->get('ETag');
@@ -655,19 +657,6 @@ class AdministrationControllerTest extends TestCase
         static::assertSame('', $cachedResponse->getContent());
     }
 
-    public function testGetUnauthenticatedSnippetsWithoutAuthentication(): void
-    {
-        $controller = $this->createUnauthenticatedAdministrationController();
-
-        $request = new Request(query: ['locale' => 'en-GB']);
-        $response = $controller->snippets($request);
-        $snippets = \json_decode($response->getContent() ?: '', true, 512, \JSON_THROW_ON_ERROR)['en-GB'];
-
-        static::assertCount(2, $snippets);
-        static::assertArrayHasKey('global', $snippets);
-        static::assertArrayHasKey('sw-login', $snippets);
-    }
-
     public function testGetAllActivatedLanguagesLocales(): void
     {
         $expectedLocales = [
@@ -676,7 +665,7 @@ class AdministrationControllerTest extends TestCase
             $this->ids->create('jp-JP') => 'jp-JP',
         ];
 
-        $languages = \array_map(static function (string $locale, string $languageId) {
+        $languages = \array_map(static function (string $locale, string $languageId): LanguageEntity {
             $localeEntity = new LocaleEntity();
             $localeEntity->setCode($locale);
 
@@ -744,8 +733,7 @@ class AdministrationControllerTest extends TestCase
     protected function createAdministrationController(
         ?CustomerCollection $collection = null,
         ?EntityRepository $languageRepository = null,
-        (SnippetFinderInterface&MockObject)|null $snippetFinder = null,
-        (SymfonyBearerTokenValidator&MockObject)|null $tokenValidator = null,
+        (AdministrationSnippetService&Stub)|null $snippetService = null,
         ?FirstRunWizardService $firstRunWizardService = null,
         ?Connection $connection = null,
         ?EntityRepository $currencyRepository = null,
@@ -753,6 +741,7 @@ class AdministrationControllerTest extends TestCase
         ?HtmlSanitizer $htmlSanitizer = null,
         ?DefinitionInstanceRegistry $definitionRegistry = null,
         ?PrefixFilesystem $fileSystemOperator = null,
+        ?CacheInvalidator $cacheInvalidator = null,
     ): AdministrationController {
         $collection = $collection ?? new CustomerCollection();
 
@@ -765,7 +754,7 @@ class AdministrationControllerTest extends TestCase
         return new AdministrationController(
             static::createStub(TemplateFinder::class),
             $firstRunWizardService ?? static::createStub(FirstRunWizardService::class),
-            $snippetFinder ?? static::createStub(SnippetFinderInterface::class),
+            $snippetService ?? static::createStub(AdministrationSnippetService::class),
             [],
             new KnownIpsCollector(),
             $connection ?? $this->connection,
@@ -779,52 +768,41 @@ class AdministrationControllerTest extends TestCase
             $fileSystemOperator ?? $this->fileSystemOperator,
             $this->serviceRegistryUrl,
             $languageRepository ?? $this->languageRepository,
-            $tokenValidator ?? static::createStub(SymfonyBearerTokenValidator::class),
             $this->analyticsGatewayUrl,
             $customerEmailUniqueChecker,
+            $cacheInvalidator ?? static::createStub(CacheInvalidator::class),
             $this->refreshTokenTtl,
         );
     }
 
-    private function createUnauthenticatedAdministrationController(): AdministrationController
+    private function createIndexController(): AdministrationController
     {
-        /** @var SnippetFinderInterface&MockObject $snippetFinder */
-        $snippetFinder = $this->createMock(SnippetFinderInterface::class);
-        $snippetFinder
-            ->expects($this->once())
-            ->method('findSnippets')
-            ->willReturn([
-                'global' => [],
-                'sw-login' => [],
-                'entityCategories' => [],
-                'help-center' => [],
-                'locale' => [],
-                'mt-text-editor-toolbar-button-link' => [],
-                'sales-channel-theme' => [],
-                'sidebar' => [],
-                'sw-ai-copilot-warning' => [],
-                'sw-app' => [],
-                'sw-base-filter' => [],
-                'sw-boolean-filter' => [],
-                'sw-bulk-edit' => [],
-                'sw-category' => [],
-                'sw-category-tree-field' => [],
-                'sw-cms' => [],
-                'sw-config-form-renderer' => [],
-            ]);
+        $this->parameterBag->method('has')->willReturn(true);
+        $this->parameterBag->method('get')->willReturn(true);
 
-        $tokenValidator = $this->createMock(SymfonyBearerTokenValidator::class);
-        $tokenValidator
-            ->expects($this->once())
-            ->method('validateAuthorization')
-            ->willThrowException(new OAuthServerException('', 0, ''));
+        $currency = new CurrencyEntity();
+        $currency->setId(Defaults::CURRENCY);
+        $currency->setIsoCode('EUR');
 
-        return $this->createAdministrationController(
+        $this->currencyRepository->method('search')->willReturn(new EntitySearchResult(
+            'currency',
+            1,
+            new CurrencyCollection([$currency]),
             null,
-            null,
-            $snippetFinder,
-            $tokenValidator,
-        );
+            new Criteria(),
+            $this->context
+        ));
+
+        $twig = static::createStub(Environment::class);
+        $twig->method('render')->willReturn('<html></html>');
+
+        $container = new Container();
+        $container->set('twig', $twig);
+
+        $controller = $this->createAdministrationController();
+        $controller->setContainer($container);
+
+        return $controller;
     }
 
     private function buildCustomerEntity(): CustomerEntity

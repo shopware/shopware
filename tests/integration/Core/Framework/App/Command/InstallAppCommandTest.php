@@ -13,9 +13,11 @@ use Shopware\Core\Framework\App\Command\InstallAppCommand;
 use Shopware\Core\Framework\App\Event\AppInstalledEvent;
 use Shopware\Core\Framework\App\Lifecycle\AppLifecycle;
 use Shopware\Core\Framework\App\Lifecycle\AppLoader;
+use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
 use Shopware\Core\Framework\App\Manifest\Manifest;
+use Shopware\Core\Framework\App\Recovery\AppSecret;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
-use Shopware\Core\Framework\App\Validation\ManifestValidator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
@@ -204,7 +206,7 @@ class InstallAppCommandTest extends TestCase
 
         $recovered = $this->appFixture->getApp($app->getId());
         static::assertSame('recovered-secret', $recovered->getAppSecret());
-        static::assertNull($recovered->getUnconfirmedAppSecrets());
+        static::assertSame([], static::getContainer()->get(AppSecretStore::class)->find(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, $recovered->getName()));
         static::assertFalse($recovered->isActive(), '--activate must not change an established app during repair');
         static::assertSame(0, $installedEvents, 'repair of an established app must not replay AppInstalledEvent');
     }
@@ -229,7 +231,10 @@ class InstallAppCommandTest extends TestCase
 
         $pending = $this->appFixture->getApp($app->getId());
         static::assertSame('current-secret', $pending->getAppSecret());
-        static::assertSame(['minted-recovery', 'pending-secret'], $pending->getUnconfirmedAppSecrets());
+        static::assertEquals(
+            [new AppSecret($pending->getName(), 'minted-recovery'), new AppSecret($pending->getName(), 'pending-secret')],
+            static::getContainer()->get(AppSecretStore::class)->find(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, $pending->getName())
+        );
     }
 
     public function testInstallFailsIfAppHasValidations(): void
@@ -242,14 +247,27 @@ class InstallAppCommandTest extends TestCase
         static::assertStringContainsString('App installation of invalidWebhooks failed due: ', $commandTester->getDisplay());
     }
 
-    public function testInstallInvalidAppWithNoValidate(): void
+    public function testAFailingValidationErrorIsReportedAndFailsTheCommand(): void
     {
         $commandTester = new CommandTester($this->createCommand(__DIR__ . '/../Manifest/_fixtures'));
         $commandTester->setInputs(['yes', 'yes']);
-        $commandTester->execute(['name' => 'invalidWebhooks', '--no-validate' => true]);
+
+        // The non-hookable tax.written webhook is only reported; the missing permissions refuse.
+        $commandTester->execute(['name' => 'invalidWebhooks']);
+
+        static::assertSame(1, $commandTester->getStatusCode());
+        static::assertStringContainsString('App installation of invalidWebhooks failed due', $commandTester->getDisplay());
+        static::assertStringContainsString('order:read', $commandTester->getDisplay());
+    }
+
+    public function testAValidationNoticeDoesNotStopAnInstall(): void
+    {
+        $commandTester = new CommandTester($this->createCommand(__DIR__ . '/_fixtures/validationFailure'));
+        $commandTester->setInputs(['yes', 'yes']);
+        $commandTester->execute(['name' => 'validationFailure']);
 
         static::assertSame(0, $commandTester->getStatusCode());
-        static::assertStringContainsString('App invalidWebhooks has been successfully installed.', $commandTester->getDisplay());
+        static::assertStringContainsString('App validationFailure has been successfully installed.', $commandTester->getDisplay());
     }
 
     public function testInstallMultipleAppsAtOnceForced(): void
@@ -299,14 +317,15 @@ class InstallAppCommandTest extends TestCase
             $appSecret,
         );
 
-        $this->context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($app, $appSecret, $pendingSecret): void {
+        $this->context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($app, $appSecret): void {
             $this->appRepository->update([[
                 'id' => $app->getId(),
                 'appSecret' => $appSecret,
-                'unconfirmedAppSecrets' => [$pendingSecret],
                 'active' => false,
             ]], $context);
         });
+
+        static::getContainer()->get(AppSecretStore::class)->add(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, new AppSecret($app->getName(), $pendingSecret));
 
         return $app;
     }
@@ -316,8 +335,7 @@ class InstallAppCommandTest extends TestCase
         return new InstallAppCommand(
             new AppLoader($appFolder, new NullLogger()),
             static::getContainer()->get(AppLifecycle::class),
-            new AppPrinter($this->appRepository),
-            static::getContainer()->get(ManifestValidator::class)
+            new AppPrinter($this->appRepository)
         );
     }
 }

@@ -45,17 +45,98 @@ class ThemeMergedConfigBuilder
             $translate = \func_num_args() === 3 ? func_get_arg(2) : false;
         }
 
+        $this->loadThemes($context);
+
+        return $this->buildPlainThemeConfiguration($themeId, $isLegacy && $translate);
+    }
+
+    /**
+     * Loads all themes only once, however many configurations are built.
+     *
+     * @param list<string> $themeIds
+     *
+     * @throws InvalidThemeConfigException
+     * @throws ThemeException
+     * @throws InconsistentCriteriaIdsException
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function getPlainThemeConfigurations(array $themeIds, Context $context): array
+    {
+        $this->loadThemes($context);
+
+        $configurations = [];
+        foreach ($themeIds as $themeId) {
+            $configurations[$themeId] = $this->buildPlainThemeConfiguration($themeId, false);
+        }
+
+        return $configurations;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getThemeConfigurationFieldStructure(string $themeId, Context $context): array
+    {
+        $isLegacy = !Feature::isActive('v6.8.0.0');
+        if ($isLegacy) {
+            $translate = \func_num_args() === 3 ? func_get_arg(2) : false;
+            $themeConfig = $this->getPlainThemeConfiguration($themeId, $context, $translate);
+        } else {
+            $themeConfig = $this->getPlainThemeConfiguration($themeId, $context);
+        }
+
+        $themeTechnicalName = (string) $themeConfig['themeTechnicalName'];
+        $mergedFieldConfig = $themeConfig['fields'];
+
+        $translations = [];
+        if ($isLegacy && $translate) {
+            $translations = Feature::silent('v6.8.0.0', fn (): array => $this->getTranslations($themeId, $context));
+            $mergedFieldConfig = $this->translateLabels($mergedFieldConfig, $translations);
+        }
+
+        $outputStructure = [];
+
+        foreach ($mergedFieldConfig as $fieldName => $fieldConfig) {
+            $tab = ThemeConfigStructure::getTab($fieldConfig);
+            $block = ThemeConfigStructure::getBlock($fieldConfig);
+            $section = ThemeConfigStructure::getSection($fieldConfig);
+
+            $outputStructure = $this->addTranslations($outputStructure, $tab, $block, $section, $translations);
+
+            $custom = $this->buildCustom($fieldConfig['custom'], $tab, $block, $section, $fieldName);
+
+            $outputStructure['tabs'][$tab]['blocks'][$block]['sections'][$section]['fields'][$fieldName] =
+                $this->buildField($fieldConfig, $custom, $tab, $block, $section, $fieldName);
+        }
+
+        $outputStructure['themeTechnicalName'] = $themeTechnicalName;
+        $outputStructure['configInheritance'] = $themeConfig['configInheritance'];
+
+        return $outputStructure;
+    }
+
+    private function loadThemes(Context $context): void
+    {
         $criteria = (new Criteria())
             ->setTitle('theme-service::load-config');
 
         $this->themes = $this->themeRepository->search($criteria, $context)->getEntities();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildPlainThemeConfiguration(string $themeId, bool $translate): array
+    {
+        $isLegacy = !Feature::isActive('v6.8.0.0');
 
         $theme = $this->themes->get($themeId);
         if (!$theme instanceof ThemeEntity) {
             throw ThemeException::couldNotFindThemeById($themeId);
         }
 
-        $baseTheme = $this->themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getTechnicalName() === StorefrontPluginRegistry::BASE_THEME_NAME)->first();
+        $baseTheme = $this->themes->filter(static fn (ThemeEntity $themeEntry): bool => $themeEntry->getTechnicalName() === StorefrontPluginRegistry::BASE_THEME_NAME)->first();
         if ($baseTheme === null) {
             throw ThemeException::couldNotFindThemeByName(StorefrontPluginRegistry::BASE_THEME_NAME);
         }
@@ -115,7 +196,7 @@ class ThemeMergedConfigBuilder
         // Check if the theme is a database copy of a physical theme.
         // If so, use the technical name of the parent theme.
         if ($theme->getTechnicalName() === null && $theme->getParentThemeId() !== null) {
-            $parentTheme = $this->themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getId() === $theme->getParentThemeId())->first();
+            $parentTheme = $this->themes->filter(static fn (ThemeEntity $themeEntry): bool => $themeEntry->getId() === $theme->getParentThemeId())->first();
 
             if ($parentTheme instanceof ThemeEntity) {
                 $themeConfig['themeTechnicalName'] = $parentTheme->getTechnicalName();
@@ -172,49 +253,6 @@ class ThemeMergedConfigBuilder
     }
 
     /**
-     * @return array<string, mixed>
-     */
-    public function getThemeConfigurationFieldStructure(string $themeId, Context $context): array
-    {
-        $isLegacy = !Feature::isActive('v6.8.0.0');
-        if ($isLegacy) {
-            $translate = \func_num_args() === 3 ? func_get_arg(2) : false;
-            $themeConfig = $this->getPlainThemeConfiguration($themeId, $context, $translate);
-        } else {
-            $themeConfig = $this->getPlainThemeConfiguration($themeId, $context);
-        }
-
-        $themeTechnicalName = (string) $themeConfig['themeTechnicalName'];
-        $mergedFieldConfig = $themeConfig['fields'];
-
-        $translations = [];
-        if ($isLegacy && $translate) {
-            $translations = Feature::silent('v6.8.0.0', fn (): array => $this->getTranslations($themeId, $context));
-            $mergedFieldConfig = $this->translateLabels($mergedFieldConfig, $translations);
-        }
-
-        $outputStructure = [];
-
-        foreach ($mergedFieldConfig as $fieldName => $fieldConfig) {
-            $tab = ThemeConfigStructure::getTab($fieldConfig);
-            $block = ThemeConfigStructure::getBlock($fieldConfig);
-            $section = ThemeConfigStructure::getSection($fieldConfig);
-
-            $outputStructure = $this->addTranslations($outputStructure, $tab, $block, $section, $translations);
-
-            $custom = $this->buildCustom($fieldConfig['custom'], $tab, $block, $section, $fieldName);
-
-            $outputStructure['tabs'][$tab]['blocks'][$block]['sections'][$section]['fields'][$fieldName] =
-                $this->buildField($fieldConfig, $custom, $tab, $block, $section, $fieldName);
-        }
-
-        $outputStructure['themeTechnicalName'] = $themeTechnicalName;
-        $outputStructure['configInheritance'] = $themeConfig['configInheritance'];
-
-        return $outputStructure;
-    }
-
-    /**
      * @param array<string, mixed> $fieldConfig
      * @param array<string, mixed>|null $custom
      *
@@ -246,7 +284,7 @@ class ThemeMergedConfigBuilder
     private function getParentThemes(ThemeCollection $themes, ThemeEntity $mainTheme, array $parentThemes = []): array
     {
         foreach ($this->getConfigInheritance($mainTheme) as $parentThemeName) {
-            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getTechnicalName() === str_replace('@', '', (string) $parentThemeName))->first();
+            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry): bool => $themeEntry->getTechnicalName() === str_replace('@', '', (string) $parentThemeName))->first();
 
             if ($parentTheme instanceof ThemeEntity && !\array_key_exists($parentTheme->getId(), $parentThemes)) {
                 $parentThemes[$parentTheme->getId()] = $parentTheme;
@@ -258,7 +296,7 @@ class ThemeMergedConfigBuilder
         }
 
         if ($mainTheme->getParentThemeId()) {
-            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getId() === $mainTheme->getParentThemeId())->first();
+            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry): bool => $themeEntry->getId() === $mainTheme->getParentThemeId())->first();
 
             if ($parentTheme instanceof ThemeEntity && !\array_key_exists($parentTheme->getId(), $parentThemes)) {
                 $parentThemes[$parentTheme->getId()] = $parentTheme;
@@ -493,8 +531,10 @@ class ThemeMergedConfigBuilder
         $outputStructure['tabs'][$tab]['blocks'][$block]['labelSnippetKey'] = $blockSnippetKey;
         $outputStructure['tabs'][$tab]['blocks'][$block]['sections'][$section]['labelSnippetKey'] = $sectionSnippetKey;
 
+        // set default tab
+        $outputStructure['tabs']['default']['labelSnippetKey'] = ThemeConfigStructure::buildLabelSnippetKey('default');
+
         if (!Feature::isActive('v6.8.0.0')) {
-            // set default tab
             $outputStructure['tabs']['default']['label'] = '';
 
             // set labels

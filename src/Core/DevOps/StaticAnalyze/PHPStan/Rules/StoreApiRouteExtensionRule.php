@@ -3,6 +3,7 @@
 namespace Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
@@ -53,13 +54,13 @@ class StoreApiRouteExtensionRule implements Rule
 
         $method = $node->getMethodReflection();
 
-        $routes = array_filter($method->getAttributes(), static fn (AttributeReflection $attribute) => $attribute->getName() === Route::class);
+        $routes = array_filter($method->getAttributes(), static fn (AttributeReflection $attribute): bool => $attribute->getName() === Route::class);
         if ($routes === []) {
             return [];
         }
 
         $classScope = $this->getRouteScope($class->getAttributes());
-        $storeApiRoutes = array_filter($routes, fn (AttributeReflection $route) => \in_array(StoreApiRouteScope::ID, $this->getRouteScope([$route]) ?? $classScope ?? [], true));
+        $storeApiRoutes = array_filter($routes, fn (AttributeReflection $route): bool => \in_array(StoreApiRouteScope::ID, $this->getRouteScope([$route]) ?? $classScope ?? [], true));
         if ($storeApiRoutes === []) {
             return [];
         }
@@ -114,7 +115,7 @@ class StoreApiRouteExtensionRule implements Rule
             }
 
             return array_map(
-                static fn (ConstantStringType $type) => $type->getValue(),
+                static fn (ConstantStringType $type): string => $type->getValue(),
                 $defaults->getOffsetValueType($key)->getIterableValueType()->getConstantStrings(),
             );
         }
@@ -143,11 +144,15 @@ class StoreApiRouteExtensionRule implements Rule
 
         $extension = $arguments['extension'] ?? null;
         $callback = $arguments['function'] ?? null;
+        $isAdapter = $callback instanceof ArrowFunction;
+        if ($isAdapter) {
+            $callback = $callback->expr;
+        }
 
         if ($extension === null
             || !(new ObjectType(Extension::class))->isSuperTypeOf($scope->getType($extension))->yes()
             || !$callback instanceof MethodCall
-            || !$callback->isFirstClassCallable()
+            || (!$isAdapter && !$callback->isFirstClassCallable())
             || !$callback->var instanceof Variable
             || $callback->var->name !== 'this'
             || !$callback->name instanceof Identifier

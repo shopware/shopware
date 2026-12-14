@@ -28,6 +28,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\Price;
@@ -39,18 +40,19 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\ParentRelationValidator;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\Tax\TaxDefinition;
 use Shopware\Core\System\Tax\TaxEntity;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * @internal
@@ -265,14 +267,7 @@ class ProductRepositoryTest extends TestCase
             'tax' => ['name' => 'test', 'taxRate' => 15],
         ];
 
-        $e = null;
-
-        try {
-            $this->repository->create([$data], $this->context);
-        } catch (WriteException $e) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $e);
+        WriteViolations::assertRejectedAt(['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->repository->create([$data], $this->context));
 
         $id = Uuid::randomHex();
 
@@ -309,7 +304,7 @@ class ProductRepositoryTest extends TestCase
      * @param array<string, mixed> $relationData
      */
     #[DataProvider('dataProviderSelfReferences')]
-    public function testParentCanNotReferenceItself(string $id, array $relationData): void
+    public function testParentCanNotReferenceItself(string $id, array $relationData, string $pointer): void
     {
         $data = [
             'id' => $id,
@@ -322,28 +317,17 @@ class ProductRepositoryTest extends TestCase
         ];
         $this->repository->create([$data], $this->context);
 
-        $e = null;
-
-        try {
-            $this->repository->update([$relationData], $this->context);
-        } catch (WriteException $e) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $e);
-        $exception = $e->getExceptions()[0];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $exception);
-        $violation = $exception->getViolations()->get(0);
-        static::assertSame(ParentRelationValidator::VIOLATION_PARENT_RELATION_DOES_NOT_ALLOW_SELF_REFERENCES, $violation->getCode());
+        WriteViolations::assertRejectedAt([$pointer => ParentRelationValidator::VIOLATION_PARENT_RELATION_DOES_NOT_ALLOW_SELF_REFERENCES], fn (): EntityWrittenContainerEvent => $this->repository->update([$relationData], $this->context));
     }
 
     public static function dataProviderSelfReferences(): \Generator
     {
         $id = Uuid::randomHex();
-        yield 'over parent FK field' => [$id, ['id' => $id, 'parentId' => $id]];
+        yield 'over parent FK field' => [$id, ['id' => $id, 'parentId' => $id], '/0/parentId'];
 
-        yield 'over parent association' => [$id, ['id' => $id, 'parent' => ['id' => $id]]];
+        yield 'over parent association' => [$id, ['id' => $id, 'parent' => ['id' => $id]], '/0/parentId'];
 
-        yield 'over children association' => [$id, ['id' => $id, 'children' => [['id' => $id]]]];
+        yield 'over children association' => [$id, ['id' => $id, 'children' => [['id' => $id]]], '/0/children/0/parentId'];
     }
 
     public function testSearchKeywordIndexerConsidersUpdate(): void
@@ -369,7 +353,7 @@ class ProductRepositoryTest extends TestCase
         static::assertNotNull($product);
         static::assertInstanceOf(ProductSearchKeywordCollection::class, $product->getSearchKeywords());
 
-        $keywords = $product->getSearchKeywords()->map(static fn (ProductSearchKeywordEntity $entity) => $entity->getKeyword());
+        $keywords = $product->getSearchKeywords()->map(static fn (ProductSearchKeywordEntity $entity): string => $entity->getKeyword());
 
         static::assertContains('default', $keywords);
         static::assertContains('name', $keywords);
@@ -386,7 +370,7 @@ class ProductRepositoryTest extends TestCase
 
         static::assertInstanceOf(ProductSearchKeywordCollection::class, $product->getSearchKeywords());
 
-        $keywords = $product->getSearchKeywords()->map(static fn (ProductSearchKeywordEntity $entity) => $entity->getKeyword());
+        $keywords = $product->getSearchKeywords()->map(static fn (ProductSearchKeywordEntity $entity): string => $entity->getKeyword());
 
         static::assertNotContains('default', $keywords);
         static::assertNotContains('name', $keywords);
@@ -1037,25 +1021,19 @@ class ProductRepositoryTest extends TestCase
         static::assertSame($parentName, $green->getTranslated()['name']);
         static::assertNull($green->getName());
 
-        /** @var array{price: string} $row */
-        $row = $this->connection->fetchAssociative('SELECT `price` FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($parentId)]);
-        static::assertEquals(['c' . Defaults::CURRENCY => $parentPrice], json_decode($row['price'], true, 512, \JSON_THROW_ON_ERROR));
+        $price = $this->connection->fetchOne('SELECT `price` FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($parentId)]);
+        static::assertIsString($price);
+        static::assertEquals(['c' . Defaults::CURRENCY => $parentPrice], json_decode($price, true, 512, \JSON_THROW_ON_ERROR));
 
-        /** @var array{name: string} $row */
-        $row = $this->connection->fetchAssociative('SELECT `name` FROM product_translation WHERE product_id = :id', ['id' => Uuid::fromHexToBytes($parentId)]);
-        static::assertSame($parentName, $row['name']);
+        static::assertSame($parentName, $this->connection->fetchOne('SELECT `name` FROM product_translation WHERE product_id = :id', ['id' => Uuid::fromHexToBytes($parentId)]));
 
-        /** @var array{price: string|null} $row */
-        $row = $this->connection->fetchAssociative('SELECT `price` FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($redId)]);
-        static::assertNull($row['price']);
+        static::assertNull($this->connection->fetchOne('SELECT `price` FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($redId)]));
 
-        /** @var array{name: string} $row */
-        $row = $this->connection->fetchAssociative('SELECT `name` FROM product_translation WHERE product_id = :id', ['id' => Uuid::fromHexToBytes($redId)]);
-        static::assertSame($redName, $row['name']);
+        static::assertSame($redName, $this->connection->fetchOne('SELECT `name` FROM product_translation WHERE product_id = :id', ['id' => Uuid::fromHexToBytes($redId)]));
 
-        /** @var array{price: string} $row */
-        $row = $this->connection->fetchAssociative('SELECT `price` FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($greenId)]);
-        static::assertEquals(['c' . Defaults::CURRENCY => $greenPrice], json_decode($row['price'], true, 512, \JSON_THROW_ON_ERROR));
+        $price = $this->connection->fetchOne('SELECT `price` FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($greenId)]);
+        static::assertIsString($price);
+        static::assertEquals(['c' . Defaults::CURRENCY => $greenPrice], json_decode($price, true, 512, \JSON_THROW_ON_ERROR));
 
         $row = $this->connection->fetchAssociative('SELECT * FROM product_translation WHERE product_id = :id', ['id' => Uuid::fromHexToBytes($greenId)]);
         static::assertFalse($row);
@@ -1131,19 +1109,12 @@ class ProductRepositoryTest extends TestCase
             ],
         ];
 
-        $e = null;
-
-        try {
-            $this->repository->upsert($data, Context::createDefaultContext());
-        } catch (\Exception $e) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $e);
-
-        $constraintViolation = $e->getExceptions()[0];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $constraintViolation);
-
-        static::assertSame('/taxId', $constraintViolation->getViolations()->get(0)->getPropertyPath());
+        WriteViolations::assertRejectedAt([
+            '/0/taxId' => NotBlank::IS_BLANK_ERROR,
+            '/0/stock' => NotBlank::IS_BLANK_ERROR,
+            '/0/price' => NotBlank::IS_BLANK_ERROR,
+            '/0/productNumber' => NotBlank::IS_BLANK_ERROR,
+        ] + $this->requiredProductType(), fn (): EntityWrittenContainerEvent => $this->repository->upsert($data, Context::createDefaultContext()));
 
         $data = [
             [
@@ -1161,12 +1132,9 @@ class ProductRepositoryTest extends TestCase
 
         $this->repository->upsert($data, Context::createDefaultContext());
 
-        /** @var array{parent_id: string|null} $raw */
-        $raw = $this->connection->fetchAssociative('SELECT `parent_id` FROM product WHERE id = :id', [
+        static::assertNull($this->connection->fetchOne('SELECT `parent_id` FROM product WHERE id = :id', [
             'id' => Uuid::fromHexToBytes($child),
-        ]);
-
-        static::assertNull($raw['parent_id']);
+        ]));
 
         $criteria = new Criteria([$child]);
         $criteria->addAssociation('manufacturer');
@@ -1234,20 +1202,13 @@ class ProductRepositoryTest extends TestCase
             ],
         ];
 
-        $e = null;
-
-        try {
-            $this->repository->upsert($data, Context::createDefaultContext());
-        } catch (\Exception $e) {
-        }
-        static::assertInstanceOf(WriteException::class, $e);
-
-        $message = $e->getMessage();
-
-        static::assertStringContainsString('/0/taxId', $message);
-        static::assertStringContainsString('/0/stock', $message);
-        static::assertStringContainsString('/0/price', $message);
-        static::assertStringContainsString('/0/productNumber', $message);
+        WriteViolations::assertRejectedAt([
+            '/0/taxId' => NotBlank::IS_BLANK_ERROR,
+            '/0/stock' => NotBlank::IS_BLANK_ERROR,
+            '/0/price' => NotBlank::IS_BLANK_ERROR,
+            '/0/productNumber' => NotBlank::IS_BLANK_ERROR,
+            '/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR,
+        ] + $this->requiredProductType(), fn (): EntityWrittenContainerEvent => $this->repository->upsert($data, Context::createDefaultContext()));
 
         $data = [
             [
@@ -1265,12 +1226,9 @@ class ProductRepositoryTest extends TestCase
 
         $this->repository->upsert($data, Context::createDefaultContext());
 
-        /** @var array{parent_id: string|null} $raw */
-        $raw = $this->connection->fetchAssociative('SELECT `parent_id` FROM product WHERE id = :id', [
+        static::assertNull($this->connection->fetchOne('SELECT `parent_id` FROM product WHERE id = :id', [
             'id' => Uuid::fromHexToBytes($child),
-        ]);
-
-        static::assertNull($raw['parent_id']);
+        ]));
 
         $criteria = new Criteria([$child]);
         $criteria->addAssociation('manufacturer');
@@ -1373,26 +1331,26 @@ class ProductRepositoryTest extends TestCase
         static::assertSame($parentTaxId, $red->getTaxId());
         static::assertSame($greenTaxId, $green->getTaxId());
 
-        /** @var array{price: string, tax_id: string} $row */
-        $row = $this->connection->fetchAssociative('SELECT `price`, `tax_id` FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($parentId)]);
-
+        $row = $this->connection->fetchAssociative('SELECT `price`, LOWER(HEX(`tax_id`)) AS `tax_id` FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($parentId)]);
+        static::assertIsArray($row);
+        static::assertIsString($row['price']);
         static::assertEquals(
             [
                 'c' . Defaults::CURRENCY => ['net' => 9, 'gross' => 10, 'linked' => true, 'currencyId' => Defaults::CURRENCY],
             ],
             json_decode($row['price'], true, 512, \JSON_THROW_ON_ERROR)
         );
-        static::assertSame($parentTaxId, Uuid::fromBytesToHex($row['tax_id']));
+        static::assertSame($parentTaxId, $row['tax_id']);
 
-        /** @var array{price: string|null, tax_id: string|null} $row */
-        $row = $this->connection->fetchAssociative('SELECT `price`, `tax_id` FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($redId)]);
-        static::assertNull($row['price']);
-        static::assertNull($row['tax_id']);
+        static::assertSame(
+            ['price' => null, 'tax_id' => null],
+            $this->connection->fetchAssociative('SELECT `price`, LOWER(HEX(`tax_id`)) AS `tax_id` FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($redId)])
+        );
 
-        /** @var array{price: string|null, tax_id: string} $row */
-        $row = $this->connection->fetchAssociative('SELECT `price`, `tax_id` FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($greenId)]);
-        static::assertNull($row['price']);
-        static::assertSame($greenTaxId, Uuid::fromBytesToHex($row['tax_id']));
+        static::assertSame(
+            ['price' => null, 'tax_id' => $greenTaxId],
+            $this->connection->fetchAssociative('SELECT `price`, LOWER(HEX(`tax_id`)) AS `tax_id` FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($greenId)])
+        );
 
         $criteria = new Criteria([$redId, $greenId]);
         $criteria->addAssociation('tax');
@@ -1456,7 +1414,7 @@ class ProductRepositoryTest extends TestCase
         $productMedia = $product->getMedia();
         static::assertNotNull($productMedia);
 
-        $ids = $productMedia->map(static fn (ProductMediaEntity $a) => $a->getId());
+        $ids = $productMedia->map(static fn (ProductMediaEntity $a): string => $a->getId());
 
         $order = [$a, $b, $c];
         static::assertSame($order, array_values($ids));
@@ -1471,7 +1429,7 @@ class ProductRepositoryTest extends TestCase
         $productMedia = $product->getMedia();
         static::assertNotNull($productMedia);
 
-        $ids = $productMedia->map(static fn (ProductMediaEntity $a) => $a->getId());
+        $ids = $productMedia->map(static fn (ProductMediaEntity $a): string => $a->getId());
 
         $order = [$d, $c, $b];
         static::assertSame($order, array_values($ids));
@@ -1568,17 +1526,11 @@ class ProductRepositoryTest extends TestCase
         static::assertCount(1, $redMedia);
         static::assertTrue($redMedia->has($parentMediaId));
 
-        /** @var array{media_id: string} $row */
-        $row = $this->connection->fetchAssociative('SELECT media_id FROM product_media WHERE product_id = :id', ['id' => Uuid::fromHexToBytes($parentId)]);
-        static::assertSame($parentMediaId, Uuid::fromBytesToHex($row['media_id']));
+        static::assertSame($parentMediaId, $this->connection->fetchOne('SELECT LOWER(HEX(media_id)) FROM product_media WHERE product_id = :id', ['id' => Uuid::fromHexToBytes($parentId)]));
 
-        /** @var array{media_id: string}|false $row */
-        $row = $this->connection->fetchAssociative('SELECT media_id FROM product_media WHERE product_id = :id', ['id' => Uuid::fromHexToBytes($redId)]);
-        static::assertFalse($row);
+        static::assertFalse($this->connection->fetchOne('SELECT LOWER(HEX(media_id)) FROM product_media WHERE product_id = :id', ['id' => Uuid::fromHexToBytes($redId)]));
 
-        /** @var array{media_id: string} $row */
-        $row = $this->connection->fetchAssociative('SELECT media_id FROM product_media WHERE product_id = :id', ['id' => Uuid::fromHexToBytes($greenId)]);
-        static::assertSame($greenMediaId, Uuid::fromBytesToHex($row['media_id']));
+        static::assertSame($greenMediaId, $this->connection->fetchOne('SELECT LOWER(HEX(media_id)) FROM product_media WHERE product_id = :id', ['id' => Uuid::fromHexToBytes($greenId)]));
     }
 
     public function testActiveInheritance(): void
@@ -1833,20 +1785,23 @@ class ProductRepositoryTest extends TestCase
         static::assertInstanceOf(CategoryCollection::class, $greenCategories);
         static::assertSame([$greenCategory], array_values($greenCategories->getIds()));
 
-        /** @var array{category_tree: string, categories: string} $row */
-        $row = $this->connection->fetchAssociative('SELECT category_tree, categories FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($parentId)]);
+        $row = $this->connection->fetchAssociative('SELECT category_tree, LOWER(HEX(categories)) AS categories FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($parentId)]);
+        static::assertIsArray($row);
+        static::assertIsString($row['category_tree']);
         static::assertContains($parentCategory, json_decode($row['category_tree'], true, 512, \JSON_THROW_ON_ERROR));
-        static::assertSame($parentId, Uuid::fromBytesToHex($row['categories']));
+        static::assertSame($parentId, $row['categories']);
 
-        /** @var array{category_tree: string, categories: string} $row */
-        $row = $this->connection->fetchAssociative('SELECT category_tree, categories FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($redId)]);
+        $row = $this->connection->fetchAssociative('SELECT category_tree, LOWER(HEX(categories)) AS categories FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($redId)]);
+        static::assertIsArray($row);
+        static::assertIsString($row['category_tree']);
         static::assertContains($parentCategory, json_decode($row['category_tree'], true, 512, \JSON_THROW_ON_ERROR));
-        static::assertSame($parentId, Uuid::fromBytesToHex($row['categories']));
+        static::assertSame($parentId, $row['categories']);
 
-        /** @var array{category_tree: string, categories: string} $row */
-        $row = $this->connection->fetchAssociative('SELECT category_tree, categories FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($greenId)]);
+        $row = $this->connection->fetchAssociative('SELECT category_tree, LOWER(HEX(categories)) AS categories FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($greenId)]);
+        static::assertIsArray($row);
+        static::assertIsString($row['category_tree']);
         static::assertContains($greenCategory, json_decode($row['category_tree'], true, 512, \JSON_THROW_ON_ERROR));
-        static::assertSame($greenId, Uuid::fromBytesToHex($row['categories']));
+        static::assertSame($greenId, $row['categories']);
     }
 
     public function testVariantInheritanceWithCategoriesAndFilters(): void
@@ -3606,5 +3561,14 @@ class ProductRepositoryTest extends TestCase
             ],
             Context::createDefaultContext()
         );
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function requiredProductType(): array
+    {
+        // the product type is required from 6.8 on
+        return Feature::isActive('v6.8.0.0') ? ['/0/type' => NotBlank::IS_BLANK_ERROR] : [];
     }
 }

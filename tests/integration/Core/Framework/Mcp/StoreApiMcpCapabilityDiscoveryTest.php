@@ -45,11 +45,11 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
         $sessionId = $this->initialize($browser);
 
         $result = $this->callTool($browser, $sessionId, 'shopware-tool-search', ['query' => 'context']);
-        $payload = json_decode($result['content'][0]['text'], true, 512, \JSON_THROW_ON_ERROR);
+        $meta = $this->toolPayload($result)['_meta'];
 
-        static::assertIsArray($payload);
-        static::assertArrayHasKey('usage', $payload['_meta'] ?? []);
-        static::assertStringContainsString('shopware-toolset-enable', $payload['_meta']['usage']);
+        static::assertArrayHasKey('usage', $meta);
+        static::assertIsString($meta['usage']);
+        static::assertStringContainsString('shopware-toolset-enable', $meta['usage']);
     }
 
     public function testStoreApiMcpToolsetEnableRevealsHiddenToolsAndSignalsListChanged(): void
@@ -59,9 +59,13 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
 
         // The store-api toolset is listed and not yet enabled.
         $toolsets = $this->callTool($browser, $sessionId, 'shopware-toolsets-list', []);
-        $listPayload = json_decode($toolsets['content'][0]['text'], true, 512, \JSON_THROW_ON_ERROR);
+        $listData = $this->toolPayload($toolsets)['data'];
+        static::assertIsArray($listData);
+        $listedToolsets = $listData['toolsets'] ?? null;
+        static::assertIsArray($listedToolsets);
         $storeApiToolset = null;
-        foreach ($listPayload['data']['toolsets'] ?? [] as $toolset) {
+        foreach ($listedToolsets as $toolset) {
+            static::assertIsArray($toolset);
             if ($toolset['name'] === 'store-api') {
                 $storeApiToolset = $toolset;
             }
@@ -69,11 +73,12 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
         static::assertNotNull($storeApiToolset, 'store-api toolset should be listed: ' . $toolsets['content'][0]['text']);
         static::assertFalse($storeApiToolset['enabled']);
         static::assertContains('shopware-store-api-context', $storeApiToolset['tools']);
+        static::assertIsString($storeApiToolset['description']);
+        static::assertStringNotContainsString('Tools explicitly assigned', $storeApiToolset['description'], 'the store-api toolset has no authored description');
 
         // Enabling it reports listChanged.
         $enable = $this->callTool($browser, $sessionId, 'shopware-toolset-enable', ['toolset' => 'store-api']);
-        $enablePayload = json_decode($enable['content'][0]['text'], true, 512, \JSON_THROW_ON_ERROR);
-        static::assertTrue($enablePayload['_meta']['listChanged'] ?? false);
+        static::assertTrue($this->toolPayload($enable)['_meta']['listChanged'] ?? false);
 
         // After enabling, the previously hidden tool is advertised.
         $tools = $this->listTools($browser, $sessionId);
@@ -94,8 +99,8 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
             'id' => 1,
         ], \JSON_THROW_ON_ERROR));
 
-        $content = $browser->getResponse()->getContent();
-        static::assertNotFalse($content, 'Store API MCP response was empty');
+        $content = $browser->getInternalResponse()->getContent();
+        static::assertNotSame('', $content, 'Store API MCP response was empty');
 
         $response = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
         static::assertIsArray($response);
@@ -108,6 +113,37 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
             $instructions,
             'Store API server instructions must point clients at shopware-tool-search when no advertised tool matches the requested action.',
         );
+    }
+
+    public function testStoreApiInitializeDeclaresToolsListChanged(): void
+    {
+        $browser = $this->createSalesChannelBrowser();
+        $browser->request('POST', '/store-api/_mcp', [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([
+            'jsonrpc' => '2.0',
+            'method' => 'initialize',
+            'params' => [
+                'protocolVersion' => '2025-06-18',
+                'capabilities' => new \stdClass(),
+                'clientInfo' => ['name' => 'store-api-mcp-discovery-test', 'version' => '1.0'],
+            ],
+            'id' => 1,
+        ], \JSON_THROW_ON_ERROR));
+
+        $response = json_decode($browser->getInternalResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertIsArray($response);
+
+        // shopware-toolset-enable queues notifications/tools/list_changed on this era.
+        static::assertTrue($response['result']['capabilities']['tools']['listChanged'] ?? null);
+    }
+
+    public function testStoreApiToolResultsGoThroughTheResultRenderer(): void
+    {
+        $browser = $this->createSalesChannelBrowser();
+        $sessionId = $this->initialize($browser);
+
+        $result = $this->callTool($browser, $sessionId, 'shopware-toolsets-list', []);
+
+        static::assertArrayHasKey('shopware/generatedAt', $result['_meta'] ?? [], 'the Store API server must wrap its reference handler too');
     }
 
     private function initialize(KernelBrowser $browser): string
@@ -149,11 +185,11 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
     /**
      * @param array<string, mixed> $arguments
      *
-     * @return array{content: list<array{text: string}>}
+     * @return array{content: list<array{text: string}>, _meta?: array<string, mixed>}
      */
     private function callTool(KernelBrowser $browser, string $sessionId, string $name, array $arguments): array
     {
-        /** @var array{content: list<array{text: string}>} $result */
+        /** @var array{content: list<array{text: string}>, _meta?: array<string, mixed>} $result */
         $result = $this->rpc($browser, $sessionId, [
             'jsonrpc' => '2.0',
             'method' => 'tools/call',
@@ -162,6 +198,23 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
         ]);
 
         return $result;
+    }
+
+    /**
+     * The tool's data and metadata from the legacy envelope, which this test's 2025-03-26 client gets.
+     *
+     * @param array{content: list<array{text: string}>, _meta?: array<string, mixed>} $result
+     *
+     * @return array{data: mixed, _meta: array<mixed>}
+     */
+    private function toolPayload(array $result): array
+    {
+        $envelope = json_decode($result['content'][0]['text'], true, 512, \JSON_THROW_ON_ERROR);
+        static::assertIsArray($envelope);
+        $meta = $envelope['_meta'] ?? [];
+        static::assertIsArray($meta);
+
+        return ['data' => $envelope['data'] ?? null, '_meta' => $meta];
     }
 
     /**
@@ -181,8 +234,8 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
         );
 
         static::assertSame(Response::HTTP_OK, $browser->getResponse()->getStatusCode(), 'Store API MCP endpoint returned non-200');
-        $content = $browser->getResponse()->getContent();
-        static::assertNotFalse($content, 'Store API MCP response was empty');
+        $content = $browser->getInternalResponse()->getContent();
+        static::assertNotSame('', $content, 'Store API MCP response was empty');
 
         // A request issued right after a toolset-enable also drains the queued
         // notifications/tools/list_changed. Per the MCP spec those multiple messages are delivered

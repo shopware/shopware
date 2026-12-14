@@ -220,7 +220,8 @@ export default {
         },
 
         canBeDeletedCriteria() {
-            const criteria = new Criteria(1, 25);
+            const criteria = new Criteria(1, 1);
+            criteria.setTotalCountMode(0);
             const variantIds = this.toBeDeletedVariants.map((variant) => variant.id);
             criteria.addFilter(Criteria.equalsAny('canonicalProductId', variantIds));
 
@@ -318,10 +319,11 @@ export default {
             this.isLoading = true;
 
             return Promise.all([
-                this.fetchProductMedias(),
                 this.fetchProductConfiguration(),
-                this.fetchProductVariants(),
-                this.fetchSystemCurrency(),
+                Promise.all([
+                    this.fetchProductMedias(),
+                    this.fetchSystemCurrency(),
+                ]).then(() => this.fetchProductVariants()),
                 this.loadGroups(),
             ]).finally(() => {
                 this.isLoading = false;
@@ -331,6 +333,7 @@ export default {
         fetchProductMedias() {
             const criteria = new Criteria();
             criteria.addFilter(Criteria.equals('productId', this.productEntity.id));
+            criteria.addAssociation('media');
 
             return this.productMediaRepository.search(criteria).then((response) => {
                 this.productEntity.media = response;
@@ -583,9 +586,9 @@ export default {
         },
 
         async canVariantsBeDeleted() {
-            const products = await this.productRepository.search(this.canBeDeletedCriteria);
+            const products = await this.productRepository.searchIds(this.canBeDeletedCriteria);
 
-            return products.length === 0;
+            return products.data.length === 0;
         },
 
         onInlineEditSave(editedVariant) {

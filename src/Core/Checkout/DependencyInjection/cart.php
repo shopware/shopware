@@ -5,6 +5,7 @@ namespace Shopware\Core\Checkout\DependencyInjection;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Cart\Address\AddressValidator;
+use Shopware\Core\Checkout\Cart\Address\VatIdValidator;
 use Shopware\Core\Checkout\Cart\CachedRuleLoader;
 use Shopware\Core\Checkout\Cart\Calculator;
 use Shopware\Core\Checkout\Cart\CartCalculator;
@@ -23,7 +24,9 @@ use Shopware\Core\Checkout\Cart\CreditCartProcessor;
 use Shopware\Core\Checkout\Cart\CustomCartProcessor;
 use Shopware\Core\Checkout\Cart\Delivery\DeliveryBuilder;
 use Shopware\Core\Checkout\Cart\Delivery\DeliveryCalculator;
+use Shopware\Core\Checkout\Cart\Delivery\DeliveryPositionSplitter;
 use Shopware\Core\Checkout\Cart\Delivery\DeliveryProcessor;
+use Shopware\Core\Checkout\Cart\Delivery\DeliveryRuleMatcher;
 use Shopware\Core\Checkout\Cart\Delivery\DeliveryValidator;
 use Shopware\Core\Checkout\Cart\Facade\CartFacadeHelper;
 use Shopware\Core\Checkout\Cart\Facade\CartFacadeHookFactory;
@@ -60,6 +63,7 @@ use Shopware\Core\Checkout\Cart\Price\CurrencyPriceCalculator;
 use Shopware\Core\Checkout\Cart\Price\GrossPriceCalculator;
 use Shopware\Core\Checkout\Cart\Price\NetPriceCalculator;
 use Shopware\Core\Checkout\Cart\Price\PercentagePriceCalculator;
+use Shopware\Core\Checkout\Cart\Price\PriceSelector;
 use Shopware\Core\Checkout\Cart\Price\QuantityPriceCalculator;
 use Shopware\Core\Checkout\Cart\PriceActionController;
 use Shopware\Core\Checkout\Cart\PriceDefinitionFactory;
@@ -74,10 +78,13 @@ use Shopware\Core\Checkout\Cart\SalesChannel\CartItemRemoveRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartItemUpdateRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartLoadRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartOrderRoute;
+use Shopware\Core\Checkout\Cart\SalesChannel\CartReorderRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
+use Shopware\Core\Checkout\Cart\SalesChannel\CheckoutDraftRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\ProductShippingCostRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\ShippingCostRoute;
 use Shopware\Core\Checkout\Cart\Subscriber\CartOrderEventSubscriber;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Cart\Tax\PercentageTaxRuleBuilder;
 use Shopware\Core\Checkout\Cart\Tax\TaxCalculator;
 use Shopware\Core\Checkout\Cart\Tax\TaxDetector;
@@ -88,6 +95,7 @@ use Shopware\Core\Checkout\Cart\TaxProvider\TaxProviderRegistry;
 use Shopware\Core\Checkout\Cart\Telemetry\CartMetricsInstrumentor;
 use Shopware\Core\Checkout\Cart\Transaction\TransactionProcessor;
 use Shopware\Core\Checkout\Cart\Validator;
+use Shopware\Core\Checkout\Customer\Validation\VatIdPatternProvider;
 use Shopware\Core\Checkout\Gateway\Command\Executor\CheckoutGatewayCommandExecutor;
 use Shopware\Core\Checkout\Gateway\Command\Handler\AddCartErrorCommandHandler;
 use Shopware\Core\Checkout\Gateway\Command\Handler\AddPaymentMethodCommandHandler;
@@ -99,15 +107,15 @@ use Shopware\Core\Checkout\Gateway\Command\Handler\RemoveShippingMethodCommandHa
 use Shopware\Core\Checkout\Gateway\Command\Registry\CheckoutGatewayCommandRegistry;
 use Shopware\Core\Checkout\Gateway\SalesChannel\CheckoutGatewayRoute;
 use Shopware\Core\Checkout\Order\OrderAddressService;
+use Shopware\Core\Checkout\Order\SalesChannel\OrderRoute;
 use Shopware\Core\Checkout\Payment\PaymentProcessor;
 use Shopware\Core\Checkout\Payment\SalesChannel\PaymentMethodRoute;
-use Shopware\Core\Checkout\Promotion\Cart\PromotionItemBuilder;
 use Shopware\Core\Checkout\Shipping\SalesChannel\ShippingMethodRoute;
 use Shopware\Core\Content\Product\Cart\ProductCartProcessor;
 use Shopware\Core\Content\Product\Cart\ProductFeatureBuilder;
 use Shopware\Core\Content\Product\Cart\ProductGateway;
 use Shopware\Core\Content\Product\Cart\ProductLineItemValidator;
-use Shopware\Core\Content\Product\ProductTypeRegistry;
+use Shopware\Core\Content\Product\Garan\GaranLabelResolver;
 use Shopware\Core\Content\Product\SalesChannel\Price\ProductPriceCalculator;
 use Shopware\Core\Framework\Adapter\Cache\RedisConnectionFactory;
 use Shopware\Core\Framework\Adapter\Redis\RedisConnectionProvider;
@@ -118,13 +126,16 @@ use Shopware\Core\Framework\App\TaxProvider\Payload\TaxProviderPayloadService;
 use Shopware\Core\Framework\DataAbstractionLayer\Cache\EntityCacheKeyGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
+use Shopware\Core\Framework\Gateway\Context\SalesChannel\ContextGatewayRoute;
 use Shopware\Core\Framework\Log\ExceptionLogger;
 use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
-use Shopware\Core\Framework\Telemetry\Metrics\Meter;
+use Shopware\Core\Framework\Telemetry\Telemetry;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
+use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannel\ContextSwitchRoute;
 use Shopware\Core\System\SalesChannel\Telemetry\SalesChannelTypeResolver;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -222,7 +233,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     // Telemetry: cart calculation metrics collaborator
     $services->set(CartMetricsInstrumentor::class)
         ->args([
-            service(Meter::class),
+            service(Telemetry::class),
             service(SalesChannelTypeResolver::class),
         ]);
 
@@ -278,6 +289,32 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(LineItemFactoryRegistry::class),
             service('shopware.rate_limiter'),
             service(CartLocker::class),
+            service(ExtensionDispatcher::class),
+            service('request_stack'),
+        ]);
+
+    $services->set(CartReorderRoute::class)
+        ->public()
+        ->args([
+            service(OrderRoute::class),
+            service(CartItemAddRoute::class),
+            service(LineItemFactoryRegistry::class),
+            service(ExtensionDispatcher::class),
+        ]);
+
+    $services->set(CheckoutDraftRoute::class)
+        ->public()
+        ->args([
+            service(ContextSwitchRoute::class),
+            service(ContextGatewayRoute::class),
+            service(SalesChannelContextService::class),
+            service(CartService::class),
+            service(TaxProviderProcessor::class),
+            service(ShippingMethodRoute::class),
+            service(PaymentMethodRoute::class),
+            service(CheckoutGatewayRoute::class),
+            service(ShippingCostRoute::class),
+            service('shopware.rate_limiter'),
             service(ExtensionDispatcher::class),
         ]);
 
@@ -350,6 +387,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(QuantityPriceCalculator::class),
             service(PercentageTaxRuleBuilder::class),
+            service(PriceSelector::class),
+        ]);
+
+    $services->set(PriceSelector::class)
+        ->args([
+            service(TaxCalculator::class),
+            service(ExtensionDispatcher::class),
         ]);
 
     $services->set(CartContextHasher::class)
@@ -360,7 +404,19 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     // Tax calculation
     $services->set(PercentageTaxRuleBuilder::class);
 
-    $services->set(TaxDetector::class);
+    $services->set(IntraCommunityTaxResolver::class)
+        ->args([
+            service(VatIdPatternProvider::class),
+            service(SystemConfigService::class),
+            service(ExtensionDispatcher::class),
+            service('order_line_item.repository'),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
+
+    $services->set(TaxDetector::class)
+        ->args([
+            service(IntraCommunityTaxResolver::class),
+        ]);
 
     $services->set(TaxCalculator::class);
 
@@ -455,11 +511,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(DeliveryBuilder::class);
 
+    $services->set(DeliveryPositionSplitter::class)
+        ->public()
+        ->args([
+            service(LineItemQuantitySplitter::class),
+        ]);
+
     $services->set(DeliveryCalculator::class)
         ->args([
             service(QuantityPriceCalculator::class),
             service(PercentageTaxRuleBuilder::class),
             service(CashRounding::class),
+            service(PriceSelector::class),
         ]);
 
     $services->set(PriceActionController::class)
@@ -482,11 +545,19 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AbsolutePriceCalculator::class),
         ]);
 
+    $services->set(DeliveryRuleMatcher::class)
+        ->args([
+            service(RuleLoader::class),
+        ])
+        ->tag('kernel.event_subscriber')
+        ->tag('kernel.reset', ['method' => 'reset']);
+
     $services->set(DeliveryProcessor::class)
         ->args([
             service(DeliveryBuilder::class),
             service(DeliveryCalculator::class),
             service('shipping_method.repository'),
+            service(DeliveryRuleMatcher::class),
         ])
         ->tag('shopware.cart.processor', ['priority' => -5000])
         ->tag('shopware.cart.collector', ['priority' => -5000]);
@@ -503,6 +574,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('shopware.cart.validator')
         ->tag('kernel.reset', ['method' => 'reset']);
+
+    $services->set(VatIdValidator::class)
+        ->tag('shopware.cart.validator');
 
     $services->set(Validator::class)
         ->args([
@@ -530,7 +604,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ProductPriceCalculator::class),
             service(EntityCacheKeyGenerator::class),
             service(Connection::class),
-            service(ProductTypeRegistry::class),
+            service('event_dispatcher'),
+            service(GaranLabelResolver::class),
         ])
         ->tag('shopware.cart.processor', ['priority' => 5000])
         ->tag('shopware.cart.collector', ['priority' => 5000]);
@@ -540,6 +615,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('custom_field.repository'),
             service(LanguageLocaleCodeProvider::class),
             service(DefinitionInstanceRegistry::class),
+            service(Translator::class),
+            service(PriceSelector::class),
+            service(QuantityPriceCalculator::class),
         ]);
 
     $services->set(TransactionProcessor::class);
@@ -577,7 +655,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('order_delivery.repository'),
             service(Processor::class),
             service(CartRuleLoader::class),
-            service(PromotionItemBuilder::class),
             service(LineItemFactoryRegistry::class),
         ]);
 
@@ -703,6 +780,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(QuantityPriceCalculator::class),
             service(PercentagePriceCalculator::class),
+            service(PriceSelector::class),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
 

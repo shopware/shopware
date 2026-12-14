@@ -3,6 +3,7 @@
 namespace Shopware\Core\Checkout\Cart\Tax;
 
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\System\Country\CountryEntity;
@@ -11,6 +12,13 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 #[Package('checkout')]
 class TaxDetector extends AbstractTaxDetector
 {
+    /**
+     * @internal
+     */
+    public function __construct(private readonly IntraCommunityTaxResolver $intraCommunityTaxResolver)
+    {
+    }
+
     public function getDecorated(): AbstractTaxDetector
     {
         throw new DecorationPatternException(self::class);
@@ -24,13 +32,12 @@ class TaxDetector extends AbstractTaxDetector
     public function isNetDelivery(SalesChannelContext $context): bool
     {
         $shippingLocationCountry = $context->getShippingLocation()->getCountry();
-        $countryTaxFree = $shippingLocationCountry->getCustomerTax()->getEnabled();
 
-        if ($countryTaxFree) {
-            return true;
+        if ($context->getCustomer()?->getAccountType() === CustomerEntity::ACCOUNT_TYPE_BUSINESS) {
+            return $this->isCompanyTaxFree($context, $shippingLocationCountry);
         }
 
-        return $this->isCompanyTaxFree($context, $shippingLocationCountry);
+        return $shippingLocationCountry->getCustomerTax()->getEnabled();
     }
 
     public function getTaxState(SalesChannelContext $context): string
@@ -48,35 +55,6 @@ class TaxDetector extends AbstractTaxDetector
 
     public function isCompanyTaxFree(SalesChannelContext $context, CountryEntity $shippingLocationCountry): bool
     {
-        $customer = $context->getCustomer();
-
-        $countryCompanyTaxFree = $shippingLocationCountry->getCompanyTax()->getEnabled();
-
-        if (!$countryCompanyTaxFree || !$customer || !$customer->getCompany()) {
-            return false;
-        }
-
-        if (!$shippingLocationCountry->getIsEu()) {
-            return true;
-        }
-
-        $vatPattern = $shippingLocationCountry->getVatIdPattern();
-        $vatIds = array_filter($customer->getVatIds() ?? []);
-
-        if ($vatIds === []) {
-            return false;
-        }
-
-        if ($vatPattern !== null && $vatPattern !== '' && $shippingLocationCountry->getCheckVatIdPattern()) {
-            $regex = '/^(?:' . $vatPattern . ')$/D';
-
-            foreach ($vatIds as $vatId) {
-                if (!preg_match($regex, $vatId)) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
+        return $this->intraCommunityTaxResolver->isExempt($context->getCustomer(), $shippingLocationCountry, $context->getSalesChannelId());
     }
 }

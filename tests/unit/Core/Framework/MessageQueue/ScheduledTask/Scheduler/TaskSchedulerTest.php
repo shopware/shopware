@@ -24,6 +24,7 @@ use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskEntity;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
@@ -44,8 +45,7 @@ class TaskSchedulerTest extends TestCase
     #[DisabledFeatures(['v6.8.0.0'])]
     public function testGetNextExecutionTime(array $aggregationResult, ?\DateTime $time): void
     {
-        $scheduledTaskRepository = static::createStub(EntityRepository::class);
-        $scheduledTaskRepository->method('aggregate')->willReturn(new AggregationResultCollection($aggregationResult));
+        $scheduledTaskRepository = StaticEntityRepository::of(ScheduledTaskCollection::class, [new AggregationResultCollection($aggregationResult)]);
 
         $scheduler = new TaskScheduler(
             $scheduledTaskRepository,
@@ -94,8 +94,7 @@ class TaskSchedulerTest extends TestCase
     #[DataProvider('providerGetMinRunInterval')]
     public function testGetMinRunInterval(array $aggregationResult, ?int $time): void
     {
-        $scheduledTaskRepository = static::createStub(EntityRepository::class);
-        $scheduledTaskRepository->method('aggregate')->willReturn(new AggregationResultCollection($aggregationResult));
+        $scheduledTaskRepository = StaticEntityRepository::of(ScheduledTaskCollection::class, [new AggregationResultCollection($aggregationResult)]);
 
         $scheduler = new TaskScheduler(
             $scheduledTaskRepository,
@@ -173,7 +172,7 @@ class TaskSchedulerTest extends TestCase
         $result = static::createStub(EntitySearchResult::class);
         $result->method('getEntities')->willReturn(new ScheduledTaskCollection([$scheduledTask]));
         $scheduledTaskRepository->expects($this->once())->method('search')->willReturn($result);
-        $scheduledTaskRepository->expects($this->once())->method('update')->willReturnCallback(static function (array $data, Context $context) {
+        $scheduledTaskRepository->expects($this->once())->method('update')->willReturnCallback(static function (array $data, Context $context): EntityWrittenContainerEvent {
             static::assertCount(1, $data);
             $data = $data[0];
             static::assertArrayHasKey('id', $data);
@@ -221,7 +220,7 @@ class TaskSchedulerTest extends TestCase
         $scheduledTaskRepository
             ->expects($this->once())
             ->method('update')
-            ->willReturnCallback(static function (array $data, Context $context) use ($shouldSchedule) {
+            ->willReturnCallback(static function (array $data, Context $context) use ($shouldSchedule): EntityWrittenContainerEvent {
                 static::assertCount(1, $data);
                 $data = $data[0];
                 static::assertArrayHasKey('status', $data);
@@ -234,7 +233,7 @@ class TaskSchedulerTest extends TestCase
             });
 
         $bus = $this->createMock(MessageBusInterface::class);
-        $bus->expects($shouldSchedule ? $this->once() : $this->never())->method('dispatch')->willReturnCallback(static function ($message) {
+        $bus->expects($shouldSchedule ? $this->once() : $this->never())->method('dispatch')->willReturnCallback(static function ($message): Envelope {
             static::assertInstanceOf(TestScheduledTask::class, $message);
 
             return new Envelope($message);

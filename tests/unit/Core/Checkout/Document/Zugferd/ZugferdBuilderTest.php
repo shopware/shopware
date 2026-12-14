@@ -4,12 +4,15 @@ namespace Shopware\Tests\Unit\Core\Checkout\Document\Zugferd;
 
 use horstoeko\zugferd\codelists\ZugferdInvoiceType;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\AmountCalculator;
 use Shopware\Core\Checkout\Cart\Price\CashRounding;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityDelivery;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Cart\Tax\PercentageTaxRuleBuilder;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
@@ -146,6 +149,158 @@ class ZugferdBuilderTest extends TestCase
         static::assertStringNotContainsString("Name>$creditLabel<", $invoiceXml);
     }
 
+    public function testAnIntraCommunityDeliveryIsStatedWithTheVatIdOfTheDocumentSettings(): void
+    {
+        $resolver = static::createStub(IntraCommunityTaxResolver::class);
+        $resolver->method('getIntraCommunityDelivery')->willReturn(new IntraCommunityDelivery($this->getOrderAddress(), 'FR12345678901'));
+        $builder = $this->createZugferdBuilder($resolver);
+
+        $xml = $builder->buildDocument($this->buildTaxFreeOrder(), $this->buildDocumentConfig(), Context::createDefaultContext());
+
+        static::assertStringContainsString('<ram:CategoryCode>K</ram:CategoryCode>', $xml);
+        static::assertStringNotContainsString('<ram:CategoryCode>Z</ram:CategoryCode>', $xml);
+        static::assertStringContainsString('<ram:ID schemeID="VA">FR12345678901</ram:ID>', $xml);
+
+        $xml = $builder->buildDocument($this->buildTaxFreeOrder(), $this->buildDocumentConfig(['vatId' => '']), Context::createDefaultContext());
+
+        static::assertStringContainsString('<ram:CategoryCode>Z</ram:CategoryCode>', $xml);
+        static::assertStringNotContainsString('<ram:CategoryCode>K</ram:CategoryCode>', $xml);
+        static::assertStringNotContainsString('FR12345678901', $xml);
+    }
+
+    public function testReverseChargeIsStatedWithTheVatIdOfTheDocumentSettings(): void
+    {
+        $resolver = static::createStub(IntraCommunityTaxResolver::class);
+        $resolver->method('getReverseChargeVatId')->willReturn('NL123456789B01');
+        $builder = $this->createZugferdBuilder($resolver);
+
+        $xml = $builder->buildDocument($this->buildTaxFreeOrder(), $this->buildDocumentConfig(), Context::createDefaultContext());
+
+        static::assertStringContainsString('<ram:CategoryCode>AE</ram:CategoryCode>', $xml);
+        static::assertStringNotContainsString('<ram:CategoryCode>Z</ram:CategoryCode>', $xml);
+        static::assertStringContainsString('<ram:ID schemeID="VA">NL123456789B01</ram:ID>', $xml);
+        static::assertStringNotContainsString('ShipToTradeParty', $xml);
+
+        $xml = $builder->buildDocument($this->buildTaxFreeOrder(), $this->buildDocumentConfig(['vatId' => '']), Context::createDefaultContext());
+
+        static::assertStringContainsString('<ram:CategoryCode>Z</ram:CategoryCode>', $xml);
+        static::assertStringNotContainsString('<ram:CategoryCode>AE</ram:CategoryCode>', $xml);
+        static::assertStringNotContainsString('NL123456789B01', $xml);
+    }
+
+    #[DataProvider('discountLineItemProvider')]
+    public function testDiscountLineItemIsAddedAsAllowanceOrCharge(
+        float $discountGross,
+        string $expectedChargeIndicator,
+        string $expectedAllowanceTotal,
+        string $expectedChargeTotal,
+        string $expectedTaxBasisTotal,
+        string $expectedGrandTotal,
+    ): void {
+        $discountLabel = 'discount-item-label-' . Uuid::randomHex();
+        $order = $this->buildOrderWithDiscountLineItem($discountLabel, $discountGross);
+
+        $xmlContent = $this->createZugferdBuilder()->buildDocument(
+            $order,
+            $this->buildDocumentConfig(),
+            Context::createDefaultContext()
+        );
+
+        static::assertStringContainsString("Reason>$discountLabel<", $xmlContent);
+        static::assertStringNotContainsString("Name>$discountLabel<", $xmlContent);
+        static::assertStringContainsString("Indicator>$expectedChargeIndicator<", $xmlContent);
+        static::assertStringContainsString('LineTotalAmount>100.00<', $xmlContent);
+        static::assertStringContainsString("AllowanceTotalAmount>$expectedAllowanceTotal<", $xmlContent);
+        static::assertStringContainsString("ChargeTotalAmount>$expectedChargeTotal<", $xmlContent);
+        static::assertStringContainsString("TaxBasisTotalAmount>$expectedTaxBasisTotal<", $xmlContent);
+        static::assertStringContainsString("GrandTotalAmount>$expectedGrandTotal<", $xmlContent);
+    }
+
+    public static function discountLineItemProvider(): \Generator
+    {
+        yield 'negative discount item reduces the tax basis as allowance' => [
+            'discountGross' => -11.90,
+            'expectedChargeIndicator' => 'false',
+            'expectedAllowanceTotal' => '10.00',
+            'expectedChargeTotal' => '0.00',
+            'expectedTaxBasisTotal' => '90.00',
+            'expectedGrandTotal' => '107.10',
+        ];
+
+        yield 'positive discount item (surcharge) increases the tax basis as charge' => [
+            'discountGross' => 11.90,
+            'expectedChargeIndicator' => 'true',
+            'expectedAllowanceTotal' => '0.00',
+            'expectedChargeTotal' => '10.00',
+            'expectedTaxBasisTotal' => '110.00',
+            'expectedGrandTotal' => '130.90',
+        ];
+    }
+
+    private function buildOrderWithDiscountLineItem(string $discountLabel, float $discountGross): OrderEntity
+    {
+        $product = $this->buildOrderLineItemEntity(Uuid::randomHex(), LineItem::PRODUCT_LINE_ITEM_TYPE);
+        $product->setUnitPrice(119.0);
+        $product->setTotalPrice(119.0);
+        $product->setPrice(new CalculatedPrice(
+            119.0,
+            119.0,
+            new CalculatedTaxCollection([new CalculatedTax(19.0, 19, 119.0)]),
+            new TaxRuleCollection()
+        ));
+
+        $discountTax = round($discountGross - $discountGross / 1.19, 2);
+        $discount = $this->buildOrderLineItemEntity(Uuid::randomHex(), LineItem::DISCOUNT_LINE_ITEM);
+        $discount->setLabel($discountLabel);
+        $discount->setUnitPrice($discountGross);
+        $discount->setTotalPrice($discountGross);
+        $discount->setPrice(new CalculatedPrice(
+            $discountGross,
+            $discountGross,
+            new CalculatedTaxCollection([new CalculatedTax($discountTax, 19, $discountGross)]),
+            new TaxRuleCollection()
+        ));
+
+        $totalGross = 119.0 + $discountGross;
+        $totalTax = 19.0 + $discountTax;
+
+        $currency = new CurrencyEntity();
+        $currency->setIsoCode('EUR');
+
+        $address = $this->getOrderAddress();
+        $order = new OrderEntity();
+        $order->setTaxStatus('gross');
+        $order->setLineItems(new OrderLineItemCollection([$product, $discount]));
+        $order->setOrderCustomer($this->getOrderCustomer());
+        $order->setBillingAddressId($address->getId());
+        $order->setAddresses(new OrderAddressCollection([$address]));
+        $order->setSalesChannelId(Uuid::randomHex());
+        $order->setAmountTotal($totalGross);
+        $order->setAmountNet($totalGross - $totalTax);
+        $order->setCurrency($currency);
+        $order->setPrice(new CartPrice(
+            $totalGross - $totalTax,
+            $totalGross,
+            $totalGross,
+            new CalculatedTaxCollection([new CalculatedTax($totalTax, 19, $totalGross)]),
+            new TaxRuleCollection(),
+            'gross'
+        ));
+
+        $delivery = new OrderDeliveryEntity();
+        $delivery->setId(Uuid::randomHex());
+        $delivery->setShippingDateLatest(new \DateTimeImmutable());
+        $delivery->setShippingCosts(new CalculatedPrice(
+            0.0,
+            0.0,
+            new CalculatedTaxCollection(),
+            new TaxRuleCollection()
+        ));
+        $order->setDeliveries(new OrderDeliveryCollection([$delivery]));
+
+        return $order;
+    }
+
     private function buildOrderWithCreditLineItem(string $creditLabel): OrderEntity
     {
         $creditId = Uuid::randomHex();
@@ -200,18 +355,45 @@ class ZugferdBuilderTest extends TestCase
         return $order;
     }
 
-    private function createZugferdBuilder(): ZugferdBuilder
+    private function createZugferdBuilder(?IntraCommunityTaxResolver $intraCommunityTaxResolver = null): ZugferdBuilder
     {
         return new ZugferdBuilder(
             static::createStub(EventDispatcherInterface::class),
-            new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator())
+            new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator()),
+            $intraCommunityTaxResolver ?? static::createStub(IntraCommunityTaxResolver::class),
         );
     }
 
-    private function buildDocumentConfig(): DocumentConfiguration
+    private function buildTaxFreeOrder(): OrderEntity
     {
-        $overrides = [];
+        $product = $this->buildOrderLineItemEntity(Uuid::randomHex(), LineItem::PRODUCT_LINE_ITEM_TYPE);
+        $product->setPrice(new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()));
 
+        $currency = new CurrencyEntity();
+        $currency->setIsoCode('EUR');
+
+        $address = $this->getOrderAddress();
+        $order = new OrderEntity();
+        $order->setTaxStatus(CartPrice::TAX_STATE_FREE);
+        $order->setLineItems(new OrderLineItemCollection([$product]));
+        $order->setOrderCustomer($this->getOrderCustomer());
+        $order->setBillingAddressId($address->getId());
+        $order->setAddresses(new OrderAddressCollection([$address]));
+        $order->setSalesChannelId(Uuid::randomHex());
+        $order->setAmountTotal(100.0);
+        $order->setAmountNet(100.0);
+        $order->setCurrency($currency);
+        $order->setPrice(new CartPrice(100.0, 100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_FREE));
+        $order->setDeliveries(new OrderDeliveryCollection());
+
+        return $order;
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     */
+    private function buildDocumentConfig(array $overrides = []): DocumentConfiguration
+    {
         $country = new CountryEntity();
         $country->setId(Uuid::randomHex());
         $country->setIso('UK');
@@ -230,7 +412,7 @@ class ZugferdBuilderTest extends TestCase
             'taxNumber' => '0123456789',
             'vatId' => '012356789',
             'paymentDueDate' => '+30 day',
-        ], \array_filter($overrides, static fn ($key) => !str_starts_with($key, '_'), \ARRAY_FILTER_USE_KEY));
+        ], \array_filter($overrides, static fn ($key): bool => !str_starts_with($key, '_'), \ARRAY_FILTER_USE_KEY));
 
         $documentConfig = DocumentConfigurationFactory::createConfiguration($config);
         $documentConfig->setCompanyCountry($country);

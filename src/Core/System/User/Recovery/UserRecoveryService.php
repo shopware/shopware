@@ -4,14 +4,16 @@ namespace Shopware\Core\System\User\Recovery;
 
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Defaults;
-use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Routing\RoutingException;
+use Shopware\Core\Framework\Routing\TrustedOriginUrlGenerator;
 use Shopware\Core\Framework\Util\Random;
+use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceInterface;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters;
@@ -23,14 +25,15 @@ use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserEntity;
 use Shopware\Core\System\User\UserException;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\Routing\Exception\RouteNotFoundException;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
 
 #[Package('fundamentals@framework')]
 class UserRecoveryService
 {
+    private const TOKEN_LENGTH = 32;
+
+    private const TOKEN_LIFETIME = 'PT2H';
+
     /**
      * @param EntityRepository<UserRecoveryCollection> $userRecoveryRepo
      * @param EntityRepository<UserCollection> $userRepo
@@ -46,56 +49,47 @@ class UserRecoveryService
         private readonly SalesChannelContextServiceInterface $salesChannelContextService,
         private readonly EntityRepository $salesChannelRepository,
         private readonly ClockInterface $clock,
+        private readonly RecoveryTokenHasher $hasher,
     ) {
     }
 
     public function generateUserRecovery(string $userEmail, Context $context): void
     {
-        $user = $this->getUserByEmail($userEmail, $context);
+        $userId = $this->getUserIdByEmail($userEmail, $context);
 
-        if (!$user) {
+        if ($userId === null) {
             return;
         }
 
-        $userId = $user->getId();
-
-        $userIdCriteria = new Criteria();
-        $userIdCriteria->addFilter(new EqualsFilter('userId', $userId));
-        $userIdCriteria->addAssociation('user');
-
-        if ($existingRecovery = $this->getUserRecovery($userIdCriteria, $context)) {
-            $this->deleteRecoveryForUser($existingRecovery, $context);
+        $existingCriteria = (new Criteria())->addFilter(new EqualsFilter('userId', $userId));
+        $existingRecoveryId = $this->userRecoveryRepo->searchIds($existingCriteria, $context)->firstId();
+        if ($existingRecoveryId !== null) {
+            $this->userRecoveryRepo->delete([['id' => $existingRecoveryId]], $context);
         }
 
-        $recoveryData = [
+        $token = Random::getAlphanumericString(self::TOKEN_LENGTH);
+        $recoveryId = Uuid::randomHex();
+
+        $this->userRecoveryRepo->create([[
+            'id' => $recoveryId,
             'userId' => $userId,
-            'hash' => Random::getAlphanumericString(32),
-        ];
+            'hash' => $this->hasher->fingerprint($token),
+        ]], $context);
 
-        $this->userRecoveryRepo->create([$recoveryData], $context);
+        $recovery = $this->getUserRecovery((new Criteria([$recoveryId]))->addAssociation('user'), $context);
+        \assert($recovery !== null, 'the recovery was written in this request');
 
-        $recovery = $this->getUserRecovery($userIdCriteria, $context);
-
-        if (!$recovery) {
-            return;
-        }
-
-        $hash = $recovery->getHash();
-
-        if (Request::getTrustedHosts() === []) {
-            // The router takes the host from the incoming request, which Symfony only validates against
-            // configured trusted hosts. Without them the host can't be trusted, because it's client provided, therefore we fall back to use the APP_URL
-            $url = $this->buildAdministrationUrlFromAppUrl();
-        } else {
-            try {
-                $url = $this->router->generate('administration.index', [], UrlGeneratorInterface::ABSOLUTE_URL);
-            } catch (RouteNotFoundException) {
-                // fallback if admin bundle is not installed, the url should work once the bundle is installed
-                $url = $this->buildAdministrationUrlFromAppUrl();
+        try {
+            $url = TrustedOriginUrlGenerator::generateAdministrationUrl($this->router);
+        } catch (RoutingException $e) {
+            if ($e->getErrorCode() !== RoutingException::INVALID_APP_URL) {
+                throw $e;
             }
+
+            throw UserException::invalidAppUrl((string) $e->getParameter('appUrl'));
         }
 
-        $recoveryUrl = $url . '#/login/user-recovery/' . $hash;
+        $recoveryUrl = $url . '#/login/user-recovery/' . $token;
 
         $salesChannel = $this->getSalesChannel($context);
 
@@ -117,31 +111,22 @@ class UserRecoveryService
         );
     }
 
-    public function checkHash(string $hash, Context $context): bool
+    /**
+     * @return bool whether the token belongs to a recovery that has not expired
+     */
+    public function checkHash(#[\SensitiveParameter] string $hash, Context $context): bool
     {
-        $criteria = new Criteria();
-        $criteria->addFilter(
-            new EqualsFilter('hash', $hash)
-        );
+        $recovery = $this->findRecovery($hash, $context);
 
-        $recovery = $this->getUserRecovery($criteria, $context);
-
-        $validDateTime = $this->clock->now()->sub(new \DateInterval('PT2H'));
-
-        return $recovery && $validDateTime < $recovery->getCreatedAt();
+        return $recovery !== null && !$this->isExpired($recovery);
     }
 
-    public function updatePassword(string $hash, #[\SensitiveParameter] string $password, Context $context): bool
+    public function updatePassword(#[\SensitiveParameter] string $hash, #[\SensitiveParameter] string $password, Context $context): bool
     {
-        if (!$this->checkHash($hash, $context)) {
+        $recovery = $this->findRecovery($hash, $context);
+        if ($recovery === null || $this->isExpired($recovery)) {
             return false;
         }
-
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('hash', $hash));
-
-        $recovery = $this->getUserRecovery($criteria, $context);
-        \assert($recovery instanceof UserRecoveryEntity); // It can't be null as we checked the hash before
 
         $updateData = [
             'id' => $recovery->getUserId(),
@@ -155,18 +140,20 @@ class UserRecoveryService
         return true;
     }
 
-    public function getUserByHash(string $hash, Context $context): ?UserEntity
+    /**
+     * @return UserEntity|null the user the token belongs to, null when the token is unknown or expired
+     */
+    public function getUserByHash(#[\SensitiveParameter] string $hash, Context $context): ?UserEntity
     {
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('hash', $hash));
-        $criteria->addAssociation('user');
+        $recovery = $this->findRecovery($hash, $context);
+        if ($recovery === null || $this->isExpired($recovery)) {
+            return null;
+        }
 
-        $user = $this->getUserRecovery($criteria, $context);
-
-        return $user?->getUser();
+        return $recovery->getUser();
     }
 
-    private function getUserByEmail(string $userEmail, Context $context): ?UserEntity
+    private function getUserIdByEmail(string $userEmail, Context $context): ?string
     {
         $criteria = new Criteria();
 
@@ -174,12 +161,32 @@ class UserRecoveryService
             new EqualsFilter('email', $userEmail)
         );
 
-        return $this->userRepo->search($criteria, $context)->getEntities()->first();
+        return $this->userRepo->searchIds($criteria, $context)->firstId();
     }
 
     private function getUserRecovery(Criteria $criteria, Context $context): ?UserRecoveryEntity
     {
         return $this->userRecoveryRepo->search($criteria, $context)->getEntities()->first();
+    }
+
+    /**
+     * Resolves the recovery for a submitted token, so every lookup by token shares one rule.
+     */
+    private function findRecovery(#[\SensitiveParameter] string $hash, Context $context): ?UserRecoveryEntity
+    {
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('hash', $this->hasher->fingerprint($hash)));
+        $criteria->addAssociation('user');
+
+        return $this->getUserRecovery($criteria, $context);
+    }
+
+    private function isExpired(UserRecoveryEntity $recovery): bool
+    {
+        $validSince = $this->clock->now()->sub(new \DateInterval(self::TOKEN_LIFETIME));
+        $createdAt = $recovery->getCreatedAt();
+
+        return $createdAt === null || $createdAt <= $validSince;
     }
 
     private function deleteRecoveryForUser(UserRecoveryEntity $userRecoveryEntity, Context $context): void
@@ -189,19 +196,6 @@ class UserRecoveryService
         ];
 
         $this->userRecoveryRepo->delete([$recoveryData], $context);
-    }
-
-    private function buildAdministrationUrlFromAppUrl(): string
-    {
-        $appUrl = rtrim((string) EnvironmentHelper::getVariable('APP_URL', ''), '/');
-
-        if (!filter_var($appUrl, \FILTER_VALIDATE_URL) || !\in_array(parse_url($appUrl, \PHP_URL_SCHEME), ['http', 'https'], true)) {
-            throw UserException::invalidAppUrl($appUrl);
-        }
-
-        $pathName = trim((string) EnvironmentHelper::getVariable('SHOPWARE_ADMINISTRATION_PATH_NAME', 'admin'), '/');
-
-        return $appUrl . '/' . $pathName;
     }
 
     /**

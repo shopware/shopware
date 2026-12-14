@@ -4,14 +4,7 @@
     <template #smart-bar-header>
         <h2>
             {% block sw_settings_search_smart_bar_header_title_text %}
-            <span>{{ $t('sw-settings.index.title') }}</span>
-
-            <mt-icon
-                name="regular-chevron-right-xs"
-                size="var(--scale-size-12)"
-            />
-
-            <span>{{ $t('sw-settings-search.general.mainMenuItemGeneral') }}</span>
+            {{ $t('sw-settings-search.general.mainMenuItemGeneral') }}
             {% endblock %}
         </h2>
     </template>
@@ -57,8 +50,13 @@
                 {% endblock %}
             </template>
 
-            <template v-else>
-                <sw-tabs position-identifier="sw-settings-search-header">
+            <sw-silence-deprecations
+                v-else
+                flag="V6_9_0_0"
+            >
+                <sw-tabs
+                    position-identifier="sw-settings-search-header"
+                >
                     {% block sw_setting_search_tabs_general %}
                     <sw-tabs-item
                         v-bind="$props"
@@ -82,7 +80,7 @@
 
                     {% block sw_setting_search_tabs_after %}{% endblock %}
                 </sw-tabs>
-            </template>
+            </sw-silence-deprecations>
             {% endblock %}
 
             {% block sw_settings_search_tabs_content %}

@@ -45,6 +45,11 @@ class ProductPageSeoUrlRoute implements SeoUrlRouteInterface
         $criteria->addFilter(new EqualsFilter('active', true));
         $criteria->addFilter(new EqualsFilter('visibilities.salesChannelId', $salesChannel->getId()));
         $criteria->addAssociation('options.group');
+
+        // only load the main category of this sales channel, if the template uses the main categories
+        if ($criteria->hasAssociation('mainCategories')) {
+            $criteria->getAssociation('mainCategories')->addFilter(new EqualsFilter('salesChannelId', $salesChannel->getId()));
+        }
     }
 
     public function getMapping(Entity $product, ?SalesChannelEntity $salesChannel): SeoUrlMapping
@@ -56,7 +61,7 @@ class ProductPageSeoUrlRoute implements SeoUrlRouteInterface
         $categories = $product->get('mainCategories');
         if ($categories instanceof EntityCollection && $salesChannel !== null) {
             $filtered = $categories->filter(
-                static fn (Entity $category) => $category->get('salesChannelId') === $salesChannel->getId()
+                static fn (Entity $category): bool => $category->get('salesChannelId') === $salesChannel->getId()
             );
 
             $product->assign(['mainCategories' => $filtered]);

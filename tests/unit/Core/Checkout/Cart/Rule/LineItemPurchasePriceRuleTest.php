@@ -18,6 +18,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Checkout\CartRuleFixture;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Type;
@@ -58,7 +59,7 @@ class LineItemPurchasePriceRuleTest extends TestCase
             ],
             'amount' => [
                 new NotBlank(),
-                new Type('numeric'),
+                new AtLeastOneOf([new Type('float'), new Type('int')]),
             ],
             'type' => [
                 new NotBlank(),
@@ -181,7 +182,7 @@ class LineItemPurchasePriceRuleTest extends TestCase
 
         // OPERATOR_LT
         yield 'match / operator lower than / lower price' => [Rule::OPERATOR_LT, 100, 50, true];
-        yield 'no match / operator lower  than / same price' => [Rule::OPERATOR_LT, 100, 100, false];
+        yield 'no match / operator lower than / same price' => [Rule::OPERATOR_LT, 100, 100, false];
         yield 'no match / operator lower than / higher price' => [Rule::OPERATOR_LT, 100, 200, false];
 
         // OPERATOR_LTE
@@ -320,7 +321,7 @@ class LineItemPurchasePriceRuleTest extends TestCase
 
         // OPERATOR_LT
         yield 'match / operator lower than / lower price' => [Rule::OPERATOR_LT, 100, 50, 120, true];
-        yield 'no match / operator lower  than / same price' => [Rule::OPERATOR_LT, 100, 100, 120, false];
+        yield 'no match / operator lower than / same price' => [Rule::OPERATOR_LT, 100, 100, 120, false];
         yield 'no match / operator lower than / higher price' => [Rule::OPERATOR_LT, 100, 200, 120, false];
 
         // OPERATOR_LTE

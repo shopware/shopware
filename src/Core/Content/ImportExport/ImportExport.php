@@ -13,6 +13,7 @@ use Shopware\Core\Content\ImportExport\Event\ImportExportBeforeImportRowEvent;
 use Shopware\Core\Content\ImportExport\Event\ImportExportExceptionExportRecordEvent;
 use Shopware\Core\Content\ImportExport\Event\ImportExportExceptionImportRecordEvent;
 use Shopware\Core\Content\ImportExport\Processing\Mapping\CriteriaBuilder;
+use Shopware\Core\Content\ImportExport\Processing\Mapping\Mapping;
 use Shopware\Core\Content\ImportExport\Processing\Pipe\AbstractPipe;
 use Shopware\Core\Content\ImportExport\Processing\Reader\AbstractReader;
 use Shopware\Core\Content\ImportExport\Processing\Writer\AbstractWriter;
@@ -514,7 +515,7 @@ class ImportExport
                 if ($exceptions) {
                     $originalRecord['_error'] = json_encode(
                         \array_map(
-                            static fn ($exception) => \mb_convert_encoding($exception->getMessage(), 'UTF-8', 'UTF-8'),
+                            static fn ($exception): string => \mb_convert_encoding($exception->getMessage(), 'UTF-8', 'UTF-8'),
                             $exceptions
                         )
                     );
@@ -623,9 +624,9 @@ class ImportExport
     }
 
     /**
-     * @param array<int|string, mixed> $data
+     * @param array<string, mixed> $data
      *
-     * @return array<int|string, mixed>
+     * @return array<string, mixed>
      */
     private function ensurePrimaryKeys(array $data): array
     {
@@ -656,7 +657,7 @@ class ImportExport
                 continue;
             }
 
-            if (!\array_key_exists($csvKey, $row) || empty($row[$csvKey])) {
+            if ($this->isMissingValue($row, $csvKey)) {
                 $row[$csvKey] = $mapping->getDefaultValue();
             }
         }
@@ -676,10 +677,20 @@ class ImportExport
                 continue;
             }
 
-            if (!\array_key_exists($csvKey, $row) || empty($row[$csvKey])) {
+            if ($this->isMissingValue($row, $csvKey)) {
                 throw ImportExportException::requiredByUser($csvKey);
             }
         }
+    }
+
+    /**
+     * CSV cells are strings, so `empty()` would treat `'0'` as missing.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function isMissingValue(array $row, string $csvKey): bool
+    {
+        return !\array_key_exists($csvKey, $row) || $row[$csvKey] === null || $row[$csvKey] === '';
     }
 
     private function filterApiAwareFields(Config $config, Context $context): Config
@@ -689,7 +700,7 @@ class ImportExport
 
         $allowedMappings = array_filter(
             $config->getMapping()->getElements(),
-            static function ($mapping) use ($definition, $source) {
+            static function (Mapping $mapping) use ($definition, $source): bool {
                 $fields = EntityDefinitionQueryHelper::getFieldsOfAccessor(
                     $definition,
                     $mapping->getKey()

@@ -24,7 +24,14 @@ class ErrorResponseFactory
         );
 
         $response->setEncodingOptions($response->getEncodingOptions() | \JSON_INVALID_UTF8_SUBSTITUTE);
-        $response->setData(['errors' => $this->getErrorsFromException($exception, $debug)]);
+        $data = ['errors' => $this->getErrorsFromException($exception, $debug)];
+        if ($exception instanceof OAuthServerException) {
+            // The OAuth 2.0 error members (RFC 6749, section 5.2) next to `errors`: OAuth clients read `error`,
+            // existing clients keep reading `errors`.
+            $data += $exception->getPayload();
+        }
+
+        $response->setData($data);
 
         return $response;
     }
@@ -113,7 +120,6 @@ class ErrorResponseFactory
                 $array[$key] = $this->convert($value);
             }
 
-            // @codeCoverageIgnoreStart - This is covered randomly
             if (\is_string($value)) {
                 $encodings = mb_detect_order();
                 if (!ctype_print($value) && mb_strlen($value) === 16) {
@@ -122,7 +128,6 @@ class ErrorResponseFactory
                     $array[$key] = mb_convert_encoding($value, 'UTF-8', 'ISO-8859-1');
                 }
             }
-            // @codeCoverageIgnoreEnd
 
             // fix for passing resources to json encode, see https://www.php.net/manual/en/function.is-resource.php
             // the exception and consequently trace may contain arguments that are resources, like file handles

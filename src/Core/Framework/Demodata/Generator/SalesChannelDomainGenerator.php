@@ -56,7 +56,7 @@ class SalesChannelDomainGenerator implements DemodataGeneratorInterface
         }
 
         // If there is already more than one sales channel domain, do nothing.
-        if ($this->getCurrentSalesChannelDomains($context, $storefrontSalesChannelId)->count() > 1) {
+        if ($this->countCurrentSalesChannelDomains($context, $storefrontSalesChannelId) > 1) {
             $context->getConsole()->note('Skipping sales_channel_domain generation. Already exists.');
 
             return;
@@ -112,7 +112,7 @@ class SalesChannelDomainGenerator implements DemodataGeneratorInterface
             [
                 'id' => $salesChannelId,
                 'languages' => array_map(
-                    static fn (string $languageId) => ['id' => $languageId],
+                    static fn (string $languageId): array => ['id' => $languageId],
                     $languageIds
                 ),
             ],
@@ -150,13 +150,13 @@ class SalesChannelDomainGenerator implements DemodataGeneratorInterface
         return $snippetSetRepository->searchIds($criteria, $context->getContext())->firstId();
     }
 
-    private function getCurrentSalesChannelDomains(DemodataContext $context, string $storefrontSalesChannelId): SalesChannelDomainCollection
+    private function countCurrentSalesChannelDomains(DemodataContext $context, string $storefrontSalesChannelId): int
     {
         /** @var EntityRepository<SalesChannelDomainCollection> $salesChannelDomainRepository */
         $salesChannelDomainRepository = $this->registry->getRepository('sales_channel_domain');
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('salesChannelId', $storefrontSalesChannelId));
 
-        return $salesChannelDomainRepository->search($criteria, $context->getContext())->getEntities();
+        return \count($salesChannelDomainRepository->searchIds($criteria, $context->getContext())->getIds());
     }
 }

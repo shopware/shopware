@@ -168,6 +168,11 @@ describe('components/base/sw-property-search', () => {
         expect(paginationElement.exists()).toBe(true);
     });
 
+    /**
+     * The property search pagination showed only one page of groups.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/971
+     */
     it('should have pagination with two buttons inside group grid', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -180,6 +185,10 @@ describe('components/base/sw-property-search', () => {
         expect(amountOfPages).toBe(2);
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/971
+     */
     it('should change group page when paginating', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -205,7 +214,7 @@ describe('components/base/sw-property-search', () => {
         const groupElement = wrapper.find('.group_grid__column-name');
         await groupElement.trigger('click');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const optionElement = wrapper.find('.sw-property-search__tree-selection__option_grid .sw-grid__row--0');
 
@@ -222,12 +231,17 @@ describe('components/base/sw-property-search', () => {
         const groupElement = wrapper.find('.group_grid__column-name');
         await groupElement.trigger('click');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const paginationElement = wrapper.find('.sw-property-search__tree-selection__option_grid .sw-pagination');
         expect(paginationElement.exists()).toBe(true);
     });
 
+    /**
+     * The property search pagination showed only one page of options.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/971
+     */
     it('should have multiple pages for option grid', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -238,7 +252,7 @@ describe('components/base/sw-property-search', () => {
         const groupElement = wrapper.find('.group_grid__column-name');
         await groupElement.trigger('click');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const amountOfOptionPages = wrapper.findAll(
             '.sw-property-search__tree-selection__option_grid .sw-pagination .sw-pagination__list-button',
@@ -247,6 +261,10 @@ describe('components/base/sw-property-search', () => {
         expect(amountOfOptionPages).toBe(2);
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/971
+     */
     it('should change the option page when clicking pagination', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -257,7 +275,7 @@ describe('components/base/sw-property-search', () => {
         const groupElement = wrapper.find('.group_grid__column-name');
         await groupElement.trigger('click');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.optionPage).toBe(1);
 
@@ -295,7 +313,7 @@ describe('components/base/sw-property-search', () => {
         const groupElement = wrapper.find('.group_grid__column-name');
         await groupElement.trigger('click');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         let groupOptions = wrapper.findAll('.sw-property-search__tree-selection__option_grid--option-value').length;
 
@@ -307,7 +325,7 @@ describe('components/base/sw-property-search', () => {
         );
         await nextPageButton.trigger('click');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         groupOptions = wrapper.findAll('.sw-property-search__tree-selection__option_grid--option-value').length;
 
@@ -325,7 +343,7 @@ describe('components/base/sw-property-search', () => {
         const groupElement = wrapper.find('.group_grid__column-name');
         await groupElement.trigger('click');
 
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const groupOptionElement = wrapper.find('.sw-property-search__tree-selection__option_grid--option-value');
 

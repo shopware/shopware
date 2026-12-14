@@ -103,9 +103,9 @@ class PluginExceptionTest extends TestCase
 
     public function testProjectDirNotInContainerUsesLegacyBehaviourBeforeV68(): void
     {
-        $exception = Feature::fake([], static fn () => Feature::silent(
+        $exception = Feature::fake([], static fn (): mixed => Feature::silent(
             'v6.8.0.0',
-            static fn () => PluginException::projectDirNotInContainer()
+            static fn (): PluginException => PluginException::projectDirNotInContainer()
         ));
 
         static::assertInstanceOf(PluginException::class, $exception);
@@ -255,9 +255,9 @@ class PluginExceptionTest extends TestCase
 
     public function testPluginComposerRequireUsesLegacyExceptionBeforeV68(): void
     {
-        $exception = Feature::fake([], static fn () => Feature::silent(
+        $exception = Feature::fake([], static fn (): mixed => Feature::silent(
             'v6.8.0.0',
-            static fn () => PluginException::pluginComposerRequire('FooBar', 'foo/bar:1.0.0', 'wrong version')
+            static fn (): PluginException|PluginComposerRequireException => PluginException::pluginComposerRequire('FooBar', 'foo/bar:1.0.0', 'wrong version')
         ));
 
         static::assertInstanceOf(PluginComposerRequireException::class, $exception);
@@ -280,9 +280,9 @@ class PluginExceptionTest extends TestCase
 
     public function testPluginComposerRemoveUsesLegacyExceptionBeforeV68(): void
     {
-        $exception = Feature::fake([], static fn () => Feature::silent(
+        $exception = Feature::fake([], static fn (): mixed => Feature::silent(
             'v6.8.0.0',
-            static fn () => PluginException::pluginComposerRemove('FooBar', 'foo/bar:1.0.0', 'wrong version')
+            static fn (): PluginException|PluginComposerRemoveException => PluginException::pluginComposerRemove('FooBar', 'foo/bar:1.0.0', 'wrong version')
         ));
 
         static::assertInstanceOf(PluginComposerRemoveException::class, $exception);
@@ -305,9 +305,9 @@ class PluginExceptionTest extends TestCase
 
     public function testKernelPluginLoaderErrorUsesLegacyExceptionBeforeV68(): void
     {
-        $exception = Feature::fake([], static fn () => Feature::silent(
+        $exception = Feature::fake([], static fn (): mixed => Feature::silent(
             'v6.8.0.0',
-            static fn () => PluginException::kernelPluginLoaderError('FooPlugin', 'class missing')
+            static fn (): PluginException|KernelPluginLoaderException => PluginException::kernelPluginLoaderError('FooPlugin', 'class missing')
         ));
 
         static::assertInstanceOf(KernelPluginLoaderException::class, $exception);
@@ -336,5 +336,14 @@ class PluginExceptionTest extends TestCase
         static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
         static::assertSame('Invalid input provided during plugin creation. Error: invalid name', $exception->getMessage());
         static::assertSame(['reason' => 'invalid name'], $exception->getParameters());
+    }
+
+    public function testConsoleOutputRequired(): void
+    {
+        $exception = PluginException::consoleOutputRequired();
+
+        static::assertSame(PluginException::PLUGIN_CONSOLE_OUTPUT_REQUIRED, $exception->getErrorCode());
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getStatusCode());
+        static::assertSame('This command accepts only an instance of "ConsoleOutputInterface".', $exception->getMessage());
     }
 }

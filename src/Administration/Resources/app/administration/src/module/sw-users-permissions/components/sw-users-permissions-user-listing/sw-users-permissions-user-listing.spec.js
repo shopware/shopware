@@ -6,6 +6,10 @@ import EntityCollection from 'src/core/data/entity-collection.data';
 import Criteria from 'src/core/data/criteria.data';
 import 'src/app/mixin/translate-with-fallback.mixin';
 
+const userVerificationService = {
+    verify: jest.fn(() => Promise.resolve({ ...Shopware.Context.api })),
+};
+
 async function createWrapper(privileges = [], isSso = { isSso: false }, deleteFunction = () => {}) {
     return mount(
         await wrapTestComponent('sw-users-permissions-user-listing', {
@@ -15,6 +19,7 @@ async function createWrapper(privileges = [], isSso = { isSso: false }, deleteFu
             global: {
                 renderStubDefaultSlot: true,
                 provide: {
+                    userVerificationService,
                     acl: {
                         can: (identifier) => {
                             if (!identifier) {
@@ -23,6 +28,7 @@ async function createWrapper(privileges = [], isSso = { isSso: false }, deleteFu
 
                             return privileges.includes(identifier);
                         },
+                        isAdmin: () => !!Shopware.Store.get('session').currentUser?.admin,
                     },
                     userService: {},
                     loginService: {},
@@ -84,7 +90,7 @@ async function createWrapper(privileges = [], isSso = { isSso: false }, deleteFu
                         props: ['disabled', 'routerLink', 'variant'],
                     },
                     'sw-user-sso-invitation-modal': true,
-                    'sw-verify-user-modal': true,
+                    'sw-modal': { template: '<div><slot /><slot name="modal-footer" /></div>' },
                     'sw-container': true,
                     'sw-simple-search-field': true,
                     'sw-avatar': true,
@@ -106,7 +112,13 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
     let wrapper;
 
     beforeEach(async () => {
+        Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: true });
         wrapper = await createWrapper();
+    });
+
+    afterEach(() => {
+        wrapper.unmount();
+        Shopware.Store.get('session').removeCurrentUser();
     });
 
     it('should retain the deprecated password verification members', () => {
@@ -282,7 +294,7 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
 
     it('the add user button should be enabled', async () => {
         wrapper = await createWrapper(['users_and_permissions.creator']);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         const addUser = wrapper.find('.sw-users-permissions-user-listing__add-user-button');
         expect(addUser.attributes().disabled).toBeUndefined();
@@ -321,6 +333,56 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
         expect(contextMenuDelete.attributes().disabled).toBeUndefined();
     });
 
+    it.each([
+        [false, false, true],
+        [false, true, true],
+        [true, true, true],
+        [true, false, false],
+    ])('enforces admin=%s and self=%s with delete disabled=%s', async (admin, self, disabled) => {
+        const deleteUser = jest.fn().mockResolvedValue(undefined);
+        wrapper = await createWrapper(['users_and_permissions.deleter'], { isSso: false }, deleteUser);
+        await flushPromises();
+        const user = { id: '019bff8c86e773e79ec5538c7b1edabc', firstName: 'Max', lastName: 'Mustermann' };
+        Shopware.Store.get('session').setCurrentUser({ id: self ? user.id : 'current-user', admin });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-settings-user-list__user-delete-action').attributes('disabled')).toBe(
+            disabled ? 'true' : undefined,
+        );
+        const deleteAction = wrapper.findComponent('.sw-settings-user-list__user-delete-action');
+        deleteAction.vm.$emit('click');
+        await flushPromises();
+        expect(wrapper.find('.sw-settings-user-list__delete-modal').exists()).toBe(!disabled);
+
+        await wrapper.setData({ itemToDelete: user });
+        wrapper.vm.deleteUser(Shopware.Context.api);
+        await flushPromises();
+        expect(deleteUser).toHaveBeenCalledTimes(disabled ? 0 : 1);
+    });
+
+    /** @characterization */
+    it('rejects a delete confirmation after administrator permissions are revoked', async () => {
+        const deleteUser = jest.fn().mockResolvedValue(undefined);
+        wrapper = await createWrapper(['users_and_permissions.deleter'], { isSso: false }, deleteUser);
+        await flushPromises();
+        const deleteAction = wrapper.findComponent('.sw-settings-user-list__user-delete-action');
+        deleteAction.vm.$emit('click');
+        await flushPromises();
+
+        Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: false });
+        await flushPromises();
+        const confirmation = wrapper
+            .findComponent('.sw-settings-user-list__delete-modal')
+            .findAllComponents({ name: 'mt-button' })
+            .find((button) => button.text() === 'global.default.delete');
+        confirmation.vm.$emit('click');
+        await flushPromises();
+
+        expect(wrapper.find('.sw-settings-user-list__delete-modal').exists()).toBe(true);
+        expect(userVerificationService.verify).not.toHaveBeenCalled();
+        expect(deleteUser).not.toHaveBeenCalled();
+    });
+
     it('should add avatar media as association', async () => {
         wrapper = await createWrapper(['users_and_permissions.editor']);
         await flushPromises();
@@ -344,25 +406,56 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
         expect(addUserButton.find('span').text()).toBe('sw-users-permissions.sso.inviteButtonLabel');
     });
 
-    it('should open the verification modal before deleting a user', async () => {
+    /**
+     * Deleting a user asked for a password instead of using the verification modal.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/17565
+     */
+    it('should verify the user before deleting a user', async () => {
         const deleteFunction = jest.fn().mockResolvedValue(undefined);
         wrapper = await createWrapper(['users_and_permissions.deleter'], { isSso: false }, deleteFunction);
-        const user = { id: 'different-user', firstName: 'Max', lastName: 'Mustermann' };
-        Shopware.Store.get('session').setCurrentUser({ id: 'current-user' });
+        userVerificationService.verify.mockReturnValueOnce(new Promise(() => {}));
+        await flushPromises();
 
-        wrapper.vm.onDelete(user);
-        wrapper.vm.onConfirmDelete(user);
-        await wrapper.vm.$nextTick();
+        await wrapper.find('.sw-settings-user-list__user-delete-action').trigger('click');
+        await flushPromises();
 
-        expect(wrapper.find('sw-verify-user-modal-stub').exists()).toBe(true);
+        const confirmButton = wrapper
+            .findAll('.sw-settings-user-list__delete-modal .mt-button')
+            .find((button) => button.text() === 'global.default.delete');
+        await confirmButton.trigger('click');
+        await flushPromises();
+
+        expect(userVerificationService.verify).toHaveBeenCalledTimes(1);
         expect(deleteFunction).not.toHaveBeenCalled();
+    });
+
+    it('should not delete the user when the verification is cancelled', async () => {
+        const deleteFunction = jest.fn().mockResolvedValue(undefined);
+        wrapper = await createWrapper(['users_and_permissions.deleter'], { isSso: false }, deleteFunction);
+        userVerificationService.verify.mockRejectedValueOnce(new Error('cancelled'));
+        Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: true });
+        await flushPromises();
+
+        await wrapper.find('.sw-settings-user-list__user-delete-action').trigger('click');
+        await flushPromises();
+
+        const confirmButton = wrapper
+            .findAll('.sw-settings-user-list__delete-modal .mt-button')
+            .find((button) => button.text() === 'global.default.delete');
+        await confirmButton.trigger('click');
+        await flushPromises();
+
+        expect(userVerificationService.verify).toHaveBeenCalledTimes(1);
+        expect(deleteFunction).not.toHaveBeenCalled();
+        expect(wrapper.find('.sw-settings-user-list__delete-modal').exists()).toBe(false);
     });
 
     it('should delete an SSO user without password verification', async () => {
         const deleteFunction = jest.fn().mockResolvedValue(undefined);
         wrapper = await createWrapper(['users_and_permissions.deleter'], { isSso: true }, deleteFunction);
         const user = { id: 'different-user', firstName: 'Max', lastName: 'Mustermann' };
-        Shopware.Store.get('session').setCurrentUser({ id: 'current-user' });
+        Shopware.Store.get('session').setCurrentUser({ id: 'current-user', admin: true });
 
         wrapper.vm.onDelete(user);
         wrapper.vm.onConfirmDelete(user);
@@ -371,6 +464,11 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
         expect(deleteFunction).toHaveBeenCalledWith(user.id, Shopware.Context.api);
     });
 
+    /**
+     * The user listing edit action skipped the password prompt and saving failed with 403.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/13888
+     */
     it('should use the correct route for the Edit context menu item', async () => {
         wrapper = await createWrapper(['users_and_permissions.editor']);
 
@@ -386,48 +484,58 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
         expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
     });
 
-    it('should use the correct route for the Edit context menu item with SSO', async () => {
-        wrapper = await createWrapper(['users_and_permissions.editor'], { isSso: true });
+    /**
+     * With SSO enabled, the user edit links pointed to the non-SSO user detail page.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14586
+     */
+    describe('edit routes with SSO', () => {
+        /** @regression */
+        it('should use the correct route for the Edit context menu item with SSO', async () => {
+            wrapper = await createWrapper(['users_and_permissions.editor'], { isSso: true });
 
-        await flushPromises();
+            await flushPromises();
 
-        const contextMenuEdit = wrapper.findComponent('.sw-settings-user-list__user-view-action');
-        expect(contextMenuEdit.exists()).toBe(true);
+            const contextMenuEdit = wrapper.findComponent('.sw-settings-user-list__user-view-action');
+            expect(contextMenuEdit.exists()).toBe(true);
 
-        // Check that the router-link prop uses the correct route name
-        const routerLinkProp = contextMenuEdit.vm.$props.routerLink;
-        expect(routerLinkProp).toBeDefined();
-        expect(routerLinkProp.name).toBe('sw.users.permissions.user.sso.detail');
-        expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
-    });
+            // Check that the router-link prop uses the correct route name
+            const routerLinkProp = contextMenuEdit.vm.$props.routerLink;
+            expect(routerLinkProp).toBeDefined();
+            expect(routerLinkProp.name).toBe('sw.users.permissions.user.sso.detail');
+            expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
+        });
 
-    it('should use the correct route for editing on the user name', async () => {
-        wrapper = await createWrapper(['users_and_permissions.editor']);
+        /** @regression */
+        it('should use the correct route for editing on the user name', async () => {
+            wrapper = await createWrapper(['users_and_permissions.editor']);
 
-        await flushPromises();
+            await flushPromises();
 
-        const routerLink = wrapper.findComponent('.sw-settings-user-list__columns');
-        expect(routerLink.exists()).toBe(true);
+            const routerLink = wrapper.findComponent('.sw-settings-user-list__columns');
+            expect(routerLink.exists()).toBe(true);
 
-        // Check that the router-link prop uses the correct route name
-        const routerLinkProp = routerLink.vm.$props.to;
-        expect(routerLinkProp).toBeDefined();
-        expect(routerLinkProp.name).toBe('sw.users.permissions.user.detail');
-        expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
-    });
+            // Check that the router-link prop uses the correct route name
+            const routerLinkProp = routerLink.vm.$props.to;
+            expect(routerLinkProp).toBeDefined();
+            expect(routerLinkProp.name).toBe('sw.users.permissions.user.detail');
+            expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
+        });
 
-    it('should use the correct route for editing on the user name with SSO', async () => {
-        wrapper = await createWrapper(['users_and_permissions.editor'], { isSso: true });
+        /** @regression */
+        it('should use the correct route for editing on the user name with SSO', async () => {
+            wrapper = await createWrapper(['users_and_permissions.editor'], { isSso: true });
 
-        await flushPromises();
+            await flushPromises();
 
-        const routerLink = wrapper.findComponent('.sw-settings-user-list__columns');
-        expect(routerLink.exists()).toBe(true);
+            const routerLink = wrapper.findComponent('.sw-settings-user-list__columns');
+            expect(routerLink.exists()).toBe(true);
 
-        // Check that the router-link prop uses the correct route name
-        const routerLinkProp = routerLink.vm.$props.to;
-        expect(routerLinkProp).toBeDefined();
-        expect(routerLinkProp.name).toBe('sw.users.permissions.user.sso.detail');
-        expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
+            // Check that the router-link prop uses the correct route name
+            const routerLinkProp = routerLink.vm.$props.to;
+            expect(routerLinkProp).toBeDefined();
+            expect(routerLinkProp.name).toBe('sw.users.permissions.user.sso.detail');
+            expect(routerLinkProp.params.id).toBe('019bff8c86e773e79ec5538c7b1edabc');
+        });
     });
 });

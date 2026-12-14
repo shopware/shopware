@@ -5,9 +5,15 @@ namespace Shopware\Tests\Integration\Core\Checkout\Document;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\After;
 use Shopware\Core\Checkout\Cart\Cart;
+use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\ProductLineItemFactory;
+use Shopware\Core\Checkout\Cart\Order\RecalculationService;
+use Shopware\Core\Checkout\Cart\Price\Struct\AbsolutePriceDefinition;
+use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\PriceDefinitionFactory;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
+use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
+use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeCollection;
 use Shopware\Core\Checkout\Document\DocumentIdCollection;
 use Shopware\Core\Checkout\Document\FileGenerator\FileTypes;
@@ -16,12 +22,16 @@ use Shopware\Core\Checkout\Document\Service\DocumentGenerator;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigCollection;
 use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
+use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\VersionManager;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\TaxAddToSalesChannelTestBehaviour;
@@ -327,6 +337,27 @@ trait DocumentTrait
         ], $documentType);
     }
 
+    /**
+     * Adds a credit of 10.00 to the order the way the Administration does, after any invoice.
+     */
+    private function addCreditItemToOrder(string $orderId): void
+    {
+        /** @var EntityRepository<OrderCollection> $orderRepository */
+        $orderRepository = static::getContainer()->get('order.repository');
+
+        $versionId = $orderRepository->createVersion($orderId, $this->context, 'DRAFT');
+
+        $creditLineItem = new LineItem(Uuid::randomHex(), LineItem::CREDIT_LINE_ITEM_TYPE, null, 1);
+        $creditLineItem->setLabel('credit');
+        $creditLineItem->setPriceDefinition(new AbsolutePriceDefinition(-10));
+
+        static::getContainer()->get(RecalculationService::class)
+            ->addCustomLineItem($orderId, $creditLineItem, $this->context->createWithVersionId($versionId));
+
+        static::getContainer()->get(VersionManager::class)
+            ->merge($versionId, WriteContext::createFromContext($this->context));
+    }
+
     private function orderVersionExists(string $orderId, string $orderVersionId): bool
     {
         return (bool) static::getContainer()->get(Connection::class)->fetchOne('
@@ -335,5 +366,85 @@ trait DocumentTrait
             'id' => Uuid::fromHexToBytes($orderId),
             'versionId' => Uuid::fromHexToBytes($orderVersionId),
         ]);
+    }
+
+    /**
+     * @param array<string, int> $quantities position quantities keyed by product number
+     */
+    private function addOrderDelivery(string $orderId, string $street, array $quantities, ?string $shippingMethodId = null): string
+    {
+        $context = Context::createDefaultContext();
+
+        /** @var EntityRepository<OrderCollection> $orderRepository */
+        $orderRepository = static::getContainer()->get('order.repository');
+
+        $criteria = (new Criteria([$orderId]))->addAssociations(['lineItems', 'deliveries.shippingOrderAddress']);
+        $order = $orderRepository->search($criteria, $context)->getEntities()->first();
+        static::assertNotNull($order);
+
+        $delivery = $order->getDeliveries()?->first();
+        static::assertNotNull($delivery);
+
+        $address = $delivery->getShippingOrderAddress();
+        static::assertNotNull($address);
+
+        $positions = [];
+        foreach ($quantities as $productNumber => $quantity) {
+            $lineItem = $order->getLineItems()?->firstWhere(
+                static fn (OrderLineItemEntity $lineItem): bool => ($lineItem->getPayload()['productNumber'] ?? null) === $productNumber
+            );
+            static::assertNotNull($lineItem);
+
+            $unitPrice = $lineItem->getUnitPrice();
+            $positions[] = [
+                'orderLineItemId' => $lineItem->getId(),
+                'price' => new CalculatedPrice($unitPrice, $unitPrice * $quantity, new CalculatedTaxCollection(), new TaxRuleCollection(), $quantity),
+            ];
+        }
+
+        $addressId = Uuid::randomHex();
+        $deliveryId = Uuid::randomHex();
+
+        $orderRepository->update([
+            [
+                'id' => $orderId,
+                'addresses' => [
+                    [
+                        'id' => $addressId,
+                        'countryId' => $address->getCountryId(),
+                        'firstName' => $address->getFirstName(),
+                        'lastName' => $address->getLastName(),
+                        'street' => $street,
+                        'zipcode' => $address->getZipcode(),
+                        'city' => $address->getCity(),
+                    ],
+                ],
+                'deliveries' => [
+                    [
+                        'id' => $deliveryId,
+                        'shippingOrderAddressId' => $addressId,
+                        'shippingMethodId' => $shippingMethodId ?? $delivery->getShippingMethodId(),
+                        'stateId' => $delivery->getStateId(),
+                        'trackingCodes' => [],
+                        'shippingDateEarliest' => $delivery->getShippingDateEarliest(),
+                        'shippingDateLatest' => $delivery->getShippingDateLatest(),
+                        'shippingCosts' => $delivery->getShippingCosts(),
+                        'positions' => $positions,
+                    ],
+                ],
+            ],
+        ], $context);
+
+        return $deliveryId;
+    }
+
+    /**
+     * @return array<string, string> rendered quantity keyed by product number
+     */
+    private function renderedQuantities(string $html): array
+    {
+        preg_match_all('/class="line-item-product-number">([^<]+)<.*?<td class="align-right">([^<]+)</s', $html, $matches);
+
+        return array_combine($matches[1], $matches[2]);
     }
 }

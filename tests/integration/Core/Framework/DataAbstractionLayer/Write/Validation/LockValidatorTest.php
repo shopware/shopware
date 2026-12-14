@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Write\Validation;
 
 use Doctrine\DBAL\Connection;
+use Pdo\Mysql;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
@@ -12,12 +13,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriterInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\LockValidator;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Write\Validation\TestDefinition\TestDefinition;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 
 /**
  * @internal
@@ -41,8 +42,11 @@ class LockValidatorTest extends TestCase
         $this->testDefinition = $definition;
         $this->entityWriter = static::getContainer()->get(EntityWriter::class);
 
+        $this->connection->rollBack();
+        $this->connection->executeStatement('DROP TABLE IF EXISTS _test_lock');
+        $this->connection->executeStatement('DROP TABLE IF EXISTS _test_lock_translation');
+
         $table = <<<EOF
-DROP TABLE IF EXISTS _test_lock;
 CREATE TABLE `_test_lock` (
   `id` binary(16) NOT NULL,
   `description` varchar(255) NULL,
@@ -52,7 +56,10 @@ CREATE TABLE `_test_lock` (
   PRIMARY KEY `id` (`id`)
 );
 
-DROP TABLE IF EXISTS _test_lock_translation;
+EOF;
+        $this->connection->executeStatement($table);
+
+        $table = <<<EOF
 CREATE TABLE `_test_lock_translation` (
   `_test_lock_id` binary(16) NOT NULL,
   `language_id` binary(16) NOT NULL,
@@ -62,7 +69,6 @@ CREATE TABLE `_test_lock_translation` (
   PRIMARY KEY `id` (`_test_lock_id`, `language_id`)
 );
 EOF;
-        $this->connection->rollBack();
         $this->connection->executeStatement($table);
         $this->connection->beginTransaction();
     }
@@ -146,15 +152,31 @@ EOF;
 
         $this->connection->executeStatement('UPDATE `_test_lock` SET `locked` = 1 WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($data['id'])]);
 
-        $exception = null;
+        $data = ['id' => $data['id'], 'description' => 'bar'];
+        WriteViolations::assertRejectedAt(
+            ['/' => LockValidator::VIOLATION_LOCKED],
+            fn (): array => $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext())
+        );
+    }
+
+    public function testUpdateOnLockedShouldBePreventedWithUnbufferedQueries(): void
+    {
+        $data = ['id' => Uuid::randomHex(), 'description' => 'foo'];
+        $this->entityWriter->insert($this->testDefinition, [$data], $this->getWriteContext());
+        $this->connection->executeStatement('UPDATE `_test_lock` SET `locked` = 1 WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($data['id'])]);
+
+        $pdo = $this->connection->getNativeConnection();
+        static::assertInstanceOf(\PDO::class, $pdo);
+        $pdo->setAttribute(Mysql::ATTR_USE_BUFFERED_QUERY, false);
 
         try {
-            $data = ['id' => $data['id'], 'description' => 'bar'];
-            $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext());
-        } catch (WriteException $exception) {
+            WriteViolations::assertRejectedAt(
+                ['/' => LockValidator::VIOLATION_LOCKED],
+                fn (): array => $this->entityWriter->update($this->testDefinition, [['id' => $data['id'], 'description' => 'bar']], $this->getWriteContext())
+            );
+        } finally {
+            $pdo->setAttribute(Mysql::ATTR_USE_BUFFERED_QUERY, true);
         }
-
-        $this->assertLockException($exception);
     }
 
     public function testDeleteOnLockedShouldBePrevented(): void
@@ -165,15 +187,11 @@ EOF;
 
         $this->connection->executeStatement('UPDATE `_test_lock` SET `locked` = 1 WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($data['id'])]);
 
-        $exception = null;
-
-        try {
-            $data = ['id' => $data['id']];
-            $this->entityWriter->delete($this->testDefinition, [$data], $this->getWriteContext());
-        } catch (WriteException $exception) {
-        }
-
-        $this->assertLockException($exception);
+        $data = ['id' => $data['id']];
+        WriteViolations::assertRejectedAt(
+            ['/' => LockValidator::VIOLATION_LOCKED],
+            fn (): WriteResult => $this->entityWriter->delete($this->testDefinition, [$data], $this->getWriteContext())
+        );
     }
 
     public function testUpdateOnTranslationShouldBePrevented(): void
@@ -184,15 +202,11 @@ EOF;
 
         $this->connection->executeStatement('UPDATE `_test_lock` SET `locked` = 1 WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($data['id'])]);
 
-        $exception = null;
-
-        try {
-            $data = ['id' => $data['id'], 'name' => 'ware'];
-            $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext());
-        } catch (WriteException $exception) {
-        }
-
-        $this->assertLockException($exception);
+        $data = ['id' => $data['id'], 'name' => 'ware'];
+        WriteViolations::assertRejectedAt(
+            ['/' => LockValidator::VIOLATION_LOCKED],
+            fn (): array => $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext())
+        );
     }
 
     public function testUpdateOnLockedShouldBePreventedAndUpdateTranslationOnUnlockedShouldPass(): void
@@ -206,15 +220,11 @@ EOF;
 
         $this->connection->executeStatement('UPDATE `_test_lock` SET `locked` = 1 WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($data['id'])]);
 
-        $exception = null;
-
-        try {
-            $data = ['id' => $data['id'], 'description' => 'bar', 'name' => 'ware'];
-            $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext());
-        } catch (WriteException $exception) {
-        }
-
-        $this->assertLockException($exception);
+        $data = ['id' => $data['id'], 'description' => 'bar', 'name' => 'ware'];
+        WriteViolations::assertRejectedAt(
+            ['/' => LockValidator::VIOLATION_LOCKED],
+            fn (): array => $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext())
+        );
 
         $data = ['id' => $data['id'], 'name' => 'ware'];
         $r = $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext());
@@ -226,15 +236,11 @@ EOF;
         static::assertSame('foo', $description);
         static::assertSame('ware', $name);
 
-        $exception = null;
-
-        try {
-            $data = ['id' => $data['id'], 'description' => 'bar', 'name' => 'Ware'];
-            $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext($this->getDeDeLanguageId()));
-        } catch (WriteException $exception) {
-        }
-
-        $this->assertLockException($exception);
+        $data = ['id' => $data['id'], 'description' => 'bar', 'name' => 'Ware'];
+        WriteViolations::assertRejectedAt(
+            ['/' => LockValidator::VIOLATION_LOCKED],
+            fn (): array => $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext($this->getDeDeLanguageId()))
+        );
 
         $data = ['id' => $data['id'], 'name' => 'Ware'];
         $r = $this->entityWriter->update($this->testDefinition, [$data], $this->getWriteContext($this->getDeDeLanguageId()));
@@ -247,7 +253,6 @@ EOF;
 
         static::assertSame('Ware', $name);
 
-        \assert($this->testDefinition instanceof TestDefinition);
         $this->testDefinition->lockTranslation();
     }
 
@@ -261,19 +266,5 @@ EOF;
         );
 
         return WriteContext::createFromContext($context);
-    }
-
-    private function assertLockException(?\Exception $exception): void
-    {
-        static::assertInstanceOf(WriteException::class, $exception);
-
-        static::assertCount(1, $exception->getExceptions());
-
-        /** @var WriteConstraintViolationException $violationException */
-        $violationException = $exception->getExceptions()[0];
-        $violation = $violationException->getViolations()->findByCodes(LockValidator::VIOLATION_LOCKED);
-
-        static::assertNotNull($violation);
-        static::assertSame(LockValidator::VIOLATION_LOCKED, $violation->get(0)->getCode());
     }
 }

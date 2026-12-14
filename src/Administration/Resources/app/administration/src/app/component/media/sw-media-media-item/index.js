@@ -1,6 +1,7 @@
 import template from './sw-media-media-item.html.twig';
 import './sw-media-media-item.scss';
 import 'src/module/sw-media/mixin/video-cover.mixin';
+import { getLanguageName, getVideoCaptions, sortVideoCaptions } from 'src/app/service/video-caption.service';
 
 const { Mixin } = Shopware;
 const { dom } = Shopware.Utils;
@@ -65,6 +66,22 @@ export default {
             return this.$root.$i18n.locale.value;
         },
 
+        captionMarkLabel() {
+            const captions = getVideoCaptions(this.item);
+
+            if (captions.length === 0) {
+                return null;
+            }
+
+            const locale = Shopware.Store.get('session').currentLocale ?? 'en-GB';
+
+            return this.$t('global.sw-media-media-item.tooltipCaptions', {
+                languages: sortVideoCaptions(captions)
+                    .map((caption) => caption.label || getLanguageName(caption.language, locale))
+                    .join(', '),
+            });
+        },
+
         defaultContextMenuClass() {
             return {
                 'sw-context-menu__group': this.$slots.default,
@@ -79,6 +96,11 @@ export default {
          * @deprecated tag:v6.8.0 - Will be removed, because the filter is unused
          */
         dateFilter() {
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-media-media-item.dateFilter is deprecated and will be removed, because the filter is unused.',
+            );
+
             return Shopware.Filter.getByName('date');
         },
 

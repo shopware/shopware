@@ -439,7 +439,31 @@ class RobotsPageLoaderTest extends TestCase
         static::assertSame('/us/account/', $usRule->getDirectives()[0]->value);
     }
 
-    public function testSearchesDomainsByTheBareRequestHost(): void
+    public function testLoadPrefixesTheContentUsagePathWithTheDomainPath(): void
+    {
+        $request = new Request(server: ['HTTP_HOST' => 'shop.example']);
+
+        $this->robotsPageLoader = $this->setupLoaderWithDomains([
+            $this->createDomain('https://shop.example/de', 'sales-channel-de'),
+        ], [
+            'core.basicInformation.robotsRules' => [
+                "User-agent: *\nDisallow: /blog/\nContent-Usage: /blog/ train-ai=n\nContent-Usage: search=y",
+            ],
+        ]);
+
+        $this->setupEventDispatcherExpectation();
+
+        $page = $this->robotsPageLoader->load($request, Context::createDefaultContext());
+
+        $globalBlocks = $page->getGlobalUserAgentBlocks();
+        static::assertCount(1, $globalBlocks);
+
+        $directives = $globalBlocks[0]->directives;
+        $this->assertDirectivePaths($directives, RobotsDirectiveType::DISALLOW, ['/de/blog/']);
+        $this->assertDirectivePaths($directives, RobotsDirectiveType::CONTENT_USAGE, ['/de/blog/ train-ai=n', 'search=y']);
+    }
+
+    public function testSearchesActiveStorefrontDomainsByTheBareRequestHost(): void
     {
         $request = new Request(server: ['HTTP_HOST' => 'example.com:443']);
 
@@ -448,6 +472,7 @@ class RobotsPageLoaderTest extends TestCase
                 static::assertEquals([
                     new ContainsFilter('url', 'example.com'),
                     new EqualsFilter('salesChannel.typeId', Defaults::SALES_CHANNEL_TYPE_STOREFRONT),
+                    new EqualsFilter('salesChannel.active', true),
                 ], $criteria->getFilters());
 
                 return new SalesChannelDomainCollection();
@@ -518,7 +543,7 @@ class RobotsPageLoaderTest extends TestCase
         static::assertCount(5, $directives); // We expect 5 directives: 1 Crawl-delay + 4 path directives
 
         // Check that Crawl-delay (non-path directive) is present
-        $crawlDelayDirectives = array_filter($directives, static fn ($d) => $d->type === RobotsDirectiveType::CRAWL_DELAY);
+        $crawlDelayDirectives = array_filter($directives, static fn (RobotsDirective $d): bool => $d->type === RobotsDirectiveType::CRAWL_DELAY);
         static::assertCount(1, $crawlDelayDirectives);
 
         // Check that both domain's path directives are present with correct paths
@@ -656,7 +681,7 @@ class RobotsPageLoaderTest extends TestCase
         static::assertCount(2, $globalBlocks);
 
         // Sort by user agent for consistent testing
-        usort($globalBlocks, static fn ($a, $b) => strcmp($a->userAgent, $b->userAgent));
+        usort($globalBlocks, static fn ($a, $b): int => strcmp($a->userAgent, $b->userAgent));
 
         $bingbotBlock = $globalBlocks[0];
         $googlebotBlock = $globalBlocks[1];
@@ -763,7 +788,7 @@ class RobotsPageLoaderTest extends TestCase
     private function assertUserAgentBlocksHaveCorrectDirectiveTypes(array $globalBlocks): void
     {
         // Sort by directive count for consistent testing (both should have 2 directives)
-        usort($globalBlocks, static fn ($a, $b) => \count($a->directives) <=> \count($b->directives));
+        usort($globalBlocks, static fn ($a, $b): int => \count($a->directives) <=> \count($b->directives));
 
         $firstBlock = $globalBlocks[0];
         $secondBlock = $globalBlocks[1];
@@ -797,12 +822,12 @@ class RobotsPageLoaderTest extends TestCase
     {
         $allDirectiveTypes = [];
         foreach ($blocks as $block) {
-            $types = array_map(static fn ($d) => $d->type, $block->directives);
+            $types = array_map(static fn (RobotsDirective $d): RobotsDirectiveType => $d->type, $block->directives);
             $allDirectiveTypes = array_merge($allDirectiveTypes, $types);
         }
 
         // Sort by enum value for consistent ordering
-        usort($allDirectiveTypes, static fn ($a, $b) => $a->value <=> $b->value);
+        usort($allDirectiveTypes, static fn ($a, $b): int => $a->value <=> $b->value);
 
         return $allDirectiveTypes;
     }
@@ -815,8 +840,8 @@ class RobotsPageLoaderTest extends TestCase
      */
     private function assertDirectivePaths(array $directives, RobotsDirectiveType $type, array $expectedPaths): void
     {
-        $filteredDirectives = array_filter($directives, static fn ($d) => $d->type === $type);
-        $actualPaths = array_map(static fn ($d) => $d->value, array_values($filteredDirectives));
+        $filteredDirectives = array_filter($directives, static fn (RobotsDirective $d): bool => $d->type === $type);
+        $actualPaths = array_map(static fn (RobotsDirective $d): string => $d->value, array_values($filteredDirectives));
         sort($actualPaths);
         sort($expectedPaths);
 

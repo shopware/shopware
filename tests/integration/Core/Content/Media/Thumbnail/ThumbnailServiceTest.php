@@ -23,13 +23,17 @@ use Shopware\Core\Content\Test\Media\MediaFixtures;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * @internal
@@ -97,8 +101,8 @@ class ThumbnailServiceTest extends TestCase
 
         $mediaResult = $this->mediaRepository->search($searchCriteria, $this->context);
 
-        /** @var MediaEntity $updatedMedia */
         $updatedMedia = $mediaResult->getEntities()->first();
+        static::assertInstanceOf(MediaEntity::class, $updatedMedia);
 
         $thumbnails = $updatedMedia->getThumbnails();
         static::assertInstanceOf(MediaThumbnailCollection::class, $thumbnails);
@@ -115,12 +119,61 @@ class ThumbnailServiceTest extends TestCase
             $thumbnailPath = $thumbnail->getPath();
 
             $filtered = $sizes->filter(
-                static fn (MediaThumbnailSizeEntity $size) => $size->getId() === $thumbnail->getMediaThumbnailSizeId()
+                static fn (MediaThumbnailSizeEntity $size): bool => $size->getId() === $thumbnail->getMediaThumbnailSizeId()
             );
 
             static::assertCount(1, $filtered);
             static::assertTrue($this->getPublicFilesystem()->has($thumbnailPath));
         }
+    }
+
+    #[DataProvider('thumbnailGenerationMethods')]
+    public function testThumbnailWritesNotifyMediaWithoutDisablingIndexing(bool $batch): void
+    {
+        if ($this->remoteThumbnailsEnable) {
+            static::markTestSkipped('Remote thumbnails is enabled. Skipping thumbnail generation test.');
+        }
+
+        $this->setFixtureContext($this->context);
+        $media = $this->getPngWithFolder();
+        $this->getPublicFilesystem()->write($media->getPath(), (new Filesystem())->readFile(__DIR__ . '/../fixtures/shopware-logo.png'));
+
+        $writes = [];
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            EntityWrittenContainerEvent::class,
+            static function (EntityWrittenContainerEvent $event) use (&$writes): void {
+                if ($event->getPrimaryKeys('media_thumbnail') === []) {
+                    return;
+                }
+
+                $writes[] = [
+                    'mediaIds' => $event->getPrimaryKeys('media'),
+                    'indexingDisabled' => $event->getContext()->hasState(EntityIndexerRegistry::DISABLE_INDEXING),
+                ];
+            }
+        );
+
+        if ($batch) {
+            $this->thumbnailService->generate(new MediaCollection([$media]), $this->context);
+        } else {
+            $this->thumbnailService->updateThumbnails($media, $this->context, false);
+        }
+
+        static::assertNotSame([], $writes);
+        foreach ($writes as $write) {
+            static::assertSame([$media->getId()], $write['mediaIds']);
+            static::assertFalse($write['indexingDisabled']);
+        }
+        static::assertFalse($this->context->hasState(EntityIndexerRegistry::DISABLE_INDEXING));
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function thumbnailGenerationMethods(): iterable
+    {
+        yield 'batch generation' => [true];
+        yield 'single media update' => [false];
     }
 
     public function testGeneratorThrowsExceptionIfFileDoesNotExist(): void
@@ -292,8 +345,8 @@ class ThumbnailServiceTest extends TestCase
             $this->context
         );
 
-        /** @var MediaEntity $media */
         $media = $this->mediaRepository->search(new Criteria([$mediaId]), $this->context)->getEntities()->get($mediaId);
+        static::assertInstanceOf(MediaEntity::class, $media);
 
         $mediaUrl = $media->getPath();
 
@@ -430,12 +483,11 @@ class ThumbnailServiceTest extends TestCase
         static::assertCount(2, $thumbnails);
 
         // Keep aspect ratio is true so the width and height can differ from the media thumbnail size configuration
-        $filteredThumbnails = $thumbnails->filter(static fn (MediaThumbnailEntity $thumbnail) => ($thumbnail->getWidth() === 300 && $thumbnail->getHeight() === 160)
+        $filteredThumbnails = $thumbnails->filter(static fn (MediaThumbnailEntity $thumbnail): bool => ($thumbnail->getWidth() === 300 && $thumbnail->getHeight() === 160)
             || ($thumbnail->getWidth() === 150 && $thumbnail->getHeight() === 80));
 
         static::assertCount(2, $filteredThumbnails);
 
-        /** @var MediaThumbnailEntity $thumbnail */
         foreach ($filteredThumbnails as $thumbnail) {
             static::assertTrue(
                 $this->getPublicFilesystem()->has($thumbnail->getPath()),
@@ -583,12 +635,11 @@ class ThumbnailServiceTest extends TestCase
         static::assertCount(2, $thumbnails);
 
         // Keep aspect ratio is true so the width and height can differ from the media thumbnail size configuration
-        $filteredThumbnails = $thumbnails->filter(static fn (MediaThumbnailEntity $thumbnail) => ($thumbnail->getWidth() === 300 && $thumbnail->getHeight() === 160)
+        $filteredThumbnails = $thumbnails->filter(static fn (MediaThumbnailEntity $thumbnail): bool => ($thumbnail->getWidth() === 300 && $thumbnail->getHeight() === 160)
             || ($thumbnail->getWidth() === 150 && $thumbnail->getHeight() === 80));
 
         static::assertCount(2, $filteredThumbnails);
 
-        /** @var MediaThumbnailEntity $thumbnail */
         foreach ($filteredThumbnails as $thumbnail) {
             $path = $thumbnail->getPath();
             static::assertTrue(

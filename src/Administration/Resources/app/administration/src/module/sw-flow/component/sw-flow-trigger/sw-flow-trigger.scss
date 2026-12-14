@@ -1,7 +1,17 @@
 .sw-flow-trigger {
     &__event-selection {
+        width: max-content;
         min-width: 100%;
-        max-width: 150%;
+        max-width: 35rem;
+
+        .sw-tree-item__element {
+            height: auto;
+            min-height: var(--scale-size-42);
+        }
+
+        .sw-tree .sw-tree__content .sw-tree-item__content {
+            white-space: normal;
+        }
     }
 
     &.overlay {
@@ -73,13 +83,13 @@
         padding: var(--scale-size-12);
     }
 
-    &__loader.sw-loader {
+    &__loader.mt-loader {
         position: static;
         width: var(--scale-size-16);
         height: var(--scale-size-16);
         margin-right: var(--scale-size-10);
 
-        .sw-loader__container {
+        .mt-loader__container {
             transform: none;
             left: 0;
             top: 0;

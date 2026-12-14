@@ -57,6 +57,11 @@ describe('src/app/service/custom-field.service.js', () => {
         expect(customFieldService.getTypeByName('newType')).toEqual(newTypeConfig);
     });
 
+    /**
+     * upsertType stored new custom field types in the wrong structure.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/2738
+     */
     it('upsertType: upsert config', async () => {
         expect(customFieldService.getTypeByName('number')).toEqual(expectedTypeConfigs.number);
 
@@ -109,7 +114,7 @@ describe('src/app/service/custom-field.service.js', () => {
         await customFieldService.getCustomFieldSets('sales_channel', false, 100);
 
         expect(searchMock).toHaveBeenCalledTimes(2);
-        expect(searchMock.mock.calls[0][0].limit).toBe(25);
+        expect(searchMock.mock.calls[0][0].limit).toBeNull();
         expect(searchMock.mock.calls[1][0].limit).toBe(100);
     });
 });

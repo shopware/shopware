@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Content\Media\DataAbstractionLayer;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
@@ -21,9 +22,13 @@ use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\Subscriber\MediaDeletionSubscriber;
+use Shopware\Core\Content\Product\ProductCollection;
+use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -35,9 +40,12 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
+use Symfony\Component\Validator\Constraints\Length;
 
 /**
  * @internal
@@ -73,6 +81,66 @@ class MediaRepositoryTest extends TestCase
         $this->documentRepository = static::getContainer()->get('document.repository');
         $this->orderRepository = static::getContainer()->get('order.repository');
         $this->context = Context::createDefaultContext();
+    }
+
+    public function testDeletingAProductWithACoverReportsTheProductAsDeleted(): void
+    {
+        $ids = new IdsCollection();
+
+        /** @var EntityRepository<ProductCollection> $productRepository */
+        $productRepository = static::getContainer()->get('product.repository');
+        $productRepository->create([
+            (new ProductBuilder($ids, 'cover-product'))->price(100)->cover('cover-media')->build(),
+        ], $this->context);
+
+        $event = $productRepository->delete([['id' => $ids->get('cover-product')]], $this->context);
+
+        static::assertSame([$ids->get('cover-product')], $event->getDeletedPrimaryKeys('product'));
+        static::assertSame([], $this->getProductUpdates($event));
+        static::assertNull($productRepository->search(new Criteria([$ids->get('cover-product')]), $this->context)->getEntities()->first());
+    }
+
+    #[DataProvider('mediaVisibility')]
+    public function testPrivateFlagCanBeSetOnCreationAndResent(bool $private): void
+    {
+        $id = Uuid::randomHex();
+        $this->mediaRepository->create([['id' => $id, 'private' => $private]], $this->context);
+        $this->mediaRepository->update([['id' => $id, 'private' => $private, 'fileName' => 'updated']], $this->context);
+
+        $media = $this->mediaRepository->search(new Criteria([$id]), $this->context)->getEntities()->first();
+        static::assertNotNull($media);
+        static::assertSame($private, $media->isPrivate());
+        static::assertSame('updated', $media->getFileName());
+    }
+
+    #[DataProvider('mediaVisibility')]
+    public function testPrivateFlagCannotBeChanged(bool $private): void
+    {
+        $id = Uuid::randomHex();
+        $this->mediaRepository->create([['id' => $id, 'private' => $private]], $this->context);
+
+        try {
+            $this->mediaRepository->update([['id' => $id, 'private' => !$private]], $this->context);
+            static::fail('Changing media visibility must be rejected.');
+        } catch (WriteException $exception) {
+            static::assertCount(1, $exception->getExceptions());
+            $violation = $exception->getExceptions()[0];
+            static::assertInstanceOf(WriteConstraintViolationException::class, $violation);
+            static::assertSame('The field "private" of "media" is immutable and cannot be updated.', $violation->getViolations()->get(0)->getMessage());
+        }
+
+        $media = $this->mediaRepository->search(new Criteria([$id]), $this->context)->getEntities()->first();
+        static::assertNotNull($media);
+        static::assertSame($private, $media->isPrivate());
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function mediaVisibility(): iterable
+    {
+        yield 'public media' => [false];
+        yield 'private media' => [true];
     }
 
     public function testPrivateMediaNotReadable(): void
@@ -214,7 +282,7 @@ class MediaRepositoryTest extends TestCase
             $this->context
         );
         $mediaRepository = $this->mediaRepository;
-        $media = $this->context->scope(Context::USER_SCOPE, static fn (Context $context) => $mediaRepository->search(new Criteria([$mediaId]), $context));
+        $media = $this->context->scope(Context::USER_SCOPE, static fn (Context $context): EntitySearchResult => $mediaRepository->search(new Criteria([$mediaId]), $context));
 
         static::assertInstanceOf(EntitySearchResult::class, $media);
         static::assertCount(0, $media->getEntities());
@@ -758,17 +826,9 @@ class MediaRepositoryTest extends TestCase
     {
         $mediaId = Uuid::randomHex();
 
-        try {
-            $this->mediaRepository->create([
-                ['id' => $mediaId, 'name' => 'test media', 'alt' => str_repeat('a', 256)],
-            ], $this->context);
-
-            static::fail('An alt text longer than 255 characters must be rejected');
-        } catch (WriteException $e) {
-            $errors = iterator_to_array($e->getErrors());
-            static::assertCount(1, $errors);
-            static::assertStringEndsWith('/alt', $errors[0]['source']['pointer']);
-        }
+        WriteViolations::assertRejectedAt(['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/alt' => Length::TOO_LONG_ERROR], fn (): EntityWrittenContainerEvent => $this->mediaRepository->create([
+            ['id' => $mediaId, 'name' => 'test media', 'alt' => str_repeat('a', 256)],
+        ], $this->context));
 
         $this->mediaRepository->create([
             ['id' => $mediaId, 'name' => 'test media', 'alt' => str_repeat('a', 255)],
@@ -777,6 +837,22 @@ class MediaRepositoryTest extends TestCase
         $media = $this->mediaRepository->search(new Criteria([$mediaId]), $this->context)->getEntities()->first();
         static::assertNotNull($media);
         static::assertSame(str_repeat('a', 255), $media->getAlt());
+    }
+
+    /**
+     * @return list<EntityWriteResult>
+     */
+    private function getProductUpdates(EntityWrittenContainerEvent $event): array
+    {
+        $productEvent = $event->getEventByEntityName('product');
+        if ($productEvent === null) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $productEvent->getWriteResults(),
+            static fn (EntityWriteResult $result): bool => $result->getOperation() !== EntityWriteResult::OPERATION_DELETE,
+        ));
     }
 
     /**

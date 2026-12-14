@@ -9,10 +9,12 @@ use OpenSearchDSL\Query\FullText\SimpleQueryStringQuery;
 use OpenSearchDSL\Query\TermLevel\TermQuery;
 use OpenSearchDSL\Search;
 use Shopware\Core\Content\Product\Aggregate\ProductCategory\ProductCategoryDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductMedia\ProductMediaDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductTag\ProductTagDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
@@ -20,6 +22,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IterableQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\SearchRanking;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -80,22 +83,25 @@ final class ProductAdminSearchIndexer extends AbstractAdminIndexer
             'categoryId',
         ]) : [];
 
-        $visibilities = Feature::isActive('ENABLE_OPENSEARCH_FOR_ADMIN_API') ? $event->getPrimaryKeysWithPropertyChange(ProductVisibilityDefinition::ENTITY_NAME, [
-            'salesChannelId',
-        ]) : [];
-
-        $media = Feature::isActive('ENABLE_OPENSEARCH_FOR_ADMIN_API') ? $event->getPrimaryKeysWithPropertyChange(ProductMediaDefinition::ENTITY_NAME, [
-            'mediaId',
-        ]) : [];
-
         $tags = $event->getPrimaryKeysWithPropertyChange(ProductTagDefinition::ENTITY_NAME, [
             'tagId',
         ]);
 
-        foreach (array_merge($translations, $tags, $visibilities, $categories, $media) as $pks) {
+        foreach (array_merge($translations, $tags, $categories) as $pks) {
             if (isset($pks['productId'])) {
                 $productIds[] = $pks['productId'];
             }
+        }
+
+        if (Feature::isActive('ENABLE_OPENSEARCH_FOR_ADMIN_API')) {
+            // visibilities and media have their own primary key, the product id is only in the payload
+            $productIds = [
+                ...$productIds,
+                ...$event->getPrimaryKeysWithPropertyChange($this->getEntity(), ['coverId']),
+                ...$this->getWrittenProductIds($event, ProductVisibilityDefinition::ENTITY_NAME, 'salesChannelId'),
+                ...$this->getWrittenProductIds($event, ProductMediaDefinition::ENTITY_NAME, 'mediaId'),
+                ...$this->getProductIdsWithChangedDocuments($event),
+            ];
         }
 
         return array_values(array_unique(array_filter($productIds, '\is_string')));
@@ -129,7 +135,7 @@ final class ProductAdminSearchIndexer extends AbstractAdminIndexer
         $lastPart = (string) end($splitTerms);
         $identifierTerm = mb_strtolower($term);
         $identifierFields = ['ean', 'productNumber', 'manufacturerNumber'];
-        $isPrefixTerm = preg_match('/^[\p{L}0-9]+$/u', $lastPart) === 1;
+        $isPrefixTerm = preg_match('/^[\p{L}0-9]+$/Du', $lastPart) === 1;
         $textBoostedTerm = $isPrefixTerm ? $term . '*' : $term;
 
         foreach ($identifierFields as $field) {
@@ -182,10 +188,15 @@ final class ProductAdminSearchIndexer extends AbstractAdminIndexer
                 'name' => $languageFields,
             ]),
             'media' => ElasticsearchFieldBuilder::nested(),
+            'documents' => ElasticsearchFieldBuilder::nested(),
             'visibilities' => ElasticsearchFieldBuilder::nested([
                 'salesChannelId' => AbstractElasticsearchDefinition::KEYWORD_FIELD,
             ]),
         ];
+
+        if (Feature::isActive('v6.8.0.0')) {
+            $override['autoIncrement'] = AbstractElasticsearchDefinition::INT_FIELD;
+        }
 
         $mapping['properties'] = array_merge($mapping['properties'] ?? [], $override);
 
@@ -313,12 +324,16 @@ final class ProductAdminSearchIndexer extends AbstractAdminIndexer
         $visibilityIds = $this->collectHexColumnValues($baseRows, 'visibilitiesId');
         $visibilitiesByProductId = $this->fetchVisibilitiesByIds($visibilityIds, $versionId);
 
+        $documentOwnerIds = $this->collectHexColumnValues($baseRows, 'documentsId');
+        $documentsByProductId = $this->fetchDocumentsByProductIds($documentOwnerIds, $versionId);
+
         return $this->mapAdvancedRows(
             $baseRows,
             $translationsByProductId,
             $manufacturerById,
             $tagsByProductId,
-            $visibilitiesByProductId
+            $visibilitiesByProductId,
+            $documentsByProductId
         );
     }
 
@@ -343,11 +358,13 @@ final class ProductAdminSearchIndexer extends AbstractAdminIndexer
                    product.states as states,
                    LOWER(HEX(product.manufacturer)) AS manufacturerId,
                    LOWER(HEX(product.visibilities)) AS visibilitiesId,
+                   LOWER(HEX(product.documents)) AS documentsId,
                    IFNULL(product.category_ids, parent.category_ids) AS categoryIds,
                    product.stock as stock,
                    IFNULL(product.price, parent.price) AS priceRaw,
                    IFNULL(product.release_date, parent.release_date) AS releaseDate,
                    LOWER(HEX(product.cover)) AS mediaId,
+                   product.auto_increment as autoIncrement,
                    product.created_at as createdAt,
                    product.updated_at as updatedAt
             FROM product
@@ -502,11 +519,78 @@ SQL,
     }
 
     /**
+     * @param list<string> $productIds
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function fetchDocumentsByProductIds(array $productIds, string $versionId): array
+    {
+        if ($productIds === []) {
+            return [];
+        }
+
+        $rows = $this->connection->fetchAllAssociative(
+            <<<'SQL'
+            SELECT LOWER(HEX(product_document.product_id)) as id,
+                   GROUP_CONCAT(LOWER(HEX(product_document.id)) ORDER BY NULL SEPARATOR ' ') as documentIds
+            FROM product_document
+            WHERE product_document.product_id IN (:ids)
+            AND product_document.product_version_id = :versionId
+            GROUP BY product_document.product_id, product_document.product_version_id
+SQL,
+            ['ids' => Uuid::fromHexToBytesList($productIds), 'versionId' => $versionId],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        return $this->indexRowsById($rows);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getProductIdsWithChangedDocuments(EntityWrittenContainerEvent $event): array
+    {
+        $documentResults = $event->getResults(ProductDocumentDefinition::ENTITY_NAME);
+
+        $productIds = array_column($documentResults->only(EntityWriteResult::OPERATION_INSERT)->map(
+            static fn (EntityWriteResult $result): array => $result->getPayload()
+        ), 'productId');
+
+        // a deleted document is gone, ProductAdminSearchChangeSetSubscriber requested its change set
+        foreach ($documentResults->only(EntityWriteResult::OPERATION_DELETE) as $result) {
+            $productId = $result->getChangeSet()?->getBefore('product_id');
+            if (\is_string($productId)) {
+                $productIds[] = Uuid::fromBytesToHex($productId);
+            }
+        }
+
+        $productIds = array_values(array_unique(array_filter($productIds, '\is_string')));
+        if ($productIds === []) {
+            return [];
+        }
+
+        $variantIds = $this->connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(id)) FROM product WHERE parent_id IN (:ids) AND version_id = :versionId LIMIT ' . ProductIndexer::UPDATE_IDS_CHUNK_SIZE,
+            ['ids' => Uuid::fromHexToBytesList($productIds), 'versionId' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+        $variantIds = array_values(array_filter($variantIds, '\is_string'));
+
+        $familyIds = array_values(array_unique([...$productIds, ...$variantIds]));
+        if (\count($familyIds) >= ProductIndexer::UPDATE_IDS_CHUNK_SIZE) {
+            return $productIds;
+        }
+
+        return $familyIds;
+    }
+
+    /**
      * @param list<array<string, mixed>> $baseRows
      * @param array<string, array<string, mixed>> $translationsByProductId
      * @param array<string, array<string, mixed>> $manufacturerById
      * @param array<string, array<string, mixed>> $tagsByProductId
      * @param array<string, array<string, mixed>> $visibilitiesByProductId
+     * @param array<string, array<string, mixed>> $documentsByProductId
      *
      * @return array<string, array<string, mixed>>
      */
@@ -515,7 +599,8 @@ SQL,
         array $translationsByProductId,
         array $manufacturerById,
         array $tagsByProductId,
-        array $visibilitiesByProductId
+        array $visibilitiesByProductId,
+        array $documentsByProductId
     ): array {
         $mapped = [];
         foreach ($baseRows as $row) {
@@ -527,6 +612,8 @@ SQL,
             $parentId = \is_string($row['parentId'] ?? null) ? $row['parentId'] : null;
             $manufacturerId = \is_string($row['manufacturerId'] ?? null) ? $row['manufacturerId'] : null;
             $visibilitiesId = \is_string($row['visibilitiesId'] ?? null) ? $row['visibilitiesId'] : null;
+            $documentsId = \is_string($row['documentsId'] ?? null) ? $row['documentsId'] : null;
+            $documents = $documentsId !== null ? ($documentsByProductId[$documentsId] ?? []) : [];
 
             $ownTranslation = $translationsByProductId[$id] ?? null;
             $parentTranslation = $parentId !== null ? ($translationsByProductId[$parentId] ?? null) : null;
@@ -605,11 +692,16 @@ SQL,
                     return array_merge(['_count' => 1], $visibility);
                 }, $visibilities),
                 'media' => \is_string($row['mediaId'] ?? null) ? [['id' => $row['mediaId'], '_count' => 1]] : [],
+                'documents' => $this->parseTagIds($documents, 'documentIds'),
                 'tags' => $parsedTagIds,
                 'createdAt' => $this->formatDateTime($row, 'createdAt'),
                 'updatedAt' => $this->formatDateTime($row, 'updatedAt'),
                 'releaseDate' => $this->formatDateTime($row, 'releaseDate'),
             ];
+
+            if (Feature::isActive('v6.8.0.0')) {
+                $mapped[$id]['autoIncrement'] = (int) $row['autoIncrement'];
+            }
         }
 
         return $mapped;
@@ -681,5 +773,34 @@ SQL,
         }
 
         return $result !== [] ? $result : null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getWrittenProductIds(EntityWrittenContainerEvent $event, string $entity, string $property): array
+    {
+        $productIds = [];
+
+        foreach ($event->getResults($entity) as $result) {
+            if ($result->getOperation() !== EntityWriteResult::OPERATION_DELETE && !\array_key_exists($property, $result->getPayload())) {
+                continue;
+            }
+
+            $productId = $result->getPayload()['productId'] ?? null;
+            if (\is_string($productId)) {
+                $productIds[] = $productId;
+
+                continue;
+            }
+
+            // deletes and updates without the product id, ProductAdminSearchChangeSetSubscriber requested the change set
+            $productId = $result->getChangeSet()?->getBefore('product_id');
+            if (\is_string($productId)) {
+                $productIds[] = Uuid::fromBytesToHex($productId);
+            }
+        }
+
+        return $productIds;
     }
 }

@@ -130,7 +130,7 @@ describe('module/sw-cms/elements/cross-selling/config', () => {
 
     it('should display product select if it is product page layout type', async () => {
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_detail',
+            type: Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL,
         });
         const wrapper = await createWrapper();
 
@@ -171,7 +171,7 @@ describe('module/sw-cms/elements/cross-selling/config', () => {
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
 
         await tabs.vm.$emit('new-item-active', 'options');
-        await wrapper.vm.$nextTick();
+        await flushPromises();
 
         expect(wrapper.vm.activeTab).toBe('options');
         expect(wrapper.find('sw-entity-single-select-stub').exists()).toBe(false);

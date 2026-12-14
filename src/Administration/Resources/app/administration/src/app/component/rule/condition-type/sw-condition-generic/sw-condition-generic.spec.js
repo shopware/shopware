@@ -118,11 +118,10 @@ async function createWrapper(condition = {}, component = 'sw-condition-generic')
                     template: '<div class="sw-popover"><slot></slot></div>',
                 },
                 'mt-floating-ui': {
-                    template: '<div><slot /></div>',
+                    props: ['isOpened'],
+                    template: '<div><slot v-if="isOpened"></slot></div>',
                 },
-                'sw-tagged-field': {
-                    template: '<div class="sw-tagged-field"></div>',
-                },
+                'sw-multi-tag-select': await wrapTestComponent('sw-multi-tag-select'),
                 'sw-ai-copilot-badge': true,
                 'sw-help-text': true,
                 'sw-product-variant-info': true,
@@ -244,6 +243,11 @@ describe('components/rule/condition-type/sw-condition-generic', () => {
         expect(wrapper.vm.condition.value.taxDisplay).toBe('net');
     });
 
+    /**
+     * Rule multi-select config fields rendered as single selects.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/15849
+     */
     it('should render a multi select field and keep multiple selected values', async () => {
         Shopware.Store.get('ruleConditionsConfig').config = {
             ...ruleConditionsConfig,
@@ -280,13 +284,58 @@ describe('components/rule/condition-type/sw-condition-generic', () => {
         expect(wrapper.vm.condition.value.testValues).toEqual(expect.arrayContaining(['some_value', 'some_other_value']));
     });
 
-    it('should render condition with tagged field', async () => {
+    it('should render condition with tagged field as multi tag select', async () => {
         const wrapper = await createWrapper({
             type: 'customerCustomerNumber',
         });
         await flushPromises();
 
-        expect(wrapper.get('.sw-tagged-field')).toBeDefined();
+        expect(wrapper.find('.sw-multi-tag-select').exists()).toBe(true);
+    });
+
+    it('should render the values of a tagged field as tags', async () => {
+        const wrapper = await createWrapper({
+            type: 'customerCustomerNumber',
+            value: {
+                operator: '=',
+                numbers: [
+                    '10001',
+                    '10002',
+                ],
+            },
+        });
+        await flushPromises();
+
+        const tags = wrapper.findAll('.sw-multi-tag-select .sw-select-selection-list__item-holder');
+
+        expect(tags).toHaveLength(2);
+        expect(tags[0].text()).toBe('10001');
+        expect(tags[1].text()).toBe('10002');
+    });
+
+    it('should render a tagged field without tags when the condition has no value', async () => {
+        const wrapper = await createWrapper({
+            type: 'customerCustomerNumber',
+        });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-multi-tag-select').exists()).toBe(true);
+        expect(wrapper.findAll('.sw-multi-tag-select .sw-select-selection-list__item-holder')).toHaveLength(0);
+    });
+
+    it('should add an entered value of a tagged field to the condition', async () => {
+        const condition = {
+            type: 'customerCustomerNumber',
+        };
+        const wrapper = await createWrapper(condition);
+        await flushPromises();
+
+        const input = wrapper.get('.sw-multi-tag-select .sw-select-selection-list__input');
+        await input.setValue('10001');
+        await input.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+
+        expect(condition.value.numbers).toEqual(['10001']);
     });
 
     it('should render condition with custom operators', async () => {
@@ -402,6 +451,11 @@ describe('components/rule/condition-type/sw-condition-generic', () => {
             wrapper?.unmount();
         });
 
+        /**
+         * Category breadcrumbs vanished from the rule condition, making same-named categories indistinguishable.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/20736
+         */
         it('should distinguish categories by breadcrumb and preserve selection', async () => {
             const condition = { type: 'cartLineItemInCategory', value: { operator: '=', categoryIds: [] } };
             wrapper = await createWrapper(condition, component);

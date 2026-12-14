@@ -159,11 +159,32 @@ class GaranLabelResolverTest extends TestCase
         static::assertSame($expected, $this->createResolver()->resolveDuration($product));
     }
 
+    #[DataProvider('resolveDurationProvider')]
+    public function testResolveSnapshotIsNullExactlyWhenThereIsNoLabel(ProductEntity $product, ?string $expectedDuration): void
+    {
+        static::assertSame($expectedDuration === null, $this->createResolver()->resolveSnapshot($product) === null);
+    }
+
+    public function testResolveSnapshotHoldsTheLabelValues(): void
+    {
+        $product = self::createProduct(
+            guaranteeConfirmed: true,
+            manufacturerNumber: ' ACME-123 ',
+            guaranteeMonths: 30,
+            manufacturer: self::createManufacturer(name: null, translatedName: ' ACME ')
+        );
+
+        static::assertSame(
+            ['guaranteeMonths' => 30, 'brand' => 'ACME', 'modelIdentifier' => 'ACME-123'],
+            $this->createResolver()->resolveSnapshot($product)
+        );
+    }
+
     private function createResolver(): GaranLabelResolver
     {
         $twig = static::createStub(Environment::class);
         $twig->method('render')->willReturnCallback(
-            static fn (string $template, array $context) => str_contains($template, 'nested-label')
+            static fn (string $template, array $context): string => str_contains($template, 'nested-label')
                 ? \sprintf('<svg>nested %s</svg>', $context['guarantee'])
                 : \sprintf('<svg>%s %s %s</svg>', $context['manufacturer'], $context['productNumber'], $context['guarantee'])
         );

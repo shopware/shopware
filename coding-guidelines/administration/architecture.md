@@ -4,7 +4,7 @@ These rules apply to code under `src/Administration/Resources/app/administration
 
 ## Layers
 
-- Follow existing Administration code style and component patterns in the area you touch.
+- Model new code on the reference implementations listed in `src/Administration/Resources/app/administration/AGENTS.md`, not on the code next to it.
 - Do not introduce breaking changes to public Administration APIs or extension points without prior discussion.
 - Use the repository-root composer wrappers for Administration linting, formatting, tests, and builds.
 - Keep `core` free of Vue-related code. Modules may import shared non-Vue functionality from `core`.
@@ -28,6 +28,8 @@ These rules apply to code under `src/Administration/Resources/app/administration
 - Keep business logic out of templates.
 - Prefer composables for new shared Vue logic. Do not add new mixin-based APIs unless you are extending legacy code.
 - Use BEM-style class names and Meteor design tokens for Administration styling. Avoid inline styles.
+- Before using `sw-*` components, check if there are equivalents for them in the Meteor component library.
+- Do not use experimental Meteor components.
 
 ## Data access
 

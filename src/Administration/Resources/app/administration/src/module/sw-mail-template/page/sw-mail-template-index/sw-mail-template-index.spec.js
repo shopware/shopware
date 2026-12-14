@@ -4,7 +4,11 @@
 
 import { mount } from '@vue/test-utils';
 
-const createWrapper = async ({ routeName = 'sw.mail.template.index.templates', routerPush = jest.fn() } = {}) => {
+const createWrapper = async ({
+    routeName = 'sw.mail.template.index.templates',
+    routerPush = jest.fn(),
+    stubs = {},
+} = {}) => {
     return mount(
         await wrapTestComponent('sw-mail-template-index', {
             sync: true,
@@ -76,6 +80,7 @@ const createWrapper = async ({ routeName = 'sw.mail.template.index.templates', r
                             <span class="sw-button-group"><slot></slot></span>
                         `,
                     },
+                    ...stubs,
                 },
             },
         },
@@ -130,9 +135,6 @@ describe('modules/sw-mail-template/page/sw-mail-template-index', () => {
         });
     });
 
-    /**
-     * @deprecated tag:v6.8.0 - This test will be removed.
-     */
     describe('tabbed layout', () => {
         it.activeFeatureFlags(['v6.8.0.0'])('should render meteor tabs with router-view instead of lists', async () => {
             const wrapper = await createWrapper({
@@ -171,6 +173,30 @@ describe('modules/sw-mail-template/page/sw-mail-template-index', () => {
             headerFooterTab.onClick();
 
             expect(routerPush).toHaveBeenCalledWith({ name: 'sw.mail.template.index.header_footer' });
+        });
+
+        /**
+         * The list of the open tab reads the search term from the route.
+         * @characterization
+         */
+        it.activeFeatureFlags(['v6.8.0.0'])('should write the search term into the route', async () => {
+            const routerPush = jest.fn();
+            const wrapper = await createWrapper({
+                routerPush,
+                stubs: {
+                    'sw-page': { template: '<div class="sw-page"><slot name="search-bar"></slot></div>' },
+                    'sw-search-bar': { template: '<div class="sw-search-bar"></div>', emits: ['search'] },
+                },
+            });
+
+            wrapper.getComponent('.sw-search-bar').vm.$emit('search', 'Invoice');
+
+            expect(routerPush).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    name: 'sw.mail.template.index.templates',
+                    query: expect.objectContaining({ term: 'Invoice', page: 1 }),
+                }),
+            );
         });
     });
 });

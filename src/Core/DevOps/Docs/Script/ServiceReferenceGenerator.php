@@ -3,6 +3,7 @@
 namespace Shopware\Core\DevOps\Docs\Script;
 
 use phpDocumentor\Reflection\DocBlock;
+use phpDocumentor\Reflection\DocBlock\Tag;
 use phpDocumentor\Reflection\DocBlock\Tags\Example;
 use phpDocumentor\Reflection\DocBlock\Tags\Generic;
 use phpDocumentor\Reflection\DocBlock\Tags\InvalidTag;
@@ -146,7 +147,7 @@ class ServiceReferenceGenerator implements ScriptReferenceGenerator
             new \ReflectionClass(ServiceStubs::class)
         )->getTagsByName('method');
 
-        return array_values(array_filter($tags, static fn ($tag) => $tag instanceof Method));
+        return array_values(array_filter($tags, static fn (Tag $tag): bool => $tag instanceof Method));
     }
 
     /**
@@ -343,7 +344,6 @@ class ServiceReferenceGenerator implements ScriptReferenceGenerator
                 }
 
                 $default = null;
-                // @phpstan-ignore-next-line
                 if ($parameter->isDefaultValueAvailable()) {
                     $default = mb_strtolower(var_export($parameter->getDefaultValue(), true));
                 }

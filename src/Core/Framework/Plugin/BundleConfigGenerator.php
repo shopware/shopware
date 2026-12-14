@@ -193,10 +193,10 @@ class BundleConfigGenerator implements BundleConfigGeneratorInterface
         $finder = (new Finder())
             ->files()
             ->in($componentPath)
-            ->name('/\.(js|ts|scss|css)$/')
+            ->name('/\.(js|ts|scss|css)$/D')
             ->notPath('#(^|/)node_modules/#')
             ->notPath('/\.stories\./')
-            ->notPath('/\.test\.(js|ts)$/');
+            ->notPath('/\.test\.(js|ts)$/D');
 
         foreach ($finder as $file) {
             if ($file->isFile()) {
@@ -214,7 +214,7 @@ class BundleConfigGenerator implements BundleConfigGeneratorInterface
     {
         $activePlugins = $this->kernel->getPluginLoader()->getPluginInstances()->getActives();
 
-        return array_map(static fn (Plugin $plugin) => $plugin->getName(), $activePlugins);
+        return array_map(static fn (Plugin $plugin): string => $plugin->getName(), $activePlugins);
     }
 
     private function stripProjectDir(string $path): string

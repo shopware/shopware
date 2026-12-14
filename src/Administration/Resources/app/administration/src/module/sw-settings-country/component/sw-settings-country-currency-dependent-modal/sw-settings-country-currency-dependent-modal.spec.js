@@ -3,7 +3,7 @@
  */
 import { mount } from '@vue/test-utils';
 
-async function createWrapper(privileges = [], isBasedItem = true) {
+async function createWrapper(privileges = [], isBasedItem = true, menuOptions = [{}]) {
     // const localVue = createLocalVue();
     // localVue.directive('tooltip', {});
 
@@ -24,7 +24,7 @@ async function createWrapper(privileges = [], isBasedItem = true) {
                 countryId: '',
                 userConfig: {},
                 userConfigValues: {},
-                menuOptions: [{}],
+                menuOptions,
                 taxFreeType: '',
                 isLoading: '',
             },
@@ -62,6 +62,7 @@ async function createWrapper(privileges = [], isBasedItem = true) {
                         template: `
                     <div class="sw-data-grid-stub">
                     <template v-for="item in dataSource">
+                        <slot name="column-currencyId" v-bind="{ item }"></slot>
                         <slot name="column-amount" v-bind="{ item }"></slot>
                         <slot name="column-enabled" v-bind="{ item }"></slot>
                         <slot name="actions" v-bind="{ item }"></slot>
@@ -108,7 +109,7 @@ describe('module/sw-settings-country/component/sw-settings-country-currency-depe
 
     it('should able to show right data on grid', async () => {
         const wrapper = await createWrapper();
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         const modalGrid = wrapper.findComponent('.sw-data-grid-stub');
 
         expect(modalGrid.props().dataSource).toStrictEqual([
@@ -123,7 +124,7 @@ describe('module/sw-settings-country/component/sw-settings-country-currency-depe
 
     it('should be disabled the context menu delete button', async () => {
         const wrapper = await createWrapper(['country.editor']);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         const contextMenuDelete = wrapper.find('sw-context-menu-item-stub');
 
         expect(contextMenuDelete.attributes().disabled).toBeTruthy();
@@ -131,7 +132,7 @@ describe('module/sw-settings-country/component/sw-settings-country-currency-depe
 
     it('should be enabled the context menu delete button', async () => {
         const wrapper = await createWrapper(['country.editor'], false);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         const contextMenuDelete = wrapper.find('sw-context-menu-item-stub');
 
         expect(contextMenuDelete.attributes().disabled).toBeFalsy();
@@ -139,31 +140,45 @@ describe('module/sw-settings-country/component/sw-settings-country-currency-depe
 
     it('should be enabled the base currency radio button', async () => {
         const wrapper = await createWrapper(['country.editor'], false);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         const radioButton = wrapper.find('sw-radio-field-stub');
         expect(radioButton.attributes().value).toBeTruthy();
     });
 
     it('should be change amount for based currency', async () => {
         const wrapper = await createWrapper(['country.editor']);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         const radioButton = wrapper.find('sw-radio-field-stub');
         expect(radioButton.attributes().disabled).toBeFalsy();
     });
 
     it('should not be change amount for dependent currency', async () => {
         const wrapper = await createWrapper(['country.editor'].false);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         const radioButton = wrapper.find('sw-radio-field-stub');
         expect(radioButton.attributes().disabled).toBeTruthy();
     });
 
     it('should be show buttons at the modal footer', async () => {
         const wrapper = await createWrapper(['country.editor']);
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         const cancelButton = wrapper.find('.sw-settings-country-currency-dependent-modal__cancel-button');
         const saveButton = wrapper.find('.sw-settings-country-currency-dependent-modal__save-button');
         expect(cancelButton.isVisible()).toBeTruthy();
         expect(saveButton.isVisible()).toBeTruthy();
+    });
+
+    /**
+     * The currency column was empty when a currency had no name in the Admin language.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/1519
+     */
+    it('should name a currency with its translated name', async () => {
+        const wrapper = await createWrapper(['country.editor'], true, [
+            { id: '49a246dca3f245e6b83b8b3255c90038', name: null, translated: { name: 'Euro' } },
+        ]);
+        await flushPromises();
+
+        expect(wrapper.find('.sw-settings-country-currency-dependent-modal__inheritance-wrapper label').text()).toBe('Euro');
     });
 });

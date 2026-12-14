@@ -791,7 +791,7 @@ class ProductControllerTest extends TestCase
             'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10, 'net' => 9, 'linked' => false]],
             'tax' => ['id' => Uuid::randomHex(), 'name' => 'test', 'taxRate' => 19],
             'manufacturer' => ['name' => 'test'],
-            'visibilities' => array_map(static fn ($id) => ['salesChannelId' => $id, 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL], $ids),
+            'visibilities' => array_map(static fn ($id): array => ['salesChannelId' => $id, 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL], $ids),
             'productReviews' => [
                 [
                     'id' => Uuid::randomHex(),
@@ -802,6 +802,7 @@ class ProductControllerTest extends TestCase
                     'status' => true,
                     'title' => 'Test',
                     'content' => self::TEST_CONTENT,
+                    'externalUser' => 'Test',
                     'points' => 5,
                 ],
             ],

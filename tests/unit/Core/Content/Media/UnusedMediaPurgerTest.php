@@ -4,7 +4,6 @@ namespace Shopware\Tests\Unit\Core\Content\Media;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Event\UnusedMediaSearchEvent;
 use Shopware\Core\Content\Media\Event\UnusedMediaSearchStartEvent;
@@ -67,17 +66,17 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2): MediaCollection {
                     static::assertSame([$id1, $id2], $criteria->getIds());
 
                     return new MediaCollection([$media1, $media2]);
                 },
-                static function () {
+                static function (): array {
                     return [];
                 },
             ],
@@ -109,31 +108,31 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     self::assertSame(50, $criteria->getLimit());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2): MediaCollection {
                     static::assertSame([$id1, $id2], $criteria->getIds());
 
                     return new MediaCollection([$media1, $media2]);
                 },
-                static function (Criteria $criteria, Context $context) use ($id3, $id4) {
+                static function (Criteria $criteria, Context $context) use ($id3, $id4): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     self::assertSame(50, $criteria->getLimit());
 
                     return [$id3, $id4];
                 },
-                static function (Criteria $criteria, Context $context) use ($id3, $id4, $media3, $media4) {
+                static function (Criteria $criteria, Context $context) use ($id3, $id4, $media3, $media4): MediaCollection {
                     static::assertSame([$id3, $id4], $criteria->getIds());
 
                     return new MediaCollection([$media3, $media4]);
                 },
-                static function () {
+                static function (): array {
                     return [];
                 },
             ],
@@ -165,12 +164,12 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2, $id3, $id4) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2, $id3, $id4): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2, $id3, $id4];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2, $id3, $id4, $media1, $media2, $media3, $media4) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2, $id3, $id4, $media1, $media2, $media3, $media4): MediaCollection {
                     static::assertSame([$id1, $id2, $id3, $id4], $criteria->getIds());
 
                     return new MediaCollection([$media1, $media2, $media3, $media4]);
@@ -204,12 +203,12 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertSame([$id1, $id2], $criteria->getIds());
 
                     $filters = $criteria->getFilters();
@@ -222,7 +221,7 @@ class UnusedMediaPurgerTest extends TestCase
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2): MediaCollection {
                     static::assertSame([$id1, $id2], $criteria->getIds());
 
                     return new MediaCollection([$media1, $media2]);
@@ -256,12 +255,12 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertSame([$id1, $id2], $criteria->getIds());
 
                     $filters = $criteria->getFilters();
@@ -274,7 +273,7 @@ class UnusedMediaPurgerTest extends TestCase
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2): MediaCollection {
                     static::assertSame([$id1, $id2], $criteria->getIds());
 
                     return new MediaCollection([$media1, $media2]);
@@ -315,12 +314,12 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertSame([$id1, $id2], $criteria->getIds());
 
                     $filters = $criteria->getFilters();
@@ -333,7 +332,7 @@ class UnusedMediaPurgerTest extends TestCase
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2): MediaCollection {
                     static::assertSame([$id1, $id2], $criteria->getIds());
 
                     return new MediaCollection([$media1, $media2]);
@@ -367,12 +366,12 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2): MediaCollection {
                     static::assertSame([$id1, $id2], $criteria->getIds());
 
                     return new MediaCollection([$media1, $media2]);
@@ -403,7 +402,7 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     $filters = $criteria->getFilters();
 
                     self::assertCount(1, $filters);
@@ -414,7 +413,7 @@ class UnusedMediaPurgerTest extends TestCase
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2): MediaCollection {
                     static::assertSame([$id1, $id2], $criteria->getIds());
 
                     return new MediaCollection([$media1, $media2]);
@@ -466,12 +465,12 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     // one association per query: a single criteria carrying every association join is what
                     // exceeds MySQL's max_join_size, however few ids drive it
                     self::assertSame([$id1, $id2], $criteria->getIds());
@@ -486,7 +485,7 @@ class UnusedMediaPurgerTest extends TestCase
                     // $id2 is referenced here, so the next association is never asked about it
                     return [$id1];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1) {
+                static function (Criteria $criteria, Context $context) use ($id1): array {
                     self::assertSame([$id1], $criteria->getIds());
 
                     $filters = $criteria->getFilters();
@@ -498,7 +497,7 @@ class UnusedMediaPurgerTest extends TestCase
 
                     return [$id1];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $media1) {
+                static function (Criteria $criteria, Context $context) use ($id1, $media1): MediaCollection {
                     static::assertSame([$id1], $criteria->getIds());
 
                     return new MediaCollection([$media1]);
@@ -531,9 +530,9 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static fn (Criteria $criteria, Context $context) => [$id1],
+                static fn (Criteria $criteria, Context $context): array => [$id1],
                 // the whole batch is referenced, so the remaining associations are not queried at all
-                static fn (Criteria $criteria, Context $context) => [],
+                static fn (Criteria $criteria, Context $context): array => [],
                 [],
             ],
             $mediaDefinition
@@ -562,7 +561,7 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     $filters = $criteria->getFilters();
 
                     // the folder restriction scopes which media is scanned
@@ -572,7 +571,7 @@ class UnusedMediaPurgerTest extends TestCase
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertSame([$id1, $id2], $criteria->getIds());
 
                     $filters = $criteria->getFilters();
@@ -586,7 +585,7 @@ class UnusedMediaPurgerTest extends TestCase
 
                     return [$id1];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $media1) {
+                static function (Criteria $criteria, Context $context) use ($id1, $media1): MediaCollection {
                     static::assertSame([$id1], $criteria->getIds());
 
                     return new MediaCollection([$media1]);
@@ -624,12 +623,12 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2): MediaCollection {
                     static::assertSame([$id1, $id2], $criteria->getIds());
 
                     return new MediaCollection([$media1, $media2]);
@@ -662,12 +661,12 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2): MediaCollection {
                     static::assertSame([$id1, $id2], $criteria->getIds());
 
                     return new MediaCollection([$media1, $media2]);
@@ -702,12 +701,12 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2, $media1, $media2): MediaCollection {
                     static::assertSame([$id1, $id2], $criteria->getIds());
 
                     return new MediaCollection([$media1, $media2]);
@@ -737,12 +736,12 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id2, $media2) {
+                static function (Criteria $criteria, Context $context) use ($id2, $media2): MediaCollection {
                     static::assertSame([$id2], $criteria->getIds());
 
                     return new MediaCollection([$media2]);
@@ -775,13 +774,13 @@ class UnusedMediaPurgerTest extends TestCase
         $repo = StaticEntityRepository::of(
             MediaCollection::class,
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition
@@ -814,7 +813,7 @@ class UnusedMediaPurgerTest extends TestCase
             [
                 [$id1, $id2],
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -853,14 +852,14 @@ class UnusedMediaPurgerTest extends TestCase
 
         $repo = $this->repositoryWithCounts(
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     self::assertSame(50, $criteria->getLimit());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id3, $id4) {
+                static function (Criteria $criteria, Context $context) use ($id3, $id4): array {
                     $filters = $criteria->getFilters();
 
                     // the cursor moves the candidate query forward, the reference check stays unfiltered
@@ -912,18 +911,18 @@ class UnusedMediaPurgerTest extends TestCase
 
         $repo = $this->repositoryWithCounts(
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertSame([$id1, $id2], $criteria->getIds());
 
                     // every candidate in this batch is referenced, so the batch yields nothing to delete
                     return [];
                 },
-                static function (Criteria $criteria, Context $context) use ($id2, $id3, $id4) {
+                static function (Criteria $criteria, Context $context) use ($id2, $id3, $id4): array {
                     $filters = $criteria->getFilters();
 
                     self::assertCount(1, $filters);
@@ -940,7 +939,7 @@ class UnusedMediaPurgerTest extends TestCase
 
                     return [$id3, $id4];
                 },
-                static function (Criteria $criteria, Context $context) use ($id3, $id4) {
+                static function (Criteria $criteria, Context $context) use ($id3, $id4): array {
                     self::assertSame([$id3, $id4], $criteria->getIds());
 
                     return [$id3];
@@ -970,13 +969,13 @@ class UnusedMediaPurgerTest extends TestCase
 
         $repo = $this->repositoryWithCounts(
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2, $id3, $id4) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2, $id3, $id4): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2, $id3, $id4];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1014,12 +1013,12 @@ class UnusedMediaPurgerTest extends TestCase
 
         $repo = $this->repositoryWithCounts(
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertSame([$id1, $id2], $criteria->getIds());
 
                     $filters = $criteria->getFilters();
@@ -1033,7 +1032,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1068,12 +1067,12 @@ class UnusedMediaPurgerTest extends TestCase
 
         $repo = $this->repositoryWithCounts(
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertSame([$id1, $id2], $criteria->getIds());
 
                     $filters = $criteria->getFilters();
@@ -1087,7 +1086,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1129,12 +1128,12 @@ class UnusedMediaPurgerTest extends TestCase
 
         $repo = $this->repositoryWithCounts(
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertSame([$id1, $id2], $criteria->getIds());
 
                     $filters = $criteria->getFilters();
@@ -1148,7 +1147,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1183,13 +1182,13 @@ class UnusedMediaPurgerTest extends TestCase
 
         $repo = $this->repositoryWithCounts(
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1246,7 +1245,7 @@ class UnusedMediaPurgerTest extends TestCase
 
         $repo = $this->repositoryWithCounts(
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     $filters = $criteria->getFilters();
 
                     self::assertCount(1, $filters);
@@ -1264,7 +1263,7 @@ class UnusedMediaPurgerTest extends TestCase
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1315,13 +1314,13 @@ class UnusedMediaPurgerTest extends TestCase
 
         $repo = $this->repositoryWithCounts(
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1355,13 +1354,13 @@ class UnusedMediaPurgerTest extends TestCase
 
         $repo = $this->repositoryWithCounts(
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1393,13 +1392,13 @@ class UnusedMediaPurgerTest extends TestCase
 
         $repo = $this->repositoryWithCounts(
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1435,13 +1434,13 @@ class UnusedMediaPurgerTest extends TestCase
 
         $repo = $this->repositoryWithCounts(
             [
-                static function (Criteria $criteria, Context $context) use ($id1, $id2) {
+                static function (Criteria $criteria, Context $context) use ($id1, $id2): array {
                     self::assertCount(0, $criteria->getFilters());
 
                     return [$id1, $id2];
                 },
                 // fake the grace period filter
-                static fn (Criteria $criteria) => $criteria->getIds(),
+                static fn (Criteria $criteria): array => $criteria->getIds(),
                 [],
             ],
             $mediaDefinition,
@@ -1477,7 +1476,7 @@ class UnusedMediaPurgerTest extends TestCase
             [
                 [$id1, $id2],
                 // the grace period query, the only one left now that the fixture has no association
-                static function (Criteria $criteria) use ($id1, $id2) {
+                static function (Criteria $criteria) use ($id1, $id2): array {
                     static::assertSame([$id1, $id2], $criteria->getIds());
 
                     return [$id1];
@@ -1729,8 +1728,7 @@ class UnusedMediaPurgerTest extends TestCase
     }
 
     /**
-     * `StaticEntityRepository` has no `aggregate()` and is `@final`, so the count queries cannot go
-     * through its search queue. Only that one method is overridden; the queue still drives the rest.
+     * The purger counts the media before it searches, so the counts go first in the queue.
      *
      * Like the real repository, a count is only returned when the criteria asks for the
      * `media-count` aggregation; `null` stands for a result without it.
@@ -1738,29 +1736,18 @@ class UnusedMediaPurgerTest extends TestCase
      * @param array<mixed> $searches
      * @param list<int|null> $counts
      *
-     * @return StaticEntityRepository<MediaCollection>&MockObject
+     * @return StaticEntityRepository<MediaCollection>
      */
     private function repositoryWithCounts(array $searches, EntityDefinition $definition, array $counts): StaticEntityRepository
     {
-        $repository = $this->getMockBuilder(StaticEntityRepository::class)
-            ->setConstructorArgs([$searches, $definition])
-            ->onlyMethods(['aggregate'])
-            ->getMock();
+        $aggregations = array_map(
+            static fn (?int $count): \Closure => static fn (Criteria $criteria): AggregationResultCollection => new AggregationResultCollection(
+                $count === null || $criteria->getAggregation('media-count') === null ? [] : [new CountResult('media-count', $count)]
+            ),
+            $counts,
+        );
 
-        $repository
-            ->expects($this->exactly(\count($counts)))
-            ->method('aggregate')
-            ->willReturnCallback(static function (Criteria $criteria) use (&$counts): AggregationResultCollection {
-                $count = array_shift($counts);
-
-                if ($count === null || $criteria->getAggregation('media-count') === null) {
-                    return new AggregationResultCollection();
-                }
-
-                return new AggregationResultCollection([new CountResult('media-count', $count)]);
-            });
-
-        return $repository;
+        return StaticEntityRepository::of(MediaCollection::class, [...$aggregations, ...$searches], $definition);
     }
 
     private function createMedia(string $id): MediaEntity

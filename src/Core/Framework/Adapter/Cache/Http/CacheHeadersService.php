@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\Adapter\Cache\Http;
 
 use Shopware\Core\Checkout\Cart\Cart;
+use Shopware\Core\Checkout\Cart\Price\TaxRuleFingerprint;
 use Shopware\Core\Framework\Adapter\Cache\Event\HttpCacheCookieEvent;
 use Shopware\Core\Framework\Adapter\Cache\Http\Extension\CacheHashRequiredExtension;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
@@ -21,6 +22,10 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[Package('framework')]
 class CacheHeadersService
 {
+    public const LOGGED_IN_STATE_LOGGED_IN = 'logged-in';
+    public const LOGGED_IN_STATE_GUEST = 'guest';
+    public const LOGGED_IN_STATE_NOT_LOGGED_IN = 'not-logged-in';
+
     /**
      * @param array<string> $cookies
      *
@@ -40,7 +45,7 @@ class CacheHeadersService
         $response->headers->set(PlatformRequest::HEADER_CURRENCY_ID, $context->getCurrencyId());
 
         $newVaryArray = array_merge($response->getVary(), HttpCacheVariantHeaders::HEADERS);
-        $newVaryArray = array_unique(array_map(static fn (string $v) => \trim($v), $newVaryArray));
+        $newVaryArray = array_unique(array_map(static fn (string $v): string => \trim($v), $newVaryArray));
 
         $response->setVary($newVaryArray);
     }
@@ -90,6 +95,8 @@ class CacheHeadersService
         $ruleIds = array_unique($ruleIds);
         sort($ruleIds);
 
+        $customer = $context->getCustomer();
+
         // Must not depend on the route scope: storefront and Store API share the sw-cache-hash cookie on a domain,
         // so a Store API client on a storefront page would otherwise overwrite the storefront's cookie on every call.
         $parts = [
@@ -97,9 +104,18 @@ class CacheHeadersService
             HttpCacheCookieEvent::VERSION_ID => $context->getVersionId(),
             HttpCacheCookieEvent::CURRENCY_ID => $context->getCurrencyId(),
             HttpCacheCookieEvent::TAX_STATE => $context->getTaxState(),
-            HttpCacheCookieEvent::LOGGED_IN_STATE => $context->getCustomer() ? 'logged-in' : 'not-logged-in',
+            HttpCacheCookieEvent::LOGGED_IN_STATE => match (true) {
+                $customer === null => self::LOGGED_IN_STATE_NOT_LOGGED_IN,
+                $customer->getGuest() => self::LOGGED_IN_STATE_GUEST,
+                default => self::LOGGED_IN_STATE_LOGGED_IN,
+            },
             HttpCacheCookieEvent::LANGUAGE_ID => $context->getLanguageId(),
         ];
+
+        $taxRuleFingerprint = TaxRuleFingerprint::build($context);
+        if ($taxRuleFingerprint !== null) {
+            $parts[HttpCacheCookieEvent::TAX_RULES] = $taxRuleFingerprint;
+        }
 
         foreach ($this->cookies as $cookie) {
             if ($request->cookies->has($cookie)) {
@@ -120,6 +136,11 @@ class CacheHeadersService
             return true;
         }
 
+        if ($salesChannelContext->getProspectiveCustomer() !== null) {
+            // rules match the address of a visitor without a customer like the address of a logged in customer
+            return true;
+        }
+
         if ($cart->getLineItems()->count() > 0) {
             // cache hash is required for filled carts
             return true;
@@ -134,6 +155,12 @@ class CacheHeadersService
         // (tax state, country, payment method, shipping method conditioned rules)
         if ($salesChannelContext->getShippingLocation()->getCountry()->getId()
             !== $salesChannelContext->getSalesChannel()->getCountryId()
+        ) {
+            return true;
+        }
+
+        if ($salesChannelContext->getShippingLocation()->getState() !== null
+            && TaxRuleFingerprint::derivesPricesFromTaxRates($salesChannelContext)
         ) {
             return true;
         }

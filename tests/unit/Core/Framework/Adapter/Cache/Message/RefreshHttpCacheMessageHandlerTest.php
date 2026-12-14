@@ -55,7 +55,7 @@ class RefreshHttpCacheMessageHandlerTest extends TestCase
         $this->kernel->expects($this->once())
             ->method('handle')
             ->with(
-                static::callback(static function (Request $request) {
+                static::callback(static function (Request $request): bool {
                     return $request->query->get('query') === 'value'
                         && $request->attributes->get('attribute') === 'value'
                         && $request->cookies->get('cookie') === 'value'
@@ -81,6 +81,32 @@ class RefreshHttpCacheMessageHandlerTest extends TestCase
         ($this->handler)($message);
     }
 
+    public function testResponseIsStoredForTheRequestTheKernelDidNotChange(): void
+    {
+        $message = new RefreshHttpCacheMessage('lock-key', ['_criteria' => 'compressed']);
+        $response = new Response();
+
+        $this->kernel->expects($this->once())
+            ->method('handle')
+            ->willReturnCallback(static function (Request $request) use ($response): Response {
+                // like the listener that copies the compressed criteria into the query parameters
+                $request->query->set('limit', '2');
+
+                return $response;
+            });
+
+        $this->store->expects($this->once())
+            ->method('write')
+            ->with(
+                static::callback(static fn (Request $request): bool => $request->query->all() === ['_criteria' => 'compressed']),
+                static::identicalTo($response)
+            );
+
+        $this->cache->expects($this->once())->method('delete')->with('lock-key');
+
+        ($this->handler)($message);
+    }
+
     public function testInvokeSetsTrustedProxies(): void
     {
         $originalTrustedIps = Request::getTrustedProxies();
@@ -98,7 +124,7 @@ class RefreshHttpCacheMessageHandlerTest extends TestCase
 
         $this->kernel->expects($this->once())
             ->method('handle')
-            ->willReturnCallback(static function () {
+            ->willReturnCallback(static function (): Response {
                 static::assertSame(['192.168.1.1', '10.0.0.1'], Request::getTrustedProxies());
                 static::assertSame(Request::HEADER_X_FORWARDED_FOR, Request::getTrustedHeaderSet());
 
@@ -154,7 +180,7 @@ class RefreshHttpCacheMessageHandlerTest extends TestCase
         $this->kernel->expects($this->once())
             ->method('handle')
             ->with(
-                static::callback(static function (Request $request) {
+                static::callback(static function (Request $request): bool {
                     return $request->hasSession(true)
                         && $request->getSession() instanceof Session;
                 }),

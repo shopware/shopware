@@ -9,8 +9,8 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressDefinition;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerDefinition;
-use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Category\CategoryEntity;
@@ -25,7 +25,6 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
-use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -43,7 +42,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\VersionManager;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\CloneBehavior;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Container\AndRule;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -51,12 +49,15 @@ use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Currency\CurrencyDefinition;
+use Shopware\Core\System\Locale\LocaleCollection;
 use Shopware\Core\System\Locale\LocaleDefinition;
-use Shopware\Core\System\Locale\LocaleEntity;
+use Shopware\Core\System\Snippet\SnippetCollection;
 use Shopware\Core\System\Snippet\SnippetDefinition;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
+use Symfony\Component\Validator\Constraints\NotNull;
 
 /**
  * @internal
@@ -73,10 +74,7 @@ class EntityRepositoryTest extends TestCase
 
     protected function setUp(): void
     {
-        /** @var EntityRepository<CategoryCollection> $categoryRepository */
-        $categoryRepository = $this->createRepository(CategoryDefinition::class);
-
-        $this->categoryRepository = $categoryRepository;
+        $this->categoryRepository = $this->createRepository(CategoryDefinition::class, CategoryCollection::class);
     }
 
     protected function tearDown(): void
@@ -424,7 +422,7 @@ class EntityRepositoryTest extends TestCase
 
     public function testWrite(): void
     {
-        $repository = $this->createRepository(LocaleDefinition::class);
+        $repository = $this->createRepository(LocaleDefinition::class, LocaleCollection::class);
 
         $context = Context::createDefaultContext();
 
@@ -480,7 +478,7 @@ class EntityRepositoryTest extends TestCase
 
     public function testWrittenEventsFired(): void
     {
-        $repository = $this->createRepository(LocaleDefinition::class);
+        $repository = $this->createRepository(LocaleDefinition::class, LocaleCollection::class);
 
         $context = Context::createDefaultContext();
 
@@ -504,7 +502,7 @@ class EntityRepositoryTest extends TestCase
 
     public function testRead(): void
     {
-        $repository = $this->createRepository(LocaleDefinition::class);
+        $repository = $this->createRepository(LocaleDefinition::class, LocaleCollection::class);
 
         $context = Context::createDefaultContext();
 
@@ -533,13 +531,12 @@ class EntityRepositoryTest extends TestCase
 
         static::assertTrue($locale->getEntities()->has($id));
         $locale = $locale->getEntities()->get($id);
-        static::assertInstanceOf(LocaleEntity::class, $locale);
         static::assertSame('Test', $locale->getName());
     }
 
     public function testLoadedEventFired(): void
     {
-        $repository = $this->createRepository(LocaleDefinition::class);
+        $repository = $this->createRepository(LocaleDefinition::class, LocaleCollection::class);
 
         $context = Context::createDefaultContext();
 
@@ -571,13 +568,12 @@ class EntityRepositoryTest extends TestCase
 
         static::assertTrue($locale->getEntities()->has($id));
         $locale = $locale->getEntities()->get($id);
-        static::assertInstanceOf(LocaleEntity::class, $locale);
         static::assertSame('Test', $locale->getName());
     }
 
     public function testReadWithManyToOneAssociation(): void
     {
-        $repository = $this->createRepository(ProductDefinition::class);
+        $repository = $this->createRepository(ProductDefinition::class, ProductCollection::class);
 
         $context = Context::createDefaultContext();
 
@@ -642,13 +638,12 @@ class EntityRepositoryTest extends TestCase
 
         static::assertTrue($products->getEntities()->has($id));
         $product = $products->getEntities()->get($id);
-        static::assertInstanceOf(ProductEntity::class, $product);
         static::assertSame('Test', $product->getName());
     }
 
     public function testReadAndWriteWithOneToMany(): void
     {
-        $repository = $this->createRepository(ProductDefinition::class);
+        $repository = $this->createRepository(ProductDefinition::class, ProductCollection::class);
 
         $context = Context::createDefaultContext();
 
@@ -799,7 +794,7 @@ class EntityRepositoryTest extends TestCase
             ],
         ];
 
-        $repository = $this->createRepository(CategoryDefinition::class);
+        $repository = $this->createRepository(CategoryDefinition::class, CategoryCollection::class);
         $context = Context::createDefaultContext();
 
         $repository->create([$data], $context);
@@ -829,9 +824,6 @@ class EntityRepositoryTest extends TestCase
 
         $old = $entities->getEntities()->get($id);
         $new = $entities->getEntities()->get($newId);
-
-        static::assertInstanceOf(CategoryEntity::class, $old);
-        static::assertInstanceOf(CategoryEntity::class, $new);
 
         static::assertSame($old->getName(), $new->getName());
         static::assertSame($old->getChildren(), $new->getChildren());
@@ -1009,7 +1001,7 @@ class EntityRepositoryTest extends TestCase
             ],
         ];
 
-        $repository = $this->createRepository(CustomerDefinition::class);
+        $repository = $this->createRepository(CustomerDefinition::class, CustomerCollection::class);
         $context = Context::createDefaultContext();
 
         $repository->create([$record], $context);
@@ -1048,16 +1040,14 @@ class EntityRepositoryTest extends TestCase
 
         $old = $entities->getEntities()->get($recordA);
         $new = $entities->getEntities()->get($newId);
-        static::assertInstanceOf(CustomerEntity::class, $old);
-        static::assertInstanceOf(CustomerEntity::class, $new);
 
         static::assertNotNull($oldAddresses = $old->getAddresses());
         static::assertNotNull($newAddresses = $new->getAddresses());
         static::assertCount(2, $oldAddresses);
         static::assertCount(2, $newAddresses);
 
-        $oldAddressIds = $oldAddresses->map(static fn (CustomerAddressEntity $address) => $address->getId());
-        $newAddressIds = $newAddresses->map(static fn (CustomerAddressEntity $address) => $address->getId());
+        $oldAddressIds = $oldAddresses->map(static fn (CustomerAddressEntity $address): string => $address->getId());
+        $newAddressIds = $newAddresses->map(static fn (CustomerAddressEntity $address): string => $address->getId());
 
         foreach ($oldAddressIds as $id) {
             static::assertNotContains($id, $newAddressIds);
@@ -1185,7 +1175,7 @@ class EntityRepositoryTest extends TestCase
             ['id' => Uuid::fromHexToBytes($id)]
         );
         static::assertCount(7, $conditions);
-        $withParent = array_filter($conditions, static fn ($condition) => $condition['parent_id'] !== null);
+        $withParent = array_filter($conditions, static fn (array $condition): bool => $condition['parent_id'] !== null);
         static::assertCount(6, $withParent);
 
         $newId = Uuid::randomHex();
@@ -1607,18 +1597,20 @@ class EntityRepositoryTest extends TestCase
 
     public function testSnippetWriteWithoutValueFieldThrowsWriteValidationError(): void
     {
-        $snippetRepo = $this->createRepository(SnippetDefinition::class);
+        $snippetRepo = $this->createRepository(SnippetDefinition::class, SnippetCollection::class);
         $snippetSetId = $this->getSnippetSetIdForLocale('en-GB');
 
-        $this->expectException(WriteException::class);
-        $snippetRepo->create([
-            [
-                'id' => Uuid::randomHex(),
-                'translationKey' => 'test',
-                'setId' => $snippetSetId,
-                'author' => 'test',
-            ],
-        ], Context::createDefaultContext());
+        WriteViolations::assertRejectedAt(
+            ['/0/value' => NotNull::IS_NULL_ERROR],
+            static fn (): EntityWrittenContainerEvent => $snippetRepo->create([
+                [
+                    'id' => Uuid::randomHex(),
+                    'translationKey' => 'test',
+                    'setId' => $snippetSetId,
+                    'author' => 'test',
+                ],
+            ], Context::createDefaultContext())
+        );
     }
 
     /**
@@ -1689,18 +1681,20 @@ class EntityRepositoryTest extends TestCase
     }
 
     /**
-     * @param class-string<EntityDefinition> $definitionClass
+     * @template TCollection of EntityCollection
      *
-     * @return EntityRepository<covariant EntityCollection<covariant Entity>>
+     * @param class-string<EntityDefinition> $definitionClass
+     * @param class-string<TCollection> $collectionClass
+     *
+     * @return EntityRepository<TCollection>
      */
-    private function createRepository(
-        string $definitionClass,
-        ?EntityLoadedEventFactory $eventFactory = null
-    ): EntityRepository {
+    private function createRepository(string $definitionClass, string $collectionClass): EntityRepository
+    {
         $definition = static::getContainer()->get($definitionClass);
         static::assertInstanceOf(EntityDefinition::class, $definition);
+        static::assertSame($collectionClass, $definition->getCollectionClass());
 
-        /** @var EntityRepository<covariant EntityCollection<covariant Entity>> */
+        /** @var EntityRepository<TCollection> */
         return new EntityRepository(
             $definition,
             static::getContainer()->get(EntityReaderInterface::class),
@@ -1708,7 +1702,7 @@ class EntityRepositoryTest extends TestCase
             static::getContainer()->get(EntitySearcherInterface::class),
             static::getContainer()->get(EntityAggregatorInterface::class),
             static::getContainer()->get('event_dispatcher'),
-            $eventFactory ?: static::getContainer()->get(EntityLoadedEventFactory::class)
+            static::getContainer()->get(EntityLoadedEventFactory::class)
         );
     }
 }

@@ -6,7 +6,6 @@ use OpenSearch\Client;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
-use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -42,7 +41,9 @@ class CriteriaParserDateMappingTest extends TestCase
         $definition = static::getContainer()->get(ProductDefinition::class);
         $context = Context::createDefaultContext();
 
-        $index = EnvironmentHelper::getVariable('SHOPWARE_ES_INDEX_PREFIX') . '_date_mapping_' . Uuid::randomHex();
+        $prefix = static::getContainer()->getParameter('elasticsearch.index_prefix');
+        static::assertIsString($prefix);
+        $index = $prefix . '_date_mapping_' . Uuid::randomHex();
 
         $client->indices()->create([
             'index' => $index,

@@ -644,16 +644,20 @@ class ZugferdDocument
             $lineTotal = abs($lineTotal);
         }
 
+        // Cash rounding only changes the amount to pay, it must not end up in the tax total.
+        $cashRounding = $this->taxPrice !== null ? $this->taxPrice->getTotalPrice() - $this->taxPrice->getRawTotal() : 0.0;
+        $grandTotalAmount = $order->getAmountTotal() - $cashRounding;
+
         $this->zugferdBuilder
             ->setDocumentSummation(
-                $order->getAmountTotal(),
+                $grandTotalAmount,
                 $order->getAmountTotal() - $this->paidAmount,
                 $lineTotal,
                 $chargeAmount,
                 $allowanceAmount,
                 $order->getAmountNet(),
-                $order->getAmountTotal() - $order->getAmountNet(),
-                $order->getAmountNet() - $lineTotal - $chargeAmount + $allowanceAmount,
+                $grandTotalAmount - $order->getAmountNet(),
+                $order->getAmountNet() - $lineTotal - $chargeAmount + $allowanceAmount + $cashRounding,
                 $this->paidAmount
             );
     }

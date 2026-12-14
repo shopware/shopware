@@ -26,6 +26,17 @@ use Shopware\Core\Framework\Log\Package;
 final class ElasticsearchTokenizer implements TokenizerInterface
 {
     /**
+     * Sentence punctuation, brackets and backslashes at the start or end of a word, e.g. `g6,` or `(oled)`.
+     * Symbols such as `€`, `%` or `#` stay, because the index keeps them as part of the word.
+     */
+    private const WORD_EDGE_PUNCTUATION = '/(?<!\S)[,.;:!?"\'()\[\]{}<>\\\\]+|[,.;:!?"\'()\[\]{}<>\\\\]+(?!\S)/u';
+
+    public static function stripPunctuationAroundWords(string $term): string
+    {
+        return preg_replace(self::WORD_EDGE_PUNCTUATION, '', $term) ?? $term;
+    }
+
+    /**
      * @return list<string>
      */
     public function tokenize(string $string, ?int $tokenMinimumLength = null): array

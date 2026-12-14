@@ -63,7 +63,7 @@ class AppRequirementsValidator extends AbstractManifestValidator
     private function logUnknownRequirements(Manifest $manifest): void
     {
         $supportedRequirements = array_map(
-            static fn (Requirement $requirement) => $requirement::name(),
+            static fn (Requirement $requirement): string => $requirement::name(),
             iterator_to_array($this->validators)
         );
 

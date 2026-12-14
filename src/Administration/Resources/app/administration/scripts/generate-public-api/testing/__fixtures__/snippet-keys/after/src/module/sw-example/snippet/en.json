@@ -1,0 +1,13 @@
+{
+  "sw-example": {
+    "list": {
+      "columnName": "Name",
+      "columnTitle": "Title",
+      "productsCount": "One product | {count} products"
+    },
+    "detail": {
+      "messageSaveSuccess": "The example \"{name}\" is saved.",
+      "imitateTitle": "Log in as {name}"
+    }
+  }
+}

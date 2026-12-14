@@ -879,4 +879,13 @@ describe('src/app/component/media/sw-media-upload-v2', () => {
             expect(syncDeletedMock).toHaveBeenCalledWith(['media-1'], expect.anything());
         });
     });
+
+    /**
+     * A hard-coded id made every second upload on one page invalid HTML.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/761
+     */
+    it('does not set a fixed id on the file input', async () => {
+        expect(wrapper.find('input[type="file"]').attributes('id')).toBeUndefined();
+    });
 });

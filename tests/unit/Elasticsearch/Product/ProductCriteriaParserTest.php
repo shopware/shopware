@@ -138,7 +138,7 @@ class ProductCriteriaParserTest extends TestCase
 
         // Feature::fake([]) forces the flag off so the deprecated pre-v6.8 branch is exercised
         // regardless of the suite's ambient v6.8.0.0 state (the test runs under major too).
-        $result = Feature::fake([], fn () => $parser->parseFilter($filter, $this->productDefinition, 'root', $this->context));
+        $result = Feature::fake([], fn (): BuilderInterface => $parser->parseFilter($filter, $this->productDefinition, 'root', $this->context));
 
         static::assertSame($expectedBuilder->toArray(), $result->toArray());
     }
@@ -325,7 +325,7 @@ class ProductCriteriaParserTest extends TestCase
 
         // Feature::fake([]) forces the flag off so the deprecated pre-v6.8 branch is exercised
         // regardless of the suite's ambient v6.8.0.0 state (the test runs under major too).
-        $result = Feature::fake([], fn () => $parser->parseFilter($filter, $this->productDefinition, 'root', $this->context));
+        $result = Feature::fake([], fn (): BuilderInterface => $parser->parseFilter($filter, $this->productDefinition, 'root', $this->context));
 
         static::assertSame($expectedBuilder, $result);
     }

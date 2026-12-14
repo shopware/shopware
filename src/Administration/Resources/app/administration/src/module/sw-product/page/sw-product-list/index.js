@@ -30,9 +30,9 @@ export default {
         const data = {
             products: null,
             currencies: [],
-            sortBy: 'createdAt',
+            sortBy: 'autoIncrement',
             sortDirection: 'DESC',
-            naturalSorting: true,
+            naturalSorting: false,
             isLoading: false,
             isBulkLoading: false,
             total: 0,
@@ -98,7 +98,7 @@ export default {
                     return {
                         property: `price-${item.isoCode}`,
                         dataIndex: `price.${item.id}`,
-                        label: `${item.name}`,
+                        label: item.translated?.name || item.name,
                         routerLink: 'sw.product.detail',
                         allowResize: true,
                         currencyId: item.id,
@@ -116,7 +116,7 @@ export default {
             productCriteria.setTerm(this.term);
             productCriteria.addSorting(sorting);
 
-            if (!productCriteria.sortings.some((existing) => existing.field === 'id')) {
+            if (!productCriteria.sortings.some((existing) => ['id', 'autoIncrement'].includes(existing.field))) {
                 productCriteria.addSorting(Criteria.sort('id'));
             }
 
@@ -474,7 +474,7 @@ export default {
                 },
                 {
                     property: 'productNumber',
-                    naturalSorting: this.naturalSorting,
+                    naturalSorting: true,
                     label: this.$t('sw-product.list.columnProductNumber'),
                     align: 'right',
                     allowResize: true,

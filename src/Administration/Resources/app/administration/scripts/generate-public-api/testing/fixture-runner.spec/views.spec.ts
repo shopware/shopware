@@ -6,13 +6,19 @@
 import { fixtureTests } from '../fixture-runner';
 import {
     BLOCK_FINDING,
+    DIRECTIVE_FINDING,
     EXPECTED,
+    FILTER_FINDING,
     FINDINGS,
     GLOBAL_METHOD_FINDING,
+    MODULE_FINDING,
+    MODULE_ROUTE_FINDING,
     FIXTURE,
     MEMBER_FINDINGS,
     NO_FAILURES,
+    PRIVILEGE_FINDING,
     SERVICE_FINDING,
+    SNIPPET_FINDING,
     SERVICE_METHOD_FINDING,
     STORE_ACTION_FINDING,
     STORE_FINDING,
@@ -130,6 +136,16 @@ describe('fixtureTests views', () => {
                 'store-members',
                 'global-units',
                 'global-members',
+                'module-units',
+                'module-members',
+                'snippet-units',
+                'snippet-members',
+                'filter-units',
+                'filter-members',
+                'directive-units',
+                'directive-members',
+                'privilege-units',
+                'privilege-members',
                 'complete',
             ],
         ],
@@ -141,6 +157,16 @@ describe('fixtureTests views', () => {
         [
             'a template ref in the report',
             withFile('app/component/base/sw-example-card.api.md', 'title  -> h3', 'title  -> h4'),
+            ['component-members', 'complete'],
+        ],
+        [
+            'a position identifier in the report',
+            withFile('app/component/base/sw-example-card.api.md', 'card  host=mt-card', 'tabs  host=mt-tabs'),
+            ['component-members', 'complete'],
+        ],
+        [
+            'a data set in the report',
+            withFile('app/component/base/sw-example-card.api.md', 'path=item', 'path=items'),
             ['component-members', 'complete'],
         ],
         [
@@ -216,6 +242,98 @@ describe('fixtureTests views', () => {
             'a finding on a method of an object of the Shopware object',
             withFinding(GLOBAL_METHOD_FINDING, { group: 'Private' }),
             ['global-members', 'complete'],
+        ],
+        [
+            'the header of a module in the report',
+            withFile('module/sw-example/module.api.md', 'js  core', 'js  plugin'),
+            ['module-units', 'complete'],
+        ],
+        [
+            'a route of a module in the report',
+            withFile('module/sw-example/module.api.md', '-> sw-example-list', '-> sw-example-grid'),
+            ['module-members', 'complete'],
+        ],
+        [
+            'a navigation entry of a module in the report',
+            withFile('module/sw-example/module.api.md', 'path=sw.example.index', 'path=sw.example.list'),
+            ['module-members', 'complete'],
+        ],
+        [
+            'a module in the index',
+            withFile('index.json', '"module/sw-example/module"', '"module/sw-other/module"'),
+            ['module-units', 'complete'],
+        ],
+        ['a finding on a module', withFinding(MODULE_FINDING, { group: 'Private' }), ['module-units', 'complete']],
+        [
+            'a finding on a route of a module',
+            withFinding(MODULE_ROUTE_FINDING, { group: 'Private' }),
+            ['module-members', 'complete'],
+        ],
+        [
+            'the source of a snippet folder in the report',
+            withFile('module/sw-example/snippet.api.md', 'snippet/en.json', 'snippet/en-GB.json'),
+            ['snippet-units', 'complete'],
+        ],
+        [
+            'the signature of a snippet key in the report',
+            withFile('module/sw-example/snippet.api.md', 'plural/2', 'plural/3'),
+            ['snippet-members', 'complete'],
+        ],
+        [
+            'a snippet folder in the index',
+            withFile('index.json', '"module/sw-example/snippet"', '"module/sw-other/snippet"'),
+            ['snippet-units', 'complete'],
+        ],
+        [
+            'a finding on a snippet key',
+            withFinding(SNIPPET_FINDING, { group: 'Allowed' }),
+            ['snippet-members', 'complete'],
+        ],
+        [
+            'the source of a filter folder in the report',
+            withFile('app/filter.api.md', 'price.filter.ts', 'currency.filter.ts'),
+            ['filter-units', 'complete'],
+        ],
+        [
+            'the signature of a filter in the report',
+            withFile('app/filter.api.md', 'value: number', 'value: string'),
+            ['filter-members', 'complete'],
+        ],
+        [
+            'a filter folder in the index',
+            withFile('index.json', '"app/filter"', '"app/filters"'),
+            ['filter-units', 'complete'],
+        ],
+        ['a finding on a filter', withFinding(FILTER_FINDING, { group: 'Allowed' }), ['filter-members', 'complete']],
+        [
+            'a directive in the report',
+            withFile('app/directive.api.md', '  tooltip', '  popover'),
+            ['directive-members', 'complete'],
+        ],
+        [
+            'a directive folder in the index',
+            withFile('index.json', '"app/directive"', '"app/directives"'),
+            ['directive-units', 'complete'],
+        ],
+        [
+            'a finding on a directive',
+            withFinding(DIRECTIVE_FINDING, { group: 'Allowed' }),
+            ['directive-members', 'complete'],
+        ],
+        [
+            'the parent of a privilege in the report',
+            withFile('module/sw-example/acl.api.md', 'parent=examples', 'parent=settings'),
+            ['privilege-members', 'complete'],
+        ],
+        [
+            'an ACL folder in the index',
+            withFile('index.json', '"module/sw-example/acl"', '"module/sw-other/acl"'),
+            ['privilege-units', 'complete'],
+        ],
+        [
+            'a finding on a privilege',
+            withFinding(PRIVILEGE_FINDING, { group: 'Allowed' }),
+            ['privilege-members', 'complete'],
         ],
     ])('fails only the views that cover a difference in %s', (_, output, expectedFailingViews) => {
         expect(failingViews(output)).toEqual(expectedFailingViews);

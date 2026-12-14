@@ -80,7 +80,7 @@ class ApiClient
         /** @var non-empty-array<string> $versions */
         $versions = $this->client->request('GET', 'https://releases.shopware.com/changelog/index.json')->toArray();
 
-        usort($versions, static function ($a, $b) {
+        usort($versions, static function ($a, $b): int {
             return version_compare($b, $a);
         });
 

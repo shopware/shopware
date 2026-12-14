@@ -477,16 +477,6 @@ It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
-### Elasticsearch keeps the milliseconds of product dates
-
-The storefront product index stores `releaseDate` and `createdAt` with milliseconds, and date filter values keep their milliseconds.
-Filters, sortings and aggregations on these fields now give the same results as the DAL.
-Before, both sides were cut to whole seconds, so a filter on `2019-01-02 10:11:00.123` matched every product created in that second.
-
-Run `bin/console es:index` after deploying. Until then, existing documents keep whole seconds, and an equals filter with milliseconds does not match them.
-
-The filter change applies to every Elasticsearch definition. Extensions that index dates themselves should keep the milliseconds too, for example with `\DateTimeInterface::RFC3339_EXTENDED`.
-
 ## API
 
 ### App template priority requires a value when set explicitly

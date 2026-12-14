@@ -369,12 +369,12 @@ describe('src/app/component/utils/sw-silence-deprecations', () => {
 
     /**
      * The running Administration registers components lazily, so Vue renders the scope and the components
-     * inside of it through async wrappers, and the deprecated modals of the order document card still reported.
+     * inside of it through async wrappers.
      * @regression
      * @see https://github.com/shopware/shopware/issues/22158
      */
     it('silences a lazily loaded component inside of a lazily loaded scope', async () => {
-        mountTemplate(
+        const wrapper = mountTemplate(
             `
             <async-silence-deprecations flag="V6_9_0_0">
                 <div><async-test-child /></div>
@@ -387,6 +387,7 @@ describe('src/app/component/utils/sw-silence-deprecations', () => {
         );
         await flushPromises();
 
+        expect(wrapper.find('.child').exists()).toBe(true);
         expect(deprecations).not.toHaveTriggered('sw-silence-deprecations-test-child is deprecated.');
     });
 

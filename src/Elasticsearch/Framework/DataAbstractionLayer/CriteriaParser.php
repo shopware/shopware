@@ -14,6 +14,7 @@ use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\Compound\DisMaxQuery;
 use OpenSearchDSL\Query\FullText\MultiMatchQuery;
 use OpenSearchDSL\Query\Joining\NestedQuery;
+use OpenSearchDSL\Query\MatchAllQuery;
 use OpenSearchDSL\Query\Specialized\ScriptQuery;
 use OpenSearchDSL\Query\TermLevel\ExistsQuery;
 use OpenSearchDSL\Query\TermLevel\PrefixQuery;
@@ -166,6 +167,10 @@ class CriteriaParser
         }
 
         $esAggregation = $this->createAggregation($aggregation, $fieldName, $definition, $context);
+
+        if ($aggregation instanceof TermsAggregation && !$path && $this->getNestedPath($definition, $aggregation->getField()) === null) {
+            return $this->addMissingValueBucket($aggregation, $esAggregation, $definition, $context);
+        }
 
         if (!$path || $aggregation instanceof FilterAggregation) {
             return $esAggregation;
@@ -502,6 +507,25 @@ class CriteriaParser
         }
 
         return $accessors;
+    }
+
+    private function addMissingValueBucket(TermsAggregation $aggregation, AbstractAggregation $esAggregation, EntityDefinition $definition, Context $context): AbstractAggregation
+    {
+        $fieldName = $this->buildAccessor($definition, $aggregation->getField(), $context);
+        if ($this->getField($definition, $fieldName) instanceof TranslatedField) {
+            $fieldName = $this->getTranslatedFieldName($fieldName, $context->getLanguageId());
+        }
+
+        $missing = new Bucketing\MissingAggregation($aggregation->getName() . '.missing', $fieldName);
+        if ($nested = $aggregation->getAggregation()) {
+            $missing->addAggregation($this->parseNestedAggregation($nested, $definition, $context));
+        }
+
+        $wrapper = new Bucketing\FilterAggregation($aggregation->getName(), new MatchAllQuery());
+        $wrapper->addAggregation($esAggregation);
+        $wrapper->addAggregation($missing);
+
+        return $wrapper;
     }
 
     private function parseNestedAggregation(Aggregation $aggregation, EntityDefinition $definition, Context $context): AbstractAggregation

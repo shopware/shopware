@@ -701,7 +701,11 @@ class ElasticsearchProductTest extends TestCase
             $result = $aggregations->get('manufacturer-ids');
             static::assertInstanceOf(TermsResult::class, $result);
 
-            static::assertCount(3, $result->getBuckets());
+            static::assertCount(4, $result->getBuckets());
+
+            $bucket = $result->get('');
+            static::assertNotNull($bucket);
+            static::assertSame(1, $bucket->getCount());
 
             static::assertContains($data->get('m1'), $result->getKeys());
             static::assertContains($data->get('m2'), $result->getKeys());
@@ -748,7 +752,14 @@ class ElasticsearchProductTest extends TestCase
             $result = $aggregations->get('manufacturer-ids');
             static::assertInstanceOf(TermsResult::class, $result);
 
-            static::assertCount(3, $result->getBuckets());
+            static::assertCount(4, $result->getBuckets());
+
+            $bucket = $result->get('');
+            static::assertNotNull($bucket);
+            static::assertSame(1, $bucket->getCount());
+            $price = $bucket->getResult();
+            static::assertInstanceOf(AvgResult::class, $price);
+            static::assertSame(350.0, $price->getAvg());
 
             static::assertContains($data->get('m1'), $result->getKeys());
             static::assertContains($data->get('m2'), $result->getKeys());
@@ -804,7 +815,11 @@ class ElasticsearchProductTest extends TestCase
             $result = $aggregations->get('manufacturer-ids');
             static::assertInstanceOf(TermsResult::class, $result);
 
-            static::assertCount(3, $result->getBuckets());
+            static::assertCount(4, $result->getBuckets());
+
+            $bucket = $result->get('');
+            static::assertNotNull($bucket);
+            static::assertSame(3, $bucket->getCount());
 
             static::assertContains($data->get('m1'), $result->getKeys());
             static::assertContains($data->get('m2'), $result->getKeys());
@@ -880,7 +895,14 @@ class ElasticsearchProductTest extends TestCase
             $result = $aggregations->get('manufacturer-ids');
             static::assertInstanceOf(TermsResult::class, $result);
 
-            static::assertCount(3, $result->getBuckets());
+            static::assertCount(4, $result->getBuckets());
+
+            $bucket = $result->get('');
+            static::assertNotNull($bucket);
+            static::assertSame(3, $bucket->getCount());
+            $price = $bucket->getResult();
+            static::assertInstanceOf(SumResult::class, $price);
+            static::assertSame(480.0, $price->getSum());
 
             static::assertContains($data->get('m1'), $result->getKeys());
             static::assertContains($data->get('m2'), $result->getKeys());
@@ -968,7 +990,14 @@ class ElasticsearchProductTest extends TestCase
             $result = $aggregations->get('manufacturer-ids');
             static::assertInstanceOf(TermsResult::class, $result);
 
-            static::assertCount(3, $result->getBuckets());
+            static::assertCount(4, $result->getBuckets());
+
+            $bucket = $result->get('');
+            static::assertNotNull($bucket);
+            static::assertSame(3, $bucket->getCount());
+            $price = $bucket->getResult();
+            static::assertInstanceOf(MaxResult::class, $price);
+            static::assertSame(350.0, $price->getMax());
 
             static::assertContains($data->get('m1'), $result->getKeys());
             static::assertContains($data->get('m2'), $result->getKeys());
@@ -1053,7 +1082,14 @@ class ElasticsearchProductTest extends TestCase
             $result = $aggregations->get('manufacturer-ids');
             static::assertInstanceOf(TermsResult::class, $result);
 
-            static::assertCount(3, $result->getBuckets());
+            static::assertCount(4, $result->getBuckets());
+
+            $bucket = $result->get('');
+            static::assertNotNull($bucket);
+            static::assertSame(3, $bucket->getCount());
+            $stock = $bucket->getResult();
+            static::assertInstanceOf(MinResult::class, $stock);
+            static::assertSame(1.0, $stock->getMin());
 
             static::assertContains($data->get('m1'), $result->getKeys());
             static::assertContains($data->get('m2'), $result->getKeys());
@@ -1138,7 +1174,14 @@ class ElasticsearchProductTest extends TestCase
             $result = $aggregations->get('manufacturer-ids');
             static::assertInstanceOf(TermsResult::class, $result);
 
-            static::assertCount(3, $result->getBuckets());
+            static::assertCount(4, $result->getBuckets());
+
+            $bucket = $result->get('');
+            static::assertNotNull($bucket);
+            static::assertSame(3, $bucket->getCount());
+            $stock = $bucket->getResult();
+            static::assertInstanceOf(CountResult::class, $stock);
+            static::assertSame(3, $stock->getCount());
 
             static::assertContains($data->get('m1'), $result->getKeys());
             static::assertContains($data->get('m2'), $result->getKeys());
@@ -1227,7 +1270,16 @@ class ElasticsearchProductTest extends TestCase
             $result = $aggregations->get('manufacturer-ids');
             static::assertInstanceOf(TermsResult::class, $result);
 
-            static::assertCount(3, $result->getBuckets());
+            static::assertCount(4, $result->getBuckets());
+
+            $bucket = $result->get('');
+            static::assertNotNull($bucket);
+            static::assertSame(3, $bucket->getCount());
+            $price = $bucket->getResult();
+            static::assertInstanceOf(StatsResult::class, $price);
+            static::assertSame(480.0, $price->getSum());
+            static::assertSame(300.0, $price->getMax());
+            static::assertSame(70.0, $price->getMin());
 
             static::assertContains($data->get('m1'), $result->getKeys());
             static::assertContains($data->get('m2'), $result->getKeys());

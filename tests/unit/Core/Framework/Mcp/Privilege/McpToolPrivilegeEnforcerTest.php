@@ -31,7 +31,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
  */
 #[Package('framework')]
 #[CoversClass(McpToolPrivilegeEnforcer::class)]
-#[CoversClass(McpRecordExistence::class)]
 class McpToolPrivilegeEnforcerTest extends TestCase
 {
     private const EXISTING_A = '0190a5f0e5a07b6a8f3e1d2c3b4a5968';

@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Symfony\Contracts\Service\ResetInterface;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
@@ -22,8 +23,18 @@ use Twig\TwigFunction;
  * @deprecated tag:v6.8.0 - Will be removed without replacement
  */
 #[Package('framework')]
-class BuildBreadcrumbExtension extends AbstractExtension
+class BuildBreadcrumbExtension extends AbstractExtension implements ResetInterface
 {
+    /**
+     * @var array<string, array<string, CategoryEntity|SalesChannelCategoryEntity>>
+     */
+    private array $breadcrumbs = [];
+
+    /**
+     * @var array<string, CategoryEntity|SalesChannelCategoryEntity|null>
+     */
+    private array $categoriesById = [];
+
     /**
      * @internal
      *
@@ -81,6 +92,11 @@ class BuildBreadcrumbExtension extends AbstractExtension
             return [];
         }
 
+        $cacheKey = $this->buildCacheKey($context, $categoryIds);
+        if (\array_key_exists($cacheKey, $this->breadcrumbs)) {
+            return $this->breadcrumbs[$cacheKey];
+        }
+
         $criteria = new Criteria($categoryIds);
         $criteria->setTitle('breadcrumb-extension');
 
@@ -99,7 +115,7 @@ class BuildBreadcrumbExtension extends AbstractExtension
             $breadcrumb[$categoryId] = $categories->get($categoryId);
         }
 
-        return $breadcrumb;
+        return $this->breadcrumbs[$cacheKey] = $breadcrumb;
     }
 
     /**
@@ -119,10 +135,17 @@ class BuildBreadcrumbExtension extends AbstractExtension
             $context = TwigContextHelper::getSalesChannelContext($twigContext) ?? $context;
         }
 
-        if ($context instanceof SalesChannelContext) {
-            $category = $this->salesChannelCategoryRepository->search(new Criteria([$categoryId]), $context)->getEntities()->first();
+        $cacheKey = $this->buildCacheKey($context, [$categoryId]);
+        if (\array_key_exists($cacheKey, $this->categoriesById)) {
+            $category = $this->categoriesById[$cacheKey];
         } else {
-            $category = $this->categoryRepository->search(new Criteria([$categoryId]), $context)->getEntities()->first();
+            if ($context instanceof SalesChannelContext) {
+                $category = $this->salesChannelCategoryRepository->search(new Criteria([$categoryId]), $context)->getEntities()->first();
+            } else {
+                $category = $this->categoryRepository->search(new Criteria([$categoryId]), $context)->getEntities()->first();
+            }
+
+            $this->categoriesById[$cacheKey] = $category;
         }
 
         if ($category === null) {
@@ -130,5 +153,29 @@ class BuildBreadcrumbExtension extends AbstractExtension
         }
 
         return $this->getFullBreadcrumb($twigContext, $category, $context);
+    }
+
+    public function reset(): void
+    {
+        $this->breadcrumbs = [];
+        $this->categoriesById = [];
+    }
+
+    /**
+     * @param list<string> $categoryIds
+     */
+    private function buildCacheKey(Context|SalesChannelContext $context, array $categoryIds): string
+    {
+        $coreContext = $context instanceof SalesChannelContext ? $context->getContext() : $context;
+        $scopeKey = $context instanceof SalesChannelContext
+            ? 'sc:' . $context->getSalesChannelId() . ':' . ($context->getDomainId() ?? '')
+            : 'ctx';
+
+        return $scopeKey
+            . ':' . implode(',', $coreContext->getLanguageIdChain())
+            . ':' . $coreContext->getVersionId()
+            . ':' . ($coreContext->considerInheritance() ? '1' : '0')
+            . ':' . implode(',', $coreContext->getStates())
+            . ':' . implode(',', $categoryIds);
     }
 }

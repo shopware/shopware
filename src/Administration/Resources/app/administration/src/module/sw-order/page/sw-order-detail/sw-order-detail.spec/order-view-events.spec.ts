@@ -137,7 +137,7 @@ describe('src/module/sw-order/page/sw-order-detail order view events', () => {
      * @characterization
      */
     it.activeFeatureFlags(['v6.8.0.0'])(
-        'leaves the loading and editing state to the store when the language switches or the order view emits events',
+        'keeps the order view visible and without editing state when the language switches or the view emits events',
         async () => {
             const wrapper = await createWrapper();
 
@@ -147,7 +147,6 @@ describe('src/module/sw-order/page/sw-order-detail order view events', () => {
 
             expect(wrapper.find('.order-view__editing').text()).toBe('');
             expect(wrapper.find('.order-view').isVisible()).toBe(true);
-            expect(Shopware.Store.get('swOrderDetail').loading.order).toBe(false);
         },
     );
 

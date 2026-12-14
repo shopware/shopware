@@ -7,7 +7,8 @@
  * plugin that uses one of its members.
  */
 import type { PluginExample } from './finding';
-import type { MemberKind } from '../model/members';
+import { CALLABLE_KINDS, PLURAL_COUNT_PLACEHOLDERS, positionKind, routeParameters } from '../model/members';
+import type { Member, MemberKind, SharedNameKind } from '../model/members';
 
 /**
  * @private
@@ -15,9 +16,8 @@ import type { MemberKind } from '../model/members';
  * The member a plugin uses in an example. `parameters` are those the source names for a method at the base
  * commit, `null` for every other member.
  */
-export interface UsedMember {
-    kind: MemberKind;
-    name: string;
+export interface UsedMember<Kind extends MemberKind = MemberKind> {
+    member: Member<Kind>;
     parameters: string[] | null;
 }
 
@@ -46,7 +46,7 @@ export interface PluginUse {
     /** Plugin code that uses the unit as a whole, when plugin code names it. */
     unitExample?: PluginExample;
     /** Plugin code that uses the member, when there is a usual way to. */
-    memberExample: (member: UsedMember) => PluginExample | undefined;
+    memberExample: <Kind extends MemberKind>(used: UsedMember<Kind>) => PluginExample | undefined;
 }
 
 const INDENT = '    ';
@@ -96,18 +96,53 @@ function readInOverride(component: string, expression: string): PluginExample {
     return componentOverride(component, 'methods', ['onPluginAction() {', `${INDENT}return ${expression};`, '},'], 1);
 }
 
-function argumentsOf({ parameters }: UsedMember): string {
+function argumentsOf({ parameters }: Pick<UsedMember, 'parameters'>): string {
     return parameters?.join(', ') ?? '...args';
 }
 
+const SDK = '@shopware-ag/meteor-admin-sdk';
+
+/** Code of an extension that calls the Extension SDK. `broken` is the index of the line in `call`. */
+function sdkCall(module: 'ui' | 'data', call: string[], broken: number): PluginExample {
+    return script([`import { ${module} } from '${SDK}';`, '', ...call], broken + 2);
+}
+
+/** An extension adds a tab to tabs, and a component section to every other host. */
+function positionExample({ name, host }: Member<'position'>): PluginExample {
+    if (positionKind(host) === 'tabs') {
+        return sdkCall(
+            'ui',
+            [
+                `ui.tabs('${name}').addTabItem({`,
+                `${INDENT}label: 'My extension',`,
+                `${INDENT}componentSectionId: 'my-extension-tab',`,
+                '});',
+            ],
+            0,
+        );
+    }
+
+    return sdkCall(
+        'ui',
+        [
+            'ui.componentSection.add({',
+            `${INDENT}component: 'card',`,
+            `${INDENT}positionId: '${name}',`,
+            `${INDENT}props: { title: 'My extension', locationId: 'my-extension-card' },`,
+            '});',
+        ],
+        2,
+    );
+}
+
 /** How a plugin uses each kind of member of a component. A mixin has members of its own, so it has no one way. */
-const COMPONENT_EXAMPLES: Partial<Record<MemberKind, (component: string, member: UsedMember) => PluginExample>> = {
-    inject: (component, { name }) => readInOverride(component, `this.${name}`),
-    provide: (_component, { name }) =>
+const COMPONENT_EXAMPLES: { [Kind in MemberKind]?: (component: string, used: UsedMember<Kind>) => PluginExample } = {
+    inject: (component, { member: { name } }) => readInOverride(component, `this.${name}`),
+    provide: (_component, { member: { name } }) =>
         script(["Shopware.Component.register('my-plugin-component', {", `${INDENT}inject: ['${name}'],`, '});'], 1),
-    prop: (component, { name }) => template([`<${component} :${name}="value" />`], 0),
-    emit: (component, { name }) => template([`<${component} @${name}="onPluginAction" />`], 0),
-    slot: (component, { name }) =>
+    prop: (component, { member: { name } }) => template([`<${component} :${name}="value" />`], 0),
+    emit: (component, { member: { name } }) => template([`<${component} @${name}="onPluginAction" />`], 0),
+    slot: (component, { member: { name } }) =>
         template(
             [
                 `<${component}>`,
@@ -118,22 +153,30 @@ const COMPONENT_EXAMPLES: Partial<Record<MemberKind, (component: string, member:
             ],
             1,
         ),
-    data: (component, { name }) => readInOverride(component, `this.${name}`),
-    computed: (component, { name }) =>
+    data: (component, { member: { name } }) => readInOverride(component, `this.${name}`),
+    computed: (component, { member: { name } }) =>
         componentOverride(component, 'computed', [`${name}() {`, `${INDENT}return this.$super('${name}');`, '},'], 1),
-    method: (component, member) =>
+    method: (component, used) =>
         componentOverride(
             component,
             'methods',
             [
-                `${member.name}(${argumentsOf(member)}) {`,
-                `${INDENT}return this.$super(${[`'${member.name}'`, argumentsOf(member)].filter(Boolean).join(', ')});`,
+                `${used.member.name}(${argumentsOf(used)}) {`,
+                `${INDENT}return this.$super(${[`'${used.member.name}'`, argumentsOf(used)].filter(Boolean).join(', ')});`,
                 '},',
             ],
             1,
         ),
-    ref: (component, { name }) => readInOverride(component, `this.$refs.${name}`),
+    ref: (component, { member: { name } }) => readInOverride(component, `this.$refs.${name}`),
 };
+
+function componentMemberExample<Kind extends MemberKind>(component: string, used: UsedMember<Kind>) {
+    const example = COMPONENT_EXAMPLES[used.member.kind] as
+        | ((component: string, used: UsedMember<Kind>) => PluginExample)
+        | undefined;
+
+    return example?.(component, used);
+}
 
 const COMPONENT_MEMBERS: Omit<PluginUse, 'unit' | 'withoutUnit' | 'memberExample'> = {
     withoutMethod: (method) => `plugin overrides that call $super('${method}') throw at runtime`,
@@ -152,39 +195,43 @@ export function componentUse(name: string): PluginUse {
         withoutUnit: `plugin templates that render ${name} fail to resolve it`,
         ...COMPONENT_MEMBERS,
         unitExample: template([`<${name} />`], 0),
-        memberExample: (member) => COMPONENT_EXAMPLES[member.kind]?.(name, member),
+        memberExample: (used) => componentMemberExample(name, used),
     };
 }
 
-const CALLED: readonly MemberKind[] = ['method', 'action'];
-
-/** Plugin code calls a method of the object and reads every other member of it. */
-function objectMemberExample(unit: string, member: UsedMember): PluginExample {
-    return script(
-        [
-            CALLED.includes(member.kind)
-                ? `${unit}.${member.name}(${argumentsOf(member)});`
-                : `const value = ${unit}.${member.name};`,
-        ],
-        0,
-    );
+function isCalled(kind: MemberKind): boolean {
+    return (CALLABLE_KINDS as readonly MemberKind[]).includes(kind);
 }
 
-/** The wording for an object that plugin code gets from the accessor `unit` and calls from outside. */
-function objectUse(unit: string): Omit<PluginUse, 'withoutUnit'> {
-    const member = (memberName: string): string => `${unit}.${memberName}`;
+/** Plugin code calls a callable member of the object and reads every other member of it. */
+function objectMemberExample<Kind extends MemberKind>(
+    accessed: (member: string) => string,
+    used: UsedMember<Kind>,
+): PluginExample {
+    const { kind, name } = used.member;
 
+    return script([isCalled(kind) ? `${accessed(name)}(${argumentsOf(used)});` : `const value = ${accessed(name)};`], 0);
+}
+
+/**
+ * The wording for an object that plugin code gets from the accessor `unit` and calls from outside. `accessed` is
+ * how plugin code reaches a member, `<unit>.<member>` unless the unit says otherwise.
+ */
+function objectUse(
+    unit: string,
+    accessed: (member: string) => string = (member) => `${unit}.${member}`,
+): Omit<PluginUse, 'withoutUnit'> {
     return {
         unit,
-        withoutMethod: (method) => `plugin code that calls ${member(method)}() throws at runtime`,
-        withoutProperty: (property) => `plugin code that reads ${member(property)} gets undefined`,
-        gettingPromise: (method) => `plugin code that uses the return value of ${member(method)}() gets a Promise instead`,
-        losingPromise: (method) => `plugin code that chains a .then() on ${member(method)}() fails`,
-        calls: (method) => `plugin calls of ${member(method)}()`,
-        withoutParameter: (method) => `the value that plugin calls of ${member(method)}() pass for it is ignored`,
+        withoutMethod: (method) => `plugin code that calls ${accessed(method)}() throws at runtime`,
+        withoutProperty: (property) => `plugin code that reads ${accessed(property)} gets undefined`,
+        gettingPromise: (method) => `plugin code that uses the return value of ${accessed(method)}() gets a Promise instead`,
+        losingPromise: (method) => `plugin code that chains a .then() on ${accessed(method)}() fails`,
+        calls: (method) => `plugin calls of ${accessed(method)}()`,
+        withoutParameter: (method) => `the value that plugin calls of ${accessed(method)}() pass for it is ignored`,
         newOptionalParameter: null,
         unitExample: script([`const value = ${unit};`], 0),
-        memberExample: (used) => objectMemberExample(unit, used),
+        memberExample: (used) => objectMemberExample(accessed, used),
     };
 }
 
@@ -215,15 +262,143 @@ export function storeUse(name: string): PluginUse {
     return { ...use, withoutUnit: `plugin code that calls ${use.unit} throws at runtime` };
 }
 
+/** Plugin code opens a route by its name, with a value for every parameter of its path. */
+function routeExample({ name, path }: Member<'route'>): PluginExample {
+    const parameters = routeParameters(path).map(({ name: parameter }) => parameter);
+
+    return script(
+        [
+            `this.$router.push({ name: '${name}'${parameters.length === 0 ? '' : `, params: { ${parameters.join(', ')} }`} });`,
+        ],
+        0,
+    );
+}
+
+/** A plugin hangs its own entry of the main menu below a core entry. */
+function navigationExample({ name }: Member<'navigation'>): PluginExample {
+    return script(
+        [
+            "Shopware.Module.register('my-plugin', {",
+            `${INDENT}navigation: [`,
+            `${INDENT}${INDENT}{ id: 'my-plugin', label: 'my-plugin.title', path: 'my.plugin.index', parent: '${name}' },`,
+            `${INDENT}],`,
+            '});',
+        ],
+        2,
+    );
+}
+
+/** The values for the placeholders of a snippet: a list for `{0}`, an object for named ones. */
+function snippetValues(placeholders: string[]): string {
+    if (placeholders.length === 0) {
+        return '';
+    }
+
+    if (placeholders.every((placeholder) => /^\d+$/.test(placeholder))) {
+        return `, [${placeholders.map((placeholder) => `value${placeholder}`).join(', ')}]`;
+    }
+
+    const values = placeholders.map((placeholder) =>
+        /^[A-Za-z_$][\w$]*$/.test(placeholder) ? placeholder : `'${placeholder}': value`,
+    );
+
+    return `, { ${values.join(', ')} }`;
+}
+
+/**
+ * Plugin code translates a key with a value for every placeholder. A text with plural forms also gets the plural
+ * count, which fills `{count}` and `{n}`.
+ */
+function snippetExample({ name, placeholders, forms, list }: Member<'snippet'>): PluginExample {
+    if (list) {
+        return script([`const texts = this.$tm('${name}');`], 0);
+    }
+
+    if (forms === 1) {
+        return script([`const text = this.$t('${name}'${snippetValues(placeholders)});`], 0);
+    }
+
+    const values = snippetValues(placeholders.filter((placeholder) => !PLURAL_COUNT_PLACEHOLDERS.includes(placeholder)));
+
+    return script([`const text = this.$t('${name}'${values}, count);`], 0);
+}
+
+function filterAccess(name: string): string {
+    return `Shopware.Filter.getByName('${name}')`;
+}
+
+/** A plugin role that needs the privilege of core gets it as a dependency. */
+function privilegeExample({ name }: Member<'privilege'>): PluginExample {
+    return script(
+        [
+            "Shopware.Service('privileges').addPrivilegeMappingEntry({",
+            `${INDENT}category: 'permissions',`,
+            `${INDENT}parent: null,`,
+            `${INDENT}key: 'my_plugin',`,
+            `${INDENT}roles: {`,
+            `${INDENT}${INDENT}viewer: {`,
+            `${INDENT}${INDENT}${INDENT}privileges: ['my_plugin:read'],`,
+            `${INDENT}${INDENT}${INDENT}dependencies: ['${name}'],`,
+            `${INDENT}${INDENT}},`,
+            `${INDENT}},`,
+            '});',
+        ],
+        7,
+    );
+}
+
+/**
+ * How plugin code uses a name that all units share. It names no unit, so the example is the same in each of them.
+ * `parameters` are those of a callable member, see `UsedMember`.
+ */
+const SHARED_NAME_EXAMPLES: {
+    [Kind in SharedNameKind]: (member: Member<Kind>, parameters: UsedMember['parameters']) => PluginExample;
+} = {
+    position: positionExample,
+    dataset: ({ name }) => sdkCall('data', [`const value = await data.get({ id: '${name}' });`], 0),
+    route: routeExample,
+    navigation: navigationExample,
+    snippet: snippetExample,
+    filter: ({ name }, parameters) => script([`const text = ${filterAccess(name)}(${argumentsOf({ parameters })});`], 0),
+    directive: ({ name }) => template([`<div v-${name}="value"></div>`], 0),
+    privilege: privilegeExample,
+};
+
 /**
  * @private
  *
- * Plugin code reaches the members of a class through every service that is an instance of it. A class is never
- * reported as a whole, so `withoutUnit` only completes the type. Plugin code has no name for an instance, so
- * there is no code to show for it.
+ * Plugin code that uses the member by its name alone, `undefined` for a member that belongs to its unit.
  */
-export function classUse(name: string): PluginUse {
-    const use = objectUse(`<instance of ${name}>`);
+export function sharedNameExample<Kind extends MemberKind>({
+    member,
+    parameters,
+}: UsedMember<Kind>): PluginExample | undefined {
+    const examples: Partial<Record<MemberKind, (member: never, parameters: UsedMember['parameters']) => PluginExample>> =
+        SHARED_NAME_EXAMPLES;
+
+    return (
+        examples[member.kind] as ((member: Member<Kind>, parameters: UsedMember['parameters']) => PluginExample) | undefined
+    )?.(member, parameters);
+}
+
+/**
+ * @private
+ *
+ * Plugin code names a module by its id in the module registry. Its routes and navigation entries are used
+ * without the module, see `sharedNameExample`.
+ */
+export function moduleUse(id: string): PluginUse {
+    const use = objectUse(`Shopware.Module.getModuleRegistry().get('${id}')`);
+
+    return { ...use, withoutUnit: `plugin code that reads ${use.unit} gets undefined` };
+}
+
+/**
+ * A unit that plugin code has no name for. It is never reported as a whole, so `withoutUnit` only completes the
+ * type, and there is no code to show for it. `accessed` is how plugin code reaches a member without the unit.
+ */
+function unnamedUse(unit: string, accessed?: (member: string) => string): PluginUse {
+    const use = objectUse(unit, accessed);
 
     return {
         ...use,
@@ -232,3 +407,29 @@ export function classUse(name: string): PluginUse {
         memberExample: () => undefined,
     };
 }
+
+/**
+ * @private
+ *
+ * Plugin code reaches the members of a class through every service that is an instance of it, see `unnamedUse`.
+ */
+export function classUse(name: string): PluginUse {
+    return unnamedUse(`<instance of ${name}>`);
+}
+
+/** Plugin code uses what a folder holds or registers without the folder, see `unnamedUse` and `sharedNameExample`. */
+function folderUse(word: string, accessed?: (member: string) => string): (name: string) => PluginUse {
+    return (name) => unnamedUse(`<${word} folder ${name}>`, accessed);
+}
+
+/** @private */
+export const snippetFolderUse = folderUse('snippet');
+
+/** @private */
+export const filterFolderUse = folderUse('filter', filterAccess);
+
+/** @private */
+export const directiveFolderUse = folderUse('directive');
+
+/** @private */
+export const aclFolderUse = folderUse('ACL');

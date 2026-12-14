@@ -52,22 +52,24 @@
 
             {% block sw_sales_channel_detail_agentic_commerce_deprecation_banner %}
             {# @deprecated tag:v6.8.0 - Will be removed #}
-            <mt-banner
-                v-if="showAgenticCommerceDeprecationBanner"
-                class="sw-sales-channel-detail__agentic-commerce-deprecation-banner"
-                variant="attention"
-                :title="$t('sw-sales-channel.detail.agenticCommerce.deprecationBanner.title')"
-            >
-                <div>{{ $t('sw-sales-channel.detail.agenticCommerce.deprecationBanner.message') }}</div>
-
-                <mt-button
-                    variant="secondary"
-                    size="small"
-                    @click="onClickInstallAgenticCommercePlugin"
+            <template v-if="!feature.isActive('v6.8.0.0')">
+                <mt-banner
+                    v-if="deprecatedShowAgenticCommerceDeprecationBanner"
+                    class="sw-sales-channel-detail__agentic-commerce-deprecation-banner"
+                    variant="attention"
+                    :title="$t('sw-sales-channel.detail.agenticCommerce.deprecationBanner.title')"
                 >
-                    {{ $t('sw-sales-channel.detail.agenticCommerce.deprecationBanner.installPlugin') }}
-                </mt-button>
-            </mt-banner>
+                    <div>{{ $t('sw-sales-channel.detail.agenticCommerce.deprecationBanner.message') }}</div>
+
+                    <mt-button
+                        variant="secondary"
+                        size="small"
+                        @click="deprecatedOnClickInstallAgenticCommercePlugin"
+                    >
+                        {{ $t('sw-sales-channel.detail.agenticCommerce.deprecationBanner.installPlugin') }}
+                    </mt-button>
+                </mt-banner>
+            </template>
             {% endblock %}
 
             {% block sw_sales_channel_detail_content_tabs %}
@@ -101,8 +103,9 @@
                     {% endblock %}
 
                     {% block sw_sales_channel_detail_content_tab_product_export_insights %}
+                    {# @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension #}
                     <sw-tabs-item
-                        v-if="isAgenticCommerce && !isLoading"
+                        v-if="deprecatedIsAgenticCommerce && !isLoading"
                         :route="{ name: 'sw.sales.channel.detail.productExportInsights', params: { id: $route.params.id } }"
                         :title="$t('sw-sales-channel.detail.productExport.tabInsights')"
                     >
@@ -123,8 +126,9 @@
                     {% block sw_sales_channel_detail_content_tab_theme %}{% endblock %}
 
                     {% block sw_sales_channel_detail_content_tab_agentic_commerce_integration %}
+                    {# @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension #}
                     <sw-tabs-item
-                        v-if="isAgenticCommerce && !isLoading"
+                        v-if="deprecatedIsAgenticCommerce && !isLoading"
                         :route="{ name: 'sw.sales.channel.detail.agenticCommerceIntegration', params: { id: $route.params.id } }"
                         :title="$t('sw-sales-channel.detail.agenticCommerce.tabIntegration')"
                     >
@@ -177,6 +181,7 @@
                     :key="$route.params.id"
                     v-slot="{ Component }"
                 >
+                    {# @deprecated tag:v6.8.0 - The `agentic-commerce-export-config` binding will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension #}
                     <component
                         :is="Component"
                         :sales-channel="salesChannel"

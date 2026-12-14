@@ -372,10 +372,12 @@ class McpToolPrivilegeEnforcer
         $privileges = [];
         foreach ($needed as [$entity, $needs]) {
             if (\in_array($needs, $operations, true)) {
-                $privileges[] = $entity . ':' . $needs;
+                foreach ($this->dalPrivileges($entity, [$needs]) as $privilege) {
+                    $privileges[] = $privilege;
+                }
             }
         }
 
-        return $privileges;
+        return array_values(array_unique($privileges));
     }
 }

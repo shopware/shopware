@@ -125,16 +125,21 @@ test(
         // load can still be running and must not be mistaken for it.
         let offCanvasRequested = false;
         const cartWidgetRefreshed = StorefrontProductDetail.page
-            .waitForRequest((request) => {
-                if (request.url().includes('/checkout/offcanvas')) {
-                    offCanvasRequested = true;
-                }
+            .waitForRequest(
+                (request) => {
+                    if (request.url().includes('/checkout/offcanvas')) {
+                        offCanvasRequested = true;
+                    }
 
-                return offCanvasRequested && request.url().includes('/widgets/checkout/info');
-            })
+                    return offCanvasRequested && request.url().includes('/widgets/checkout/info');
+                },
+                { timeout: 15_000 },
+            )
             .then((request) => request.response());
         await ShopCustomer.attemptsTo(AddProductToCart(product, '2'));
-        await cartWidgetRefreshed;
+
+        const cartWidgetResponse = await cartWidgetRefreshed;
+        expect(cartWidgetResponse?.ok(), 'Header cart widget refresh after opening the off-canvas cart').toBe(true);
 
         await test.step('Set the stock of the product to 1.', async () => {
             const changeStockResponse = await AdminApiContext.patch(`product/${product.id}`, {

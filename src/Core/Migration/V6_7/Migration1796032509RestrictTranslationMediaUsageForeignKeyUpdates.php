@@ -38,19 +38,8 @@ class Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates extends 
             $table = $translation . '_media_usage';
             $foreignKey = 'fk.' . $table . '.translation';
 
-            $updateRule = $connection->fetchOne(
-                'SELECT UPDATE_RULE
-                 FROM information_schema.REFERENTIAL_CONSTRAINTS
-                 WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = :table AND CONSTRAINT_NAME = :foreignKey',
-                ['table' => $table, 'foreignKey' => $foreignKey]
-            );
-
-            if ($updateRule === 'RESTRICT') {
-                continue;
-            }
-
-            // two statements, MariaDB keeps a stale foreign key entry when one statement drops and re-adds the same name.
-            // DDL commits implicitly, so a re-run after an interruption between them finds no foreign key and adds it.
+            // Dropping and adding again is idempotent, so the current rule is not looked up.
+            // Two statements: MariaDB keeps a stale foreign key entry when one statement drops and re-adds the same name.
             $this->dropForeignKeyIfExists($connection, $table, $foreignKey);
 
             $connection->executeStatement(\sprintf('

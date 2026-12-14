@@ -21,25 +21,9 @@ class Migration1796982643FixVietnamAndCambodiaPostalCodePatternsTest extends Tes
 
     private Connection $connection;
 
-    /**
-     * @var array<string, string|null>
-     */
-    private array $originalPatterns = [];
-
     protected function setUp(): void
     {
         $this->connection = KernelLifecycleManager::getConnection();
-
-        foreach (['VN', 'KH', 'RU'] as $iso) {
-            $this->originalPatterns[$iso] = $this->getPattern($iso);
-        }
-    }
-
-    protected function tearDown(): void
-    {
-        foreach ($this->originalPatterns as $iso => $pattern) {
-            $this->setPattern($iso, $pattern);
-        }
     }
 
     public function testGetCreationTimestamp(): void
@@ -87,7 +71,7 @@ class Migration1796982643FixVietnamAndCambodiaPostalCodePatternsTest extends Tes
         return $pattern === false ? null : $pattern;
     }
 
-    private function setPattern(string $iso, ?string $pattern): void
+    private function setPattern(string $iso, string $pattern): void
     {
         $this->connection->executeStatement(
             'UPDATE `country` SET `default_postal_code_pattern` = :pattern WHERE `iso` = :iso',

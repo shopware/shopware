@@ -414,7 +414,7 @@
             "productStreamSorting": "Wähle eine Sortierung ..."
           },
           "helpText": {
-            "minWidth": "Gib die minimale Breite in der gewünschten Einheit an. Zum Beispiel: 200px",
+            "minWidth": "Gib die minimale Breite in Pixeln an. Zum Beispiel: 200px",
             "displayMode": "<ul><li><strong>Original:</strong> Der Inhalt wird auf Höhe oder Breite der Produktbox skaliert, so dass der Inhalt immer komplett in den für ihn vorgesehenen Bereich passt. Der Inhalt wird nie hochskaliert.</li><li><strong>Feste Höhe:</strong> Der Inhalt wird auf Höhe oder Breite der Produktbox skaliert, so dass der Inhalt immer komplett in den für ihn vorgesehenen Bereich passt. Der Inhalt kann hochskaliert werden.</li><li><strong>Zugeschnitten:</strong> Der Inhalt wird auf die Höhe oder Breite der Produktbox skaliert. Jeglicher Überlauf wird entsprechend zugeschnitten.</li></ul>"
           },
           "productAssignmentTypeOptions": {

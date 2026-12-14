@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Layout\Preset;
 
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -35,6 +36,7 @@ class ShippedPresetsTest extends TestCase
     use KernelTestBehaviour;
 
     #[TestDox('loads every shipped preset without logging warnings, and each one is a valid layout that renders every element')]
+    #[Group('spec:ES-PRESETS-008')]
     public function testEveryShippedPresetIsAValidLayoutThatRenders(): void
     {
         $logger = $this->createMock(LoggerInterface::class);

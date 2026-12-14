@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Layout\Preset;
 
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Api\DraftLayoutDecoder;
@@ -36,6 +37,7 @@ class ShippedPresetsConformanceTest extends TestCase
     use IntegrationTestBehaviour;
 
     #[TestDox('writes the compiled payload of every registered preset without a constraint violation')]
+    #[Group('spec:ES-PRESETS-008')]
     public function testEveryRegisteredPresetPayloadPassesTheStoredTreeWritePath(): void
     {
         $registry = static::getContainer()->get(ContentSystemLayoutPresetRegistry::class);

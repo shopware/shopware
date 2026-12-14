@@ -129,7 +129,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-element-pic
         },
     );
 
-    it('groups presets by category before sorting by priority and puts uncategorized presets under Other', () => {
+    it('groups presets by category before sorting by priority and puts uncategorized presets under Other @spec:ES-PRESETS-001', () => {
         const elements = [
             { name: 'z', label: 'Z', kind: 'preset', category: 'content', priority: -100 },
             { name: 'a', label: 'A', kind: 'preset', category: 'content', priority: 100 },
@@ -260,7 +260,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-element-pic
         }
     });
 
-    it('separates elements and presets into tabs and selects items from each tab', async () => {
+    it('separates elements and presets into tabs and selects items from each tab @spec:ES-PRESETS-001', async () => {
         const wrapper = mount(pickerComponent, {
             props: {
                 open: true,

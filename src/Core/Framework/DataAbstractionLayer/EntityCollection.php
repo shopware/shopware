@@ -48,7 +48,7 @@ class EntityCollection extends Collection
      */
     public function getIds(): array
     {
-        return $this->fmap(static function (Entity $entity) {
+        return $this->fmap(static function (Entity $entity): string {
             return $entity->getUniqueIdentifier();
         });
     }
@@ -59,7 +59,7 @@ class EntityCollection extends Collection
     public function filterByProperty(string $property, $value): static
     {
         return $this->filter(
-            static function (Entity $struct) use ($property, $value) {
+            static function (Entity $struct) use ($property, $value): bool {
                 return $struct->get($property) === $value;
             }
         );

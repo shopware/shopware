@@ -29,7 +29,6 @@ computed
   productPurchasePricesError: any
   productTaxIdError: any
   productTaxRate: any
-  showModeSetting: any
   taxRateHelpText: any
   taxRateOptions: any
   taxes: any

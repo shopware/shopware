@@ -146,7 +146,6 @@ final class McpEraClient
         if ($this->sessionId === null) {
             $this->initialize();
         }
-        \assert($this->sessionId !== null);
 
         return $this->sessionId;
     }
@@ -159,7 +158,6 @@ final class McpEraClient
         if ($this->initializeResult === null) {
             $this->initialize();
         }
-        \assert($this->initializeResult !== null);
 
         return $this->initializeResult;
     }

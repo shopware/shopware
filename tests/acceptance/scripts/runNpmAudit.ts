@@ -24,6 +24,10 @@ import { runNpmAudit } from '../../../.github/bin/js/run-npm-audit.ts';
  * - GHSA-2wm5-q62r-hmrv by pinning colord to 2.9.4
  * - GHSA-28wg-ghj8-5hjv and GHSA-2v37-7h3g-55p8 by pinning nanoid to 3.3.18
  * - GHSA-7c78-jf6q-g5cm by pinning tmp to 0.2.7
+ * - GHSA-ghv9-86vm-4v8m by pinning cross-spawn to 7.1.2
+ * - GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 by pinning minimatch to 11.0.10
+ * - GHSA-37g9-w4hg-h9qr by pinning ws to 8.23.1
+ * - GHSA-c6wh-w8c3-cv3g by pinning glob to 14.0.7
  */
 runNpmAudit({
     ignoredGHSAs: [

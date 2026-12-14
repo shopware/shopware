@@ -54,7 +54,7 @@ final readonly class CreditNoteDataProvider extends AbstractDocumentDataProvider
         CreditOrderReducer::reduce($input->order, $creditItems);
 
         $invoice = $this->invoiceDataProvider->provideRenderingData($input, $context);
-        $lineItems = LineItemView::listFromCreditItems($input->order);
+        $lineItems = LineItemView::listFromCreditItems($input->order, $invoice->taxExemption);
 
         return CreditNoteRenderData::fromInvoice(
             $invoice,

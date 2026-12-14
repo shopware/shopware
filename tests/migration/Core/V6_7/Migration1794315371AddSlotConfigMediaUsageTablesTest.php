@@ -41,7 +41,7 @@ class Migration1794315371AddSlotConfigMediaUsageTablesTest extends TestCase
     {
         (new Migration1794315371AddSlotConfigMediaUsageTables())->update($this->connection);
         (new Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates())->update($this->connection);
-        (new IndexerQueuer($this->connection))->finishIndexer(array_map(static fn (string $table) => $table . '.indexer', self::TABLES));
+        (new IndexerQueuer($this->connection))->finishIndexer(array_map(static fn (string $table): string => $table . '.indexer', self::TABLES));
     }
 
     public function testGetCreationTimestamp(): void

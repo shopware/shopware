@@ -385,6 +385,15 @@ For extension developers:
 - The new Twig function `sw_eu_vat_id_patterns()` returns the VAT ID patterns of all EU member states.
 - `CountryStateSelectPlugin::_getFormFieldToggleInstance()` and `_onFormFieldToggleChange()` are deprecated and will be removed in 6.8.0.
 
+### Documents and order flows use the order language whatever the Administration content language
+
+Document renderers now load the order in its own language, then that language's parent, then the system language.
+Flows and other listeners of order, transaction, delivery, capture and capture refund status changes get the same language chain in their context.
+App webhooks for these events send order data translated through that chain.
+The content language selected in the Administration is no longer part of that fallback, so translated data such as country, shipping method and payment method names no longer goes missing when that language has no translation.
+Status mails are no longer refused when that language has no translation of the mail template.
+A custom renderer that extends `AbstractDocumentRenderer` can build the same chain from a `getOrdersLanguageId()` row with `getOrderLanguageIdChain()`.
+
 ### Flows generate the delivery note of the shipment that changed
 
 When an order has more than one shipment, the Flow Builder action "Generate document" (`action.generate.document`) creates the delivery note of the shipment the flow carries as `orderDelivery`, for example on the delivery state triggers.

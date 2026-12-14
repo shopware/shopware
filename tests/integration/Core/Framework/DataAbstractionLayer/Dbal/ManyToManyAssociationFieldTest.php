@@ -12,6 +12,7 @@ use Shopware\Core\Content\Product\Aggregate\ProductManufacturerTranslation\Produ
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
@@ -19,10 +20,14 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\PartialEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Tax\TaxDefinition;
+use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Shopware\Core\Test\TestDefaults;
 
 /**
  * @internal
@@ -113,6 +118,33 @@ class ManyToManyAssociationFieldTest extends TestCase
         static::assertInstanceOf(EntityWrittenEvent::class, $writtenEvent->getEventByEntityName(ProductCategoryDefinition::ENTITY_NAME));
         static::assertInstanceOf(EntityWrittenEvent::class, $writtenEvent->getEventByEntityName(ProductDefinition::ENTITY_NAME));
         static::assertInstanceOf(EntityWrittenEvent::class, $writtenEvent->getEventByEntityName(ProductTranslationDefinition::ENTITY_NAME));
+    }
+
+    public function testReadProductsWithNegatedToManyAssociationFilter(): void
+    {
+        $ids = new IdsCollection();
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'included'))
+                ->price(10)
+                ->category('category')
+                ->build(),
+            (new ProductBuilder($ids, 'excluded'))
+                ->price(10)
+                ->category('category')
+                ->visibility()
+                ->build(),
+        ], $this->context);
+
+        $criteria = new Criteria([$ids->get('category')]);
+        $criteria->getAssociation('products')->addFilter(new NotFilter(NotFilter::CONNECTION_AND, [
+            new EqualsAnyFilter('visibilities.salesChannelId', [TestDefaults::SALES_CHANNEL]),
+        ]));
+
+        $category = $this->categoryRepository->search($criteria, $this->context)->first();
+
+        static::assertNotNull($category);
+        static::assertNotNull($category->getProducts());
+        static::assertSame([$ids->get('included')], array_values($category->getProducts()->getIds()));
     }
 
     public function testReadPartialWithoutAssociationFields(): void

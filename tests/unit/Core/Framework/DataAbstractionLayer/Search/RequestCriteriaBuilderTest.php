@@ -98,7 +98,7 @@ class RequestCriteriaBuilderTest extends TestCase
 
     public function testQueryCriteriaAreReadFromTheBody(): void
     {
-        $request = Request::create('/api/search/product?limit=10', 'QUERY', ['limit' => 2, 'page' => 3]);
+        $request = Request::create('/api/search/product?limit=10&_criteria=not-compressed', 'QUERY', ['limit' => 2, 'page' => 3]);
 
         $criteria = $this->requestCriteriaBuilder->handleRequest($request, new Criteria(), new ProductDefinition(), Context::createDefaultContext());
 
@@ -1455,6 +1455,7 @@ class RequestCriteriaBuilderTest extends TestCase
         ];
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testIncludeSearchInfoHeaderIsReadWithCompressedCriteria(): void
     {
         $request = new Request([
@@ -1474,6 +1475,7 @@ class RequestCriteriaBuilderTest extends TestCase
         static::assertTrue($criteria->hasState(Criteria::STATE_DISABLE_SEARCH_INFO));
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testCompressedCriteriaParameter(): void
     {
         $criteriaData = [
@@ -1509,6 +1511,7 @@ class RequestCriteriaBuilderTest extends TestCase
         static::assertSame(['product', 'category'], $criteria->getIncludes());
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testCompressedCriteriaParameterTakesPrecedenceOverIndividualParameters(): void
     {
         $criteriaData = [
@@ -1551,6 +1554,7 @@ class RequestCriteriaBuilderTest extends TestCase
         static::assertSame(['product.active'], $filter->getFields());
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testIndividualParametersAreKeptNextToCompressedCriteria(): void
     {
         $encodedCriteria = self::gzipAndBase64UrlEncode(json_encode([
@@ -1578,6 +1582,7 @@ class RequestCriteriaBuilderTest extends TestCase
         static::assertCount(1, $criteria->getFilters());
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testCompressedCriteriaFieldReplacesTheIndividualParameterAsAWhole(): void
     {
         $encodedCriteria = self::gzipAndBase64UrlEncode(json_encode([
@@ -1607,6 +1612,7 @@ class RequestCriteriaBuilderTest extends TestCase
     }
 
     #[WithoutErrorHandler]
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testInvalidCompressedCriteriaParameterThrowsException(): void
     {
         // Test integration with invalid base64 - detailed unit tests are in CompressedCriteriaDecoderTest
@@ -1625,6 +1631,7 @@ class RequestCriteriaBuilderTest extends TestCase
         );
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testCompressedCriteriaParameterPreparedInJS(): void
     {
         // This is a real-world example of encoded criteria

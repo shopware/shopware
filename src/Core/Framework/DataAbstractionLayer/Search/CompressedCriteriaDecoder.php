@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\DataAbstractionLayer\Search;
 
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Base64;
 use Shopware\Core\Framework\Util\Exception\Base64DecodingException;
@@ -48,6 +49,18 @@ class CompressedCriteriaDecoder
      */
     public function decode(string $encodedCriteria): array
     {
+        if (Feature::isActive('v6.8.0.0')) {
+            throw DataAbstractionLayerException::invalidCompressedCriteriaParameter(
+                'Compressed criteria are no longer supported. Use a QUERY request with a JSON body where supported, a POST request where available, or plain query parameters instead.'
+            );
+        }
+
+        // @deprecated tag:v6.8.0 - Remove compressed GET criteria decoding and its callers.
+        Feature::triggerDeprecationOrThrow(
+            'v6.8.0.0',
+            'The compressed "_criteria" parameter in GET requests is deprecated and will be removed in v6.8.0.0. Use a QUERY request with a JSON body where supported, a POST request where available, or plain query parameters instead.'
+        );
+
         // Hard limit to avoid overloading
         if (\strlen($encodedCriteria) > $this->compressedCriteriaLengthLimit) {
             throw DataAbstractionLayerException::invalidCompressedCriteriaParameter('The _criteria parameter is too long');

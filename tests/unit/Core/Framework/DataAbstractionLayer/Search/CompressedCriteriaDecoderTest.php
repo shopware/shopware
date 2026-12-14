@@ -8,8 +8,12 @@ use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CompressedCriteriaDecoder;
+use Shopware\Core\Framework\Feature;
+use Shopware\Core\Framework\Feature\Triggerer;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Framework\Util\Base64;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 
 /**
  * @internal
@@ -18,6 +22,8 @@ use Shopware\Core\Framework\Util\Base64;
 #[CoversClass(CompressedCriteriaDecoder::class)]
 class CompressedCriteriaDecoderTest extends TestCase
 {
+    use EnvTestBehaviour;
+
     private CompressedCriteriaDecoder $decoder;
 
     protected function setUp(): void
@@ -29,6 +35,7 @@ class CompressedCriteriaDecoderTest extends TestCase
      * @param array<string, mixed> $criteriaData
      */
     #[DataProvider('validCriteriaProvider')]
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testDecodeValidCriteria(array $criteriaData): void
     {
         $encoded = self::encodeCompressedCriteria($criteriaData);
@@ -101,6 +108,7 @@ class CompressedCriteriaDecoderTest extends TestCase
 
     #[DataProvider('invalidCriteriaParameterProvider')]
     #[WithoutErrorHandler]
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testInvalidCriteriaParameterThrowsException(string $encodedCriteria, string $expectedMessage): void
     {
         $this->expectExceptionObject(DataAbstractionLayerException::invalidCompressedCriteriaParameter($expectedMessage));
@@ -108,6 +116,7 @@ class CompressedCriteriaDecoderTest extends TestCase
     }
 
     #[WithoutErrorHandler]
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testDecodeThrowsExceptionWhenDecompressedSizeExceedsLimit(): void
     {
         $decoder = new CompressedCriteriaDecoder(
@@ -127,6 +136,7 @@ class CompressedCriteriaDecoderTest extends TestCase
         $decoder->decode($encoded);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testCustomCompressedLengthLimit(): void
     {
         $decoder = new CompressedCriteriaDecoder(compressedCriteriaLengthLimit: 100);
@@ -136,6 +146,41 @@ class CompressedCriteriaDecoderTest extends TestCase
         $this->expectExceptionObject(DataAbstractionLayerException::invalidCompressedCriteriaParameter('The _criteria parameter is too long'));
 
         $decoder->decode($tooLongString);
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testCompressedGetCriteriaEmitsDeprecationBeforeNextMajor(): void
+    {
+        $triggerer = $this->createMock(Triggerer::class);
+        $triggerer->expects($this->once())->method('deprecation')->with(
+            '',
+            '',
+            'The compressed "_criteria" parameter in GET requests is deprecated and will be removed in v6.8.0.0. Use a QUERY request with a JSON body where supported, a POST request where available, or plain query parameters instead.',
+        );
+        $previousTriggerer = Feature::$triggerer;
+        $previousEmitDeprecations = Feature::$emitDeprecations;
+        $this->setEnvVars(['TESTS_RUNNING' => false]);
+        Feature::$triggerer = $triggerer;
+        Feature::$emitDeprecations = true;
+
+        try {
+            static::assertSame(['limit' => 2], $this->decoder->decode(self::encodeCompressedCriteria(['limit' => 2])));
+        } finally {
+            Feature::$triggerer = $previousTriggerer;
+            Feature::$emitDeprecations = $previousEmitDeprecations;
+        }
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Remove with the compressed GET criteria support.
+     */
+    public function testCompressedGetCriteriaIsRejectedInNextMajor(): void
+    {
+        $this->expectExceptionObject(DataAbstractionLayerException::invalidCompressedCriteriaParameter(
+            'Compressed criteria are no longer supported. Use a QUERY request with a JSON body where supported, a POST request where available, or plain query parameters instead.'
+        ));
+
+        $this->decoder->decode(self::encodeCompressedCriteria(['limit' => 2]));
     }
 
     /**

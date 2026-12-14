@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
@@ -116,6 +117,8 @@ class CategoryListRouteTest extends TestCase
 
     public function testQueryParametersAreAppliedNextToCompressedCriteria(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $compressed = gzencode(json_encode(['includes' => ['category' => ['id', 'name']]], \JSON_THROW_ON_ERROR));
         static::assertNotFalse($compressed, 'Gzip compressing failed');
 

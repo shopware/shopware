@@ -542,6 +542,14 @@ Store API catalog, navigation, CMS, media, reference-data and customer account r
 Send the same JSON body as for POST; for breadcrumbs, snippets and product purchase limits, send the former query-string fields in the JSON body.
 Order lookup can also log a guest customer in and does not accept QUERY.
 
+### Compressed GET criteria deprecated
+
+The compressed `_criteria` query parameter in GET requests is deprecated for the Admin API, Store API and storefront and will be removed in 6.8.
+It continues to work in 6.7 and emits a deprecation notice in debug mode.
+Send the decoded JSON object as a `QUERY` body with `Content-Type: application/json` where the route supports QUERY, or use its POST body where available.
+For storefront routes, send ordinary query parameters instead.
+Plain GET query parameters remain supported.
+
 ### Guest order lookup and document downloads accept internationalized email domains
 
 Guest order lookup and document downloads now accept the original Unicode-domain email address used at checkout, alongside its ASCII domain form.

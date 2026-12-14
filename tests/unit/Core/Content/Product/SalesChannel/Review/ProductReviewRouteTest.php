@@ -32,6 +32,7 @@ use Shopware\Core\Framework\Util\Base64;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -208,59 +209,14 @@ class ProductReviewRouteTest extends TestCase
     #[DataProvider('requestedCountModeProvider')]
     public function testLoadPreservesRequestedCountMode(string $requestType, int|string|null $countMode, int $expectedMode): void
     {
-        $context = Generator::generateSalesChannelContext();
-        $this->config->set('core.listing.showReview', true, $context->getSalesChannelId());
-        $this->config->set('core.listing.reviewsPerPage', 10, $context->getSalesChannelId());
+        $this->assertRequestedCountMode($requestType, $countMode, $expectedMode);
+    }
 
-        $definition = new ProductReviewDefinition();
-        $registry = new StaticDefinitionInstanceRegistry([$definition], Validation::createValidator(), new StaticEntityWriterGateway());
-        $parser = new AggregationParser();
-        $builder = new RequestCriteriaBuilder(
-            $parser,
-            new ApiCriteriaValidator($registry),
-            new CriteriaArrayConverter($parser),
-            new CompressedCriteriaDecoder(),
-            100,
-        );
-
-        $payload = ['page' => 3];
-        if ($countMode !== null) {
-            $payload['total-count-mode'] = $countMode;
-        }
-
-        if ($requestType === 'compressed GET') {
-            $compressed = gzencode(json_encode($payload, \JSON_THROW_ON_ERROR));
-            static::assertNotFalse($compressed);
-            $request = new Request([
-                '_criteria' => Base64::urlEncode($compressed),
-                'total-count-mode' => $countMode === null ? 'none' : 'exact',
-            ]);
-        } elseif ($requestType === Request::METHOD_POST) {
-            $request = new Request(
-                query: ['total-count-mode' => $countMode === null ? 'none' : 'exact'],
-                request: $payload,
-            );
-            $request->setMethod(Request::METHOD_POST);
-        } else {
-            $request = new Request(
-                query: $payload,
-                request: ['total-count-mode' => $countMode === null ? 'none' : 'exact'],
-            );
-        }
-
-        $criteria = $builder->handleRequest($request, new Criteria(), $definition, $context->getContext());
-        $route = new ProductReviewRoute(
-            new StaticEntityRepository([new ProductReviewCollection()]),
-            $this->config,
-            $this->cacheTagCollector,
-            new ExtensionDispatcher(new EventDispatcher()),
-        );
-
-        $result = $route->load(Uuid::randomHex(), $request, $context, $criteria)->getResult();
-
-        static::assertSame(10, $result->getCriteria()->getLimit());
-        static::assertSame(20, $result->getCriteria()->getOffset());
-        static::assertSame($expectedMode, $result->getCriteria()->getTotalCountMode());
+    #[DataProvider('compressedCountModeProvider')]
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testLoadPreservesCompressedGetCountMode(int|string|null $countMode, int $expectedMode): void
+    {
+        $this->assertRequestedCountMode('compressed GET', $countMode, $expectedMode);
     }
 
     /**
@@ -268,7 +224,7 @@ class ProductReviewRouteTest extends TestCase
      */
     public static function requestedCountModeProvider(): iterable
     {
-        foreach ([Request::METHOD_GET, Request::METHOD_POST, 'compressed GET'] as $requestType) {
+        foreach ([Request::METHOD_GET, Request::METHOD_POST, Request::METHOD_QUERY] as $requestType) {
             yield $requestType . ' without count mode defaults to exact' => [$requestType, null, Criteria::TOTAL_COUNT_MODE_EXACT];
             yield $requestType . ' preserves disabled counting' => [$requestType, 'none', Criteria::TOTAL_COUNT_MODE_NONE];
             yield $requestType . ' preserves exact counting' => [$requestType, 'exact', Criteria::TOTAL_COUNT_MODE_EXACT];
@@ -276,6 +232,19 @@ class ProductReviewRouteTest extends TestCase
             yield $requestType . ' preserves numeric disabled counting' => [$requestType, 0, Criteria::TOTAL_COUNT_MODE_NONE];
             yield $requestType . ' preserves numeric next-page counting' => [$requestType, 2, Criteria::TOTAL_COUNT_MODE_NEXT_PAGES];
         }
+    }
+
+    /**
+     * @return iterable<string, array{int|string|null, int}>
+     */
+    public static function compressedCountModeProvider(): iterable
+    {
+        yield 'no count mode defaults to exact' => [null, Criteria::TOTAL_COUNT_MODE_EXACT];
+        yield 'disabled counting' => ['none', Criteria::TOTAL_COUNT_MODE_NONE];
+        yield 'exact counting' => ['exact', Criteria::TOTAL_COUNT_MODE_EXACT];
+        yield 'next-page counting' => ['next-pages', Criteria::TOTAL_COUNT_MODE_NEXT_PAGES];
+        yield 'numeric disabled counting' => [0, Criteria::TOTAL_COUNT_MODE_NONE];
+        yield 'numeric next-page counting' => [2, Criteria::TOTAL_COUNT_MODE_NEXT_PAGES];
     }
 
     public function testLoadKeepsExplicitRequestLimit(): void
@@ -423,6 +392,63 @@ class ProductReviewRouteTest extends TestCase
 
         static::assertSame(5, $response->getResult()->getCriteria()->getLimit());
         static::assertSame(5, $response->getResult()->getCriteria()->getOffset());
+    }
+
+    private function assertRequestedCountMode(string $requestType, int|string|null $countMode, int $expectedMode): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $this->config->set('core.listing.showReview', true, $context->getSalesChannelId());
+        $this->config->set('core.listing.reviewsPerPage', 10, $context->getSalesChannelId());
+
+        $definition = new ProductReviewDefinition();
+        $registry = new StaticDefinitionInstanceRegistry([$definition], Validation::createValidator(), new StaticEntityWriterGateway());
+        $parser = new AggregationParser();
+        $builder = new RequestCriteriaBuilder(
+            $parser,
+            new ApiCriteriaValidator($registry),
+            new CriteriaArrayConverter($parser),
+            new CompressedCriteriaDecoder(),
+            100,
+        );
+
+        $payload = ['page' => 3];
+        if ($countMode !== null) {
+            $payload['total-count-mode'] = $countMode;
+        }
+
+        if ($requestType === 'compressed GET') {
+            $compressed = gzencode(json_encode($payload, \JSON_THROW_ON_ERROR));
+            static::assertNotFalse($compressed);
+            $request = new Request([
+                '_criteria' => Base64::urlEncode($compressed),
+                'total-count-mode' => $countMode === null ? 'none' : 'exact',
+            ]);
+        } elseif (\in_array($requestType, [Request::METHOD_POST, Request::METHOD_QUERY], true)) {
+            $request = new Request(
+                query: ['total-count-mode' => $countMode === null ? 'none' : 'exact'],
+                request: $payload,
+            );
+            $request->setMethod($requestType);
+        } else {
+            $request = new Request(
+                query: $payload,
+                request: ['total-count-mode' => $countMode === null ? 'none' : 'exact'],
+            );
+        }
+
+        $criteria = $builder->handleRequest($request, new Criteria(), $definition, $context->getContext());
+        $route = new ProductReviewRoute(
+            new StaticEntityRepository([new ProductReviewCollection()]),
+            $this->config,
+            $this->cacheTagCollector,
+            new ExtensionDispatcher(new EventDispatcher()),
+        );
+
+        $result = $route->load(Uuid::randomHex(), $request, $context, $criteria)->getResult();
+
+        static::assertSame(10, $result->getCriteria()->getLimit());
+        static::assertSame(20, $result->getCriteria()->getOffset());
+        static::assertSame($expectedMode, $result->getCriteria()->getTotalCountMode());
     }
 
     /**

@@ -99,7 +99,7 @@ class EntityReadTool extends McpToolResponse { ... }
 
 - The attribute is **repeatable** — add multiple `#[McpToolRequires]` lines when a tool needs more than one privilege.
 - Use `entityParam` + `operations` for entity tools where the privilege depends on the `$entity` parameter passed at runtime. The Admin UI renders this as `<entity>:read` with a tooltip.
-- Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, `recordsArgument` with `entityParam` and `operations: ['create', 'update']`, or `operationsArgument` with `entityParam` and `operations: ['create', 'update', 'delete']` for a batch of sync operations. See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor applies the PHP defaults of `__invoke()` to an argument the call leaves out or sets to null, as the SDK does, so a `dryRun` needs a `true` default to make a dry run the default.
+- Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, `recordsArgument` with `entityParam` and `operations: ['create', 'update']`, or `operationsArgument` with `entityParam` and `operations: ['create', 'update', 'delete']` for a batch of sync operations (`shopware-entity-sync`). `modeArgument` goes with `recordsArgument` for a tool whose mode argument names the one operation it performs (`shopware-entity-upsert`). See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor applies the PHP defaults of `__invoke()` to an argument the call leaves out or sets to null, as the SDK does, so a `dryRun` needs a `true` default to make a dry run the default.
 - A tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead; it grants nothing at runtime. PHPStan (`shopware.mcpAdminToolMissingRequires`) requires exactly one of the two attributes on every Admin API tool, see `../AGENTS.md`.
 
 ### Current privilege declarations (core tools)
@@ -357,7 +357,7 @@ App tools from `mcp.xml` carry no annotations yet.
 - `SystemConfigReadTool` (`shopware-system-config-read`) -- read shop configuration
 
 ## Write tools
-- `EntityUpsertTool` (`shopware-entity-upsert`) -- create/update entities (dryRun wraps in transaction + rollback)
+- `EntityUpsertTool` (`shopware-entity-upsert`) -- create/update entities (dryRun wraps in transaction + rollback); `mode` `create` and `update` match every record by its full primary key through `McpRecordExistence`, so an entity without an `id`, such as a translation or a mapping, is matched by its key fields
 - `EntityDeleteTool` (`shopware-entity-delete`) -- delete entities (dryRun shows cascade impact). Mapping entities with a composite primary key (`product_category`, `product_property`, ...) take objects naming every key field; this is how a many-to-many link is removed, because `shopware-entity-upsert` can only add links
 - `EntitySyncTool` (`shopware-entity-sync`) -- bulk writes through `SyncService`: many upsert and delete operations, also on several entities, in one call (see below)
 - `SystemConfigWriteTool` (`shopware-system-config-write`) -- update configuration values

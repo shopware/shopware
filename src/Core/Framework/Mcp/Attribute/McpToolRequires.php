@@ -23,7 +23,7 @@ use Shopware\Core\Framework\Log\Package;
  *   #[McpToolRequires(entityParam: 'entity', operations: ['read'])]
  *   — renders as "<entity>:read" in the UI and CLI
  *
- * A privilege that is not needed by every call is conditional. Add one of these to the instance, see
+ * A privilege that is not needed by every call is conditional. Add these conditions to the instance, see
  * adr/2026-12-03-mcp-conditional-privileges.md:
  *
  * - `whenArgument` (with `whenArgumentEquals`): needed only when the call sets that argument, or sets it to that value.
@@ -44,6 +44,11 @@ use Shopware\Core\Framework\Log\Package;
  *   and `update` per record like `recordsArgument`, so the batch needs the privileges of all of its operations.
  *   The executor looks the ids up with one query per entity of the batch.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations')]
+ * - `modeArgument` (with `entityParam`, usually together with `recordsArgument`): the argument names the one operation the
+ *   call performs. A value that is one of the `operations` needs only that operation, and no ids are looked up.
+ *   `upsert` keeps the other conditions of the instance, and so does leaving out an argument without a default, while
+ *   a call that leaves it out gets its default otherwise. Any other value needs every operation.
+ *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
  *
  * Always pass the arguments by name, as in the examples. The position of a parameter is not stable, as further
  * conditions may be added, so a positional call can break.
@@ -66,6 +71,7 @@ final class McpToolRequires
      * @param bool $exceptDryRun the privilege is not needed while the `dryRun` argument, or its default when the call leaves it out, is true; any other value needs it
      * @param string|null $recordsArgument the argument that holds the records to create or update, as a JSON string
      * @param string|null $operationsArgument the argument that holds the operations of a batch, as a JSON string
+     * @param string|null $modeArgument the argument that names the one operation of $operations the call performs, or `upsert` to decide by the other conditions
      */
     public function __construct(
         public readonly ?string $privilege = null,
@@ -76,6 +82,7 @@ final class McpToolRequires
         public readonly bool $exceptDryRun = false,
         public readonly ?string $recordsArgument = null,
         public readonly ?string $operationsArgument = null,
+        public readonly ?string $modeArgument = null,
     ) {
     }
 }

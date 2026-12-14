@@ -29,6 +29,7 @@ use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
 use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
+use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\MessageQueue\AsyncMessageInterface;
 use Shopware\Core\Framework\MessageQueue\Middleware\DryRunMiddleware;
 use Shopware\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
@@ -112,7 +113,7 @@ class McpDryRunSideEffectsTest extends TestCase
         $contextProvider->method('getContext')->willReturn($this->context);
 
         $registry = $container->get(DefinitionInstanceRegistry::class);
-        $this->upsertTool = new EntityUpsertTool($registry, $contextProvider, $this->connection, $container->get(McpWritePayloadValidator::class));
+        $this->upsertTool = new EntityUpsertTool($registry, $contextProvider, $this->connection, $container->get(McpWritePayloadValidator::class), new McpRecordExistence($this->connection));
         $this->deleteTool = new EntityDeleteTool($registry, $contextProvider, $this->connection);
         $this->syncTool = new EntitySyncTool(
             $container->get(SyncService::class),

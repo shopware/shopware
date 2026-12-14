@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
+use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 
 /**
  * @internal
@@ -128,7 +129,7 @@ class McpToolPrivilegeReferenceHandlerTest extends TestCase
                 $this->rule('order:read'),
                 $this->rule('order:update', whenArgument: 'orderAction', exceptDryRun: true),
             ],
-        ], ['shopware-order-state', 'shopware-closure-tool'], $appPrivileges, static::createStub(DefinitionInstanceRegistry::class), static::createStub(Connection::class));
+        ], ['shopware-order-state', 'shopware-closure-tool'], $appPrivileges, static::createStub(DefinitionInstanceRegistry::class), new McpRecordExistence(static::createStub(Connection::class)));
 
         return new McpToolPrivilegeReferenceHandler($inner, $enforcer, $contextProvider);
     }
@@ -139,7 +140,7 @@ class McpToolPrivilegeReferenceHandlerTest extends TestCase
     }
 
     /**
-     * @return array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string}
+     * @return array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, modeArgument: ?string}
      */
     private function rule(string $privilege, ?string $whenArgument = null, bool $exceptDryRun = false): array
     {
@@ -152,6 +153,7 @@ class McpToolPrivilegeReferenceHandlerTest extends TestCase
             'exceptDryRun' => $exceptDryRun,
             'recordsArgument' => null,
             'operationsArgument' => null,
+            'modeArgument' => null,
         ];
     }
 }

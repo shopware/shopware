@@ -86,6 +86,15 @@ parameters:
             path: tests/unit/Core/Test/PHPUnit/TelemetryInfoFactory.php
             reportUnmatched: false
 
+        # lcobucci/jwt 5.7 deprecates the constraint, its replacement validates differently and needs its own change
+        -
+            message: '#deprecated class Lcobucci\\JWT\\Validation\\Constraint\\LooseValidAt#'
+            paths:
+                - src/Core/Framework/Api/OAuth/JWTConfigurationFactory.php
+                - src/Core/Framework/Sso/TokenService/IdTokenParser.php
+                - tests/unit/Core/Framework/JWT/SalesChannel/JWTGeneratorTest.php
+            reportUnmatched: false
+
         # Route scopes for controllers
         -
            message: '#.* has no route scope defined.*#'

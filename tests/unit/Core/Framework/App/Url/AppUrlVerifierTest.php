@@ -631,7 +631,7 @@ class AppUrlVerifierTest extends TestCase
         yield 'a release without the verify endpoint answers APP_URL' => [new MockResponse('{"errors":[{"code":"0","status":"404","title":"Not Found","detail":"No route found for \u0022GET https:\/\/example.com\/api\/app-system\/shop\/verify\u0022"}]}', ['http_code' => 404])];
         yield 'a release that answers an unknown token with 400 answers APP_URL' => [new MockResponse('[]', ['http_code' => 400])];
         yield 'a proxy cannot reach the shop' => [new MockResponse('bad gateway', ['http_code' => 502])];
-        yield 'APP_URL is unreachable' => [fn () => throw new TransportException('network down')];
+        yield 'APP_URL is unreachable' => [fn (): never => throw new TransportException('network down')];
     }
 
     #[DataProvider('answersThatFailTheRegistrationCheck')]

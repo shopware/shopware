@@ -46,7 +46,7 @@ class McpToolReadOnlyAnnotationRuleTest extends RuleTestCase
         yield 'annotations without readOnlyHint' => ['ReadPrivilegeWithoutReadOnlyHint', 9];
         yield 'entity privilege with read operation' => ['DynamicReadPrivilegeWithoutAnnotation', 8];
         yield 'tool attribute on __invoke' => ['ReadPrivilegeOnInvokeWithoutAnnotation', 11];
-        yield 'annotations null' => ['ReadPrivilegeWithAnnotationsNull', 9];
+        yield 'annotations null' => ['ReadPrivilegeWithAnnotationsNull', 8];
         yield 'positional annotations without readOnlyHint' => ['ReadPrivilegeWithPositionalToolArgumentsWithoutReadOnlyHint', 9];
     }
 

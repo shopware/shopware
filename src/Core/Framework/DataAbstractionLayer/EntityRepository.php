@@ -26,7 +26,6 @@ use Shopware\Core\Framework\Struct\ArrayEntity;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Profiling\Profiler;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-use Symfony\Component\VarExporter\LazyGhostTrait;
 
 /**
  * @final
@@ -36,7 +35,8 @@ use Symfony\Component\VarExporter\LazyGhostTrait;
 #[Package('framework')]
 class EntityRepository
 {
-    use LazyGhostTrait;
+    // @deprecated tag:v6.8.0 - the lazy ghost methods of Symfony's `LazyGhostTrait` will be removed, use native lazy objects instead
+    use SymfonyLazyGhostTrait;
 
     /**
      * @internal

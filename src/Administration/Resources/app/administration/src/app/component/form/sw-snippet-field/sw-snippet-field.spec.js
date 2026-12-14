@@ -5,6 +5,8 @@
 import { mount } from '@vue/test-utils';
 import uuid from 'test/_helper_/uuid';
 
+let localeSearchCalls = [];
+
 async function createWrapper(systemLanguageIso = '', translations = [], customOptions = {}) {
     return mount(await wrapTestComponent('sw-snippet-field', { sync: true }), {
         global: {
@@ -31,7 +33,7 @@ async function createWrapper(systemLanguageIso = '', translations = [], customOp
                 validationService: {},
                 repositoryFactory: {
                     create: (entity) => ({
-                        search: () => {
+                        search: (...args) => {
                             if (entity === 'snippet_set') {
                                 const mockLanguages = new Array(30).fill(null).reduce((accumulator, _, index) => {
                                     accumulator.push({
@@ -60,17 +62,20 @@ async function createWrapper(systemLanguageIso = '', translations = [], customOp
                                 );
                             }
 
-                            if (entity === 'language') {
+                            if (entity === 'locale') {
+                                localeSearchCalls.push(args);
+
                                 return Promise.resolve(
-                                    createEntityCollection([
-                                        {
-                                            name: 'default language',
-                                            locale: {
-                                                code: systemLanguageIso,
-                                            },
-                                            id: uuid.get('default language'),
-                                        },
-                                    ]),
+                                    createEntityCollection(
+                                        systemLanguageIso
+                                            ? [
+                                                  {
+                                                      code: systemLanguageIso,
+                                                      id: uuid.get('default locale'),
+                                                  },
+                                              ]
+                                            : [],
+                                    ),
                                 );
                             }
 
@@ -102,6 +107,10 @@ function createEntityCollection(entities = []) {
 }
 
 describe('src/app/component/form/sw-snippet-field', () => {
+    beforeEach(() => {
+        localeSearchCalls = [];
+    });
+
     it('should show admin language translation of snippet field', async () => {
         Shopware.Store.get('session').currentLocale = 'de-DE';
 
@@ -197,6 +206,37 @@ describe('src/app/component/form/sw-snippet-field', () => {
 
         const textField = wrapper.find('input');
         expect(textField.element.value).toBe('deutsch');
+
+        const [[criteria, , cacheOptions]] = localeSearchCalls;
+        expect(criteria.filters).toEqual([
+            {
+                type: 'equals',
+                field: 'languages.id',
+                value: Shopware.Context.api.systemLanguageId,
+            },
+        ]);
+        expect(criteria.includes).toEqual({ locale: ['code'] });
+        expect(cacheOptions.cacheKey).toEqual(['system-language-locale', Shopware.Context.api.systemLanguageId]);
+    });
+
+    it('should show en-GB translation when the system language has no locale', async () => {
+        Shopware.Store.get('session').currentLocale = 'nl-NL';
+
+        const wrapper = await createWrapper('', [
+            {
+                author: 'testUser',
+                id: null,
+                value: 'english',
+                origin: null,
+                resetTo: 'english',
+                translationKey: 'test.snippet',
+                setId: uuid.get('en-GB'),
+            },
+        ]);
+
+        await flushPromises();
+
+        expect(wrapper.find('input').element.value).toBe('english');
     });
 
     it('should show en-GB language translation of snippet field', async () => {

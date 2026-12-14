@@ -8,8 +8,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldAccessorBuilder\JsonFieldAccessorBuilder;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\Log\Package;
@@ -59,7 +62,7 @@ class JsonFieldAccessorBuilderTest extends TestCase
 
         $jsonValue = 'JSON_EXTRACT(`product`.`data`, \'$.createdAt\')';
         static::assertSame(
-            'IF(JSON_TYPE(' . $jsonValue . ') != "NULL", CAST(JSON_UNQUOTE(' . $jsonValue . ') AS datetime(3)), NULL)',
+            'IF(JSON_TYPE(' . $jsonValue . ') != \'NULL\', CAST(JSON_UNQUOTE(' . $jsonValue . ') AS datetime(3)), NULL)',
             $this->createBuilderWithQuoting()->buildAccessor('product', $field, Context::createDefaultContext(), 'data.createdAt'),
         );
     }
@@ -72,6 +75,54 @@ class JsonFieldAccessorBuilderTest extends TestCase
             '`product`.`data`',
             $this->createBuilderWithQuoting()->buildAccessor('product', $field, Context::createDefaultContext(), 'data'),
         );
+    }
+
+    #[DataProvider('embeddedFieldProvider')]
+    public function testBuildAccessorUsesSingleQuotedStringLiterals(Field $embeddedField, string $path, string $expected): void
+    {
+        $field = new JsonField('data', 'data', [$embeddedField]);
+
+        static::assertSame(
+            $expected,
+            $this->createBuilderWithQuoting()->buildAccessor('product', $field, Context::createDefaultContext(), $path),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{Field, string, string}>
+     */
+    public static function embeddedFieldProvider(): iterable
+    {
+        $jsonValue = 'JSON_EXTRACT(`product`.`data`, \'$.value\')';
+
+        yield 'string' => [
+            new StringField('value', 'value'),
+            'data.value',
+            'IF(JSON_TYPE(' . $jsonValue . ') != \'NULL\', CONVERT(JSON_UNQUOTE(' . $jsonValue . ') USING utf8mb4) COLLATE utf8mb4_unicode_ci, NULL)',
+        ];
+        yield 'bool' => [
+            new BoolField('value', 'value'),
+            'data.value',
+            'IF(JSON_TYPE(' . $jsonValue . ') != \'NULL\', IF(JSON_UNQUOTE(' . $jsonValue . ') != \'true\' AND JSON_UNQUOTE(' . $jsonValue . ') = 0, 0, 1), NULL)',
+        ];
+        yield 'float' => [
+            new FloatField('value', 'value'),
+            'data.value',
+            'IF(JSON_TYPE(' . $jsonValue . ') != \'NULL\', JSON_UNQUOTE(' . $jsonValue . ') + 0.0, NULL)',
+        ];
+        yield 'date' => [
+            new DateField('value', 'value'),
+            'data.value',
+            'IF(JSON_TYPE(' . $jsonValue . ') != \'NULL\', CAST(JSON_UNQUOTE(' . $jsonValue . ') AS DATE), NULL)',
+        ];
+
+        $hyphenatedValue = 'JSON_EXTRACT(`product`.`data`, \'$."my-key"\')';
+
+        yield 'hyphenated key' => [
+            new StringField('my-key', 'my-key'),
+            'data.my-key',
+            'IF(JSON_TYPE(' . $hyphenatedValue . ') != \'NULL\', CONVERT(JSON_UNQUOTE(' . $hyphenatedValue . ') USING utf8mb4) COLLATE utf8mb4_unicode_ci, NULL)',
+        ];
     }
 
     private function createBuilderWithQuoting(): JsonFieldAccessorBuilder

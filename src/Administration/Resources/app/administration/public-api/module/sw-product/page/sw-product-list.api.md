@@ -114,4 +114,5 @@ refs
 
 notes
   unresolved data data() { const data = { products: null, currencies: [], sortBy: 'autoIncrement',...
+  unresolved options setup
 ```

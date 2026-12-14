@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
+use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -134,6 +135,8 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
      * endpoint, the CLI command and the Admin UI. `tool_privilege_rules` keeps each attribute with its
      * conditions, and McpToolPrivilegeEnforcer enforces it before the tool runs. `tool_names` lists every class-based
      * tool, so the enforcer tells them from app tools, which have no class and are read from the app storage.
+     * `tool_argument_defaults` keeps the PHP defaults of the `__invoke()` parameters the rules read, see
+     * argumentDefaults().
      */
     private function buildToolPrivilegeMap(ContainerBuilder $container, string $tag, string $paramPrefix): void
     {
@@ -145,6 +148,9 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
 
         /** @var list<string> $toolNames */
         $toolNames = [];
+
+        /** @var array<string, array<string, mixed>> $defaultMap tool-name => argument => default */
+        $defaultMap = [];
 
         foreach ($this->toolServiceIds($container, $tag) as $serviceId) {
             $definition = $container->getDefinition($serviceId);
@@ -161,10 +167,12 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
             $entityParam = null;
             $operations = [];
             $rules = [];
+            $instances = [];
 
             foreach ((new \ReflectionClass($class))->getAttributes(McpToolRequires::class) as $attr) {
                 /** @var McpToolRequires $instance */
                 $instance = $attr->newInstance();
+                $instances[] = $instance;
 
                 $rules[] = [
                     'privilege' => $instance->privilege,
@@ -191,12 +199,88 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                     'operations' => array_values(array_unique($operations)),
                 ];
                 $ruleMap[$toolInfo['name']] = $rules;
+
+                $defaults = $this->argumentDefaults($class, $instances);
+                if ($defaults !== []) {
+                    $defaultMap[$toolInfo['name']] = $defaults;
+                }
             }
         }
 
         $container->setParameter($paramPrefix . 'tool_privileges', $privilegeMap);
         $container->setParameter($paramPrefix . 'tool_privilege_rules', $ruleMap);
         $container->setParameter($paramPrefix . 'tool_names', $toolNames);
+        $container->setParameter($paramPrefix . 'tool_argument_defaults', $defaultMap);
+    }
+
+    /**
+     * The MCP SDK calls `__invoke()` with the PHP default of every parameter the call leaves out or sets to null.
+     * McpToolPrivilegeEnforcer must decide on the same values, or a tool with, for example, `bool $dryRun = false`
+     * would write while the enforcer assumed a dry run. So this keeps the default of every parameter a rule reads.
+     *
+     * A parameter without a default, or with `null`, is left out: the call then carries no value, as before. A default
+     * becomes a value the container can dump, in the form a client would send it, see normalizeDefault().
+     *
+     * @param class-string $class
+     * @param list<McpToolRequires> $instances
+     *
+     * @return array<string, mixed> argument => default
+     */
+    private function argumentDefaults(string $class, array $instances): array
+    {
+        $reflection = new \ReflectionClass($class);
+        if (!$reflection->hasMethod('__invoke')) {
+            return [];
+        }
+
+        $arguments = [];
+        foreach ($instances as $instance) {
+            $arguments[] = $instance->whenArgument;
+            $arguments[] = $instance->exceptDryRun ? McpToolPrivilegeEnforcer::DRY_RUN_ARGUMENT : null;
+            $arguments[] = $instance->entityParam;
+            $arguments[] = $instance->recordsArgument;
+        }
+        $arguments = array_flip(array_filter($arguments, static fn (?string $argument): bool => $argument !== null));
+
+        $defaults = [];
+        foreach ($reflection->getMethod('__invoke')->getParameters() as $parameter) {
+            if (!isset($arguments[$parameter->getName()]) || !$parameter->isDefaultValueAvailable()) {
+                continue;
+            }
+
+            $default = $this->normalizeDefault($parameter->getDefaultValue());
+            if ($default !== null) {
+                $defaults[$parameter->getName()] = $default;
+            }
+        }
+
+        return $defaults;
+    }
+
+    /**
+     * A backed enum becomes its value and a unit enum its name, which the SDK casts back to the case. An object, such
+     * as one created by `new` in the parameter list, cannot be dumped and is replaced by a non-empty array, which no
+     * condition reads as unset, so every privilege of the rule stays required.
+     */
+    private function normalizeDefault(mixed $default): mixed
+    {
+        if ($default === null || \is_scalar($default)) {
+            return $default;
+        }
+
+        if ($default instanceof \BackedEnum) {
+            return $default->value;
+        }
+
+        if ($default instanceof \UnitEnum) {
+            return $default->name;
+        }
+
+        if (\is_array($default)) {
+            return array_map($this->normalizeDefault(...), $default);
+        }
+
+        return ['object' => get_debug_type($default)];
     }
 
     /**

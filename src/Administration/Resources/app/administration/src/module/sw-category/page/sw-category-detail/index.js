@@ -527,14 +527,27 @@ export default {
                     criteria: this.categoryCriteria,
                 })
                 .then(() => {
+                    if (!this.category) {
+                        this.onCategoryNotFound();
+                        return Promise.resolve();
+                    }
+
                     this.cmsPageState.resetCmsPageState();
-                    return Promise.resolve();
+                    return this.getAssignedCmsPage().then(this.loadCustomFieldSet);
                 })
-                .then(this.getAssignedCmsPage)
-                .then(this.loadCustomFieldSet)
                 .then(() => {
                     this.isLoading = false;
                 });
+        },
+
+        onCategoryNotFound() {
+            Shopware.Store.get('shopwareApps').selectedIds = [];
+
+            this.createNotificationError({
+                message: this.$t('sw-category.general.messageCategoryNotFound'),
+            });
+
+            this.resetCategory();
         },
 
         loadCustomFieldSet() {

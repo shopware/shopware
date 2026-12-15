@@ -6,7 +6,12 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
+use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
+use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
+use Shopware\Core\Checkout\Customer\Validation\VatIdPatternProvider;
 use Shopware\Core\Checkout\Document\FileGenerator\FileTypes;
 use Shopware\Core\Checkout\Document\Renderer\DocumentRendererConfig;
 use Shopware\Core\Checkout\Document\Renderer\InvoiceRenderer;
@@ -24,6 +29,7 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -34,6 +40,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\TaxFreeConfig;
+use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
@@ -41,17 +48,16 @@ use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\NativeClock;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * @internal
  *
- * @phpstan-type OrderSettings array{accountType: string, isCountryCompanyTaxFree: bool, setOrderDelivery: bool, setShippingCountry: bool, setEuCountry: bool, shouldCheckVatIdPattern?: bool, validVat?: bool}
+ * @phpstan-type OrderSettings array{accountType: string, isCountryCompanyTaxFree: bool, setOrderDelivery: bool, setShippingCountry: bool, setEuCountry: bool, shouldCheckVatIdPattern?: bool, validVat?: bool, domesticSupply?: bool, taxStatus?: string}
  * @phpstan-type InvoiceConfig array{displayAdditionalNoteDelivery: bool, fileTypes: array<string>}
  */
 #[Package('after-sales')]
@@ -96,27 +102,10 @@ class InvoiceRendererTest extends TestCase
         $orderRepositoryMock = static::createStub(EntityRepository::class);
         $orderRepositoryMock->method('search')->willReturn($orderSearchResult);
 
-        $validator = static::createStub(ValidatorInterface::class);
-        if (isset($orderSettings['shouldCheckVatIdPattern']) && $orderSettings['shouldCheckVatIdPattern']) {
-            $validator->method('validate')->willReturnCallback(static function () use ($orderSettings) {
-                if ($orderSettings['validVat'] ?? false) {
-                    return new ConstraintViolationList();
-                }
-
-                return new ConstraintViolationList(
-                    [
-                        new ConstraintViolation(
-                            'VAT ID is invalid',
-                            null,
-                            [],
-                            'vat',
-                            'vatId',
-                            'invalid'
-                        ),
-                    ],
-                );
-            });
-        }
+        $vatIdPatternProvider = static::createStub(VatIdPatternProvider::class);
+        // The shop supplies from the delivery country only for a domestic supply
+        $vatIdPatternProvider->method('getMemberStateOfCountry')->willReturn(($orderSettings['domesticSupply'] ?? false) ? 'DE' : null);
+        $vatIdPatternProvider->method('matches')->willReturn($orderSettings['validVat'] ?? false);
 
         $invoiceRenderer = new InvoiceRenderer(
             $orderRepositoryMock,
@@ -125,8 +114,13 @@ class InvoiceRendererTest extends TestCase
             static::createStub(NumberRangeValueGeneratorInterface::class),
             $connectionMock,
             static::createStub(DocumentFileRendererRegistry::class),
-            $validator,
             new NativeClock(),
+            new IntraCommunityTaxResolver(
+                $vatIdPatternProvider,
+                static::createStub(SystemConfigService::class),
+                new ExtensionDispatcher(new EventDispatcher()),
+                StaticEntityRepository::of(OrderLineItemCollection::class, [new OrderLineItemCollection()]),
+            ),
             static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
@@ -156,7 +150,9 @@ class InvoiceRendererTest extends TestCase
 
     public function testLanguageIdChainAssignedCorrectly(): void
     {
+        $contentLanguageId = Uuid::randomHex();
         $context = Context::createDefaultContext();
+        $context->assign(['languageIdChain' => [$contentLanguageId, Defaults::LANGUAGE_SYSTEM]]);
 
         $order = $this->createOrder([
             'accountType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE,
@@ -168,17 +164,18 @@ class InvoiceRendererTest extends TestCase
 
         $orderId = $order->getId();
         $orderCollection = new OrderCollection([$order]);
-        $orderSearchResult = new EntitySearchResult(OrderDefinition::ENTITY_NAME, 1, $orderCollection, null, new Criteria(), $context);
-
         $DELanguageId = Uuid::randomHex();
+        $DEParentLanguageId = Uuid::randomHex();
 
         $ordersLanguageId = [
             [
                 'language_id' => $DELanguageId,
+                'parent_id' => $DEParentLanguageId,
                 'ids' => $orderId,
             ],
             [
                 'language_id' => Defaults::LANGUAGE_SYSTEM,
+                'parent_id' => null,
                 'ids' => $orderId,
             ],
         ];
@@ -186,26 +183,15 @@ class InvoiceRendererTest extends TestCase
         $connectionMock = static::createStub(Connection::class);
         $connectionMock->method('fetchAllAssociative')->willReturn($ordersLanguageId);
 
-        $userCallCount = 0;
+        /** @var list<list<string>> $languageIdChains */
+        $languageIdChains = [];
 
-        $orderRepositoryMock = static::createStub(EntityRepository::class);
-        $orderRepositoryMock->method('search')->willReturnCallback(static function (Criteria $criteria, Context $context) use (&$userCallCount, $DELanguageId, $orderSearchResult) {
-            ++$userCallCount;
+        $recordLanguageIdChain = static function (Criteria $criteria, Context $context) use (&$languageIdChains, $orderCollection): OrderCollection {
+            $languageIdChains[] = $context->getLanguageIdChain();
 
-            switch ($userCallCount) {
-                case 1:
-                    static::assertCount(2, $context->getLanguageIdChain());
-                    static::assertContains(Defaults::LANGUAGE_SYSTEM, $context->getLanguageIdChain());
-                    static::assertContains($DELanguageId, $context->getLanguageIdChain());
-
-                    break;
-                case 2:
-                    static::assertCount(1, $context->getLanguageIdChain());
-                    static::assertContains(Defaults::LANGUAGE_SYSTEM, $context->getLanguageIdChain());
-            }
-
-            return $orderSearchResult;
-        });
+            return $orderCollection;
+        };
+        $orderRepositoryMock = StaticEntityRepository::of(OrderCollection::class, [$recordLanguageIdChain, $recordLanguageIdChain]);
 
         $invoiceRenderer = new InvoiceRenderer(
             $orderRepositoryMock,
@@ -214,8 +200,8 @@ class InvoiceRendererTest extends TestCase
             static::createStub(NumberRangeValueGeneratorInterface::class),
             $connectionMock,
             static::createStub(DocumentFileRendererRegistry::class),
-            static::createStub(ValidatorInterface::class),
             new NativeClock(),
+            static::createStub(IntraCommunityTaxResolver::class),
             static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
@@ -226,6 +212,11 @@ class InvoiceRendererTest extends TestCase
         ];
 
         $invoiceRenderer->render($operations, $context, new DocumentRendererConfig());
+
+        static::assertSame([
+            [$DELanguageId, $DEParentLanguageId, Defaults::LANGUAGE_SYSTEM],
+            [Defaults::LANGUAGE_SYSTEM],
+        ], $languageIdChains);
     }
 
     public function testDoNotForceDocumentCreation(): void
@@ -269,8 +260,8 @@ class InvoiceRendererTest extends TestCase
             static::createStub(NumberRangeValueGeneratorInterface::class),
             $connectionMock,
             static::createStub(DocumentFileRendererRegistry::class),
-            static::createStub(ValidatorInterface::class),
             new NativeClock(),
+            static::createStub(IntraCommunityTaxResolver::class),
             static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
@@ -325,8 +316,8 @@ class InvoiceRendererTest extends TestCase
             $numberRangeValueGenerator,
             $connection,
             static::createStub(DocumentFileRendererRegistry::class),
-            static::createStub(ValidatorInterface::class),
             new NativeClock(),
+            static::createStub(IntraCommunityTaxResolver::class),
             new TestOrderDocumentNumberGenerator(new StaticEntityRepository([new DocumentCollection()])),
         );
 
@@ -366,6 +357,24 @@ class InvoiceRendererTest extends TestCase
             'expectedResult' => true,
         ];
 
+        foreach ([CartPrice::TAX_STATE_NET, CartPrice::TAX_STATE_GROSS] as $taxStatus) {
+            yield $taxStatus . ' orders do not carry the exemption note' => [
+                'orderSettings' => [
+                    'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+                    'isCountryCompanyTaxFree' => true,
+                    'setOrderDelivery' => true,
+                    'setShippingCountry' => true,
+                    'setEuCountry' => true,
+                    'taxStatus' => $taxStatus,
+                ],
+                'config' => [
+                    'displayAdditionalNoteDelivery' => true,
+                    'fileTypes' => ['pdf', 'html'],
+                ],
+                'expectedResult' => false,
+            ];
+        }
+
         yield 'will return false because customer is no B2B customer' => [
             'orderSettings' => [
                 'accountType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE,
@@ -381,19 +390,20 @@ class InvoiceRendererTest extends TestCase
             'expectedResult' => false,
         ];
 
-        yield 'will return false because country setting "CompanyTaxFree" is not activated' => [
+        yield 'saved tax-free order keeps the note after company tax is disabled' => [
             'orderSettings' => [
                 'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
                 'isCountryCompanyTaxFree' => false,
                 'setOrderDelivery' => true,
                 'setShippingCountry' => true,
                 'setEuCountry' => true,
+                'taxStatus' => CartPrice::TAX_STATE_FREE,
             ],
             'config' => [
                 'displayAdditionalNoteDelivery' => true,
                 'fileTypes' => ['pdf', 'html'],
             ],
-            'expectedResult' => false,
+            'expectedResult' => true,
         ];
 
         yield 'will return false because customer address is not part of "Member countries"' => [
@@ -448,6 +458,24 @@ class InvoiceRendererTest extends TestCase
                 'setOrderDelivery' => true,
                 'setShippingCountry' => false,
                 'setEuCountry' => true,
+            ],
+            'config' => [
+                'displayAdditionalNoteDelivery' => true,
+                'fileTypes' => ['pdf', 'html'],
+            ],
+            'expectedResult' => false,
+        ];
+
+        yield 'will return false because the goods stay in the shop\'s own member state' => [
+            'orderSettings' => [
+                'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+                'isCountryCompanyTaxFree' => true,
+                'setOrderDelivery' => true,
+                'setShippingCountry' => true,
+                'setEuCountry' => true,
+                'shouldCheckVatIdPattern' => true,
+                'validVat' => true,
+                'domesticSupply' => true,
             ],
             'config' => [
                 'displayAdditionalNoteDelivery' => true,
@@ -515,6 +543,9 @@ class InvoiceRendererTest extends TestCase
         $order->setSalesChannelId($salesChannelId);
         $order->setLanguage($language);
         $order->setLanguageId('language-test-id');
+        $taxStatus = $orderSettings['taxStatus'] ?? CartPrice::TAX_STATE_FREE;
+        $order->setTaxStatus($taxStatus);
+        $order->setPrice(new CartPrice(0.0, 0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection(), $taxStatus));
 
         $customer = new CustomerEntity();
         $customer->setId(Uuid::randomHex());
@@ -537,6 +568,7 @@ class InvoiceRendererTest extends TestCase
         if ($orderSettings['setShippingCountry'] && $orderSettings['setOrderDelivery']) {
             $country = new CountryEntity();
             $country->setId(self::COUNTRY_ID);
+            $country->setIso('DE');
             if ($orderSettings['setEuCountry']) {
                 $country->setIsEu(true);
             } else {
@@ -546,6 +578,7 @@ class InvoiceRendererTest extends TestCase
             $address = new OrderAddressEntity();
             $address->setCountry($country);
             $country->setCheckVatIdPattern($orderSettings['shouldCheckVatIdPattern'] ?? false);
+            $country->setVatIdPattern('VAT\\d+');
             $delivery->setShippingOrderAddress($address);
         }
 

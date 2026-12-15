@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use setasign\Fpdi\Tfpdf\Fpdi;
 use Shopware\Core\Checkout\Cart\Price\AmountCalculator;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentBaseConfig\DocumentBaseConfigValidator;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeDefinition;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentTypeTranslation\DocumentTypeTranslationDefinition;
@@ -145,8 +146,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(NumberRangeValueGeneratorInterface::class),
             service(Connection::class),
             service(DocumentFileRendererRegistry::class),
-            service('validator'),
             service(ClockInterface::class),
+            service(IntraCommunityTaxResolver::class),
             service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
@@ -173,8 +174,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ReferenceInvoiceLoader::class),
             service(Connection::class),
             service(DocumentFileRendererRegistry::class),
-            service('validator'),
             service(ClockInterface::class),
+            service(IntraCommunityTaxResolver::class),
             service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
@@ -188,8 +189,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ReferenceInvoiceLoader::class),
             service(Connection::class),
             service(DocumentFileRendererRegistry::class),
-            service('validator'),
             service(ClockInterface::class),
+            service(IntraCommunityTaxResolver::class),
             service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
@@ -325,6 +326,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('event_dispatcher'),
             service(AmountCalculator::class),
+            service(IntraCommunityTaxResolver::class),
         ]);
 
     $services->set(DocumentDeleteSubscriber::class)

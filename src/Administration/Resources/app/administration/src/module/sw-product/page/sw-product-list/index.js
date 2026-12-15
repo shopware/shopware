@@ -95,7 +95,7 @@ export default {
                     return {
                         property: `price-${item.isoCode}`,
                         dataIndex: `price.${item.id}`,
-                        label: `${item.name}`,
+                        label: item.translated?.name || item.name,
                         routerLink: 'sw.product.detail',
                         allowResize: true,
                         currencyId: item.id,

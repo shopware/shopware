@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Storefront\Controller;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Cms\CmsPageEntity;
@@ -36,7 +37,9 @@ use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
 use Shopware\Core\System\SalesChannel\NoContentResponse;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Storefront\Controller\ProductController;
 use Shopware\Storefront\Page\Product\ProductPage;
 use Shopware\Storefront\Page\Product\ProductPageLoader;
@@ -71,6 +74,8 @@ class ProductControllerTest extends TestCase
 
     private Stub&AbstractGaranLabelRoute $garanLabelRouteMock;
 
+    private StaticSystemConfigService $systemConfigService;
+
     private ProductControllerStub $controller;
 
     protected function setUp(): void
@@ -83,6 +88,7 @@ class ProductControllerTest extends TestCase
         $this->productReviewLoaderMock = static::createStub(ProductReviewLoader::class);
         $this->productPurchaseLimitRouteMock = static::createStub(AbstractProductPurchaseLimitRoute::class);
         $this->garanLabelRouteMock = static::createStub(AbstractGaranLabelRoute::class);
+        $this->systemConfigService = new StaticSystemConfigService();
 
         $this->controller = new ProductControllerStub(
             $this->productPageLoaderMock,
@@ -93,6 +99,7 @@ class ProductControllerTest extends TestCase
             $this->productReviewLoaderMock,
             $this->productPurchaseLimitRouteMock,
             $this->garanLabelRouteMock,
+            $this->systemConfigService,
         );
     }
 
@@ -112,6 +119,26 @@ class ProductControllerTest extends TestCase
         static::assertInstanceOf(ProductPage::class, $this->controller->recorder()->renderStorefrontParameters['page']);
         static::assertSame('test', $this->controller->recorder()->renderStorefrontParameters['page']->getProduct()->getId());
         static::assertSame('@Storefront/storefront/page/content/product-detail.html.twig', $this->controller->recorder()->renderStorefrontView);
+    }
+
+    #[DataProvider('displayedVariantUrlProvider')]
+    public function testIndexPassesUrlOfVariantDisplayedByMainProduct(bool $settingEnabled, string $requestedProductId, ?string $expectedUrl): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $this->systemConfigService->set('core.listing.showDisplayedVariantUrl', $settingEnabled, $context->getSalesChannelId());
+        $this->productPageLoaderMock->method('load')->willReturn($this->createProductPage(id: 'variant', parentId: 'parent'));
+        $this->seoUrlPlaceholderHandlerMock->method('generate')->willReturn('variant-placeholder');
+
+        $this->controller->index($context, new Request(attributes: ['productId' => $requestedProductId]));
+
+        static::assertSame($expectedUrl, $this->controller->recorder()->renderStorefrontParameters['displayedVariantUrl']);
+    }
+
+    public static function displayedVariantUrlProvider(): \Generator
+    {
+        yield 'main product URL displaying a variant passes the variant URL' => [true, 'parent', 'variant-placeholder'];
+        yield 'setting disabled passes no variant URL' => [false, 'parent', null];
+        yield 'variant URL passes no variant URL' => [true, 'variant', null];
     }
 
     public function testSwitchNoVariantReturn(): void
@@ -386,5 +413,17 @@ class ProductControllerTest extends TestCase
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame(['garanLabel' => null], $this->controller->recorder()->renderStorefrontParameters);
+    }
+
+    private function createProductPage(string $id, string $parentId): ProductPage
+    {
+        $product = new SalesChannelProductEntity();
+        $product->setId($id);
+        $product->setParentId($parentId);
+
+        $page = new ProductPage();
+        $page->setProduct($product);
+
+        return $page;
     }
 }

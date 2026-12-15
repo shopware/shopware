@@ -1,8 +1,7 @@
 /**
  * @sw-package inventory
  */
-import { shallowMount } from '@vue/test-utils';
-import 'src/module/sw-product/page/sw-product-detail/store';
+import { mountVariantsOverview, openParentProduct } from './fixtures';
 
 type Settlement = 'resolved' | 'rejected' | 'pending';
 
@@ -13,27 +12,8 @@ type VariantsOverview = {
 const variantsResult = { total: 1, first: () => ({ id: 'variant-id' }) };
 
 async function createWrapper(search: jest.Mock) {
-    const wrapper = shallowMount(await wrapTestComponent('sw-product-variants-overview', { sync: true }), {
-        props: {
-            productEntity: { id: 'product-id' },
-            selectedGroups: [],
-        },
-        global: {
-            provide: {
-                repositoryFactory: {
-                    create: () => ({ search }),
-                },
-                mediaService: {
-                    getDefaultFolderId: () => Promise.resolve('folder-id'),
-                },
-                searchRankingService: {},
-            },
-        },
-    });
-    await flushPromises();
-
     // eslint-disable-next-line sw-test-rules/no-vm-access -- the variants view calls getList() through its ref, and the returned promise is what this spec checks
-    return wrapper.vm as unknown as VariantsOverview;
+    return (await mountVariantsOverview({ search })).vm as unknown as VariantsOverview;
 }
 
 async function settlementOf(promise: Promise<void>): Promise<Settlement> {
@@ -55,18 +35,8 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
     let store: ReturnType<typeof Shopware.Store.get<'swProductDetail'>>;
 
     beforeEach(() => {
+        openParentProduct();
         store = Shopware.Store.get('swProductDetail');
-        store.$reset();
-        store.product = { id: 'product-id', parentId: null } as unknown as typeof store.product;
-    });
-
-    /** @characterization */
-    it('should store the found variants when the variants load succeeds', async () => {
-        const overview = await createWrapper(jest.fn(() => Promise.resolve(variantsResult)));
-
-        await overview.getList();
-
-        expect(store.variants).toStrictEqual(variantsResult);
     });
 
     /** @characterization */

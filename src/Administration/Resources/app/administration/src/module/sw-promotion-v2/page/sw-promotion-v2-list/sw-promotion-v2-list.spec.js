@@ -145,6 +145,24 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list', () => {
         expect(wrapper.find('sw-entity-listing-stub').attributes('is-loading')).toBe('false');
     });
 
+    /** @characterization */
+    it.activeFeatureFlags(['ENABLE_OPENSEARCH_FOR_ADMIN_API'])(
+        'should search promotions by the term when the Admin search uses Elasticsearch',
+        async () => {
+            Shopware.Context.app.adminEsEnable = true;
+            const search = jest.fn(() => Promise.resolve([]));
+
+            await createWrapper({
+                search,
+                mocks: { $route: { query: { term: 'summer' }, meta: { $module: { icon: 'regular-content' } } } },
+            });
+            await flushPromises();
+            Shopware.Context.app.adminEsEnable = false;
+
+            expect(search).toHaveBeenCalledWith(expect.objectContaining({ term: 'summer' }));
+        },
+    );
+
     it('should disable create button when privilege not available', async () => {
         global.activeAclRoles = [];
 

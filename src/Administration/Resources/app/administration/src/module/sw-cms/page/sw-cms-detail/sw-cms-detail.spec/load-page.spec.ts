@@ -135,19 +135,22 @@ describe('module/sw-cms/page/sw-cms-detail/load-page', () => {
         const copilot: Extension = { name: 'SwagCopilot', baseUrl: '', permissions: {}, type: 'app' };
         let serverText: string;
 
+        const collection = <Name extends 'cms_section' | 'cms_block' | 'cms_slot'>(entity: Name, items: object[]) =>
+            new EntityCollection('', entity, Shopware.Context.api, null, items as Entity<Name>[]);
+
         /** One text element in one block of one section, as the server stores it. */
-        const storedLayout = (versionId: string) => () =>
+        const storedLayout = (versionId: string | null) => () =>
             Promise.resolve({
                 id: 'layout-id',
                 type: 'landingpage',
                 versionId,
-                sections: new EntityCollection('', 'cms_section', Shopware.Context.api, null, [
+                sections: collection('cms_section', [
                     {
                         id: 'section-id',
-                        blocks: new EntityCollection('', 'cms_block', Shopware.Context.api, null, [
+                        blocks: collection('cms_block', [
                             {
                                 id: 'block-id',
-                                slots: new EntityCollection('', 'cms_slot', Shopware.Context.api, null, [
+                                slots: collection('cms_slot', [
                                     { id: 'slot-id', config: { content: { value: serverText } } },
                                 ]),
                             },
@@ -186,6 +189,45 @@ describe('module/sw-cms/page/sw-cms-detail/load-page', () => {
             await reportLayoutChange('upsert');
 
             expect(shownText()).toBe('Winter sale');
+        });
+
+        /** @characterization */
+        it('keeps the edits of the merchant and offers a reload instead', async () => {
+            await openLayout();
+            Shopware.Store.get('cmsPage').updateElementConfig('slot-id', 'content.value', 'Autumn sale');
+
+            serverText = 'Winter sale';
+            await reportLayoutChange('upsert');
+
+            expect(shownText()).toBe('Autumn sale');
+            expect(createNotification).toHaveBeenCalledWith(
+                expect.objectContaining({ title: 'global.entity-change.titleChanged' }),
+            );
+        });
+
+        /** @characterization */
+        it('ignores changes while a draft version of the layout is open', async () => {
+            await openLayout('draft-version-id');
+
+            serverText = 'Winter sale';
+            await reportLayoutChange('upsert');
+            await reportLayoutChange('delete');
+
+            expect(shownText()).toBe('Summer sale');
+            expect(routerPush).not.toHaveBeenCalled();
+            expect(createNotification).not.toHaveBeenCalled();
+        });
+
+        /** @characterization */
+        it('returns to the layout listing with a notification when the layout was deleted', async () => {
+            await openLayout();
+
+            await reportLayoutChange('delete');
+
+            expect(routerPush).toHaveBeenCalledWith({ name: 'sw.cms.index' });
+            expect(createNotification).toHaveBeenCalledWith(
+                expect.objectContaining({ title: 'global.entity-change.titleDeleted' }),
+            );
         });
     });
 });

@@ -36,11 +36,13 @@ class TestOrderDocumentNumberGenerator
      * Returns `TEST-{orderNumber}` for the first document, then `TEST-{orderNumber}-2`, `-3` and so on:
      * the first number that no document uses yet, whatever its type.
      * Counting across types keeps renderers that number for another type, like the embedded e-invoices, unique too.
+     * An order number that already starts with `TEST-` is used as it is, so the orders `10001` and `TEST-10001` share one sequence.
      * Nothing is reserved, so a preview computes the same number as the generation that follows it.
      */
     public function generate(OrderEntity $order, Context $context): string
     {
-        $base = self::PREFIX . ($order->getOrderNumber() ?? throw TestOrderException::testOrderWithoutOrderNumber($order->getId()));
+        $orderNumber = $order->getOrderNumber() ?? throw TestOrderException::testOrderWithoutOrderNumber($order->getId());
+        $base = str_starts_with($orderNumber, self::PREFIX) ? $orderNumber : self::PREFIX . $orderNumber;
 
         $criteria = (new Criteria())
             ->addFilter(new OrFilter([

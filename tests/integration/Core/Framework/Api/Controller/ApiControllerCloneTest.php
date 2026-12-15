@@ -250,6 +250,37 @@ class ApiControllerCloneTest extends TestCase
         ));
     }
 
+    public function testClonedProductIsNotAssignedToTheCrossSellingsOfOtherProducts(): void
+    {
+        $productId = $this->createProduct();
+        $assignedProductId = $this->createProduct();
+        $crossSellingId = Uuid::randomHex();
+
+        $this->getBrowser()->jsonRequest('PATCH', '/api/product/' . $productId, [
+            'crossSellings' => [[
+                'id' => $crossSellingId,
+                'name' => 'accessories',
+                'type' => 'productList',
+                'position' => 1,
+                'assignedProducts' => [['productId' => $assignedProductId, 'position' => 1]],
+            ]],
+        ]);
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode(), (string) $response->getContent());
+
+        $this->getBrowser()->jsonRequest('POST', '/api/_action/clone/product/' . $assignedProductId, [
+            'overwrites' => ['productNumber' => Uuid::randomHex()],
+        ]);
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+
+        $connection = $this->getBrowser()->getContainer()->get(Connection::class);
+        static::assertSame([$assignedProductId], $connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(product_id)) FROM product_cross_selling_assigned_products WHERE cross_selling_id = :id',
+            ['id' => Uuid::fromHexToBytes($crossSellingId)]
+        ));
+    }
+
     public function testRepositoryCloneOutsideTheEndpointKeepsAcceptingAssociationOverwrites(): void
     {
         $productId = $this->createProduct();

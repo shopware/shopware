@@ -42,7 +42,7 @@ class CacheTagCollectionTest extends TestCase
     {
         $collection = new CacheTagCollection();
 
-        $collection->trace('route', static fn () => null);
+        $collection->trace('route', static fn (): null => null);
         $collection->add('outside-tag');
 
         static::assertSame(['outside-tag'], $collection->getTrace('all'));

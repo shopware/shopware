@@ -18,12 +18,12 @@ class ProductStreamTranslationCollection extends EntityCollection
      */
     public function getProductStreamIds(): array
     {
-        return $this->fmap(static fn (ProductStreamTranslationEntity $productStreamTranslation) => $productStreamTranslation->getProductStreamId());
+        return $this->fmap(static fn (ProductStreamTranslationEntity $productStreamTranslation): string => $productStreamTranslation->getProductStreamId());
     }
 
     public function filterByProductStreamId(string $id): self
     {
-        return $this->filter(static fn (ProductStreamTranslationEntity $productStreamTranslation) => $productStreamTranslation->getProductStreamId() === $id);
+        return $this->filter(static fn (ProductStreamTranslationEntity $productStreamTranslation): bool => $productStreamTranslation->getProductStreamId() === $id);
     }
 
     /**
@@ -31,12 +31,12 @@ class ProductStreamTranslationCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (ProductStreamTranslationEntity $productStreamTranslation) => $productStreamTranslation->getLanguageId());
+        return $this->fmap(static fn (ProductStreamTranslationEntity $productStreamTranslation): string => $productStreamTranslation->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): self
     {
-        return $this->filter(static fn (ProductStreamTranslationEntity $productStreamTranslation) => $productStreamTranslation->getLanguageId() === $id);
+        return $this->filter(static fn (ProductStreamTranslationEntity $productStreamTranslation): bool => $productStreamTranslation->getLanguageId() === $id);
     }
 
     public function getApiAlias(): string

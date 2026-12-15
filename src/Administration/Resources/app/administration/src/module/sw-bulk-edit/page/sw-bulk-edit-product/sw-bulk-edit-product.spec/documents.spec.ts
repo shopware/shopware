@@ -1,0 +1,120 @@
+/**
+ * @sw-package inventory
+ */
+import createWrapper, { sent } from './create-wrapper';
+
+const { EntityCollection } = Shopware.Data;
+
+const germanId = 'de-DE-id' as typeof Shopware.Context.api.languageId;
+
+const warranty = { id: 'document-1', mediaId: 'warranty', title: 'Warranty', position: 0, translated: {} };
+
+describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product documents', () => {
+    afterEach(() => {
+        Shopware.Store.get('context').api.languageId = Shopware.Context.api.systemLanguageId;
+        jest.restoreAllMocks();
+    });
+
+    /** @characterization */
+    it('saves the documents by file and also reaches variant copies when they are overwritten', async () => {
+        Shopware.Store.get('swBulkEdit').selectedIds = ['product-1', 'product-2'];
+        const wrapper = await createWrapper({ product: { documents: [warranty] } });
+        await flushPromises();
+
+        const documentsField = wrapper.find('.sw-bulk-edit-change-field-documents');
+        expect(documentsField.text()).toContain('sw-bulk-edit.product.documents.changeSubLabel');
+
+        await documentsField.find('.sw-bulk-edit-change-field__change input').setValue('checked');
+        await wrapper.find('.sw-bulk-edit-product__save-action').trigger('click');
+        await flushPromises();
+        await wrapper.find('.footer-right button').trigger('click');
+        await flushPromises();
+
+        expect(sent.changes).toEqual([
+            {
+                field: 'documents',
+                type: 'overwrite',
+                value: [{ mediaId: 'warranty', title: 'Warranty', position: 0 }],
+                mappingReferenceField: 'mediaId',
+                includeVariantCopies: true,
+            },
+        ]);
+    });
+
+    /** @characterization */
+    it('does not save documents while one of them has no name', async () => {
+        Shopware.Store.get('swBulkEdit').selectedIds = ['product-1'];
+        const wrapper = await createWrapper({ product: { documents: [{ ...warranty, title: ' ' }] } });
+        await flushPromises();
+
+        await wrapper
+            .find('.sw-bulk-edit-change-field-documents .sw-bulk-edit-change-field__change input')
+            .setValue('checked');
+
+        expect(wrapper.find('.sw-bulk-edit-product__save-action').attributes('disabled')).toBeDefined();
+    });
+
+    /** @characterization */
+    it('does not count documents while no product is selected', async () => {
+        Shopware.Store.get('swBulkEdit').selectedIds = [];
+        const searchIds = jest.fn();
+        await createWrapper({
+            productRepository: { create: () => ({ isNew: () => true }), get: () => Promise.resolve({}), searchIds },
+        });
+        await flushPromises();
+
+        expect(searchIds).not.toHaveBeenCalled();
+    });
+
+    /** @characterization */
+    it('locks the documents while another language is edited and offers them again in the default language', async () => {
+        Shopware.Store.get('swBulkEdit').selectedIds = ['product-1'];
+        const wrapper = await createWrapper({ product: { documents: [warranty] } });
+        await flushPromises();
+
+        const checkbox = () => wrapper.find('.sw-bulk-edit-change-field-documents .sw-bulk-edit-change-field__change input');
+        await checkbox().setValue('checked');
+        expect((checkbox().element as HTMLInputElement).checked).toBe(true);
+
+        Shopware.Store.get('context').api.languageId = germanId;
+        await flushPromises();
+
+        expect(checkbox().attributes('disabled')).toBeDefined();
+        expect((checkbox().element as HTMLInputElement).checked).toBe(false);
+
+        Shopware.Store.get('context').api.languageId = Shopware.Context.api.systemLanguageId;
+        await flushPromises();
+
+        expect(checkbox().attributes('disabled')).toBeUndefined();
+    });
+
+    /** @characterization */
+    it('keeps the documents of variants inherited after they are loaded again in the default language', async () => {
+        Shopware.Store.get('swBulkEdit').selectedIds = ['variant-1'];
+        const wrapper = await createWrapper({
+            product: {
+                documents: new EntityCollection('/product-document', 'product_document', Shopware.Context.api, null, [
+                    warranty as unknown as Entity<'product_document'>,
+                ]),
+            },
+            params: { parentId: 'parent_id', includesDigital: '0' },
+        });
+        await flushPromises();
+
+        const inheritanceSwitch = () => wrapper.find('.sw-bulk-edit-change-field-documents sw-inheritance-switch-stub');
+        expect(inheritanceSwitch().attributes('is-inherited')).toBe('true');
+
+        await wrapper
+            .findComponent('.sw-bulk-edit-change-field-documents sw-inheritance-switch-stub')
+            .trigger('inheritance-remove');
+        await flushPromises();
+        expect(inheritanceSwitch().attributes('is-inherited')).toBe('false');
+
+        Shopware.Store.get('context').api.languageId = germanId;
+        await flushPromises();
+        Shopware.Store.get('context').api.languageId = Shopware.Context.api.systemLanguageId;
+        await flushPromises();
+
+        expect(inheritanceSwitch().attributes('is-inherited')).toBe('true');
+    });
+});

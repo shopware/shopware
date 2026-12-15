@@ -49,6 +49,9 @@ export default {
             lengthUnit: 'mm',
             weightUnit: 'kg',
             preferenceUnits: null,
+            productsWithDocumentsCount: null,
+            hasVariantDocumentCopies: false,
+            applyDocumentsToVariantCopies: true,
         };
     },
 
@@ -147,6 +150,11 @@ export default {
             const criteria = new Criteria(1, 25);
 
             criteria.getAssociation('media').addSorting(Criteria.sort('position', 'ASC'));
+
+            criteria
+                .getAssociation('documents')
+                .addSorting(Criteria.sort('position', 'ASC'))
+                .addAssociation('translations.media');
 
             criteria.getAssociation('properties').addSorting(Criteria.sort('name', 'ASC', true));
 
@@ -594,6 +602,75 @@ export default {
             ];
         },
 
+        /**
+         * @private
+         *
+         * Selected products that have documents, own or inherited.
+         */
+        productsWithDocumentsCriteria() {
+            const criteria = new Criteria(1, 1);
+            criteria.addFilter(Criteria.equalsAny('id', this.selectedIds));
+            criteria.addFilter(Criteria.not('AND', [Criteria.equals('documents.id', null)]));
+
+            return criteria;
+        },
+
+        /** @private */
+        documentsFormFields() {
+            const total = this.selectedIds.length;
+
+            return [
+                {
+                    name: 'documents',
+                    canInherit: this.isChild,
+                    config: {
+                        allowOverwrite: true,
+                        allowClear: true,
+                        allowAdd: true,
+                        changeLabel: this.$t('sw-bulk-edit.product.documents.changeLabel'),
+                        changeSubLabel:
+                            this.productsWithDocumentsCount === null
+                                ? ''
+                                : this.$t(
+                                      'sw-bulk-edit.product.documents.changeSubLabel',
+                                      { withDocuments: this.productsWithDocumentsCount, total },
+                                      total,
+                                  ),
+                    },
+                },
+            ];
+        },
+
+        /** @private */
+        isSystemDefaultLanguage() {
+            return Shopware.Store.get('context').isSystemDefaultLanguage;
+        },
+
+        /**
+         * @private
+         *
+         * A blank document name would make the whole save fail, so saving waits until every name is filled in.
+         */
+        hasBlankDocumentTitle() {
+            const documents = this.bulkEditProduct.documents;
+            if (!documents?.isChanged || documents.isInherited || documents.type === 'clear') {
+                return false;
+            }
+
+            return !!this.product?.documents?.some((document) => !document.title?.trim());
+        },
+
+        /**
+         * @private
+         *
+         * The documents list is editable once the card is switched on and the documents are not inherited.
+         */
+        isDocumentsListDisabled() {
+            const documents = this.bulkEditProduct.documents;
+
+            return !documents.isChanged || !!documents.isInherited;
+        },
+
         labellingFormFields() {
             return [
                 {
@@ -930,6 +1007,14 @@ export default {
     },
 
     watch: {
+        async isSystemDefaultLanguage(isSystemDefaultLanguage) {
+            if (isSystemDefaultLanguage) {
+                await this.reloadDocumentsInDefaultLanguage();
+            }
+
+            this.setDocumentsDisabledByLanguage();
+        },
+
         'bulkEditProduct.prices.type'(type) {
             if (!this.product?.prices?.length || type !== 'remove') {
                 return;
@@ -1018,6 +1103,8 @@ export default {
                 await this.getParentProduct();
             }
 
+            this.loadProductsWithDocumentsCount();
+
             const promises = [
                 this.loadCurrencies(),
                 this.loadTaxes(),
@@ -1032,6 +1119,7 @@ export default {
                 Shopware.Store.get('swProductDetail').product = product;
 
                 this.loadBulkEditData();
+                this.setDocumentsDisabledByLanguage();
                 this.setDefaultBooleanProductValues();
                 this.definePricesBulkEdit();
 
@@ -1072,6 +1160,56 @@ export default {
                 });
         },
 
+        /**
+         * @private
+         *
+         * Counts the selected products that have documents, own or inherited, and asks the handler whether
+         * their variants hold copies of the parent's documents. Copies are matched by name, so the lookup only
+         * runs in the default language, the one the documents are bulk edited in.
+         */
+        async loadProductsWithDocumentsCount() {
+            if (!this.selectedIds.length) {
+                return;
+            }
+
+            try {
+                const { total } = await this.productRepository.searchIds(this.productsWithDocumentsCriteria, {
+                    ...Shopware.Context.api,
+                    inheritance: true,
+                });
+                this.productsWithDocumentsCount = total;
+                this.hasVariantDocumentCopies =
+                    !this.isChild &&
+                    this.isSystemDefaultLanguage &&
+                    total > 0 &&
+                    (await this.bulkEditApiFactory.getHandler('product').hasVariantDocumentCopies(this.selectedIds));
+            } catch {
+                // The summary only adds hints to the card, so it keeps its last known values.
+            }
+        },
+
+        /**
+         * @private
+         *
+         * Document names and files are translated. When bulk edit was opened in another language,
+         * the loaded documents belong to that language, so they are loaded again in the default language.
+         */
+        async reloadDocumentsInDefaultLanguage() {
+            this.loadProductsWithDocumentsCount();
+
+            if (!this.isChild || !this.product?.documents) {
+                return;
+            }
+
+            await this.getParentProduct();
+            if (!this.parentProduct?.documents) {
+                return;
+            }
+
+            this.setProductAssociation('documents', this.parentProduct);
+            this.bulkEditProduct.documents.isInherited = true;
+        },
+
         loadDefaultCurrency() {
             return this.currencyRepository.get(Context.app.systemCurrencyId).then((currency) => {
                 this.currency = currency;
@@ -1101,6 +1239,23 @@ export default {
             };
         },
 
+        /**
+         * @private
+         *
+         * Documents are only bulk edited in the default language, so the other languages keep their own versions.
+         */
+        setDocumentsDisabledByLanguage() {
+            const documents = this.bulkEditProduct.documents;
+            if (!documents) {
+                return;
+            }
+
+            documents.disabled = !this.isSystemDefaultLanguage;
+            if (documents.disabled) {
+                documents.isChanged = false;
+            }
+        },
+
         loadBulkEditData() {
             this.getBulkEditFormGroups().forEach((bulkEditForms) => {
                 bulkEditForms.forEach((bulkEditForm) => {
@@ -1118,6 +1273,7 @@ export default {
                 this.propertyFormFields,
                 this.assignmentFormFields,
                 this.mediaFormFields,
+                this.documentsFormFields,
                 this.labellingFormFields,
                 this.guaranteeFormFields,
                 this.seoFormFields,
@@ -1338,6 +1494,8 @@ export default {
                     change.mappingReferenceField = 'salesChannelId';
                 } else if (key === 'media') {
                     change.mappingReferenceField = 'mediaId';
+                } else if (key === 'documents') {
+                    this.transformDocumentsChange(change);
                 } else if (key === 'prices') {
                     change.mappingReferenceField = 'ruleId';
                 }
@@ -1378,6 +1536,17 @@ export default {
             if (hasRegulationPrice) {
                 this.processRegulationPrice();
             }
+        },
+
+        /**
+         * @private
+         *
+         * Documents are matched by their file, and overwrite or clear can also reach the variants' copies.
+         */
+        transformDocumentsChange(change) {
+            change.mappingReferenceField = 'mediaId';
+            change.includeVariantCopies = this.hasVariantDocumentCopies && this.applyDocumentsToVariantCopies;
+            change.value = change.value?.map(({ mediaId, title, position }) => ({ mediaId, title, position })) ?? null;
         },
 
         transformVariantVisibilityChange(change) {
@@ -1519,6 +1688,7 @@ export default {
                 })
                 .finally(() => {
                     this.isLoading = false;
+                    this.loadProductsWithDocumentsCount();
                 });
         },
 
@@ -1670,19 +1840,18 @@ export default {
 
                 return;
             }
-            if (item.name === 'categories') {
-                this.setProductAssociation(item.name, parentProductFrozen);
-                return;
-            }
             if (item.name === 'media') {
                 this.product.media = parentProductFrozen.media;
                 return;
             }
-            if (item.name === 'prices') {
-                this.setProductAssociation(item.name, parentProductFrozen);
-                return;
-            }
-            if (item.name === 'properties') {
+            if (
+                [
+                    'categories',
+                    'documents',
+                    'prices',
+                    'properties',
+                ].includes(item.name)
+            ) {
                 this.setProductAssociation(item.name, parentProductFrozen);
                 return;
             }

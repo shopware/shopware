@@ -7,15 +7,22 @@ import useNotification from 'src/app/composables/use-notification';
 import type { DocumentChanges } from 'src/module/sw-product/service/product-document-variant.service';
 import type { DocumentEdit, DocumentUploadRules } from './sw-product-document-edit-modal';
 import type { DocumentRemoval } from './sw-product-document-remove-modal';
-import { getDocumentMedia, setDocumentMedia } from './product-document.helper';
+import {
+    createProductDocument,
+    type DocumentUploadResult,
+    getDocumentFileName,
+    getDocumentFileSize,
+    getDocumentMedia,
+    getDocumentUploadRules,
+    isAllowedDocumentFile,
+    setDocumentMedia,
+} from './product-document.helper';
 import template from './sw-product-document-form.html.twig';
 import './sw-product-document-form.scss';
 
 type DocumentGrid = { resetSelection: () => void };
 
 type DocumentInheritance = { restoreInheritance: () => void };
-
-type DocumentUploadResult = { targetId: EntityKey<'media'>; successAmount?: number; totalAmount?: number };
 
 const columns = [
     { property: 'number', label: '#', width: '56px', align: 'center' },
@@ -31,16 +38,6 @@ const columns = [
         align: 'right',
     },
 ];
-
-const documentExtensions = [
-    'pdf',
-    'docx',
-    'jpg',
-    'jpeg',
-    'png',
-];
-
-const documentMaxFileSize = 20 * 1024 * 1024;
 
 const { Context, Store, Utils } = Shopware;
 const { cloneDeep, pick } = Utils.object;
@@ -194,20 +191,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         uploadRules(): DocumentUploadRules {
-            const mimeTypes = Object.entries(this.fileValidationService.extensionByType);
-            const allowedMimeTypesByExtension = Object.fromEntries(
-                documentExtensions.map((extension) => [
-                    extension,
-                    mimeTypes.filter(([, extensions]) => extensions.includes(extension)).map(([mimeType]) => mimeType),
-                ]),
-            );
-
-            return {
-                allowedExtensions: documentExtensions,
-                allowedMimeTypesByExtension,
-                maxFileSize: documentMaxFileSize,
-                fileAccept: [...new Set(Object.values(allowedMimeTypesByExtension).flat())].join(','),
-            };
+            return getDocumentUploadRules(this.fileValidationService.extensionByType);
         },
 
         uploadHint(): string {
@@ -255,8 +239,11 @@ export default Shopware.Component.wrapComponentConfig({
         getDocumentMedia,
 
         getFileName(document: Entity<'product_document'>): string {
-            const media = getDocumentMedia(document);
-            return media?.fileName ? [media.fileName, media.fileExtension].filter(Boolean).join('.') : '';
+            return getDocumentFileName(document);
+        },
+
+        getFileSize(document: Entity<'product_document'>): string {
+            return getDocumentFileSize(document);
         },
 
         isFallbackValue(document: Entity<'product_document'>, field: 'title' | 'mediaId'): boolean {
@@ -274,11 +261,6 @@ export default Shopware.Component.wrapComponentConfig({
                         parentDocument.translations?.some((translation) => translation.mediaId === mediaId),
                 )
             );
-        },
-
-        getFileSize(document: Entity<'product_document'>): string {
-            const fileSize = getDocumentMedia(document)?.fileSize;
-            return typeof fileSize === 'number' ? Utils.format.fileSize(fileSize) : '';
         },
 
         canMoveDocument(document: Entity<'product_document'>, offset: number): boolean {
@@ -323,13 +305,8 @@ export default Shopware.Component.wrapComponentConfig({
             documentFiles
                 .filter((media) => this.isValidMedia(media, null))
                 .forEach((media) => {
-                    const document = this.documentRepository.create(Context.api);
+                    const document = createProductDocument(this.documentRepository, this.documents, media);
                     document.productId = this.product.id;
-                    document.mediaId = media.id;
-                    document.title = media.fileName ?? '';
-                    document.translated = { title: document.title, mediaId: media.id };
-                    document.position = Math.max(-1, ...this.documents.map((item) => item.position ?? -1)) + 1;
-                    setDocumentMedia(document, media);
                     this.documents.add(document);
                 });
             this.showMediaModal = false;
@@ -363,9 +340,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         isValidMedia(media: Entity<'media'>, exceptDocument: Entity<'product_document'> | null): boolean {
-            const { allowedExtensions, maxFileSize } = this.uploadRules;
-            const extension = media.fileExtension?.toLowerCase() ?? '';
-            const isAllowedFile = allowedExtensions.includes(extension) && (media.fileSize ?? Infinity) <= maxFileSize;
+            const isAllowedFile = isAllowedDocumentFile(media, this.uploadRules);
             const isDuplicate = this.documents.some(
                 (document) => document !== exceptDocument && document.translated?.mediaId === media.id,
             );

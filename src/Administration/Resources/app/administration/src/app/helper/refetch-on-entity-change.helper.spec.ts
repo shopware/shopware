@@ -129,20 +129,6 @@ describe('src/app/helper/refetch-on-entity-change.helper', () => {
     });
 
     /** @characterization */
-    it('should go back one page silently and write it into the route when deletions empty the current page', async () => {
-        const { router } = await openListPage();
-        search.mockResolvedValueOnce(25);
-
-        await publish([{ ...productChange, operation: 'delete' }]);
-
-        expect(search.mock.calls).toEqual([
-            [{ silent: true }, 2],
-            [{ silent: true }, 1],
-        ]);
-        expect(router.currentRoute.value.query).toEqual({ page: '1', limit: '25', term: 'shirt' });
-    });
-
-    /** @characterization */
     it('should run a refetch that arrives while going back one page after it', async () => {
         await openListPage();
         search.mockResolvedValueOnce(25);

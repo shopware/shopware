@@ -22,6 +22,22 @@ function searchResult(...names: string[]): PromotionSearchResult {
     );
 }
 
+// Returns the function that lets the held search finish with its result.
+function holdNextSearch(): (result: PromotionSearchResult) => Promise<void> {
+    let finish: (result: PromotionSearchResult) => void = () => {};
+    promotionSearch.mockImplementationOnce(
+        () =>
+            new Promise((resolve) => {
+                finish = resolve;
+            }),
+    );
+
+    return async (result) => {
+        finish(result);
+        await flushPromises();
+    };
+}
+
 async function createWrapper(query = {}) {
     return shallowMount(await wrapTestComponent('sw-promotion-v2-list', { sync: true }), {
         global: {
@@ -48,6 +64,13 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
     let wrapper: VueWrapper;
 
     const rowNames = () => wrapper.findAll('.sw-data-grid__cell--name').map((cell) => cell.text());
+    // While the grid loads, it shows a skeleton instead of its rows.
+    const showsRows = () => wrapper.find('tbody.sw-data-grid__body').exists();
+
+    async function refresh(): Promise<void> {
+        await wrapper.get('[title="sw-promotion-v2.list.titleSidebarItemRefresh"]').trigger('click');
+        await flushPromises();
+    }
 
     async function publish(change: EntityChange): Promise<void> {
         Shopware.Service('entityChangeService').publish([change], {
@@ -95,7 +118,7 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
 
             await publish(promotionChange);
 
-            expect(wrapper.find('.sw-data-grid__body').exists()).toBe(true);
+            expect(showsRows()).toBe(true);
         });
 
         /** @characterization */
@@ -105,6 +128,32 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
             await publish({ entity: 'product', ids: ['shirt-id'], operation: 'upsert' });
 
             expect(promotionSearch).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('when a reload overlaps a load the merchant started', () => {
+        /** @characterization */
+        it('keeps the rows of the later load when the earlier reload finishes last', async () => {
+            const finishReload = holdNextSearch();
+            await publish(promotionChange);
+            promotionSearch.mockResolvedValueOnce(searchResult('winter'));
+            await refresh();
+
+            await finishReload(searchResult('summer'));
+
+            expect(rowNames()).toEqual(['winter']);
+        });
+
+        /** @characterization */
+        it('keeps the loading state of the later load when the earlier reload finishes first', async () => {
+            const finishReload = holdNextSearch();
+            await publish(promotionChange);
+            holdNextSearch();
+            await refresh();
+
+            await finishReload(searchResult('summer'));
+
+            expect(showsRows()).toBe(false);
         });
     });
 });

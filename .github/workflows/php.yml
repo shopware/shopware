@@ -478,6 +478,7 @@ jobs:
       - markdown-only-changes
       - lint
       - phpstan
+      - rector
       - openapi-lint
       - phpunit
       - license-check

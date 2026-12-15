@@ -18,6 +18,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextRestorer;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
@@ -39,12 +40,12 @@ class SalesChannelContextRestorerTest extends TestCase
 
         $connection = static::createStub(Connection::class);
         $connection->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
-        $connection->method('createQueryBuilder')->willReturnCallback(static fn () => new QueryBuilder($connection));
+        $connection->method('createQueryBuilder')->willReturnCallback(static fn (): QueryBuilder => new QueryBuilder($connection));
         $connection->method('executeQuery')->willReturn($result);
 
         $factory = static::createStub(AbstractSalesChannelContextFactory::class);
         $factory->method('create')->willReturnCallback(
-            static fn () => Generator::generateSalesChannelContext(baseContext: Context::createDefaultContext())
+            static fn (): SalesChannelContext => Generator::generateSalesChannelContext(baseContext: Context::createDefaultContext())
         );
 
         $restorer = new SalesChannelContextRestorer(

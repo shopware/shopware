@@ -5,6 +5,7 @@ import { shallowMount } from '@vue/test-utils';
 import { h, toRef, watch } from 'vue';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import type { EntityChange } from 'src/app/service/entity-change.service';
+import 'src/module/sw-settings-seo/component/sw-seo-url/store';
 import { copilot } from 'src/module/sw-product/component/sw-product-variants/sw-product-variants-overview/sw-product-variants-overview.spec/fixtures';
 
 const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };
@@ -84,6 +85,7 @@ describe('module/sw-product/page/sw-product-detail entity changes', () => {
 
     beforeEach(() => {
         productDetailStore().$reset();
+        Shopware.Store.get('swSeoUrl').$reset();
         Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
     });
 
@@ -153,6 +155,14 @@ describe('module/sw-product/page/sw-product-detail entity changes', () => {
                 (productDetailStore().documentVariantOperations = {
                     'media-id': { mediaId: 'media-id', title: null, type: 'remove' },
                 }),
+        ],
+        [
+            'edited an SEO URL',
+            'Shirt',
+            () => {
+                const seoUrl = { foreignKey: 'product-id', seoPathInfo: 'my-shirt' };
+                Shopware.Store.get('swSeoUrl').seoUrlCollection = [seoUrl] as unknown as EntityCollection<'seo_url'>;
+            },
         ],
     ])('should offer a reload instead of reloading when the merchant %s', async (_, shownName, edit) => {
         await openProductDetail();

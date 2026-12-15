@@ -1250,7 +1250,13 @@ export default {
 
         /** @private */
         hasUnsavedChanges() {
-            return this.productRepository.hasChanges(this.product) || this.hasUnsavedVariantDocuments;
+            const urls = Shopware.Store.list().includes('swSeoUrl') ? Shopware.Store.get('swSeoUrl').newOrModifiedUrls : [];
+
+            return (
+                this.productRepository.hasChanges(this.product) ||
+                this.hasUnsavedVariantDocuments ||
+                urls.some((seoUrl) => seoUrl.foreignKey === this.product.id)
+            );
         },
 
         saveOnLanguageChange() {

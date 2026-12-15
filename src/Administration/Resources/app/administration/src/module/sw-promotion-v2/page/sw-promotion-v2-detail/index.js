@@ -1,6 +1,7 @@
 /**
  * @sw-package checkout
  */
+import useDetailPageEntityChange from 'src/app/composables/use-detail-page-entity-change';
 import template from './sw-promotion-v2-detail.html.twig';
 import errorConfig from './error-config.json';
 
@@ -154,6 +155,15 @@ export default {
 
     created() {
         this.createdComponent();
+
+        useDetailPageEntityChange({
+            entity: 'promotion',
+            getId: () => this.promotionId,
+            reload: () => this.loadEntityData(),
+            hasUnsavedChanges: () => this.hasUnsavedChanges(),
+            isSaving: () => this.isLoading,
+            listingRoute: { name: 'sw.promotion.v2.index' },
+        });
     },
 
     beforeRouteLeave() {

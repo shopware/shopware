@@ -581,7 +581,7 @@ class AppMcpCapabilityExecutorTest extends TestCase
     {
         $detail = "SQLSTATE[23000]: Duplicate entry 'jane.doe@example.com' for key 'customer.email'\n[critical] forged line"
             . ' while calling https://user:secret-pass@crm.example.com/api?token=abc123 with Authorization: Bearer eyJhbGciOi.payload.sig'
-            . ' api_key=k-123 ' . str_repeat('x', 2000);
+            . "\napi_key=k-123 " . str_repeat('x', 2000);
         $this->mockHandler->append(new Response(500, [], json_encode(['errors' => [['status' => '500', 'detail' => $detail]]], \JSON_THROW_ON_ERROR)));
 
         $logged = $this->loggedErrorContext(fn (AppMcpCapabilityExecutor $executor): string => $executor->execute('sync-orders', 'my-app', 'https://app-user:app-pass@app.example.com/mcp/sync?shop-token=t1#frag', []));
@@ -607,6 +607,51 @@ class AppMcpCapabilityExecutorTest extends TestCase
 
         static::assertSame('https://app.example.com/mcp/sync', $logged['url']);
         static::assertSame('cURL error 7: Failed to connect to https://app.example.com/mcp/sync (password=[redacted])', $logged['error']);
+    }
+
+    #[DataProvider('credentialsInAnErrorMessage')]
+    public function testTheLoggedMessageRedactsEveryFormOfACredential(string $message, string $expected): void
+    {
+        $this->mockHandler->append(new \RuntimeException($message));
+
+        $logged = $this->loggedErrorContext(fn (AppMcpCapabilityExecutor $executor): string => $executor->execute('sync-orders', 'my-app', 'https://app.example.com/mcp/sync', []));
+
+        static::assertSame($expected, $logged['error']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function credentialsInAnErrorMessage(): iterable
+    {
+        yield 'key with a prefix' => [
+            'refused: access_token=t-1 client_secret=s-2 app_secret: s-3 db_password=p-4 private_key=k-5',
+            'refused: access_token=[redacted] client_secret=[redacted] app_secret: [redacted] db_password=[redacted] private_key=[redacted]',
+        ];
+        yield 'authorization with another scheme' => [
+            "Authorization: Digest username=\"u\", response=\"r-1\"\nnext line",
+            'Authorization: [redacted] next line',
+        ];
+        yield 'authorization with a custom scheme' => [
+            'Proxy-Authorization: Token t-1 rejected',
+            'Proxy-Authorization: [redacted]',
+        ];
+        yield 'cookie header' => [
+            "Cookie: session=c-1; theme=dark\nnext line",
+            'Cookie: [redacted] next line',
+        ];
+        yield 'app signature header' => [
+            'shopware-app-signature: 4f2a9c invalid',
+            'shopware-app-signature: [redacted] invalid',
+        ];
+        yield 'quoted value with spaces and commas' => [
+            '{"password": "two words, p-1", "user": "u"}',
+            '{"password": "[redacted]", "user": "u"}',
+        ];
+        yield 'single quoted value with an escaped quote' => [
+            'secret=\'a\\\'b c\' given',
+            'secret=\'[redacted]\' given',
+        ];
     }
 
     public function testTheLoggedMessageOfAFailedSubrequestKeepsNoCustomerData(): void

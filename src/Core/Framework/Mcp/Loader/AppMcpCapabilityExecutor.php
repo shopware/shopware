@@ -277,7 +277,17 @@ class AppMcpCapabilityExecutor
             $message,
         );
         $message = (string) preg_replace('#\\b(Bearer|Basic)\\s+[A-Za-z0-9._~+/=\\-]+#i', '$1 [redacted]', $message);
-        $message = (string) preg_replace('~\\b(authorization|password|passwd|secret|token|api[_-]?key|access[_-]?key)(["\']?\\s*[:=]\\s*["\']?)[^\\s"\',;&)\]}]+~i', '$1$2[redacted]', $message);
+        // Header values have any scheme and can hold spaces, so everything up to the end of the line goes.
+        $message = $this->redactCredentialValues(
+            $message,
+            '(?:proxy-)?authorization|(?:set-)?cookie',
+            '[^\\r\\n]+',
+        );
+        $message = $this->redactCredentialValues(
+            $message,
+            '[\\w-]*?(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|signature|credentials?)',
+            '[^\\s"\',;&)\\]}]+',
+        );
         $message = (string) preg_replace('~[A-Z0-9._%+\\-]+@[A-Z0-9.\\-]+\\.[A-Z]{2,}~i', '[email]', $message);
         $message = (string) preg_replace('~[\\x00-\\x1F\\x7F]+~', ' ', $message);
 
@@ -286,5 +296,19 @@ class AppMcpCapabilityExecutor
         }
 
         return $message;
+    }
+
+    /**
+     * Replaces the value after `key: ` or `key=` for every key that matches $keyPattern. A quoted value is replaced up
+     * to its closing quote, so spaces and commas inside it cannot leave a part of it behind.
+     */
+    private function redactCredentialValues(string $message, string $keyPattern, string $unquotedValuePattern): string
+    {
+        return (string) preg_replace_callback(
+            '~\\b(' . $keyPattern . ')(["\']?\\s*[:=]\\s*)(?:(["\'])(?:\\\\.|(?!\\3).)*\\3|' . $unquotedValuePattern . ')~is',
+            static fn (array $match): string => $match[1] . $match[2]
+                . (($match[3] ?? '') !== '' ? $match[3] . '[redacted]' . $match[3] : '[redacted]'),
+            $message,
+        );
     }
 }

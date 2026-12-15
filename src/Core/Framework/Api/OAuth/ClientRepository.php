@@ -68,9 +68,7 @@ class ClientRepository implements ClientRepositoryInterface
             return true;
         }
 
-        // @codeCoverageIgnoreStart
         throw OAuthServerException::unsupportedGrantType();
-        // @codeCoverageIgnoreEnd
     }
 
     /**

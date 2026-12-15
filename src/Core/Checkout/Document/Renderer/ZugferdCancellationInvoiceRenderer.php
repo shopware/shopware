@@ -72,7 +72,7 @@ class ZugferdCancellationInvoiceRenderer extends AbstractDocumentRenderer
     {
         $result = new RendererResult();
 
-        $ids = \array_map(fn (DocumentGenerateOperation $operation) => $operation->getOrderId(), $operations);
+        $ids = \array_map(fn (DocumentGenerateOperation $operation): string => $operation->getOrderId(), $operations);
 
         if ($ids === []) {
             return $result;
@@ -232,17 +232,14 @@ class ZugferdCancellationInvoiceRenderer extends AbstractDocumentRenderer
     {
         $orderId = $operation->getOrderId();
 
-        ['language_id' => $languageId] = $this->getOrdersLanguageId(
+        $orderLanguage = $this->getOrdersLanguageId(
             [$orderId],
             $versionId,
             $this->connection
-        )[0];
+        )[0] ?? throw DocumentException::orderNotFound($orderId);
 
         $versionContext = $context->createWithVersionId($versionId)->assign([
-            'languageIdChain' => \array_values(\array_unique(\array_filter([
-                $languageId,
-                ...$context->getLanguageIdChain(),
-            ]))),
+            'languageIdChain' => $this->getOrderLanguageIdChain($orderLanguage),
         ]);
 
         $criteria = OrderDocumentCriteriaFactory::create(

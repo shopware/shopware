@@ -20,7 +20,7 @@ class MailMetricsInstrumentorTest extends TestCase
 
     public function testSuccessfulSendEmitsDurationAndCountWithResolvedGroup(): void
     {
-        $this->createInstrumentor()->measureSend('checkout.order.placed', fn () => null);
+        $this->createInstrumentor()->measureSend('checkout.order.placed', fn (): null => null);
 
         $duration = $this->meter->getMetric('mail.send.duration');
         static::assertIsFloat($duration->value);
@@ -36,7 +36,7 @@ class MailMetricsInstrumentorTest extends TestCase
     {
         // The instrumentor forwards the event name (here null, sent outside a flow) through the resolver
         // and labels with its output; mapping the event to a bounded group is MailGroupResolver's job.
-        $this->createInstrumentor()->measureSend(null, fn () => null);
+        $this->createInstrumentor()->measureSend(null, fn (): null => null);
 
         $count = $this->meter->getMetric('mail.send.count');
         $labels = $count->labels;

@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Document\DocumentException;
@@ -42,7 +43,6 @@ use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\NativeClock;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -53,6 +53,11 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 class CreditNoteRendererTest extends TestCase
 {
     private const ORDER_ID = '01995837666372fc8eb01ca3aa815ee1';
+
+    /**
+     * @var list<string>|null
+     */
+    private ?array $orderSearchLanguageIdChain = null;
 
     /**
      * @param array<int, string> $creditItemIds
@@ -182,6 +187,68 @@ class CreditNoteRendererTest extends TestCase
             ],
             'expectedCreditItemsCount' => 1,
         ];
+    }
+
+    public function testRenderLoadsTheOrderInItsOwnLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->assign(['languageIdChain' => [Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM]]);
+
+        $orderVersionId = Uuid::randomHex();
+        $invoiceId = Uuid::randomHex();
+        $renderer = $this->createCreditNoteRenderer(
+            new EntitySearchResult(OrderDefinition::ENTITY_NAME, 1, new OrderCollection([$this->createOrder()]), null, new Criteria(), $context),
+            [[
+                'id' => $invoiceId,
+                'orderId' => self::ORDER_ID,
+                'orderVersionId' => $orderVersionId,
+                'versionId' => $orderVersionId,
+                'deepLinkCode' => 'deep-link-code',
+                'config' => '{"documentNumber": "INVOICE-1"}',
+                'documentNumber' => 'INVOICE-1',
+            ]],
+            [],
+            []
+        );
+
+        $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, HtmlRenderer::FILE_EXTENSION, [], $invoiceId)],
+            $context,
+            new DocumentRendererConfig()
+        );
+
+        static::assertSame(['language-test-id', Defaults::LANGUAGE_SYSTEM], $this->orderSearchLanguageIdChain);
+    }
+
+    public function testRenderReportsTheOrderAsNotFoundWhenTheOrderHasNoLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+        $invoiceId = Uuid::randomHex();
+        $renderer = $this->createCreditNoteRenderer(
+            new EntitySearchResult(OrderDefinition::ENTITY_NAME, 1, new OrderCollection([$this->createOrder()]), null, new Criteria(), $context),
+            [[
+                'id' => $invoiceId,
+                'orderId' => self::ORDER_ID,
+                'orderVersionId' => Defaults::LIVE_VERSION,
+                'versionId' => Defaults::LIVE_VERSION,
+                'deepLinkCode' => 'deep-link-code',
+                'config' => '{"documentNumber": "INVOICE-1"}',
+                'documentNumber' => 'INVOICE-1',
+            ]],
+            [],
+            [],
+            orderLanguages: [],
+        );
+
+        $result = $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, HtmlRenderer::FILE_EXTENSION, [], $invoiceId)],
+            $context,
+            new DocumentRendererConfig()
+        );
+
+        $error = $result->getOrderError(self::ORDER_ID);
+        static::assertInstanceOf(DocumentException::class, $error);
+        static::assertSame(DocumentException::orderNotFound(self::ORDER_ID)->getMessage(), $error->getMessage());
     }
 
     /**
@@ -526,6 +593,7 @@ class CreditNoteRendererTest extends TestCase
      * @param array{}|array<int, array<string, string>> $invoiceData
      * @param array<int, string> $invoiceCreditIds
      * @param array<int, string> $creditNoteCreditIds
+     * @param list<array<string, string>> $orderLanguages rows of the order language query
      */
     private function createCreditNoteRenderer(
         EntitySearchResult $orderSearchResult,
@@ -533,11 +601,16 @@ class CreditNoteRendererTest extends TestCase
         array $invoiceCreditIds,
         array $creditNoteCreditIds,
         string $generatedNumber = '',
+        array $orderLanguages = [['language_id' => 'language-test-id', 'ids' => self::ORDER_ID]],
         ?NumberRangeValueGeneratorInterface $numberRangeValueGenerator = null,
         ?TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator = null,
     ): CreditNoteRenderer {
         $orderRepository = static::createStub(EntityRepository::class);
-        $orderRepository->method('search')->willReturn($orderSearchResult);
+        $orderRepository->method('search')->willReturnCallback(function (Criteria $criteria, Context $context) use ($orderSearchResult): EntitySearchResult {
+            $this->orderSearchLanguageIdChain = $context->getLanguageIdChain();
+
+            return $orderSearchResult;
+        });
         $orderRepository->method('createVersion')->willReturn('new-order-version-id');
 
         $queryBuilder = static::createStub(QueryBuilder::class);
@@ -559,12 +632,7 @@ class CreditNoteRendererTest extends TestCase
         $connection->method('createQueryBuilder')->willReturn($queryBuilder);
         $referenceInvoiceLoader = new ReferenceInvoiceLoader($connection);
 
-        $connection->method('fetchAllAssociative')->willReturn([
-            [
-                'language_id' => 'language-test-id',
-                'ids' => self::ORDER_ID,
-            ],
-        ]);
+        $connection->method('fetchAllAssociative')->willReturn($orderLanguages);
 
         /*
         fetchFirstColumn has to return different results based on the parameter shape:
@@ -572,12 +640,12 @@ class CreditNoteRendererTest extends TestCase
             getPreviouslyCreditedIdsForInvoice > credit items already part of other credit notes
         */
         $connection->method('fetchFirstColumn')
-            ->willReturnCallback(static function ($sql, $params) use ($invoiceCreditIds, $creditNoteCreditIds) {
+            ->willReturnCallback(static function ($sql, $params) use ($invoiceCreditIds, $creditNoteCreditIds): array {
                 if (\array_key_exists('creditTechnicalName', $params)) {
-                    return array_map(static fn ($hexIds) => Uuid::fromHexToBytes($hexIds), $creditNoteCreditIds);
+                    return array_map(static fn (string $hexIds): string => Uuid::fromHexToBytes($hexIds), $creditNoteCreditIds);
                 }
 
-                return array_map(static fn ($hexIds) => Uuid::fromHexToBytes($hexIds), $invoiceCreditIds);
+                return array_map(static fn (string $hexIds): string => Uuid::fromHexToBytes($hexIds), $invoiceCreditIds);
             });
 
         if ($numberRangeValueGenerator === null) {
@@ -598,8 +666,8 @@ class CreditNoteRendererTest extends TestCase
             $referenceInvoiceLoader,
             $connection,
             static::createStub(DocumentFileRendererRegistry::class),
-            static::createStub(ValidatorInterface::class),
             new NativeClock(),
+            static::createStub(IntraCommunityTaxResolver::class),
             $testOrderDocumentNumberGenerator ?? static::createStub(TestOrderDocumentNumberGenerator::class),
         );
     }

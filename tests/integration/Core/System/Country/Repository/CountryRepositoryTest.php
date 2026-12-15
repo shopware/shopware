@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\System\Country\Repository;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\EntityScoreQueryBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchTermInterpreter;
@@ -37,7 +38,7 @@ class CountryRepositoryTest extends TestCase
 
     public function testRejectsExplicitNullIsEuWhenCreatingCountry(): void
     {
-        WriteViolations::assertRejected([NotNull::IS_NULL_ERROR], fn () => $this->repository->create([[
+        WriteViolations::assertRejected([NotNull::IS_NULL_ERROR], fn (): EntityWrittenContainerEvent => $this->repository->create([[
             'id' => Uuid::randomHex(),
             'name' => 'Test country',
             'isEu' => null,

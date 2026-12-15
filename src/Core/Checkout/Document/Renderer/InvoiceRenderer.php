@@ -4,6 +4,7 @@ namespace Shopware\Core\Checkout\Document\Renderer;
 
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Document\DocumentException;
 use Shopware\Core\Checkout\Document\Event\DocumentOrderCriteriaEvent;
 use Shopware\Core\Checkout\Document\Event\InvoiceOrdersEvent;
@@ -22,7 +23,6 @@ use Shopware\Core\Framework\Deprecation\BCChange\ExperimentalReplacement;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('after-sales')]
@@ -48,8 +48,8 @@ final class InvoiceRenderer extends AbstractDocumentRenderer
         private readonly NumberRangeValueGeneratorInterface $numberRangeValueGenerator,
         private readonly Connection $connection,
         private readonly DocumentFileRendererRegistry $fileRendererRegistry,
-        private readonly ValidatorInterface $validator,
         private readonly ClockInterface $clock,
+        private readonly IntraCommunityTaxResolver $intraCommunityTaxResolver,
         private readonly TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator,
     ) {
     }
@@ -65,21 +65,19 @@ final class InvoiceRenderer extends AbstractDocumentRenderer
 
         $template = '@Framework/documents/invoice.html.twig';
 
-        $ids = \array_map(static fn (DocumentGenerateOperation $operation) => $operation->getOrderId(), $operations);
+        $ids = \array_map(static fn (DocumentGenerateOperation $operation): string => $operation->getOrderId(), $operations);
 
         if ($ids === []) {
             return $result;
         }
 
-        $languageIdChain = $context->getLanguageIdChain();
-
         $chunk = $this->getOrdersLanguageId(array_values($ids), $context->getVersionId(), $this->connection);
 
-        foreach ($chunk as ['language_id' => $languageId, 'ids' => $chunkIds]) {
-            $criteria = OrderDocumentCriteriaFactory::create(\explode(',', (string) $chunkIds), $rendererConfig->deepLinkCode, self::TYPE);
+        foreach ($chunk as $orderLanguage) {
+            $criteria = OrderDocumentCriteriaFactory::create(\explode(',', (string) $orderLanguage['ids']), $rendererConfig->deepLinkCode, self::TYPE);
 
             $context = $context->assign([
-                'languageIdChain' => \array_values(\array_unique(\array_filter([$languageId, ...$languageIdChain]))),
+                'languageIdChain' => $this->getOrderLanguageIdChain($orderLanguage),
             ]);
 
             $this->eventDispatcher->dispatch(new DocumentOrderCriteriaEvent(
@@ -121,10 +119,7 @@ final class InvoiceRenderer extends AbstractDocumentRenderer
                     $config->merge([
                         'documentDate' => $operation->getConfig()['documentDate'] ?? $now,
                         'documentNumber' => $number,
-                        'intraCommunityDelivery' => $this->isAllowIntraCommunityDelivery(
-                            $config->jsonSerialize(),
-                            $order,
-                        ) && $this->isValidVat($order, $this->validator),
+                        ...$this->intraCommunityTaxResolver->getDocumentNotes($order, $config->jsonSerialize()),
                         'custom' => [
                             'invoiceNumber' => $number,
                         ],

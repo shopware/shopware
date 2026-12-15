@@ -147,7 +147,7 @@ describe('module/sw-product/page/sw-product-detail entity changes', () => {
         await publish(productChange);
 
         expect(productDetailStore().product.name).toBe(shownName);
-        expect(notifications()).toEqual([expect.objectContaining({ title: 'global.entity-change.titleChanged' })]);
+        expect(notifications()).toEqual([expect.objectContaining({ title: 'global.entity-change.titleChangedByAnApp' })]);
     });
 
     /** @characterization */
@@ -157,7 +157,7 @@ describe('module/sw-product/page/sw-product-detail entity changes', () => {
         await publish({ ...productChange, operation: 'delete' });
 
         expect(router.currentRoute.value.name).toBe('sw.product.index');
-        expect(notifications()).toEqual([expect.objectContaining({ title: 'global.entity-change.titleDeleted' })]);
+        expect(notifications()).toEqual([expect.objectContaining({ title: 'global.entity-change.titleDeletedByAnApp' })]);
     });
 
     /** @characterization */

@@ -4,13 +4,22 @@ namespace Shopware\Tests\Unit\Core\Framework\Mcp\Tool;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\CreatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Choice;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
@@ -20,10 +29,22 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldEnumProviderInterface;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\Bucket;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\TermsResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\EntitySchemaTool;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * @internal
@@ -41,7 +62,7 @@ class EntitySchemaToolTest extends TestCase
         $registry->method('has')->willReturn(true);
         $registry->method('getByEntityName')->willReturn($definition);
 
-        $tool = new EntitySchemaTool($registry);
+        $tool = $this->createTool($registry);
         $result = ($tool)('rich_test');
 
         static::assertFalse($result->isError());
@@ -72,7 +93,7 @@ class EntitySchemaToolTest extends TestCase
         $registry->method('has')->willReturn(true);
         $registry->method('getByEntityName')->willReturn($definition);
 
-        $tool = new EntitySchemaTool($registry);
+        $tool = $this->createTool($registry);
         $result = ($tool)('rich_test');
 
         $associations = $result->data['associations'];
@@ -100,7 +121,7 @@ class EntitySchemaToolTest extends TestCase
         $registry->method('has')->willReturn(true);
         $registry->method('getByEntityName')->willReturn($definition);
 
-        $tool = new EntitySchemaTool($registry);
+        $tool = $this->createTool($registry);
         $result = ($tool)('rich_test');
 
         $fields = $result->data['fields'];
@@ -115,19 +136,199 @@ class EntitySchemaToolTest extends TestCase
         static::assertFalse($activeField['required']);
     }
 
+    public function testFieldsCarryDescriptionConstraintsAndAllowedValues(): void
+    {
+        $fieldMap = $this->fieldMap(($this->createTool($this->registryFor(new ConstrainedTestEntityDefinition())))('constrained_test'));
+
+        static::assertSame('Short label.', $fieldMap['label']['description']);
+        static::assertSame(64, $fieldMap['label']['maxLength']);
+        static::assertTrue($fieldMap['label']['requiredOnCreate']);
+        static::assertArrayNotHasKey('readOnly', $fieldMap['label']);
+        static::assertArrayNotHasKey('allowedValues', $fieldMap['label']);
+        static::assertArrayNotHasKey('strict', $fieldMap['label']);
+
+        static::assertSame(['page', 'link'], $fieldMap['kind']['allowedValues']);
+        static::assertFalse($fieldMap['kind']['strict']);
+        static::assertArrayNotHasKey('requiredOnCreate', $fieldMap['kind'], 'a field with a default is not required on create');
+
+        static::assertSame(['a', 'b'], $fieldMap['mode']['allowedValues']);
+        static::assertTrue($fieldMap['mode']['strict']);
+
+        static::assertTrue($fieldMap['computed']['readOnly']);
+        static::assertTrue($fieldMap['createdAt']['readOnly']);
+        static::assertArrayNotHasKey('description', $fieldMap['computed'], 'the key is only set when a description exists');
+    }
+
+    public function testRequiredOnCreateSkipsGeneratedPrimaryKeyAndKeepsRequiredFlag(): void
+    {
+        $fieldMap = $this->fieldMap(($this->createTool($this->registryFor(new ConstrainedTestEntityDefinition())))('constrained_test'));
+
+        static::assertTrue($fieldMap['id']['required']);
+        static::assertArrayNotHasKey('requiredOnCreate', $fieldMap['id']);
+    }
+
+    public function testEnumProviderValuesAreMergedAndNeverStrict(): void
+    {
+        $provider = new class implements FieldEnumProviderInterface {
+            public function isSupported(string $entity, string $fieldName): bool
+            {
+                return $entity === 'constrained_test' && $fieldName === 'mode';
+            }
+
+            public function getChoices(): array
+            {
+                return ['b', 'c'];
+            }
+        };
+
+        $tool = new EntitySchemaTool(
+            $this->registryFor(new ConstrainedTestEntityDefinition()),
+            new FieldConstraintResolver([$provider]),
+            $this->contextProvider(Context::createDefaultContext()),
+        );
+
+        $fieldMap = $this->fieldMap(($tool)('constrained_test'));
+
+        static::assertSame(['a', 'b', 'c'], $fieldMap['mode']['allowedValues']);
+        static::assertTrue($fieldMap['mode']['strict'], 'strictness comes from the Choice flag, providers only add values');
+    }
+
+    public function testTranslatedFieldReadsDescriptionAndChoicesFromTheTranslationDefinition(): void
+    {
+        $fieldMap = $this->fieldMap(($this->createTool($this->registryFor(new ConstrainedTestEntityDefinition())))('constrained_test'));
+
+        static::assertSame('Link target.', $fieldMap['linkType']['description']);
+        static::assertSame(['external', 'internal'], $fieldMap['linkType']['allowedValues']);
+        static::assertFalse($fieldMap['linkType']['strict']);
+        static::assertSame(120, $fieldMap['linkType']['maxLength']);
+        static::assertTrue($fieldMap['linkType']['requiredOnCreate']);
+    }
+
+    public function testTranslatedFieldWithADefaultOnTheTranslationDefinitionIsNotRequiredOnCreate(): void
+    {
+        $fieldMap = $this->fieldMap(($this->createTool($this->registryFor(new ConstrainedTestEntityDefinition())))('constrained_test'));
+
+        static::assertArrayNotHasKey('requiredOnCreate', $fieldMap['format'], 'the translation definition fills in the default');
+    }
+
+    public function testTranslatedFieldIsReadOnlyWhenTheTranslationDefinitionWriteProtectsIt(): void
+    {
+        $fieldMap = $this->fieldMap(($this->createTool($this->registryFor(new ConstrainedTestEntityDefinition())))('constrained_test'));
+
+        static::assertTrue($fieldMap['teaser']['readOnly']);
+        static::assertArrayNotHasKey('readOnly', $fieldMap['linkType']);
+    }
+
+    public function testAssociationCarriesItsDescription(): void
+    {
+        $result = ($this->createTool($this->registryFor(new ConstrainedTestEntityDefinition())))('constrained_test');
+
+        $associations = array_column($result->data['associations'], null, 'name');
+
+        static::assertSame('The parent.', $associations['parent']['description']);
+        static::assertArrayNotHasKey('description', $associations['translations']);
+    }
+
+    public function testStoredValuesAreNotReadByDefault(): void
+    {
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->never())->method('aggregate');
+
+        $registry = $this->registryFor(new ConstrainedTestEntityDefinition(), $repository);
+
+        $fieldMap = $this->fieldMap(($this->createTool($registry))('constrained_test'));
+
+        static::assertArrayNotHasKey('storedValues', $fieldMap['kind']);
+    }
+
+    public function testStoredValuesListOnlyValuesTheDeclaredListDoesNotName(): void
+    {
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->once())
+            ->method('aggregate')
+            ->with(static::callback(static function (Criteria $criteria): bool {
+                // one terms aggregation per non-strict list, strict lists are skipped
+                return $criteria->getLimit() === 0
+                    && array_keys($criteria->getAggregations()) === ['kind', 'linkType'];
+            }))
+            ->willReturn(new AggregationResultCollection([
+                new TermsResult('kind', [new Bucket('page', 3, null), new Bucket('landing', 1, null), new Bucket(null, 1, null)]),
+            ]));
+
+        $registry = $this->registryFor(new ConstrainedTestEntityDefinition(), $repository);
+
+        $fieldMap = $this->fieldMap(($this->createTool($registry))('constrained_test', true));
+
+        static::assertSame(['landing'], $fieldMap['kind']['storedValues']);
+        static::assertArrayNotHasKey('storedValues', $fieldMap['mode'], 'strict lists are not aggregated');
+    }
+
     public function testUnknownEntityReturnsError(): void
     {
         $registry = $this->createMock(DefinitionInstanceRegistry::class);
         $registry->method('has')->willReturn(false);
         $registry->expects($this->never())->method('getByEntityName');
 
-        $tool = new EntitySchemaTool($registry);
+        $tool = $this->createTool($registry);
         $result = ($tool)('unknown_entity');
 
         static::assertTrue($result->isError());
         static::assertStringContainsString('unknown_entity', $result->error->message);
         static::assertStringContainsString('shopware://entities', $result->error->message);
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+    }
+
+    private function createTool(DefinitionInstanceRegistry $registry): EntitySchemaTool
+    {
+        return new EntitySchemaTool(
+            $registry,
+            new FieldConstraintResolver(),
+            $this->contextProvider(Context::createDefaultContext()),
+        );
+    }
+
+    private function contextProvider(Context $context): McpContextProvider
+    {
+        $provider = static::createStub(McpContextProvider::class);
+        $provider->method('getContext')->willReturn($context);
+
+        return $provider;
+    }
+
+    /**
+     * @param EntityRepository<EntityCollection<Entity>>|null $repository
+     */
+    private function registryFor(EntityDefinition $definition, ?EntityRepository $repository = null): DefinitionInstanceRegistry
+    {
+        $compiled = new StaticDefinitionInstanceRegistry(
+            [$definition::class, ConstrainedTestTranslationDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class)
+        );
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getByEntityName')->willReturn($compiled->get($definition::class));
+        if ($repository !== null) {
+            $registry->method('getRepository')->willReturn($repository);
+        }
+
+        return $registry;
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function fieldMap(McpToolResult $result): array
+    {
+        static::assertFalse($result->isError(), (string) $result->error?->message);
+
+        $map = [];
+        foreach ($result->data['fields'] as $field) {
+            $map[$field['name']] = $field;
+        }
+
+        return $map;
     }
 }
 
@@ -156,6 +357,70 @@ class RichTestEntityDefinition extends EntityDefinition
             new OneToManyAssociationField('children', self::class, 'parent_id'),
             new ManyToManyAssociationField('tags', self::class, self::class, 'source_id', 'target_id'),
             new OneToOneAssociationField('detail', 'detail_id', 'id', self::class),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class ConstrainedTestEntityDefinition extends EntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'constrained_test';
+    }
+
+    public function getDefaults(): array
+    {
+        return ['kind' => 'page'];
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+            (new StringField('label', 'label', 64))->addFlags(new Required())->setDescription('Short label.'),
+            (new StringField('kind', 'kind'))->addFlags(new Required(), new Choice(['page', 'link'])),
+            (new StringField('mode', 'mode'))->addFlags(new Choice(['a', 'b'], strict: true)),
+            (new StringField('computed', 'computed'))->addFlags(new WriteProtected()),
+            new CreatedAtField(),
+            (new TranslatedField('linkType'))->addFlags(new Required()),
+            new TranslatedField('teaser'),
+            new TranslatedField('format'),
+            new TranslationsAssociationField(ConstrainedTestTranslationDefinition::class, 'constrained_test_id'),
+            new FkField('parent_id', 'parentId', self::class),
+            (new ManyToOneAssociationField('parent', 'parent_id', self::class))->setDescription('The parent.'),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class ConstrainedTestTranslationDefinition extends EntityTranslationDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'constrained_test_translation';
+    }
+
+    public function getDefaults(): array
+    {
+        return ['format' => 'plain'];
+    }
+
+    protected function getParentDefinitionClass(): string
+    {
+        return ConstrainedTestEntityDefinition::class;
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new StringField('link_type', 'linkType', 120))->addFlags(new Required(), new Choice(['external', 'internal']))->setDescription('Link target.'),
+            (new StringField('teaser', 'teaser'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
+            (new StringField('format', 'format'))->addFlags(new Required()),
         ]);
     }
 }

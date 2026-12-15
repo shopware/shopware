@@ -230,8 +230,8 @@ class CheapestPriceUpdaterTest extends TestCase
             (new ProductBuilder($ids, 'parent'))
                 ->price(20.0)
                 ->closeout()
-                ->variant((new ProductBuilder($ids, 'soldOut'))->stock(0)->build())
-                ->variant((new ProductBuilder($ids, 'restocked'))->stock(10)->build())
+                ->variant((new ProductBuilder($ids, 'soldOut'))->closeout()->stock(0)->build())
+                ->variant((new ProductBuilder($ids, 'restocked'))->closeout()->stock(10)->build())
                 ->build(),
         ], $context);
 

@@ -331,13 +331,22 @@ function renderReproductionCommands(result: ExtensionCheckResult): string[] {
         .map((command) => colors.dim(`      $ ${command}`));
 }
 
+/** The note for a verdict on findings that only cover the targets ESLint did not leave to their own config. */
+function partialNote(skippedTargets: number): string {
+    return skippedTargets > 0 ? ` (partial: ${skippedTargets} target(s) skipped)` : '';
+}
+
 /** What the check against the installed Administration found for the extension, after its findings, if anything. */
-function renderInstalledVerdict(result: ExtensionCheckResult): string[] {
+function renderInstalledVerdict(result: ExtensionCheckResult, skippedTargets: number): string[] {
     const findings = findingsOf(result, PUBLIC_API_RULES.installed);
 
     return findings.length === 0
         ? []
-        : [colors.yellow(`    Installed Administration: ${findings.length} use(s) not found or private.`)];
+        : [
+              colors.yellow(
+                  `    Installed Administration: ${findings.length} use(s) not found or private${partialNote(skippedTargets)}.`,
+              ),
+          ];
 }
 
 interface TargetVerdict {
@@ -352,7 +361,7 @@ function targetVerdict(result: ExtensionCheckResult, skippedTargets: number, com
         return { text: 'not checked, ESLint did not run', tone: 'warning' };
     }
 
-    const partial = skippedTargets > 0 ? ` (partial: ${skippedTargets} target(s) skipped)` : '';
+    const partial = partialNote(skippedTargets);
     const count = findingsOf(result, PUBLIC_API_RULES.target).length;
 
     if (count > 0) {
@@ -410,7 +419,7 @@ function renderExtension(result: ExtensionCheckResult, options: RenderOptions, a
     }
 
     lines.push(
-        ...renderInstalledVerdict(result),
+        ...renderInstalledVerdict(result, skips.ESLint.length),
         ...renderTargetVerdict(result, apiTarget, skips.ESLint.length, commands),
     );
 

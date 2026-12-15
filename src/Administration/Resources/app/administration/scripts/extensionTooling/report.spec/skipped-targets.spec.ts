@@ -183,7 +183,7 @@ describe('scripts/extensionTooling/report skipped targets', () => {
         expect(output).not.toContain('prune with');
     });
 
-    describe('--target verdict', () => {
+    describe('public API verdicts', () => {
         const eslintSkipped = (feature: string) =>
             target(`Suite${feature}`, {
                 sourcePath: `custom/plugins/Suite/src/${feature}/Resources/app/administration/src`,
@@ -209,6 +209,32 @@ describe('scripts/extensionTooling/report skipped targets', () => {
             });
 
             expect(output).toContain('    6.8: ok (partial: 1 target(s) skipped)');
+        });
+
+        /**
+         * The check against the installed Administration runs without --target, but its count only covers the targets
+         * ESLint checked.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/24079
+         */
+        it('counts the uses the installed Administration lacks as partial when ESLint skipped a target', () => {
+            const suite = project('Suite', {
+                targets: [
+                    target('SuiteCore', { sourcePath: 'custom/plugins/Suite/src/Core/Resources/app/administration/src' }),
+                    eslintSkipped('FeatureA'),
+                ],
+            });
+            const finding = {
+                file: 'custom/plugins/Suite/src/Core/Resources/app/administration/src/main.js',
+                rule: 'sw-deprecation-rules/no-unknown-public-api',
+                message: 'Component sw-gone: not found',
+                severity: 'warning' as const,
+            };
+            const output = report([
+                extension(suite, { eslint: run('unmanaged', { partial: true, eslintFindings: [finding] }) }),
+            ]);
+
+            expect(output).toContain('    Installed Administration: 1 use(s) not found or private (partial: 1 target(s) skipped).');
         });
 
         /** @characterization */

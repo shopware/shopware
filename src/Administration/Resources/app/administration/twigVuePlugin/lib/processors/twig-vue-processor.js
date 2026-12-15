@@ -6,7 +6,7 @@
 // module's `default` export); older layouts exported it directly.
 const eslintPluginVueProcessorModule = require('eslint-plugin-vue/dist/processor');
 const eslintPluginVueProcessor = eslintPluginVueProcessorModule.default ?? eslintPluginVueProcessorModule;
-const vueEslintParser = require('vue-eslint-parser');
+const vueParser = require('../vue-parser').resolveVueParser();
 
 const templateTagBefore = '<template>\n';
 const templateTagAfter = '</template>';
@@ -49,7 +49,7 @@ function withoutSlotsOfAddedTemplate(messages, wrappedText, filename) {
         return messages;
     }
 
-    const { templateBody } = vueEslintParser.parse(wrappedText, { filePath: filename, ecmaVersion: 'latest' });
+    const { templateBody } = vueParser.parse(wrappedText, { filePath: filename, ecmaVersion: 'latest' });
     const positions = new Set(
         templateBody.children
             .filter((child) => child.type === 'VElement' && child.name === 'template')

@@ -131,6 +131,29 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
     });
 
     /** @characterization */
+    it.each([
+        ['without unsaved edits', false],
+        ['with unsaved edits', true],
+    ])(
+        'should leave the next record %s alone when a change of the previous one waited for a save',
+        async (_, hasUnsavedChanges) => {
+            const { page, reload } = await openDetailPage();
+            page.isSaving = true;
+            await publish([upsert]);
+
+            page.id = 'product-2';
+            page.hasUnsavedChanges = hasUnsavedChanges;
+            page.isSaving = false;
+            await flushPromises();
+
+            expect({ reloaded: reload.mock.calls.length > 0, notifications: growlNotifications() }).toEqual({
+                reloaded: false,
+                notifications: [],
+            });
+        },
+    );
+
+    /** @characterization */
     it('should offer a reload in one notification instead of reloading when the merchant has unsaved edits', async () => {
         const { page, reload } = await openDetailPage();
         page.hasUnsavedChanges = true;

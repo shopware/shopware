@@ -9,7 +9,7 @@ import { CliUsageError } from '../cli';
 import { createFlagContext } from '../../generate-public-api/model/flag-states';
 import { currentSnapshotOptions } from '../../generate-public-api/source/checkout';
 import { normalizeFeatureFlag } from '../../feature-flags';
-import { cleanupTempProject, writeFile } from '../test-helpers';
+import { cleanupTempProject, writeAdminComponents, writeFile } from '../test-helpers';
 import type { TestFixture } from './helpers';
 import { createTestFixture, zeroConfigAdmin } from './helpers';
 import path from 'path';
@@ -61,6 +61,22 @@ describe('scripts/extensionTooling/test --target', () => {
     it('runs nothing for another major and names the next one', async () => {
         await expect(run('6.7')).rejects.toThrow(
             new CliUsageError(`--target accepts only the next major of the installed Administration, ${TARGET}. Got "6.7".`),
+        );
+
+        expect(environments).toEqual([]);
+    });
+
+    /** @characterization */
+    it('runs nothing when setup could not build the public API data', async () => {
+        writeAdminComponents(fixture.administrationRoot, [
+            { name: 'sw-example-card', template: '' },
+            { name: 'sw-example-card', folder: 'sw-example-card-copy', template: '' },
+        ]);
+
+        await expect(run(TARGET)).rejects.toThrow(
+            new CliUsageError(
+                '--target needs the public API data of the Administration, which setup could not build (see the warning).',
+            ),
         );
 
         expect(environments).toEqual([]);

@@ -172,4 +172,21 @@ describe('scripts/extensionTooling/check --target', () => {
             `--target accepts only the next major of the installed Administration, ${TARGET}. Got "6.7".`,
         ]);
     }, 60000);
+
+    /** @characterization */
+    it('runs nothing when setup could not build the public API data', async () => {
+        writePlugin(LEGACY_BLOCK);
+        writeAdminComponents(administrationRoot, [
+            { name: 'sw-example-card', template: '' },
+            { name: 'sw-example-card', folder: 'sw-example-card-copy', template: '' },
+        ]);
+
+        const check = await checkExtensions({ projectRoot, administrationRoot, target: TARGET });
+
+        expect(check.exitCode).toBe(2);
+        expect(check.results).toEqual([]);
+        expect(check.fatalDiagnostics).toEqual([
+            '--target needs the public API data of the Administration, which setup could not build (see the warning).',
+        ]);
+    }, 60000);
 });

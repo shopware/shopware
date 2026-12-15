@@ -160,6 +160,7 @@
                 :criteria-limit="limit"
                 :disable-data-fetching="true"
                 :allow-bulk-edit="acl.can('product.editor')"
+                deselect-deleted-by-apps
                 @column-sort="onColumnSort"
                 @page-change="onPageChange"
                 @inline-edit-save="onGridInlineEditSave"

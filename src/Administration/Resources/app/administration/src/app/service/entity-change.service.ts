@@ -7,6 +7,7 @@ import type { Extension } from 'src/app/store/extensions.store';
  * @private
  */
 export type EntityChange = {
+    // Not `keyof EntitySchema.Entities`: the custom entities of apps must pass, too.
     entity: string;
     ids: string[];
     operation: 'upsert' | 'delete';

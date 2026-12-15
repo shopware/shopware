@@ -577,7 +577,6 @@ This applies to `GET /store-api/order`, the Storefront order page, and guest dow
 ### Sync API indexing restrictions across batches
 
 The Sync API now applies `indexing-only` to every product and category batch, including variants and products affected by category moves.
-If your imports relied on later batches running additional updaters, include those updaters explicitly.
 
 ### Newsletter unsubscribe accepts internationalized domains
 

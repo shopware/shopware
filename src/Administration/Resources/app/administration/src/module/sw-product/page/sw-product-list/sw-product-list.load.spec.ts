@@ -3,11 +3,13 @@
  */
 import { shallowMount, type VueWrapper } from '@vue/test-utils';
 import type { ComponentPublicInstance } from 'vue';
+import type { EntityChange } from 'src/app/service/entity-change.service';
 
 type Product = { id: string; name: string };
 type ProductSearchResult = Product[] & { total: number };
 
-const productSearch = jest.fn<Promise<ProductSearchResult>, []>();
+const productSearch = jest.fn<Promise<ProductSearchResult>, [{ page: number; limit: number }]>();
+const router = { replace: jest.fn<void, [{ query: object }]>(), push: jest.fn() };
 
 function searchResult(...names: string[]): ProductSearchResult {
     return Object.assign(
@@ -30,11 +32,11 @@ async function createWrapper() {
                 'sw-entity-listing': {
                     name: 'sw-entity-listing',
                     props: ['isLoading', 'dataSource'],
-                    emits: ['selection-change'],
+                    emits: ['selection-change', 'page-change'],
                     template: '<div />',
                 },
             },
-            mocks: { $route: { name: 'sw.product.index', query: {}, meta: { $module: {} } } },
+            mocks: { $router: router, $route: { name: 'sw.product.index', query: {}, meta: { $module: {} } } },
             provide: {
                 repositoryFactory: {
                     create: (entity: string) => ({
@@ -83,8 +85,24 @@ describe('module/sw-product/page/sw-product-list load', () => {
         }));
     });
 
+    async function publish(change: EntityChange): Promise<void> {
+        Shopware.Service('entityChangeService').publish([change], {
+            name: 'Copilot',
+            baseUrl: 'https://app.example',
+            permissions: {},
+            type: 'app',
+        });
+        await flushPromises();
+    }
+
+    async function goToPage(page: number, limit: number): Promise<void> {
+        grid().vm.$emit('page-change', { page, limit });
+        await flushPromises();
+    }
+
     beforeEach(async () => {
         productSearch.mockReset();
+        router.replace.mockReset();
         Shopware.Store.get('shopwareApps').selectedIds = [];
 
         productSearch.mockResolvedValueOnce(searchResult('shirt', 'shoe'));
@@ -146,5 +164,57 @@ describe('module/sw-product/page/sw-product-list load', () => {
         await loadSilently();
 
         expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual(['shirt-id']);
+    });
+
+    describe('when an app reports changes', () => {
+        const productChange: EntityChange = { entity: 'product', ids: ['shoe-id'], operation: 'upsert' };
+
+        /** @characterization */
+        it('reloads the products once with the current page and limit', async () => {
+            await goToPage(2, 10);
+            productSearch.mockClear().mockResolvedValueOnce(Object.assign(searchResult('shirt'), { total: 30 }));
+
+            await publish(productChange);
+
+            expect(productSearch.mock.calls).toEqual([[expect.objectContaining({ page: 2, limit: 10 })]]);
+        });
+
+        /** @characterization */
+        it('keeps the grid out of the loading state while it reloads', async () => {
+            holdNextSearch();
+
+            await publish(productChange);
+
+            expect(grid().props('isLoading')).toBe(false);
+        });
+
+        /** @characterization */
+        it('keeps the selected rows that still exist', async () => {
+            await selectProduct({ id: 'shirt-id', name: 'shirt' });
+            productSearch.mockResolvedValueOnce(searchResult('shirt', 'socks'));
+
+            await publish(productChange);
+
+            expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual(['shirt-id']);
+        });
+
+        /** @characterization */
+        it('goes back one page when deletions empty the current page', async () => {
+            await goToPage(2, 10);
+            productSearch.mockResolvedValueOnce(Object.assign(searchResult(), { total: 10 }));
+
+            await publish({ entity: 'product', ids: ['shoe-id'], operation: 'delete' });
+
+            expect(router.replace.mock.lastCall?.[0]).toMatchObject({ query: { page: 1, limit: 10 } });
+        });
+
+        /** @characterization */
+        it('ignores changes to other entity types', async () => {
+            productSearch.mockClear();
+
+            await publish({ entity: 'category', ids: ['category-id'], operation: 'upsert' });
+
+            expect(productSearch).not.toHaveBeenCalled();
+        });
     });
 });

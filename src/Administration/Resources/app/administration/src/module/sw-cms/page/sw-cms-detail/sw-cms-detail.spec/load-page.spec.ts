@@ -23,10 +23,13 @@ describe('module/sw-cms/page/sw-cms-detail/load-page', () => {
         });
 
         /** @characterization */
-        it('shows the error when the request fails without a response', async () => {
+        it.each([
+            ['without a response', {}],
+            ['with an empty status text, as over HTTP/2', { response: { statusText: '' } }],
+        ])('shows the error when the request fails %s', async (_, failure) => {
             // The editor logs every load error as a warning.
             jest.spyOn(console, 'warn').mockImplementation(() => {});
-            await openLayoutEditor(() => Promise.reject(new Error('Network Error')));
+            await openLayoutEditor(() => Promise.reject(Object.assign(new Error('Network Error'), failure)));
 
             expect(notifications()).toEqual([expect.objectContaining({ variant: 'error', message: 'Network Error' })]);
         });

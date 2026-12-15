@@ -24,10 +24,6 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
-### `SalesChannelApiTestBehaviour` creates its customers without running flows
-
-Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.
-
 ### MCP write results report the operation of every record
 
 The `shopware-entity-upsert` and `shopware-entity-delete` tools now list each written record with the operation the DAL reports for it: `insert`, `update` or `delete`.
@@ -42,6 +38,10 @@ The `shopware-entity-upsert` tool also takes a `mode`.
 
 `McpToolResponse::formatWriteEvents()` keeps its signature and the `upsert` label, but it is deprecated and triggers a deprecation notice.
 MCP tools that extend `McpToolResponse` call the new `formatWriteResults()` instead, which takes only the written event and reports the operation per record.
+### `SalesChannelApiTestBehaviour` creates its customers without running flows
+
+Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.
+
 ### Partial reads load inherited to-many associations of variants
 
 A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.
@@ -555,6 +555,37 @@ An exception a tool does not handle no longer ends as a JSON-RPC `-32603` error,
 Exceptions of the MCP SDK, such as `ToolCallException`, are not changed.
 `McpToolResponse::executeWithDryRunResult()` rolls back and rethrows the exception of the operation, so a dry run fails with the same error as the write.
 `McpToolError` has two new constructor arguments, `pointer` and `recordIndex`, which default to `null`.
+### MCP dry-runs have no side effects outside the database
+
+A dry-run of `shopware-entity-upsert` and `shopware-entity-delete` rolls the write back and now also keeps everything that reacts to the write from running.
+The written events of the DAL are not dispatched and the callbacks registered with `addSuccess()` of `EntityWriteEvent` and `EntityDeleteEvent` do not run.
+So there is no cache invalidation, no indexing and no search cluster update either.
+Webhooks of apps and of users are not delivered or queued, with and without `WEBHOOKS_REWORK` and whether the admin worker is enabled or not.
+Messages dispatched on the message bus are dropped, the `MailSender` sends no mail, and a sync with `Context::DRY_RUN` dispatches no written events.
+
+During a dry-run the context carries the new state `Context::DRY_RUN` next to `Context::SKIP_TRIGGER_FLOW`.
+Code that reacts to a write in another way than through these paths, for example by calling an external system from a listener of `EntityWriteEvent`, should check `$context->hasState(Context::DRY_RUN)`.
+### MCP entity reads return inherited values of variants
+
+On `/api/_mcp`, `shopware-entity-search`, `shopware-entity-read` and `shopware-entity-aggregate` now consider DAL inheritance, like the Storefront, the Store API and the Administration product module.
+A variant that stores `null` for a field, such as `active`, is returned, filtered, sorted and aggregated with the value of its parent.
+Before, a search for active products skipped such variants and the variant showed `null`.
+There is no parameter to turn it off, and writes are unchanged.
+`shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
+### MCP tool search finds the entity tools by entity name
+
+`shopware-tool-search` on `/api/_mcp` now recognises entity names in a query, such as "products" or "shipping methods".
+The tools that take an entity as a parameter, such as `shopware-entity-aggregate`, match these names when the caller may run them on that entity, and each such result names the entity to pass in a new `entity` field.
+The entity name does not rank these tools higher; the other words of the query decide between them, so "count products" now finds `shopware-entity-aggregate` first and "delete customer" finds `shopware-entity-delete` first.
+A field of a named entity matches the same way, so "average price of a product" also finds `shopware-entity-aggregate` first.
+
+The search also matches whole words only, so "count" no longer matches "account", and a query of only filler words, such as "the", returns no result.
+A verb still matches its past or progressive form, so "cancel" matches "cancelled".
+A few everyday verbs match as the verb the tools use, so "remove a customer" finds `shopware-entity-delete` and "rename a category" finds `shopware-entity-upsert`.
+The first sentence of a tool description weighs more than the rest, and "how many" and "number of" read as "count".
+The words of a date range, such as "last month" or "today", are ignored like filler words.
+A tool must match more than half of the words of a query, so "maintenance mode status" no longer returns a tool that only shares the word "status"; it returns no result instead.
+If an app or plugin tool relies on a word that only a later sentence of its description names, move that word to the first sentence.
 
 ### MCP write tools reject unknown and read-only fields
 
@@ -581,27 +612,6 @@ A field an entity does not have, or one that cannot be written, fails the call i
 `SyncService` no longer dispatches `EntityWrittenContainerEvent` while the context has the state `Context::DRY_RUN`, and `SyncBehavior` takes an optional `writtenCallback` that receives the event of what a sync wrote.
 Only the MCP tool sets that state.
 Like every MCP tool, it is only callable after it was added to the MCP allowlist of the integration or user.
-### MCP entity reads return inherited values of variants
-
-On `/api/_mcp`, `shopware-entity-search`, `shopware-entity-read` and `shopware-entity-aggregate` now consider DAL inheritance, like the Storefront, the Store API and the Administration product module.
-A variant that stores `null` for a field, such as `active`, is returned, filtered, sorted and aggregated with the value of its parent.
-Before, a search for active products skipped such variants and the variant showed `null`.
-There is no parameter to turn it off, and writes are unchanged.
-`shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
-### MCP tool search finds the entity tools by entity name
-
-`shopware-tool-search` on `/api/_mcp` now recognises entity names in a query, such as "products" or "shipping methods".
-The tools that take an entity as a parameter, such as `shopware-entity-aggregate`, match these names when the caller may run them on that entity, and each such result names the entity to pass in a new `entity` field.
-The entity name does not rank these tools higher; the other words of the query decide between them, so "count products" now finds `shopware-entity-aggregate` first and "delete customer" finds `shopware-entity-delete` first.
-A field of a named entity matches the same way, so "average price of a product" also finds `shopware-entity-aggregate` first.
-
-The search also matches whole words only, so "count" no longer matches "account", and a query of only filler words, such as "the", returns no result.
-A verb still matches its past or progressive form, so "cancel" matches "cancelled".
-A few everyday verbs match as the verb the tools use, so "remove a customer" finds `shopware-entity-delete` and "rename a category" finds `shopware-entity-upsert`.
-The first sentence of a tool description weighs more than the rest, and "how many" and "number of" read as "count".
-The words of a date range, such as "last month" or "today", are ignored like filler words.
-A tool must match more than half of the words of a query, so "maintenance mode status" no longer returns a tool that only shares the word "status"; it returns no result instead.
-If an app or plugin tool relies on a word that only a later sentence of its description names, move that word to the first sentence.
 
 ### Duplicate input field names inside configuration tabs are deprecated
 
@@ -622,23 +632,6 @@ Extensions should contribute API schema through the bundle schema JSON files und
 It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
-
-### Elasticsearch counts distinct values in `CountAggregation`
-
-With Elasticsearch or OpenSearch, a `CountAggregation` now counts distinct values, like the database search does.
-It used to count every value, so the result can be smaller than before when values repeat.
-The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
-Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
-### MCP write tools reject unknown and read-only fields
-
-`shopware-entity-upsert` checks every key of the payload against the entity definition before it writes or starts a dry run, including association payloads and `translations`.
-A typo such as `manusfacturerId` used to be dropped by the DAL while the tool reported a success; it now fails the whole call, in a dry run and in a real write alike.
-An unknown field has the code `unknown_field` and names the closest writable field in `details.suggestion`.
-A field that cannot be written has the code `read_only_field`: it is write-protected for the scope of the request, computed, filled at runtime, or a timestamp the DAL maintains: `updatedAt`, and `createdAt` on a record that already exists or is nested, while the `createdAt` of a record the write creates is accepted.
-Both carry the `pointer` to the field and the `recordIndex`, and every failure of the payload is reported at once under `details.violations`, each with its own `suggestion` or `reason`.
-The content of JSON fields such as `customFields` is not checked, and the Admin API and the Sync API are not changed.
-An unknown entity name on any `shopware-entity-*` tool names the entity the caller most likely meant in the message and in `details.suggestion`, for example `product_manufacturer` for `manufacturer`.
-The codes are listed in `src/Core/Framework/Mcp/docs/error-codes.md`.
 
 ### MCP tool `shopware-state-transition` and the `state` toolset
 
@@ -665,6 +658,12 @@ Mark a deprecated MCP tool with `meta` keys on its `#[McpTool]` attribute, optio
 
 The capabilities API (`/api/_action/mcp/tools` and `/api/_action/mcp/capabilities`) returns `deprecated` and `replacedBy` for every tool, and the MCP allowlist in the Administration shows a "Deprecated" badge for these tools.
 Keep stating the deprecation in the tool description as well, because that is what the model reads.
+### Elasticsearch counts distinct values in `CountAggregation`
+
+With Elasticsearch or OpenSearch, a `CountAggregation` now counts distinct values, like the database search does.
+It used to count every value, so the result can be smaller than before when values repeat.
+The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
+Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
 
 ## API
 
@@ -753,12 +752,6 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
-### Admin API schema marks computed and runtime fields as `readOnly`
-
-The OpenAPI schema of the Admin API now marks fields that the DAL computes or fills at runtime as `readOnly`, for example `product.variation`, the prices of order line items and `media.fileHash`.
-The DAL never wrote these fields, so API behavior is unchanged.
-If you generate request types from the schema, regenerate them and stop sending these fields.
-
 ### MCP feedback tool
 
 The Admin API MCP endpoint has a new tool, `shopware-mcp-feedback`, that is listed on the first `tools/list`.
@@ -770,6 +763,12 @@ Ids, emails, URLs, hosts, IP addresses and long numbers are removed from the rep
 
 Integrations with an MCP allowlist have to add the tool to be able to use it.
 Set `shopware.mcp.feedback_tool_enabled` to `false` to remove the tool.
+### Admin API schema marks computed and runtime fields as `readOnly`
+
+The OpenAPI schema of the Admin API now marks fields that the DAL computes or fills at runtime as `readOnly`, for example `product.variation`, the prices of order line items and `media.fileHash`.
+The DAL never wrote these fields, so API behavior is unchanged.
+If you generate request types from the schema, regenerate them and stop sending these fields.
+
 ### MCP serves the OpenAPI schema of one entity as a resource template
 
 `/api/_mcp` offers the resource template `shopware://openapi/admin/entity/{entity}` and `/store-api/_mcp` offers `shopware://openapi/store/entity/{entity}`.

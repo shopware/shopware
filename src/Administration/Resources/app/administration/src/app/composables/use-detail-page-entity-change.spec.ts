@@ -83,6 +83,23 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
     });
 
     /** @characterization */
+    it('should wait for a running save before it checks for unsaved edits', async () => {
+        const { page, reload } = await openDetailPage();
+        page.isSaving = true;
+        page.hasUnsavedChanges = true;
+
+        publish([{ entity: 'product', ids: ['product-1'], operation: 'upsert' }]);
+        await flushPromises();
+        expect(reload).not.toHaveBeenCalled();
+
+        page.hasUnsavedChanges = false;
+        page.isSaving = false;
+        await flushPromises();
+
+        expect(reload).toHaveBeenCalled();
+    });
+
+    /** @characterization */
     it('should stop listening when the page unmounts', async () => {
         const { reload, router } = await openDetailPage();
         await router.push({ name: 'sw.product.index' });

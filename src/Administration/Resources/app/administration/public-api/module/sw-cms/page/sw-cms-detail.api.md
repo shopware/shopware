@@ -112,6 +112,7 @@ methods
   onDeviceViewChange(view: any): any  [private]
   onOpenLayoutAssignment(): any  [private]
   onOpenLayoutSetAsDefault(): any  [private]
+  onPageNotFound(): Promise<any>  [private]
   onPageSave(debounced?: any = false): any  [private]
   onPageTypeChange(pageType: any): any  [private]
   onPageUpdate(): any  [private]

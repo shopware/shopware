@@ -28021,6 +28021,9 @@
         "sw-cms.detail.notification.errorCollectionText": [
             "sw-cms"
         ],
+        "sw-cms.detail.notification.messageLayoutNotFound": [
+            "sw-cms"
+        ],
         "sw-cms.detail.notification.messageMissingBlockFields": [
             "sw-cms"
         ],

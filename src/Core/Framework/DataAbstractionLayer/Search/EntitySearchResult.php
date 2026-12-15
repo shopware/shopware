@@ -71,7 +71,7 @@ class EntitySearchResult extends EntityCollection implements \JsonSerializable
     {
         Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(static::class, __FUNCTION__, 'v6.8.0.0', 'getEntities()->filter()'));
 
-        return Feature::silent('v6.8.0.0', fn () => $this->createNew($this->entities->filter($closure)));
+        return Feature::silent('v6.8.0.0', fn (): static => $this->createNew($this->entities->filter($closure)));
     }
 
     /**
@@ -81,7 +81,7 @@ class EntitySearchResult extends EntityCollection implements \JsonSerializable
     {
         Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(static::class, __FUNCTION__, 'v6.8.0.0', 'getEntities()->slice()'));
 
-        return Feature::silent('v6.8.0.0', fn () => $this->createNew($this->entities->slice($offset, $length)));
+        return Feature::silent('v6.8.0.0', fn (): static => $this->createNew($this->entities->slice($offset, $length)));
     }
 
     public function getTotal(): int
@@ -327,6 +327,18 @@ class EntitySearchResult extends EntityCollection implements \JsonSerializable
         Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(static::class, __FUNCTION__, 'v6.8.0.0', 'getEntities()->sort()'));
 
         parent::sort($closure);
+    }
+
+    /**
+     * @param \Closure(TElement): (scalar|null) $compute
+     *
+     * @deprecated tag:v6.8.0 - Will be removed. Use getEntities()->sortBy() instead.
+     */
+    public function sortBy(\Closure $compute, int $flags = \SORT_REGULAR): void
+    {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(static::class, __FUNCTION__, 'v6.8.0.0', 'getEntities()->sortBy()'));
+
+        parent::sortBy($compute, $flags);
     }
 
     /**

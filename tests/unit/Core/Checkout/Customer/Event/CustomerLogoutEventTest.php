@@ -19,7 +19,7 @@ class CustomerLogoutEventTest extends TestCase
     public function testTheMailRecipientCarriesTheResolvedName(): void
     {
         MailRecipientNameFixture::assertRecipientNames(
-            fn (CustomerEntity $customer, SalesChannelContext $context) => new CustomerLogoutEvent($context, $customer)
+            fn (CustomerEntity $customer, SalesChannelContext $context): CustomerLogoutEvent => new CustomerLogoutEvent($context, $customer)
         );
     }
 }

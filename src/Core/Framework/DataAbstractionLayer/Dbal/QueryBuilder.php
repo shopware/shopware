@@ -164,7 +164,7 @@ class QueryBuilder extends DBALQueryBuilder
      */
     public function getOrderByParts(): array
     {
-        return array_map(static fn (array $part) => $part[0] . ' ' . $part[1], $this->orderBy);
+        return array_map(static fn (array $part): string => $part[0] . ' ' . $part[1], $this->orderBy);
     }
 
     /**

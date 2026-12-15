@@ -70,16 +70,16 @@ export type ComponentUnit = Registration &
  * - `reportedIn`: the source file whose report holds the unit. It is `source`, so units of one kind that share
  *   a source share a report, or `registeredIn` for a unit of the `Shopware` object.
  * - `file`: the path of the snapshot files of the unit below `public-api/`, without extension, which is that
- *   of `reportedIn`.
+ *   of `reportedIn`. A module has a report of its own in its folder instead.
  * - `visibilitySource`: where a private unit gets that from: `export` is the comment of its own declaration,
- *   and `parent` the object above it.
+ *   `registration` the comment above its registration, and `parent` the object above it.
  * - `markers`: the `@deprecated` and `@bc-change` markers in the comment about the unit as a whole.
  */
 export type RegisteredUnit = UnitMembers & {
     name: string;
     language: 'js' | 'ts';
     visibility: 'public' | 'private';
-    visibilitySource: 'default' | 'export' | 'parent';
+    visibilitySource: 'default' | 'export' | 'registration' | 'parent';
     markers: Marker[];
     registeredIn: string;
     source: string;
@@ -157,6 +157,68 @@ export type GlobalUnit = RegisteredUnit & {
 /**
  * @private
  *
+ * One registered module, by its id. Its members are its routes of every level and the entries of its navigation
+ * that have an id. The unit is private when the comment above its registration says so.
+ *
+ * - `type`: `core` or `plugin`, as the manifest says, `entity` the entity it manages and `title` the snippet key
+ *   of its title. Each is `null` when the manifest has no plain string for it.
+ * - `routePrefix`: what the name and the path of every route of the module start with.
+ */
+export type ModuleUnit = RegisteredUnit & {
+    type: string | null;
+    entity: string | null;
+    title: string | null;
+    routePrefix: { name: string; path: string };
+};
+
+/**
+ * @private
+ *
+ * One folder whose files define names that plugin code uses without the folder: a snippet folder that the
+ * server loads with the keys of its English snippets, or a folder that registers filters, directives or ACL
+ * privileges. The folder is no API of its own and is always public. It is named by the folder that holds it:
+ * `app` for `src/app/snippet` and `src/app/filter`, `sw-order` for `src/module/sw-order/acl`.
+ *
+ * - `folder`: the folder below the Administration root.
+ * - `sources`: the files the members come from, for a snippet folder `en.json` and `en-GB.json`.
+ * - `file`: the path of its report below `public-api/`, without extension.
+ */
+export type FolderUnit = UnitMembers & {
+    name: string;
+    folder: string;
+    sources: string[];
+    file: string;
+    visibility: 'public';
+    states: FlagStates;
+};
+
+/**
+ * @private
+ *
+ * The kinds of folder unit: the snippet folders, and the folders that register into the registries core fills
+ * with `Shopware.Filter.register`, `Shopware.Directive.register` and `addPrivilegeMappingEntry`. The name of a
+ * kind starts the header of a folder in its report, `member` is the kind of what it holds, `title` names those
+ * in the title of the report, and `indexKey` lists the folders in `index.json`.
+ */
+export const FOLDER_KINDS = {
+    snippets: { member: 'snippet', title: 'snippet keys', indexKey: 'snippetFiles' },
+    filters: { member: 'filter', title: 'filters', indexKey: 'filterFiles' },
+    directives: { member: 'directive', title: 'directives', indexKey: 'directiveFiles' },
+    acl: { member: 'privilege', title: 'ACL privileges', indexKey: 'aclFiles' },
+} as const satisfies Record<string, { member: MemberKind; title: string; indexKey: string }>;
+
+/** @private */
+export type FolderKind = keyof typeof FOLDER_KINDS;
+
+/** @private */
+export const FOLDER_KIND_NAMES = Object.keys(FOLDER_KINDS) as FolderKind[];
+
+/** @private */
+export type RegistryKind = Exclude<FolderKind, 'snippets'>;
+
+/**
+ * @private
+ *
  * A block of a template that no registered component and no core override uses.
  */
 export interface UnusedBlock {
@@ -177,6 +239,8 @@ export interface Model {
     serviceClasses: ServiceClass[];
     stores: StoreUnit[];
     globals: GlobalUnit[];
+    modules: ModuleUnit[];
+    folders: Record<FolderKind, FolderUnit[]>;
     droppedBlocks: DroppedBlock[];
     unusedBlocks: UnusedBlock[];
 }

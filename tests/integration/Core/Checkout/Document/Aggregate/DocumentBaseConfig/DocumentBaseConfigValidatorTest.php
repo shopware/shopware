@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Api\Sync\SyncOperation;
 use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
@@ -18,6 +19,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\Validator\ConstraintViolationInterface;
 
@@ -29,7 +31,10 @@ class DocumentBaseConfigValidatorTest extends TestCase
 {
     use IntegrationTestBehaviour;
 
-    private const BOTH_PDF_FORMATS = ['/0/filenameInfixes/pdf', '/0/filenameInfixes/zugferd_embedded_pdf'];
+    private const BOTH_PDF_FORMATS = [
+        '/0/filenameInfixes/pdf' => DocumentBaseConfigValidator::DUPLICATE_FILENAME_INFIX,
+        '/0/filenameInfixes/zugferd_embedded_pdf' => DocumentBaseConfigValidator::DUPLICATE_FILENAME_INFIX,
+    ];
 
     private Context $context;
 
@@ -46,28 +51,24 @@ class DocumentBaseConfigValidatorTest extends TestCase
 
     public function testRejectsSameInfixForBothPdfFormats(): void
     {
-        try {
-            $this->documentBaseConfigRepository->create([
+        WriteViolations::assertRejectedAt(
+            self::BOTH_PDF_FORMATS,
+            fn (): EntityWrittenContainerEvent => $this->documentBaseConfigRepository->create([
                 $this->salesChannelConfig('invoice', ['pdf' => '_same', 'zugferd_embedded_pdf' => '_same']),
-            ], $this->context);
-            static::fail('Expected the write to be rejected.');
-        } catch (WriteException $exception) {
-            static::assertSame(self::BOTH_PDF_FORMATS, $this->duplicateInfixPaths($exception));
-        }
+            ], $this->context)
+        );
     }
 
     public function testMergesSeededGlobalInfixesIntoSalesChannelConfig(): void
     {
         $this->assertGlobalInvoiceInfixIsSeeded();
 
-        try {
-            $this->documentBaseConfigRepository->create([
+        WriteViolations::assertRejectedAt(
+            self::BOTH_PDF_FORMATS,
+            fn (): EntityWrittenContainerEvent => $this->documentBaseConfigRepository->create([
                 $this->salesChannelConfig('invoice', ['pdf' => '_zugferd']),
-            ], $this->context);
-            static::fail('Expected the write to be rejected.');
-        } catch (WriteException $exception) {
-            static::assertSame(self::BOTH_PDF_FORMATS, $this->duplicateInfixPaths($exception));
-        }
+            ], $this->context)
+        );
     }
 
     public function testResolvesTypeAndScopeFromDatabaseWhenOnlyInfixesAreUpdated(): void
@@ -75,15 +76,13 @@ class DocumentBaseConfigValidatorTest extends TestCase
         $config = $this->salesChannelConfig('invoice', ['pdf' => '_pdf']);
         $this->documentBaseConfigRepository->create([$config], $this->context);
 
-        try {
-            $this->documentBaseConfigRepository->update([[
+        WriteViolations::assertRejectedAt(
+            self::BOTH_PDF_FORMATS,
+            fn (): EntityWrittenContainerEvent => $this->documentBaseConfigRepository->update([[
                 'id' => $config['id'],
                 'filenameInfixes' => ['pdf' => '_same', 'zugferd_embedded_pdf' => '_same'],
-            ]], $this->context);
-            static::fail('Expected the write to be rejected.');
-        } catch (WriteException $exception) {
-            static::assertSame(self::BOTH_PDF_FORMATS, $this->duplicateInfixPaths($exception));
-        }
+            ]], $this->context)
+        );
     }
 
     public function testRevalidatesStoredInfixesWhenTheDocumentTypeChanges(): void
@@ -93,15 +92,13 @@ class DocumentBaseConfigValidatorTest extends TestCase
         $config = $this->salesChannelConfig('delivery_note', ['pdf' => '_zugferd']);
         $this->documentBaseConfigRepository->create([$config], $this->context);
 
-        try {
-            $this->documentBaseConfigRepository->update([[
+        WriteViolations::assertRejectedAt(
+            self::BOTH_PDF_FORMATS,
+            fn (): EntityWrittenContainerEvent => $this->documentBaseConfigRepository->update([[
                 'id' => $config['id'],
                 'documentTypeId' => $this->documentTypeId('invoice'),
-            ]], $this->context);
-            static::fail('Expected the write to be rejected.');
-        } catch (WriteException $exception) {
-            static::assertSame(self::BOTH_PDF_FORMATS, $this->duplicateInfixPaths($exception));
-        }
+            ]], $this->context)
+        );
     }
 
     public function testChecksInfixesAndADocumentTypeWrittenInTwoWritesOfOneRequestTogether(): void
@@ -109,8 +106,10 @@ class DocumentBaseConfigValidatorTest extends TestCase
         $config = $this->salesChannelConfig('delivery_note', ['pdf' => '_pdf']);
         $this->documentBaseConfigRepository->create([$config], $this->context);
 
-        try {
-            static::getContainer()->get(SyncService::class)->sync([
+        // Codes only: the pointers name one of the two operations, which is not what this test is about.
+        WriteViolations::assertRejected(
+            [DocumentBaseConfigValidator::DUPLICATE_FILENAME_INFIX, DocumentBaseConfigValidator::DUPLICATE_FILENAME_INFIX],
+            fn () => static::getContainer()->get(SyncService::class)->sync([
                 new SyncOperation('infixes', 'document_base_config', SyncOperation::ACTION_UPSERT, [[
                     'id' => $config['id'],
                     'filenameInfixes' => ['pdf' => '_same', 'zugferd_embedded_pdf' => '_same'],
@@ -119,11 +118,8 @@ class DocumentBaseConfigValidatorTest extends TestCase
                     'id' => $config['id'],
                     'documentTypeId' => $this->documentTypeId('invoice'),
                 ]]),
-            ], $this->context, new SyncBehavior());
-            static::fail('Expected the write to be rejected.');
-        } catch (WriteException $exception) {
-            static::assertNotSame([], $this->duplicateInfixPaths($exception));
-        }
+            ], $this->context, new SyncBehavior())
+        );
     }
 
     public function testRejectsGlobalInfixThatCollidesWithAnAssignedSalesChannelOverride(): void

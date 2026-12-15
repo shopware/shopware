@@ -118,6 +118,43 @@ class ServiceClientTest extends TestCase
         $client->latestAppInfo();
     }
 
+    public function testLatestInfoThrowsServiceExceptionForUndecodableResponse(): void
+    {
+        $this->expectException(ServiceException::class);
+
+        $httpClient = new MockHttpClient([
+            new MockResponse('<html>gateway timeout</html>'),
+        ]);
+        $client = new ServiceClient(
+            $httpClient,
+            '6.6.0.0',
+            new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/app-endpoint', true, ServiceStatus::ACTIVE)
+        );
+
+        $client->latestAppInfo();
+    }
+
+    public function testLatestInfoAsksForTheGivenShopwareVersion(): void
+    {
+        $response = new JsonMockResponse([
+            'app-version' => '6.7.0.0',
+            'app-hash' => 'a5b32',
+            'app-revision' => '6.7.0.0-a5b32',
+            'app-zip-url' => 'https://example.com/service/lifecycle/app-zip/6.7.0.0',
+            'app-hash-algorithm' => 'sha256',
+            'app-min-shop-supported-version' => '6.7.0.0',
+        ]);
+        $client = new ServiceClient(
+            new MockHttpClient([$response]),
+            '6.6.0.0',
+            new ServiceEntry('MyCoolService', 'MyCoolService', 'https://example.com', '/app-endpoint', true, ServiceStatus::ACTIVE)
+        );
+
+        $client->latestAppInfo('6.7.0.0');
+
+        static::assertStringContainsString('shopwareVersion=6.7.0.0', $response->getRequestUrl());
+    }
+
     public function testLatestInfo(): void
     {
         $httpClient = new MockHttpClient([

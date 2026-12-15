@@ -78,6 +78,9 @@
                         :data-source="country"
                         :columns="getCountryColumns()"
                         :repository="countryRepository"
+                        :sort-by="currentSortBy"
+                        :sort-direction="sortDirection"
+                        :disable-data-fetching="true"
                         :full-page="false"
                         detail-route="sw.settings.country.detail"
                         :show-selection="true"
@@ -87,6 +90,8 @@
                         :allow-inline-edit="acl.can('country.editor') || undefined"
                         :allow-delete="acl.can('country.deleter') || undefined"
                         @inline-edit-save="onInlineEditSave"
+                        @column-sort="onSortColumn"
+                        @page-change="onPageChange"
                     >
 
                         <template #column-active="{ item, isInlineEdit }">

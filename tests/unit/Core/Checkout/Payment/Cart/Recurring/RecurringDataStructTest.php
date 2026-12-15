@@ -10,13 +10,29 @@ use Shopware\Core\Test\Annotation\DisabledFeatures;
 
 /**
  * @internal
- *
- * @deprecated tag:v6.8.0 - Will be removed
  */
 #[Package('checkout')]
 #[CoversClass(RecurringDataStruct::class)]
 class RecurringDataStructTest extends TestCase
 {
+    public function testSubscriptionIds(): void
+    {
+        $struct = new RecurringDataStruct('foo', new \DateTime(), subscriptionIds: ['foo', 'bar']);
+
+        static::assertSame(['foo', 'bar'], $struct->getSubscriptionIds());
+        static::assertSame(['foo', 'bar'], $struct->jsonSerialize()['subscriptionIds']);
+    }
+
+    public function testSubscriptionIdsFallBackToTheSubscriptionId(): void
+    {
+        $struct = new RecurringDataStruct('foo', new \DateTime());
+
+        static::assertSame(['foo'], $struct->getSubscriptionIds());
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed
+     */
     #[DisabledFeatures(['v6.8.0.0'])]
     public function testGetters(): void
     {

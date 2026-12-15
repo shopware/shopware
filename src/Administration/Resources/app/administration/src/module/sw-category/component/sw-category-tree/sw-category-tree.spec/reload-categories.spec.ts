@@ -187,5 +187,29 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
 
             expect(wrapper.find('[data-item-id="shoes"]').exists()).toBe(false);
         });
+
+        /** @characterization */
+        it('should show the new name of a renamed category', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            changeOnServer('shoes', { name: 'Footwear' });
+
+            await report('upsert', 'shoes');
+
+            expect(getName(wrapper, 'shoes')).toBe('Footwear');
+        });
+
+        /** @characterization */
+        it('should keep expanded categories and the selected category', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__toggle').trigger('click');
+            await flushPromises();
+
+            await report('upsert', 'sneakers');
+
+            expect([
+                getTreeItem(wrapper, 'shoes').attributes('aria-expanded'),
+                getTreeItem(wrapper, 'shirts').classes('is--active'),
+            ]).toEqual(['true', true]);
+        });
     });
 });

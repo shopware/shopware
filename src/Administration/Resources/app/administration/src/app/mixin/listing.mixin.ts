@@ -367,7 +367,8 @@ export default Shopware.Mixin.register(
             },
 
             async refetchSilently() {
-                await this.getList({ silent: true });
+                // The pages' `getList` overrides can return a promise.
+                await Promise.resolve(this.getList({ silent: true }));
 
                 // Deletions can empty the current page.
                 if (this.page > 1 && this.page > this.maxPage) {
@@ -377,7 +378,7 @@ export default Shopware.Mixin.register(
 
             // A refetch on entity changes passes `{ silent: true }`: the page keeps its rows instead of showing its loader.
             // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the pages' overrides read the options
-            getList(options?: { silent?: boolean }): void | Promise<void> {
+            getList(options?: { silent?: boolean }) {
                 Shopware.Utils.debug.warn(
                     'Listing Mixin',
                     'When using the listing mixin you have to implement your custom "getList()" method.',

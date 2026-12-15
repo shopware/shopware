@@ -20,7 +20,6 @@ export function refetchOnEntityChange(entity: string, refetch: () => Promise<voi
         do {
             queued = false;
             try {
-                // eslint-disable-next-line no-await-in-loop -- refetches must not overlap
                 await refetch();
             } catch (error) {
                 // A missed refetch only leaves stale rows until the next load.

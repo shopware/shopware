@@ -853,7 +853,7 @@ class ProductExportGeneratorTest extends TestCase
         static::assertSame([], $result->getErrors());
     }
 
-    public function testGenerateBatchModeFillsTheBufferAcrossWindowsWithoutExceedingIt(): void
+    public function testGenerateBatchModeFillsTheBufferWithoutUpperBoundAfterAShortWindow(): void
     {
         $productExport = $this->getProductExportEntity();
         $productExport->setEncoding(ProductExportEntity::ENCODING_UTF8);
@@ -894,7 +894,7 @@ class ProductExportGeneratorTest extends TestCase
 
         static::assertNotNull($result);
         static::assertSame('ab', $result->getContent());
-        static::assertSame([[0, 5000, 2], [5000, 10000, 1]], $windows);
+        static::assertSame([[0, 5000, 2], [5000, null, 1]], $windows);
         static::assertTrue($result->hasNextBatch());
         static::assertSame(7500, $result->getOffset());
     }

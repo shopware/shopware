@@ -48,7 +48,7 @@ class ProductExportWindowIteratorTest extends TestCase
         static::assertSame(1000, $iterator->getOffset());
     }
 
-    public function testFetchSkipsEmptyWindows(): void
+    public function testFetchSearchesWithoutUpperBoundAfterAnEmptyWindow(): void
     {
         $criteria = new Criteria();
         $criteria->setLimit(10);
@@ -60,8 +60,35 @@ class ProductExportWindowIteratorTest extends TestCase
         ], offset: 0, lastAutoIncrement: 2500);
 
         static::assertSame([$product], array_values($iterator->fetch()?->getEntities()->getElements() ?? []));
-        static::assertSame([[0, 1000], [1000, 2000]], $this->windows);
-        static::assertSame(2000, $iterator->getOffset());
+        static::assertSame([[0, 1000], [1000, null]], $this->windows);
+        static::assertSame(2500, $iterator->getOffset());
+
+        static::assertNull($iterator->fetch());
+        static::assertCount(2, $this->windows);
+    }
+
+    public function testFetchContinuesWithoutUpperBoundAfterAShortWindow(): void
+    {
+        $criteria = new Criteria();
+        $criteria->setLimit(2);
+
+        $iterator = $this->createIterator($criteria, [
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, [$this->createProduct(7)]),
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, [$this->createProduct(1500), $this->createProduct(2500)]),
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, [$this->createProduct(3000)]),
+        ], offset: 0, lastAutoIncrement: 9000);
+
+        static::assertCount(1, $iterator->fetch()?->getEntities() ?? []);
+        static::assertSame(1000, $iterator->getOffset());
+
+        static::assertCount(2, $iterator->fetch()?->getEntities() ?? []);
+        static::assertSame(2500, $iterator->getOffset());
+
+        static::assertCount(1, $iterator->fetch()?->getEntities() ?? []);
+        static::assertSame(9000, $iterator->getOffset());
+
+        static::assertNull($iterator->fetch());
+        static::assertSame([[0, 1000], [1000, null], [2500, null]], $this->windows);
     }
 
     public function testFetchContinuesInsideTheWindowWhenTheLimitIsReached(): void
@@ -95,7 +122,7 @@ class ProductExportWindowIteratorTest extends TestCase
         static::assertSame([[41, 1041]], $this->windows);
     }
 
-    public function testFetchReturnsNullAfterTheLastAutoIncrementAndKeepsTheOffset(): void
+    public function testFetchReturnsNullWhenNothingFollowsAnEmptyWindowAndKeepsTheOffset(): void
     {
         $criteria = new Criteria();
         $criteria->setLimit(10);
@@ -103,11 +130,24 @@ class ProductExportWindowIteratorTest extends TestCase
         $iterator = $this->createIterator($criteria, [
             fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, []),
             fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, []),
-        ], offset: 41, lastAutoIncrement: 1500);
+        ], offset: 41, lastAutoIncrement: 100000);
 
         static::assertNull($iterator->fetch());
-        static::assertSame([[41, 1041], [1041, 2041]], $this->windows);
+        static::assertSame([[41, 1041], [1041, null]], $this->windows);
         static::assertSame(41, $iterator->getOffset());
+    }
+
+    public function testFetchReturnsNullWhenAnEmptyWindowReachesTheLastAutoIncrement(): void
+    {
+        $criteria = new Criteria();
+        $criteria->setLimit(10);
+
+        $iterator = $this->createIterator($criteria, [
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, []),
+        ], offset: 41, lastAutoIncrement: 1041);
+
+        static::assertNull($iterator->fetch());
+        static::assertSame([[41, 1041]], $this->windows);
     }
 
     public function testFetchDoesNotSearchWhenTheOffsetIsAtTheLastAutoIncrement(): void

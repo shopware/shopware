@@ -19,6 +19,8 @@ final class ProductExportWindowIterator
 {
     public const WINDOW_SIZE = 5000;
 
+    private bool $withoutUpperBound = false;
+
     /**
      * @param SalesChannelRepository<SalesChannelProductCollection> $repository
      */
@@ -40,38 +42,85 @@ final class ProductExportWindowIterator
      */
     public function fetch(): ?EntitySearchResult
     {
-        $cursor = $this->offset;
+        if ($this->offset >= $this->lastAutoIncrement) {
+            return null;
+        }
 
-        while ($cursor < $this->lastAutoIncrement) {
-            $windowEnd = $cursor + $this->windowSize;
+        if ($this->withoutUpperBound) {
+            return $this->searchFrom($this->offset);
+        }
 
-            $this->criteria->setFilter('increment', new RangeFilter('autoIncrement', [
-                RangeFilter::GT => $cursor,
-                RangeFilter::LTE => $windowEnd,
-            ]));
+        $windowEnd = $this->offset + $this->windowSize;
+        $result = $this->search([
+            RangeFilter::GT => $this->offset,
+            RangeFilter::LTE => $windowEnd,
+        ]);
+        $last = $result->getEntities()->last();
 
-            $result = $this->repository->search($this->criteria, $this->context);
-            $last = $result->getEntities()->last();
-
-            if ($last === null) {
-                $cursor = $windowEnd;
-
-                continue;
-            }
-
-            $limit = $this->criteria->getLimit();
-            $this->offset = $limit !== null && $result->getEntities()->count() >= $limit
-                ? $last->getAutoIncrement()
-                : $windowEnd;
+        if ($last !== null && $this->isFull($result)) {
+            $this->offset = $last->getAutoIncrement();
 
             return $result;
         }
 
-        return null;
+        if ($last === null && $windowEnd >= $this->lastAutoIncrement) {
+            return null;
+        }
+
+        $this->withoutUpperBound = true;
+
+        if ($last === null) {
+            return $this->searchFrom($windowEnd);
+        }
+
+        $this->offset = $windowEnd;
+
+        return $result;
     }
 
     public function getOffset(): int
     {
         return $this->offset;
+    }
+
+    /**
+     * @return EntitySearchResult<SalesChannelProductCollection>|null
+     */
+    private function searchFrom(int $cursor): ?EntitySearchResult
+    {
+        $result = $this->search([RangeFilter::GT => $cursor]);
+        $last = $result->getEntities()->last();
+
+        if ($last === null) {
+            return null;
+        }
+
+        $this->offset = $this->isFull($result)
+            ? $last->getAutoIncrement()
+            : max($last->getAutoIncrement(), $this->lastAutoIncrement);
+
+        return $result;
+    }
+
+    /**
+     * @param array<'gt'|'lte', int> $range
+     *
+     * @return EntitySearchResult<SalesChannelProductCollection>
+     */
+    private function search(array $range): EntitySearchResult
+    {
+        $this->criteria->setFilter('increment', new RangeFilter('autoIncrement', $range));
+
+        return $this->repository->search($this->criteria, $this->context);
+    }
+
+    /**
+     * @param EntitySearchResult<SalesChannelProductCollection> $result
+     */
+    private function isFull(EntitySearchResult $result): bool
+    {
+        $limit = $this->criteria->getLimit();
+
+        return $limit !== null && $result->getEntities()->count() >= $limit;
     }
 }

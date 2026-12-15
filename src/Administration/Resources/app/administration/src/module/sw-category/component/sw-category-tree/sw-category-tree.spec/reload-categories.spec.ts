@@ -211,5 +211,33 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
                 getTreeItem(wrapper, 'shirts').classes('is--active'),
             ]).toEqual(['true', true]);
         });
+
+        /** @characterization */
+        it('should refresh once more for all changes reported while a refresh is running', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            const searchOnServer = search.getMockImplementation()!;
+            let finishRunningRefresh = () => {};
+            search.mockImplementationOnce((criteria) => {
+                const categories = searchOnServer(criteria);
+                return new Promise((resolve) => {
+                    finishRunningRefresh = () => resolve(categories);
+                });
+            });
+            await report('upsert', 'root');
+            changeOnServer('clothing', { name: 'Apparel' });
+            changeOnServer('shoes', { name: 'Footwear' });
+            await report('upsert', 'clothing');
+            await report('upsert', 'shoes');
+
+            search.mockClear();
+            finishRunningRefresh();
+            await flushPromises();
+
+            expect([search.mock.calls.length, getName(wrapper, 'clothing'), getName(wrapper, 'shoes')]).toEqual([
+                1,
+                'Apparel',
+                'Footwear',
+            ]);
+        });
     });
 });

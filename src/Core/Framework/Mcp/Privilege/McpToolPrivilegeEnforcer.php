@@ -4,10 +4,12 @@ namespace Shopware\Core\Framework\Mcp\Privilege;
 
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleDefinition;
+use Shopware\Core\Framework\Api\Sync\SyncFkResolver;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
+use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
@@ -51,6 +53,7 @@ class McpToolPrivilegeEnforcer
         private readonly DefinitionInstanceRegistry $registry,
         private readonly McpRecordExistence $recordExistence,
         private readonly array $argumentDefaults = [],
+        private readonly ?SyncFkResolver $fkResolver = null,
     ) {
     }
 
@@ -355,7 +358,8 @@ class McpToolPrivilegeEnforcer
             $groups[$group] ??= [$entity, $delete];
 
             if (!$delete) {
-                foreach (\is_array($operation['payload'] ?? null) ? $operation['payload'] : [] as $record) {
+                $payload = \is_array($operation['payload'] ?? null) ? $operation['payload'] : [];
+                foreach ($this->resolvedPayload($entity, $operation['key'] ?? null, $payload, $context) as $record) {
                     $records[$group][] = $record;
                 }
             }
@@ -391,5 +395,56 @@ class McpToolPrivilegeEnforcer
         }
 
         return array_values(array_unique($privileges));
+    }
+
+    /**
+     * The payload of a sync operation with the foreign key resolvers replaced by the ids they stand for, as
+     * SyncService resolves them before it writes. An `"id": {"resolver": "product.number", "value": "SW1"}` can name a
+     * stored record, which the DAL then updates, so the record is only classified correctly once it is resolved.
+     *
+     * A caller that holds both `create` and `update` needs no resolution. A caller that holds neither gets its resolved
+     * records named with both, as recordOperations() does for any record with a key. A payload the resolver rejects
+     * stays as it is: its records need `create`, and SyncService refuses the operation afterwards.
+     *
+     * @param array<array-key, mixed> $payload
+     *
+     * @return array<array-key, mixed>
+     */
+    private function resolvedPayload(string $entity, mixed $key, array $payload, ?Context $context): array
+    {
+        if ($this->fkResolver === null || !$this->hasResolver($payload)) {
+            return $payload;
+        }
+
+        if ($context !== null && $context->isAllowed($entity . ':create') && $context->isAllowed($entity . ':update')) {
+            return $payload;
+        }
+
+        try {
+            /** @var array<int, array<string, mixed>> $payload */
+            return $this->fkResolver->resolve(\is_scalar($key) ? (string) $key : 'operation', $entity, $payload);
+        } catch (HttpException) {
+            return $payload;
+        }
+    }
+
+    /**
+     * @param array<array-key, mixed> $payload
+     */
+    private function hasResolver(array $payload): bool
+    {
+        foreach ($payload as $record) {
+            if (!\is_array($record)) {
+                return false;
+            }
+
+            foreach ($record as $value) {
+                if (\is_array($value) && isset($value['resolver'], $value['value'])) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

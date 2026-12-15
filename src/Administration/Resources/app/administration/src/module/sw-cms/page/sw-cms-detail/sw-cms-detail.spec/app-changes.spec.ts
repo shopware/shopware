@@ -48,6 +48,9 @@ describe('module/sw-cms/page/sw-cms-detail/app-changes', () => {
     /** @characterization */
     it.each([
         ['an element', () => Shopware.Store.get('cmsPage').updateElementConfig('slot-id', 'content.value', 'Autumn')],
+        ['the layout name', () => Object.assign(shownLayout(), { name: 'Autumn' })],
+        ['the blocks of a section', () => shownLayout().sections![0].blocks!.remove('block-id')],
+        ['the sections', () => shownLayout().sections!.remove('section-id')],
     ])('keeps the merchant edits to %s and offers a reload instead', async (_, edit) => {
         await openLayout();
         edit();
@@ -58,6 +61,19 @@ describe('module/sw-cms/page/sw-cms-detail/app-changes', () => {
 
         expect(shownLayout()).toBe(editedLayout);
         expect(notifications()).toEqual([changedByAnApp]);
+    });
+
+    /** @characterization */
+    it('reloads the layout when the merchant chooses Reload in the notification', async () => {
+        await openLayout();
+        Shopware.Store.get('cmsPage').updateElementConfig('slot-id', 'content.value', 'Autumn sale');
+        serverText = 'Winter sale';
+        await reportLayoutChange('upsert');
+
+        notifications()[0].actions?.[0].method?.();
+        await flushPromises();
+
+        expect(shownText()).toBe('Winter sale');
     });
 
     /** @characterization */

@@ -5,7 +5,7 @@
 import Feature from 'src/core/feature';
 import FeatureService from 'src/app/service/feature.service';
 import { isSameFlag } from '../../../scripts/feature-flags';
-import { recordDeprecation, shouldHandleDeprecationsThroughMock } from '../../_helper_/deprecations';
+import { isBaselinedOutsideTest, recordDeprecation, shouldHandleDeprecationsThroughMock } from '../../_helper_/deprecations';
 
 global.activeFeatureFlags = global.activeFeatureFlags ?? [];
 
@@ -34,6 +34,11 @@ function triggerDeprecationOrThrow(majorFlag, message, options) {
             recordDeprecation(message, options?._blame);
         }
 
+        return;
+    }
+
+    // Outside a test, e.g. while a spec file imports an extension's modules, nothing records the deprecation.
+    if (this.isKnownMajor(majorFlag) && isBaselinedOutsideTest(message, options?._blame)) {
         return;
     }
 

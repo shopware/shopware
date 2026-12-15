@@ -1,0 +1,194 @@
+/**
+ * @sw-package framework
+ */
+
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { currentRun, resetBaseline } from '../deprecationBaseline';
+import { endDeprecationLog, startDeprecationLog } from '../deprecations';
+import {
+    startCollectingUsedBaselineEntries,
+    stopCollectingUsedBaselineEntries,
+    usedBaselineEntries,
+} from '../usedBaselineEntries';
+import oldFunction from '../_fixtures/deprecations/oldFunction';
+import {
+    failureOfEndDeprecationLog,
+    ignoreBaselineUpdateRun,
+    messageThrownBy,
+    oldFunctionMessage,
+    useBaselineUpdateRun,
+    useSpecPath,
+} from './deprecations-test-setup';
+
+const repositoryPath = resolve(__dirname, '../../..', '../../../../..');
+const extensionSpecPath = resolve(
+    repositoryPath,
+    'custom/plugins/SwagExample/src/Resources/app/administration/src/example.spec.ts',
+);
+const oldFunctionPath = resolve(__dirname, '../_fixtures/deprecations/oldFunction');
+
+// Stands in for the extension: its baseline and its modules sit outside the Administration.
+const extensionRoot = mkdtempSync(join(tmpdir(), 'extension-deprecation-baseline-'));
+const baselinePath = join(extensionRoot, '.shopware-admin-deprecation-baseline.json');
+
+/** A core deprecation that `src/core/deprecation-baseline.json` lists, so it is core's debt. */
+const coreDebtMessage = Object.keys(jest.requireActual<Record<string, unknown>>('src/core/deprecation-baseline.json'))[0];
+
+writeFileSync(
+    join(extensionRoot, 'caller.js'),
+    `module.exports = () => require(${JSON.stringify(oldFunctionPath)}).default();\n`,
+);
+writeFileSync(join(extensionRoot, 'import-time-usage.js'), `require(${JSON.stringify(oldFunctionPath)}).default();\n`);
+
+/**
+ * Writes the extension's baseline and makes this run the run of that extension, as `extension-tooling/jest.mjs`
+ * does for an extension whose `rootDir` holds a baseline.
+ *
+ * @example
+ * useExtensionBaseline({ 'oldFunction() is deprecated.': { 'caller.js': ['default', 'major'] } });
+ */
+function useExtensionBaseline(baseline: object): void {
+    writeFileSync(baselinePath, JSON.stringify(baseline));
+    jest.replaceProperty(process, 'env', {
+        ...process.env,
+        SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE: baselinePath,
+    });
+    resetBaseline();
+}
+
+/**
+ * Calls `oldFunction()` through `caller.js` of the extension, so the usage site is a file of the extension.
+ *
+ * @example
+ * callFromExtension();
+ */
+function callFromExtension(): void {
+    jest.requireActual<() => void>(join(extensionRoot, 'caller.js'))();
+}
+
+/**
+ * Runs `callback` between two tests, where no test records deprecations, like a spec file importing modules.
+ *
+ * @example
+ * const failure = outsideTest(() => callFromExtension());
+ */
+function outsideTest(callback: () => void): string {
+    endDeprecationLog();
+
+    try {
+        return messageThrownBy(callback);
+    } finally {
+        startDeprecationLog();
+    }
+}
+
+/**
+ * An extension that keeps its own deprecation baseline opts into failing on unasserted deprecations.
+ * @behavior
+ * @see adr/2026-12-15-administration-extension-deprecation-baseline.md
+ */
+describe('test/_helper_/deprecations - extension deprecation baseline', () => {
+    beforeEach(() => {
+        ignoreBaselineUpdateRun();
+        useSpecPath(extensionSpecPath);
+        resetBaseline();
+        startCollectingUsedBaselineEntries();
+    });
+
+    afterAll(() => {
+        stopCollectingUsedBaselineEntries();
+        rmSync(extensionRoot, { recursive: true, force: true });
+    });
+
+    describe('in a test', () => {
+        /** @behavior */
+        it('fails on an unasserted deprecation the baseline does not list', () => {
+            useExtensionBaseline({});
+
+            callFromExtension();
+
+            expect(failureOfEndDeprecationLog()).toContain(`1. ${oldFunctionMessage}`);
+        });
+
+        /** @behavior */
+        it('names the update run in the failure', () => {
+            useExtensionBaseline({});
+
+            callFromExtension();
+
+            expect(failureOfEndDeprecationLog()).toContain('DEPRECATION_BASELINE=update');
+        });
+
+        /** @behavior */
+        it('lets a usage pass that the baseline lists by its path in the extension', () => {
+            useExtensionBaseline({ [oldFunctionMessage]: { 'caller.js': [currentRun()] } });
+
+            callFromExtension();
+
+            expect(failureOfEndDeprecationLog()).toBe('');
+            expect(usedBaselineEntries()).toEqual([[oldFunctionMessage, 'caller.js']]);
+        });
+
+        /** @behavior */
+        it('lets core debt pass without listing it in the extension baseline', () => {
+            useExtensionBaseline({});
+            useBaselineUpdateRun();
+
+            Shopware.Feature.triggerDeprecationOrThrow('V6_9_0_0', coreDebtMessage);
+
+            expect(failureOfEndDeprecationLog()).toBe('');
+            expect(usedBaselineEntries()).toEqual([]);
+        });
+
+        /** @behavior */
+        it('lists every unasserted usage of the extension in an update run', () => {
+            useExtensionBaseline({});
+            useBaselineUpdateRun();
+
+            callFromExtension();
+
+            expect(failureOfEndDeprecationLog()).toBe('');
+            expect(usedBaselineEntries()).toEqual([[oldFunctionMessage, 'caller.js']]);
+        });
+    });
+
+    describe('outside a test, once the major is active', () => {
+        /** @behavior */
+        it.activeFeatureFlags(['v7.0.0.0'])('lets a usage the baseline lists pass instead of throwing', () => {
+            useExtensionBaseline({ [oldFunctionMessage]: { 'caller.js': [currentRun()] } });
+
+            expect(outsideTest(callFromExtension)).toBe('');
+            expect(usedBaselineEntries()).toEqual([[oldFunctionMessage, 'caller.js']]);
+        });
+
+        /** @behavior */
+        it.activeFeatureFlags(['v7.0.0.0'])('lets a module that uses the deprecation while it is imported load', () => {
+            useExtensionBaseline({ [oldFunctionMessage]: { 'import-time-usage.js': [currentRun()] } });
+
+            expect(outsideTest(() => jest.requireActual(join(extensionRoot, 'import-time-usage.js')))).toBe('');
+        });
+
+        /** @behavior */
+        it.activeFeatureFlags(['v7.0.0.0'])('lists the usage in an update run instead of throwing', () => {
+            useExtensionBaseline({});
+            useBaselineUpdateRun();
+
+            expect(outsideTest(callFromExtension)).toBe('');
+            expect(usedBaselineEntries()).toEqual([[oldFunctionMessage, 'caller.js']]);
+        });
+
+        /** @behavior */
+        it.activeFeatureFlags(['v7.0.0.0'])('still throws for a usage the baseline does not list', () => {
+            useExtensionBaseline({ [oldFunctionMessage]: { 'other.js': [currentRun()] } });
+
+            expect(outsideTest(callFromExtension)).toBe(`Tried to access deprecated functionality: ${oldFunctionMessage}`);
+        });
+
+        /** @characterization */
+        it.activeFeatureFlags(['v7.0.0.0'])('still throws in the run of an extension without a baseline', () => {
+            expect(outsideTest(() => oldFunction())).toBe(`Tried to access deprecated functionality: ${oldFunctionMessage}`);
+        });
+    });
+});

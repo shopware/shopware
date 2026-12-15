@@ -35,3 +35,4 @@ Once core's deprecation baseline is stable, remove `isPlatformDeprecationRun()`,
 Extension Jest runs then fail on unasserted deprecations too.
 
 Extensions that cannot fix their deprecated uses yet will need to migrate to the new extension tooling and can baseline these deprecations explicitly then.
+[Administration extensions keep their own deprecation baseline in Jest](2026-12-15-administration-extension-deprecation-baseline.md) describes that baseline.

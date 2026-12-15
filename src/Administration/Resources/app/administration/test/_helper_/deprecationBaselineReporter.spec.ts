@@ -66,6 +66,7 @@ function run(
         results = greenRun as object,
         argv = [] as string[],
         shardUsedEntriesDirectory = undefined as string | undefined,
+        updateCommand = undefined as string | undefined,
     } = {},
 ): Error | undefined {
     jest.replaceProperty(process, 'argv', ['node', 'jest', ...argv]);
@@ -73,6 +74,7 @@ function run(
         baselinePath,
         run: jestRun,
         shardUsedEntriesDirectory,
+        updateCommand,
     });
 
     reporter.onRunStart();
@@ -128,6 +130,19 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
             ['major' as const, 'composer admin:unit:major'],
         ])('names the update command of the %s run on a stale usage', (jestRun, command) => {
             expect(run([], { run: jestRun })?.message).toContain(`DEPRECATION_BASELINE=update ${command}\n`);
+        });
+
+        /**
+         * An extension updates its own baseline through its own Jest run.
+         * @behavior
+         * @see adr/2026-12-15-administration-extension-deprecation-baseline.md
+         */
+        it('names the update command it is given on a stale usage', () => {
+            const updateCommand = 'composer admin:test-extensions -- --only=<extension>';
+
+            expect(run([], { run: 'major', updateCommand })?.message).toContain(
+                `DEPRECATION_BASELINE=update ${updateCommand}\n`,
+            );
         });
 
         it.each([
@@ -226,6 +241,19 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
             expect(run([[message, 'sw-page']], { run: 'default' })).toBeUndefined();
 
             expect(readBaseline()).toEqual({ [message]: { 'sw-author': ['major'], 'sw-page': ['default', 'major'] } });
+        });
+
+        /**
+         * The first update run of an extension creates its baseline.
+         * @behavior
+         * @see adr/2026-12-15-administration-extension-deprecation-baseline.md
+         */
+        it('creates a missing baseline', () => {
+            rmSync(baselinePath);
+
+            expect(run([[message, 'src/main.ts']], { run: 'major' })).toBeUndefined();
+
+            expect(readBaseline()).toEqual({ [message]: { 'src/main.ts': ['major'] } });
         });
 
         it('drops a usage and a message no run marks anymore', () => {

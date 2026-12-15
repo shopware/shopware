@@ -7,7 +7,7 @@ import type { DeprecationOptions } from 'src/core/feature';
 import { getDefaultActiveFeatureFlags } from './defaultActiveFeatureFlags';
 import { isSameFlag } from '../../scripts/feature-flags';
 import { location, ownFrames, usageSite } from './deprecationUsageSite';
-import { isBaselined, isListed, recordUsedBaselineEntry } from './deprecationBaseline';
+import { hasExtensionBaseline, isBaselined, isCoreDebt, isListed, recordUsedBaselineEntry } from './deprecationBaseline';
 import { isBaselineUpdateRun } from './isBaselineUpdateRun';
 import { isPlatformDeprecationRun } from './platformDeprecationRun';
 
@@ -214,13 +214,50 @@ function isUnasserted(entry: RecordedDeprecation, allowed: readonly Expected[]):
 /**
  * Whether the baseline still needs `entry`, so its reporter keeps the usage listed: a listed usage always does,
  * even when the test asserted or allowed it, as the running Administration reaches it too. An update run adds
- * only the usages the test neither asserted nor allowed.
+ * only the usages the test neither asserted nor allowed, and leaves core's debt out of an extension's baseline.
  *
  * @example
  * deprecations.entries.filter((entry) => needsBaselineEntry(entry, deprecations.allowed));
  */
 function needsBaselineEntry(entry: RecordedDeprecation, allowed: readonly Expected[]): boolean {
-    return isListed(entry) || (isBaselineUpdateRun() && isUnasserted(entry, allowed));
+    return isListed(entry) || (isBaselineUpdateRun() && isUnasserted(entry, allowed) && !isCoreDebt(entry));
+}
+
+/**
+ * Whether unasserted deprecations fail the test: in the platform's own run, and in the run of an extension that
+ * keeps its own deprecation baseline, see `extensionDeprecationBaseline.js`.
+ *
+ * @example
+ * if (failsOnUnassertedDeprecations()) { throw error; }
+ */
+function failsOnUnassertedDeprecations(): boolean {
+    return isPlatformDeprecationRun() || hasExtensionBaseline();
+}
+
+/**
+ * Whether the extension's deprecation baseline lets a guard call outside a test pass, for example while a spec
+ * file imports the extension's modules. The production guard would throw there once the major is active, as no
+ * test records it. Records the usage for the baseline's reporter. Always false in the platform's own run, inside a
+ * test, and for core's debt, which the production guard lets pass by itself.
+ *
+ * @private
+ * @example
+ * if (isBaselinedOutsideTest(message, options?._blame)) { return; }
+ */
+export function isBaselinedOutsideTest(message: string, blame?: DeprecationOptions['_blame']): boolean {
+    if (isTestRunning || !hasExtensionBaseline()) {
+        return false;
+    }
+
+    const entry = { message: withoutWrappedSuffix(message), usageSite: usageSite(new Error(), blame) };
+
+    if (isCoreDebt(entry) || !isBaselined(entry)) {
+        return false;
+    }
+
+    recordUsedBaselineEntry(entry);
+
+    return true;
 }
 
 /**
@@ -238,8 +275,8 @@ export function startDeprecationLog(): void {
 /**
  * Ends the log of the current test and clears it with its allowances, then throws one error listing every
  * deprecation that fails the test, each with where it is used and the frames that lead there. The usages the
- * deprecation baseline still needs go to its reporter. Only the platform's own run throws, see
- * `isPlatformDeprecationRun()`. The Jest setup calls it after each test.
+ * deprecation baseline still needs go to its reporter. Only the platform's own run and the run of an extension with
+ * its own deprecation baseline throw, see `failsOnUnassertedDeprecations()`. The Jest setup calls it after each test.
  *
  * @private
  * @example
@@ -255,13 +292,16 @@ export function endDeprecationLog(): void {
     deprecations.entries.length = 0;
     deprecations.allowed.length = 0;
 
-    if (failing.length === 0 || !isPlatformDeprecationRun()) {
+    if (failing.length === 0 || !failsOnUnassertedDeprecations()) {
         return;
     }
 
     const message = [
         'The test ran into deprecations it did not assert. Fix each usage, or assert it with',
         '`expect(deprecations).toHaveTriggered(message)` from `test/_helper_/deprecations`.',
+        ...(hasExtensionBaseline()
+            ? ['To fix it later, add it to the deprecation baseline with a full run under DEPRECATION_BASELINE=update.']
+            : []),
         ...failing.map(({ message: deprecation, error: usage, usageSite: site }, index) =>
             [
                 `\n${index + 1}. ${deprecation}`,

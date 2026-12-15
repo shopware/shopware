@@ -2,12 +2,13 @@
  * @sw-package framework
  * @private
  *
- * Keeps `src/core/deprecation-baseline.json` in step with the specs (see `deprecationBaseline.ts`). After a full,
+ * Keeps `src/core/deprecation-baseline.json`, or an extension's own baseline, in step with the specs (see
+ * `deprecationBaseline.ts`). After a full,
  * green run it fails on usages the baseline lists for this run that no spec needed, or with
  * `DEPRECATION_BASELINE=update` rewrites this run's markings from the usages the workers let pass. A shard of a full
  * run cannot check on its own: it writes its used entries for `checkDeprecationBaselineShards.js`.
  */
-const { mkdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { isBaselineUpdateRun } = require('./isBaselineUpdateRun');
 const {
@@ -19,14 +20,17 @@ const {
 class DeprecationBaselineReporter {
     /**
      * @param {object} globalConfig Jest's global config, to tell a full run from a filtered one.
-     * @param {{ baselinePath: string, run: 'default' | 'major', shardUsedEntriesDirectory?: string }} options
+     * @param {{ baselinePath: string, run: 'default' | 'major', shardUsedEntriesDirectory?: string, updateCommand?: string }} options
      *        `run`: whether the run activates a major. `shardUsedEntriesDirectory`: where a shard writes its used entries.
+     *        `updateCommand`: the command whose update run rewrites the markings of `run`, by default the composer
+     *        command of the platform's own run.
      */
-    constructor(globalConfig, { baselinePath, run, shardUsedEntriesDirectory }) {
+    constructor(globalConfig, { baselinePath, run, shardUsedEntriesDirectory, updateCommand }) {
         this.globalConfig = globalConfig;
         this.baselinePath = baselinePath;
         this.run = run;
         this.shardUsedEntriesDirectory = shardUsedEntriesDirectory;
+        this.updateCommand = updateCommand ?? platformUpdateCommand(run);
     }
 
     onRunStart() {
@@ -43,7 +47,7 @@ class DeprecationBaselineReporter {
         if (!isFullRun(this.globalConfig)) {
             if (isUpdate) {
                 this.fail(
-                    `DEPRECATION_BASELINE=update needs a full run without filters: DEPRECATION_BASELINE=update ${updateCommand(this.run)}`,
+                    `DEPRECATION_BASELINE=update needs a full run without filters: DEPRECATION_BASELINE=update ${this.updateCommand}`,
                 );
             } else if (this.shardUsedEntriesDirectory && isShardOfFullRun(this.globalConfig)) {
                 // A failed shard fails the run anyway, and its used entries are incomplete.
@@ -67,7 +71,8 @@ class DeprecationBaselineReporter {
             return;
         }
 
-        const baseline = JSON.parse(readFileSync(this.baselinePath, 'utf8'));
+        // An extension's first update run creates its baseline.
+        const baseline = existsSync(this.baselinePath) ? JSON.parse(readFileSync(this.baselinePath, 'utf8')) : {};
 
         if (isUpdate) {
             writeFileSync(this.baselinePath, `${JSON.stringify(markRun(baseline, usedEntries, this.run), null, 4)}\n`);
@@ -82,7 +87,7 @@ class DeprecationBaselineReporter {
             this.fail(
                 `The deprecation baseline lists usages no spec of the ${this.run} run needs anymore. ` +
                     `Remove "${this.run}" from them in ${this.baselinePath}, or run:\n` +
-                    `    DEPRECATION_BASELINE=update ${updateCommand(this.run)}\n` +
+                    `    DEPRECATION_BASELINE=update ${this.updateCommand}\n` +
                     `Stale usages:\n${stale.join('\n')}`,
             );
 
@@ -191,12 +196,12 @@ function isGreen(results) {
 }
 
 /**
- * The composer command whose update run rewrites the markings of `run`.
+ * The composer command whose update run rewrites the markings of `run` in the platform's own baseline.
  *
  * @example
- * updateCommand('major'); // 'composer admin:unit:major'
+ * platformUpdateCommand('major'); // 'composer admin:unit:major'
  */
-function updateCommand(run) {
+function platformUpdateCommand(run) {
     return run === 'major' ? 'composer admin:unit:major' : 'composer admin:unit';
 }
 

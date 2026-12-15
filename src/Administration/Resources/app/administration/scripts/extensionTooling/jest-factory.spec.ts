@@ -36,6 +36,30 @@ function buildConfig(options: Record<string, unknown>, factoryFile = factoryPath
     ) as Config;
 }
 
+/**
+ * Builds a config like `buildConfig`, with `environment` added to the node process, and returns it with the
+ * extension baseline the factory hands to the Jest workers.
+ */
+function buildBaselineRun(
+    options: Record<string, unknown>,
+    environment: Record<string, string> = {},
+): { config: Config; workerBaseline: string | undefined } {
+    const probeScript = [
+        `const { shopwareAdminJest } = await import(${JSON.stringify(pathToFileURL(factoryPath).href)});`,
+        `const config = shopwareAdminJest(${JSON.stringify(options)});`,
+        'const workerBaseline = process.env.SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE;',
+        'process.stdout.write(JSON.stringify({ config, workerBaseline }));',
+    ].join('\n');
+
+    return JSON.parse(
+        execFileSync(process.execPath, ['--input-type=module', '-e', probeScript], {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
+            env: { ...process.env, DEPRECATION_BASELINE: '', V6_8_0_0: '', FEATURE_ALL: '', ...environment },
+        }),
+    ) as { config: Config; workerBaseline: string | undefined };
+}
+
 /** Runs `buildConfig` and returns the error message it fails with. */
 function buildError(options: Record<string, unknown>, factoryFile = factoryPath): string {
     try {
@@ -248,6 +272,85 @@ describe('extension-tooling jest factory', () => {
 
         expect(message).toContain(`shopwareAdminJest does not accept the option "${option}".`);
         expect(message).toContain('Accepted options: rootDir, setupFiles,');
+    });
+
+    /**
+     * An extension keeps its own deprecation baseline beside its Jest config.
+     * @behavior
+     * @see adr/2026-12-15-administration-extension-deprecation-baseline.md
+     */
+    describe('extension deprecation baseline', () => {
+        const reporterPath = path.join(realAdministrationRoot, 'test', '_helper_', 'deprecationBaselineReporter.js');
+        let extensionRoot: string;
+        let baselinePath: string;
+
+        beforeEach(() => {
+            extensionRoot = createTempProject('sw-tooling-jest-deprecation-baseline-');
+            baselinePath = path.join(extensionRoot, '.shopware-admin-deprecation-baseline.json');
+        });
+
+        afterEach(() => {
+            cleanupTempProject(extensionRoot);
+        });
+
+        /** @behavior */
+        it('checks the baseline beside the config and hands it to the workers', () => {
+            writeFile(baselinePath, '{}');
+
+            const { config, workerBaseline } = buildBaselineRun({ rootDir: extensionRoot }, { V6_8_0_0: '1' });
+
+            expect(workerBaseline).toBe(baselinePath);
+            expect(config.reporters).toEqual([
+                'default',
+                [
+                    reporterPath,
+                    {
+                        baselinePath,
+                        run: 'major',
+                        updateCommand: 'V6_8_0_0=1 composer admin:test-extensions -- --only=<extension>',
+                    },
+                ],
+            ]);
+        });
+
+        /** @behavior */
+        it('adds its reporter after the reporters of the extension', () => {
+            writeFile(baselinePath, '{}');
+
+            const { config } = buildBaselineRun({ rootDir: extensionRoot, reporters: ['summary'] });
+
+            expect(config.reporters?.[0]).toBe('summary');
+            expect(config.reporters?.[1]).toEqual([reporterPath, expect.objectContaining({ run: 'default' })]);
+        });
+
+        /** @behavior */
+        it('leaves an extension without a baseline as it is, even when the shell names one', () => {
+            const { config, workerBaseline } = buildBaselineRun(
+                { rootDir: extensionRoot },
+                { SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE: baselinePath },
+            );
+
+            expect(workerBaseline).toBeUndefined();
+            expect(config.reporters).toBeUndefined();
+        });
+
+        /** @behavior */
+        it('creates the baseline of an extension without one in an update run', () => {
+            const { workerBaseline } = buildBaselineRun({ rootDir: extensionRoot }, { DEPRECATION_BASELINE: 'update' });
+
+            expect(workerBaseline).toBe(baselinePath);
+        });
+
+        /** @behavior */
+        it("keeps the Administration's own run on core's baseline", () => {
+            const { config, workerBaseline } = buildBaselineRun(
+                { rootDir: realAdministrationRoot },
+                { DEPRECATION_BASELINE: 'update' },
+            );
+
+            expect(workerBaseline).toBeUndefined();
+            expect(config.reporters).toBeUndefined();
+        });
     });
 
     describe('without the generated files', () => {

@@ -111,6 +111,41 @@ const ACCEPTED_OPTIONS = new Set([
 ]);
 
 /**
+ * Adds the reporter that checks or rewrites the extension's own deprecation baseline at `baselinePath` to
+ * `reporters`, and tells the Jest workers to check against it. The Administration's own config adds core's.
+ *
+ * @example
+ * withDeprecationBaselineReporter(['default'], '/plugin/.shopware-admin-deprecation-baseline.json');
+ * // ['default', ['<administration>/test/_helper_/deprecationBaselineReporter.js', { baselinePath, run, updateCommand }]]
+ *
+ * @param {import('jest').Config['reporters']} reporters
+ * @param {string} baselinePath
+ * @returns {import('jest').Config['reporters']}
+ */
+function withDeprecationBaselineReporter(reporters, baselinePath) {
+    const { createJiti } = require('jiti');
+    const { isMajorRun, loadFeatureConfig } = createJiti(import.meta.url)(fromAdministration('scripts', 'feature-flags.ts'));
+    const activatedMajors = Object.keys(process.env).filter(
+        (name) => /^V\d+_\d+_0_0$/.test(name) && !['', '0', 'false'].includes(process.env[name]),
+    );
+
+    return [
+        ...reporters,
+        [
+            fromAdministration('test', '_helper_', 'deprecationBaselineReporter.js'),
+            {
+                baselinePath,
+                run: isMajorRun(loadFeatureConfig(), process.env) ? 'major' : 'default',
+                updateCommand: [
+                    ...activatedMajors.map((name) => `${name}=1`),
+                    'composer admin:test-extensions -- --only=<extension>',
+                ].join(' '),
+            },
+        ],
+    ];
+}
+
+/**
  * Fails early with the command that generates a missing file, instead of
  * letting the first spec die on an unresolved import.
  *
@@ -239,6 +274,15 @@ export function shopwareAdminJest(options = {}) {
     // to a test failure by the console.warn guard in prepare_environment.js once the lockfile data ages 6 months.
     process.env.BROWSERSLIST_IGNORE_OLD_DATA = process.env.BROWSERSLIST_IGNORE_OLD_DATA || 'true';
 
+    // An extension's own deprecation baseline, see `extensionDeprecationBaseline.js`. Without one, an extension run
+    // records its unasserted deprecations without failing on them.
+    const {
+        findExtensionDeprecationBaseline,
+        useExtensionDeprecationBaseline,
+    } = require('../test/_helper_/extensionDeprecationBaseline.js');
+    const deprecationBaseline = findExtensionDeprecationBaseline(rootDir, administrationRoot);
+    useExtensionDeprecationBaseline(deprecationBaseline);
+
     return {
         rootDir,
         moduleFileExtensions: [
@@ -263,6 +307,10 @@ export function shopwareAdminJest(options = {}) {
         transformIgnorePatterns: [],
 
         ...replaced,
+
+        ...(deprecationBaseline && {
+            reporters: withDeprecationBaselineReporter(replaced.reporters ?? ['default'], deprecationBaseline),
+        }),
 
         // Bare imports an extension does not install itself resolve from the Administration.
         moduleDirectories: [

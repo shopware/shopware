@@ -103,4 +103,13 @@ describe.each([
         expect(search).toHaveBeenCalledTimes(1);
         expect(search.mock.lastCall?.[1]).toEqual({ page: 2, term: 'shirt', sortBy: 'name' });
     });
+
+    /** @characterization */
+    it('should mark the refetch as silent, so the page can keep its rows', async () => {
+        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
+
+        await publish([productChange]);
+
+        expect(search.mock.lastCall?.[0]).toEqual({ silent: true });
+    });
 });

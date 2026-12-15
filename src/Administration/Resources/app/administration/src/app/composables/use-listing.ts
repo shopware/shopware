@@ -38,7 +38,8 @@ export interface ListingParams {
  * @private
  */
 export interface UseListingOptions {
-    getList: () => void | Promise<void>;
+    /** A refetch on entity changes passes `{ silent: true }`: the page keeps its rows instead of showing its loader. */
+    getList: (options?: { silent?: boolean }) => void | Promise<void>;
     filters?: () => ListingFilter[];
     /** The entity the page lists: the listing refetches silently when apps report changes to it. */
     refetchOnChangeOf?: string;
@@ -435,7 +436,7 @@ export default function useListing(options: UseListingOptions): UseListingReturn
     onMounted(() => {
         if (options.refetchOnChangeOf) {
             refetchOnEntityChange(options.refetchOnChangeOf, async () => {
-                await options.getList();
+                await options.getList({ silent: true });
             });
         }
     });

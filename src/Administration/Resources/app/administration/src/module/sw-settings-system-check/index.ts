@@ -94,6 +94,14 @@ Shopware.Component.register(
 /**
  * @private
  */
+Shopware.Component.register(
+    'sw-settings-system-check-shop-id',
+    () => import('./component/sw-settings-system-check-shop-id'),
+);
+
+/**
+ * @private
+ */
 Shopware.Module.register('sw-settings-system-check', {
     type: 'core',
     name: 'system-check',

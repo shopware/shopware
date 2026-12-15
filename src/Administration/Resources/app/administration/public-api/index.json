@@ -227,6 +227,12 @@
             "extends": null,
             "blocks": []
         },
+        "sw-app-shop-id-fingerprints": {
+            "file": "app/component/app/sw-app-shop-id-fingerprints",
+            "visibility": "private",
+            "extends": null,
+            "blocks": []
+        },
         "sw-app-topbar-button": {
             "file": "app/component/app/sw-app-topbar-button",
             "visibility": "private",
@@ -15507,6 +15513,14 @@
             "extends": null,
             "blocks": [
                 "sw_settings_system_check_section"
+            ]
+        },
+        "sw-settings-system-check-shop-id": {
+            "file": "module/sw-settings-system-check/component/sw-settings-system-check-shop-id",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_check_shop_id"
             ]
         },
         "sw-settings-system-check-storefront-pages": {
@@ -45280,6 +45294,9 @@
         "sw-settings-system-check.check.SalesChannelsReadiness": [
             "sw-settings-system-check"
         ],
+        "sw-settings-system-check.check.ShopId": [
+            "sw-settings-system-check"
+        ],
         "sw-settings-system-check.general.description": [
             "sw-settings-system-check"
         ],
@@ -45425,6 +45442,18 @@
             "sw-settings-system-check"
         ],
         "sw-settings-system-check.section.what-to-do": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.shop-id.apps-on-hold": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.shop-id.changed.app_url": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.shop-id.changed.installation_path": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.shop-id.changed.other": [
             "sw-settings-system-check"
         ],
         "sw-settings-system-check.status.FAILURE": [

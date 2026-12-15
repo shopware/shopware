@@ -1,0 +1,35 @@
+<div class="sw-app-shop-id-fingerprints">
+    <div
+        v-for="fingerprint in fingerprints.mismatchingFingerprints"
+        :key="fingerprint.identifier"
+        class="sw-app-shop-id-fingerprints__item"
+    >
+        <span class="sw-app-shop-id-fingerprints__item-title">
+            {{ getHumanReadableFingerprintName(fingerprint.identifier) }}
+            <sw-help-text
+                v-if="getFingerprintDescription(fingerprint.identifier)"
+                :text="getFingerprintDescription(fingerprint.identifier)"
+            />
+        </span>
+
+        <dl>
+            <dt>{{ $t('sw-app.component.sw-app-shop-id-change-modal.oldValue') }}</dt>
+            <dd>
+                <mt-icon
+                    name="solid-minus-circle"
+                    color="var(--color-icon-critical-default)"
+                    size="14px"
+                /> {{ fingerprint.storedStamp }}
+            </dd>
+
+            <dt>{{ $t('sw-app.component.sw-app-shop-id-change-modal.newValue') }}</dt>
+            <dd>
+                <mt-icon
+                    name="solid-plus-circle"
+                    color="var(--color-icon-positive-default)"
+                    size="14px"
+                /> {{ fingerprint.expectedStamp }}
+            </dd>
+        </dl>
+    </div>
+</div>

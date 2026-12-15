@@ -1263,7 +1263,7 @@ export default {
             if (window.history.length > 2) {
                 await this.$router.back();
             } else {
-                await this.$router.push({ name: 'sw.cms.index' });
+                await this.$router.push(listingRoute);
             }
         },
 

@@ -36,9 +36,13 @@ async function appLabel(extension: Extension): Promise<string> {
     const criteria = new Shopware.Data.Criteria(1, 1);
     criteria.addFilter(Shopware.Data.Criteria.equals('name', extension.name));
 
-    const apps = await Shopware.Service('repositoryFactory').create('app').search(criteria);
+    try {
+        const apps = await Shopware.Service('repositoryFactory').create('app').search(criteria);
 
-    return apps.first()?.translated?.label ?? extension.name;
+        return apps.first()?.translated?.label ?? extension.name;
+    } catch {
+        return extension.name;
+    }
 }
 
 /**

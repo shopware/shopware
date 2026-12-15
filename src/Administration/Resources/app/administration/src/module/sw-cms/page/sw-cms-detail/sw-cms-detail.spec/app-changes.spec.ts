@@ -98,4 +98,23 @@ describe('module/sw-cms/page/sw-cms-detail/app-changes', () => {
         expect(router.currentRoute.value.name).toBe('sw.cms.index');
         expect(notifications()).toEqual([deletedByAnApp]);
     });
+
+    /** @characterization */
+    it('only reports the deletion when the layout was deleted during a reload', async () => {
+        let finishReload: (layout: null) => void = () => {};
+        const reload = new Promise<null>((resolve) => {
+            finishReload = resolve;
+        });
+        const router = await openLayoutEditor(
+            jest.fn<Promise<unknown>, []>().mockResolvedValueOnce(storedLayout()).mockReturnValueOnce(reload),
+        );
+
+        await reportLayoutChange('upsert');
+        await reportLayoutChange('delete');
+        finishReload(null);
+        await flushPromises();
+
+        expect(router.currentRoute.value.name).toBe('sw.cms.index');
+        expect(notifications()).toEqual([deletedByAnApp]);
+    });
 });

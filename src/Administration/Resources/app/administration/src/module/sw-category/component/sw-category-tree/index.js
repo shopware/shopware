@@ -221,18 +221,17 @@ export default {
 
         /**
          * Removes deleted categories and reloads the loaded and the changed ones in place. A category whose parent
-         * has no loaded children leaves the tree, so that the parent still loads all its children once it is expanded.
+         * has not loaded its children leaves the tree, so that the parent loads all its children once it is expanded.
          *
          * @private
          */
         async applyCategoryChanges(changes) {
             const ids = new Set([...Object.keys(this.loadedCategories), ...changes.flatMap((change) => change.ids)]);
             const categories = await this.categoryRepository.search(Criteria.fromCriteria(this.criteria).setIds([...ids]));
-            const parentIds = new Set(this.categories.map(({ parentId }) => parentId));
 
             deletedIds(changes).forEach((id) => this.removeFromStore(id));
             categories.forEach((category) => {
-                if (parentIds.has(category.parentId)) {
+                if (this.loadedParentIds.includes(category.parentId)) {
                     this.addCategory(category);
                 } else {
                     this.removeFromStore(category.id);
@@ -267,6 +266,7 @@ export default {
                     .get(id, Shopware.Context.api, this.criteriaWithChildren)
                     .then((result) => {
                         this.addCategories([result, ...result.children]);
+                        this.loadedParentIds.push(id);
                     });
                 parentPromises.push(promise);
             });
@@ -504,6 +504,7 @@ export default {
 
             return this.categoryRepository.search(criteria).then((result) => {
                 this.addCategories(result);
+                this.loadedParentIds.push(null);
             });
         },
 

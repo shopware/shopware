@@ -44,6 +44,8 @@ class EntityDefinitionQueryHelper
 
     private const MAX_ESCAPED_CACHE_SIZE = 4096;
 
+    private const MAX_ESCAPED_IDENTIFIER_LENGTH = 128;
+
     private const SAFE_IDENTIFIER_CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.#';
 
     private const SAFE_JSON_PATH_CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.#-"';
@@ -64,6 +66,10 @@ class EntityDefinitionQueryHelper
         }
 
         $escaped = '`' . $string . '`';
+
+        if (\strlen($string) > self::MAX_ESCAPED_IDENTIFIER_LENGTH) {
+            return $escaped;
+        }
 
         if (\count(self::$escapedCache) >= self::MAX_ESCAPED_CACHE_SIZE) {
             self::$escapedCache = [];

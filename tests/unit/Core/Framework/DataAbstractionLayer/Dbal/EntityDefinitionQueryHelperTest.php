@@ -299,6 +299,20 @@ class EntityDefinitionQueryHelperTest extends TestCase
         EntityDefinitionQueryHelper::escape('bad;col');
     }
 
+    public function testEscapeDoesNotCacheOversizedIdentifiers(): void
+    {
+        $padding = str_repeat('a', 65536);
+        $before = memory_get_usage();
+
+        for ($i = 0; $i < 200; ++$i) {
+            $identifier = $padding . '_' . $i;
+            static::assertSame('`' . $identifier . '`', EntityDefinitionQueryHelper::escape($identifier));
+        }
+
+        // 200 * 64 KiB * 2 (key + escaped value) would retain > 25 MiB if cached
+        static::assertLessThan(2 * 1024 * 1024, memory_get_usage() - $before);
+    }
+
     /**
      * @return \Generator<string, array{string, bool}>
      */

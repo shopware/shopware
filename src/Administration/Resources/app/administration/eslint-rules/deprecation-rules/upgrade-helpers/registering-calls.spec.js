@@ -4,6 +4,8 @@
 
 const { componentCalls } = require('./registering-calls');
 
+const lazyCallsOf = (source) => componentCalls(source).map(({ method, target, specifier }) => ({ method, target, specifier }));
+
 describe('registering-calls', () => {
     /**
      * A run of comments after the arguments of a call made reading the script take exponential time, which stalled
@@ -40,9 +42,41 @@ describe('registering-calls', () => {
             "    () => import('./component/acme-select'));",
         ].join('\r\n');
 
-        expect(componentCalls(source).map(({ method, target, specifier }) => ({ method, target, specifier }))).toEqual([
+        expect(lazyCallsOf(source)).toEqual([
             { method: 'override', target: 'sw-order-list', specifier: './page/list' },
             { method: 'extend', target: 'sw-select-rule-create', specifier: './component/acme-select' },
+        ]);
+    });
+
+    /** @characterization */
+    it('reads a lazy call that passes the import without an arrow function', () => {
+        const source = "Shopware.Component.override('sw-order-list', import('./page/list'));";
+
+        expect(lazyCallsOf(source)).toEqual([
+            { method: 'override', target: 'sw-order-list', specifier: './page/list' },
+        ]);
+    });
+
+    /** @characterization */
+    it('reads a call through a method destructured from Component under another name', () => {
+        const source = "const { extend: ext } = Shopware.Component; ext('acme-x', 'sw-x', () => import('./x'));";
+
+        expect(lazyCallsOf(source)).toEqual([
+            { method: 'extend', target: 'sw-x', specifier: './x' },
+        ]);
+    });
+
+    /**
+     * A `$` in the local name was put into the pattern unescaped, so it stood for the end of the input and the call
+     * was not found.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24100
+     */
+    it('reads a call through a destructured name with a dollar sign', () => {
+        const source = "const { extend: $extend } = Shopware.Component; $extend('acme-x', 'sw-x', () => import('./x'));";
+
+        expect(lazyCallsOf(source)).toEqual([
+            { method: 'extend', target: 'sw-x', specifier: './x' },
         ]);
     });
 });

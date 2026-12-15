@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Checkout\DocumentV2\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
 use Shopware\Core\Checkout\DocumentV2\Service\DocumentMediaGuard;
@@ -37,13 +38,12 @@ class DocumentMediaGuardTest extends TestCase
         static::assertCount(1, $repository->searches);
     }
 
+    #[DoesNotPerformAssertions]
     public function testAcceptsPublicMediaWithoutAFolder(): void
     {
         $guard = new DocumentMediaGuard(StaticEntityRepository::of(MediaFolderCollection::class, [[Uuid::randomHex()]]));
 
         $guard->assertServable($this->createMedia(null, private: false), $this->context);
-
-        $this->expectNotToPerformAssertions();
     }
 
     public function testAcceptsPrivateMediaOfTheDocumentFolder(): void

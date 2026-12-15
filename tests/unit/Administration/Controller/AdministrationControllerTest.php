@@ -26,7 +26,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Store\Services\FirstRunWizardService;
@@ -39,6 +38,7 @@ use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\Framework\DataAbstractionLayer\TestEntityDefinition;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
@@ -174,40 +174,7 @@ class AdministrationControllerTest extends TestCase
 
     public function testIndexSetsCacheHeaders(): void
     {
-        $this->parameterBag->method('has')->willReturn(true);
-        $this->parameterBag->method('get')->willReturn(true);
-
-        $currencyRepository = $this->createMock(EntityRepository::class);
-
-        $controller = $this->createAdministrationController(currencyRepository: $currencyRepository);
-
-        $container = new Container();
-        $twig = $this->createMock(Environment::class);
-
-        $twig->expects($this->once())->method('render')
-            ->willReturn('<html></html>');
-
-        $container->set('twig', $twig);
-        $controller->setContainer($container);
-
-        $currencyCollection = new CurrencyCollection();
-        $currency = new CurrencyEntity();
-        $currency->setId(Uuid::randomHex());
-        $currency->setIsoCode('EUR');
-        $currencyCollection->add($currency);
-
-        $currencyRepository->expects($this->once())->method('search')->willReturn(
-            new EntitySearchResult(
-                'currency',
-                1,
-                $currencyCollection,
-                null,
-                new Criteria(),
-                $this->context
-            )
-        );
-
-        $response = $controller->index(new Request(), $this->context);
+        $response = $this->createIndexController()->index(new Request(), $this->context);
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertTrue($response->headers->has('cache-control'));
@@ -217,13 +184,21 @@ class AdministrationControllerTest extends TestCase
         static::assertStringContainsString('max-age=0', $cacheControl);
         static::assertStringContainsString('public', $cacheControl);
         static::assertStringContainsString('stale-while-revalidate=86400', $cacheControl);
+        static::assertFalse($response->headers->has(AdministrationController::CACHE_ID_HEADER));
+    }
 
-        // @deprecated tag:v6.8.0 - remove whole block
-        if (Feature::isActive('v6.8.0.0')) {
-            static::assertFalse($response->headers->has(AdministrationController::CACHE_ID_HEADER));
-        } else {
-            static::assertSame(AdministrationController::CACHE_ID_ADMINISTRATION, $response->headers->get(AdministrationController::CACHE_ID_HEADER));
-        }
+    /**
+     * @deprecated tag:v6.8.0 - Remove together with the CACHE_ID_HEADER.
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testIndexSetsTheCacheIdHeaderWhileTheCacheReworkIsInactive(): void
+    {
+        $response = $this->createIndexController()->index(new Request(), $this->context);
+
+        static::assertSame(
+            AdministrationController::CACHE_ID_ADMINISTRATION,
+            $response->headers->get(AdministrationController::CACHE_ID_HEADER)
+        );
     }
 
     public function testIndexOmitsStaleWhileRevalidateWhenFrwIsActive(): void
@@ -463,14 +438,24 @@ class AdministrationControllerTest extends TestCase
         static::assertStringContainsString('max-age=0', $cacheControl);
         static::assertStringContainsString('public', $cacheControl);
         static::assertStringContainsString('stale-while-revalidate=86400', $cacheControl);
+        static::assertFalse($response->headers->has(AdministrationController::CACHE_ID_HEADER));
+    }
 
-        // @deprecated tag:v6.8.0 - CACHE_ID_HEADER is only emitted while the cache rework is inactive; the whole
-        // block is removed together with the CacheControlListener.
-        if (Feature::isActive('v6.8.0.0')) {
-            static::assertFalse($response->headers->has(AdministrationController::CACHE_ID_HEADER));
-        } else {
-            static::assertSame(AdministrationController::CACHE_ID_ADMINISTRATION, $response->headers->get(AdministrationController::CACHE_ID_HEADER));
-        }
+    /**
+     * @deprecated tag:v6.8.0 - Remove together with the CACHE_ID_HEADER.
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testPluginIndexSetsTheCacheIdHeaderWhileTheCacheReworkIsInactive(): void
+    {
+        $this->fileSystemOperator->method('read')->willReturn('<html><head></head><body></body></html>');
+        $this->fileSystemOperator->method('publicUrl')->willReturn('http://localhost/bundles/');
+
+        $response = $this->createAdministrationController()->pluginIndex('test-plugin');
+
+        static::assertSame(
+            AdministrationController::CACHE_ID_ADMINISTRATION,
+            $response->headers->get(AdministrationController::CACHE_ID_HEADER)
+        );
     }
 
     public function testResetExcludedSearchTermThrowsRoutingException(): void
@@ -788,6 +773,36 @@ class AdministrationControllerTest extends TestCase
             $cacheInvalidator ?? static::createStub(CacheInvalidator::class),
             $this->refreshTokenTtl,
         );
+    }
+
+    private function createIndexController(): AdministrationController
+    {
+        $this->parameterBag->method('has')->willReturn(true);
+        $this->parameterBag->method('get')->willReturn(true);
+
+        $currency = new CurrencyEntity();
+        $currency->setId(Defaults::CURRENCY);
+        $currency->setIsoCode('EUR');
+
+        $this->currencyRepository->method('search')->willReturn(new EntitySearchResult(
+            'currency',
+            1,
+            new CurrencyCollection([$currency]),
+            null,
+            new Criteria(),
+            $this->context
+        ));
+
+        $twig = static::createStub(Environment::class);
+        $twig->method('render')->willReturn('<html></html>');
+
+        $container = new Container();
+        $container->set('twig', $twig);
+
+        $controller = $this->createAdministrationController();
+        $controller->setContainer($container);
+
+        return $controller;
     }
 
     private function buildCustomerEntity(): CustomerEntity

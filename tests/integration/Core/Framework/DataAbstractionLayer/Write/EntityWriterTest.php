@@ -33,7 +33,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteTypeIntendEx
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriterInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Write\NonUuidFkField\NonUuidFkFieldSerializer;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Write\NonUuidFkField\TestEntityOneDefinition;
@@ -41,7 +40,9 @@ use Shopware\Core\Framework\Test\DataAbstractionLayer\Write\NonUuidFkField\TestE
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Tax\TaxDefinition;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Symfony\Component\Validator\Constraints\Length;
 
 /**
  * @internal
@@ -697,13 +698,15 @@ class EntityWriterTest extends TestCase
             $tooLongValue .= '#';
         }
 
-        $this->expectException(WriteException::class);
-        $this->getWriter()->update(
-            static::getContainer()->get(ProductDefinition::class),
-            [
-                ['id' => $this->id, 'name' => $tooLongValue],
-            ],
-            $this->createWriteContext()
+        WriteViolations::assertRejectedAt(
+            ['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => Length::TOO_LONG_ERROR],
+            fn (): array => $this->getWriter()->update(
+                static::getContainer()->get(ProductDefinition::class),
+                [
+                    ['id' => $this->id, 'name' => $tooLongValue],
+                ],
+                $this->createWriteContext()
+            )
         );
     }
 

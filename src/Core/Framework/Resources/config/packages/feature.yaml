@@ -13,6 +13,9 @@ shopware:
       - name: v6.8.0.0
         default: false
         toggleable: false
+      - name: v6.9.0.0
+        default: false
+        toggleable: false
       - name: DISABLE_VUE_COMPAT
         default: true
         toggleable: false

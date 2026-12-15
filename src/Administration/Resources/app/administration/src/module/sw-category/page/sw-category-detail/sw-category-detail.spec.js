@@ -289,6 +289,13 @@ describe('src/module/sw-category/page/sw-category-detail', () => {
         const getGrowlMessages = () =>
             Object.values(Shopware.Store.get('notification').growlNotifications).map(({ message }) => message);
 
+        async function openCategory(getCategory) {
+            const wrapper = await createWrapper({ props: { categoryId: 'category-id' }, getCategory });
+            await flushPromises();
+
+            return wrapper;
+        }
+
         beforeEach(() => {
             routerPushMock.mockClear();
             Shopware.Store.get('notification').growlNotifications = {};
@@ -297,38 +304,28 @@ describe('src/module/sw-category/page/sw-category-detail', () => {
 
         /** @characterization */
         it('should tell the merchant when the category does not exist', async () => {
-            await createWrapper({ props: { categoryId: 'missing-category' }, getCategory: () => Promise.resolve(null) });
-            await flushPromises();
+            await openCategory(() => Promise.resolve(null));
 
             expect(getGrowlMessages()).toEqual(['sw-category.general.messageCategoryNotFound']);
         });
 
         /** @characterization */
         it('should return to the category listing when the category does not exist', async () => {
-            await createWrapper({ props: { categoryId: 'missing-category' }, getCategory: () => Promise.resolve(null) });
-            await flushPromises();
+            await openCategory(() => Promise.resolve(null));
 
             expect(routerPushMock).toHaveBeenCalledWith({ name: 'sw.category.index' });
         });
 
         /** @characterization */
         it('should tell the merchant when the category cannot be loaded', async () => {
-            await createWrapper({
-                props: { categoryId: 'category-id' },
-                getCategory: () => Promise.reject(new Error('Network Error')),
-            });
-            await flushPromises();
+            await openCategory(() => Promise.reject(new Error('Network Error')));
 
             expect(getGrowlMessages()).toEqual(['global.notification.notificationLoadingDataErrorMessage']);
         });
 
         /** @characterization */
         it('should stop loading when the category cannot be loaded', async () => {
-            const wrapper = await createWrapper({
-                props: { categoryId: 'category-id' },
-                getCategory: () => Promise.reject(new Error('Network Error')),
-            });
-            await flushPromises();
+            const wrapper = await openCategory(() => Promise.reject(new Error('Network Error')));
 
             expect(wrapper.find('sw-skeleton-stub').exists()).toBe(false);
         });

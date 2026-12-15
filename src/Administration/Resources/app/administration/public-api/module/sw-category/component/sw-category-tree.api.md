@@ -14,6 +14,7 @@ mixins
   notification
 
 inject
+  entityChangeService
   repositoryFactory
   syncService
 
@@ -29,10 +30,12 @@ emits
   unsaved-changes(...args: any[])
 
 data
+  categoryRefresh: any
   isLoadingInitialData: any
   linkContext: any
   loadedCategories: any
   loadedParentIds: any
+  queuedCategoryChanges: any
   sortable: any
   translationContext: any
 
@@ -68,10 +71,12 @@ methods
   isHighlighted(arg0: any): any
   loadActiveCategory(): Promise<any>
   loadRootCategories(): Promise<any>
+  onCategoryChanges(arg0: any): any
   onDeleteCategory(arg0: any): Promise<any>
   onGetTreeItems(parentId: any): Promise<any>
   onUpdatePositions(arg0: any): any
   openInitialTree(): any
+  refreshCategories(changes: any): any
   reloadCategories(ids: any): Promise<any>  [private]
   removeFromStore(id: any): any
   syncProducts(categoryId: any): any  [deprecated tag:v6.8.0]

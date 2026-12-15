@@ -2,7 +2,7 @@
  * @sw-package inventory
  */
 import { shallowMount } from '@vue/test-utils';
-import { h } from 'vue';
+import { h, toRef, watch } from 'vue';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import type { EntityChange } from 'src/app/service/entity-change.service';
 import { copilot } from 'src/module/sw-product/component/sw-product-variants/sw-product-variants-overview/sw-product-variants-overview.spec/fixtures';
@@ -95,6 +95,17 @@ describe('module/sw-product/page/sw-product-detail entity changes', () => {
         await publish(productChange);
 
         expect(productDetailStore().product.name).toBe('Shirt by Copilot');
+    });
+
+    /** @characterization */
+    it('should show the page loader while the changed product reloads', async () => {
+        await openProductDetail();
+        const loaderStates: boolean[] = [];
+        watch(toRef(productDetailStore(), 'isLoading'), (isLoading) => loaderStates.push(isLoading), { flush: 'sync' });
+
+        await publish(productChange);
+
+        expect(loaderStates).toEqual([true, false]);
     });
 
     /** @characterization */

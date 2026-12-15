@@ -311,6 +311,15 @@ export default function useListing(options: UseListingOptions): UseListingReturn
         void options.getList();
     }
 
+    async function refetchSilently(): Promise<void> {
+        await options.getList({ silent: true });
+
+        // Deletions can empty the current page.
+        if (page.value > 1 && page.value > maxPage.value) {
+            onPageChange({ page: page.value - 1, limit: limit.value });
+        }
+    }
+
     function isValidTerm(searchTerm: string): boolean {
         return searchRankingService().isValidTerm(searchTerm);
     }
@@ -437,9 +446,7 @@ export default function useListing(options: UseListingOptions): UseListingReturn
 
     onMounted(() => {
         if (options.refetchOnChangeOf) {
-            stopRefetchOnChange = refetchOnEntityChange(options.refetchOnChangeOf, async () => {
-                await options.getList({ silent: true });
-            });
+            stopRefetchOnChange = refetchOnEntityChange(options.refetchOnChangeOf, refetchSilently);
         }
     });
 

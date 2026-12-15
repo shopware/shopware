@@ -2,6 +2,7 @@
  * @sw-package checkout
  */
 import { mount } from '@vue/test-utils';
+import { routerKey } from 'vue-router';
 
 const promotionData = {
     name: 'Test Promotion',
@@ -117,6 +118,7 @@ async function createWrapper({
                 'sw-skeleton': true,
             },
             provide: {
+                [routerKey]: { push: routerPush },
                 repositoryFactory,
                 feature: {
                     isActive: (feature) => feature === 'v6.8.0.0' && featureActive,

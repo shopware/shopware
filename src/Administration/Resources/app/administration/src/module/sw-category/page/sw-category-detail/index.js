@@ -545,6 +545,11 @@ export default {
                 });
         },
 
+        /**
+         * Tells the merchant that the opened category does not exist anymore and opens the category listing.
+         *
+         * @private
+         */
         onCategoryNotFound() {
             this.createNotificationError({
                 message: this.$t('sw-category.general.messageCategoryNotFound'),

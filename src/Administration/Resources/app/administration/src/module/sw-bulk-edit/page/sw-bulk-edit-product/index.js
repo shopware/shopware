@@ -1553,6 +1553,7 @@ export default {
         transformDocumentsChange(change) {
             change.mappingReferenceField = 'mediaId';
             change.includeVariantCopies = this.hasVariantDocumentCopies && this.applyDocumentsToVariantCopies;
+            change.selectedIds = this.selectedIds;
             change.value = change.value?.map(({ mediaId, title, position }) => ({ mediaId, title, position })) ?? null;
         },
 

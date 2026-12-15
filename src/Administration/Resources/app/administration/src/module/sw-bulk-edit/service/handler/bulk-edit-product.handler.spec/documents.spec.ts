@@ -8,6 +8,15 @@ import EntityDefinitionFactory from 'src/core/factory/entity-definition.factory'
 type ProductDocument = { id: string; productId?: string; mediaId: string; title: string; position: number };
 type Variant = { id: string; parentId: string; documents: ProductDocument[] };
 type SearchResult<T> = T[] & { total?: number };
+type FilterQuery = { type: string; value?: string | string[]; queries?: FilterQuery[] };
+
+function toIds(value: string | string[] | undefined): string[] {
+    if (!value) {
+        return [];
+    }
+
+    return Array.isArray(value) ? value : value.split('|');
+}
 
 const parentDocuments: ProductDocument[] = [
     { id: 'manual_1', productId: 'product_1', mediaId: 'manual', title: 'Manual', position: 0 },
@@ -40,11 +49,12 @@ function createHandler(entityIds = ['product_1', 'product_2']) {
     // The mock answers the way the handler's criteria would: variants of the edited products that are
     // not edited themselves, and the edited products' own documents.
     jest.spyOn(handler.repositoryFactory, 'create').mockImplementation((entity: string) => ({
-        search: () => {
+        search: (criteria: { filters: FilterQuery[] }) => {
             const edited: string[] = handler.entityIds;
+            const excluded = toIds(criteria.filters.find(({ type }) => type === 'not')?.queries?.[0]?.value);
             const result: SearchResult<Variant | ProductDocument> =
                 entity === 'product'
-                    ? variants.filter(({ id, parentId }) => edited.includes(parentId) && !edited.includes(id))
+                    ? variants.filter(({ id, parentId }) => edited.includes(parentId) && !excluded.includes(id))
                     : parentDocuments.filter(({ productId }) => edited.includes(productId ?? ''));
             result.total = result.length;
 
@@ -237,6 +247,44 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler document
         expect(
             payload['upsert-product_document'].payload.filter(({ productId }: ProductDocument) => productId === 'variant_1'),
         ).toHaveLength(1);
+    });
+
+    /**
+     * The save sends the selection in chunks of 50, and a variant in another chunk got its parent's change too.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24275#discussion_r4924046203
+     */
+    it('leaves a variant alone that is selected in another chunk than its parent', async () => {
+        const payload = await createHandler(['product_1']).buildBulkSyncPayload([
+            {
+                type: 'overwrite',
+                field: 'documents',
+                mappingReferenceField: 'mediaId',
+                includeVariantCopies: true,
+                selectedIds: ['product_1', 'variant_1'],
+                value: [{ mediaId: 'warranty', title: 'Warranty', position: 0 }],
+            },
+        ]);
+
+        expect(payload['delete-product_document'].payload).not.toContainEqual({ id: 'variant_manual' });
+        expect(payload['upsert-product_document'].payload).not.toContainEqual(
+            expect.objectContaining({ productId: 'variant_1' }),
+        );
+    });
+
+    /**
+     * The check loaded every page of variants, on page load and after each save.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24275#discussion_r4924046291
+     */
+    it('stops looking for variant copies at the first page that has one', async () => {
+        const handler = createHandler();
+        const firstPage: SearchResult<Variant> = [variants[0]];
+        firstPage.total = 1000;
+        const search = jest.spyOn(handler, '_searchVariantsWithDocuments').mockResolvedValue(firstPage);
+
+        await expect(handler.hasVariantDocumentCopies(['product_1'])).resolves.toBe(true);
+        expect(search).toHaveBeenCalledTimes(1);
     });
 
     /** @characterization */

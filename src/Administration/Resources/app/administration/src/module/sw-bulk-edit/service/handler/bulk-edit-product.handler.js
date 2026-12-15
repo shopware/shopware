@@ -409,7 +409,12 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
             return;
         }
 
-        const [parentDocuments, variants] = await this._fetchVariantDocumentData();
+        // The save sends the selection in chunks, so the variants selected in other chunks are excluded too.
+        const selectedIds = change.selectedIds ?? this.entityIds;
+        const [parentDocuments, variants] = await Promise.all([
+            this._fetchOwnDocuments(),
+            this._fetchVariantsWithDocuments(selectedIds),
+        ]);
         await super._handleAssociationChange(fieldDefinition, change, isOneToOne);
         this._handleVariantDocumentCopies(change, parentDocuments, variants);
     }
@@ -419,27 +424,34 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
      *
      * Whether variants of the given products hold copies of their parent's documents,
      * which is when the variant option of the documents card makes a difference.
+     * Stops at the first page of variants that holds a copy.
      * Sets the handler's edited ids, so call it on a handler of its own: getHandler('product') returns a fresh one.
      */
-    async hasVariantDocumentCopies(productIds) {
+    async hasVariantDocumentCopies(productIds, page = 1, parentDocuments = null, loaded = 0) {
         this.entityIds = productIds;
-        const [parentDocuments, variants] = await this._fetchVariantDocumentData();
+        const [documents, result] = await Promise.all([
+            parentDocuments ?? this._fetchOwnDocuments(),
+            this._searchVariantsWithDocuments(productIds, page),
+        ]);
 
-        return variants.some((variant) => this._findDocumentCopies(variant, parentDocuments).length > 0);
+        if (result.some((variant) => this._findDocumentCopies(variant, documents).length > 0)) {
+            return true;
+        }
+
+        if (result.total > loaded + result.length) {
+            return this.hasVariantDocumentCopies(productIds, page + 1, documents, loaded + result.length);
+        }
+
+        return false;
     }
 
     /**
      * @private
      *
-     * The edited products' own documents, grouped by product, and their variants that have own documents.
+     * The edited products' own documents, grouped by product.
      */
-    _fetchVariantDocumentData() {
-        const documentsField = Shopware.EntityDefinition.get('product').getField('documents');
-
-        return Promise.all([
-            this._fetchOwnAssociations(documentsField),
-            this._fetchVariantsWithDocuments(),
-        ]);
+    _fetchOwnDocuments() {
+        return this._fetchOwnAssociations(Shopware.EntityDefinition.get('product').getField('documents'));
     }
 
     /**
@@ -447,13 +459,13 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
      *
      * The variants whose own documents a bulk edit of their parents can reach:
      * - children of the edited products,
-     * - that are not edited themselves, as those are handled like any other edited product,
+     * - that are not selected themselves, as those are handled like any other edited product,
      * - and that own documents, as inheriting variants hold no rows to touch.
      */
-    _variantsWithDocumentsCriteria(page) {
+    _variantsWithDocumentsCriteria(selectedIds, page) {
         const criteria = new Criteria(page, 500);
         criteria.addFilter(Criteria.equalsAny('parentId', this.entityIds));
-        criteria.addFilter(Criteria.not('AND', [Criteria.equalsAny('id', this.entityIds)]));
+        criteria.addFilter(Criteria.not('AND', [Criteria.equalsAny('id', selectedIds)]));
         criteria.addFilter(Criteria.not('AND', [Criteria.equals('documents.id', null)]));
         criteria.addAssociation('documents');
         criteria.addIncludes({
@@ -474,15 +486,24 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
      *
      * Loads every page of the variants with documents, like the base handler's association fetchers.
      */
-    async _fetchVariantsWithDocuments(page = 1, variants = []) {
-        const result = await this.repositoryFactory.create('product').search(this._variantsWithDocumentsCriteria(page));
+    async _fetchVariantsWithDocuments(selectedIds, page = 1, variants = []) {
+        const result = await this._searchVariantsWithDocuments(selectedIds, page);
         variants.push(...result);
 
         if (result.total > variants.length) {
-            return this._fetchVariantsWithDocuments(page + 1, variants);
+            return this._fetchVariantsWithDocuments(selectedIds, page + 1, variants);
         }
 
         return variants;
+    }
+
+    /**
+     * @private
+     *
+     * One page of the variants with documents.
+     */
+    _searchVariantsWithDocuments(selectedIds, page) {
+        return this.repositoryFactory.create('product').search(this._variantsWithDocumentsCriteria(selectedIds, page));
     }
 
     /**

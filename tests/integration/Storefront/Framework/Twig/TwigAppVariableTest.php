@@ -18,7 +18,8 @@ class TwigAppVariableTest extends TestCase
 
     public function testAdministrationPreservesTrustedProxyUrlWithHttpCache(): void
     {
-        $browser = KernelLifecycleManager::createBrowser($this->getKernel());
+        // TwigAppVariable caches its request without resetting it, so isolate this request from earlier tests.
+        $browser = KernelLifecycleManager::createBrowser(KernelLifecycleManager::bootKernel());
         $trustedProxies = Request::getTrustedProxies();
         $trustedHeaderSet = Request::getTrustedHeaderSet();
 

@@ -4,7 +4,7 @@
 
 const { componentCalls } = require('./registering-calls');
 
-const lazyCallsOf = (source) => componentCalls(source).map(({ method, target, specifier }) => ({ method, target, specifier }));
+const callsOf = (source) => componentCalls(source).map(({ method, target, specifier }) => ({ method, target, specifier }));
 
 describe('registering-calls', () => {
     /**
@@ -42,7 +42,7 @@ describe('registering-calls', () => {
             "    () => import('./component/acme-select'));",
         ].join('\r\n');
 
-        expect(lazyCallsOf(source)).toEqual([
+        expect(callsOf(source)).toEqual([
             { method: 'override', target: 'sw-order-list', specifier: './page/list' },
             { method: 'extend', target: 'sw-select-rule-create', specifier: './component/acme-select' },
         ]);
@@ -52,7 +52,7 @@ describe('registering-calls', () => {
     it('reads a lazy call that passes the import without an arrow function', () => {
         const source = "Shopware.Component.override('sw-order-list', import('./page/list'));";
 
-        expect(lazyCallsOf(source)).toEqual([
+        expect(callsOf(source)).toEqual([
             { method: 'override', target: 'sw-order-list', specifier: './page/list' },
         ]);
     });
@@ -61,7 +61,7 @@ describe('registering-calls', () => {
     it('reads a call through a method destructured from Component under another name', () => {
         const source = "const { extend: ext } = Shopware.Component; ext('acme-x', 'sw-x', () => import('./x'));";
 
-        expect(lazyCallsOf(source)).toEqual([
+        expect(callsOf(source)).toEqual([
             { method: 'extend', target: 'sw-x', specifier: './x' },
         ]);
     });
@@ -75,7 +75,7 @@ describe('registering-calls', () => {
     it('reads a call through a destructured name with a dollar sign', () => {
         const source = "const { extend: $extend } = Shopware.Component; $extend('acme-x', 'sw-x', () => import('./x'));";
 
-        expect(lazyCallsOf(source)).toEqual([
+        expect(callsOf(source)).toEqual([
             { method: 'extend', target: 'sw-x', specifier: './x' },
         ]);
     });

@@ -22,6 +22,7 @@ use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigWriteTool;
 use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
+use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -80,7 +81,7 @@ abstract class McpScenarioTestCase extends TestCase
         \assert($connection instanceof Connection);
         $payloadValidator = $container->get(McpWritePayloadValidator::class);
         \assert($payloadValidator instanceof McpWritePayloadValidator);
-        $this->entityUpsertTool = new EntityUpsertTool($registry, $contextProvider, $connection, $payloadValidator);
+        $this->entityUpsertTool = new EntityUpsertTool($registry, $contextProvider, $connection, $payloadValidator, new McpRecordExistence($connection));
 
         $systemConfigService = $container->get(SystemConfigService::class);
         \assert($systemConfigService instanceof SystemConfigService);

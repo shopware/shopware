@@ -39,7 +39,7 @@ The DAL keeps checking the ACL of every repository operation on top.
 ### Declaring a condition
 
 `#[McpToolRequires]` stays repeatable, and a call needs every instance that applies to it.
-An instance gets one of these optional conditions:
+An instance gets these optional conditions:
 
 - `whenArgument` needs the privilege only when the call sets that argument, `whenArgumentEquals` narrows it to one string value.
   An argument that is missing, `null`, `false`, an empty string or an empty array is not set, so a boolean flag needs the privilege only while it is `true`.
@@ -58,6 +58,14 @@ An instance gets one of these optional conditions:
   A caller that holds both needs no query.
   A caller that holds neither gets both privileges named for any record with an `id`, so the error does not tell it which ids exist in a table it may not even read.
   Clients may generate the id of a new record, which a batch with cross-references needs, so the id alone does not tell the operations apart.
+- `operationsArgument` with `entityParam` and the operations `create`, `update` and `delete` reads the operations of a batch from a JSON argument, in the format of the Admin API sync endpoint, and needs `delete` on the entity of a delete operation and `create` or `update` on the entity of an upsert operation, per record like `recordsArgument`, including the existence lookup. `entityParam` names the key that holds the entity of an operation. It is used by `shopware-entity-sync`.
+- `modeArgument` with `entityParam` names the argument that tells the one operation the call performs, as the `mode` of `shopware-entity-upsert` does.
+  A value that is one of the operations of the instance needs only that operation, as the tool then performs only that operation and fails for a record that does not fit it.
+  `mode=create` with an existing `id` therefore needs only `create`, and `mode=update` only `update`.
+  The enforcer looks no ids up for such a call.
+  `upsert`, or leaving out an argument without a default, leaves the decision to `recordsArgument`, or to every operation without it.
+  A call that leaves out an argument with a default gets the default, see below.
+  Any other value needs every operation of the instance, like any value the enforcer cannot interpret.
 
 The MCP SDK calls `__invoke()` with the PHP default of every parameter the call leaves out or sets to `null`.
 The enforcer decides on the same values, as a tool with `bool $dryRun = false` would otherwise write while the enforcer assumed a dry run.

@@ -11,6 +11,8 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
+use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
+use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -36,7 +38,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
 
-        $this->tool = new EntityUpsertTool($registry, $contextProvider, $this->connection);
+        $this->tool = new EntityUpsertTool($registry, $contextProvider, $this->connection, static::getContainer()->get(McpWritePayloadValidator::class), new McpRecordExistence($this->connection));
     }
 
     public function testDryRunAndRealUpsertReportInsertForANewRecordAndUpdateForAnExistingOne(): void
@@ -148,6 +150,96 @@ class EntityUpsertToolIntegrationTest extends TestCase
         ]], $repeated->error->details['records']);
     }
 
+    /**
+     * The DAL writes every mapping row as an insert, so an update of one fails in the DAL even when the link exists.
+     * The tool says so up front, in a dry run as on commit, and points to what does work.
+     */
+    public function testModeUpdateOfAMappingEntityIsRefusedBecauseTheDalOnlyInsertsMappingRows(): void
+    {
+        $categoryId = Uuid::randomHex();
+        $tagId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+        static::getContainer()->get('category.repository')->create([['id' => $categoryId, 'name' => 'MCP category', 'tags' => [['id' => $tagId, 'name' => 'MCP tag']]]], $context);
+
+        $payload = json_encode(['categoryId' => $categoryId, 'tagId' => $tagId], \JSON_THROW_ON_ERROR);
+
+        foreach ([true, false] as $dryRun) {
+            $result = ($this->tool)('category_tag', $payload, $dryRun, 'update');
+
+            static::assertTrue($result->isError());
+            static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+            static::assertSame(
+                'Entity "category_tag" is a mapping: its rows link two records and cannot be updated. Use mode "create" or "upsert" to add a link, or shopware-entity-delete to remove one.',
+                $result->error->message,
+            );
+        }
+
+        static::assertFalse(($this->tool)('category_tag', $payload, false, 'upsert')->isError());
+    }
+
+    public function testModeUpdateMatchesATranslationByItsPrimaryKey(): void
+    {
+        $productId = Uuid::randomHex();
+        $this->createProduct($productId);
+
+        $payload = json_encode(['productId' => $productId, 'languageId' => Defaults::LANGUAGE_SYSTEM, 'name' => 'renamed'], \JSON_THROW_ON_ERROR);
+
+        $dryRun = ($this->tool)('product_translation', $payload, true, 'update');
+        static::assertFalse($dryRun->isError());
+        static::assertSame('MCP product', $this->productName($productId), 'the dry run must not persist the rename');
+
+        $written = ($this->tool)('product_translation', $payload, false, 'update');
+        static::assertFalse($written->isError());
+        static::assertSame('renamed', $this->productName($productId));
+    }
+
+    public function testModeUpdateFailsForAMissingOrIncompleteTranslationAndWritesNothing(): void
+    {
+        $productId = Uuid::randomHex();
+        $missingProductId = Uuid::randomHex();
+        $this->createProduct($productId);
+
+        $payload = json_encode([
+            ['productId' => $productId, 'languageId' => Defaults::LANGUAGE_SYSTEM, 'name' => 'renamed'],
+            ['productId' => $missingProductId, 'languageId' => Defaults::LANGUAGE_SYSTEM, 'name' => 'missing'],
+            ['productId' => $productId, 'name' => 'no language'],
+        ], \JSON_THROW_ON_ERROR);
+
+        foreach ([true, false] as $dryRun) {
+            $result = ($this->tool)('product_translation', $payload, $dryRun, 'update');
+
+            static::assertTrue($result->isError());
+            static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+            static::assertSame([
+                ['recordIndex' => 1, 'primaryKey' => ['productId' => $missingProductId, 'languageId' => Defaults::LANGUAGE_SYSTEM], 'problem' => 'does not exist, mode "update" would create it'],
+                ['recordIndex' => 2, 'problem' => 'has no complete primary key (productId, languageId), mode "update" needs an existing record'],
+            ], $result->error->details['records']);
+        }
+
+        static::assertSame('MCP product', $this->productName($productId), 'a mismatch must roll the whole call back');
+    }
+
+    public function testModeCreateFailsForAnExistingTranslation(): void
+    {
+        $productId = Uuid::randomHex();
+        $this->createProduct($productId);
+
+        $payload = json_encode(['productId' => $productId, 'languageId' => Defaults::LANGUAGE_SYSTEM, 'name' => 'overwritten'], \JSON_THROW_ON_ERROR);
+
+        foreach ([true, false] as $dryRun) {
+            $result = ($this->tool)('product_translation', $payload, $dryRun, 'create');
+
+            static::assertTrue($result->isError());
+            static::assertSame([[
+                'recordIndex' => 0,
+                'primaryKey' => ['productId' => $productId, 'languageId' => Defaults::LANGUAGE_SYSTEM],
+                'problem' => 'already exists, mode "create" would overwrite it',
+            ]], $result->error->details['records']);
+        }
+
+        static::assertSame('MCP product', $this->productName($productId));
+    }
+
     public function testModeCreateChecksTheVersionOfTheRecordInsteadOfTheLiveVersion(): void
     {
         $productId = Uuid::randomHex();
@@ -230,6 +322,16 @@ class EntityUpsertToolIntegrationTest extends TestCase
     private function taxName(string $id): ?string
     {
         $name = $this->connection->fetchOne('SELECT `name` FROM `tax` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($id)]);
+
+        return $name === false ? null : (string) $name;
+    }
+
+    private function productName(string $productId): ?string
+    {
+        $name = $this->connection->fetchOne(
+            'SELECT `name` FROM `product_translation` WHERE `product_id` = :id AND `product_version_id` = :version AND `language_id` = :language',
+            ['id' => Uuid::fromHexToBytes($productId), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION), 'language' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)],
+        );
 
         return $name === false ? null : (string) $name;
     }

@@ -79,6 +79,7 @@ What a test order changes, all keyed on `order.isTest`:
 * **Documents.** Allowed, because merchants need to test them.
   The number is derived from the order number, `TEST-{orderNumber}`, with a suffix when the order gets another document, of any type: `TEST-{orderNumber}-2`, `-3` and so on.
   Counting across types also keeps the numbers unique for renderers that take their number from another type's renderer, such as the embedded e-invoices.
+  An order number that already starts with `TEST-`, like the ones Rufus gave its test orders, is used as it is.
   Document number ranges stay untouched and the unique index on number and type still holds.
   Core prints no other marker; the number is the hint.
 * **Stock.** Stock and sales counters are not touched.
@@ -98,7 +99,8 @@ What a test order changes, all keyed on `order.isTest`:
 * **Analytics and GMV.** Usage data collection, Shopware Analytics and Commercial's licensing turnover report, the GMV collection, the order telemetry metrics and the storefront's Google Analytics purchase tracking skip test orders.
   The GMV collectors filter on the column instead of the SaaS custom field they check today.
 
-Deferred to later iterations: a sales channel setting that marks every order in the channel as a test order and lets a test session pass maintenance mode, a cleanup action that deletes all test orders before go-live, and the Rufus switch-over.
+Deferred to later iterations: a sales channel setting that marks every order in the channel as a test order and lets a test session pass maintenance mode, and a cleanup action that deletes all test orders before go-live.
+While that setting is on, the "test order" toggle on the create order screen is on and locked.
 
 ## Consequences
 
@@ -122,9 +124,12 @@ Deferred to later iterations: a sales channel setting that marks every order in 
 * Test document numbers cannot collide with real ones unless a merchant uses a `TEST-` pattern themselves.
   No store extension uses that prefix for number ranges or documents.
   The generator skips every number that any document already uses, so a clash moves on to the next free suffix.
-* Rufus drops the detector, the persister decorator, the test number range and the cookie iframe.
-  Its construction mode stays SaaS-specific until the sales channel setting lands.
-  It keeps the revenue share exclusion and the BI field, both reading `order.isTest`, and backfills the custom field into the column.
+  That also covers an old Rufus test order `TEST-10001` next to a new test order `10001`, which share one sequence.
+* Rufus switches over together with core.
+  It drops the detector and the test number range.
+  The cookie iframe keeps its other jobs, such as access to shops that are not live, but no longer decides which orders are test orders.
+  Every order of a shop that is not live stays a test order; a small persister decorator enforces that until the sales channel setting lands and can replace it.
+  Rufus keeps the revenue share exclusion and the BI field, both reading `order.isTest`, and backfills the custom field into the column.
   The PayPal sandbox override stays in Rufus until the plugin reads the flag.
 
 ## Example

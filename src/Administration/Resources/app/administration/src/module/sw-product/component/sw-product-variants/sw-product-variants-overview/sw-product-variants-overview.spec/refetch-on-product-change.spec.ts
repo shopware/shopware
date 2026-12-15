@@ -53,7 +53,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
     it('should keep the loader of a running variants load when a reload after a product change ends', async () => {
         const { wrapper, search } = await openVariants();
         search.mockReturnValueOnce(new Promise(() => {}));
-        await wrapper.setProps({ productType: 'digital' });
+        await wrapper.setProps({ productType: 'digital' } as object);
         await publishVariantChange();
 
         expect(wrapper.get('table').attributes('aria-busy')).toBe('true');

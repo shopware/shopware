@@ -78,26 +78,28 @@ export default {
         async getList() {
             this.isLoading = true;
 
-            let criteria;
-            if (this.adminEsEnable) {
-                criteria = this.promotionCriteria;
-                criteria.setTerm(this.term);
-            } else {
-                criteria = await this.addQueryScores(this.term, this.promotionCriteria);
-            }
-            if (!this.entitySearchable) {
-                this.isLoading = false;
-                this.total = 0;
+            try {
+                let criteria;
+                if (this.adminEsEnable) {
+                    criteria = this.promotionCriteria;
+                    criteria.setTerm(this.term);
+                } else {
+                    criteria = await this.addQueryScores(this.term, this.promotionCriteria);
+                }
+                if (!this.entitySearchable) {
+                    this.total = 0;
 
-                return false;
-            }
-            return this.promotionRepository.search(criteria).then((searchResult) => {
-                this.isLoading = false;
+                    return false;
+                }
+
+                const searchResult = await this.promotionRepository.search(criteria);
                 this.total = searchResult.total;
                 this.promotions = searchResult;
 
                 return this.promotions;
-            });
+            } finally {
+                this.isLoading = false;
+            }
         },
 
         onChangeLanguage() {

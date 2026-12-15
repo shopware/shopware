@@ -228,10 +228,11 @@ export default {
         async applyCategoryChanges(changes) {
             const ids = new Set([...Object.keys(this.loadedCategories), ...changes.flatMap((change) => change.ids)]);
             const categories = await this.categoryRepository.search(Criteria.fromCriteria(this.criteria).setIds([...ids]));
+            const previousCategories = { ...this.loadedCategories };
 
             deletedIds(changes).forEach((id) => this.removeFromStore(id));
             this.placeCategories(categories, () => false);
-            this.uncheckRemovedCategories();
+            this.uncheckRemovedCategories(previousCategories);
         },
 
         /**
@@ -251,15 +252,16 @@ export default {
 
         /**
          * Unchecks the checked categories that are no longer in the tree, as deleting a category does.
+         * `previousCategories` are the categories that the tree held before, with their subcategory counts.
          *
          * @private
          */
-        uncheckRemovedCategories() {
+        uncheckRemovedCategories(previousCategories) {
             const tree = this.$refs.categoryTree;
 
             Object.keys(tree?.checkedElements ?? {})
                 .filter((id) => !(id in this.loadedCategories))
-                .forEach((id) => tree.checkItem({ id, checked: false }));
+                .forEach((id) => tree.checkItem({ id, checked: false, childCount: previousCategories[id].childCount }));
         },
 
         loadActiveCategory() {

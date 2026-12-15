@@ -344,7 +344,7 @@ class CategoryBreadcrumbBuilder
 
     private function getSalesChannelFilter(SalesChannelEntity $salesChannel, string $fieldPath = ''): MultiFilter
     {
-        return new OrFilter(array_map(static fn (string $id) => new ContainsFilter($fieldPath . 'path', '|' . $id . '|'), array_filter([
+        return new OrFilter(array_map(static fn (string $id): ContainsFilter => new ContainsFilter($fieldPath . 'path', '|' . $id . '|'), array_filter([
             $salesChannel->getNavigationCategoryId(),
             $salesChannel->getServiceCategoryId(),
             $salesChannel->getFooterCategoryId(),

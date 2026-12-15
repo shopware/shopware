@@ -13,6 +13,9 @@ use Twig\TwigFilter;
 #[Package('checkout')]
 class EmailIdnTwigFilter extends AbstractExtension
 {
+    /**
+     * @return list<TwigFilter>
+     */
     public function getFilters(): array
     {
         return [

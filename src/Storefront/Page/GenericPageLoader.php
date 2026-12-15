@@ -24,7 +24,7 @@ class GenericPageLoader implements GenericPageLoaderInterface
 
     public function load(Request $request, SalesChannelContext $context): Page
     {
-        return Profiler::trace('generic-page-loader', function () use ($request, $context) {
+        return Profiler::trace('generic-page-loader', function () use ($request, $context): Page {
             $page = new Page();
 
             $page->setMetaInformation((new MetaInformation())->assign([

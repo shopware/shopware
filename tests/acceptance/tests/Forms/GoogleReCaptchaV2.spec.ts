@@ -213,6 +213,7 @@ test('As a customer, I want to fill out and submit the contact form that is vali
     }) => {
 
         test.skip(InstanceMeta.isSaaS, 'SaaS just support FriendlyCaptcha');
+        test.skip(InstanceMeta.isPaaS, 'Live Google reCaptcha V2 verification of the contact form is unreliable on PaaS instances.');
         test.slow(); //Necessary for multiple retries due to rate limiting
 
         await TestDataService.setSystemConfig({

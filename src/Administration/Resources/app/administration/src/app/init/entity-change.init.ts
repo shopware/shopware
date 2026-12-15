@@ -2,7 +2,7 @@
  * @sw-package framework
  */
 import type { EntityChange } from 'src/app/service/entity-change.service';
-import { extensionHasAnyPrivilege, findExtensionByOrigin } from 'src/core/helper/extension.helper';
+import { extensionHasAnyPrivilege, findExtensionByOrigin } from 'src/app/helper/extension.helper';
 
 /**
  * Hands the entity changes that apps report through the Admin SDK to the entity change service.

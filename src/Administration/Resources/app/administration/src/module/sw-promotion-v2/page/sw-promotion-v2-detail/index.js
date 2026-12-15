@@ -159,7 +159,10 @@ export default {
         useDetailPageEntityChange({
             entity: 'promotion',
             getId: () => this.promotionId,
-            reload: () => this.loadEntityData(),
+            reload: () => {
+                this.isLoading = true;
+                return this.loadEntityData();
+            },
             hasUnsavedChanges: () => this.hasUnsavedChanges(),
             isSaving: () => this.isLoading,
             listingRoute: { name: 'sw.promotion.v2.index' },

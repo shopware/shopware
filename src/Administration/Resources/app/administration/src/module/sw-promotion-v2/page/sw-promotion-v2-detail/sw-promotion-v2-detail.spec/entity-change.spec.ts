@@ -56,6 +56,18 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail/entity-change',
     });
 
     /** @characterization */
+    it('should disable saving while it reloads the promotion', async () => {
+        const { wrapper } = await openPromotion();
+        const releaseResponses = holdResponses();
+
+        await publish('upsert');
+        const disabledWhileReloading = wrapper.find('.sw-promotion-v2-detail__save-action').attributes('disabled');
+        await releaseResponses();
+
+        expect(disabledWhileReloading).toBe('true');
+    });
+
+    /** @characterization */
     it('should show the latest promotion when an app changes it again during a reload', async () => {
         const { wrapper } = await openPromotion();
         const releaseResponses = holdResponses();

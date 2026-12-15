@@ -46,7 +46,7 @@ SQL
         $migration->update($this->connection);
 
         $fks = $this->connection->createSchemaManager()->introspectTableForeignKeyConstraintsByQuotedName('product_export');
-        $fk = current(array_filter($fks, fn (ForeignKeyConstraint $fk) => $fk->getObjectName() !== null && $fk->getObjectName()->toSQL($this->connection->getDatabasePlatform()) === '`fk.product_export.product_stream_id`'));
+        $fk = current(array_filter($fks, fn (ForeignKeyConstraint $fk): bool => $fk->getObjectName() !== null && $fk->getObjectName()->toSQL($this->connection->getDatabasePlatform()) === '`fk.product_export.product_stream_id`'));
 
         static::assertInstanceOf(ForeignKeyConstraint::class, $fk);
         static::assertContains(

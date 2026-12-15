@@ -58,6 +58,7 @@ import type ShopwareDiscountCampaignService from './app/service/discount-campaig
 import type AppModulesService from './core/service/api/app-modules.service';
 import type AclService from './app/service/acl.service';
 import type EntityValidationService from './app/service/entity-validation.service';
+import type CustomerVatIdService from './app/service/customer-vat-id.service';
 import type CustomEntityDefinitionService from './app/service/custom-entity-definition.service';
 import type CmsPageTypeService from './module/sw-cms/service/cms-page-type.service';
 import type ProductStorefrontUrlApiService from './module/sw-product/service/product-storefront-url.api.service';
@@ -151,6 +152,9 @@ import type { SwFlowStore } from './module/sw-flow/store/flow.store';
 import type { SwBulkStore } from './app/store/sw-bulk-edit.store';
 import type createTextEditorDataMappingButton from './app/component/meteor-wrapper/mt-text-editor/sw-text-editor-toolbar-button-cms-data-mapping';
 import type SsoSettingsService from './core/service/api/sso-settings.service';
+import type SsoReauthService from './core/service/sso-reauth.service';
+import type UserVerificationService from './core/service/user-verification.service';
+import type { UserVerificationStore } from './app/store/user-verification.store';
 import type SsoInvitationService from './core/service/api/sso-invitation.service';
 import type CMSConstant from './module/sw-cms/constant/sw-cms.constant';
 import type CUSTOMERConstant from './module/sw-customer/constant/sw-customer.constant';
@@ -276,6 +280,7 @@ declare global {
         entityHydrator: $TSFixMe;
         entityMappingService: $TSFixMe;
         entityValidationService: EntityValidationService;
+        customerVatIdService: CustomerVatIdService;
         extensionHelperService: ExtensionHelperService;
         extensionSdkService: ExtensionSdkService;
         feature: FeatureService;
@@ -319,6 +324,8 @@ declare global {
         userConfigService: UserConfigService;
         validationService: $TSFixMe;
         ssoSettingsService: SsoSettingsService;
+        ssoReauthService: SsoReauthService;
+        userVerificationService: UserVerificationService;
         ssoInvitationService: SsoInvitationService;
         shopIdChangeService: ShopIdChangeService;
         productTypeService: ProductTypeApiService;
@@ -423,6 +430,7 @@ declare global {
         teaserPopover: TeaserPopoverStore;
         adminMenu: AdminMenuStore;
         inAppPurchaseCheckout: InAppPurchasesStore;
+        userVerification: UserVerificationStore;
         extensionComponentSections: ExtensionComponentSectionsStore;
         blockOverride: BlockOverrideStore;
         extensionEntryRoutes: ExtensionEntryRoutes;

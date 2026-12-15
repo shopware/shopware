@@ -62,6 +62,6 @@ class CacheStateSubscriberTest extends TestCase
         $subscriber = new CacheStateSubscriber($service);
 
         $this->expectException(FeatureException::class);
-        $subscriber->setStates(new ControllerEvent(static::createStub(HttpKernelInterface::class), static fn () => null, new Request(), HttpKernelInterface::MAIN_REQUEST));
+        $subscriber->setStates(new ControllerEvent(static::createStub(HttpKernelInterface::class), static fn (): null => null, new Request(), HttpKernelInterface::MAIN_REQUEST));
     }
 }

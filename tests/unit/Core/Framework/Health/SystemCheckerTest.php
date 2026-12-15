@@ -275,7 +275,7 @@ class SystemCheckerTest extends TestCase
         $check = static::createStub(BaseCheck::class);
         $check->method('name')->willReturn($name);
         $check->method('category')->willReturn(Category::FEATURE);
-        $check->method('allowedToRunIn')->willReturnCallback(static fn (SystemCheckExecutionContext $context) => $context === $allowedContext);
+        $check->method('allowedToRunIn')->willReturnCallback(static fn (SystemCheckExecutionContext $context): bool => $context === $allowedContext);
         $check->method('run')->willReturn(new Result($name, Status::OK, 'fine', true));
 
         return $check;

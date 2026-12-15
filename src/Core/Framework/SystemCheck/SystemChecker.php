@@ -42,7 +42,7 @@ class SystemChecker
     {
         return array_values(array_filter(
             [...$this->checks],
-            static fn (BaseCheck $check) => $names === null || \in_array($check->name(), $names, true),
+            static fn (BaseCheck $check): bool => $names === null || \in_array($check->name(), $names, true),
         ));
     }
 
@@ -76,7 +76,7 @@ class SystemChecker
      */
     public function queueCheck(?array $names = null): void
     {
-        $known = array_map(static fn (BaseCheck $check) => $check->name(), $this->checks());
+        $known = array_map(static fn (BaseCheck $check): string => $check->name(), $this->checks());
         foreach ($names ?? [] as $name) {
             if (!\in_array($name, $known, true)) {
                 throw SystemCheckException::unknownCheck($name);

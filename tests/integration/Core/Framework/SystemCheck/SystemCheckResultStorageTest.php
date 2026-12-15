@@ -109,7 +109,7 @@ class SystemCheckResultStorageTest extends TestCase
     {
         $rows = $this->connection->fetchAllAssociative('SELECT name, status, healthy, message, extra, checked_at FROM system_check_result ORDER BY name');
 
-        return array_map(static fn (array $row) => [
+        return array_map(static fn (array $row): array => [
             ...$row,
             'healthy' => $row['healthy'] === null ? null : (int) $row['healthy'],
             'extra' => json_decode((string) $row['extra'], true, flags: \JSON_THROW_ON_ERROR),

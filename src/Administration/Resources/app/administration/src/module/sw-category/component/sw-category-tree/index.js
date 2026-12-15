@@ -215,13 +215,13 @@ export default {
             const criteria = Criteria.fromCriteria(this.criteria).setIds([...new Set(ids)].filter((id) => id !== null));
 
             return this.categoryRepository.search(criteria).then((categories) => {
-                this.addCategories(categories);
+                // A category whose parent is not in the tree shows at its top level.
+                this.placeCategories(categories, ({ parentId }) => !(parentId in this.loadedCategories));
             });
         },
 
         /**
-         * Removes deleted categories and reloads the loaded and the changed ones in place. A category whose parent
-         * has not loaded its children leaves the tree, so that the parent loads all its children once it is expanded.
+         * Removes deleted categories and reloads the loaded and the changed ones in place.
          *
          * @private
          */
@@ -230,14 +230,23 @@ export default {
             const categories = await this.categoryRepository.search(Criteria.fromCriteria(this.criteria).setIds([...ids]));
 
             deletedIds(changes).forEach((id) => this.removeFromStore(id));
-            categories.forEach((category) => {
-                if (this.loadedParentIds.includes(category.parentId)) {
-                    this.addCategory(category);
-                } else {
-                    this.removeFromStore(category.id);
-                }
-            });
+            this.placeCategories(categories, () => false);
             this.uncheckRemovedCategories();
+        },
+
+        /**
+         * Puts reloaded categories in place. A category whose parent has not loaded its children leaves the tree,
+         * so that the parent loads all its children once it is expanded, unless `showsAnyway` keeps it.
+         *
+         * @private
+         */
+        placeCategories(categories, showsAnyway) {
+            const placed = categories.filter(
+                (category) => this.loadedParentIds.includes(category.parentId) || showsAnyway(category),
+            );
+
+            categories.filter((category) => !placed.includes(category)).forEach(({ id }) => this.removeFromStore(id));
+            this.addCategories(placed);
         },
 
         /**

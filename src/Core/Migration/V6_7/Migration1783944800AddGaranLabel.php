@@ -34,16 +34,7 @@ class Migration1783944800AddGaranLabel extends MigrationStep
 
     private function updateProductWithHarmonisedLabelFields(Connection $connection): void
     {
-        if ($this->columnExists($connection, 'product', 'guarantee_confirmed')) {
-            return;
-        }
-
-        $this->addColumn($connection, 'product', 'guarantee_confirmed', 'TINYINT(1)', false, '0');
-
-        if ($this->columnExists($connection, 'product', 'guarantee_months')) {
-            return;
-        }
-
+        $this->addColumn($connection, 'product', 'guarantee_confirmed', 'TINYINT(1)', true, '0');
         $this->addColumn($connection, 'product', 'guarantee_months', 'INT');
     }
 

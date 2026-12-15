@@ -54,6 +54,11 @@ class SalesChannelContext extends Struct
     protected ?LockInterface $cartLock = null;
 
     /**
+     * Private, so it is not part of the Store API context
+     */
+    private ?TaxCollection $billingTaxRules = null;
+
+    /**
      * @internal
      *
      * @param array<string, array<string>> $areaRuleIds
@@ -120,16 +125,34 @@ class SalesChannelContext extends Struct
         $firstTaxRule = $tax->getRules()->first();
 
         if ($firstTaxRule) {
-            // @codeCoverageIgnoreStart - This is covered randomly
             return new TaxRuleCollection([
                 new TaxRule($firstTaxRule->getTaxRate(), 100),
             ]);
-            // @codeCoverageIgnoreEnd
         }
 
         return new TaxRuleCollection([
             new TaxRule($tax->getTaxRate(), 100),
         ]);
+    }
+
+    /**
+     * The tax rules of the customer's billing address, which decide a cart whose products are all digital.
+     * Null when that cart is taxed by the shipping address: the billing address is the shipping address,
+     * or the seller is outside the EU
+     *
+     * @internal
+     */
+    public function getBillingTaxRules(): ?TaxCollection
+    {
+        return $this->billingTaxRules;
+    }
+
+    /**
+     * @internal
+     */
+    public function setBillingTaxRules(?TaxCollection $billingTaxRules): void
+    {
+        $this->billingTaxRules = $billingTaxRules;
     }
 
     public function getCustomer(): ?CustomerEntity

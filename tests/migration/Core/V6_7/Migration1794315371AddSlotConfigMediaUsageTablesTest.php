@@ -39,7 +39,7 @@ class Migration1794315371AddSlotConfigMediaUsageTablesTest extends TestCase
     protected function tearDown(): void
     {
         (new Migration1794315371AddSlotConfigMediaUsageTables())->update($this->connection);
-        (new IndexerQueuer($this->connection))->finishIndexer(array_map(static fn (string $table) => $table . '.indexer', self::TABLES));
+        (new IndexerQueuer($this->connection))->finishIndexer(array_map(static fn (string $table): string => $table . '.indexer', self::TABLES));
     }
 
     public function testGetCreationTimestamp(): void

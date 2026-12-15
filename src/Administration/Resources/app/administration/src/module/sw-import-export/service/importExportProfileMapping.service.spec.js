@@ -470,6 +470,7 @@ describe('module/sw-import-export/service/importExportProfileMapping.service.spe
                 ? [
                       'salesChannel.customerGroup.displayGross',
                       'salesChannel.customerGroup.priceBasis',
+                      'salesChannel.customerGroup.registrationActive',
                   ]
                 : []),
             'salesChannel.customerGroup.translations.DEFAULT.name',
@@ -486,6 +487,12 @@ describe('module/sw-import-export/service/importExportProfileMapping.service.spe
             'salesChannel.paymentMethod.translations.DEFAULT.name',
             'salesChannel.shippingMethod.id',
             'salesChannel.shippingMethod.technicalName',
+            ...(Shopware.Feature.isActive('v6.8.0.0')
+                ? [
+                      'salesChannel.shippingMethod.active',
+                      'salesChannel.shippingMethod.position',
+                  ]
+                : []),
             'salesChannel.shippingMethod.taxType',
             'salesChannel.shippingMethod.deliveryTime.id',
             'salesChannel.shippingMethod.translations.DEFAULT.name',

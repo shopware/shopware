@@ -37,11 +37,25 @@ function stockCell(wrapper: VueWrapper) {
     return cell(wrapper, 'stock');
 }
 
-async function editStock(wrapper: VueWrapper, stock: number): Promise<void> {
+// While the variants load, the grid shows its loader instead of the rows.
+function showsVariants(wrapper: VueWrapper): boolean {
+    return wrapper.find('.sw-data-grid__body .sw-data-grid__cell--stock').exists();
+}
+
+async function openStockEdit(wrapper: VueWrapper): Promise<void> {
     await stockCell(wrapper).trigger('dblclick');
+}
+
+async function editStock(wrapper: VueWrapper, stock: number): Promise<void> {
+    await openStockEdit(wrapper);
     const input = stockCell(wrapper).get('input');
     await input.setValue(String(stock));
     await input.trigger('change');
+}
+
+async function closeInlineEdit(wrapper: VueWrapper, action: 'save' | 'cancel'): Promise<void> {
+    await wrapper.get(`.sw-data-grid__inline-edit-${action}`).trigger('click');
+    await flushPromises();
 }
 
 async function appChangesVariant(change: Partial<Variant>): Promise<void> {
@@ -75,8 +89,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         await editStock(wrapper, 7);
         await appChangesVariant({ stock: 3 });
 
-        await wrapper.get('.sw-data-grid__inline-edit-cancel').trigger('click');
-        await flushPromises();
+        await closeInlineEdit(wrapper, 'cancel');
 
         expect(stockCell(wrapper).text()).toBe('3');
     });
@@ -87,9 +100,47 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         await editStock(wrapper, 7);
         await appChangesVariant({ productNumber: 'SW-1-COPILOT' });
 
-        await wrapper.get('.sw-data-grid__inline-edit-save').trigger('click');
-        await flushPromises();
+        await closeInlineEdit(wrapper, 'save');
 
         expect(cell(wrapper, 'productNumber').text()).toBe('SW-1-COPILOT');
+    });
+
+    /** @characterization */
+    it('should show the variant as the server has it after the merchant saves the inline edit without changes', async () => {
+        const { wrapper, repository } = await openVariants();
+        repository.hasChanges.mockReturnValue(false);
+        await openStockEdit(wrapper);
+        await appChangesVariant({ stock: 3 });
+
+        await closeInlineEdit(wrapper, 'save');
+
+        expect(stockCell(wrapper).text()).toBe('3');
+    });
+
+    /** @characterization */
+    it('should keep showing the variants without a loader after the merchant saves the inline edit without changes', async () => {
+        const { wrapper, repository } = await openVariants();
+        repository.hasChanges.mockReturnValue(false);
+        repository.search.mockReturnValue(new Promise<never>(() => {}));
+        await openStockEdit(wrapper);
+
+        await closeInlineEdit(wrapper, 'save');
+
+        expect(showsVariants(wrapper)).toBe(true);
+    });
+
+    /** @characterization */
+    it('should not reload the variants on a later save without changes once a cancel showed the app change', async () => {
+        const { wrapper, repository } = await openVariants();
+        repository.hasChanges.mockReturnValue(false);
+        await openStockEdit(wrapper);
+        await appChangesVariant({ stock: 3 });
+        await closeInlineEdit(wrapper, 'cancel');
+        repository.search.mockReturnValue(new Promise<never>(() => {}));
+        await openStockEdit(wrapper);
+
+        await closeInlineEdit(wrapper, 'save');
+
+        expect(showsVariants(wrapper)).toBe(true);
     });
 });

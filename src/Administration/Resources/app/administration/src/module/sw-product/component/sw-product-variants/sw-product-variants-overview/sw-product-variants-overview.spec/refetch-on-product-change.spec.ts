@@ -42,6 +42,16 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
     });
 
     /** @characterization */
+    it('should keep the loader of a running variants load when a reload after a product change ends', async () => {
+        const { wrapper, search } = await openVariants();
+        search.mockReturnValueOnce(new Promise(() => {}));
+        await wrapper.setProps({ productType: 'digital' });
+        await publishVariantChange();
+
+        expect(wrapper.get('table').attributes('aria-busy')).toBe('true');
+    });
+
+    /** @characterization */
     it('should keep the page and filters of the variants when they reload after a product change', async () => {
         const { wrapper, search } = await openVariants({ page: '2', limit: '10', term: 'red' }, 'digital');
         await wrapper.setData({ includeOptions: [{ id: 'red-id', groupId: 'color-id' }] });

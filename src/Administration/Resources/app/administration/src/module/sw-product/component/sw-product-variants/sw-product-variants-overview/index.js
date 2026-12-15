@@ -376,11 +376,11 @@ export default {
                 const res = await this.productRepository.search(searchCriteria);
                 this.total = res.total;
                 Shopware.Store.get('swProductDetail').variants = res;
-                Shopware.Store.get('swProductDetail').setLoading(['variants', false]);
                 this.$emit('variants-finish-update', this.variants);
-            } catch (error) {
-                Shopware.Store.get('swProductDetail').setLoading(['variants', false]);
-                throw error;
+            } finally {
+                if (!options.silent) {
+                    Shopware.Store.get('swProductDetail').setLoading(['variants', false]);
+                }
             }
         },
 

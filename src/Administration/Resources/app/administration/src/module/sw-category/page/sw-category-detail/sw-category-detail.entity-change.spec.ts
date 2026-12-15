@@ -124,4 +124,32 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
 
         expect(growlTitles()).toEqual([]);
     });
+
+    /** @behavior */
+    it('should tell the merchant who deleted the category and open the category module', async () => {
+        await openCategory();
+
+        await publish([{ ...upsert, operation: 'delete' }]);
+
+        expect({ route: router.push.mock.lastCall?.[0], notifications: growlTitles() }).toEqual({
+            route: { name: 'sw.category.index' },
+            notifications: ['global.entity-change.titleDeleted'],
+        });
+    });
+
+    /** @behavior */
+    it('should keep refreshing the next category after a deletion, as the category module keeps the page open', async () => {
+        const wrapper = await openCategory();
+        await publish([{ ...upsert, operation: 'delete' }]);
+        // The routes `sw.category.index` and `sw.category.detail` render this same page instance.
+        await wrapper.setProps({ categoryId: null });
+        categoryOnServer('category-2', 'Hats');
+        await wrapper.setProps({ categoryId: 'category-2' });
+        await flushPromises();
+        categoryOnServer('category-2', 'Summer hats');
+
+        await publish([{ ...upsert, ids: ['category-2'] }]);
+
+        expect(shownCategory()?.name).toBe('Summer hats');
+    });
 });

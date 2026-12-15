@@ -1,7 +1,7 @@
 /**
  * @sw-package framework
  */
-import { findExtensionByOrigin } from 'src/core/helper/extension.helper';
+import { extensionHasAnyPrivilege, findExtensionByOrigin } from 'src/core/helper/extension.helper';
 
 /**
  * Hands the entity changes that apps report through the Admin SDK to the entity change service.
@@ -17,6 +17,15 @@ export default function initializeEntityChange(): void {
             return;
         }
 
-        Shopware.Service('entityChangeService').publish(changes, extension);
+        const acceptedChanges = changes.filter((change) => {
+            if (extensionHasAnyPrivilege(extension, change.entity)) {
+                return true;
+            }
+
+            console.warn(`[Entity change] Dropped a change from "${extension.name}": no privilege on "${change.entity}".`, change);
+            return false;
+        });
+
+        Shopware.Service('entityChangeService').publish(acceptedChanges, extension);
     });
 }

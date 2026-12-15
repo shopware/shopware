@@ -1,0 +1,8 @@
+{% block sw_settings_system_check_check_default %}
+<sw-settings-system-check-check-details :check="check">
+    <sw-settings-system-check-values
+        v-if="values.length > 0"
+        :items="values"
+    />
+</sw-settings-system-check-check-details>
+{% endblock %}

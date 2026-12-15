@@ -55,6 +55,8 @@ export default {
             isLoadingInitialData: true,
             loadedParentIds: [],
             sortable: this.allowEdit,
+            queuedCategoryChanges: [],
+            isRefreshingCategories: false,
         };
     },
 
@@ -229,10 +231,32 @@ export default {
         },
 
         /**
-         * Shows the category changes that apps report in place, without resetting the tree.
-         * New categories only appear next to loaded siblings, so a collapsed parent still loads all its children.
+         * Refreshes the tree for the category changes that apps report. One refresh runs at a time;
+         * the changes reported meanwhile are applied together in one more refresh.
          */
         async onCategoryChanges({ changes }) {
+            this.queuedCategoryChanges.push(...changes);
+
+            if (this.isRefreshingCategories) {
+                return;
+            }
+
+            this.isRefreshingCategories = true;
+            try {
+                while (this.queuedCategoryChanges.length > 0) {
+                    // eslint-disable-next-line no-await-in-loop -- refreshes must not overtake each other
+                    await this.refreshCategories(this.queuedCategoryChanges.splice(0));
+                }
+            } finally {
+                this.isRefreshingCategories = false;
+            }
+        },
+
+        /**
+         * Shows category changes in place, without resetting the tree.
+         * New categories only appear next to loaded siblings, so a collapsed parent still loads all its children.
+         */
+        async refreshCategories(changes) {
             const idsOf = (operation) => changes.filter((change) => change.operation === operation).flatMap(({ ids }) => ids);
             idsOf('delete').forEach((id) => this.removeFromStore(id));
             const newIds = idsOf('upsert').filter((id) => !this.loadedCategories[id]);

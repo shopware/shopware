@@ -195,6 +195,8 @@ export default {
                 .get(this.promotionId, Shopware.Context.api, this.promotionCriteria)
                 .then((promotion) => {
                     if (promotion === null) {
+                        this.onPromotionNotFound();
+
                         return;
                     }
 
@@ -212,6 +214,14 @@ export default {
                 .finally(() => {
                     this.isLoading = false;
                 });
+        },
+
+        onPromotionNotFound() {
+            this.createNotificationError({
+                message: this.$t('sw-promotion-v2.detail.messagePromotionNotFound'),
+            });
+
+            void this.$router.push({ name: 'sw.promotion.v2.index' });
         },
 
         onChangeLanguage() {

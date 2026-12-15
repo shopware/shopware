@@ -45,11 +45,20 @@ const promotionData = {
     hasOrders: false,
 };
 
+const stubRepositoryFactory = {
+    create: () => ({
+        search: () => Promise.resolve([promotionData]),
+        get: () => Promise.resolve([promotionData]),
+        create: () => ({ id: 'newPromotionId' }),
+    }),
+};
+
 async function createWrapper({
     featureActive = false,
     promotionId = 'id1',
     routeName = 'sw.promotion.v2.detail.base',
     routerPush = jest.fn(),
+    repositoryFactory = stubRepositoryFactory,
 } = {}) {
     return mount(await wrapTestComponent('sw-promotion-v2-detail', { sync: true }), {
         global: {
@@ -107,13 +116,7 @@ async function createWrapper({
                 'sw-skeleton': true,
             },
             provide: {
-                repositoryFactory: {
-                    create: () => ({
-                        search: () => Promise.resolve([promotionData]),
-                        get: () => Promise.resolve([promotionData]),
-                        create: () => ({ id: 'newPromotionId' }),
-                    }),
-                },
+                repositoryFactory,
                 feature: {
                     isActive: (feature) => feature === 'v6.8.0.0' && featureActive,
                 },
@@ -265,6 +268,43 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail', () => {
         expect(routerPush).toHaveBeenCalledWith({
             name: 'sw.promotion.v2.detail.discounts',
             params: { id: 'promotion123' },
+        });
+    });
+
+    describe('with a promotion that no longer exists', () => {
+        beforeEach(() => {
+            global.repositoryFactoryMock.responses.addResponse({
+                method: 'POST',
+                url: '/search/promotion',
+                response: { data: [] },
+            });
+            Shopware.Store.get('notification').growlNotifications = {};
+        });
+
+        /** @characterization */
+        it('should tell the merchant that the promotion could not be found', async () => {
+            await createWrapper({ promotionId: 'promotionId', repositoryFactory: Shopware.Service('repositoryFactory') });
+            await flushPromises();
+
+            expect(Object.values(Shopware.Store.get('notification').growlNotifications)).toEqual([
+                expect.objectContaining({
+                    variant: 'error',
+                    message: 'sw-promotion-v2.detail.messagePromotionNotFound',
+                }),
+            ]);
+        });
+
+        /** @characterization */
+        it('should open the promotion listing', async () => {
+            const routerPush = jest.fn();
+            await createWrapper({
+                promotionId: 'promotionId',
+                repositoryFactory: Shopware.Service('repositoryFactory'),
+                routerPush,
+            });
+            await flushPromises();
+
+            expect(routerPush).toHaveBeenCalledWith({ name: 'sw.promotion.v2.index' });
         });
     });
 });

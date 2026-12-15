@@ -60,7 +60,7 @@ describe.each([
     ['listing mixin', mixinPage],
     ['useListing composable', composablePage],
 ])('refetch on entity change through the %s', (_, page) => {
-    let unmount: () => void;
+    let unmount = (): void => {};
 
     beforeAll(() => {
         delete config.global.mocks.$router;
@@ -82,7 +82,13 @@ describe.each([
         const wrapper = mount({ template: '<router-view />' }, {
             global: { plugins: [router], provide: { searchRankingService: {} } },
         });
-        unmount = () => wrapper.unmount();
+        let mounted = true;
+        unmount = () => {
+            if (mounted) {
+                wrapper.unmount();
+                mounted = false;
+            }
+        };
         await flushPromises();
         search.mockClear();
 
@@ -147,5 +153,15 @@ describe.each([
         await flushPromises();
 
         expect(search).toHaveBeenCalledTimes(2);
+    });
+
+    /** @characterization */
+    it('should stop listening when it unmounts', async () => {
+        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
+
+        unmount();
+        await publish([productChange]);
+
+        expect(search).not.toHaveBeenCalled();
     });
 });

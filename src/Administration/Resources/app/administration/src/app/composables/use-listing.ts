@@ -3,7 +3,7 @@
  *
  * @experimental stableVersion:v6.9.0 feature:ADMIN_MIXIN_COMPOSABLES
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import type { ComputedRef, Ref } from 'vue';
 import type { LocationQuery, RouteLocationNamedRaw } from 'vue-router';
@@ -433,12 +433,18 @@ export default function useListing(options: UseListingOptions): UseListingReturn
         }
     });
 
+    let stopRefetchOnChange: (() => void) | undefined;
+
     onMounted(() => {
         if (options.refetchOnChangeOf) {
-            refetchOnEntityChange(options.refetchOnChangeOf, async () => {
+            stopRefetchOnChange = refetchOnEntityChange(options.refetchOnChangeOf, async () => {
                 await options.getList({ silent: true });
             });
         }
+    });
+
+    onBeforeUnmount(() => {
+        stopRefetchOnChange?.();
     });
 
     onBeforeRouteLeave((to) => {

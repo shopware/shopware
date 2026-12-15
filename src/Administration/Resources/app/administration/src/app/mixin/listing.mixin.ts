@@ -39,6 +39,7 @@ export default Shopware.Mixin.register(
             freshSearchTerm: boolean;
             previousRouteName: string;
             refetchOnChangeOf: string | null;
+            stopRefetchOnChange: (() => void) | null;
         } {
             return {
                 page: 1,
@@ -56,6 +57,7 @@ export default Shopware.Mixin.register(
                 previousRouteName: '',
                 // A page that sets the entity it lists refetches silently when apps report changes to it.
                 refetchOnChangeOf: null,
+                stopRefetchOnChange: null,
             };
         },
 
@@ -120,10 +122,14 @@ export default Shopware.Mixin.register(
 
         mounted() {
             if (this.refetchOnChangeOf) {
-                refetchOnEntityChange(this.refetchOnChangeOf, async () => {
+                this.stopRefetchOnChange = refetchOnEntityChange(this.refetchOnChangeOf, async () => {
                     await this.getList({ silent: true });
                 });
             }
+        },
+
+        beforeUnmount() {
+            this.stopRefetchOnChange?.();
         },
 
         beforeRouteLeave(to) {

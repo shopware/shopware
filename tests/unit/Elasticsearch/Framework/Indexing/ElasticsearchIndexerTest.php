@@ -496,7 +496,7 @@ class ElasticsearchIndexerTest extends TestCase
         $indexCreator
             ->expects($this->once())
             ->method('createIndex')
-            ->with(static::callback(static fn (AbstractElasticsearchDefinition $definition) => $definition->getEntityDefinition()->getEntityName() === 'product'));
+            ->with(static::callback(static fn (AbstractElasticsearchDefinition $definition): bool => $definition->getEntityDefinition()->getEntityName() === 'product'));
 
         $indexer = $this->getIndexer(indexCreator: $indexCreator);
 

@@ -45,7 +45,7 @@ class CacheHeadersService
         $response->headers->set(PlatformRequest::HEADER_CURRENCY_ID, $context->getCurrencyId());
 
         $newVaryArray = array_merge($response->getVary(), HttpCacheVariantHeaders::HEADERS);
-        $newVaryArray = array_unique(array_map(static fn (string $v) => \trim($v), $newVaryArray));
+        $newVaryArray = array_unique(array_map(static fn (string $v): string => \trim($v), $newVaryArray));
 
         $response->setVary($newVaryArray);
     }
@@ -61,7 +61,10 @@ class CacheHeadersService
         if (!$isCacheHashRequired) {
             if ($request->cookies->has(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE)) {
                 $response->headers->removeCookie(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE);
-                $response->headers->clearCookie(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE);
+                $response->headers->clearCookie(
+                    name: HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE,
+                    secure: $request->isSecure(),
+                );
             }
 
             return null;

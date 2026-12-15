@@ -312,16 +312,15 @@ export default {
             });
         },
 
-        getList() {
-            // Promise needed for inline edit error handling
-            return new Promise((resolve) => {
-                if (!this.product?.id || this.product.parentId) {
-                    resolve();
-                    return;
-                }
+        // Returns a promise that always settles, needed for inline edit error handling and refetches
+        async getList() {
+            if (!this.product?.id || this.product.parentId) {
+                return;
+            }
 
-                Shopware.Store.get('swProductDetail').setLoading(['variants', true]);
+            Shopware.Store.get('swProductDetail').setLoading(['variants', true]);
 
+            try {
                 // Get criteria for search and for option sorting
                 const searchCriteria = new Criteria(1, 25);
 
@@ -370,14 +369,15 @@ export default {
                 }
 
                 // Start search
-                this.productRepository.search(searchCriteria).then((res) => {
-                    this.total = res.total;
-                    Shopware.Store.get('swProductDetail').variants = res;
-                    Shopware.Store.get('swProductDetail').setLoading(['variants', false]);
-                    this.$emit('variants-finish-update', this.variants);
-                    resolve();
-                });
-            });
+                const res = await this.productRepository.search(searchCriteria);
+                this.total = res.total;
+                Shopware.Store.get('swProductDetail').variants = res;
+                Shopware.Store.get('swProductDetail').setLoading(['variants', false]);
+                this.$emit('variants-finish-update', this.variants);
+            } catch (error) {
+                Shopware.Store.get('swProductDetail').setLoading(['variants', false]);
+                throw error;
+            }
         },
 
         buildSearchQuery(criteria) {

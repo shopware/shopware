@@ -149,6 +149,33 @@ class EntityUpsertToolIntegrationTest extends TestCase
         ]], $repeated->error->details['records']);
     }
 
+    /**
+     * The DAL writes every mapping row as an insert, so an update of one fails in the DAL even when the link exists.
+     * The tool says so up front, in a dry run as on commit, and points to what does work.
+     */
+    public function testModeUpdateOfAMappingEntityIsRefusedBecauseTheDalOnlyInsertsMappingRows(): void
+    {
+        $categoryId = Uuid::randomHex();
+        $tagId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+        static::getContainer()->get('category.repository')->create([['id' => $categoryId, 'name' => 'MCP category', 'tags' => [['id' => $tagId, 'name' => 'MCP tag']]]], $context);
+
+        $payload = json_encode(['categoryId' => $categoryId, 'tagId' => $tagId], \JSON_THROW_ON_ERROR);
+
+        foreach ([true, false] as $dryRun) {
+            $result = ($this->tool)('category_tag', $payload, $dryRun, 'update');
+
+            static::assertTrue($result->isError());
+            static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+            static::assertSame(
+                'Entity "category_tag" is a mapping: its rows link two records and cannot be updated. Use mode "create" or "upsert" to add a link, or shopware-entity-delete to remove one.',
+                $result->error->message,
+            );
+        }
+
+        static::assertFalse(($this->tool)('category_tag', $payload, false, 'upsert')->isError());
+    }
+
     public function testModeUpdateMatchesATranslationByItsPrimaryKey(): void
     {
         $productId = Uuid::randomHex();

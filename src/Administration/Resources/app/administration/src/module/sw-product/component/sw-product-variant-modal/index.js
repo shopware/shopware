@@ -328,9 +328,11 @@ export default {
             this.isLoading = true;
 
             return Promise.all([
-                this.fetchProductMedias(),
                 this.fetchProductConfiguration(),
-                this.fetchSystemCurrency().then(() => this.fetchProductVariants()),
+                Promise.all([
+                    this.fetchProductMedias(),
+                    this.fetchSystemCurrency(),
+                ]).then(() => this.fetchProductVariants()),
                 this.loadGroups(),
             ]).finally(() => {
                 this.isLoading = false;
@@ -340,6 +342,7 @@ export default {
         fetchProductMedias() {
             const criteria = new Criteria();
             criteria.addFilter(Criteria.equals('productId', this.productEntity.id));
+            criteria.addAssociation('media');
 
             return this.productMediaRepository.search(criteria).then((response) => {
                 this.productEntity.media = response;

@@ -75,7 +75,7 @@ class ListAddressRouteTest extends TestCase
         $addressRepository->expects($this->once())
             ->method('search')
             ->with(
-                static::callback(static function (Criteria $criteria) {
+                static::callback(static function (Criteria $criteria): bool {
                     return $criteria->hasAssociation('salutation')
                         && $criteria->hasAssociation('country')
                         && $criteria->hasAssociation('countryState');

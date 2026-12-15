@@ -92,13 +92,12 @@ class PromotionRedemptionUpdaterTest extends TestCase
         $criteria = new Criteria([$this->ids->get('order')]);
         $criteria->addAssociation('lineItems');
 
-        /** @var OrderEntity|null $order */
         $order = static::getContainer()
             ->get('order.repository')
             ->search($criteria, $this->salesChannelContext->getContext())->getEntities()
             ->first();
 
-        static::assertNotNull($order);
+        static::assertInstanceOf(OrderEntity::class, $order);
 
         $dispatcher = static::getContainer()->get('event_dispatcher');
 
@@ -121,13 +120,12 @@ class PromotionRedemptionUpdaterTest extends TestCase
         $criteria = new Criteria([$this->ids->create('order')]);
         $criteria->addAssociation('lineItems');
 
-        /** @var OrderEntity|null $order */
         $order = static::getContainer()
             ->get('order.repository')
             ->search($criteria, Context::createDefaultContext())->getEntities()
             ->first();
 
-        static::assertNotNull($order);
+        static::assertInstanceOf(OrderEntity::class, $order);
 
         $lineItems = $order->getLineItems();
 
@@ -144,10 +142,10 @@ class PromotionRedemptionUpdaterTest extends TestCase
         static::assertNotNull($lineItem4);
 
         $event = new EntityWrittenEvent('order_line_item', [
-            new EntityWriteResult($lineItem1->getId(), $lineItem1->jsonSerialize(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
-            new EntityWriteResult($lineItem2->getId(), $lineItem2->jsonSerialize(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
-            new EntityWriteResult($lineItem3->getId(), $lineItem3->jsonSerialize(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
-            new EntityWriteResult($lineItem4->getId(), $lineItem4->jsonSerialize(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
+            new EntityWriteResult($lineItem1->getId(), $lineItem1->getVars(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
+            new EntityWriteResult($lineItem2->getId(), $lineItem2->getVars(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
+            new EntityWriteResult($lineItem3->getId(), $lineItem3->getVars(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
+            new EntityWriteResult($lineItem4->getId(), $lineItem4->getVars(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
         ], $this->salesChannelContext->getContext());
 
         $updater = static::getContainer()->get(PromotionIndividualCodeRedeemer::class);

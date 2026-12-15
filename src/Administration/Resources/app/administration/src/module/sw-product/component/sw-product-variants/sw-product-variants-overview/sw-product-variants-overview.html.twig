@@ -221,6 +221,7 @@
                     :label="false"
                     :compact="compact"
                     enable-inheritance
+                    :name="`${item.id}-${currency.isoCode}`"
                     :currency="currency"
                 />
                 {% endblock %}

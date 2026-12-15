@@ -24,7 +24,9 @@ export default {
         'acl',
         'searchPreferencesService',
         'searchRankingService',
+        /** @deprecated tag:v6.8.0 - Will be removed. */
         'ssoSettingsService',
+        'userVerificationService',
         'validationApiService',
         'feature',
     ],
@@ -270,26 +272,29 @@ export default {
                 return;
             }
 
-            this.ssoSettingsService.isSso().then(async (response) => {
-                if (response.isSso) {
-                    this.saveUser();
+            this.verifyAndSaveUser();
+        },
 
-                    return;
-                }
+        async verifyAndSaveUser() {
+            const isValid = await this.validationApiService.validateEmailAddress(this.user.email);
 
-                const isValid = await this.validationApiService.validateEmailAddress(this.user.email);
-
-                if (isValid) {
-                    const passwordCheck = this.checkPassword();
-                    if (passwordCheck === null || passwordCheck === true) {
-                        this.confirmPasswordModal = true;
-                    }
-
-                    return;
-                }
-
+            if (!isValid) {
                 this.createErrorMessage(this.$t('sw-profile.index.notificationInvalidEmailErrorMessage'));
-            });
+
+                return;
+            }
+
+            const passwordCheck = this.checkPassword();
+            if (passwordCheck !== null && passwordCheck !== true) {
+                return;
+            }
+
+            this.confirmPasswordModal = true;
+
+            return this.userVerificationService
+                .verify()
+                .then((context) => this.onVerifyPasswordFinished(context))
+                .catch(() => this.onCloseConfirmPasswordModal());
         },
 
         /**

@@ -3,6 +3,8 @@
  */
 import { mount } from '@vue/test-utils';
 import type Criteria from '@shopware-ag/meteor-admin-sdk/es/data/Criteria';
+import type { EntityChange } from 'src/app/service/entity-change.service';
+import type { Extension } from 'src/app/store/extensions.store';
 
 type SalesChannel = { id: string } & Record<string, string | null>;
 type Category = ReturnType<typeof createCategory>;
@@ -89,6 +91,7 @@ async function saveSelectedCategory(changes: Partial<Category> = {}): Promise<vo
 
 describe('src/module/sw-category/component/sw-category-tree reloading categories', () => {
     const getTreeItem = (wrapper: Wrapper, id: string) => wrapper.get(`[data-item-id="${id}"]`);
+    const getName = (wrapper: Wrapper, id: string) => getTreeItem(wrapper, id).attributes('aria-label');
 
     beforeEach(() => {
         serverCategories = {
@@ -141,5 +144,26 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
 
         expect(getTreeItem(wrapper, 'shoes').attributes('aria-expanded')).toBe('true');
         expect(getTreeItem(wrapper, 'shoes').attributes('aria-selected')).toBe('true');
+    });
+
+    describe('when apps report category changes', () => {
+        async function report(operation: EntityChange['operation'], ...ids: string[]): Promise<void> {
+            Shopware.Service('entityChangeService').publish([{ entity: 'category', ids, operation }], {} as Extension);
+            await flushPromises();
+        }
+
+        /** @characterization */
+        it('should show a new subcategory under an expanded category without collapsing the tree', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            serverCategories.jeans = createCategory('jeans', 'clothing');
+            changeOnServer('clothing', { childCount: 2 });
+
+            await report('upsert', 'jeans');
+
+            expect([getName(wrapper, 'jeans'), getTreeItem(wrapper, 'clothing').attributes('aria-expanded')]).toEqual([
+                'jeans',
+                'true',
+            ]);
+        });
     });
 });

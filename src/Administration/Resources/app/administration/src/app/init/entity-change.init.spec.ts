@@ -54,6 +54,14 @@ describe('src/app/init/entity-change.init.ts', () => {
     });
 
     /** @characterization */
+    it('should answer without waiting for the subscribers to refetch', async () => {
+        registerApp();
+        listener.mockReturnValueOnce(new Promise(() => {}));
+
+        await expect(notifyFrom(APP_ORIGIN, [productChange])).resolves.toBeNull();
+    });
+
+    /** @characterization */
     it('should drop and log entities the app holds no privilege on', async () => {
         const warn = jest.spyOn(console, 'warn').mockImplementation();
         const categoryChange: EntityChange = { entity: 'category', ids: ['category-id'], operation: 'delete' };
@@ -76,6 +84,39 @@ describe('src/app/init/entity-change.init.ts', () => {
         await notifyFrom(APP_ORIGIN, [productChange]);
 
         expect(listener).toHaveBeenCalledWith(expect.objectContaining({ changes: [productChange] }));
+    });
+
+    /** @characterization */
+    it('should drop and log invalid entries and hand on the valid ones', async () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation();
+        registerApp({ permissions: { read: ['*'] } });
+        const invalidChanges = [
+            null,
+            { entity: 'no_such_entity', ids: ['id'], operation: 'upsert' },
+            { entity: 'product', ids: [1], operation: 'upsert' },
+            { entity: 'product', ids: 'product-id', operation: 'upsert' },
+            { entity: 'product', ids: ['product-id'], operation: 'create' },
+        ];
+
+        await notifyFrom(APP_ORIGIN, [...invalidChanges, productChange]);
+
+        expect(listener).toHaveBeenCalledWith(expect.objectContaining({ changes: [productChange] }));
+        invalidChanges.forEach((change) => {
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('Dropped an invalid change'), change);
+        });
+    });
+
+    /** @characterization */
+    it.each([
+        ['an empty', []],
+        ['a malformed', 'product'],
+    ])('should hand nothing on for %s payload', async (_, changes) => {
+        jest.spyOn(console, 'warn').mockImplementation();
+        registerApp();
+
+        await notifyFrom(APP_ORIGIN, changes);
+
+        expect(listener).not.toHaveBeenCalled();
     });
 
     /** @characterization */

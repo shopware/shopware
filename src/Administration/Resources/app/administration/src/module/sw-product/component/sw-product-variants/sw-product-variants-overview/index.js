@@ -68,6 +68,8 @@ export default {
             showBulkEditModal: false,
             toBeDeletedVariantIds: [],
             productDownloadFolderId: null,
+            // Variants are products, so any product change refetches the list.
+            refetchOnChangeOf: 'product',
         };
     },
 

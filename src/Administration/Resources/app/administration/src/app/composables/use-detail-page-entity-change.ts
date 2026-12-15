@@ -2,6 +2,7 @@
  * @sw-package framework
  */
 import { effectScope, onBeforeUnmount, onMounted, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import type { RouteLocationRaw } from 'vue-router';
 import type { EntityChangeNotification } from 'src/app/service/entity-change.service';
 import type { Extension } from 'src/app/store/extensions.store';
@@ -52,6 +53,7 @@ async function appLabel(extension: Extension): Promise<string> {
  * @private
  */
 export default function useDetailPageEntityChange(options: DetailPageEntityChangeOptions): void {
+    const router = useRouter();
     const scope = effectScope(true);
     let unsubscribe: (() => void) | null = null;
 
@@ -70,11 +72,15 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
         });
     }
 
-    async function notifyChanged(extension: Extension): Promise<void> {
-        const values = {
+    async function notificationValues(extension: Extension): Promise<Record<string, string>> {
+        return {
             app: await appLabel(extension),
             entity: Shopware.Snippet.t(`global.entities.${options.entity}`, 1) as string,
         };
+    }
+
+    async function notifyChanged(extension: Extension): Promise<void> {
+        const values = await notificationValues(extension);
 
         Shopware.Store.get('notification').createNotification({
             variant: 'info',
@@ -96,10 +102,27 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
         await options.reload();
     }
 
+    async function leaveDeletedRecord(extension: Extension): Promise<void> {
+        void router.push(options.listingRoute);
+        const values = await notificationValues(extension);
+
+        Shopware.Store.get('notification').createNotification({
+            variant: 'info',
+            title: translate('titleDeleted', values),
+            message: translate('messageDeleted', values),
+        });
+    }
+
     function onEntityChange({ changes, extension }: EntityChangeNotification): void {
         const id = options.getId();
+        const ownChanges = id ? changes.filter((change) => change.ids.includes(id)) : [];
 
-        if (!changes.some((change) => id && change.ids.includes(id))) {
+        if (ownChanges.length === 0) {
+            return;
+        }
+
+        if (ownChanges.some((change) => change.operation === 'delete')) {
+            void leaveDeletedRecord(extension);
             return;
         }
 

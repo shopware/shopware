@@ -179,6 +179,38 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         expect(reload).toHaveBeenCalled();
     });
 
+    describe('naming the app', () => {
+        async function notifiedTitle(): Promise<string | undefined> {
+            const { page } = await openDetailPage();
+            page.hasUnsavedChanges = true;
+            publish([{ entity: 'product', ids: ['product-1'], operation: 'upsert' }]);
+            await flushPromises();
+
+            return growlNotifications().find(({ title }) => title?.startsWith('Changed by'))?.title;
+        }
+
+        /** @characterization */
+        it('should use the technical name when the user may not read apps', async () => {
+            global.activeAclRoles = [];
+
+            expect(await notifiedTitle()).toBe('Changed by SwagCopilot');
+        });
+
+        /** @characterization */
+        it('should use the technical name of a sender that is no app', async () => {
+            respondWithApps([]);
+
+            expect(await notifiedTitle()).toBe('Changed by SwagCopilot');
+        });
+
+        /** @characterization */
+        it('should use the technical name when the label cannot be loaded', async () => {
+            responses.addResponse({ method: 'POST', url: '/search/app', status: 500, response: {} });
+
+            expect(await notifiedTitle()).toBe('Changed by SwagCopilot');
+        });
+    });
+
     /** @characterization */
     it('should stop listening when the page unmounts', async () => {
         const { reload, router } = await openDetailPage();

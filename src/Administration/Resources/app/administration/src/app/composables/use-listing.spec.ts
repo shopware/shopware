@@ -2,8 +2,10 @@
  * @sw-package framework
  */
 import { flushPromises, mount } from '@vue/test-utils';
+import type { VueWrapper } from '@vue/test-utils';
 import { createRouter, createWebHashHistory } from 'vue-router';
 import type { RouteLocationRaw, Router } from 'vue-router';
+import type { EntityChange } from 'src/app/service/entity-change.service';
 import useListing from './use-listing';
 import type { UseListingOptions, UseListingReturn } from './use-listing';
 
@@ -17,6 +19,7 @@ interface MountResult {
     listing: UseListingReturn;
     getList: jest.Mock;
     router: Router;
+    wrapper: VueWrapper;
     /** How often `getList` had run by the end of the setup function. */
     callsDuringSetup: number;
 }
@@ -60,10 +63,10 @@ async function mountListing(
 
     await router.push(initialRoute);
 
-    mount({ template: '<router-view />' }, { global: { plugins: [router] } });
+    const wrapper = mount({ template: '<router-view />' }, { global: { plugins: [router] } });
     await flushPromises();
 
-    return { listing: listing as UseListingReturn, getList, router, callsDuringSetup };
+    return { listing: listing as UseListingReturn, getList, router, wrapper, callsDuringSetup };
 }
 
 describe('src/app/composables/use-listing', () => {
@@ -348,5 +351,64 @@ describe('src/app/composables/use-listing', () => {
 
         await expect(listing.addQueryScores('shirt', originalCriteria)).resolves.toBe(originalCriteria);
         expect(listing.searchRankingFields.value).toEqual({});
+    });
+});
+
+describe('src/app/composables/use-listing refetch on entity changes', () => {
+    const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };
+    let unmount = (): void => {};
+
+    afterEach(() => {
+        unmount();
+    });
+
+    // A list page on page 2 of 100 rows; it records the loads after the first, with the listing state they read.
+    async function openListPage(refetchOnChangeOf?: string) {
+        const loads: Array<{ silent?: boolean; page: number; term?: string }> = [];
+        let listing: UseListingReturn | undefined = undefined;
+        const page = await mountListing(
+            {
+                refetchOnChangeOf,
+                getList: jest.fn((options?: { silent?: boolean }) => {
+                    if (listing) {
+                        loads.push({ ...options, page: listing.page.value, term: listing.term.value });
+                    }
+                }),
+            },
+            { name: 'sw.product.index', query: { page: '2', limit: '25', term: 'shirt' } },
+        );
+        listing = page.listing;
+        listing.total.value = 100;
+        unmount = () => page.wrapper.unmount();
+
+        return { ...page, loads };
+    }
+
+    async function publish(change: EntityChange): Promise<void> {
+        Shopware.Service('entityChangeService').publish([change], {
+            name: 'Copilot',
+            baseUrl: 'https://app.example',
+            permissions: {},
+            type: 'app',
+        });
+        await flushPromises();
+    }
+
+    /** @characterization */
+    it('should refetch silently with its current criteria when an app changes the entity it lists', async () => {
+        const { loads } = await openListPage('product');
+
+        await publish(productChange);
+
+        expect(loads).toEqual([{ silent: true, page: 2, term: 'shirt' }]);
+    });
+
+    /** @characterization */
+    it('should not refetch when it does not name the entity it lists', async () => {
+        const { loads } = await openListPage();
+
+        await publish(productChange);
+
+        expect(loads).toEqual([]);
     });
 });

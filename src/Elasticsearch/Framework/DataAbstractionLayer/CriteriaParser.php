@@ -352,15 +352,11 @@ class CriteriaParser
     protected function parseStatsAggregation(StatsAggregation $aggregation, string $fieldName, Context $context): Metric\StatsAggregation
     {
         if ($this->isCheapestPriceField($aggregation->getField())) {
-            $scriptContent = $this->getScript('cheapest_price');
-
             return new Metric\StatsAggregation(
                 $aggregation->getName(),
                 null,
                 /** @phpstan-ignore-next-line because of the script parameter is not shaped correctly in the opensearch php sdk */
-                array_merge($scriptContent, [
-                    'params' => $this->getCheapestPriceParameters($context),
-                ]),
+                $this->getCheapestPriceScript($context),
             );
         }
 
@@ -434,16 +430,36 @@ class CriteriaParser
     }
 
     /**
-     * @return array<string, mixed>
+     * @param array<string, float|null>|null $filter
+     *
+     * @return array{source: string, lang: string, params: array<string, mixed>}
      */
-    private function getCheapestPriceParameters(Context $context): array
+    private function getCheapestPriceScript(Context $context, ?array $filter = null): array
     {
-        return [
-            'accessors' => $this->getCheapestPriceAccessors($context),
-            'decimals' => 10 ** $context->getRounding()->getDecimals(),
-            'round' => $this->useCashRounding($context),
-            'multiplier' => 100 / ($context->getRounding()->getInterval() * 100),
-        ];
+        $accessors = $this->getCheapestPriceAccessors($context);
+        $rounding = $context->getRounding();
+        $round = $this->useCashRounding($context);
+
+        // With unit conversion factors and cent precision, cash rounding adds no further adjustment.
+        if ($rounding->getDecimals() === 2
+            && (!$round || $rounding->getInterval() === 0.01)
+            && ($context->getCurrencyId() === Defaults::CURRENCY || $context->getCurrencyFactor() === 1.0)
+        ) {
+            $source = $this->loadScriptContent('cheapest_price_simple.groovy');
+            $params = ['fields' => array_column($accessors, 'key')];
+        } else {
+            $source = $this->loadScriptContent('cheapest_price.groovy');
+            $params = [
+                'accessors' => $accessors,
+                'decimals' => 10 ** $rounding->getDecimals(),
+                'round' => $round,
+                'multiplier' => 100 / ($rounding->getInterval() * 100),
+            ];
+        }
+
+        $source .= $filter === null ? 'return getPrice(doc, params);' : $this->loadScriptContent('cheapest_price_filter.groovy');
+
+        return ['source' => $source, 'lang' => 'painless', 'params' => array_merge($filter ?? [], $params)];
     }
 
     private function useCashRounding(Context $context): bool
@@ -548,15 +564,11 @@ class CriteriaParser
     private function parseEqualsFilter(EqualsFilter $filter, EntityDefinition $definition, Context $context): BuilderInterface
     {
         if ($this->isCheapestPriceField($filter->getField())) {
-            $scriptContent = $this->getScript('cheapest_price_filter');
-            $parameters = [
-                'params' => array_merge(
-                    ['eq' => $filter->getValue() === null ? null : (float) $filter->getValue()],
-                    $this->getCheapestPriceParameters($context)
-                ),
-            ];
+            $script = $this->getCheapestPriceScript($context, [
+                'eq' => $filter->getValue() === null ? null : (float) $filter->getValue(),
+            ]);
 
-            return $this->constructScriptQuery($scriptContent, $parameters);
+            return new ScriptQuery($script['source'], ['params' => $script['params']]);
         }
 
         if ($this->isCheapestPriceField($filter->getField(), true)) {
@@ -771,15 +783,9 @@ class CriteriaParser
     private function parseRangeFilter(RangeFilter $filter, EntityDefinition $definition, Context $context): BuilderInterface
     {
         if ($this->isCheapestPriceField($filter->getField())) {
-            $scriptContent = $this->getScript('cheapest_price_filter');
-            $parameters = [
-                'params' => array_merge(
-                    $this->getRangeParameters($filter),
-                    $this->getCheapestPriceParameters($context)
-                ),
-            ];
+            $script = $this->getCheapestPriceScript($context, $this->getRangeParameters($filter));
 
-            return $this->constructScriptQuery($scriptContent, $parameters);
+            return new ScriptQuery($script['source'], ['params' => $script['params']]);
         }
 
         if ($this->isCheapestPriceField($filter->getField(), true)) {
@@ -1165,13 +1171,9 @@ class CriteriaParser
     private function buildFieldSort(FieldSorting $sorting, EntityDefinition $definition, Context $context): FieldSort
     {
         if ($this->isCheapestPriceField($sorting->getField())) {
-            $scriptContent = $this->getScript('cheapest_price');
-
             return new FieldSort('_script', $sorting->getDirection(), null, [
                 'type' => 'number',
-                'script' => array_merge($scriptContent, [
-                    'params' => $this->getCheapestPriceParameters($context),
-                ]),
+                'script' => $this->getCheapestPriceScript($context),
             ]);
         }
 

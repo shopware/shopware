@@ -225,55 +225,31 @@ class CriteriaParserTest extends TestCase
         static::assertSame($expectedAccessor, $accessor);
     }
 
+    public function testCheapestPriceStatsUseTheSameRulePriorityAsSorting(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->setRuleIds(['vip', 'sale']);
+        $definition = $this->getDefinition();
+        $parser = new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([]));
+        $stats = $parser->parseAggregation(new StatsAggregation('stats', 'cheapestPrice'), $definition, $context);
+        $sort = $parser->parseSorting(new FieldSorting('cheapestPrice'), $definition, $context);
+
+        static::assertInstanceOf(\OpenSearchDSL\Aggregation\Metric\StatsAggregation::class, $stats);
+        $script = $stats->toArray()['stats']['script'];
+        static::assertIsArray($script);
+        static::assertSame($sort->getParameter('script'), $script);
+        static::assertSame([
+            'cheapest_price_rulevip_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
+            'cheapest_price_rulesale_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
+            'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
+        ], $script['params']['fields']);
+    }
+
     /**
      * @return iterable<string, array{string, array<mixed>}>
      */
     public static function parseStatsDataProvider(): iterable
     {
-        yield 'cheapest_price stats aggregation' => [
-            'cheapestPrice',
-            [
-                'stats' => [
-                    'script' => [
-                        'source' => <<<EOT
-double getPrice(def accessors, def doc, def decimals, def round, def multiplier) {
-    for (accessor in accessors) {
-        def key = accessor['key'];\n
-        if (!doc.containsKey(key) || doc[key].empty) {
-            continue;
-        }\n
-        def factor = accessor['factor'];
-        def value = doc[key].value * factor;\n
-        value = Math.round(value * decimals);
-        value = (double) value / decimals;\n
-        if (!round) {
-            return (double) value;
-        }\n
-        value = Math.round(value * multiplier);\n
-        value = (double) value / multiplier;\n
-        return (double) value;
-    }\n
-    return 0;
-}\n
-return getPrice(params['accessors'], doc, params['decimals'], params['round'], params['multiplier']);\n
-EOT,
-                        'lang' => 'painless',
-                        'params' => [
-                            'accessors' => [
-                                [
-                                    'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
-                                    'factor' => 1,
-                                ],
-                            ],
-                            'decimals' => 100,
-                            'round' => true,
-                            'multiplier' => 100.0,
-                        ],
-                    ],
-                ],
-            ],
-        ];
-
         yield 'cheapest_price_percentage stats aggregation' => [
             'cheapestPrice.percentage',
             [
@@ -844,15 +820,7 @@ EOT,
             [
                 'lang' => 'painless',
                 'params' => [
-                    'accessors' => [
-                        [
-                            'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
-                            'factor' => 1,
-                        ],
-                    ],
-                    'decimals' => 100,
-                    'round' => true,
-                    'multiplier' => 100.0,
+                    'fields' => ['cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross'],
                 ],
             ],
             Context::createDefaultContext(),
@@ -882,19 +850,10 @@ EOT,
             [
                 'lang' => 'painless',
                 'params' => [
-                    'accessors' => [
-                        [
-                            'key' => 'cheapest_price_ruledefault_currencyfoo_gross',
-                            'factor' => 1,
-                        ],
-                        [
-                            'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
-                            'factor' => 1.0,
-                        ],
+                    'fields' => [
+                        'cheapest_price_ruledefault_currencyfoo_gross',
+                        'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
                     ],
-                    'decimals' => 100,
-                    'round' => true,
-                    'multiplier' => 100.0,
                 ],
             ],
             $context,
@@ -915,6 +874,42 @@ EOT,
                             'factor' => 1.0,
                         ],
                     ],
+                ],
+            ],
+            $context,
+        ];
+
+        yield 'currency fallback needs conversion' => [
+            new FieldSorting('cheapestPrice'),
+            [
+                'lang' => 'painless',
+                'params' => [
+                    'accessors' => [
+                        ['key' => 'cheapest_price_ruledefault_currencyfoo_gross', 'factor' => 1],
+                        ['key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross', 'factor' => 1.25],
+                    ],
+                    'decimals' => 100,
+                    'round' => true,
+                    'multiplier' => 100.0,
+                ],
+            ],
+            new Context(new SystemSource(), currencyId: 'foo', currencyFactor: 1.25),
+        ];
+
+        $context = Context::createDefaultContext();
+        $context->getRounding()->setInterval(0.05);
+
+        yield 'cash rounding to five cents' => [
+            new FieldSorting('cheapestPrice'),
+            [
+                'lang' => 'painless',
+                'params' => [
+                    'accessors' => [
+                        ['key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross', 'factor' => 1],
+                    ],
+                    'decimals' => 100,
+                    'round' => true,
+                    'multiplier' => 20.0,
                 ],
             ],
             $context,
@@ -951,15 +946,7 @@ EOT,
             [
                 'lang' => 'painless',
                 'params' => [
-                    'accessors' => [
-                        [
-                            'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_net',
-                            'factor' => 1,
-                        ],
-                    ],
-                    'decimals' => 100,
-                    'round' => false,
-                    'multiplier' => 100.0,
+                    'fields' => ['cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_net'],
                 ],
             ],
             $context,
@@ -1262,6 +1249,20 @@ EOT,
             ],
         ];
 
+        yield 'equals filter: cheapestPrice' => [
+            new EqualsFilter('cheapestPrice', 9.52),
+            [
+                'script' => [
+                    'script' => [
+                        'params' => [
+                            'eq' => 9.52,
+                            'fields' => ['cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross'],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
         yield 'range filter: cheapestPrice' => [
             new RangeFilter('cheapestPrice', [RangeFilter::GTE => 10]),
             [
@@ -1269,15 +1270,7 @@ EOT,
                     'script' => [
                         'params' => [
                             RangeFilter::GTE => 10,
-                            'accessors' => [
-                                [
-                                    'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
-                                    'factor' => 1,
-                                ],
-                            ],
-                            'decimals' => 100,
-                            'round' => true,
-                            'multiplier' => 100.0,
+                            'fields' => ['cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross'],
                         ],
                     ],
                 ],

@@ -1,29 +1,26 @@
-double getPrice(def accessors, def doc, def decimals, def round, def multiplier) {
-    for (accessor in accessors) {
-        def key = accessor['key'];
-
-        if (!doc.containsKey(key) || doc[key].empty) {
+double getPrice(def doc, def params) {
+    for (def accessor : params.accessors) {
+        String key = accessor.key;
+        if (!doc.containsKey(key)) {
             continue;
         }
 
-        def factor = accessor['factor'];
-        def value = doc[key].value * factor;
-
-        value = Math.round(value * decimals);
-        value = (double) value / decimals;
-
-        if (!round) {
-            return (double) value;
+        def values = doc[key];
+        if (values.size() == 0) {
+            continue;
         }
 
-        value = Math.round(value * multiplier);
+        double factor = accessor.factor;
+        double decimals = params.decimals;
+        double value = values.value;
+        value = Math.round(value * factor * decimals) / decimals;
+        if (!params.round) {
+            return value;
+        }
 
-        value = (double) value / multiplier;
-
-        return (double) value;
+        double multiplier = params.multiplier;
+        return Math.round(value * multiplier) / multiplier;
     }
 
-    return 0;
+    return 0.0;
 }
-
-return getPrice(params['accessors'], doc, params['decimals'], params['round'], params['multiplier']);

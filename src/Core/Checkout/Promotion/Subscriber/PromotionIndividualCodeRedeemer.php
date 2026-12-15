@@ -60,7 +60,7 @@ class PromotionIndividualCodeRedeemer implements EventSubscriberInterface
 
         // a test order redeems nothing, so its individual codes stay available for real orders
         $orderLineItems = $orderLineItems->filter(
-            static fn (OrderLineItemEntity $item) => !$orderCustomers[$item->getOrderId()]->getOrder()?->isTest()
+            static fn (OrderLineItemEntity $item): bool => !$orderCustomers[$item->getOrderId()]->getOrder()?->isTest()
         );
 
         $this->redeemCode($orderLineItems, $orderCustomers, $event->getContext());

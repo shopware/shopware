@@ -242,7 +242,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $redeemer->onOrderLineItemWritten(new EntityWrittenEvent(
             'order_line_item',
             array_map(
-                static fn (OrderLineItemEntity $item) => new EntityWriteResult($item->getId(), $item->jsonSerialize(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
+                static fn (OrderLineItemEntity $item): EntityWriteResult => new EntityWriteResult($item->getId(), $item->jsonSerialize(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
                 $testOrderFirst ? [$testItem, $liveItem] : [$liveItem, $testItem]
             ),
             Context::createDefaultContext()

@@ -205,9 +205,8 @@ export default {
         },
 
         /**
-         * Reloads the given categories, or all loaded ones, in place. The tree is not reset,
-         * so expanded and checked categories stay as they are. A category that is not loaded yet
-         * only appears next to loaded siblings, so a collapsed category still loads all its children.
+         * Reloads the given categories in place. The tree is not reset,
+         * so expanded and checked categories stay as they are.
          *
          * @private
          */
@@ -215,23 +214,27 @@ export default {
             const criteria = Criteria.fromCriteria(this.criteria).setIds([...new Set(ids)].filter((id) => id !== null));
 
             return this.categoryRepository.search(criteria).then((categories) => {
-                this.addCategories(
-                    categories.filter(({ parentId }) => this.categories.some((category) => category.parentId === parentId)),
-                );
+                this.addCategories(categories);
             });
         },
 
         /**
-         * Removes deleted categories and reloads the loaded and the changed ones in place.
+         * Removes deleted categories and reloads the loaded and the changed ones in place. A category that is not
+         * loaded yet only appears next to loaded siblings, so a collapsed category still loads all its children.
          *
          * @private
          */
-        applyCategoryChanges(changes) {
+        async applyCategoryChanges(changes) {
             changes
                 .filter(({ operation }) => operation === 'delete')
                 .forEach(({ ids }) => ids.forEach((id) => this.removeFromStore(id)));
 
-            return this.reloadCategories([...Object.keys(this.loadedCategories), ...changes.flatMap(({ ids }) => ids)]);
+            const ids = new Set([...Object.keys(this.loadedCategories), ...changes.flatMap((change) => change.ids)]);
+            const categories = await this.categoryRepository.search(Criteria.fromCriteria(this.criteria).setIds([...ids]));
+
+            this.addCategories(
+                categories.filter(({ parentId }) => this.categories.some((category) => category.parentId === parentId)),
+            );
         },
 
         loadActiveCategory() {

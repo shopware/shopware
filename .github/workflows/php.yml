@@ -28,29 +28,22 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       docs_only: ${{ steps.check.outputs.docs_only }}
-      # 'true' only when the filter ran and matched no file, so a skipped or failed filter keeps the lint job running
-      skip_lint: ${{ steps.lint-inputs.outputs.lint_inputs == 'false' }}
+      skip_lint: ${{ steps.lint-inputs.outputs.skip_lint }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: check
         uses: ./.github/actions/markdown-only-changes
 
-      # The files the lint job reads: PHP for the code style and the dependency analyser, the composer.json
-      # files for the version sync, the snippet files for the snippet validation. The merge queue, the
-      # nightly and the release gate always lint.
+      # Rule and reasoning: .github/bin/js/php-lint-inputs.ts. A failed step leaves the output empty and the lint job runs.
       - name: Detect changes to the inputs of the lint job
         id: lint-inputs
-        if: github.event_name == 'pull_request' && github.event.pull_request.changed_files > 0 && github.event.pull_request.changed_files < 3000
         continue-on-error: true
-        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
-          filters: |
-            lint_inputs:
-              - '**/*.php'
-              - '**/composer.json'
-              - '**/snippet/**'
-              - '.github/workflows/php.yml'
+          script: |
+            const { detectPhpLintSkip } = await import('${{ github.workspace }}/.github/bin/js/php-lint-inputs.ts')
+            await detectPhpLintSkip({ github, core, context })
 
   lint:
     needs:

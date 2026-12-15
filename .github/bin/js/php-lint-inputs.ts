@@ -1,0 +1,106 @@
+/**
+ * Decides whether the `PHP lint` job of `php.yml` can be skipped for a pull request.
+ *
+ * The job reads PHP files (code style, dependency analyser), the `composer.json` files (version sync) and
+ * the snippet files (snippet validation). A pull request that changes none of them cannot change its result.
+ * Every doubt keeps the job running: another event, a failed or truncated file list, an empty one.
+ */
+
+/** The pulls.listFiles API silently stops at 3000 files. */
+const FILE_LIST_LIMIT = 3000;
+
+export type ChangedFile = { filename: string; previous_filename?: string };
+
+type ListFilesOptions = { owner: string; repo: string; pull_number: number; per_page: number };
+
+type GitHub = {
+    paginate(method: unknown, options: ListFilesOptions): Promise<ChangedFile[]>;
+    rest: { pulls: { listFiles: unknown } };
+};
+
+type Context = {
+    eventName: string;
+    repo: { owner: string; repo: string };
+    payload: { pull_request?: { number: number; changed_files: number } };
+};
+
+type Core = {
+    setOutput(name: string, value: string): void;
+    info(message: string): void;
+    warning(message: string): void;
+};
+
+export function isLintInput(path: string): boolean {
+    return (
+        path.endsWith('.php') ||
+        path === 'composer.json' ||
+        path.endsWith('/composer.json') ||
+        path.includes('/snippet/') ||
+        path === '.github/workflows/php.yml' ||
+        path === '.github/bin/js/php-lint-inputs.ts'
+    );
+}
+
+/** A renamed file counts with both names: `Foo.php` renamed to `Foo.txt` still removes a PHP file. */
+export function changedLintInputs(files: readonly ChangedFile[]): string[] {
+    return files
+        .flatMap((file) => [file.filename, file.previous_filename])
+        .filter((path): path is string => path !== undefined && isLintInput(path));
+}
+
+export async function detectPhpLintSkip({
+    github,
+    core,
+    context,
+}: {
+    github: GitHub;
+    core: Core;
+    context: Context;
+}): Promise<void> {
+    core.setOutput('skip_lint', String(await canSkipPhpLint(github, core, context)));
+}
+
+async function canSkipPhpLint(github: GitHub, core: Core, context: Context): Promise<boolean> {
+    const pullRequest = context.payload.pull_request;
+    if (context.eventName !== 'pull_request' || pullRequest === undefined) {
+        core.info(`PHP lint runs: the event is "${context.eventName}", not a pull request.`);
+
+        return false;
+    }
+
+    if (pullRequest.changed_files === 0 || pullRequest.changed_files >= FILE_LIST_LIMIT) {
+        core.info(`PHP lint runs: ${pullRequest.changed_files} changed files cannot be listed reliably.`);
+
+        return false;
+    }
+
+    let files: ChangedFile[];
+    try {
+        files = await github.paginate(github.rest.pulls.listFiles, {
+            ...context.repo,
+            pull_number: pullRequest.number,
+            per_page: 100,
+        });
+    } catch (error) {
+        core.warning(`PHP lint runs: the changed files could not be listed (${String(error)}).`);
+
+        return false;
+    }
+
+    if (files.length !== pullRequest.changed_files) {
+        core.info(`PHP lint runs: ${files.length} of ${pullRequest.changed_files} changed files were listed.`);
+
+        return false;
+    }
+
+    const inputs = changedLintInputs(files);
+    if (inputs.length > 0) {
+        core.info(`PHP lint runs: ${inputs.length} changed lint inputs, for example ${inputs[0]}.`);
+
+        return false;
+    }
+
+    core.info(`PHP lint is skipped: none of the ${files.length} changed files is read by the job.`);
+
+    return true;
+}

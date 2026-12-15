@@ -79,6 +79,25 @@ class ProductFeatureTemplateTest extends TestCase
         static::assertStringNotContainsString('product-feature-list-item', $output);
     }
 
+    public function testReleaseDateIsFormattedForTheRequestLocale(): void
+    {
+        $context = $this->createSalesChannelContext();
+
+        $output = StorefrontTwigRenderer::render(static::getContainer(), '@Storefront/storefront/component/product/feature/list.html.twig', [
+            'context' => $context,
+            'lineItem' => new LineItem(Uuid::randomHex(), LineItem::PRODUCT_LINE_ITEM_TYPE),
+            'features' => [
+                [
+                    'label' => 'releaseDate',
+                    'value' => '2030-12-31 00:00:00.000',
+                    'type' => ProductFeatureSetDefinition::TYPE_PRODUCT_ATTRIBUTE,
+                ],
+            ],
+        ], $context, 'de-DE');
+
+        static::assertStringContainsString('31.12.2030', $output);
+    }
+
     /**
      * @param array<string, mixed> $value
      */

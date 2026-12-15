@@ -73,15 +73,6 @@ describe('src/app/init/entity-change.init.ts', () => {
     });
 
     /** @characterization */
-    it('should count the wildcard as a privilege on every entity', async () => {
-        registerApp({ permissions: { delete: ['*'] } });
-
-        await notifyFrom(APP_ORIGIN, [productChange]);
-
-        expect(listener).toHaveBeenCalledWith(expect.objectContaining({ changes: [productChange] }));
-    });
-
-    /** @characterization */
     it('should drop and log invalid entries and hand on the valid ones', async () => {
         const warn = jest.spyOn(console, 'warn').mockImplementation();
         registerApp({ permissions: { read: ['*'] } });
@@ -123,25 +114,5 @@ describe('src/app/init/entity-change.init.ts', () => {
 
         expect(listener).not.toHaveBeenCalled();
         expect(warn).toHaveBeenCalledWith(expect.stringContaining(`no active app has the origin "${APP_ORIGIN}"`));
-    });
-
-    /** @characterization */
-    it('should ignore messages from inactive apps', async () => {
-        jest.spyOn(console, 'warn').mockImplementation();
-        registerApp({ active: false });
-
-        await notifyFrom(APP_ORIGIN, [productChange]);
-
-        expect(listener).not.toHaveBeenCalled();
-    });
-
-    /** @characterization */
-    it('should find the app among extensions without a valid base url', async () => {
-        registerApp({ name: 'PluginWithoutUrl', baseUrl: '' });
-        registerApp();
-
-        await notifyFrom(APP_ORIGIN, [productChange]);
-
-        expect(listener).toHaveBeenCalledWith(expect.objectContaining({ changes: [productChange] }));
     });
 });

@@ -8,6 +8,7 @@ import type { Extension } from 'src/app/store/extensions.store';
 
 const copilot: Extension = { name: 'SwagCopilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' };
 const router = { push: jest.fn() };
+const upsert: EntityChange = { entity: 'category', ids: ['category-1'], operation: 'upsert' };
 const testGlobals = global as typeof globalThis & {
     activeAclRoles: string[];
     repositoryFactoryMock: {
@@ -29,6 +30,10 @@ function categoryOnServer(id: string, name: string): void {
 
 function shownCategory() {
     return Shopware.Store.get('swCategoryDetail').category;
+}
+
+function growlTitles() {
+    return Object.values(Shopware.Store.get('notification').growlNotifications).map(({ title }) => title);
 }
 
 async function publish(changes: EntityChange[]): Promise<void> {
@@ -68,8 +73,22 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
         await openCategory();
         categoryOnServer('category-1', 'Summer shirts');
 
-        await publish([{ entity: 'category', ids: ['category-1'], operation: 'upsert' }]);
+        await publish([upsert]);
 
         expect(shownCategory()?.name).toBe('Summer shirts');
+    });
+
+    /** @behavior */
+    it('should keep unsaved edits and offer a reload instead when an app changes the category', async () => {
+        await openCategory();
+        shownCategory()!.name = 'Shirts for summer';
+        categoryOnServer('category-1', 'Summer shirts');
+
+        await publish([upsert]);
+
+        expect({ name: shownCategory()?.name, notifications: growlTitles() }).toEqual({
+            name: 'Shirts for summer',
+            notifications: ['global.entity-change.titleChanged'],
+        });
     });
 });

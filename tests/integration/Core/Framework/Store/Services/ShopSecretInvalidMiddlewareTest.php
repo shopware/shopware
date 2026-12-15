@@ -43,7 +43,7 @@ class ShopSecretInvalidMiddlewareTest extends TestCase
         $middleware = new ShopSecretInvalidMiddleware($this->connection, $this->systemConfigService);
 
         $this->expectExceptionObject(StoreException::shopSecretInvalid());
-        $handler = fn (RequestInterface $req, array $options) => new FulfilledPromise($response);
+        $handler = fn (RequestInterface $req, array $options): FulfilledPromise => new FulfilledPromise($response);
         /** @var PromiseInterface $promise */
         $promise = ($middleware($handler))($request, []);
 

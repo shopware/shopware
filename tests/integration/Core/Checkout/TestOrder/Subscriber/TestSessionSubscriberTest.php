@@ -103,7 +103,7 @@ class TestSessionSubscriberTest extends TestCase
             // the Store API reads the context token from the session first and resolves the context afterwards
             static::getContainer()->get(SessionContextTokenSubscriber::class)->resolveFromSession(new ControllerEvent(
                 static::getContainer()->get('kernel'),
-                static fn () => null,
+                static fn (): null => null,
                 $request,
                 HttpKernelInterface::MAIN_REQUEST,
             ));

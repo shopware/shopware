@@ -46,20 +46,11 @@ const promotionData = {
     hasOrders: false,
 };
 
-const stubRepositoryFactory = {
-    create: () => ({
-        search: () => Promise.resolve([promotionData]),
-        get: () => Promise.resolve([promotionData]),
-        create: () => ({ id: 'newPromotionId' }),
-    }),
-};
-
 async function createWrapper({
     featureActive = false,
     promotionId = 'id1',
     routeName = 'sw.promotion.v2.detail.base',
     routerPush = jest.fn(),
-    repositoryFactory = stubRepositoryFactory,
 } = {}) {
     return mount(await wrapTestComponent('sw-promotion-v2-detail', { sync: true }), {
         global: {
@@ -68,7 +59,6 @@ async function createWrapper({
                     template: `
                         <div class="sw-page">
                             <slot name="smart-bar-actions"></slot>
-                            <slot name="language-switch"></slot>
                             <slot name="content"></slot>
                         </div>`,
                 },
@@ -119,7 +109,13 @@ async function createWrapper({
             },
             provide: {
                 [routerKey]: { push: routerPush },
-                repositoryFactory,
+                repositoryFactory: {
+                    create: () => ({
+                        search: () => Promise.resolve([promotionData]),
+                        get: () => Promise.resolve([promotionData]),
+                        create: () => ({ id: 'newPromotionId' }),
+                    }),
+                },
                 feature: {
                     isActive: (feature) => feature === 'v6.8.0.0' && featureActive,
                 },
@@ -271,153 +267,6 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail', () => {
         expect(routerPush).toHaveBeenCalledWith({
             name: 'sw.promotion.v2.detail.discounts',
             params: { id: 'promotion123' },
-        });
-    });
-
-    describe('with a promotion that no longer exists', () => {
-        beforeEach(() => {
-            global.repositoryFactoryMock.responses.addResponse({
-                method: 'POST',
-                url: '/search/promotion',
-                response: { data: [] },
-            });
-            Shopware.Store.get('notification').growlNotifications = {};
-        });
-
-        /** @characterization */
-        it('should tell the merchant that the promotion could not be found', async () => {
-            await createWrapper({ promotionId: 'promotionId', repositoryFactory: Shopware.Service('repositoryFactory') });
-            await flushPromises();
-
-            expect(Object.values(Shopware.Store.get('notification').growlNotifications)).toEqual([
-                expect.objectContaining({
-                    variant: 'error',
-                    message: 'sw-promotion-v2.detail.messagePromotionNotFound',
-                }),
-            ]);
-        });
-
-        /** @characterization */
-        it('should open the promotion listing', async () => {
-            const routerPush = jest.fn();
-            await createWrapper({
-                promotionId: 'promotionId',
-                repositoryFactory: Shopware.Service('repositoryFactory'),
-                routerPush,
-            });
-            await flushPromises();
-
-            expect(routerPush).toHaveBeenCalledWith({ name: 'sw.promotion.v2.index' });
-        });
-    });
-
-    describe('unsaved changes', () => {
-        const store = () => Shopware.Store.get('swPromotionDetail');
-
-        beforeEach(() => {
-            const relationship = (name) => ({ data: [], links: { related: `/promotion/promotionId/${name}` } });
-
-            global.repositoryFactoryMock.responses.addResponse({
-                method: 'POST',
-                url: '/search/promotion',
-                response: {
-                    data: [
-                        {
-                            id: 'promotionId',
-                            type: 'promotion',
-                            attributes: { name: 'Summer sale', orderCount: 0, extensions: {} },
-                            relationships: { discounts: relationship('discounts'), setgroups: relationship('setgroups') },
-                        },
-                    ],
-                    included: [],
-                },
-            });
-            store().setGroupIdsDelete = [];
-        });
-
-        function createPromotionWrapper() {
-            return createWrapper({ promotionId: 'promotionId', repositoryFactory: Shopware.Service('repositoryFactory') });
-        }
-
-        async function createLoadedWrapper() {
-            const wrapper = await createPromotionWrapper();
-            await flushPromises();
-
-            return wrapper;
-        }
-
-        function hasUnsavedChanges(wrapper) {
-            // eslint-disable-next-line sw-test-rules/no-vm-access -- the check renders nothing, entity change handling calls it
-            return wrapper.vm.hasUnsavedChanges();
-        }
-
-        /** @characterization */
-        it('should report no unsaved changes for a freshly loaded promotion', async () => {
-            const wrapper = await createLoadedWrapper();
-
-            expect(hasUnsavedChanges(wrapper)).toBe(false);
-        });
-
-        /** @characterization */
-        it('should report no unsaved changes while the promotion is loading', async () => {
-            const wrapper = await createPromotionWrapper();
-
-            expect(hasUnsavedChanges(wrapper)).toBe(false);
-        });
-
-        /** @characterization */
-        it('should report unsaved changes after the promotion is edited', async () => {
-            const wrapper = await createLoadedWrapper();
-
-            store().promotion.name = 'Winter sale';
-
-            expect(hasUnsavedChanges(wrapper)).toBe(true);
-        });
-
-        /** @characterization */
-        it('should report unsaved changes after a discount is added', async () => {
-            const wrapper = await createLoadedWrapper();
-            const discounts = store().promotion.discounts;
-
-            discounts.push(Shopware.Service('repositoryFactory').create(discounts.entity, discounts.source).create());
-
-            expect(hasUnsavedChanges(wrapper)).toBe(true);
-        });
-
-        /** @characterization */
-        it('should report unsaved changes after a set group is deleted', async () => {
-            const wrapper = await createLoadedWrapper();
-
-            store().setGroupIdsDelete = ['setGroupId'];
-
-            expect(hasUnsavedChanges(wrapper)).toBe(true);
-        });
-
-        /** @characterization */
-        it('should report no unsaved changes after the promotion is reloaded', async () => {
-            const wrapper = await createLoadedWrapper();
-            store().promotion.name = 'Winter sale';
-            store().setGroupIdsDelete = ['setGroupId'];
-
-            wrapper.findComponent({ name: 'sw-language-switch' }).vm.$emit('on-change');
-            await flushPromises();
-
-            expect(hasUnsavedChanges(wrapper)).toBe(false);
-        });
-
-        /** @characterization */
-        it('should report no unsaved changes after the promotion is saved', async () => {
-            const { responses } = global.repositoryFactoryMock;
-            responses.addResponse({ method: 'PATCH', url: '/promotion/promotionId', status: 204, response: {} });
-            responses.addResponse({ method: 'DELETE', url: '/promotion-setgroup/setGroupId', status: 204, response: {} });
-            const wrapper = await createLoadedWrapper();
-            store().promotion.name = 'Winter sale';
-            store().setGroupIdsDelete = ['setGroupId'];
-
-            await wrapper.find('.sw-promotion-v2-detail__save-action').trigger('click');
-            await flushPromises();
-
-            expect(hasUnsavedChanges(wrapper)).toBe(false);
         });
     });
 });

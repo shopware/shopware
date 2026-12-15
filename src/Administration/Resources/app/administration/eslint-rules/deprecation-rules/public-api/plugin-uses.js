@@ -15,8 +15,8 @@
  * - `content`: for a block, the text of the override, which a change about one scope variable needs
  *
  * A name that an override declares itself in `data`, `props`, `computed`, `methods` or `inject`, a member of a
- * component the file registers itself and every use in a spec file belong to the plugin. Reading or watching them
- * is no use; declaring one that the component has is.
+ * component the file registers itself and every use in a spec file belong to the plugin. Reading or watching them,
+ * in the script or in the template of the override, is no use; declaring one that the component has is.
  */
 
 const { walk } = require('../upgrade-helpers/component-tags');
@@ -32,7 +32,7 @@ const { defineStringVisitors } = require('../upgrade-helpers/string-literals');
 const { isTwigFile } = require('../upgrade-helpers/todo-comment');
 const { blocksWithContent } = require('../upgrade-helpers/twig-block-overrides');
 const { locOf, twigInterpolations } = require('../upgrade-helpers/twig-interpolations');
-const { physicalFilename, targetsOfTemplate, templateOwner } = require('../upgrade-helpers/twig-target');
+const { physicalFilename, templateOverride } = require('../upgrade-helpers/twig-target');
 
 const SPEC_FILE = /\.spec\.[cm]?[jt]s$/;
 
@@ -177,9 +177,7 @@ function scriptUses(context, emit) {
     };
 }
 
-function blockUses(context, emit) {
-    const owner = templateOwner(context);
-
+function blockUses(context, emit, owner) {
     if (owner.ownComponent) {
         return;
     }
@@ -198,28 +196,35 @@ function blockUses(context, emit) {
     });
 }
 
-function templateUses(context, emit) {
+function templateUses(context, emit, ownerOf) {
     const { sourceCode } = context;
-    let targets = null;
-    const targetsOfFile = () => {
-        targets ??= isTwigFile(context) && templateOwner(context).ownComponent ? [] : targetsOfTemplate(context);
+    let own = null;
+    // Per target, as two overrides of different components can take the same template
+    const ownNamesByTarget = () => {
+        own ??= ownerOf()
+            .overrides()
+            .reduce(
+                (byTarget, { target, options }) =>
+                    byTarget.set(target, new Set([...(byTarget.get(target) ?? []), ...(options ? ownNamesOf(options) : [])])),
+                new Map(),
+            );
 
-        return targets;
+        return own;
     };
     const emitReferences = (identifiers) => {
-        if (targetsOfFile().length === 0) {
+        const { targets, ownComponent } = ownerOf();
+
+        if (ownComponent) {
             return;
         }
 
-        identifiers.forEach((identifier) =>
-            emit({
-                kind: 'member',
-                units: targetsOfFile(),
-                name: identifier.name,
-                loc: locOf(sourceCode, identifier),
-                via: 'template',
-            }),
-        );
+        identifiers.forEach((identifier) => {
+            const units = targets.filter((target) => !ownNamesByTarget().get(target)?.has(identifier.name));
+
+            if (units.length > 0) {
+                emit({ kind: 'member', units, name: identifier.name, loc: locOf(sourceCode, identifier), via: 'template' });
+            }
+        });
     };
 
     return {
@@ -256,8 +261,14 @@ function definePluginUses(context, onUse) {
 
         emit({ kind: 'literal', units: [], name: value, loc, via: 'literal' });
     };
+    let owner = null;
+    const ownerOf = () => {
+        owner ??= templateOverride(context);
+
+        return owner;
+    };
     const scriptVisitors = isTwigFile(context)
-        ? { Program: () => blockUses(context, emit) }
+        ? { Program: () => blockUses(context, emit, ownerOf()) }
         : scriptUses(context, emit);
     const stringVisitors = defineStringVisitors(context, literal);
     const parserServices = context.sourceCode.parserServices;
@@ -268,7 +279,7 @@ function definePluginUses(context, onUse) {
 
     return mergeVisitors(
         stringVisitors,
-        parserServices.defineTemplateBodyVisitor(templateUses(context, emit), scriptVisitors),
+        parserServices.defineTemplateBodyVisitor(templateUses(context, emit, ownerOf), scriptVisitors),
     );
 }
 

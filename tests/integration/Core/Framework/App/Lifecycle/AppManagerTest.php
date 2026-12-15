@@ -857,8 +857,8 @@ class AppManagerTest extends TestCase
         static::assertCount(1, $apps);
         $appEntity = $apps->first();
         static::assertNotNull($appEntity);
-        static::assertCount(0, $appEntity->getModules());
-        static::assertCount(0, $appEntity->getCookies());
+        static::assertSame([], $appEntity->getModules());
+        static::assertSame([], $appEntity->getCookies());
         static::assertNull($appEntity->getMainModule());
     }
 
@@ -1188,7 +1188,7 @@ class AppManagerTest extends TestCase
         $actionButtons = $this->actionButtonRepository->search(new Criteria(), $this->context)->getEntities();
         static::assertCount(2, $actionButtons);
 
-        $actionNames = $actionButtons->map(static fn (ActionButtonEntity $actionButton) => $actionButton->getAction());
+        $actionNames = $actionButtons->map(static fn (ActionButtonEntity $actionButton): string => $actionButton->getAction());
 
         static::assertContains('viewOrder', $actionNames);
         static::assertContains('doStuffWithProducts', $actionNames);
@@ -1258,7 +1258,7 @@ class AppManagerTest extends TestCase
         $webhooks = $this->connection->fetchAllAssociative('SELECT url, event_name FROM webhook WHERE app_id = ?', [Uuid::fromHexToBytes($appId)]);
 
         static::assertCount(3, $webhooks);
-        \usort($webhooks, static fn (array $a, array $b) => $a['url'] <=> $b['url']);
+        \usort($webhooks, static fn (array $a, array $b): int => $a['url'] <=> $b['url']);
 
         $firstWebhook = $webhooks[0];
         static::assertSame('https://test-flow.com', $firstWebhook['url']);

@@ -13,10 +13,14 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\ApiProtectionException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidAggregationQueryException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\RuntimeFieldInCriteriaException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
+use Shopware\Core\Framework\Event\NestedEvent;
+use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\FrameworkException;
 use Shopware\Core\Framework\Log\Package;
@@ -30,6 +34,7 @@ use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Util\Json;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -340,6 +345,7 @@ class McpToolResponseTest extends TestCase
         yield 'requirePrivilege()' => ['requirePrivilege', 'requirePrivilegeResult()', static fn (TestTool $tool): ?string => $tool->callLegacyRequirePrivilege($context, 'product:read')];
         yield 'missingPrivilegesError()' => ['missingPrivilegesError', 'missingPrivilegesResult()', static fn (TestTool $tool): string => $tool->callLegacyMissingPrivileges(['product:read'])];
         yield 'executeWithDryRun()' => ['executeWithDryRun', 'executeWithDryRunResult()', static fn (TestTool $tool): string => $tool->callLegacyDryRun(static::createStub(Connection::class), $context, static fn (): string => '{"success":true}')];
+        yield 'formatWriteEvents()' => ['formatWriteEvents', 'formatWriteResults()', static fn (TestTool $tool): array => $tool->callLegacyFormatWriteEvents(static::createStub(EntityWrittenContainerEvent::class), 'upsert')];
     }
 
     /**
@@ -357,6 +363,53 @@ class McpToolResponseTest extends TestCase
         )));
 
         $call(new TestTool());
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testLegacyFormatWriteEventsStillLabelsEveryEventWithTheGivenOperation(): void
+    {
+        $id = Uuid::randomHex();
+        $events = EntityWrittenContainerEvent::createWithWrittenEvents([
+            'product' => [new EntityWriteResult($id, [], 'product', EntityWriteResult::OPERATION_INSERT)],
+        ], Context::createDefaultContext(), []);
+
+        static::assertSame(
+            [['entity' => 'product', 'ids' => [$id], 'operation' => 'upsert']],
+            (new TestTool())->callLegacyFormatWriteEvents($events, 'upsert'),
+        );
+    }
+
+    public function testFormatWriteResultsGroupsTheRecordsOfAnEntityByTheirOwnOperation(): void
+    {
+        $inserted = Uuid::randomHex();
+        $updated = Uuid::randomHex();
+        $events = EntityWrittenContainerEvent::createWithWrittenEvents([
+            'product' => [
+                new EntityWriteResult($inserted, [], 'product', EntityWriteResult::OPERATION_INSERT),
+                new EntityWriteResult($updated, [], 'product', EntityWriteResult::OPERATION_UPDATE),
+            ],
+        ], Context::createDefaultContext(), []);
+
+        static::assertSame(
+            [
+                ['entity' => 'product', 'ids' => [$inserted], 'operation' => 'insert'],
+                ['entity' => 'product', 'ids' => [$updated], 'operation' => 'update'],
+            ],
+            (new TestTool())->callFormatWriteResults($events),
+        );
+    }
+
+    public function testFormatWriteResultsSkipsEventsThatAreNoWrittenEvents(): void
+    {
+        $events = static::createStub(EntityWrittenContainerEvent::class);
+        $events->method('getEvents')->willReturn(new NestedEventCollection([new class extends NestedEvent {
+            public function getContext(): Context
+            {
+                return Context::createDefaultContext();
+            }
+        }]));
+
+        static::assertSame([], (new TestTool())->callFormatWriteResults($events));
     }
 
     #[TestDox('The pointer of each rejected element is named, because the caller cannot infer which one was wrong')]
@@ -536,6 +589,22 @@ class TestTool extends McpToolResponse
     public function callLegacyMissingPrivileges(array $privileges): string
     {
         return $this->missingPrivilegesError($privileges);
+    }
+
+    /**
+     * @return list<array{entity: string, ids: list<string>, operation: string}>
+     */
+    public function callLegacyFormatWriteEvents(EntityWrittenContainerEvent $events, string $operation): array
+    {
+        return $this->formatWriteEvents($events, $operation);
+    }
+
+    /**
+     * @return list<array{entity: string, ids: list<string|array<string, string>>, operation: string}>
+     */
+    public function callFormatWriteResults(EntityWrittenContainerEvent $events): array
+    {
+        return $this->formatWriteResults($events);
     }
 
     /**

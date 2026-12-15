@@ -1,3 +1,4 @@
+import { onBeforeUnmount } from 'vue';
 import useDetailPageEntityChange from 'src/app/composables/use-detail-page-entity-change';
 import useNotification from 'src/app/composables/use-notification';
 import template from './sw-cms-detail.html.twig';
@@ -332,6 +333,14 @@ export default {
             isSaving: () => this.isLoading,
             listingRoute,
         });
+        // A guard or a failed push can keep the editor open after its leave guard ran.
+        onBeforeUnmount(
+            this.$router.afterEach((to, from, failure) => {
+                if (failure) {
+                    this.isLeaving = false;
+                }
+            }),
+        );
         this.createdComponent();
     },
 

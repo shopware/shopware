@@ -39,7 +39,7 @@ export default Shopware.Mixin.register(
             freshSearchTerm: boolean;
             previousRouteName: string;
             refetchOnChangeOf: string | null;
-            refetchWritesRoute: boolean;
+            refetchRoute: string | null;
         } {
             return {
                 page: 1,
@@ -57,7 +57,7 @@ export default Shopware.Mixin.register(
                 previousRouteName: '',
                 // A page that sets the entity it lists refetches silently when apps report changes to it.
                 refetchOnChangeOf: null,
-                refetchWritesRoute: false,
+                refetchRoute: null,
             };
         },
 
@@ -139,7 +139,7 @@ export default Shopware.Mixin.register(
         watch: {
             // Watch for changes in query parameters and update listing
             $route(newRoute, oldRoute) {
-                if (this.disableRouteParams || this.refetchWritesRoute || oldRoute.name !== newRoute.name) {
+                if (this.disableRouteParams || this.refetchRoute === newRoute.fullPath || oldRoute.name !== newRoute.name) {
                     return;
                 }
 

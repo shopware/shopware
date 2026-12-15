@@ -9,7 +9,12 @@ type Product = { id: string; name: string };
 type ProductSearchResult = Product[] & { total: number };
 
 const productSearch = jest.fn<Promise<ProductSearchResult>, [{ page: number; limit: number }]>();
-const router = { replace: jest.fn<void, [{ query: object }]>(), push: jest.fn() };
+const router = {
+    replace: jest.fn<void, [{ query: object }]>(),
+    push: jest.fn(),
+    resolve: () => ({ fullPath: '/sw/product/index' }),
+    currentRoute: { value: { query: {} } },
+};
 
 function searchResult(...names: string[]): ProductSearchResult {
     return Object.assign(
@@ -108,10 +113,6 @@ describe('module/sw-product/page/sw-product-list load', () => {
         productSearch.mockResolvedValueOnce(searchResult('shirt', 'shoe'));
         wrapper = await createWrapper();
         await refresh();
-    });
-
-    afterEach(() => {
-        wrapper?.unmount();
     });
 
     /** @characterization */

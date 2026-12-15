@@ -1047,6 +1047,8 @@ For plugin developers: after it loads a promotion, `loadEntityData()` of `sw-pro
 The category detail page refetches its category when an app changes it, and `setCategory()` of `sw-category-detail` now returns the promise of that load.
 If the category has unsaved edits, a notification offers to reload it instead.
 If an app deletes the category, the page opens the category listing.
+The category detail page follows these changes.
+Overrides of `setCategory()` should return the result of `$super`, so the refetch waits for them.
 
 The category tree follows the category changes that apps report and keeps its expanded categories and its selection.
 

@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\MessageQueue\Subscriber;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\MessageQueue\MessageQueueException;
@@ -20,10 +21,9 @@ use Symfony\Component\Messenger\Transport\Sync\SyncTransport;
 #[CoversClass(MessageQueueSizeRestrictListener::class)]
 class MessageQueueSizeRestrictListenerTest extends TestCase
 {
+    #[DoesNotPerformAssertions]
     public function testSmallMessageSyncTransportNoException(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $serializer = new Serializer();
 
         $listener = new MessageQueueSizeRestrictListener(new MessageSizeCalculator($serializer), true, 1024);
@@ -35,10 +35,9 @@ class MessageQueueSizeRestrictListenerTest extends TestCase
         $listener($event);
     }
 
+    #[DoesNotPerformAssertions]
     public function testBigMessageSyncTransportNoException(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $serializer = new Serializer();
 
         $maxMessageSizeKiB = 1024;
@@ -54,10 +53,9 @@ class MessageQueueSizeRestrictListenerTest extends TestCase
         $listener($event);
     }
 
+    #[DoesNotPerformAssertions]
     public function testSmallMessageAsyncTransportNoException(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $serializer = new Serializer();
 
         $listener = new MessageQueueSizeRestrictListener(new MessageSizeCalculator($serializer), true, 1024);
@@ -69,10 +67,9 @@ class MessageQueueSizeRestrictListenerTest extends TestCase
         $listener($event);
     }
 
+    #[DoesNotPerformAssertions]
     public function testMessageNoMessageSizeLimitNoException(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $serializer = new Serializer();
 
         $listener = new MessageQueueSizeRestrictListener(new MessageSizeCalculator($serializer), true, 0);
@@ -107,10 +104,9 @@ class MessageQueueSizeRestrictListenerTest extends TestCase
         $listener($event);
     }
 
+    #[DoesNotPerformAssertions]
     public function testSmallMessageAsyncTransportNoExceptionWithDisabledEnforceMessageSize(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $serializer = new Serializer();
 
         $listener = new MessageQueueSizeRestrictListener(new MessageSizeCalculator($serializer), false, 1024);
@@ -122,10 +118,9 @@ class MessageQueueSizeRestrictListenerTest extends TestCase
         $listener($event);
     }
 
+    #[DoesNotPerformAssertions]
     public function testBigMessageAsyncTransportNoExceptionWithDisabledEnforceMessageSize(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $serializer = new Serializer();
 
         $maxMessageSizeKiB = 1024;

@@ -28,6 +28,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\DeliveryTime\DeliveryTimeDefinition;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelShippingMethod\SalesChannelShippingMethodDefinition;
@@ -35,9 +36,6 @@ use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\Tag\TagDefinition;
 use Shopware\Core\System\Tax\TaxDefinition;
 
-/**
- * @codeCoverageIgnore
- */
 #[Package('checkout')]
 class ShippingMethodDefinition extends EntityDefinition
 {
@@ -74,12 +72,20 @@ class ShippingMethodDefinition extends EntityDefinition
 
     protected function defineFields(): FieldCollection
     {
+        $active = (new BoolField('active', 'active'))->addFlags(new ApiAware())->setDescription('When boolean value is `true`, the shipping methods are available for selection in the storefront.');
+        $position = (new IntField('position', 'position'))->addFlags(new ApiAware())->setDescription('The order of the tabs of your defined shipping methods in the storefront by entering numerical values like 1,2,3, etc.');
+
+        if (Feature::isActive('v6.8.0.0')) {
+            $active->addFlags(new Required());
+            $position->addFlags(new Required());
+        }
+
         return new FieldCollection([
             (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey(), new Required())->setDescription('Unique identity of shipping method.'),
             (new TranslatedField('name'))->addFlags(new ApiAware(), new SearchRanking(SearchRanking::HIGH_SEARCH_RANKING)),
             (new StringField('technical_name', 'technicalName'))->addFlags(new ApiAware(), new Required()),
-            (new BoolField('active', 'active'))->addFlags(new ApiAware())->setDescription('When boolean value is `true`, the shipping methods are available for selection in the storefront.'),
-            (new IntField('position', 'position'))->addFlags(new ApiAware())->setDescription('The order of the tabs of your defined shipping methods in the storefront by entering numerical values like 1,2,3, etc.'),
+            $active,
+            $position,
             (new TranslatedField('customFields'))->addFlags(new ApiAware()),
             (new FkField('availability_rule_id', 'availabilityRuleId', RuleDefinition::class))->setDescription('Unique identity of availability rule.'),
             (new FkField('media_id', 'mediaId', MediaDefinition::class))->addFlags(new ApiAware())->setDescription('Unique identity of media.'),

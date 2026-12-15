@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Content\Media\DataAbstractionLayer;
 
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Projection;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
@@ -21,7 +22,7 @@ class ThumbnailReadProjection implements Projection
     ) {
     }
 
-    public function project(?Criteria $criteria, EntityDefinition $definition, Field $field, string $root, QueryBuilder $query): void
+    public function project(?Criteria $criteria, EntityDefinition $definition, Field $field, string $root, QueryBuilder $query, Context $context): void
     {
         if ($this->remoteThumbnailsEnabled || $criteria?->hasAssociation('thumbnails')) {
             return;

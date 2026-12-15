@@ -179,7 +179,7 @@ class CustomerGroupRegistrationActionControllerTest extends TestCase
         );
 
         // test case to ensure the event contains the declined requested customer group
-        $this->eventDispatcherMock->method('dispatch')->willReturnCallback(static function (CustomerGroupRegistrationDeclined $customerGroupRegistrationDeclined) use ($customer, $requestedCustomerGroup) {
+        $this->eventDispatcherMock->method('dispatch')->willReturnCallback(static function (CustomerGroupRegistrationDeclined $customerGroupRegistrationDeclined) use ($customer, $requestedCustomerGroup): CustomerGroupRegistrationDeclined {
             static::assertSame($customer, $customerGroupRegistrationDeclined->getCustomer());
             static::assertSame($requestedCustomerGroup, $customerGroupRegistrationDeclined->getCustomerGroup());
 

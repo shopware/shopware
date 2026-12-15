@@ -874,9 +874,9 @@ Detail pages of the Administration that follow these changes reload their record
 If the merchant has unsaved edits, they show a notification with a Reload action instead.
 When an app deletes the record, they say so and open the module's listing.
 
-The promotion detail page refetches its promotion when an app changes it.
-If the promotion has unsaved edits, a notification offers to reload it instead.
-If an app deletes the promotion, the page opens the promotion listing.
+The promotion detail page is one of these pages.
+Switching its language now also discards removed product sets and code type changes that are not saved yet.
+Unsaved product set removals and code type changes no longer carry over to the next promotion that is opened and saved.
 
 ### User verification before sensitive actions through `userVerificationService`
 

@@ -373,6 +373,7 @@ export default {
                 reload: () => this.setCategory(),
                 hasUnsavedChanges: () =>
                     (!!this.category && this.categoryRepository.hasChanges(this.category)) || this.hasUnsavedSeoUrls(),
+                // Waits for the page's loads too, so a reload never runs next to one of them.
                 isSaving: () => this.isLoading,
                 listingRoute: { name: 'sw.category.index' },
                 // The deleted category's edits can't be saved anymore, so the leave guard must not keep them.

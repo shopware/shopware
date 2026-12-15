@@ -13,6 +13,7 @@ const { CMS } = Shopware.Constants;
 const pageId = 'TEST-PAGE-ID';
 const categoryId = 'TEST-CATEGORY-ID';
 const customEntityId = 'TEST-CUSTOM-ENTITY-ID';
+const routerPush = jest.fn();
 
 const pageRepository = {
     create() {
@@ -62,8 +63,8 @@ async function createWrapper(routeParams = {}) {
                     $route: { params: routeParams },
                 },
                 provide: {
-                    // The layout editor it extends listens for app changes, which may open the layout listing.
-                    [routerKey]: { push: jest.fn() },
+                    // The layout editor it extends listens for app changes with the router.
+                    [routerKey]: { push: routerPush },
                     mediaDefaultFolderService: {
                         getDefaultFolderId: () => Promise.resolve('default-folder-id'),
                     },
@@ -223,6 +224,21 @@ describe('module/sw-cms/page/sw-cms-create', () => {
         expect(wrapper.vm.createNotificationError).toHaveBeenCalledWith({
             message: 'sw-cms.create.notification.assignToEntityError',
         });
+    });
+
+    /** @characterization */
+    it('ignores app changes, because the new layout has no ID yet', async () => {
+        await createWrapper();
+        await flushPromises();
+
+        const copilot = { name: 'SwagCopilot', baseUrl: '', permissions: {}, type: 'app' };
+        ['upsert', 'delete'].forEach((operation) => {
+            Shopware.Service('entityChangeService').publish([{ entity: 'cms_page', ids: [pageId], operation }], copilot);
+        });
+        await flushPromises();
+
+        expect(routerPush).not.toHaveBeenCalled();
+        expect(Shopware.Store.get('notification').growlNotifications).toEqual({});
     });
 
     it('should call resetRelatedStores in createdComponent', async () => {

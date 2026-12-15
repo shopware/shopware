@@ -13,6 +13,7 @@ delete config.global.mocks.$router;
 
 const copilot: Extension = { name: 'SwagCopilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' };
 const systemConfig = { getValues: jest.fn(() => Promise.resolve({})) };
+const customFields = { getCustomFieldSets: jest.fn(() => Promise.resolve([])) };
 const upsert: EntityChange = { entity: 'category', ids: ['category-1'], operation: 'upsert' };
 const testGlobals = global as typeof globalThis & {
     activeAclRoles: string[];
@@ -100,7 +101,7 @@ async function openCategory(): Promise<{ wrapper: VueWrapper; router: Router }> 
                     'sw-button-process': { template: '<button><slot /></button>' },
                 },
                 provide: {
-                    customFieldDataProviderService: { getCustomFieldSets: () => Promise.resolve([]) },
+                    customFieldDataProviderService: customFields,
                     cmsService: {},
                     seoUrlService: {},
                     systemConfigApiService: systemConfig,
@@ -181,6 +182,7 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
     /** @characterization */
     it('should not take the edits of a running save for unsaved edits when an app changes the category', async () => {
         let finishSave = () => {};
+        // The save first reads the CMS defaults: holding them keeps the save running before it stores the edits.
         systemConfig.getValues.mockImplementationOnce(() => new Promise((resolve) => (finishSave = () => resolve({}))));
         responses.addResponse({ method: 'PATCH', url: '/category/category-1', status: 204, response: {} });
         const { wrapper } = await openCategory();
@@ -192,6 +194,28 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
         await flushPromises();
 
         expect(growlTitles()).toEqual([]);
+    });
+
+    /** @characterization */
+    it('should reload the category once its own save finished when an app changed it during the save', async () => {
+        let finishSave = () => {};
+        responses.addResponse({ method: 'PATCH', url: '/category/category-1', status: 204, response: {} });
+        const { wrapper } = await openCategory();
+        shownCategory()!.name = 'Shirts for summer';
+        categoryOnServer('category-1', 'Shirts for summer');
+        // The save ends with reloading the category and then its custom fields: holding them keeps the save running.
+        customFields.getCustomFieldSets.mockImplementationOnce(
+            () => new Promise((resolve) => (finishSave = () => resolve([]))),
+        );
+        await wrapper.get('.sw-category-detail__save-action').trigger('click');
+        await flushPromises();
+        categoryOnServer('category-1', 'Summer shirts');
+
+        await publish([upsert]);
+        finishSave();
+        await flushPromises();
+
+        expect(shownCategory()?.name).toBe('Summer shirts');
     });
 
     /** @characterization */

@@ -122,9 +122,7 @@ export default Shopware.Mixin.register(
 
         mounted() {
             if (this.refetchOnChangeOf) {
-                this.stopRefetchOnChange = refetchOnEntityChange(this.refetchOnChangeOf, async () => {
-                    await this.getList({ silent: true });
-                });
+                this.stopRefetchOnChange = refetchOnEntityChange(this.refetchOnChangeOf, () => this.refetchSilently());
             }
         },
 
@@ -366,6 +364,15 @@ export default Shopware.Mixin.register(
 
             onRefresh() {
                 this.getList();
+            },
+
+            async refetchSilently() {
+                await this.getList({ silent: true });
+
+                // Deletions can empty the current page.
+                if (this.page > 1 && this.page > this.maxPage) {
+                    this.onPageChange({ page: this.page - 1, limit: this.limit });
+                }
             },
 
             // A refetch on entity changes passes `{ silent: true }`: the page keeps its rows instead of showing its loader.

@@ -71,13 +71,13 @@ describe.each([
         unmount();
     });
 
-    async function mountListing(setup: Partial<ListingSetup> = {}) {
+    async function mountListing(setup: Partial<ListingSetup> = {}, query: LocationQueryRaw = currentQuery) {
         const search = setup.search ?? jest.fn(() => Promise.resolve(100));
         const router = createRouter({
             history: createWebHashHistory(),
             routes: [{ name: 'sw.product.index', path: '/sw/product/index', component: page({ ...setup, search }) }],
         });
-        await router.push({ name: 'sw.product.index', query: currentQuery });
+        await router.push({ name: 'sw.product.index', query });
 
         const wrapper = mount({ template: '<router-view />' }, {
             global: { plugins: [router], provide: { searchRankingService: {} } },
@@ -192,5 +192,25 @@ describe.each([
 
         expect(consoleError).toHaveBeenCalledWith(expect.any(String), failure);
         expect(search).toHaveBeenCalledTimes(2);
+    });
+
+    /** @characterization */
+    it('should go back one page when the refetched page is empty', async () => {
+        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
+        search.mockResolvedValue(25);
+
+        await publish([{ ...productChange, operation: 'delete' }]);
+
+        expect(search.mock.lastCall?.[1]).toEqual(expect.objectContaining({ page: 1 }));
+    });
+
+    /** @characterization */
+    it('should stay on the first page when it is empty', async () => {
+        const { search } = await mountListing({ refetchOnChangeOf: 'product' }, { ...currentQuery, page: '1' });
+        search.mockResolvedValue(0);
+
+        await publish([{ ...productChange, operation: 'delete' }]);
+
+        expect(search).toHaveBeenCalledTimes(1);
     });
 });

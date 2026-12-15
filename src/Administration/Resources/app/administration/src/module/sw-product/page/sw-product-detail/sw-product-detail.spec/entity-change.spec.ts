@@ -122,6 +122,17 @@ describe('module/sw-product/page/sw-product-detail entity changes', () => {
     });
 
     /** @characterization */
+    it('should show the changed product while other product data, such as its variants, loads', async () => {
+        await openProductDetail();
+        productDetailStore().setLoading(['variants', true]);
+        serverProduct('Shirt by Copilot');
+
+        await publish(productChange);
+
+        expect(productDetailStore().product.name).toBe('Shirt by Copilot');
+    });
+
+    /** @characterization */
     it.each([
         ['edited the product', 'My shirt', () => (productDetailStore().product.name = 'My shirt')],
         [

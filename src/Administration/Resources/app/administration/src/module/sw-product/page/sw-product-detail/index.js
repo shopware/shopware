@@ -152,6 +152,11 @@ export default {
             return Shopware.Store.get('swProductDetail').isLoading;
         },
 
+        /** @private Whether the product loads or saves; other product data may load meanwhile. */
+        isProductLoading() {
+            return Shopware.Store.get('swProductDetail').loading.product;
+        },
+
         isChild() {
             return Shopware.Store.get('swProductDetail').isChild;
         },
@@ -604,7 +609,7 @@ export default {
             getId: () => this.productId,
             reload: () => this.loadProduct(),
             hasUnsavedChanges: () => this.hasUnsavedChanges(),
-            isSaving: () => this.isLoading,
+            isSaving: () => this.isProductLoading,
             listingRoute: { name: 'sw.product.index' },
         });
     },

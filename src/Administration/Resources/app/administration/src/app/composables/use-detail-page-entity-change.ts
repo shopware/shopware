@@ -1,7 +1,7 @@
 /**
  * @sw-package framework
  */
-import { onBeforeUnmount, onMounted } from 'vue';
+import { effectScope, onBeforeUnmount, onMounted, watch } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import type { EntityChangeNotification } from 'src/app/service/entity-change.service';
 
@@ -27,7 +27,28 @@ type DetailPageEntityChangeOptions = {
  * @private
  */
 export default function useDetailPageEntityChange(options: DetailPageEntityChangeOptions): void {
+    const scope = effectScope(true);
     let unsubscribe: (() => void) | null = null;
+
+    function saveFinished(): Promise<void> {
+        if (!options.isSaving()) {
+            return Promise.resolve();
+        }
+
+        return new Promise((resolve) => {
+            scope.run(() => {
+                const stop = watch(options.isSaving, () => {
+                    stop();
+                    resolve();
+                });
+            });
+        });
+    }
+
+    async function refresh(): Promise<void> {
+        await saveFinished();
+        await options.reload();
+    }
 
     function onEntityChange({ changes }: EntityChangeNotification): void {
         const id = options.getId();
@@ -36,7 +57,7 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
             return;
         }
 
-        void options.reload();
+        void refresh();
     }
 
     onMounted(() => {
@@ -45,5 +66,6 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
 
     onBeforeUnmount(() => {
         unsubscribe?.();
+        scope.stop();
     });
 }

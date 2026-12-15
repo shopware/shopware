@@ -53,7 +53,12 @@ async function createWrapper() {
                 'sw-tree-item': await wrapTestComponent('sw-tree-item'),
                 'sw-vnode-renderer': await wrapTestComponent('sw-vnode-renderer', { sync: true }),
                 'sw-skeleton': true,
-                'sw-context-button': true,
+                'sw-context-button': { template: '<div><slot /></div>' },
+                'sw-context-menu-item': { template: '<button><slot /></button>' },
+                'sw-confirm-field': {
+                    emits: ['input'],
+                    template: '<input @input="$emit(\'input\', $event.target.value)" />',
+                },
                 'sw-modal': { template: '<div class="sw-modal"><slot /><slot name="modal-footer" /></div>' },
             },
             provide: {
@@ -63,6 +68,9 @@ async function createWrapper() {
                     create: () => ({
                         search,
                         delete: () => Promise.resolve(),
+                        // After a save, the tree creates the next category right away.
+                        create: () => createCategory('boots' in serverCategories ? 'sandals' : 'boots', null),
+                        save: (category: Category) => Promise.resolve(changeOnServer(category.id, category)),
                         saveAll: () => Promise.resolve(),
                         get: (id: string) =>
                             Promise.resolve({
@@ -164,6 +172,18 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
 
         expect(getTreeItem(wrapper, 'shoes').attributes('aria-expanded')).toBe('true');
         expect(getTreeItem(wrapper, 'shoes').attributes('aria-selected')).toBe('true');
+    });
+
+    /** @characterization */
+    it('should show the saved data of a new category and its parent', async () => {
+        const wrapper = await createWrapperWithSelectedCategory();
+        changeOnServer('root', { name: 'Catalogue' });
+
+        await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__after-action').trigger('click');
+        await wrapper.get('.sw-tree-detail__edit-tree-item').setValue('Boots');
+        await flushPromises();
+
+        expect([getName(wrapper, 'root'), getName(wrapper, 'boots')]).toEqual(['Catalogue', 'Boots']);
     });
 
     describe('when apps report category changes', () => {

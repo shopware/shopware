@@ -477,6 +477,7 @@ class RequestCriteriaBuilder
 
         $offset = $limit * ($page - 1);
         // An integer overflow turns the result into a float, see https://www.php.net/manual/en/language.types.integer.php#language.types.integer.overflow
+        // @phpstan-ignore function.alreadyNarrowedType
         if (!\is_int($offset)) {
             $searchRequestException->add(new InvalidPageQueryException($page), '/page');
 

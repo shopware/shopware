@@ -68,4 +68,15 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
 
         expect(wrapper.get('table').text()).toBe('3');
     });
+
+    /** @behavior */
+    it('should keep showing the variants without a loader while they reload after a product change', async () => {
+        const search = jest.fn(() => Promise.resolve(variants(5)));
+        const wrapper = await createWrapper(search);
+        search.mockReturnValueOnce(new Promise(() => {}));
+
+        await publishVariantChange();
+
+        expect(wrapper.get('table').attributes('aria-busy')).toBe('false');
+    });
 });

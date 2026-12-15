@@ -314,13 +314,16 @@ export default {
             });
         },
 
-        // Returns a promise that always settles, needed for inline edit error handling and refetches
-        async getList() {
+        // Returns a promise that always settles, needed for inline edit error handling and refetches.
+        // A refetch on product changes is silent: the grid keeps its rows instead of showing its loader.
+        async getList({ silent = false } = {}) {
             if (!this.product?.id || this.product.parentId) {
                 return;
             }
 
-            Shopware.Store.get('swProductDetail').setLoading(['variants', true]);
+            if (!silent) {
+                Shopware.Store.get('swProductDetail').setLoading(['variants', true]);
+            }
 
             try {
                 // Get criteria for search and for option sorting

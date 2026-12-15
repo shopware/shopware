@@ -239,5 +239,16 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
                 'Footwear',
             ]);
         });
+
+        /** @characterization */
+        it('should not request categories after it is unmounted', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            wrapper.unmount();
+            search.mockClear();
+
+            await report('upsert', 'shoes');
+
+            expect(search).not.toHaveBeenCalled();
+        });
     });
 });

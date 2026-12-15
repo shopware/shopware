@@ -652,6 +652,16 @@ The tool needs `<entity>:read` and `<entity>:update` for every entity named in `
 
 The tool belongs to the new `state` toolset, which replaces the `order` toolset of the deprecated tool.
 Add `?toolsets=state` to the MCP endpoint URL to advertise it, or find it with `shopware-tool-search`.
+### MCP tools can be marked as deprecated
+
+Mark a deprecated MCP tool with `meta` keys on its `#[McpTool]` attribute, optionally naming the tool that replaces it:
+
+```php
+#[McpTool(name: 'swag-order-export', meta: [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => 'swag-report-export'])]
+```
+
+The capabilities API (`/api/_action/mcp/tools` and `/api/_action/mcp/capabilities`) returns `deprecated` and `replacedBy` for every tool, and the MCP allowlist in the Administration shows a "Deprecated" badge for these tools.
+Keep stating the deprecation in the tool description as well, because that is what the model reads.
 
 ## API
 

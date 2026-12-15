@@ -7858,7 +7858,7 @@
   },
   "src/module/sw-integration/component/sw-integration-mcp-allowlist/sw-integration-mcp-allowlist.html.twig": {
     "vue/max-template-depth": {
-      "count": 21
+      "count": 20
     }
   },
   "src/module/sw-integration/index.js": {

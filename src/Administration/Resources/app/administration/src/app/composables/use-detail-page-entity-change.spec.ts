@@ -20,6 +20,7 @@ const testGlobals = global as typeof globalThis & {
     };
 };
 const { responses } = testGlobals.repositoryFactoryMock;
+let unmount = (): void => {};
 
 function respondWithApps(apps: { name: string; label: string }[]): void {
     const data = apps.map(({ name, label }) => ({
@@ -76,7 +77,8 @@ async function openDetailPage(reload = jest.fn(() => Promise.resolve())) {
     });
 
     await router.push({ name: 'sw.product.detail', params: { id: page.id } });
-    mount({ render: () => h(RouterView) }, { global: { plugins: [router, i18n] } });
+    const wrapper = mount({ render: () => h(RouterView) }, { global: { plugins: [router, i18n] } });
+    unmount = () => wrapper.unmount();
     await flushPromises();
 
     return { page, reload, router };
@@ -87,6 +89,10 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         testGlobals.activeAclRoles = ['app:read'];
         respondWithApps([{ name: 'SwagCopilot', label: 'Copilot' }]);
         Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
+    });
+
+    afterEach(() => {
+        unmount();
     });
 
     /** @characterization */

@@ -324,10 +324,11 @@ export default {
     created() {
         useDetailPageEntityChange({
             entity: 'cms_page',
-            // Apps change the live layout. A draft version is a separate copy, so it ignores those changes.
+            // No ID while a draft version is open, so the helper ignores every change: apps change the live layout.
             getId: () => (this.isLiveVersion ? this.pageId : null),
             reload: () => this.loadPage(this.pageId),
             hasUnsavedChanges: () => this.hasUnsavedChanges(),
+            // No saving flag: isLoading covers a save and its reload, and edits compare only with a loaded layout.
             isSaving: () => this.isLoading,
             listingRoute,
         });

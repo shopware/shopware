@@ -165,6 +165,30 @@ class McpFeedbackScrubberTest extends TestCase
             'Ask @octocat about it',
             'Ask [mention] about it',
         ];
+        yield 'mention with letters outside ascii' => [
+            'Ask @jörg and @Łukasz about it',
+            'Ask [mention] and [mention] about it',
+        ];
+        yield 'host with an internationalised label' => [
+            'Shop müller-shop.de and bäckerei-köln.de failed',
+            'Shop [host] and [host] failed',
+        ];
+        yield 'host with an internationalised label and top-level domain' => [
+            'Shops 例え.jp and пример.рф are down',
+            'Shops [host] and [host] are down',
+        ];
+        yield 'phone number in arabic-indic digits' => [
+            'Call +49 ١٥١ ٢٣٤٥٦٧٨٩ now',
+            'Call [number] now',
+        ];
+        yield 'number in devanagari digits' => [
+            'Order ०१२३४५६७८९ missing',
+            'Order [number] missing',
+        ];
+        yield 'ipv4 address in arabic-indic digits' => [
+            'IP ١٩٢.١٦٨.١.١ blocked',
+            'IP [ip] blocked',
+        ];
     }
 
     #[DataProvider('technicalContextProvider')]
@@ -220,6 +244,7 @@ class McpFeedbackScrubberTest extends TestCase
         yield 'literal with a line break' => ["Customer Jane\nDoe not found", ["Jane\nDoe"], 'Customer [redacted] not found'];
         yield 'literal with other whitespace than the text' => ["Customer Jane \t Doe not found", ['Jane Doe'], 'Customer [redacted] not found'];
         yield 'literal with compatibility characters' => ['Customer Ｊａｎｅ Ｄｏｅ not found', ['Ｊａｎｅ Ｄｏｅ'], 'Customer [redacted] not found'];
+        yield 'literal in another case outside ascii' => ['Customer JÖRG MÜLLER and élodie complained', ['Jörg Müller', 'ÉLODIE'], 'Customer [redacted] and [redacted] complained'];
         yield 'literal with an invisible character' => ['Customer Jane Doe not found', ["Ja\u{200B}ne Doe"], 'Customer [redacted] not found'];
         yield 'literal that contains text a rule matches' => ['Customer Alice alice@example.com not found', ['Alice alice@example.com'], 'Customer [redacted] not found'];
         yield 'literal that a rule only matches together with the text around it' => ['Call Jane 0151 2345678 now', ['Jane 0151'], 'Call [redacted] [number] now'];

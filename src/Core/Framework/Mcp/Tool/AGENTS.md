@@ -368,17 +368,18 @@ Add a test case there for every rule you add or change.
   It is scrubbed and capped like text, not checked against `McpToolError`, because the set of codes grows with the structured tool errors.
 - **What the server adds** (`McpFeedbackEnvironment`): Shopware version, protocol revision, client name and version, enabled toolsets, and the plugins and apps that own the tools involved.
   It never adds the shop URL, the principal or an id, and the shop's own host is removed from every free-text field even when no pattern would match it.
-- **Scrubbing rules.** Text is normalised (NFKC, invisible and control characters removed), then these are replaced by a placeholder in square brackets, which reads well in the form and the Sheet and is not mistaken for an HTML tag such as `<id>`:
+- **Scrubbing rules.** Text is normalised (NFKC, invisible and control characters removed, decimal digits of any script such as Arabic-Indic or Devanagari turned into ASCII digits), then these are replaced by a placeholder in square brackets, which reads well in the form and the Sheet and is not mistaken for an HTML tag such as `<id>`:
   - URLs, `mailto:` and `javascript:` links: `[url]`
   - email addresses: `[email]`
   - 32-digit hex ids, UUIDs and any hex string of 16 digits or more: `[id]`
   - IPv4 and IPv6 addresses, with port and zone: `[ip]`
-  - host names ending in a common top-level domain (`example.com`, `localhost`, `my-shop.de:8443`): `[host]`
+  - host names ending in a common top-level domain (`example.com`, `localhost`, `my-shop.de:8443`), internationalised labels included (`müller-shop.de`), and every host with a top-level domain outside ASCII (`пример.рф`) or in punycode: `[host]`
   - bearer tokens, JWTs, Shopware access keys (`SWIA...`, `SWUA...`, `SWSC...`, `SWPE...`) and words of 20 or more characters that mix letters and digits: `[token]`
   - numbers of 6 or more digits, and digit groups of 9 or more digits such as phone numbers or an IBAN: `[number]`
-  - `@name` mentions: `[mention]`
+  - `@name` mentions, also with letters outside ASCII (`@jörg`): `[mention]`
   - the shop host, and the values of an error's parameters, also nested ones, inside that error's message: `[redacted]`.
     These literals are normalised like the text and matched before the cut and before the rules above, so a value with a line break, compatibility characters or an email address inside is still removed as a whole.
+    They match case-insensitively with Unicode case folding, so `JÖRG MÜLLER` matches the literal `Jörg Müller`.
   - Error parameters keep their names and lose their values.
 - **What it leaves alone.** Dotted field paths (`product.manufacturer.name`), file names, short numbers, dates and times.
   Top-level domains that are also common field endings (`id`, `to`, `in`, `is`, `it`, `no`, `at`, `me`) are not treated as hosts.

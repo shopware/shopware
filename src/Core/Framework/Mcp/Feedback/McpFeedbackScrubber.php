@@ -172,6 +172,14 @@ class McpFeedbackScrubber
             $text = \is_string($normalized) ? $normalized : $text;
         }
 
+        // Compatibility normalization keeps Arabic-Indic, Devanagari and other decimal digits, which the number,
+        // phone and IP rules would not see, so every decimal digit becomes its ASCII form.
+        $text = (string) preg_replace_callback(
+            '/(?![0-9])\p{Nd}/u',
+            static fn (array $match): string => (string) \IntlChar::charDigitValue($match[0]),
+            $text,
+        );
+
         // Invisible format characters (zero-width space, bidi controls) could split a token so that no rule
         // matches it, and control characters have no place in a report.
         $text = (string) preg_replace('/\p{Cf}/u', '', $text);
@@ -209,8 +217,9 @@ class McpFeedbackScrubber
         $literals = array_filter($literals, static fn (string $literal): bool => mb_strlen($literal) >= self::MIN_LITERAL_LENGTH);
         usort($literals, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
 
+        // Unicode case folding, so "JÖRG MÜLLER" in the text still matches the literal "Jörg Müller".
         foreach ($literals as $literal) {
-            $text = str_ireplace($literal, self::LITERAL_MARKER, $text);
+            $text = (string) preg_replace('~' . preg_quote($literal, '~') . '~iu', self::LITERAL_MARKER, $text);
         }
 
         return $text;
@@ -234,7 +243,7 @@ class McpFeedbackScrubber
         $text = (string) preg_replace_callback('~\b[A-Za-z0-9_-]{20,}\b~', static fn (array $match): string => preg_match('/\d/', $match[0]) === 1 && preg_match('/[A-Za-z]/', $match[0]) === 1 ? self::PLACEHOLDER_TOKEN : $match[0], $text);
         $text = $this->replaceNumbers($text);
 
-        return (string) preg_replace('~(?<![\w@])@[A-Za-z0-9][A-Za-z0-9-]*~', self::PLACEHOLDER_MENTION, $text);
+        return (string) preg_replace('~(?<![\w@])@[\p{L}\p{N}][\p{L}\p{N}\p{M}-]*~u', self::PLACEHOLDER_MENTION, $text);
     }
 
     private function replaceIpv6(string $text): string
@@ -255,9 +264,17 @@ class McpFeedbackScrubber
     {
         $text = (string) preg_replace('~\blocalhost(?::\d{1,5})?\b~i', self::PLACEHOLDER_HOST, $text);
 
+        // Labels and top-level domains can be internationalised (`müller-shop.de`, `пример.рф`). A top-level
+        // domain outside ASCII is no field path or file name, so it counts as a host like a punycode one.
         return (string) preg_replace_callback(
-            '~\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?<tld>[a-z]{2,24}|xn--[a-z0-9-]{1,59})(?::\d{1,5})?\b~i',
-            static fn (array $match): string => \in_array(mb_strtolower($match['tld']), self::HOST_TLDS, true) || str_starts_with(mb_strtolower($match['tld']), 'xn--') ? self::PLACEHOLDER_HOST : $match[0],
+            '~\b(?:[\p{L}\p{N}](?:[\p{L}\p{N}\p{M}-]{0,61}[\p{L}\p{N}\p{M}])?\.)+(?<tld>\p{L}[\p{L}\p{M}]{1,23}|xn--[a-z0-9-]{1,59})(?::\d{1,5})?\b~iu',
+            static function (array $match): string {
+                $tld = mb_strtolower($match['tld']);
+
+                return \in_array($tld, self::HOST_TLDS, true) || str_starts_with($tld, 'xn--') || preg_match('/[^\x00-\x7F]/', $tld) === 1
+                    ? self::PLACEHOLDER_HOST
+                    : $match[0];
+            },
             $text,
         );
     }

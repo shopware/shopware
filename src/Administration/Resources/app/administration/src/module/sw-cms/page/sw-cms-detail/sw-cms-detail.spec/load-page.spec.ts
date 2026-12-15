@@ -85,7 +85,8 @@ describe('module/sw-cms/page/sw-cms-detail/load-page', () => {
             expect(createNotification).toHaveBeenCalledWith(
                 expect.objectContaining({
                     variant: 'error',
-                    title: 'Network Error',
+                    // The notification store drops a notification without a message.
+                    message: 'Network Error',
                 }),
             );
         });

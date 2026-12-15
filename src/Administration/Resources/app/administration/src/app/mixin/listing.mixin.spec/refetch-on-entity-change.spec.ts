@@ -79,4 +79,18 @@ describe('src/app/mixin/listing.mixin refetch on entity changes', () => {
 
         expect(search).not.toHaveBeenCalled();
     });
+
+    /** @characterization */
+    it('should go back one page silently when deletions empty the current page', async () => {
+        await openListPage('product');
+        search.mockResolvedValue(25);
+
+        await publish({ ...productChange, operation: 'delete' });
+
+        expect(router.currentRoute.value.query.page).toBe('1');
+        expect(search.mock.calls).toEqual([
+            [expect.objectContaining({ silent: true, page: 2 })],
+            [expect.objectContaining({ silent: true, page: 1 })],
+        ]);
+    });
 });

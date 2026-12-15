@@ -6,7 +6,7 @@
 import type Criteria from '@shopware-ag/meteor-admin-sdk/es/data/Criteria';
 import { defineComponent } from 'vue';
 import type { LocationQuery, RouteLocationNamedRaw } from 'vue-router';
-import { refetchOnEntityChange } from 'src/app/helper/refetch-on-entity-change.helper';
+import { useListingRefetch } from 'src/app/helper/refetch-on-entity-change.helper';
 
 /* @private */
 export {};
@@ -39,7 +39,7 @@ export default Shopware.Mixin.register(
             freshSearchTerm: boolean;
             previousRouteName: string;
             refetchOnChangeOf: string | null;
-            stopRefetchOnChange: (() => void) | null;
+            refetchWritesRoute: boolean;
         } {
             return {
                 page: 1,
@@ -57,7 +57,7 @@ export default Shopware.Mixin.register(
                 previousRouteName: '',
                 // A page that sets the entity it lists refetches silently when apps report changes to it.
                 refetchOnChangeOf: null,
-                stopRefetchOnChange: null,
+                refetchWritesRoute: false,
             };
         },
 
@@ -99,6 +99,10 @@ export default Shopware.Mixin.register(
         },
 
         created() {
+            if (this.refetchOnChangeOf) {
+                useListingRefetch(this.refetchOnChangeOf, this, this.$router);
+            }
+
             this.previousRouteName = this.$route.name as string;
 
             if (this.disableRouteParams) {
@@ -120,16 +124,6 @@ export default Shopware.Mixin.register(
             }
         },
 
-        mounted() {
-            if (this.refetchOnChangeOf) {
-                this.stopRefetchOnChange = refetchOnEntityChange(this.refetchOnChangeOf, () => this.refetchSilently());
-            }
-        },
-
-        beforeUnmount() {
-            this.stopRefetchOnChange?.();
-        },
-
         beforeRouteLeave(to) {
             const targetRouteName = typeof to !== 'string' && 'name' in to ? to.name : undefined;
 
@@ -145,7 +139,7 @@ export default Shopware.Mixin.register(
         watch: {
             // Watch for changes in query parameters and update listing
             $route(newRoute, oldRoute) {
-                if (this.disableRouteParams || oldRoute.name !== newRoute.name) {
+                if (this.disableRouteParams || this.refetchWritesRoute || oldRoute.name !== newRoute.name) {
                     return;
                 }
 
@@ -364,16 +358,6 @@ export default Shopware.Mixin.register(
 
             onRefresh() {
                 this.getList();
-            },
-
-            async refetchSilently() {
-                // The pages' `getList` overrides can return a promise.
-                await Promise.resolve(this.getList({ silent: true }));
-
-                // Deletions can empty the current page.
-                if (this.page > 1 && this.page > this.maxPage) {
-                    this.onPageChange({ page: this.page - 1, limit: this.limit });
-                }
             },
 
             // A refetch on entity changes passes `{ silent: true }`: the page keeps its rows instead of showing its loader.

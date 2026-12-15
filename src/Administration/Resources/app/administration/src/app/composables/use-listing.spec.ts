@@ -411,4 +411,18 @@ describe('src/app/composables/use-listing refetch on entity changes', () => {
 
         expect(loads).toEqual([]);
     });
+
+    /** @characterization */
+    it('should go back one page silently when deletions empty the current page', async () => {
+        const { listing, loads, router } = await openListPage('product');
+        listing.total.value = 25;
+
+        await publish({ ...productChange, operation: 'delete' });
+
+        expect(router.currentRoute.value.query.page).toBe('1');
+        expect(loads).toEqual([
+            { silent: true, page: 2, term: 'shirt' },
+            { silent: true, page: 1, term: 'shirt' },
+        ]);
+    });
 });

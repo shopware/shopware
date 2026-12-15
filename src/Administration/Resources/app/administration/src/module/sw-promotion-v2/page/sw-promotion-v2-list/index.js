@@ -1,6 +1,7 @@
 /**
  * @sw-package checkout
  */
+import { createListingLoads } from 'src/app/helper/listing-load.helper';
 import template from './sw-promotion-v2-list.html.twig';
 import './sw-promotion-v2-list.scss';
 
@@ -25,6 +26,8 @@ export default {
             sortDirection: 'DESC',
             searchConfigEntity: 'promotion',
             refetchOnChangeOf: 'promotion',
+            /** @private */
+            listingLoads: createListingLoads(this, 'listing'),
         };
     },
 
@@ -78,7 +81,7 @@ export default {
     methods: {
         // A silent load leaves the loading state alone, so the grid keeps its rows and swaps them in place.
         async getList({ silent = false } = {}) {
-            this.isLoading = silent ? this.isLoading : true;
+            const load = this.listingLoads.start({ silent });
 
             try {
                 let criteria;
@@ -89,18 +92,22 @@ export default {
                     criteria = await this.addQueryScores(this.term, this.promotionCriteria);
                 }
                 if (!this.entitySearchable) {
+                    load.end();
                     this.total = 0;
 
                     return false;
                 }
 
                 const searchResult = await this.promotionRepository.search(criteria);
-                this.total = searchResult.total;
-                this.promotions = searchResult;
+                if (load.end()) {
+                    this.total = searchResult.total;
+                    this.promotions = searchResult;
+                }
 
                 return this.promotions;
-            } finally {
-                this.isLoading = false;
+            } catch (error) {
+                load.end();
+                throw error;
             }
         },
 

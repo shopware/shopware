@@ -1,74 +1,12 @@
 /**
  * @sw-package inventory
  */
-import { config, shallowMount } from '@vue/test-utils';
 import { toRef, watch } from 'vue';
-import { createMemoryHistory, createRouter, type Router } from 'vue-router';
-import type { EntityChange } from 'src/app/service/entity-change.service';
 import 'src/module/sw-settings-seo/component/sw-seo-url/store';
-import { copilot } from 'src/module/sw-product/component/sw-product-variants/sw-product-variants-overview/sw-product-variants-overview.spec/fixtures';
-
-// The page uses the router of the test, not the $route and $router mocks of the Jest setup.
-delete config.global.mocks.$route;
-delete config.global.mocks.$router;
-
-const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };
-type Responses = { addResponse(response: { method: string; url: string; response: object }): void };
-const { responses } = (global as unknown as { repositoryFactoryMock: { responses: Responses } }).repositoryFactoryMock;
-
-// The product the server returns from now on, with the fields its loader and change check read.
-// Without a name, the product is gone.
-function serverProduct(name?: string): void {
-    const purchasePrices = [{ currencyId: 'currency-id', net: 1, gross: 1, linked: true }];
-    const data = name
-        ? [{ id: 'product-id', type: 'product', attributes: { name, purchasePrices, extensions: {} }, relationships: {} }]
-        : [];
-    responses.addResponse({ method: 'POST', url: '/search/product', response: { data, meta: { total: data.length } } });
-}
-
-function productDetailStore() {
-    return Shopware.Store.get('swProductDetail');
-}
+import { openProductDetail, productChange, productDetailStore, publish, serverProduct } from './fixtures';
 
 function notifications(): unknown[] {
     return Object.values(Shopware.Store.get('notification').growlNotifications);
-}
-
-// Opens the detail page of the product the server has as "Shirt", and returns its router.
-async function openProductDetail(): Promise<Router> {
-    serverProduct('Shirt');
-    const product = await Shopware.Service('repositoryFactory')
-        .create('product')
-        .get('product-id' as EntityKey<'product'>);
-    productDetailStore().product = product as ReturnType<typeof productDetailStore>['product'];
-
-    const router = createRouter({
-        history: createMemoryHistory(),
-        routes: ['sw.product.index', 'sw.product.detail'].map((name) => ({ name, path: `/${name}`, component: {} })),
-    });
-    await router.push({ name: 'sw.product.detail' });
-
-    shallowMount(await wrapTestComponent('sw-product-detail', { sync: true }), {
-        props: { productId: 'product-id' },
-        global: {
-            plugins: [router],
-            provide: {
-                mediaService: {},
-                numberRangeService: {},
-                seoUrlService: {},
-                systemConfigApiService: {},
-                entityValidationService: {},
-            },
-        },
-    });
-    await flushPromises();
-
-    return router;
-}
-
-async function publish(change: EntityChange): Promise<void> {
-    Shopware.Service('entityChangeService').publish([change], copilot);
-    await flushPromises();
 }
 
 describe('module/sw-product/page/sw-product-detail entity changes', () => {
@@ -183,7 +121,7 @@ describe('module/sw-product/page/sw-product-detail entity changes', () => {
 
     /** @characterization */
     it('should open the product listing and say so when an app deleted the product', async () => {
-        const router = await openProductDetail();
+        const { router } = await openProductDetail();
 
         await publish({ ...productChange, operation: 'delete' });
 
@@ -207,7 +145,7 @@ describe('module/sw-product/page/sw-product-detail entity changes', () => {
 
     /** @characterization */
     it('should open the product listing and say so when the changed product is gone', async () => {
-        const router = await openProductDetail();
+        const { router } = await openProductDetail();
         serverProduct();
 
         await publish(productChange);

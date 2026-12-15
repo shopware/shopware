@@ -12,20 +12,30 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Content\Category\CategoryDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductProperty\ProductPropertyDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionDefinition;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\SearchRanking;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\CustomField\CustomFieldService;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Shopware\Elasticsearch\Framework\AbstractElasticsearchDefinition;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\CriteriaParser;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchTokenizer;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\ElasticsearchRegistry;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * @internal
@@ -34,6 +44,44 @@ use Shopware\Elasticsearch\Framework\ElasticsearchRegistry;
 #[CoversClass(ElasticsearchHelper::class)]
 class ElasticsearchHelperTest extends TestCase
 {
+    public function testOnlyUnrestrictedProductBucketsUseFlatIds(): void
+    {
+        $registry = new StaticDefinitionInstanceRegistry(
+            [ProductDefinition::class, ProductPropertyDefinition::class, PropertyGroupOptionDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class)
+        );
+        $helper = new ElasticsearchHelper(
+            'test',
+            true,
+            true,
+            'prefix',
+            true,
+            static::createStub(Client::class),
+            static::createStub(ElasticsearchRegistry::class),
+            new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage()),
+            static::createStub(LoggerInterface::class),
+            static::createStub(SystemConfigService::class),
+            10,
+            new ElasticsearchTokenizer(),
+        );
+        $criteria = new Criteria();
+        $properties = new TermsAggregation('properties', 'product.properties.id', 25);
+        $criteria->addAggregation($properties);
+        $criteria->addAggregation(new TermsAggregation('options', 'product.options.id'));
+        $criteria->addAggregation(new FilterAggregation('restricted', $properties, [new EqualsFilter('product.properties.groupId', 'group')]));
+        $search = new Search();
+
+        $helper->addAggregations($registry->getByEntityName('product'), $criteria, $search, Context::createDefaultContext());
+
+        $buckets = $search->toArray()['aggregations'];
+        static::assertSame('propertyIds', $buckets['properties']['terms']['field']);
+        static::assertSame('25', $buckets['properties']['terms']['size']);
+        static::assertSame('optionIds', $buckets['options']['terms']['field']);
+        static::assertSame('properties', $buckets['restricted']['nested']['path']);
+        static::assertSame('product.properties.id', $properties->getField());
+    }
+
     public function testLogAndThrowException(): void
     {
         $logger = $this->createMock(LoggerInterface::class);

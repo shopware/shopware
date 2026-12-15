@@ -319,7 +319,7 @@ export default {
     created() {
         useDetailPageEntityChange({
             entity: 'cms_page',
-            // A draft version is a copy of the layout, so changes to the layout don't concern it.
+            // Apps change the live layout. A draft version is a separate copy, so it ignores those changes.
             getId: () => (this.isLiveVersion ? this.pageId : null),
             reload: () => this.loadPage(this.pageId),
             hasUnsavedChanges: () => this.hasUnsavedChanges(),

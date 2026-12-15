@@ -8,6 +8,8 @@ import { createRouter, createWebHashHistory } from 'vue-router';
 import type { LocationQueryRaw } from 'vue-router';
 import type { EntityChange } from 'src/app/service/entity-change.service';
 import type { Extension } from 'src/app/store/extensions.store';
+import useListing from 'src/app/composables/use-listing';
+import type { UseListingReturn } from 'src/app/composables/use-listing';
 
 type LoadOptions = { silent?: boolean } | undefined;
 type ListingState = { page: number; term?: string; sortBy: string | null };
@@ -33,8 +35,30 @@ function mixinPage({ refetchOnChangeOf, search }: ListingSetup) {
     });
 }
 
+function composablePage({ refetchOnChangeOf, search }: ListingSetup) {
+    return defineComponent({
+        template: '<div></div>',
+        setup() {
+            const listing: UseListingReturn = useListing({
+                refetchOnChangeOf,
+                async getList(options) {
+                    const { page, term, sortBy } = listing;
+                    listing.total.value = await search(options, {
+                        page: page.value,
+                        term: term.value,
+                        sortBy: sortBy.value,
+                    });
+                },
+            });
+
+            return {};
+        },
+    });
+}
+
 describe.each([
     ['listing mixin', mixinPage],
+    ['useListing composable', composablePage],
 ])('refetch on entity change through the %s', (_, page) => {
     let unmount: () => void;
 

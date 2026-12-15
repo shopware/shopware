@@ -48,6 +48,8 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-removed-public-api-'
 const dataFile = path.join(directory, 'public-api.json');
 
 fs.writeFileSync(dataFile, JSON.stringify(DATA));
+fs.writeFileSync(path.join(directory, 'without-major.json'), JSON.stringify({ ...DATA, majorVersion: undefined }));
+fs.writeFileSync(path.join(directory, 'next-layout.json'), JSON.stringify({ ...DATA, version: 2 }));
 
 const options = [{ dataFile }];
 const template = (body) => `<template>\n${body}\n</template>`;
@@ -103,6 +105,16 @@ describe('no-removed-public-api', () => {
                 name: 'nothing without a data file',
                 code: "Shopware.Component.override('sw-order-legacy-card', { methods: { a() { this.onSave(); } } });",
                 options: [{ dataFile: path.join(directory, 'missing.json') }],
+            },
+            {
+                name: 'nothing with a data file without a major',
+                code: "Shopware.Component.override('sw-order-legacy-card', {});",
+                options: [{ dataFile: path.join(directory, 'without-major.json') }],
+            },
+            {
+                name: 'nothing with a data file of another layout',
+                code: "Shopware.Component.override('sw-order-legacy-card', {});",
+                options: [{ dataFile: path.join(directory, 'next-layout.json') }],
             },
         ],
         invalid: [

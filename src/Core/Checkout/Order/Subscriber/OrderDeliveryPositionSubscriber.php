@@ -32,9 +32,9 @@ class OrderDeliveryPositionSubscriber implements EventSubscriberInterface
     {
         $inserts = array_filter(
             $event->getCommandsForEntity(OrderDeliveryDefinition::ENTITY_NAME),
-            static fn (WriteCommand $command) => $command instanceof InsertCommand && $command->hasField('order_id')
+            static fn (WriteCommand $command): bool => $command instanceof InsertCommand && $command->hasField('order_id')
         );
-        $insertsWithoutPosition = array_filter($inserts, static fn (WriteCommand $command) => !$command->hasField('position'));
+        $insertsWithoutPosition = array_filter($inserts, static fn (WriteCommand $command): bool => !$command->hasField('position'));
         if ($insertsWithoutPosition === []) {
             return;
         }

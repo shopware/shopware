@@ -81,7 +81,7 @@ class TieBreakerRankingTest extends TestCase
         $result = $this->createEntitySearcher()->search($definition, $criteria, Context::createDefaultContext());
 
         $resultKeys = array_map(
-            static fn (string $id) => self::$ids->getKey($id),
+            static fn (string $id): ?string => self::$ids->getKey($id),
             array_values($result->getIds())
         );
 

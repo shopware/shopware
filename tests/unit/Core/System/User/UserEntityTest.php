@@ -138,14 +138,14 @@ class UserEntityTest extends TestCase
     {
         yield 'password' => [
             static fn (UserEntity $user) => $user->setPassword('secret'),
-            static fn (UserEntity $user) => $user->getPassword(),
+            static fn (UserEntity $user): string => $user->getPassword(),
             'secret',
             'password',
         ];
 
         yield 'storeToken' => [
             static fn (UserEntity $user) => $user->setStoreToken('token'),
-            static fn (UserEntity $user) => $user->getStoreToken(),
+            static fn (UserEntity $user): ?string => $user->getStoreToken(),
             'token',
             'storeToken',
         ];

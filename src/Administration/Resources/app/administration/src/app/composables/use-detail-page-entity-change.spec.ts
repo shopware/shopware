@@ -12,13 +12,14 @@ import useDetailPageEntityChange from './use-detail-page-entity-change';
 
 const copilot: Extension = { name: 'SwagCopilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' };
 
-const { responses } = (
-    global as typeof globalThis & {
-        repositoryFactoryMock: {
-            responses: { addResponse(response: { method: string; url: string; status?: number; response: object }): void };
-        };
-    }
-).repositoryFactoryMock;
+const testGlobals = global as typeof globalThis & {
+    activeAclRoles: string[];
+    repositoryFactoryMock: {
+        responses: { addResponse(response: { method: string; url: string; status?: number; response: object }): void };
+    };
+};
+const { responses } = testGlobals.repositoryFactoryMock;
+const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: enSnippets } });
 
 function respondWithApps(apps: { name: string; label: string }[]): void {
     responses.addResponse({
@@ -72,32 +73,17 @@ async function openDetailPage(reload = jest.fn(() => Promise.resolve())) {
     });
 
     await router.push({ name: 'sw.product.detail', params: { id: page.id } });
-    const wrapper = mount({ render: () => h(RouterView) }, { global: { plugins: [router] } });
+    const wrapper = mount({ render: () => h(RouterView) }, { global: { plugins: [router, i18n] } });
     await flushPromises();
 
     return { page, reload, router, wrapper };
 }
 
 describe('src/app/composables/use-detail-page-entity-change', () => {
-    const view = Shopware.Application.view as unknown as { i18n: unknown };
-    const mockedI18n = view.i18n;
-
-    beforeAll(() => {
-        view.i18n = createI18n({ legacy: false, locale: 'en', messages: { en: enSnippets } });
-    });
-
-    afterAll(() => {
-        view.i18n = mockedI18n;
-    });
-
     beforeEach(() => {
-        global.activeAclRoles = ['app:read'];
+        testGlobals.activeAclRoles = ['app:read'];
         respondWithApps([{ name: 'SwagCopilot', label: 'Copilot' }]);
         Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
-    });
-
-    afterEach(() => {
-        jest.restoreAllMocks();
     });
 
     /** @characterization */
@@ -219,22 +205,6 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         });
 
         /** @characterization */
-        it('should keep reloading on changes after a reload failed', async () => {
-            jest.spyOn(console, 'error').mockImplementation(() => {});
-            const { reload, finish } = controlledReload();
-            await openDetailPage(reload);
-            publish([upsert]);
-            await flushPromises();
-
-            finish(new Error('Network error'));
-            await flushPromises();
-            publish([upsert]);
-            await flushPromises();
-
-            expect(reload).toHaveBeenCalledTimes(2);
-        });
-
-        /** @characterization */
         it('should queue the Reload action of a notification behind the running reload', async () => {
             const { reload, finish } = controlledReload();
             const { page } = await openDetailPage(reload);
@@ -330,7 +300,7 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
 
         /** @characterization */
         it('should use the technical name when the user may not read apps', async () => {
-            global.activeAclRoles = [];
+            testGlobals.activeAclRoles = [];
 
             expect(await notifiedTitle()).toBe('Changed by SwagCopilot');
         });

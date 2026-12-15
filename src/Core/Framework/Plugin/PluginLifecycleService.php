@@ -95,7 +95,7 @@ class PluginLifecycleService
         private readonly RequirementsValidator $requirementValidator,
         private readonly CacheItemPoolInterface $restartSignalCachePool,
         private readonly string $shopwareVersion,
-        private readonly SystemConfigService $systemConfigService,
+        private SystemConfigService $systemConfigService,
         private readonly CustomEntityPersister $customEntityPersister,
         private readonly CustomEntitySchemaUpdater $customEntitySchemaUpdater,
         private readonly PluginService $pluginService,
@@ -700,6 +700,13 @@ class PluginLifecycleService
         } catch (\LogicException) {
             // If symfony throws an exception when calling getContainer on a not booted kernel and catch it here
             throw PluginException::failedKernelReboot();
+        }
+
+        // Symfony 8 empties the old container on reboot, so its lazy services that were not used yet cannot be created anymore.
+        // Replace the lazy config service with the one of the new container.
+        // @deprecated tag:v6.8.0 - remove the check, Symfony 8 always empties the old container
+        if (!$this->container->initialized('kernel')) {
+            $this->systemConfigService = $newContainer->get(SystemConfigService::class);
         }
 
         $this->container = $newContainer;

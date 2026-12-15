@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Plugin;
 
 use Composer\Autoload\ClassLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -947,6 +948,55 @@ class PluginLifecycleServiceTest extends TestCase
         static::assertCount(2, $this->eventDispatcher->getEvents());
     }
 
+    #[DataProvider('kernelRebootProvider')]
+    public function testUninstallOfAnActivePluginDeletesThePluginConfigurationAfterTheKernelReboot(bool $rebootEmptiesTheOldContainer): void
+    {
+        $pluginEntityMock = $this->getPluginEntityMock();
+        $pluginEntityMock->setInstalledAt(new \DateTime());
+        $pluginEntityMock->setActive(true);
+        $context = Context::createDefaultContext(new SalesChannelApiSource(Uuid::randomHex()));
+
+        $this->cacheItemPoolInterfaceMock->method('getItem')->willReturn(new CacheItem());
+
+        $injectedSystemConfigService = $this->createMock(SystemConfigService::class);
+        $injectedSystemConfigService->expects($rebootEmptiesTheOldContainer ? $this->never() : $this->once())
+            ->method('deletePluginConfiguration');
+        $newSystemConfigService = $this->createMock(SystemConfigService::class);
+        $newSystemConfigService->expects($rebootEmptiesTheOldContainer ? $this->once() : $this->never())
+            ->method('deletePluginConfiguration');
+
+        $newContainer = new Container();
+        $newContainer->set('event_dispatcher', $this->eventDispatcher);
+        $newContainer->set(SystemConfigService::class, $newSystemConfigService);
+
+        $oldContainer = $this->container;
+        $oldContainer->setParameter('kernel.plugin_dir', 'tmp');
+        $oldContainer->set(KernelPluginLoader::class, new FakeKernelPluginLoader([['baseClass' => Plugin::class, 'active' => false]]));
+
+        $kernelMock = static::createStub(Kernel::class);
+        // the first call reads the plugin dir before the reboot, the second one takes the rebooted container
+        $kernelMock->method('getContainer')->willReturn($oldContainer, $newContainer);
+        if ($rebootEmptiesTheOldContainer) {
+            $kernelMock->method('reboot')->willReturnCallback(static function () use ($oldContainer): void {
+                $oldContainer->reset();
+            });
+        }
+        $oldContainer->set('kernel', $kernelMock);
+
+        $this->pluginMock->expects($this->once())->method('uninstall');
+
+        $this->createService(systemConfigService: $injectedSystemConfigService)->uninstallPlugin($pluginEntityMock, $context);
+
+        static::assertNull($pluginEntityMock->getInstalledAt());
+    }
+
+    public static function kernelRebootProvider(): \Generator
+    {
+        yield 'reboot that empties the old container, as Symfony 8 does' => [true];
+        // @deprecated tag:v6.8.0 - remove this case, Symfony 8 always empties the old container
+        yield 'reboot that keeps the old container, as Symfony 7 does' => [false];
+    }
+
     public function testDeactivatePluginUpdateException(): void
     {
         $pluginEntityMock = $this->getPluginEntityMock();
@@ -1140,6 +1190,7 @@ class PluginLifecycleServiceTest extends TestCase
         ?CustomFieldSetPersister $customFieldSetPersister = null,
         ?EventDispatcherInterface $eventDispatcher = null,
         ?AssetService $assetService = null,
+        ?SystemConfigService $systemConfigService = null,
     ): PluginLifecycleService {
         return new PluginLifecycleService(
             $pluginRepo ?? $this->pluginRepoMock,
@@ -1152,7 +1203,7 @@ class PluginLifecycleServiceTest extends TestCase
             $requirementsValidator ?? $this->requirementsValidatorMock,
             $this->cacheItemPoolInterfaceMock,
             Kernel::SHOPWARE_FALLBACK_VERSION,
-            static::createStub(SystemConfigService::class),
+            $systemConfigService ?? static::createStub(SystemConfigService::class),
             static::createStub(CustomEntityPersister::class),
             static::createStub(CustomEntitySchemaUpdater::class),
             $pluginService ?? $this->pluginServiceMock,

@@ -230,11 +230,21 @@ export default {
 
         /**
          * Shows the category changes that apps report in place, without resetting the tree.
+         * New categories only appear next to loaded siblings, so a collapsed parent still loads all its children.
          */
-        onCategoryChanges({ changes }) {
-            const ids = changes.flatMap((change) => change.ids);
+        async onCategoryChanges({ changes }) {
+            const newIds = changes.flatMap((change) => change.ids).filter((id) => !this.loadedCategories[id]);
 
-            return this.reloadCategories([...Object.keys(this.loadedCategories), ...ids]);
+            await this.reloadCategories();
+
+            if (newIds.length === 0) {
+                return;
+            }
+
+            const newCategories = await this.categoryRepository.search(Criteria.fromCriteria(this.criteria).setIds(newIds));
+            this.addCategories(
+                newCategories.filter(({ parentId }) => this.categories.some((category) => category.parentId === parentId)),
+            );
         },
 
         loadActiveCategory() {

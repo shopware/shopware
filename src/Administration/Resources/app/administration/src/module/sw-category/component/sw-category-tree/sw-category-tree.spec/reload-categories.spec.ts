@@ -165,5 +165,17 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
                 'true',
             ]);
         });
+
+        /** @characterization */
+        it('should show all subcategories of a collapsed category that gets a new one, once it is expanded', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            serverCategories.boots = createCategory('boots', 'shoes');
+
+            await report('upsert', 'boots');
+            await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__toggle').trigger('click');
+            await flushPromises();
+
+            expect([getName(wrapper, 'sneakers'), getName(wrapper, 'boots')]).toEqual(['sneakers', 'boots']);
+        });
     });
 });

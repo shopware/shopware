@@ -201,7 +201,7 @@ describe('module/sw-cms/page/sw-cms-detail/load-page', () => {
 
             expect(shownText()).toBe('Autumn sale');
             expect(createNotification).toHaveBeenCalledWith(
-                expect.objectContaining({ title: 'global.entity-change.titleChanged' }),
+                expect.objectContaining({ title: 'global.entity-change.titleChangedByAnApp' }),
             );
         });
 
@@ -226,7 +226,7 @@ describe('module/sw-cms/page/sw-cms-detail/load-page', () => {
 
             expect(routerPush).toHaveBeenCalledWith({ name: 'sw.cms.index' });
             expect(createNotification).toHaveBeenCalledWith(
-                expect.objectContaining({ title: 'global.entity-change.titleDeleted' }),
+                expect.objectContaining({ title: 'global.entity-change.titleDeletedByAnApp' }),
             );
         });
     });

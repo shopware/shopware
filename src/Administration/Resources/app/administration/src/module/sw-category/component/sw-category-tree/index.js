@@ -56,7 +56,7 @@ export default {
             loadedParentIds: [],
             sortable: this.allowEdit,
             queuedCategoryChanges: [],
-            isRefreshingCategories: false,
+            categoryRefresh: Promise.resolve(),
         };
     },
 
@@ -217,8 +217,9 @@ export default {
         },
 
         /**
-         * Reloads the given categories in place. The tree is not reset,
-         * so expanded and checked categories stay as they are.
+         * Reloads the given categories, or all loaded ones, in place. The tree is not reset,
+         * so expanded and checked categories stay as they are. A category that is not loaded yet
+         * only appears next to loaded siblings, so a collapsed category still loads all its children.
          *
          * @private
          */
@@ -226,7 +227,9 @@ export default {
             const criteria = Criteria.fromCriteria(this.criteria).setIds([...new Set(ids)].filter((id) => id !== null));
 
             return this.categoryRepository.search(criteria).then((categories) => {
-                this.addCategories(categories);
+                this.addCategories(
+                    categories.filter(({ parentId }) => this.categories.some((category) => category.parentId === parentId)),
+                );
             });
         },
 
@@ -234,43 +237,24 @@ export default {
          * Refreshes the tree for the category changes that apps report. One refresh runs at a time;
          * the changes reported meanwhile are applied together in one more refresh.
          */
-        async onCategoryChanges({ changes }) {
+        onCategoryChanges({ changes }) {
+            if (this.queuedCategoryChanges.length === 0) {
+                const refresh = () => this.refreshCategories(this.queuedCategoryChanges.splice(0));
+                this.categoryRefresh = this.categoryRefresh.then(refresh, refresh);
+            }
+
             this.queuedCategoryChanges.push(...changes);
-
-            if (this.isRefreshingCategories) {
-                return;
-            }
-
-            this.isRefreshingCategories = true;
-            try {
-                while (this.queuedCategoryChanges.length > 0) {
-                    // eslint-disable-next-line no-await-in-loop -- refreshes must not overtake each other
-                    await this.refreshCategories(this.queuedCategoryChanges.splice(0));
-                }
-            } finally {
-                this.isRefreshingCategories = false;
-            }
         },
 
         /**
-         * Shows category changes in place, without resetting the tree.
-         * New categories only appear next to loaded siblings, so a collapsed parent still loads all its children.
+         * Removes deleted categories and reloads the loaded and the changed ones in place.
          */
-        async refreshCategories(changes) {
-            const idsOf = (operation) => changes.filter((change) => change.operation === operation).flatMap(({ ids }) => ids);
-            idsOf('delete').forEach((id) => this.removeFromStore(id));
-            const newIds = idsOf('upsert').filter((id) => !this.loadedCategories[id]);
+        refreshCategories(changes) {
+            changes
+                .filter(({ operation }) => operation === 'delete')
+                .forEach(({ ids }) => ids.forEach((id) => this.removeFromStore(id)));
 
-            await this.reloadCategories();
-
-            if (newIds.length === 0) {
-                return;
-            }
-
-            const newCategories = await this.categoryRepository.search(Criteria.fromCriteria(this.criteria).setIds(newIds));
-            this.addCategories(
-                newCategories.filter(({ parentId }) => this.categories.some((category) => category.parentId === parentId)),
-            );
+            return this.reloadCategories([...Object.keys(this.loadedCategories), ...changes.flatMap(({ ids }) => ids)]);
         },
 
         loadActiveCategory() {

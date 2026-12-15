@@ -80,6 +80,7 @@ data
   page: any  [private]
   showBulkDeleteModal: any  [private]
   total: any  [private]
+  unsubscribeEntityChanges: any  [private]
 
 computed
   detailPageLinkText: any  [private]

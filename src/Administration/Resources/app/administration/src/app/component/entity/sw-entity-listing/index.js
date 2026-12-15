@@ -169,6 +169,7 @@ export default {
             limit: this.criteriaLimit,
             total: 10,
             lastSortedColumn: null,
+            unsubscribeEntityChanges: null,
         };
     },
     computed: {
@@ -204,7 +205,7 @@ export default {
     },
 
     beforeUnmount() {
-        Shopware.Service('entityChangeService').unsubscribe(this.repository.entityName, this.deselectDeletedItems);
+        this.unsubscribeEntityChanges();
     },
 
     methods: {
@@ -215,7 +216,10 @@ export default {
                 this.applyResult(this.internalDataSource);
             }
 
-            Shopware.Service('entityChangeService').subscribe(this.repository.entityName, this.deselectDeletedItems);
+            this.unsubscribeEntityChanges = Shopware.Service('entityChangeService').subscribe(
+                this.repository.entityName,
+                this.deselectDeletedItems,
+            );
         },
 
         // Items that apps delete leave the selection, so bulk actions only target items that still exist.

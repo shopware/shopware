@@ -18,8 +18,6 @@ type CategoryTree = {
     reloadCategories(ids: Array<string | null>): Promise<void>;
 };
 
-type Reload = { ids: Array<string | null>; done: () => void };
-
 /**
  * Refreshes the category tree in place after the selected category is saved and when apps report category changes.
  * One refresh runs at a time; what is requested meanwhile is applied together in one more refresh.
@@ -30,19 +28,7 @@ type Reload = { ids: Array<string | null>; done: () => void };
  */
 export default function useCategoryTreeRefresh(tree: CategoryTree): (ids: Array<string | null>) => Promise<void> {
     const reportedChanges: EntityChange[] = [];
-    const reloads: Reload[] = [];
-
-    async function reload(requested: Reload[]): Promise<void> {
-        if (requested.length === 0) {
-            return;
-        }
-
-        try {
-            await tree.reloadCategories(requested.flatMap(({ ids }) => ids));
-        } finally {
-            requested.forEach(({ done }) => done());
-        }
-    }
+    const reloads: Array<{ ids: Array<string | null>; done: () => void }> = [];
 
     const requestRefresh = useLatestWinsRunner(async () => {
         const changes = reportedChanges.splice(0);
@@ -54,7 +40,11 @@ export default function useCategoryTreeRefresh(tree: CategoryTree): (ids: Array<
             }
         } finally {
             // The saved categories are reloaded also when the reported changes fail to apply.
-            await reload(requested);
+            if (requested.length > 0) {
+                await tree.reloadCategories(requested.flatMap(({ ids }) => ids)).finally(() => {
+                    requested.forEach(({ done }) => done());
+                });
+            }
         }
     });
 

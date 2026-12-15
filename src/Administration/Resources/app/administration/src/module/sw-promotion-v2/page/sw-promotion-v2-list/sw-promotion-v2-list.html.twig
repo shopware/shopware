@@ -111,6 +111,8 @@
                 @selection-change="updateSelection"
                 @page-change="onPageChange"
                 @column-sort="onSortColumn"
+                @inline-edit-save="listingLoads.afterInlineEdit"
+                @inline-edit-cancel="listingLoads.afterInlineEdit"
             >
 
                 {% block sw_promotion_v2_list_grid_columns %}

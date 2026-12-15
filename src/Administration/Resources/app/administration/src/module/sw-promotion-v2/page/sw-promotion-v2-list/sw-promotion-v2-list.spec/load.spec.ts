@@ -2,6 +2,7 @@
  * @sw-package checkout
  */
 import { shallowMount, type VueWrapper } from '@vue/test-utils';
+import type { ComponentPublicInstance } from 'vue';
 import type { EntityChange } from 'src/app/service/entity-change.service';
 
 type Promotion = { id: string; name: string };
@@ -63,7 +64,11 @@ async function createWrapper(query = {}) {
 describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
     let wrapper: VueWrapper;
 
-    const rowNames = () => wrapper.findAll('.sw-data-grid__cell--name').map((cell) => cell.text());
+    // The rows the page hands to its grid, not the ones the grid reloads itself after an inline edit.
+    const rowNames = () =>
+        (wrapper.findComponent('.sw-data-grid') as VueWrapper<ComponentPublicInstance<{ dataSource: Promotion[] }>>)
+            .props('dataSource')
+            .map((promotion) => promotion.name);
     // While the grid loads, it shows a skeleton instead of its rows.
     const showsRows = () => wrapper.find('tbody.sw-data-grid__body').exists();
 
@@ -154,6 +159,39 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
             await finishReload(searchResult('summer'));
 
             expect(showsRows()).toBe(false);
+        });
+    });
+
+    describe('while a row is in inline edit', () => {
+        beforeEach(async () => {
+            await wrapper.get('.sw-data-grid__cell--name').trigger('dblclick');
+            promotionSearch.mockResolvedValueOnce(searchResult('summer', 'winter'));
+            await publish(promotionChange);
+        });
+
+        /** @characterization */
+        it('keeps the rows when an app reports changes', () => {
+            expect(rowNames()).toEqual(['summer']);
+        });
+
+        /** @characterization */
+        it('reloads the rows once the edit is saved', async () => {
+            promotionSearch.mockResolvedValue(searchResult('summer', 'winter'));
+
+            await wrapper.get('.sw-data-grid__inline-edit-save').trigger('click');
+            await flushPromises();
+
+            expect(rowNames()).toEqual(['summer', 'winter']);
+        });
+
+        /** @characterization */
+        it('reloads the rows once the edit is cancelled', async () => {
+            promotionSearch.mockResolvedValue(searchResult('summer', 'winter'));
+
+            await wrapper.get('.sw-data-grid__inline-edit-cancel').trigger('click');
+            await flushPromises();
+
+            expect(rowNames()).toEqual(['summer', 'winter']);
         });
     });
 });

@@ -376,7 +376,15 @@ export default {
             this.isLoading = true;
 
             try {
-                this.page = await this.pageRepository.get(pageId, Shopware.Context.api, this.loadPageCriteria);
+                const page = await this.pageRepository.get(pageId, Shopware.Context.api, this.loadPageCriteria);
+
+                if (!page) {
+                    await this.onPageNotFound();
+
+                    return;
+                }
+
+                this.page = page;
                 this.cmsPageState.setCurrentPageType(this.page.type);
 
                 if (this.acl.can('system_config:read')) {
@@ -387,7 +395,7 @@ export default {
             } catch (exception) {
                 this.createNotificationError({
                     title: exception.message,
-                    message: exception.response.statusText,
+                    message: exception.response?.statusText,
                 });
 
                 warn(this._name, exception.message, exception.response);
@@ -397,6 +405,14 @@ export default {
                 this.restoreActiveBlock();
                 this.isLoading = false;
             }
+        },
+
+        async onPageNotFound() {
+            this.createNotificationError({
+                message: this.$t('sw-cms.detail.notification.messageLayoutNotFound'),
+            });
+
+            await this.$router.push({ name: 'sw.cms.index' });
         },
 
         async hydratePage() {

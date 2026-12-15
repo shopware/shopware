@@ -78,7 +78,11 @@ describe('scripts/extensionTooling/setup public API data', () => {
                 basePath: 'vendor/shopware/storefront/',
                 administrationPath: 'Resources/app/administration/src',
             },
-            { technicalName: 'acme-theme', basePath: 'custom/plugins/AcmeTheme/src/' },
+            {
+                technicalName: 'acme-theme',
+                basePath: 'custom/plugins/AcmeTheme/src/',
+                administrationPath: 'Resources/app/administration/src',
+            },
         ]);
         writeComponent('vendor/shopware/storefront/Resources/app/administration/src', 'sw-theme-example-detail');
         writeComponent('custom/plugins/AcmeTheme/src/Resources/app/administration/src', 'acme-theme-card');

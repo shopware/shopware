@@ -57,12 +57,16 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
     const scope = effectScope(true);
     let unsubscribe: (() => void) | null = null;
     let running = false;
-    let queued: (() => Promise<void>) | null = null;
+    let queued: (() => Promise<unknown>) | null = null;
 
     /**
      * Runs one job at a time. A job that arrives meanwhile replaces the queued one.
      */
-    async function schedule(job: () => Promise<void>): Promise<void> {
+    async function schedule(job: () => Promise<unknown>): Promise<void> {
+        if (!unsubscribe) {
+            return;
+        }
+
         queued = job;
 
         if (running) {
@@ -116,7 +120,7 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
             title: translate('titleChanged', values),
             message: translate('messageChanged', values),
             autoClose: false,
-            actions: [{ label: translate('buttonReload'), method: () => void options.reload() }],
+            actions: [{ label: translate('buttonReload'), method: () => void schedule(options.reload) }],
         });
     }
 
@@ -131,7 +135,14 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
         await options.reload();
     }
 
+    function stopListening(): void {
+        unsubscribe?.();
+        unsubscribe = null;
+        queued = null;
+    }
+
     async function leaveDeletedRecord(extension: Extension): Promise<void> {
+        stopListening();
         void router.push(options.listingRoute);
         const values = await notificationValues(extension);
 
@@ -163,7 +174,7 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
     });
 
     onBeforeUnmount(() => {
-        unsubscribe?.();
+        stopListening();
         scope.stop();
     });
 }

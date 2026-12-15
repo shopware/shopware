@@ -9,14 +9,14 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Migration\IndexerQueuer;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
-use Shopware\Core\Migration\V6_7\Migration1776792297ReindexCheapestPriceForCloseoutFilter;
+use Shopware\Core\Migration\V6_7\Migration1797322321ReindexCheapestPriceForCloseoutFilter;
 
 /**
  * @internal
  */
 #[Package('framework')]
-#[CoversClass(Migration1776792297ReindexCheapestPriceForCloseoutFilter::class)]
-class Migration1776792297ReindexCheapestPriceForCloseoutFilterTest extends TestCase
+#[CoversClass(Migration1797322321ReindexCheapestPriceForCloseoutFilter::class)]
+class Migration1797322321ReindexCheapestPriceForCloseoutFilterTest extends TestCase
 {
     private Connection $connection;
 
@@ -38,12 +38,12 @@ class Migration1776792297ReindexCheapestPriceForCloseoutFilterTest extends TestC
 
     public function testGetCreationTimestamp(): void
     {
-        static::assertSame(1776792297, (new Migration1776792297ReindexCheapestPriceForCloseoutFilter())->getCreationTimestamp());
+        static::assertSame(1797322321, (new Migration1797322321ReindexCheapestPriceForCloseoutFilter())->getCreationTimestamp());
     }
 
     public function testCheapestPriceIndexingIsRegistered(): void
     {
-        $migration = new Migration1776792297ReindexCheapestPriceForCloseoutFilter();
+        $migration = new Migration1797322321ReindexCheapestPriceForCloseoutFilter();
         $migration->update($this->connection);
         $migration->update($this->connection);
 

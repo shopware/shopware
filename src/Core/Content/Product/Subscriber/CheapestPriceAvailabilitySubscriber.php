@@ -6,9 +6,11 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingMessage;
+use Shopware\Core\Content\Product\Events\ProductBackInStockEvent;
+use Shopware\Core\Content\Product\Events\ProductIndexerEvent;
 use Shopware\Core\Content\Product\Events\ProductNoLongerAvailableEvent;
 use Shopware\Core\Content\Product\Events\ProductStockAlteredEvent;
-use Shopware\Core\Content\Product\Stock\StockStorage;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -17,34 +19,16 @@ use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * Keeps the persisted cheapest price in sync with runtime availability changes.
- *
- * The cheapest price container persists `is_closeout` / `available` per variant so
- * unavailable closeout variants can be excluded from the cheapest price aggregation
- * (see issue #16239). Stock changes caused by orders bypass the product indexer
- * ({@see StockStorage::alter()} updates the `available` flag with plain SQL), so the
- * persisted flags would stay stale until the next product write.
- *
- * {@see ProductNoLongerAvailableEvent} alone is not enough to act on: it is also
- * dispatched while the product indexer recomputes the available flag during regular
- * product writes, where the cheapest price is updated anyway. Therefore the flipped
- * ids are only collected, and a cheapest-price-only indexing run is scheduled once
- * {@see ProductStockAlteredEvent} confirms the change originated from a runtime
- * stock alteration (orders being placed, cancelled or refunded).
- *
  * @internal
  */
 #[Package('inventory')]
 class CheapestPriceAvailabilitySubscriber implements EventSubscriberInterface, ResetInterface
 {
     /**
-     * @var list<string>
+     * @var array<string, true>
      */
     private array $flippedProductIds = [];
 
-    /**
-     * @internal
-     */
     public function __construct(
         private readonly Connection $connection,
         private readonly EntityIndexerRegistry $indexerRegistry,
@@ -56,25 +40,37 @@ class CheapestPriceAvailabilitySubscriber implements EventSubscriberInterface, R
     {
         return [
             ProductNoLongerAvailableEvent::class => 'onAvailabilityFlipped',
+            ProductBackInStockEvent::class => 'onAvailabilityFlipped',
             ProductStockAlteredEvent::class => 'scheduleCheapestPriceUpdate',
+            ProductIndexerEvent::class => 'forgetIndexedProducts',
         ];
     }
 
-    /**
-     * Collects the products whose `available` flag actually changed - in either
-     * direction, the event is dispatched for every flag change.
-     */
-    public function onAvailabilityFlipped(ProductNoLongerAvailableEvent $event): void
+    public function onAvailabilityFlipped(ProductNoLongerAvailableEvent|ProductBackInStockEvent $event): void
     {
-        $this->flippedProductIds = \array_values(\array_unique([...$this->flippedProductIds, ...$event->getIds()]));
+        foreach ($event->getIds() as $id) {
+            $this->flippedProductIds[strtolower($id)] = true;
+        }
     }
 
     public function scheduleCheapestPriceUpdate(ProductStockAlteredEvent $event): void
     {
-        $flippedIds = \array_values(\array_intersect($this->flippedProductIds, $event->getIds()));
-        $this->flippedProductIds = [];
+        $flippedIds = [];
+        foreach ($event->getIds() as $id) {
+            $id = strtolower($id);
 
-        if ($flippedIds === []) {
+            if (isset($this->flippedProductIds[$id])) {
+                $flippedIds[] = $id;
+                unset($this->flippedProductIds[$id]);
+            }
+        }
+
+        $context = $event->getContext();
+
+        if ($flippedIds === []
+            || $context->getVersionId() !== Defaults::LIVE_VERSION
+            || $context->hasState(EntityIndexerRegistry::DISABLE_INDEXING)
+        ) {
             return;
         }
 
@@ -84,19 +80,35 @@ class CheapestPriceAvailabilitySubscriber implements EventSubscriberInterface, R
             return;
         }
 
-        $parentIds = $this->mapToParentIds($flippedIds, $event->getContext()->getVersionId());
+        $flippedIds = \array_values(\array_unique($flippedIds));
+        $parentIds = $this->mapToParentIds($flippedIds);
 
         if ($parentIds === []) {
             return;
         }
 
-        $message = new ProductIndexingMessage($parentIds, null, $event->getContext());
+        $message = new ProductIndexingMessage(\array_values(\array_unique([...$parentIds, ...$flippedIds])));
         $message->setIndexer($indexer->getName());
-        // Only the availability flags changed, the price data itself is unchanged,
-        // so every other updater of the product indexer can be skipped
-        $message->setSkip(\array_diff($indexer->getOptions(), [ProductIndexer::CHEAPEST_PRICE_UPDATER]));
+        EntityIndexerRegistry::addOnlyAllowedIndexers($message, $indexer->getOptions(), $context);
+        $message->addSkip(
+            ProductIndexer::STATES_UPDATER,
+            'product.seo-url',
+            ...\array_diff($indexer->getOptions(), [ProductIndexer::CHEAPEST_PRICE_UPDATER])
+        );
+        EntityIndexerRegistry::addSkips($message, $context);
+
+        if (!$message->allow(ProductIndexer::CHEAPEST_PRICE_UPDATER)) {
+            return;
+        }
 
         $this->messageBus->dispatch($message);
+    }
+
+    public function forgetIndexedProducts(ProductIndexerEvent $event): void
+    {
+        foreach ($event->getIds() as $id) {
+            unset($this->flippedProductIds[strtolower($id)]);
+        }
     }
 
     public function reset(): void
@@ -105,21 +117,12 @@ class CheapestPriceAvailabilitySubscriber implements EventSubscriberInterface, R
     }
 
     /**
-     * The cheapest price updater operates on parent ids, the event carries the
-     * ids of the products whose availability flipped (mostly variants).
-     *
      * @param list<string> $ids
      *
      * @return list<string>
      */
-    private function mapToParentIds(array $ids, string $versionId): array
+    private function mapToParentIds(array $ids): array
     {
-        $ids = \array_unique(\array_filter($ids));
-
-        if ($ids === []) {
-            return [];
-        }
-
         /** @var list<string> $parentIds */
         $parentIds = $this->connection->fetchFirstColumn(
             'SELECT DISTINCT LOWER(HEX(COALESCE(`parent_id`, `id`)))
@@ -128,7 +131,7 @@ class CheapestPriceAvailabilitySubscriber implements EventSubscriberInterface, R
              AND `version_id` = :version',
             [
                 'ids' => Uuid::fromHexToBytesList($ids),
-                'version' => Uuid::fromHexToBytes($versionId),
+                'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
             ],
             ['ids' => ArrayParameterType::BINARY]
         );

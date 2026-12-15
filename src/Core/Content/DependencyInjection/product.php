@@ -105,6 +105,7 @@ use Shopware\Core\Content\Product\SalesChannel\Document\ProductDocumentRoute;
 use Shopware\Core\Content\Product\SalesChannel\FindVariant\FindProductVariantRoute;
 use Shopware\Core\Content\Product\SalesChannel\Garan\AbstractGaranLabelRoute;
 use Shopware\Core\Content\Product\SalesChannel\Garan\GaranLabelRoute;
+use Shopware\Core\Content\Product\SalesChannel\HiddenCloseoutVariantLoader;
 use Shopware\Core\Content\Product\SalesChannel\Listing\Filter\AbstractListingFilterHandler;
 use Shopware\Core\Content\Product\SalesChannel\Listing\Filter\ManufacturerListingFilterHandler;
 use Shopware\Core\Content\Product\SalesChannel\Listing\Filter\PriceListingFilterHandler;
@@ -401,6 +402,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(MeasurementUnitConverter::class),
             service('request_stack'),
             service(Connection::class),
+            service(HiddenCloseoutVariantLoader::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -960,6 +962,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('messenger.message_handler');
 
     $services->set(ProductCloseoutFilterFactory::class);
+
+    $services->set(HiddenCloseoutVariantLoader::class);
 
     $services->set(ProductNumberFkResolver::class)
         ->args([

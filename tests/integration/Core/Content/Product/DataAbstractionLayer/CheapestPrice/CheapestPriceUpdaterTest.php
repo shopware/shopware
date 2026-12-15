@@ -149,6 +149,38 @@ class CheapestPriceUpdaterTest extends TestCase
         static::assertNotNull($this->fetchOwnCheapestPrice($ids->get('parent')));
     }
 
+    public function testHiddenCloseoutVariantsFollowTheStockInsteadOfTheStoredAvailableFlag(): void
+    {
+        $ids = new IdsCollection();
+        $context = Context::createDefaultContext();
+
+        $this->getContainer()->get('product.repository')->create([
+            (new ProductBuilder($ids, 'parent'))
+                ->price(20.0)
+                ->closeout()
+                ->variant((new ProductBuilder($ids, 'soldOut'))->stock(0)->build())
+                ->variant((new ProductBuilder($ids, 'restocked'))->stock(10)->build())
+                ->build(),
+        ], $context);
+
+        $connection = $this->getContainer()->get(Connection::class);
+        $connection->executeStatement(
+            'UPDATE product SET available = :available WHERE id = :id',
+            ['available' => 1, 'id' => Uuid::fromHexToBytes($ids->get('soldOut'))]
+        );
+        $connection->executeStatement(
+            'UPDATE product SET available = :available WHERE id = :id',
+            ['available' => 0, 'id' => Uuid::fromHexToBytes($ids->get('restocked'))]
+        );
+
+        $updater = new CheapestPriceUpdater($connection, new CheapestPriceQuantitySelector(), $this->getContainer()->get('event_dispatcher'));
+        $updater->update([$ids->get('parent')], $context);
+
+        $container = Serialization::assertUnserializedInstanceOf(CheapestPriceContainer::class, (string) $this->fetchOwnCheapestPrice($ids->get('parent')));
+
+        static::assertSame([$ids->get('soldOut') => true], $container->getVars()['hiddenCloseoutVariantIds']);
+    }
+
     private function fetchOwnCheapestPrice(string $productId): ?string
     {
         $value = $this->getContainer()->get(Connection::class)->fetchOne(

@@ -213,12 +213,6 @@ class CheapestPriceUpdater
             'IFNULL(product.purchase_unit, parent.purchase_unit) as purchase_unit',
             'IFNULL(product.reference_unit, parent.reference_unit) as reference_unit',
             'IFNULL(product.min_purchase, parent.min_purchase) as min_purchase',
-            // Note: a variant without its own pricing row inherits the parent's
-            // `is_closeout` flag via IFNULL. `available` is NOT inherited because
-            // it is recomputed per-row by the stock indexer, so a variant pricing
-            // row always carries the variant's own availability.
-            'IFNULL(product.is_closeout, parent.is_closeout) as is_closeout',
-            'product.available as available',
             'price.price',
         );
 
@@ -253,12 +247,12 @@ class CheapestPriceUpdater
             'IFNULL(product.purchase_unit, parent.purchase_unit) as purchase_unit',
             'IFNULL(product.reference_unit, parent.reference_unit) as reference_unit',
             'IFNULL(product.is_closeout, parent.is_closeout) as is_closeout',
-            'product.available as available',
+            'IFNULL(product.stock >= IFNULL(product.min_purchase, parent.min_purchase), 0) as available',
             'product.child_count as child_count',
         );
 
         $query->from('product', 'product');
-        $query->leftJoin('product', 'product', 'parent', 'product.parent_id = parent.id');
+        $query->leftJoin('product', 'product', 'parent', 'product.parent_id = parent.id AND parent.version_id = product.version_id');
         $query->andWhere('product.id IN (:ids) OR product.parent_id IN (:ids)');
         $query->andWhere('product.version_id = :version');
         $query->andWhere('IFNULL(product.active, parent.active) = 1 OR product.child_count > 0'); // always load parent products
@@ -280,12 +274,16 @@ class CheapestPriceUpdater
         $grouped = [];
         foreach ($data as $row) {
             $row['price'] = json_decode((string) $row['price'], true, 512, \JSON_THROW_ON_ERROR);
-            $row['is_closeout'] = (bool) ($row['is_closeout'] ?? false);
-            $row['available'] = (bool) ($row['available'] ?? true);
             $grouped[(string) $row['parent_id']][(string) $row['variant_id']][(string) $row['rule_id']] = $row;
         }
 
+        $hiddenCloseoutVariantIds = [];
         foreach ($defaults as $row) {
+            if ((int) $row['child_count'] === 0 && (bool) $row['is_closeout'] && !(bool) $row['available']) {
+                $hiddenCloseoutVariantIds[(string) $row['parent_id']][(string) $row['variant_id']] = true;
+            }
+            unset($row['is_closeout'], $row['available']);
+
             if ($row['price'] === null) {
                 $grouped[(string) $row['parent_id']][(string) $row['variant_id']]['default'] = null;
 
@@ -294,8 +292,6 @@ class CheapestPriceUpdater
 
             $row['price'] = json_decode((string) $row['price'], true, 512, \JSON_THROW_ON_ERROR);
             $row['price'] = $this->normalizePrices($row['price']);
-            $row['is_closeout'] = (bool) ($row['is_closeout'] ?? false);
-            $row['available'] = (bool) ($row['available'] ?? true);
 
             if ($row['child_count'] > 0) {
                 $grouped[(string) $row['parent_id']]['default'] = $row;
@@ -308,6 +304,10 @@ class CheapestPriceUpdater
 
         foreach ($grouped as $parentId => $variants) {
             $grouped[$parentId]['sales_channel_ids'] = $this->buildSalesChannelIds($parentId, array_keys($variants), $visibilityMap);
+
+            if (isset($hiddenCloseoutVariantIds[$parentId])) {
+                $grouped[$parentId]['hidden_closeout_variant_ids'] = $hiddenCloseoutVariantIds[$parentId];
+            }
         }
 
         return $grouped;

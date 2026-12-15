@@ -6,6 +6,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryEntity;
 use Shopware\Core\Content\MeasurementSystem\ProductMeasurement\ProductMeasurementEnum;
@@ -21,6 +22,8 @@ use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Product\ProductMaxPurchaseCalculator;
 use Shopware\Core\Content\Product\ProductVariationBuilder;
+use Shopware\Core\Content\Product\SalesChannel\AbstractHiddenCloseoutVariantLoader;
+use Shopware\Core\Content\Product\SalesChannel\HiddenCloseoutVariantLoader;
 use Shopware\Core\Content\Product\SalesChannel\Price\AbstractProductPriceCalculator;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
@@ -71,7 +74,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             static::createStub(AbstractMeasurementUnitConverter::class),
             new RequestStack(),
-            static::createStub(Connection::class)
+            static::createStub(Connection::class),
+            new HiddenCloseoutVariantLoader()
         );
 
         /** @var EntityLoadedEvent<ProductEntity|PartialEntity> $event */
@@ -99,7 +103,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             static::createStub(AbstractMeasurementUnitConverter::class),
             new RequestStack(),
-            static::createStub(Connection::class)
+            static::createStub(Connection::class),
+            new HiddenCloseoutVariantLoader()
         );
 
         /** @var SalesChannelEntityLoadedEvent<ProductEntity|PartialEntity> $event */
@@ -225,7 +230,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             static::createStub(AbstractMeasurementUnitConverter::class),
             new RequestStack(),
-            static::createStub(Connection::class)
+            static::createStub(Connection::class),
+            new HiddenCloseoutVariantLoader()
         );
 
         $cheapestPrice = new CheapestPriceContainer([]);
@@ -249,13 +255,9 @@ class ProductSubscriberTest extends TestCase
         $subscriber->salesChannelLoaded($event);
     }
 
-    /**
-     * Regression for #16239: when `core.listing.hideCloseoutProductsWhenOutOfStock`
-     * is enabled, the subscriber must resolve the cheapest price while hiding
-     * closeout variants that are out of stock, so listings never display a
-     * "from" price for a variant the customer can never purchase.
-     */
-    public function testSalesChannelLoadedSkipsUnavailableCloseoutVariantInCheapestPriceAggregation(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testSalesChannelLoadedSkipsUnavailableCloseoutVariantInCheapestPriceAggregation(bool $loadHiddenVariant): void
     {
         $salesChannelContext = Generator::generateSalesChannelContext();
         $salesChannelId = $salesChannelContext->getSalesChannelId();
@@ -275,8 +277,6 @@ class ProductSubscriberTest extends TestCase
                     'parent_id' => $parentId,
                     'purchase_unit' => 1.0,
                     'reference_unit' => 1.0,
-                    'is_closeout' => true,
-                    'available' => false,
                 ],
             ],
             $availableVariantId => [
@@ -290,14 +290,13 @@ class ProductSubscriberTest extends TestCase
                     'parent_id' => $parentId,
                     'purchase_unit' => 1.0,
                     'reference_unit' => 1.0,
-                    'is_closeout' => false,
-                    'available' => true,
                 ],
             ],
+            'hidden_closeout_variant_ids' => [$hiddenVariantId => true],
         ]);
 
         $entity = (new SalesChannelProductEntity())->assign([
-            'id' => $parentId,
+            'id' => $loadHiddenVariant ? $hiddenVariantId : $parentId,
             'cheapestPrice' => $cheapestPrice,
         ]);
 
@@ -313,7 +312,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             static::createStub(AbstractMeasurementUnitConverter::class),
             new RequestStack(),
-            static::createStub(Connection::class)
+            static::createStub(Connection::class),
+            new HiddenCloseoutVariantLoader()
         );
 
         /** @var SalesChannelEntityLoadedEvent<ProductEntity|PartialEntity> $event */
@@ -327,10 +327,76 @@ class ProductSubscriberTest extends TestCase
 
         $resolved = $entity->get('cheapestPrice');
         static::assertInstanceOf(CheapestPrice::class, $resolved);
-        static::assertSame($availableVariantId, $resolved->getVariantId());
+        static::assertSame($loadHiddenVariant ? $hiddenVariantId : $availableVariantId, $resolved->getVariantId());
         $firstPrice = $resolved->getPrice()->first();
         static::assertInstanceOf(Price::class, $firstPrice);
-        static::assertSame(100.0, $firstPrice->getGross());
+        static::assertSame($loadHiddenVariant ? 50.0 : 100.0, $firstPrice->getGross());
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testSalesChannelLoadedExcludesTheVariantsOfTheHiddenCloseoutVariantLoader(bool $hideCloseout): void
+    {
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $parentId = Uuid::randomHex();
+        $cheapVariantId = Uuid::randomHex();
+        $otherVariantId = Uuid::randomHex();
+
+        $priceRow = static fn (float $gross): array => [
+            'price' => [
+                ['currencyId' => Defaults::CURRENCY, 'gross' => $gross, 'net' => $gross, 'linked' => true],
+            ],
+            'is_ranged' => false,
+            'rule_id' => 'default',
+            'parent_id' => $parentId,
+            'purchase_unit' => null,
+            'reference_unit' => null,
+        ];
+
+        $cheapestPrice = new CheapestPriceContainer([
+            $cheapVariantId => ['default' => $priceRow(50.0)],
+            $otherVariantId => ['default' => $priceRow(100.0)],
+        ]);
+
+        $entity = (new SalesChannelProductEntity())->assign([
+            'id' => $parentId,
+            'cheapestPrice' => $cheapestPrice,
+        ]);
+
+        $loader = $this->createMock(AbstractHiddenCloseoutVariantLoader::class);
+        $loader->expects($hideCloseout ? $this->once() : $this->never())
+            ->method('load')
+            ->with([$parentId => $cheapestPrice], $salesChannelContext)
+            ->willReturn([$parentId => [$cheapVariantId => true]]);
+
+        $subscriber = new ProductSubscriber(
+            static::createStub(ProductVariationBuilder::class),
+            static::createStub(AbstractProductPriceCalculator::class),
+            static::createStub(AbstractPropertyGroupSorter::class),
+            static::createStub(ProductMaxPurchaseCalculator::class),
+            static::createStub(IsNewDetector::class),
+            new StaticSystemConfigService([
+                'core.listing.hideCloseoutProductsWhenOutOfStock' => $hideCloseout,
+            ]),
+            static::createStub(ProductMeasurementUnitBuilder::class),
+            static::createStub(AbstractMeasurementUnitConverter::class),
+            new RequestStack(),
+            static::createStub(Connection::class),
+            $loader
+        );
+
+        /** @var SalesChannelEntityLoadedEvent<ProductEntity|PartialEntity> $event */
+        $event = new SalesChannelEntityLoadedEvent(
+            static::createStub(SalesChannelProductDefinition::class),
+            [$entity],
+            $salesChannelContext
+        );
+
+        $subscriber->salesChannelLoaded($event);
+
+        $resolved = $entity->get('cheapestPrice');
+        static::assertInstanceOf(CheapestPrice::class, $resolved);
+        static::assertSame($hideCloseout ? $otherVariantId : $cheapVariantId, $resolved->getVariantId());
     }
 
     public function testEnsurePartialsEventsConsidered(): void
@@ -366,7 +432,8 @@ class ProductSubscriberTest extends TestCase
             $measurementBuilder,
             $measurementUnitConverter,
             $requestStack,
-            static::createStub(Connection::class)
+            static::createStub(Connection::class),
+            new HiddenCloseoutVariantLoader()
         );
 
         $product = (new ProductEntity())->assign([
@@ -434,7 +501,8 @@ class ProductSubscriberTest extends TestCase
             $measurementUnitBuilder,
             $measurementUnitConverter,
             $requestStack,
-            static::createStub(Connection::class)
+            static::createStub(Connection::class),
+            new HiddenCloseoutVariantLoader()
         );
 
         $product = (new ProductEntity())->assign([
@@ -515,7 +583,8 @@ class ProductSubscriberTest extends TestCase
             $measurementBuilder,
             $measurementUnitConverter,
             $requestStack,
-            static::createStub(Connection::class)
+            static::createStub(Connection::class),
+            new HiddenCloseoutVariantLoader()
         );
 
         $context = Context::createDefaultContext(new AdminApiSource('user-id', 'integration-id'));
@@ -644,7 +713,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             $measurementUnitConverter,
             $requestStack,
-            static::createStub(Connection::class)
+            static::createStub(Connection::class),
+            new HiddenCloseoutVariantLoader()
         );
 
         $product = (new ProductEntity())->assign([
@@ -698,7 +768,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             $measurementUnitConverter,
             $requestStack,
-            static::createStub(Connection::class)
+            static::createStub(Connection::class),
+            new HiddenCloseoutVariantLoader()
         );
 
         $command = $this->createMock(WriteCommand::class);
@@ -762,7 +833,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             $measurementUnitConverter,
             $requestStack,
-            static::createStub(Connection::class)
+            static::createStub(Connection::class),
+            new HiddenCloseoutVariantLoader()
         );
 
         $command = $this->createMock(WriteCommand::class);
@@ -801,7 +873,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             $measurementUnitConverter,
             $requestStack,
-            static::createStub(Connection::class)
+            static::createStub(Connection::class),
+            new HiddenCloseoutVariantLoader()
         );
 
         $event = $this->createMock(EntityWriteEvent::class);
@@ -851,7 +924,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             $measurementUnitConverter,
             $requestStack,
-            static::createStub(Connection::class)
+            static::createStub(Connection::class),
+            new HiddenCloseoutVariantLoader()
         );
 
         $command = $this->createMock(WriteCommand::class);
@@ -939,7 +1013,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             $measurementUnitConverter,
             $requestStack,
-            static::createStub(Connection::class)
+            static::createStub(Connection::class),
+            new HiddenCloseoutVariantLoader()
         );
 
         $command = $this->createMock(WriteCommand::class);
@@ -971,7 +1046,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             static::createStub(AbstractMeasurementUnitConverter::class),
             new RequestStack(),
-            $connection
+            $connection,
+            new HiddenCloseoutVariantLoader()
         );
 
         $event = $this->createMock(EntityDeleteEvent::class);
@@ -1005,7 +1081,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             static::createStub(AbstractMeasurementUnitConverter::class),
             new RequestStack(),
-            $connection
+            $connection,
+            new HiddenCloseoutVariantLoader()
         );
 
         $event = $this->createMock(EntityDeleteEvent::class);
@@ -1053,7 +1130,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             static::createStub(AbstractMeasurementUnitConverter::class),
             new RequestStack(),
-            $connection
+            $connection,
+            new HiddenCloseoutVariantLoader()
         );
 
         $context = Context::createDefaultContext();
@@ -1117,7 +1195,8 @@ class ProductSubscriberTest extends TestCase
             static::createStub(ProductMeasurementUnitBuilder::class),
             static::createStub(AbstractMeasurementUnitConverter::class),
             new RequestStack(),
-            $connection
+            $connection,
+            new HiddenCloseoutVariantLoader()
         );
 
         $context = Context::createDefaultContext();

@@ -30,6 +30,11 @@ class CheapestPriceContainer extends Struct
     protected ?array $salesChannelIds = null;
 
     /**
+     * @var array<string, true>|null
+     */
+    protected ?array $hiddenCloseoutVariantIds = null;
+
+    /**
      * @var list<string>|null
      */
     private ?array $ruleIds = null;
@@ -49,25 +54,35 @@ class CheapestPriceContainer extends Struct
             unset($value['sales_channel_ids']);
         }
 
+        if (isset($value['hidden_closeout_variant_ids'])) {
+            $this->hiddenCloseoutVariantIds = $value['hidden_closeout_variant_ids'];
+            unset($value['hidden_closeout_variant_ids']);
+        }
+
         $this->value = $value;
     }
 
     public function resolve(Context $context): ?CheapestPrice
     {
-        return $this->doResolve($context, false);
+        return $this->doResolve($context, []);
     }
 
     /**
-     * Like {@see self::resolve()} but also excludes variants that are
-     * closeout and currently out of stock, so the storefront never picks
-     * such a variant as the cheapest one when
-     * `core.listing.hideCloseoutProductsWhenOutOfStock` is enabled.
-     *
-     * @see https://github.com/shopware/shopware/issues/16239
+     * @param array<string, true> $hiddenVariantIds
      */
-    public function resolveExcludingHiddenCloseoutVariants(Context $context): ?CheapestPrice
+    public function resolveExcludingHiddenCloseoutVariants(Context $context, string $productId, array $hiddenVariantIds): ?CheapestPrice
     {
-        return $this->doResolve($context, true);
+        unset($hiddenVariantIds[$productId]);
+
+        return $this->doResolve($context, $hiddenVariantIds) ?? $this->resolve($context);
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    public function getHiddenCloseoutVariantIds(): array
+    {
+        return $this->hiddenCloseoutVariantIds ?? [];
     }
 
     public function getApiAlias(): string
@@ -135,7 +150,10 @@ class CheapestPriceContainer extends Struct
         return $this->ruleIds;
     }
 
-    private function doResolve(Context $context, bool $hideCloseoutOutOfStock): ?CheapestPrice
+    /**
+     * @param array<string, true> $hiddenVariantIds
+     */
+    private function doResolve(Context $context, array $hiddenVariantIds): ?CheapestPrice
     {
         $ruleIds = $context->getRuleIds();
         $ruleIds[] = 'default';
@@ -150,6 +168,10 @@ class CheapestPriceContainer extends Struct
                 continue;
             }
 
+            if (isset($hiddenVariantIds[$variantId])) {
+                continue;
+            }
+
             foreach ($ruleIds as $ruleId) {
                 $price = $this->filterByRuleId($group, $ruleId, $defaultWasAdded);
 
@@ -159,11 +181,6 @@ class CheapestPriceContainer extends Struct
 
                 // Check sales channel availability
                 if ($currentSalesChannelId && !$this->isVariantPriceAvailableInSalesChannel($price, $currentSalesChannelId)) {
-                    continue;
-                }
-
-                // Exclude hidden closeout variants that are out of stock (see issue #16239)
-                if ($hideCloseoutOutOfStock && $this->isHiddenCloseoutVariant($price)) {
                     continue;
                 }
 
@@ -346,22 +363,5 @@ class CheapestPriceContainer extends Struct
         $salesChannelIds = $price['sales_channel_ids'] ?? [];
 
         return \in_array($salesChannelId, $salesChannelIds, true);
-    }
-
-    /**
-     * Mirrors the ProductCloseoutFilter used in listing queries:
-     * a variant counts as "hidden" when it is a closeout product AND
-     * currently not available (out of stock and no longer reorderable).
-     *
-     * @param array<mixed> $price
-     */
-    private function isHiddenCloseoutVariant(array $price): bool
-    {
-        // Backwards compatible with price rows indexed prior to the availability fix (issue #16239)
-        if (!\array_key_exists('is_closeout', $price) || !\array_key_exists('available', $price)) {
-            return false;
-        }
-
-        return (bool) $price['is_closeout'] && !(bool) $price['available'];
     }
 }

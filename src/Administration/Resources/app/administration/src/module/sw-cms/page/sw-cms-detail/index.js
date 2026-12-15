@@ -1,3 +1,4 @@
+import useDetailPageEntityChange from 'src/app/composables/use-detail-page-entity-change';
 import template from './sw-cms-detail.html.twig';
 import './sw-cms-detail.scss';
 
@@ -316,6 +317,15 @@ export default {
     },
 
     created() {
+        useDetailPageEntityChange({
+            entity: 'cms_page',
+            // A draft version is a copy of the layout, so changes to the layout don't concern it.
+            getId: () => (this.isLiveVersion ? this.pageId : null),
+            reload: () => this.loadPage(this.pageId),
+            hasUnsavedChanges: () => this.hasUnsavedChanges(),
+            isSaving: () => this.isLoading,
+            listingRoute: { name: 'sw.cms.index' },
+        });
         this.createdComponent();
     },
 

@@ -2,6 +2,9 @@
  * @sw-package discovery
  */
 import { shallowMount } from '@vue/test-utils';
+import { routerKey } from 'vue-router';
+import EntityCollection from 'src/core/data/entity-collection.data';
+import type { Extension } from 'src/app/store/extensions.store';
 import 'src/module/sw-cms/mixin/sw-cms-state.mixin';
 
 const routerPush = jest.fn(() => Promise.resolve());
@@ -14,6 +17,7 @@ async function createWrapper(loadPage: () => Promise<unknown>) {
                 $router: { push: routerPush },
             },
             provide: {
+                [routerKey]: { push: routerPush },
                 repositoryFactory: {
                     create: () => ({ get: loadPage }),
                 },
@@ -124,6 +128,64 @@ describe('module/sw-cms/page/sw-cms-detail/load-page', () => {
 
             // eslint-disable-next-line sw-test-rules/no-vm-access -- nothing renders it, the editor's change handling reads it
             expect(wrapper.vm.isLiveVersion).toBe(false);
+        });
+    });
+
+    describe('a layout changed by an app', () => {
+        const copilot: Extension = { name: 'SwagCopilot', baseUrl: '', permissions: {}, type: 'app' };
+        let serverText: string;
+
+        /** One text element in one block of one section, as the server stores it. */
+        const storedLayout = (versionId: string) => () =>
+            Promise.resolve({
+                id: 'layout-id',
+                type: 'landingpage',
+                versionId,
+                sections: new EntityCollection('', 'cms_section', Shopware.Context.api, null, [
+                    {
+                        id: 'section-id',
+                        blocks: new EntityCollection('', 'cms_block', Shopware.Context.api, null, [
+                            {
+                                id: 'block-id',
+                                slots: new EntityCollection('', 'cms_slot', Shopware.Context.api, null, [
+                                    { id: 'slot-id', config: { content: { value: serverText } } },
+                                ]),
+                            },
+                        ]),
+                    },
+                ]),
+            });
+
+        async function openLayout(versionId = Shopware.Context.api.liveVersionId) {
+            serverText = 'Summer sale';
+            await createWrapper(storedLayout(versionId));
+            await flushPromises();
+        }
+
+        // The server reports a change to a slot, block or section as a change to its layout, too.
+        async function reportLayoutChange(operation: 'upsert' | 'delete') {
+            Shopware.Service('entityChangeService').publish(
+                [{ entity: 'cms_page', ids: ['layout-id'], operation }],
+                copilot,
+            );
+            await flushPromises();
+        }
+
+        function shownText() {
+            return Shopware.Utils.get(
+                Shopware.Store.get('cmsPage').currentPage,
+                'sections[0].blocks[0].slots[0].config.content.value',
+            );
+        }
+
+        /** @characterization */
+        it('reloads the layout and shows the changed element', async () => {
+            await openLayout();
+
+            serverText = 'Winter sale';
+            await reportLayoutChange('upsert');
+
+            expect(shownText()).toBe('Winter sale');
         });
     });
 });

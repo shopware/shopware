@@ -1,0 +1,82 @@
+/**
+ * @sw-package framework
+ */
+import 'src/app/mixin/listing.mixin';
+import { config, flushPromises, mount } from '@vue/test-utils';
+import { defineComponent } from 'vue';
+import { createRouter, createWebHashHistory } from 'vue-router';
+import type { LocationQueryRaw } from 'vue-router';
+import type { EntityChange } from 'src/app/service/entity-change.service';
+import type { Extension } from 'src/app/store/extensions.store';
+
+type LoadOptions = { silent?: boolean } | undefined;
+type ListingState = { page: number; term?: string; sortBy: string | null };
+type ListingSetup = { refetchOnChangeOf?: string; search: jest.Mock<Promise<number>, [LoadOptions, ListingState]> };
+
+const copilot: Extension = { name: 'Copilot', baseUrl: 'https://app.example', permissions: {}, type: 'app' };
+const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };
+const currentQuery: LocationQueryRaw = { page: '2', limit: '25', term: 'shirt', sortBy: 'name', sortDirection: 'DESC' };
+
+// A list page whose data source gets the load options and the listing state, and resolves with the total.
+function mixinPage({ refetchOnChangeOf, search }: ListingSetup) {
+    return defineComponent({
+        template: '<div></div>',
+        mixins: [Shopware.Mixin.getByName('listing')],
+        data() {
+            return refetchOnChangeOf ? { refetchOnChangeOf } : {};
+        },
+        methods: {
+            async getList(options?: LoadOptions) {
+                this.total = await search(options, { page: this.page, term: this.term, sortBy: this.sortBy });
+            },
+        },
+    });
+}
+
+describe.each([
+    ['listing mixin', mixinPage],
+])('refetch on entity change through the %s', (_, page) => {
+    let unmount: () => void;
+
+    beforeAll(() => {
+        delete config.global.mocks.$router;
+        delete config.global.mocks.$route;
+    });
+
+    afterEach(() => {
+        unmount();
+    });
+
+    async function mountListing(setup: Partial<ListingSetup> = {}) {
+        const search = setup.search ?? jest.fn(() => Promise.resolve(100));
+        const router = createRouter({
+            history: createWebHashHistory(),
+            routes: [{ name: 'sw.product.index', path: '/sw/product/index', component: page({ ...setup, search }) }],
+        });
+        await router.push({ name: 'sw.product.index', query: currentQuery });
+
+        const wrapper = mount({ template: '<router-view />' }, {
+            global: { plugins: [router], provide: { searchRankingService: {} } },
+        });
+        unmount = () => wrapper.unmount();
+        await flushPromises();
+        search.mockClear();
+
+        return { search, router };
+    }
+
+    async function publish(changes: EntityChange[]): Promise<void> {
+        Shopware.Service('entityChangeService').publish(changes, copilot);
+        await flushPromises();
+    }
+
+    /** @characterization */
+    it('should refetch once per message with the current criteria', async () => {
+        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
+
+        await publish([productChange, { ...productChange, ids: ['other-id'] }]);
+
+        expect(search).toHaveBeenCalledTimes(1);
+        expect(search.mock.lastCall?.[1]).toEqual({ page: 2, term: 'shirt', sortBy: 'name' });
+    });
+});

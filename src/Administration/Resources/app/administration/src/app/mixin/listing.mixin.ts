@@ -6,6 +6,7 @@
 import type Criteria from '@shopware-ag/meteor-admin-sdk/es/data/Criteria';
 import { defineComponent } from 'vue';
 import type { LocationQuery, RouteLocationNamedRaw } from 'vue-router';
+import { refetchOnEntityChange } from 'src/core/helper/refetch-on-entity-change.helper';
 
 /* @private */
 export {};
@@ -37,6 +38,7 @@ export default Shopware.Mixin.register(
             entitySearchable: boolean;
             freshSearchTerm: boolean;
             previousRouteName: string;
+            refetchOnChangeOf: string | null;
         } {
             return {
                 page: 1,
@@ -52,6 +54,8 @@ export default Shopware.Mixin.register(
                 entitySearchable: true,
                 freshSearchTerm: false,
                 previousRouteName: '',
+                // A page that sets the entity it lists refetches silently when apps report changes to it.
+                refetchOnChangeOf: null,
             };
         },
 
@@ -111,6 +115,14 @@ export default Shopware.Mixin.register(
                 // otherwise update local data and fetch from server
                 this.updateData(actualQueryParameters);
                 this.getList();
+            }
+        },
+
+        mounted() {
+            if (this.refetchOnChangeOf) {
+                refetchOnEntityChange(this.refetchOnChangeOf, async () => {
+                    await this.getList();
+                });
             }
         },
 

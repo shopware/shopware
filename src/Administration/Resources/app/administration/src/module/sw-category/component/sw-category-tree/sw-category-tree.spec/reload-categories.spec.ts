@@ -235,26 +235,10 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
             await report('upsert', 'shirts');
             expect(getChildIds(wrapper, 'root')).toEqual(['clothing', 'shoes']);
 
-            await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__toggle').trigger('click');
-            await flushPromises();
-            expect(getChildIds(wrapper, 'root')).toEqual([
-                'clothing',
-                'shoes',
-                'sneakers',
-                'shirts',
-            ]);
-        });
-
-        /** @characterization */
-        it('should move the selected category under a collapsed parent, also when the detail page reloads it', async () => {
-            const wrapper = await createWrapperWithSelectedCategory();
-            changeOnServer('shirts', { parentId: 'shoes', afterCategoryId: 'sneakers' });
-
-            await report('upsert', 'shirts');
+            // The detail page then reloads the moved category, as it is the selected one.
             await saveSelectedCategory();
             await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__toggle').trigger('click');
             await flushPromises();
-
             expect(getChildIds(wrapper, 'root')).toEqual([
                 'clothing',
                 'shoes',

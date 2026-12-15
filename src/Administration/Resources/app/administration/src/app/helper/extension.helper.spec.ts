@@ -1,8 +1,9 @@
 /**
  * @sw-package framework
  */
+import type Criteria from '@shopware-ag/meteor-admin-sdk/es/data/Criteria';
 import type { Extension } from 'src/app/store/extensions.store';
-import { extensionHasAnyPrivilege, findExtensionByOrigin } from './extension.helper';
+import { extensionHasAnyPrivilege, findAppLabel, findExtensionByOrigin } from './extension.helper';
 
 const APP_ORIGIN = 'https://app.example';
 
@@ -58,5 +59,37 @@ describe('src/app/helper/extension.helper', () => {
     /** @characterization */
     it('should not count additional privileges or privileges on other entities', () => {
         expect(extensionHasAnyPrivilege(appWith({ read: ['category'], additional: ['product'] }), 'product')).toBe(false);
+    });
+
+    describe('findAppLabel', () => {
+        const search = jest.fn<Promise<unknown>, [Criteria]>();
+
+        beforeEach(() => {
+            (global as typeof globalThis & { activeAclRoles: string[] }).activeAclRoles = ['app:read'];
+            search.mockReset().mockResolvedValue({ first: () => ({ translated: { label: 'Copilot' } }) });
+            jest.spyOn(Shopware.Service('repositoryFactory'), 'create').mockReturnValue({ search } as never);
+        });
+
+        /** @characterization */
+        it('should find the label of the app by its name without counting the matches', async () => {
+            await expect(findAppLabel(appWith({}))).resolves.toBe('Copilot');
+            expect(search.mock.lastCall?.[0]).toEqual(
+                expect.objectContaining({
+                    filters: [expect.objectContaining({ field: 'name', value: 'Copilot' })],
+                    totalCountMode: 0,
+                }),
+            );
+        });
+
+        /** @characterization */
+        it.each([
+            ['may not read apps', () => ((global as typeof globalThis & { activeAclRoles: string[] }).activeAclRoles = [])],
+            ['finds no app', () => search.mockResolvedValue({ first: () => null })],
+            ['cannot load apps', () => search.mockRejectedValue(new Error('search failed'))],
+        ])('should find no label when the user %s', async (_, arrange) => {
+            arrange();
+
+            await expect(findAppLabel(appWith({}))).resolves.toBeNull();
+        });
     });
 });

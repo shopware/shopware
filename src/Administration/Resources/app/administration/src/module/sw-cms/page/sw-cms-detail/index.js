@@ -416,7 +416,7 @@ export default {
             } catch (exception) {
                 this.createNotificationError({
                     title: exception.message,
-                    message: exception.response?.statusText ?? exception.message,
+                    message: exception.response?.statusText || exception.message,
                 });
 
                 warn(this._name, exception.message, exception.response);

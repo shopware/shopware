@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Storefront\Checkout\TestOrder;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Event\CustomerLogoutEvent;
@@ -128,10 +129,9 @@ class TestSessionLogoutSubscriberTest extends TestCase
         static::assertFalse($sessionCreated);
     }
 
+    #[DoesNotPerformAssertions]
     public function testALogoutWithoutARequestDoesNothing(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $this->subscriber()->onCustomerLogout($this->logoutOf(guest: false));
     }
 

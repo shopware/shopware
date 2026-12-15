@@ -2,9 +2,12 @@
 
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Storefront\Mcp\Tool\ThemeAppTool;
 use Shopware\Storefront\Mcp\Tool\ThemeConfigTool;
+use Shopware\Storefront\Mcp\Tool\ThemeTemplateTool;
 use Shopware\Storefront\Theme\ThemeService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\Filesystem\Filesystem;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
@@ -17,5 +20,13 @@ return static function (ContainerConfigurator $container): void {
             service(McpContextProvider::class),
             service(Connection::class),
         ])
+        ->tag('mcp.tool');
+
+    $services->set(ThemeAppTool::class)
+        ->args([service(McpContextProvider::class), service(Filesystem::class)])
+        ->tag('mcp.tool');
+
+    $services->set(ThemeTemplateTool::class)
+        ->args([service(McpContextProvider::class)])
         ->tag('mcp.tool');
 };

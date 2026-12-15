@@ -977,6 +977,13 @@ The format of the files in `public-api/` can still change while the snapshot is 
 
 ## Storefront
 
+### Create a private theme app through the Admin MCP
+
+Use `shopware-theme-template` to look up the installed Storefront templates and their Twig blocks.
+Export Twig overrides and optional browser CSS with `shopware-theme-app`.
+A user with `theme:read` can obtain the ZIP for review.
+An extension administrator reviews the source as trusted storefront code, uploads the app and assigns the theme.
+Keep the label and increment the version for subsequent uploads.
 ### Slider clones skip more focusable elements in the tab order
 
 Cloned slides of `BaseSliderPlugin` and its subclasses (product and gallery sliders) now also take form elements, iframes, `summary` elements and elements with a `tabindex` or `contenteditable` attribute out of the tab order, not only links, buttons and images.

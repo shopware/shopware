@@ -28,6 +28,7 @@ keys
   sw-settings-system-check.check-row.checked-at-outdated  {date}
   sw-settings-system-check.check-row.not-run
   sw-settings-system-check.check-row.run
+  sw-settings-system-check.check-row.tags  {tags}
   sw-settings-system-check.check.AdministrationReadiness
   sw-settings-system-check.check.AppUrlVerification
   sw-settings-system-check.check.LocalesReadiness
@@ -42,6 +43,8 @@ keys
   sw-settings-system-check.group.passed
   sw-settings-system-check.index.checks-subtitle
   sw-settings-system-check.index.checks-title
+  sw-settings-system-check.index.filter-all
+  sw-settings-system-check.index.filter-tag
   sw-settings-system-check.index.loading-error
   sw-settings-system-check.index.run-all
   sw-settings-system-check.locales.codes

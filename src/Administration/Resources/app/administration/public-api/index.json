@@ -15445,6 +15445,8 @@
                 "sw_settings_system_check_index",
                 "sw_settings_system_check_index_checks",
                 "sw_settings_system_check_index_content",
+                "sw_settings_system_check_index_sidebar",
+                "sw_settings_system_check_index_sidebar_filter",
                 "sw_settings_system_check_index_smart_bar_header",
                 "sw_settings_system_check_index_summary"
             ]
@@ -45044,6 +45046,9 @@
         "sw-settings-system-check.check-row.run": [
             "sw-settings-system-check"
         ],
+        "sw-settings-system-check.check-row.tags": [
+            "sw-settings-system-check"
+        ],
         "sw-settings-system-check.check.AdministrationReadiness": [
             "sw-settings-system-check"
         ],
@@ -45084,6 +45089,12 @@
             "sw-settings-system-check"
         ],
         "sw-settings-system-check.index.checks-title": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.index.filter-all": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.index.filter-tag": [
             "sw-settings-system-check"
         ],
         "sw-settings-system-check.index.loading-error": [

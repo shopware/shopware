@@ -15409,6 +15409,14 @@
                 "sw_settings_system_check_administration"
             ]
         },
+        "sw-settings-system-check-app-system": {
+            "file": "module/sw-settings-system-check/component/sw-settings-system-check-app-system",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_check_app_system"
+            ]
+        },
         "sw-settings-system-check-app-url": {
             "file": "module/sw-settings-system-check/component/sw-settings-system-check-app-url",
             "visibility": "private",
@@ -45015,6 +45023,39 @@
         "sw-settings-system-check.administration.not-loading": [
             "sw-settings-system-check"
         ],
+        "sw-settings-system-check.app-system.column.lastStatusCode": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.app-system.column.name": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.app-system.column.reason": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.app-system.column.status": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.app-system.reason.credentials_rejected": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.app-system.reason.delivery_failing": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.app-system.reason.inactive": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.app-system.reason.no_app_activity": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.app-system.reason.no_signal": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.app-system.reason.registration_incomplete": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.app-system.reason.webhooks_suspended": [
+            "sw-settings-system-check"
+        ],
         "sw-settings-system-check.app-url.ERROR": [
             "sw-settings-system-check"
         ],
@@ -45064,6 +45105,9 @@
             "sw-settings-system-check"
         ],
         "sw-settings-system-check.check.AdministrationReadiness": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.check.AppSystem": [
             "sw-settings-system-check"
         ],
         "sw-settings-system-check.check.AppUrlVerification": [
@@ -45190,6 +45234,12 @@
             "sw-settings-system-check"
         ],
         "sw-settings-system-check.resolution.AdministrationReadiness.impact": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.AppSystem.action": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.AppSystem.impact": [
             "sw-settings-system-check"
         ],
         "sw-settings-system-check.resolution.AppUrlVerification.impact": [

@@ -20,11 +20,13 @@ async function createWrapper({
             calls.push(`sync ${fileList.length} files`);
             await syncFiles(fileList);
 
-            fileList.forEach((file) => {
-                salesChannels
-                    .find((salesChannel) => salesChannel.id === file.salesChannelId)
-                    .salesChannelFiles.push({ fileName: file.fileName });
-            });
+            fileList
+                .filter((file) => file.salesChannelId)
+                .forEach((file) => {
+                    salesChannels
+                        .find((salesChannel) => salesChannel.id === file.salesChannelId)
+                        .salesChannelFiles.push({ fileName: file.fileName, enabled: true });
+                });
         }),
     };
 
@@ -87,8 +89,14 @@ describe('src/module/sw-first-run-wizard/view/sw-first-run-wizard-defaults', () 
         const { wrapper, salesChannelFileRepository } = await createWrapper({
             salesChannels: [
                 { id: 'storefront', salesChannelFiles: [] },
-                { id: 'headless', salesChannelFiles: [{ fileName: 'llms.txt' }] },
-                { id: 'legacy', salesChannelFiles: [{ fileName: 'agents.md' }, { fileName: 'LLMS.txt' }] },
+                { id: 'headless', salesChannelFiles: [{ fileName: 'llms.txt', enabled: true }] },
+                {
+                    id: 'legacy',
+                    salesChannelFiles: [
+                        { fileName: 'agents.md', enabled: true },
+                        { fileName: 'LLMS.txt', enabled: true },
+                    ],
+                },
             ],
             calls,
         });
@@ -101,6 +109,27 @@ describe('src/module/sw-first-run-wizard/view/sw-first-run-wizard-defaults', () 
             { salesChannelId: 'storefront', fileFamily: 'agentic', fileName: 'AGENTS.md', enabled: true },
             { salesChannelId: 'headless', fileFamily: 'agentic', fileName: 'AGENTS.md', enabled: true },
         ]);
+        expect(wrapper.emitted('frw-redirect')).toEqual([['sw.first.run.wizard.index.mailer.selection']]);
+    });
+
+    /** @characterization */
+    it('should switch on agentic files that a merchant switched off', async () => {
+        const switchedOffFile = { fileName: 'llms.txt', enabled: false };
+        const otherFamilyFile = { fileName: 'robots.txt', enabled: false };
+        const { wrapper, salesChannelFileRepository } = await createWrapper({
+            salesChannels: [
+                {
+                    id: 'storefront',
+                    salesChannelFiles: [switchedOffFile, otherFamilyFile, { fileName: 'AGENTS.md', enabled: true }],
+                },
+            ],
+        });
+
+        await clickNext(wrapper);
+
+        expect([...salesChannelFileRepository.sync.mock.calls[0][0]]).toEqual([switchedOffFile]);
+        expect(switchedOffFile.enabled).toBe(true);
+        expect(otherFamilyFile.enabled).toBe(false);
         expect(wrapper.emitted('frw-redirect')).toEqual([['sw.first.run.wizard.index.mailer.selection']]);
     });
 

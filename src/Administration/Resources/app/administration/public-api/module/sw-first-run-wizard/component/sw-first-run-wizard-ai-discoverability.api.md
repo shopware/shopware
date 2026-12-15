@@ -24,6 +24,7 @@ data
   salesChannels: any  [private]
 
 computed
+  disabledFiles: Entity<'sales_channel_file'>[]  [private]
   hasSalesChannels: boolean  [private]
   missingFiles: MissingFile[]  [private]
   salesChannelCriteria: any  [private]

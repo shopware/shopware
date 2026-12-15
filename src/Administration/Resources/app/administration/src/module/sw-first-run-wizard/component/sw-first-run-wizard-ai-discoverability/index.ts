@@ -75,6 +75,17 @@ export default Shopware.Component.wrapComponentConfig({
             });
         },
 
+        // Unlike `sales-channel:file:enable`, the ticked option also switches on files a merchant switched off.
+        disabledFiles(): Entity<'sales_channel_file'>[] {
+            const agenticFileNames = AGENTIC_FILE_NAMES.map((fileName) => fileName.toLowerCase());
+
+            return this.salesChannels.flatMap((salesChannel) => {
+                return (salesChannel.salesChannelFiles ?? []).filter((file) => {
+                    return !file.enabled && agenticFileNames.includes(file.fileName.toLowerCase());
+                });
+            });
+        },
+
         hasSalesChannels(): boolean {
             return this.salesChannels.length > 0;
         },
@@ -108,7 +119,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         async save(): Promise<void> {
-            if (!this.isEnabled || this.missingFiles.length === 0) {
+            if (!this.isEnabled || (this.missingFiles.length === 0 && this.disabledFiles.length === 0)) {
                 return;
             }
 
@@ -125,6 +136,11 @@ export default Shopware.Component.wrapComponentConfig({
                 file.fileName = fileName;
                 file.enabled = true;
 
+                files.add(file);
+            });
+
+            this.disabledFiles.forEach((file) => {
+                file.enabled = true;
                 files.add(file);
             });
 

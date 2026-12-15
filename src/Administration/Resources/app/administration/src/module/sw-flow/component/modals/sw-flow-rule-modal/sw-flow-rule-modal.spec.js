@@ -127,8 +127,10 @@ describe('module/sw-flow/component/sw-flow-rule-modal', () => {
 
     /**
      * Rules with over 500 conditions showed duplicated or missing conditions.
+     * App condition fields disappeared when their configuration was not requested.
      * @regression
      * @see https://github.com/shopware/shopware/issues/18652
+     * @see https://github.com/shopware/shopware/issues/24018
      */
     it('loads rule conditions in API-sized pages with stable sorting', async () => {
         const firstPage = Array.from({ length: 500 }, (_, index) => ({ id: `condition-${index}` }));
@@ -162,11 +164,13 @@ describe('module/sw-flow/component/sw-flow-rule-modal', () => {
         expect(conditionRepositoryMock.search).toHaveBeenCalledTimes(2);
 
         const firstCriteria = new Criteria(1);
+        firstCriteria.addAssociation('appScriptCondition');
         firstCriteria.addSorting(Criteria.sort('parentId'));
         firstCriteria.addSorting(Criteria.sort('position'));
         firstCriteria.addSorting(Criteria.sort('id'));
 
         const secondCriteria = new Criteria(2);
+        secondCriteria.addAssociation('appScriptCondition');
         secondCriteria.addSorting(Criteria.sort('parentId'));
         secondCriteria.addSorting(Criteria.sort('position'));
         secondCriteria.addSorting(Criteria.sort('id'));

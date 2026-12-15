@@ -88,14 +88,14 @@ class PriceCollection extends Collection
 
     public function getUnitPriceAmount(): float
     {
-        $prices = $this->map(static fn (CalculatedPrice $price) => $price->getUnitPrice());
+        $prices = $this->map(static fn (CalculatedPrice $price): float => $price->getUnitPrice());
 
         return FloatComparator::sum($prices);
     }
 
     public function getTotalPriceAmount(): float
     {
-        $prices = $this->map(static fn (CalculatedPrice $price) => $price->getTotalPrice());
+        $prices = $this->map(static fn (CalculatedPrice $price): float => $price->getTotalPrice());
 
         return FloatComparator::sum($prices);
     }

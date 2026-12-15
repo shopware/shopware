@@ -4,6 +4,7 @@ namespace Shopware\Tests\Migration\Core\V6_7;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
@@ -93,10 +94,9 @@ class Migration1773928850AddSalesChannelTrackingTablesTest extends TestCase
         static::assertTrue(TableHelper::columnExists($this->connection, 'sales_channel_tracking_customer', 'updated_at'));
     }
 
+    #[DoesNotPerformAssertions]
     public function testUpdateDestructiveDoesNothing(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $migration = new Migration1773928850AddSalesChannelTrackingTables();
         $migration->updateDestructive($this->connection);
     }

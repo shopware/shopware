@@ -52,6 +52,11 @@ class ZugferdCreditNoteRendererTest extends TestCase
     private const INVOICE_ID = '01995837666372fc8eb01ca3aa815ee2';
 
     /**
+     * @var list<string>|null
+     */
+    private ?array $orderSearchLanguageIdChain = null;
+
+    /**
      * @param array<int, string> $creditItemIds
      * @param array<int, string> $invoicedCreditIds
      * @param array<int, string> $creditNoteCreditIds
@@ -130,6 +135,42 @@ class ZugferdCreditNoteRendererTest extends TestCase
             'invoicedCreditIds' => [$creditItemId3],
             'creditNoteCreditIds' => [$creditItemId1],
         ];
+    }
+
+    public function testRenderLoadsTheOrderInItsOwnLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->assign(['languageIdChain' => [Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM]]);
+
+        $renderer = $this->createRenderer($this->createOrderSearchResult($this->createOrder(), $context));
+
+        $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, FileTypes::XML, [], self::INVOICE_ID)],
+            $context,
+            new DocumentRendererConfig()
+        );
+
+        static::assertSame([Defaults::LANGUAGE_SYSTEM], $this->orderSearchLanguageIdChain);
+    }
+
+    public function testRenderReportsTheOrderAsNotFoundWhenTheOrderHasNoLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+
+        $renderer = $this->createRenderer(
+            $this->createOrderSearchResult($this->createOrder(), $context),
+            orderLanguages: [],
+        );
+
+        $result = $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, FileTypes::XML, [], self::INVOICE_ID)],
+            $context,
+            new DocumentRendererConfig()
+        );
+
+        $error = $result->getOrderError(self::ORDER_ID);
+        static::assertInstanceOf(DocumentException::class, $error);
+        static::assertSame(DocumentException::orderNotFound(self::ORDER_ID)->getMessage(), $error->getMessage());
     }
 
     public function testTestOrderClaimsNoNumberRangeValue(): void
@@ -318,6 +359,7 @@ class ZugferdCreditNoteRendererTest extends TestCase
      * @param EntitySearchResult<OrderCollection> $orderSearchResult
      * @param array<int, string> $invoicedCreditIds
      * @param array<int, string> $creditNoteCreditIds
+     * @param list<array<string, string>> $orderLanguages rows of the order language query
      */
     private function createRenderer(
         EntitySearchResult $orderSearchResult,
@@ -325,6 +367,7 @@ class ZugferdCreditNoteRendererTest extends TestCase
         array $creditNoteCreditIds = [],
         ?ZugferdBuilder $builder = null,
         ?bool $hasInvoice = true,
+        array $orderLanguages = [['language_id' => Defaults::LANGUAGE_SYSTEM, 'ids' => self::ORDER_ID]],
         ?NumberRangeValueGeneratorInterface $numberRangeValueGenerator = null,
         ?TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator = null,
     ): ZugferdCreditNoteRenderer {
@@ -339,7 +382,11 @@ class ZugferdCreditNoteRendererTest extends TestCase
         ];
 
         $orderRepository = static::createStub(EntityRepository::class);
-        $orderRepository->method('search')->willReturn($orderSearchResult);
+        $orderRepository->method('search')->willReturnCallback(function (Criteria $criteria, Context $context) use ($orderSearchResult): EntitySearchResult {
+            $this->orderSearchLanguageIdChain = $context->getLanguageIdChain();
+
+            return $orderSearchResult;
+        });
         $orderRepository->method('createVersion')->willReturn(Uuid::randomHex());
 
         $referenceInvoiceLoaderConnection = static::createStub(Connection::class);
@@ -351,17 +398,15 @@ class ZugferdCreditNoteRendererTest extends TestCase
             ));
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchAllAssociative')->willReturn([
-            ['language_id' => Defaults::LANGUAGE_SYSTEM, 'ids' => self::ORDER_ID],
-        ]);
+        $connection->method('fetchAllAssociative')->willReturn($orderLanguages);
 
         $connection->method('fetchFirstColumn')
             ->willReturnCallback(static function (string $sql, array $params) use ($invoicedCreditIds, $creditNoteCreditIds): array {
                 if (\array_key_exists('creditTechnicalName', $params)) {
-                    return array_map(static fn (string $id) => Uuid::fromHexToBytes($id), $creditNoteCreditIds);
+                    return array_map(static fn (string $id): string => Uuid::fromHexToBytes($id), $creditNoteCreditIds);
                 }
 
-                return array_map(static fn (string $id) => Uuid::fromHexToBytes($id), $invoicedCreditIds);
+                return array_map(static fn (string $id): string => Uuid::fromHexToBytes($id), $invoicedCreditIds);
             });
 
         $eventDispatcher = static::createStub(EventDispatcherInterface::class);

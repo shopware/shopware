@@ -99,7 +99,6 @@ const missingTests = [
     'src/app/plugin/sanitize.plugin.js',
     'src/app/route/index.js',
     'src/app/service/feature.service.ts',
-    'src/app/service/locale-to-language.service.js',
     'src/app/state/index.js',
     'src/core/adapter/view.adapter.ts',
     'src/core/data/ShopwareError.ts',

@@ -376,12 +376,12 @@ class SnippetServiceTest extends TestCase
         $snippetSetCollection->add($snippetSet);
 
         $snippetSetRepository = new StaticEntityRepository([
-            static function ($criteria, $context) use ($snippetSetCollection) {
+            static function ($criteria, $context) use ($snippetSetCollection): SnippetSetCollection {
                 return $snippetSetCollection;
             },
         ]);
         $snippetRepository = new StaticEntityRepository([
-            static function ($criteria, $context) {
+            static function ($criteria, $context): SnippetCollection {
                 return new SnippetCollection();
             },
         ]);

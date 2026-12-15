@@ -38,7 +38,7 @@ class CategoryCollectionTest extends TestCase
 
         $collection = new CategoryCollection($categories);
         $expected = $collection->getElements();
-        uasort($expected, static fn (CategoryEntity $a, CategoryEntity $b) => strnatcasecmp((string) $a->getTranslated()['name'], (string) $b->getTranslated()['name']));
+        uasort($expected, static fn (CategoryEntity $a, CategoryEntity $b): int => strnatcasecmp((string) $a->getTranslated()['name'], (string) $b->getTranslated()['name']));
 
         $collection->sortByName();
 

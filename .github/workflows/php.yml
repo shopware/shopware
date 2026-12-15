@@ -47,7 +47,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: 8.2
+          php-version: "8.5"
           extensions: ""
           tools: symfony-cli
 
@@ -58,7 +58,7 @@ jobs:
 
       - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # v4.0.0
         with:
-          custom-cache-key: ${{ runner.os }}-setup-shopware-composer-8.2-${{ hashFiles('composer.json', 'custom/plugins/**/composer.json') }}
+          custom-cache-key: ${{ runner.os }}-setup-shopware-composer-8.5-${{ hashFiles('composer.json', 'custom/plugins/**/composer.json') }}
           working-directory: ""
 
       - name: Setup Shopware
@@ -66,6 +66,7 @@ jobs:
         with:
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
+          php-version: "8.5"
 
       # per-run key + prefix restore, like the PHPStan and Rector result caches: a static
       # key is never re-saved once it exists, so the stored cache goes stale against
@@ -108,6 +109,7 @@ jobs:
       - name: Setup Shopware
         uses: shopware/setup-shopware@main
         with:
+          php-version: "8.5"
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
           keep-composer-tools: true
@@ -150,6 +152,7 @@ jobs:
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
           keep-composer-tools: "true"
+          php-version: "8.5"
 
       - name: "Restore result cache"
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -185,9 +188,12 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: "8.2"
+          php-version: "8.5"
 
+      # Without this the Composer patches plugin skips a patch that no longer applies
       - name: Install Dependencies
+        env:
+          COMPOSER_EXIT_ON_PATCH_FAILURE: "1"
         run: |
           composer install
       - name: Prepare repo
@@ -195,6 +201,9 @@ jobs:
           set -e
           git remote add bc-checker-upstream https://github.com/shopware/platform.git
           git fetch bc-checker-upstream
+      # The baseline still requires predis 2, which Composer refuses because of these advisories
+      - name: Unblock the BC baseline install
+        run: composer config --global --json policy.advisories.ignore-id '["PKSA-f9j7-4qg7-xnh7", "PKSA-b567-hr8h-6y87"]'
       - name: BC Checker lastest tag
         if: github.event_name != 'pull_request'
         run: composer run bc-check
@@ -223,6 +232,7 @@ jobs:
           install: true
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
+          php-version: "8.5"
 
       - name: Cache npm packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -403,6 +413,7 @@ jobs:
         with:
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
+          php-version: "8.5"
       - name: Check license
         run: |
           # Word splitting is intentional: expand .allowed-licenses into repeated "-a <license>" args.
@@ -422,7 +433,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: "8.2"
+          php-version: "8.5"
 
       - name: Install Dependencies
         run: composer install

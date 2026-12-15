@@ -8,6 +8,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeNarrowing;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
 use Shopware\Core\Framework\Deprecation\BCChange\PropertyTypeNarrowing;
 use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeNarrowing;
 use Shopware\Core\Framework\Feature;
@@ -26,7 +27,7 @@ class CustomerGroupEntity extends Entity
 
     protected ?string $name = null;
 
-    protected bool $displayGross;
+    protected bool $displayGross = true;
 
     #[PropertyTypeNarrowing(version: 'v6.8.0', newType: 'string')]
     protected ?string $priceBasis = null;
@@ -37,7 +38,7 @@ class CustomerGroupEntity extends Entity
 
     protected ?SalesChannelCollection $salesChannels = null;
 
-    protected bool $registrationActive;
+    protected bool $registrationActive = false;
 
     protected ?string $registrationTitle = null;
 
@@ -133,6 +134,7 @@ class CustomerGroupEntity extends Entity
         return $this->registrationTitle;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'registrationTitle', newType: '?string')]
     public function setRegistrationTitle(string $registrationTitle): void
     {
         $this->registrationTitle = $registrationTitle;
@@ -143,6 +145,7 @@ class CustomerGroupEntity extends Entity
         return $this->registrationIntroduction;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'registrationIntroduction', newType: '?string')]
     public function setRegistrationIntroduction(string $registrationIntroduction): void
     {
         $this->registrationIntroduction = $registrationIntroduction;
@@ -153,6 +156,7 @@ class CustomerGroupEntity extends Entity
         return $this->registrationOnlyCompanyRegistration;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'registrationOnlyCompanyRegistration', newType: '?bool')]
     public function setRegistrationOnlyCompanyRegistration(bool $registrationOnlyCompanyRegistration): void
     {
         $this->registrationOnlyCompanyRegistration = $registrationOnlyCompanyRegistration;
@@ -163,6 +167,7 @@ class CustomerGroupEntity extends Entity
         return $this->registrationSeoMetaDescription;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'registrationSeoMetaDescription', newType: '?string')]
     public function setRegistrationSeoMetaDescription(string $registrationSeoMetaDescription): void
     {
         $this->registrationSeoMetaDescription = $registrationSeoMetaDescription;

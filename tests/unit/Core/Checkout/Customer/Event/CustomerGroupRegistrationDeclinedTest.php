@@ -21,7 +21,7 @@ class CustomerGroupRegistrationDeclinedTest extends TestCase
     public function testTheMailRecipientCarriesTheResolvedName(): void
     {
         MailRecipientNameFixture::assertRecipientNames(
-            fn (CustomerEntity $customer, SalesChannelContext $context) => new CustomerGroupRegistrationDeclined($customer, $this->customerGroup(), Context::createDefaultContext())
+            fn (CustomerEntity $customer, SalesChannelContext $context): CustomerGroupRegistrationDeclined => new CustomerGroupRegistrationDeclined($customer, $this->customerGroup(), Context::createDefaultContext())
         );
     }
 

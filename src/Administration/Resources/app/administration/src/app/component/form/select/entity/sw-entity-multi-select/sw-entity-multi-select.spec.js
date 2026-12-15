@@ -101,7 +101,6 @@ const createWrapper = async (customOptions = {}) => {
                 'sw-base-field': await wrapTestComponent('sw-base-field'),
                 'sw-select-selection-list': await wrapTestComponent('sw-select-selection-list'),
                 'sw-field-error': await wrapTestComponent('sw-field-error'),
-                'sw-loader': await wrapTestComponent('sw-loader'),
                 'sw-select-result-list': await wrapTestComponent('sw-select-result-list'),
                 'sw-popover': await wrapTestComponent('sw-popover'),
                 'sw-popover-deprecated': await wrapTestComponent('sw-popover-deprecated', { sync: true }),
@@ -114,7 +113,6 @@ const createWrapper = async (customOptions = {}) => {
                 'sw-help-text': true,
                 'sw-color-badge': true,
                 'mt-loader': true,
-                'sw-loader-deprecated': true,
             },
             provide: {
                 repositoryFactory: {
@@ -388,7 +386,7 @@ describe('components/sw-entity-multi-select', () => {
         const results = new DOMWrapper(document.body).findAll('.sw-select-result-list__item-list li');
         expect(results).toHaveLength(1);
         expect(results.at(0).find('.sw-select-result__result-item-text').text()).toBe('third');
-        expect(wrapper.find('sw-loader-deprecated-stub').exists()).toBe(false);
+        expect(wrapper.find('mt-loader-stub').exists()).toBe(false);
     });
 
     it('should keep loading when an older search responds while the latest search is pending', async () => {
@@ -428,7 +426,7 @@ describe('components/sw-entity-multi-select', () => {
         await flushPromises();
 
         expect(new DOMWrapper(document.body).findAll('.sw-select-result-list__item-list li')).toHaveLength(0);
-        expect(wrapper.find('sw-loader-deprecated-stub').exists()).toBe(true);
+        expect(wrapper.find('mt-loader-stub').exists()).toBe(true);
 
         const newerResult = getPropertyCollection();
         newerResult.remove(propertyFixture[0].id);
@@ -440,7 +438,7 @@ describe('components/sw-entity-multi-select', () => {
         const results = new DOMWrapper(document.body).findAll('.sw-select-result-list__item-list li');
         expect(results).toHaveLength(1);
         expect(results.at(0).find('.sw-select-result__result-item-text').text()).toBe('third');
-        expect(wrapper.find('sw-loader-deprecated-stub').exists()).toBe(false);
+        expect(wrapper.find('mt-loader-stub').exists()).toBe(false);
     });
 
     it('should append a page loaded by scrolling to the current results', async () => {

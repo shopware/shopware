@@ -89,7 +89,7 @@ abstract class StorefrontController extends AbstractController
             IconCacheTwigFilter::enable();
         }
 
-        $response = Profiler::trace('twig-rendering', fn () => $this->render($view, $event->getParameters(), new Response()));
+        $response = Profiler::trace('twig-rendering', fn (): Response => $this->render($view, $event->getParameters(), new Response()));
 
         if ($iconCacheEnabled) {
             IconCacheTwigFilter::disable();

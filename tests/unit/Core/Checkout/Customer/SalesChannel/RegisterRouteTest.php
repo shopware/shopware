@@ -97,7 +97,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) {
+            ->willReturnCallback(static function (array $create): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertArrayHasKey('accountType', $create[0]);
                 static::assertSame(CustomerEntity::ACCOUNT_TYPE_PRIVATE, $create[0]['accountType']);
@@ -153,7 +153,7 @@ class RegisterRouteTest extends TestCase
         $addressValidation->method('create')->willReturn($definition);
 
         $dispatcher = static::createStub(EventDispatcherInterface::class);
-        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null) use ($definition) {
+        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null) use ($definition): Event {
             if ($event instanceof BuildValidationEvent && $eventName === 'framework.validation.address.create') {
                 $definition->add('company', CompanyAccountNameFields::companyNotBlank());
                 $definition->set('zipcode', new CustomerZipCode(countryId: '123'));
@@ -216,7 +216,7 @@ class RegisterRouteTest extends TestCase
         $addressValidation->method('create')->willReturn($definition);
 
         $dispatcher = static::createStub(EventDispatcherInterface::class);
-        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null) {
+        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null): Event {
             if ($event instanceof BuildValidationEvent && $eventName === 'framework.validation.address.create') {
                 $definition = new DataValidationDefinition('address.create');
 
@@ -279,7 +279,7 @@ class RegisterRouteTest extends TestCase
         $addressValidation->method('create')->willReturn($definition);
 
         $dispatcher = static::createStub(EventDispatcherInterface::class);
-        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null) {
+        $dispatcher->method('dispatch')->willReturnCallback(static function (Event $event, ?string $eventName = null): Event {
             if ($event instanceof BuildValidationEvent && $eventName === 'framework.validation.address.create') {
                 $definition = new DataValidationDefinition('address.create');
 
@@ -341,7 +341,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) {
+            ->willReturnCallback(static function (array $create): EntityWrittenContainerEvent {
                 static::assertSame(['mapped' => 1], $create[0]['customFields']);
 
                 return new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection([]), []);
@@ -400,7 +400,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) use ($salutationId) {
+            ->willReturnCallback(static function (array $create) use ($salutationId): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertArrayHasKey('salutationId', $create[0]);
                 static::assertSame($create[0]['salutationId'], $salutationId);
@@ -453,7 +453,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) use ($salutationId) {
+            ->willReturnCallback(static function (array $create) use ($salutationId): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertArrayHasKey('salutationId', $create[0]);
                 static::assertSame($create[0]['salutationId'], $salutationId);
@@ -687,7 +687,7 @@ class RegisterRouteTest extends TestCase
         $dataValidator
             ->expects($this->once())
             ->method('getViolations')
-            ->with($data, static::callback(static function (DataValidationDefinition $definition) {
+            ->with($data, static::callback(static function (DataValidationDefinition $definition): bool {
                 $subs = $definition->getSubDefinitions();
 
                 static::assertArrayHasKey('billingAddress', $subs);
@@ -981,7 +981,7 @@ class RegisterRouteTest extends TestCase
         $dataValidator
             ->expects($this->once())
             ->method('getViolations')
-            ->with($data, static::callback(static function (DataValidationDefinition $definition) {
+            ->with($data, static::callback(static function (DataValidationDefinition $definition): bool {
                 $subs = $definition->getSubDefinitions();
 
                 static::assertArrayHasKey('billingAddress', $subs);
@@ -1070,7 +1070,7 @@ class RegisterRouteTest extends TestCase
         $dataValidator
             ->expects($this->once())
             ->method('getViolations')
-            ->with(static::anything(), static::callback(static function (DataValidationDefinition $definition) {
+            ->with(static::anything(), static::callback(static function (DataValidationDefinition $definition): bool {
                 $subs = $definition->getSubDefinitions();
 
                 static::assertArrayNotHasKey('billingAddress', $subs);
@@ -1087,7 +1087,7 @@ class RegisterRouteTest extends TestCase
         $definitionFactory = static::createStub(DataValidationFactoryInterface::class);
         $definitionFactory
             ->method('create')
-            ->willReturnCallback(static fn () => new DataValidationDefinition());
+            ->willReturnCallback(static fn (): DataValidationDefinition => new DataValidationDefinition());
 
         $registerRoute = $this->createRegisterRoute(
             dataValidator: $dataValidator,
@@ -1216,7 +1216,7 @@ class RegisterRouteTest extends TestCase
         $dataValidator
             ->expects($this->once())
             ->method('getViolations')
-            ->with($data, static::callback(static function (DataValidationDefinition $definition) {
+            ->with($data, static::callback(static function (DataValidationDefinition $definition): bool {
                 $subs = $definition->getSubDefinitions();
 
                 static::assertArrayNotHasKey('billingAddress', $subs);
@@ -1326,6 +1326,53 @@ class RegisterRouteTest extends TestCase
         );
     }
 
+    /**
+     * @param list<string> $vatIds
+     * @param list<string> $expected
+     */
+    #[DataProvider('businessVatIdsProvider')]
+    public function testRegisterWritesTheVatIdsOfABusinessCustomer(array $vatIds, array $expected): void
+    {
+        $country = new CountryEntity();
+        $country->setId(Uuid::randomHex());
+        $country->setVatIdRequired(false);
+
+        $countryRepository = static::createStub(SalesChannelRepository::class);
+        $countryRepository->method('search')->willReturn(
+            new EntitySearchResult(
+                CountryDefinition::ENTITY_NAME,
+                1,
+                new CountryCollection([$country]),
+                null,
+                new Criteria(),
+                Context::createDefaultContext()
+            )
+        );
+
+        $customerRepository = $this->createCustomerRepository();
+        $register = $this->createRegisterRoute(customerRepository: $customerRepository, countryRepository: $countryRepository);
+
+        $data = $this->createRegistrationData([
+            'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+            'vatIds' => $vatIds,
+        ]);
+        $data['billingAddress']['countryId'] = $country->getId();
+        $data['billingAddress']['company'] = 'Test Company';
+
+        $register->register(new RequestDataBag($data), Generator::generateSalesChannelContext(), false);
+
+        $customer = $customerRepository->creates[0][0];
+        static::assertIsArray($customer);
+        static::assertSame('Test Company', $customer['company']);
+        static::assertSame($expected, $customer['vatIds']);
+    }
+
+    public static function businessVatIdsProvider(): \Generator
+    {
+        yield 'VAT IDs are written as a list' => [['DE123456789'], ['DE123456789']];
+        yield 'an empty VAT ID list is written as an empty list' => [[], []];
+    }
+
     #[TestDox('Accepts customer names with the maximum allowed length of 255 characters')]
     public function testRegisterAcceptsMaximumNameLengths(): void
     {
@@ -1415,7 +1462,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) {
+            ->willReturnCallback(static function (array $create): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertCount(2, $create[0]['addresses']);
                 $billingAddress = array_values(array_filter(
@@ -1481,7 +1528,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) {
+            ->willReturnCallback(static function (array $create): EntityWrittenContainerEvent {
                 static::assertCount(1, $create);
                 static::assertCount(2, $create[0]['addresses']);
 
@@ -1607,7 +1654,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('create')
-            ->willReturnCallback(static function (array $create) use (&$createdCustomerId, &$calls) {
+            ->willReturnCallback(static function (array $create) use (&$createdCustomerId, &$calls): EntityWrittenContainerEvent {
                 $calls[] = 'create';
                 $createdCustomerId = $create[0]['id'];
 
@@ -1616,7 +1663,7 @@ class RegisterRouteTest extends TestCase
         $customerRepository
             ->expects($this->once())
             ->method('search')
-            ->willReturnCallback(static function () use (&$calls, $result) {
+            ->willReturnCallback(static function () use (&$calls, $result): EntitySearchResult {
                 static::assertSame(['create', 'update'], $calls);
 
                 return $result;
@@ -1776,7 +1823,7 @@ class RegisterRouteTest extends TestCase
             });
 
         $accountValidationFactory = static::createStub(DataValidationFactoryInterface::class);
-        $accountValidationFactory->method('create')->willReturnCallback(static fn () => new DataValidationDefinition());
+        $accountValidationFactory->method('create')->willReturnCallback(static fn (): DataValidationDefinition => new DataValidationDefinition());
 
         $registerRoute = $this->createRegisterRoute(
             dataValidator: $dataValidator,

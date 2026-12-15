@@ -33,12 +33,15 @@ export default function useCategoryTreeRefresh(tree: CategoryTree): void {
         const changes = reportedChanges.splice(0);
         const ids = savedCategoryIds.splice(0);
 
-        if (changes.length > 0) {
-            await tree.applyCategoryChanges(changes);
-        }
-
-        if (ids.length > 0) {
-            await tree.reloadCategories(ids);
+        try {
+            if (changes.length > 0) {
+                await tree.applyCategoryChanges(changes);
+            }
+        } finally {
+            // The saved categories are reloaded also when the reported changes fail to apply.
+            if (ids.length > 0) {
+                await tree.reloadCategories(ids);
+            }
         }
     });
 

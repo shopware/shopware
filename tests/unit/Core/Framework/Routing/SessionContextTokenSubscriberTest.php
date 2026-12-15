@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\Routing;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Event\CustomerLoginEvent;
@@ -70,11 +71,10 @@ class SessionContextTokenSubscriberTest extends TestCase
         static::assertSame($token, $session->get(PlatformRequest::HEADER_CONTEXT_TOKEN));
     }
 
+    #[DoesNotPerformAssertions]
     public function testStartSessionWithoutARequestOnTheStackIsIgnored(): void
     {
         $this->subscriber([])->startSession($this->requestEvent(new Request()));
-
-        $this->expectNotToPerformAssertions();
     }
 
     public function testStartSessionIgnoresRequestsWithoutTheOwnerMarker(): void
@@ -301,13 +301,12 @@ class SessionContextTokenSubscriberTest extends TestCase
         static::assertFalse($request->headers->has(PlatformRequest::HEADER_CONTEXT_TOKEN));
     }
 
+    #[DoesNotPerformAssertions]
     public function testRotationWithoutARequestIsIgnored(): void
     {
         $context = Generator::generateSalesChannelContext(token: 'logged-in');
 
         $this->subscriber([])->onCustomerLogin(new CustomerLoginEvent($context, new CustomerEntity(), 'logged-in'));
-
-        $this->expectNotToPerformAssertions();
     }
 
     public function testRotationOnAPlainStoreApiRequestLeavesTheSessionAlone(): void

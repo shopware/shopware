@@ -77,6 +77,7 @@ methods
   removeFromStore(id: any): any
   syncProducts(categoryId: any): any  [deprecated tag:v6.8.0]
   syncSiblings(arg0: any): Promise<any>
+  uncheckRemovedCategories(): any  [private]
 
 blocks
   sw_category_tree

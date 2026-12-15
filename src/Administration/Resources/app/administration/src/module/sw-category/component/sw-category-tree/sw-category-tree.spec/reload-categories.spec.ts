@@ -20,6 +20,7 @@ function createCategory(id: string, parentId: string | null, childCount = 0) {
         navigationSalesChannels: [] as SalesChannel[],
         footerSalesChannels: [] as SalesChannel[],
         serviceSalesChannels: [] as SalesChannel[],
+        isNew: () => false,
     };
 }
 
@@ -53,6 +54,7 @@ async function createWrapper() {
                 'sw-vnode-renderer': await wrapTestComponent('sw-vnode-renderer', { sync: true }),
                 'sw-skeleton': true,
                 'sw-context-button': true,
+                'sw-modal': { template: '<div class="sw-modal"><slot /><slot name="modal-footer" /></div>' },
             },
             provide: {
                 syncService: {},
@@ -60,6 +62,8 @@ async function createWrapper() {
                 repositoryFactory: {
                     create: () => ({
                         search,
+                        delete: () => Promise.resolve(),
+                        saveAll: () => Promise.resolve(),
                         get: (id: string) =>
                             Promise.resolve({
                                 ...serverCategories[id],
@@ -229,6 +233,33 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
             await report('delete', 'shoes');
 
             expect(wrapper.find('[data-item-id="shoes"]').exists()).toBe(false);
+        });
+
+        /** @characterization */
+        it('should uncheck a deleted category, so that deleting the checked categories afterwards still works', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__selection input').setValue(true);
+            await getTreeItem(wrapper, 'clothing').get('.sw-tree-item__selection input').setValue(true);
+            delete serverCategories.shoes;
+
+            await report('delete', 'shoes');
+            expect(wrapper.emitted('category-checked-elements-count')?.at(-1)).toEqual([1]);
+
+            Shopware.Store.get('swCategoryDetail').categoriesToDelete = null;
+            await flushPromises();
+            await wrapper.get('.sw-modal .mt-button--critical').trigger('click');
+            await flushPromises();
+            expect(wrapper.find('[data-item-id="clothing"]').exists()).toBe(false);
+        });
+
+        /** @characterization */
+        it('should not fail on changes reported while the tree is still loading', async () => {
+            const consoleError = jest.spyOn(console, 'error');
+            await createWrapper();
+
+            await report('upsert', 'shoes');
+
+            expect(consoleError).not.toHaveBeenCalled();
         });
 
         /** @characterization */

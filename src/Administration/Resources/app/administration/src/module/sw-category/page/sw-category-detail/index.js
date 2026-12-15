@@ -374,6 +374,10 @@ export default {
                 hasUnsavedChanges: () => this.abortOnLanguageChange(),
                 isSaving: () => this.isLoading,
                 listingRoute: { name: 'sw.category.index' },
+                // The deleted category's edits can't be saved anymore, so the leave guard must not keep them.
+                onDeleted: () => {
+                    this.forceDiscardChanges = true;
+                },
             });
 
             if (this.categoryId !== null) {

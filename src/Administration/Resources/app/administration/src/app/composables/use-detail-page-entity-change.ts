@@ -24,6 +24,12 @@ export interface UseDetailPageEntityChangeOptions {
     isSaving: () => boolean;
     /** The module's listing, opened when an app deleted the record. */
     listingRoute: RouteLocationRaw;
+    /**
+     * Runs before the listing opens after an app deleted the record, e.g. to let a leave guard skip unsaved edits.
+     *
+     * @private
+     */
+    onDeleted?: () => void;
 }
 
 /** Whether the record no longer exists. A failed check counts as not gone. */
@@ -131,6 +137,7 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
 
         // Drops the deleted record's queued reload but keeps listening: the listing may render the same page.
         requestJob(() => Promise.resolve());
+        options.onDeleted?.();
         void instance?.proxy?.$router.push(options.listingRoute);
 
         createNotificationInfo(await notificationTexts(extension, 'Deleted'));

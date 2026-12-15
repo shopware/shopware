@@ -34,6 +34,12 @@ A partial read with `Criteria::addFields()` of a variant returned an empty inher
 When a partial read requests such an association with inheritance enabled, `parentId` is now loaded as well, and it is part of the partial result.
 This also applies when the association is read through a to-one association, for example `product.prices.quantityStart` on an order line item.
 
+### OpenSearch multi-search for grouped product listings
+
+Grouped product listings can now send page, count and filter searches together through `_msearch`.
+Allow this endpoint in OpenSearch proxies and access policies.
+The count and filter searches use independent request cache entries.
+
 ### New company address blocks in letter header document template
 
 The following new blocks have been added to the `letter_header.html.twig` document template for easier customization of the company address side info parts:

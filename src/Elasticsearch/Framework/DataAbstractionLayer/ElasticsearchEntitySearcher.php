@@ -9,6 +9,8 @@ use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
 use OpenSearchDSL\Collapse\Collapse;
 use OpenSearchDSL\Search;
 use OpenSearchDSL\SearchEndpoint\CollapseEndpoint;
+use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingLoader;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -17,10 +19,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEntityAggregatorSearchEvent;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEntitySearcherSearchedEvent;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEntitySearcherSearchEvent;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\Exception\EmptyQueryException;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface as ListenerProvider;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('framework')]
@@ -77,12 +81,17 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
                 'body' => $this->convertSearch($criteria, $definition, $context, $search),
             ];
 
-            if ($context->hasState(Context::ELASTICSEARCH_EXPLAIN_MODE)) {
-                $params['include_named_queries_score'] = true;
-                $params['track_scores'] = true;
-            }
+            $prefetched = null;
+            if ($this->canBatchListing($definition, $criteria, $context)) {
+                [$response, $prefetched] = $this->searchListing($params, $definition, $criteria, $context);
+            } else {
+                if ($context->hasState(Context::ELASTICSEARCH_EXPLAIN_MODE)) {
+                    $params['include_named_queries_score'] = true;
+                    $params['track_scores'] = true;
+                }
 
-            $response = $this->client->search($params);
+                $response = $this->client->search($params);
+            }
 
             $result = $this->hydrator->hydrate($definition, $criteria, $context, $response);
 
@@ -96,6 +105,9 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
             ));
 
             $result->addState(self::RESULT_STATE);
+            if ($prefetched !== null) {
+                $result->addExtension(ProductListingLoader::LISTING_AGGREGATIONS, $prefetched);
+            }
 
             return $result;
         } catch (\Throwable $e) {
@@ -107,6 +119,77 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
 
             return $this->decorated->search($definition, $criteria, $context);
         }
+    }
+
+    private function canBatchListing(EntityDefinition $definition, Criteria $criteria, Context $context): bool
+    {
+        // Custom search listeners can change the query scope or rely on the raw hit total.
+        return $definition instanceof ProductDefinition
+            && $criteria->hasState(ProductListingLoader::LISTING_AGGREGATIONS)
+            && $criteria->getTotalCountMode() === Criteria::TOTAL_COUNT_MODE_EXACT
+            && \count($criteria->getGroupFields()) === 1
+            && $criteria->getGroupFields()[0]->getField() === 'displayGroup'
+            && !$context->hasState(Context::ELASTICSEARCH_EXPLAIN_MODE)
+            && $this->eventDispatcher instanceof ListenerProvider
+            && !$this->eventDispatcher->hasListeners(ElasticsearchEntitySearcherSearchEvent::class)
+            && !$this->eventDispatcher->hasListeners(ElasticsearchEntitySearcherSearchedEvent::class)
+            && !$this->eventDispatcher->hasListeners(ElasticsearchEntityAggregatorSearchEvent::class);
+    }
+
+    /**
+     * @param array{index: string, search_type: string, body: array<string, mixed>} $params
+     *
+     * @return array{array<string, mixed>, ?ListingAggregations}
+     */
+    private function searchListing(array $params, EntityDefinition $definition, Criteria $criteria, Context $context): array
+    {
+        $header = ['index' => $params['index'], 'search_type' => $this->searchType];
+        $page = $params['body'];
+        $count = $page;
+        // Post-filters are already part of the grouped cardinality aggregation.
+        unset($count['from'], $count['sort'], $count['collapse'], $count['post_filter']);
+        $count['size'] = 0;
+        $count['track_total_hits'] = false;
+        $page['track_total_hits'] = false;
+        // Keep concurrent segment search in OpenSearch's auto mode for scripted price sorts.
+        $page['aggregations'] = ['parallel_search_trigger' => ['filter' => ['match_none' => new \stdClass()]]];
+        $body = [$header + ['request_cache' => false], $page, $header + ['request_cache' => true], $count];
+
+        if ($criteria->getAggregations() !== []) {
+            $filters = ElasticsearchEntityAggregator::createSearch($this->helper, $definition, clone $criteria, $context)->toArray();
+            $filters['timeout'] = $this->timeout;
+            $body[] = $header + ['request_cache' => true];
+            $body[] = $filters;
+        }
+
+        $responses = $this->client->msearch(['body' => $body, 'max_concurrent_searches' => isset($filters) ? 3 : 2])['responses'] ?? [];
+        $total = $criteria->getPostFilters()
+            ? $responses[1]['aggregations']['total-filtered-count']['total-count']['value'] ?? null
+            : $responses[1]['aggregations']['total-count']['value'] ?? null;
+        if (!isset($responses[0]['hits']['hits'], $total) || !$this->isComplete($responses[0]) || !$this->isComplete($responses[1])) {
+            return [$this->client->search($params), null];
+        }
+
+        $result = $responses[0];
+        $result['aggregations'] = $responses[1]['aggregations'];
+        $prefetched = null;
+        if (isset($filters, $responses[2]['aggregations']) && $this->isComplete($responses[2])) {
+            $prefetched = new ListingAggregations([
+                'index' => $params['index'],
+                'body' => $filters,
+                'search_type' => $this->searchType,
+            ], $responses[2]);
+        }
+
+        return [$result, $prefetched];
+    }
+
+    /**
+     * @param array<string, mixed> $response
+     */
+    private function isComplete(array $response): bool
+    {
+        return !isset($response['error']) && !($response['timed_out'] ?? false) && ($response['_shards']['failed'] ?? 0) === 0;
     }
 
     private function createSearch(Criteria $criteria, EntityDefinition $definition, Context $context): Search

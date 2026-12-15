@@ -4,6 +4,7 @@ namespace Shopware\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearch\Client;
 use OpenSearchDSL\Search;
+use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingLoader;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
@@ -46,7 +47,9 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
                 return new AggregationResultCollection();
             }
 
-            $search = $this->createSearch($definition, $criteria, $context);
+            $prefetched = $criteria->getExtensionOfType(ProductListingLoader::LISTING_AGGREGATIONS, ListingAggregations::class);
+            $criteria->removeExtension(ProductListingLoader::LISTING_AGGREGATIONS);
+            $search = self::createSearch($this->helper, $definition, $criteria, $context);
 
             $this->eventDispatcher->dispatch(
                 new ElasticsearchEntityAggregatorSearchEvent($search, $definition, $criteria, $context)
@@ -55,11 +58,12 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
             $searchArray = $search->toArray();
             $searchArray['timeout'] = $this->timeout;
 
-            $result = $this->client->search([
+            $request = [
                 'index' => $this->helper->getIndexName($definition),
                 'body' => $searchArray,
                 'search_type' => $this->searchType,
-            ]);
+            ];
+            $result = $prefetched?->forRequest($request) ?? $this->client->search($request);
 
             $result = $this->hydrator->hydrate($definition, $criteria, $context, $result);
 
@@ -79,14 +83,17 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
         }
     }
 
-    private function createSearch(EntityDefinition $definition, Criteria $criteria, Context $context): Search
+    /**
+     * @internal
+     */
+    public static function createSearch(ElasticsearchHelper $helper, EntityDefinition $definition, Criteria $criteria, Context $context): Search
     {
         $search = new Search();
-        $this->helper->addFilters($definition, $criteria, $search, $context);
-        $this->helper->addQueries($definition, $criteria, $search, $context);
-        $this->helper->addAggregations($definition, $criteria, $search, $context);
-        $this->helper->addTerm($criteria, $search, $context, $definition);
-        $this->helper->handleIds($definition, $criteria, $search, $context);
+        $helper->addFilters($definition, $criteria, $search, $context);
+        $helper->addQueries($definition, $criteria, $search, $context);
+        $helper->addAggregations($definition, $criteria, $search, $context);
+        $helper->addTerm($criteria, $search, $context, $definition);
+        $helper->handleIds($definition, $criteria, $search, $context);
         $search->setSize(0);
         $search->setTrackTotalHits(false);
 

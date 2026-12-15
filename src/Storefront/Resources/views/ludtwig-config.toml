@@ -327,6 +327,7 @@ valid-functions = [
     "import_map",
     "sw_icon_cache_enable",
     "sw_icon_cache_disable",
+    "sw_icon_source",
     "preg_match",
     "array",
     "version_compare",

@@ -70,7 +70,7 @@ class QuantityPriceDefinition extends Struct implements PriceDefinitionInterface
     public static function fromArray(array $data): self
     {
         $taxRules = array_map(
-            static fn (array $tax) => new TaxRule(
+            static fn (array $tax): TaxRule => new TaxRule(
                 (float) $tax['taxRate'],
                 (float) $tax['percentage']
             ),

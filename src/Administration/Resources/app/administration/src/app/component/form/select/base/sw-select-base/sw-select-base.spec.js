@@ -20,7 +20,6 @@ const createWrapper = async (props = {}, attrs = {}, { mocks = {}, ...options } 
                 'sw-help-text': true,
                 'sw-ai-copilot-badge': true,
                 'sw-inheritance-switch': true,
-                'sw-loader': true,
             },
         },
     });
@@ -88,6 +87,21 @@ describe('components/sw-select-base', () => {
 
             expect(wrapper.emitted('select-collapsed')).toBeUndefined();
         });
+    });
+
+    it('should show a small loader without backdrop while loading', async () => {
+        const wrapper = await createWrapper({ isLoading: true });
+
+        const loader = wrapper.find('.sw-select__selection-indicators .mt-loader');
+        expect(loader.exists()).toBe(true);
+        expect(loader.classes()).not.toContain('mt-loader--has-backdrop');
+        expect(loader.find('.mt-loader__element').attributes('style')).toContain('width: 16px');
+    });
+
+    it('should not show a loader when not loading', async () => {
+        const wrapper = await createWrapper();
+
+        expect(wrapper.find('.mt-loader').exists()).toBe(false);
     });
 
     it('should trigger clear event when user clicks on clearable icon', async () => {

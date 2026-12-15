@@ -11,9 +11,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const { isScript, readSource } = require('./scripts');
 
-const SCRIPT = /\.(?:[cm]?js|[cm]?ts)$/;
-const SPEC = /\.spec\.[cm]?[jt]s$/;
 const ENTRY = /^main\.[jt]s$/;
 const LEVELS_ABOVE = 6;
 const LAZY_CALL =
@@ -23,15 +22,7 @@ const SOURCE_EXTENSION = /\.(?:[cm]?js|[cm]?ts|vue)$/;
 const folders = new Map();
 
 function scriptNames(names) {
-    return names.filter((name) => SCRIPT.test(name) && !SPEC.test(name)).sort();
-}
-
-function readSource(file) {
-    try {
-        return fs.readFileSync(file, 'utf8');
-    } catch {
-        return null;
-    }
+    return names.filter(isScript).sort();
 }
 
 /**

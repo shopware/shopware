@@ -17,9 +17,9 @@
  */
 
 const path = require('path');
-const { parse } = require('@typescript-eslint/parser');
 const { walk, readComponentCall } = require('./component-tags');
 const { lazyOwner } = require('./registering-calls');
+const { parseScript, withoutTypeCast } = require('./scripts');
 
 const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
 const cache = new WeakMap();
@@ -30,20 +30,14 @@ const ownCache = new WeakMap();
  * and TypeScript casts.
  */
 function unwrapOptions(node) {
-    if (!node) {
-        return null;
+    const options = withoutTypeCast(node);
+
+    if (options?.type === 'ObjectExpression') {
+        return options;
     }
 
-    if (node.type === 'ObjectExpression') {
-        return node;
-    }
-
-    if (['TSAsExpression', 'TSSatisfiesExpression', 'TSTypeAssertion'].includes(node.type)) {
-        return unwrapOptions(node.expression);
-    }
-
-    if (node.type === 'CallExpression' && node.arguments.length === 1) {
-        return unwrapOptions(node.arguments[0]);
+    if (options?.type === 'CallExpression' && options.arguments.length === 1) {
+        return unwrapOptions(options.arguments[0]);
     }
 
     return null;
@@ -118,16 +112,10 @@ function findOverrides(context) {
  * Every override or extension of a component in a script that is not linted, given as `readScripts()` reads it,
  * none when it cannot be parsed.
  */
-function overridesInScript({ file, source }) {
-    let ast;
+function overridesInScript(script) {
+    const ast = parseScript(script);
 
-    try {
-        ast = parse(source, { ecmaVersion: 'latest', sourceType: 'module', range: true, loc: true, filePath: file });
-    } catch {
-        return [];
-    }
-
-    return overridesIn(ast, file);
+    return ast === null ? [] : overridesIn(ast, script.file);
 }
 
 /**

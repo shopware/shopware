@@ -48,7 +48,9 @@ function categoryOnServer(id: string, name: string): void {
 
 // The SEO URL component registers this store when it renders for the first time.
 async function editSeoUrl(): Promise<void> {
-    await jest.isolateModulesAsync(() => import('src/module/sw-settings-seo/component/sw-seo-url/store'));
+    await jest.isolateModulesAsync(async () => {
+        await import('src/module/sw-settings-seo/component/sw-seo-url/store');
+    });
     const seoUrl = { foreignKey: 'category-1', seoPathInfo: 'summer-shirts' };
     Shopware.Store.get('swSeoUrl').seoUrlCollection = [seoUrl] as unknown as EntityCollection<'seo_url'>;
 }

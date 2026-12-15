@@ -52,7 +52,7 @@ class AuthController extends AbstractController
         } catch (RateLimitExceededException $exception) {
             if (!Feature::isActive('v6.8.0.0')) {
                 // @deprecated tag:v6.8.0 - Remove this branch, only `ApiException::authThrottled` remains
-                throw ApiException::notificationThrottled($exception->getWaitTime(), $exception);
+                Feature::silent('v6.8.0.0', static fn (): never => throw ApiException::notificationThrottled($exception->getWaitTime(), $exception));
             }
 
             throw ApiException::authThrottled($exception->getWaitTime(), $exception);

@@ -6,7 +6,6 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\RateLimiter\DisableRateLimiterCompilerPass;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
@@ -72,8 +71,7 @@ class RateLimiterTest extends TestCase
             if ($i >= 10) {
                 static::assertArrayHasKey('errors', $response);
                 static::assertSame(Response::HTTP_TOO_MANY_REQUESTS, (int) $response['errors'][0]['status']);
-                // @deprecated tag:v6.8.0 - Only `FRAMEWORK__AUTH_THROTTLED` remains
-                static::assertSame(Feature::isActive('v6.8.0.0') ? 'FRAMEWORK__AUTH_THROTTLED' : 'FRAMEWORK__NOTIFICATION_THROTTLED', $response['errors'][0]['code']);
+                static::assertSame('FRAMEWORK__NOTIFICATION_THROTTLED', $response['errors'][0]['code']);
             } else {
                 static::assertSame(200, $client->getResponse()->getStatusCode());
             }

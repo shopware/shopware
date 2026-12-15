@@ -75,8 +75,8 @@ export type RefetchedListing = {
     readonly limit: number;
     readonly maxPage: number;
     readonly disableRouteParams: boolean;
-    /** True while a refetch writes its page into the route: the route watcher then leaves the load to the refetch. */
-    refetchWritesRoute: boolean;
+    /** The full path of the route a refetch is writing: the route watcher leaves the load of that one route to the refetch. */
+    refetchRoute: string | null;
     getList: (options: { silent: true }) => void | Promise<void>;
 };
 
@@ -92,13 +92,13 @@ export function useListingRefetch(entity: string, listing: RefetchedListing, rou
         listing.page -= 1;
 
         if (!listing.disableRouteParams) {
-            listing.refetchWritesRoute = true;
+            const location = { query: { ...router.currentRoute.value.query, page: listing.page, limit: listing.limit } };
+            listing.refetchRoute = router.resolve(location).fullPath;
 
             try {
-                const { query } = router.currentRoute.value;
-                await router.replace({ query: { ...query, page: listing.page, limit: listing.limit } });
+                await router.replace(location);
             } finally {
-                listing.refetchWritesRoute = false;
+                listing.refetchRoute = null;
             }
         }
 

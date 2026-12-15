@@ -34,7 +34,7 @@ describe('src/app/helper/refetch-on-entity-change.helper', () => {
             limit: 25,
             total: 100,
             disableRouteParams,
-            refetchWritesRoute: false,
+            refetchRoute: null as string | null,
             get maxPage(): number {
                 return Math.ceil(this.total / this.limit);
             },

@@ -416,4 +416,16 @@ describe('src/app/composables/use-listing refetch on entity changes', () => {
             { silent: true, page: 1, term: 'shirt' },
         ]);
     });
+
+    /** @characterization */
+    it('should load the page a merchant opens while going back one page waits for the router', async () => {
+        const { listing, loads, router } = await openListPage('product');
+        listing.total.value = 25;
+        router.beforeEach((to) => to.query.page !== '1' || new Promise<boolean>(() => {}));
+
+        await publish({ ...productChange, operation: 'delete' });
+        await router.push({ query: { ...router.currentRoute.value.query, page: '3' } });
+
+        expect(loads.at(-1)).toEqual({ page: 3, term: 'shirt' });
+    });
 });

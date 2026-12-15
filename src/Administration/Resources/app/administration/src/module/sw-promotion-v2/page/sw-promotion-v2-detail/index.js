@@ -74,6 +74,11 @@ export default {
             return this.$route.name === 'sw.promotion.v2.create.base';
         },
 
+        /** @private */
+        listingRoute() {
+            return { name: 'sw.promotion.v2.index' };
+        },
+
         promotionCriteria() {
             const criteria = new Criteria(1, 1)
                 .addAssociation('discounts.promotionDiscountPrices')
@@ -167,7 +172,7 @@ export default {
             },
             hasUnsavedChanges: () => this.hasUnsavedChanges(),
             isSaving: () => this.isSaving,
-            listingRoute: { name: 'sw.promotion.v2.index' },
+            listingRoute: this.listingRoute,
         });
     },
 
@@ -240,7 +245,7 @@ export default {
                 message: this.$t('sw-promotion-v2.detail.messagePromotionNotFound'),
             });
 
-            void this.$router.push({ name: 'sw.promotion.v2.index' });
+            void this.$router.push(this.listingRoute);
         },
 
         /** @private */
@@ -358,7 +363,7 @@ export default {
         },
 
         onCancel() {
-            this.$router.push({ name: 'sw.promotion.v2.index' });
+            this.$router.push(this.listingRoute);
         },
 
         onCleanUpCodes(cleanUpIndividual, cleanUpFixed) {

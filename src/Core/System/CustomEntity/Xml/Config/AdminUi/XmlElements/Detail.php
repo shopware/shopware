@@ -22,6 +22,9 @@ final class Detail extends ConfigXmlElement
         return $this->tabs;
     }
 
+    /**
+     * @return array{tabs: Tabs}
+     */
     protected static function parse(\DOMElement $element): array
     {
         return ['tabs' => Tabs::fromXml($element)];

@@ -36,7 +36,7 @@ class UrlEncodingTwigFilterTest extends TestCase
         static::assertCount(2, $filters);
         static::assertContainsOnlyInstancesOf(TwigFilter::class, $filters);
 
-        $filterNames = array_map(static fn (TwigFilter $filter) => $filter->getName(), $filters);
+        $filterNames = array_map(static fn (TwigFilter $filter): string => $filter->getName(), $filters);
         static::assertContains('sw_encode_url', $filterNames);
         static::assertContains('sw_encode_media_url', $filterNames);
     }

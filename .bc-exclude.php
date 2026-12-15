@@ -206,6 +206,36 @@ return [
             ['default', 'NULL', 'false', ['locked']],
             ['association', 'Shopware\Core\Content\Cms\CmsPageCollection', 'Shopware\Core\System\SalesChannel\SalesChannelCollection', ['homeSalesChannels']],
         ]),
+        $entityExclusions('Shopware\Core\Content\Flow\FlowEntity', [
+            ['property', 'string', null, ['description']],
+        ]),
+        $entityExclusions('Shopware\Core\Content\ImportExport\Aggregate\ImportExportFile\ImportExportFileEntity', [
+            ['property', 'int', null, ['size']],
+        ]),
+        $entityExclusions('Shopware\Core\Content\ImportExport\ImportExportProfileEntity', [
+            ['property', 'string', null, ['label']],
+        ]),
+        $entityExclusions('Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateType\MailTemplateTypeEntity', [
+            ['property', 'string', null, ['name']],
+        ]),
+        $entityExclusions('Shopware\Core\Content\Product\ProductEntity', [
+            ['property', 'Shopware\Core\Content\Product\Aggregate\ProductPrice\ProductPriceCollection', null, ['prices']],
+        ]),
+        $entityExclusions('Shopware\Core\Framework\App\Aggregate\FlowAction\AppFlowActionEntity', [
+            ['property', 'string', null, ['label']],
+            ['property', 'array', null, ['parameters', 'config', 'headers', 'requirements']],
+        ]),
+        $entityExclusions('Shopware\Core\Framework\App\AppEntity', [
+            ['default', 'NULL', 'true', ['allowDisable']],
+            ['default', 'NULL', 'false', ['active', 'configurable']],
+            ['default', 'NULL', var_export([], true), ['modules', 'cookies']],
+            ['default', 'NULL', '0', ['templateLoadPriority']],
+            ['property', 'array', null, ['modules', 'cookies']],
+        ]),
+        $entityExclusions('Shopware\Core\Framework\Plugin\PluginEntity', [
+            ['default', 'NULL', 'false', ['active', 'managedByComposer']],
+            ['property', 'string', null, ['label']],
+        ]),
         $entityExclusions('Shopware\Core\System\Country\CountryEntity', [
             ['default', 'NULL', '1', ['position']],
             ['default', 'NULL', 'false', [

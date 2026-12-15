@@ -10,8 +10,8 @@ import type { Extension } from 'src/app/store/extensions.store';
 delete config.global.mocks.$route;
 delete config.global.mocks.$router;
 
-/** @private */
-export const copilot = { name: 'Copilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' } as Extension;
+// The app that reports the changes.
+const copilot = { name: 'Copilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' } as Extension;
 
 /** @private */
 export const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };

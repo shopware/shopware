@@ -978,6 +978,7 @@ If deletions empty the current page, the listing goes back one page.
 
 The product and promotion listings follow these changes.
 While the merchant edits a row inline, they reload only after the edit is saved or cancelled.
+Items that an app deletes leave their selection, so bulk actions only target items that still exist.
 Plugins that override `getList` of `sw-product-list` or `sw-promotion-v2-list` should pass its options argument through, for example `this.$super('getList', options)`.
 Otherwise the listing shows its loader on every reload after an app change, and `sw-product-list` also clears its selection.
 Plugins that override the block `sw_product_list_grid` or `sw_promotion_v2_list_grid` should keep the grid's `@inline-edit-save` and `@inline-edit-cancel` handlers.

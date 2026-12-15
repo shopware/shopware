@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Administration\Snippet\AppAdministrationSnippetPersister;
+use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleCollection;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
@@ -96,6 +97,110 @@ class AppLifecycleTest extends TestCase
         $appLifecycle->update($manifest, ['id' => 'test', 'roleId' => 'test'], Context::createDefaultContext());
     }
 
+    public function testInstallIsRefusedWhenTheAppAssetDirectoryIsInvalid(): void
+    {
+        $appRepository = $this->getAppRepositoryMock([
+            [],
+            [
+                [
+                    'id' => Uuid::randomHex(),
+                    'name' => 'InstalledApp',
+                    'path' => '',
+                    'configurable' => false,
+                    'allowDisable' => true,
+                ],
+            ],
+        ]);
+
+        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
+
+        $refusal = AdapterException::invalidAssetDirectory('test');
+        $assetService = $this->createMock(AssetService::class);
+        $assetService->expects($this->once())
+            ->method('validateAppAssetDirectory')
+            ->with($manifest, ['InstalledApp'])
+            ->willThrowException($refusal);
+
+        $appLifecycle = $this->getAppLifecycle(
+            $appRepository,
+            new StaticEntityRepository([]),
+            null,
+            new StaticSourceResolver(),
+            assetService: $assetService,
+        );
+
+        $this->expectExceptionObject($refusal);
+
+        $appLifecycle->install($manifest, false, Context::createDefaultContext());
+    }
+
+    public function testUpdateIsRefusedWhenTheAppAssetDirectoryIsInvalid(): void
+    {
+        $appRepository = $this->getAppRepositoryMock([
+            [
+                ['id' => Uuid::randomHex(), 'name' => 'InstalledApp'],
+            ],
+        ]);
+
+        $manifest = Manifest::createFromXmlFile(__DIR__ . '/../_fixtures/manifest.xml');
+
+        $refusal = AdapterException::invalidAssetDirectory('test');
+        $assetService = $this->createMock(AssetService::class);
+        $assetService->expects($this->once())
+            ->method('validateAppAssetDirectory')
+            ->with($manifest, ['InstalledApp'])
+            ->willThrowException($refusal);
+
+        $appLifecycle = $this->getAppLifecycle(
+            $appRepository,
+            new StaticEntityRepository([]),
+            null,
+            new StaticSourceResolver(),
+            assetService: $assetService,
+        );
+
+        $this->expectExceptionObject($refusal);
+
+        $appLifecycle->update($manifest, ['id' => Uuid::randomHex(), 'roleId' => Uuid::randomHex()], Context::createDefaultContext());
+    }
+
+    public function testDeleteRemovesTheAppAssetsWithTheNamesOfAllAppsInstalledBeforeTheRemoval(): void
+    {
+        $appId = Uuid::randomHex();
+        $appRepository = $this->getAppRepositoryMock([
+            [
+                [
+                    'id' => $appId,
+                    'name' => 'test',
+                    'active' => false,
+                    'integrationId' => Uuid::randomHex(),
+                    'aclRoleId' => Uuid::randomHex(),
+                ],
+            ],
+            [
+                ['id' => $appId, 'name' => 'test'],
+                ['id' => Uuid::randomHex(), 'name' => 'InstalledApp'],
+            ],
+        ]);
+
+        $assetService = $this->createMock(AssetService::class);
+        $assetService->expects($this->once())
+            ->method('removeAssetsOfApp')
+            ->with('test', ['test', 'InstalledApp']);
+
+        $appLifecycle = $this->getAppLifecycle(
+            $appRepository,
+            new StaticEntityRepository([]),
+            null,
+            new StaticSourceResolver(),
+            assetService: $assetService,
+        );
+
+        $appLifecycle->delete('test', ['id' => $appId], Context::createDefaultContext());
+
+        static::assertSame([[['id' => $appId]]], $appRepository->deletes);
+    }
+
     public function testInstallSavesSnippetsGiven(): void
     {
         $languageRepository = new StaticEntityRepository([$this->getLanguageCollection([
@@ -106,6 +211,7 @@ class AppLifecycleTest extends TestCase
         ])]);
 
         $appEntities = [
+            [],
             [],
             [
                 [
@@ -139,7 +245,7 @@ class AppLifecycleTest extends TestCase
         $appLifecycle = $this->getAppLifecycle(
             $appRepository,
             $languageRepository,
-            $this->getAppAdministrationSnippetPersisterMock($appEntities[2], [
+            $this->getAppAdministrationSnippetPersisterMock($appEntities[3], [
                 'en-GB' => '{"snippetKey":"snippetTranslation"}',
             ]),
             $this->getSourceResolver(__DIR__ . '/../_fixtures/manifest.xml')
@@ -161,6 +267,7 @@ class AppLifecycleTest extends TestCase
         ])]);
 
         $appEntities = [
+            [],
             [],
             [
                 [
@@ -192,7 +299,7 @@ class AppLifecycleTest extends TestCase
         $appLifecycle = $this->getAppLifecycle(
             $appRepository,
             $languageRepository,
-            $this->getAppAdministrationSnippetPersisterMock($appEntities[2]),
+            $this->getAppAdministrationSnippetPersisterMock($appEntities[3]),
             $this->getSourceResolver(__DIR__ . '/../_fixtures/manifest.xml'),
             $appDeletedGateway
         );
@@ -214,6 +321,7 @@ class AppLifecycleTest extends TestCase
         ])]);
 
         $appEntities = [
+            [],
             [
                 [
                     'id' => Uuid::randomHex(),
@@ -238,7 +346,7 @@ class AppLifecycleTest extends TestCase
         $appLifecycle = $this->getAppLifecycle(
             $appRepository,
             $languageRepository,
-            $this->getAppAdministrationSnippetPersisterMock($appEntities[1]),
+            $this->getAppAdministrationSnippetPersisterMock($appEntities[2]),
             $this->getSourceResolver(__DIR__ . '/../_fixtures/manifest.xml')
         );
 
@@ -258,6 +366,7 @@ class AppLifecycleTest extends TestCase
         ])]);
 
         $appEntities = [
+            [],
             [
                 [
                     'id' => Uuid::randomHex(),
@@ -290,7 +399,7 @@ class AppLifecycleTest extends TestCase
         $appLifecycle = $this->getAppLifecycle(
             $appRepository,
             $languageRepository,
-            $this->getAppAdministrationSnippetPersisterMock($appEntities[1], [
+            $this->getAppAdministrationSnippetPersisterMock($appEntities[2], [
                 'en-GB' => '{"snippetKey":"snippetTranslation"}',
             ]),
             $this->getSourceResolver(__DIR__ . '/../_fixtures/manifest.xml')
@@ -316,6 +425,7 @@ class AppLifecycleTest extends TestCase
         $appId = Uuid::randomHex();
 
         $appEntities = [
+            [],
             [
                 [
                     'id' => Uuid::randomHex(),
@@ -356,6 +466,7 @@ class AppLifecycleTest extends TestCase
         ?AppAdministrationSnippetPersister $appAdministrationSnippetPersisterMock,
         StaticSourceResolver $appSourceResolver,
         ?DeletedAppsGateway $deletedAppsGateway = null,
+        ?AssetService $assetService = null,
     ): AppLifecycle {
         /** @var StaticEntityRepository<AclRoleCollection> $aclRoleRepo */
         $aclRoleRepo = new StaticEntityRepository([new AclRoleCollection()]);
@@ -384,7 +495,7 @@ class AppLifecycleTest extends TestCase
             $this->createMock(ConfigValidator::class),
             $this->createMock(EntityRepository::class),
             $aclRoleRepo,
-            $this->createMock(AssetService::class),
+            $assetService ?? $this->createMock(AssetService::class),
             $this->createMock(ScriptExecutor::class),
             __DIR__,
             $this->createMock(Connection::class),

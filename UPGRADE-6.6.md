@@ -1,3 +1,15 @@
+# 6.6.10.34
+## Custom Store API host is configured in `shopware.yaml`
+The system config key `core.store.apiUri` can no longer be changed via the system config APIs, and a value stored in the database is ignored.
+To use a Store API host other than `https://api.shopware.com`, set it in the `shopware.yaml` of your project:
+
+```yaml
+shopware:
+    system_config:
+        default:
+            core.store.apiUri: 'https://store-api.example.com'
+```
+
 # 6.6.10.33
 ## App system target validation can be disabled for local development
 While `shopware.app_system.enable_url_validation` is `false`, the options `shopware.app_system.allow_unencrypted_traffic` and `shopware.app_system.allowed_private_ip_addresses` have no effect. Keep the validation enabled in production.

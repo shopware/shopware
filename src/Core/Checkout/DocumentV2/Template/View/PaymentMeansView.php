@@ -52,7 +52,7 @@ final readonly class PaymentMeansView
                 typeCode: PaymentMeansCode::CREDIT_TRANSFER,
                 information: $paymentMethod->getName() ?? '',
                 payeeIban: $bankIban !== null ? preg_replace('/\s+/u', '', $bankIban) : null,
-                payeeBic: $bankBic,
+                payeeBic: $bankBic !== null ? preg_replace('/\s+/u', '', $bankBic) : null,
             ),
             default => null,
         };

@@ -115,11 +115,13 @@ class ZugferdBuilderTest extends TestCase
         }
     }
 
-    public function testBuildDocumentRemovesWhitespaceFromIban(): void
+    public function testBuildDocumentRemovesWhitespaceFromIbanAndBic(): void
     {
         $iban = "DE89 3704\u{00A0}0044\t0532\u{202F}0130 00";
+        $bic = " COBA\u{00A0}DE\tFF\u{202F}XXX ";
         $documentConfig = $this->buildDocumentConfig();
         $documentConfig->setBankIban($iban);
+        $documentConfig->setBankBic($bic);
 
         $paymentMethod = new PaymentMethodEntity();
         $paymentMethod->setTechnicalName('payment_invoicepayment');
@@ -136,7 +138,9 @@ class ZugferdBuilderTest extends TestCase
         $xml = $this->createZugferdBuilder()->buildDocument($order, $documentConfig, Context::createDefaultContext());
 
         static::assertStringContainsString('<ram:IBANID>DE89370400440532013000</ram:IBANID>', $xml);
+        static::assertStringContainsString('<ram:BICID>COBADEFFXXX</ram:BICID>', $xml);
         static::assertSame($iban, $documentConfig->getBankIban());
+        static::assertSame($bic, $documentConfig->getBankBic());
     }
 
     public function testHandleCreditLineItemByDocumentType(): void

@@ -821,6 +821,7 @@ shopware:
         indexing: true
     product_export:
         read_buffer_size: 200
+        work_unit_seconds: 0
     product:
         allowed_types:
           - physical

@@ -1,5 +1,6 @@
 import template from './sw-category-tree.html.twig';
 import './sw-category-tree.scss';
+import { useEntityChangeListener, useLatestWinsRunner } from 'src/app/helper/refetch-on-entity-change.helper';
 
 const { Criteria } = Shopware.Data;
 
@@ -10,7 +11,7 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: ['repositoryFactory', 'syncService', 'entityChangeService'],
+    inject: ['repositoryFactory', 'syncService'],
 
     emits: ['category-checked-elements-count', 'unsaved-changes'],
 
@@ -55,9 +56,6 @@ export default {
             isLoadingInitialData: true,
             loadedParentIds: [],
             sortable: this.allowEdit,
-            queuedCategoryChanges: [],
-            categoryRefresh: Promise.resolve(),
-            unsubscribeCategoryChanges: null,
         };
     },
 
@@ -181,13 +179,9 @@ export default {
         this.createdComponent();
     },
 
-    beforeUnmount() {
-        this.unsubscribeCategoryChanges();
-    },
-
     methods: {
         createdComponent() {
-            this.unsubscribeCategoryChanges = this.entityChangeService.subscribe('category', this.onCategoryChanges);
+            this.refreshOnCategoryChanges();
 
             if (this.category !== null) {
                 this.openInitialTree();
@@ -235,22 +229,27 @@ export default {
         },
 
         /**
-         * Refreshes the tree for the category changes that apps report. One refresh runs at a time;
+         * Refreshes the tree in place when apps report category changes. One refresh runs at a time;
          * the changes reported meanwhile are applied together in one more refresh.
+         *
+         * @private
          */
-        onCategoryChanges({ changes }) {
-            if (this.queuedCategoryChanges.length === 0) {
-                const refresh = () => this.refreshCategories(this.queuedCategoryChanges.splice(0));
-                this.categoryRefresh = this.categoryRefresh.then(refresh, refresh);
-            }
+        refreshOnCategoryChanges() {
+            const reportedChanges = [];
+            const requestRefresh = useLatestWinsRunner(() => this.applyCategoryChanges(reportedChanges.splice(0)));
 
-            this.queuedCategoryChanges.push(...changes);
+            useEntityChangeListener('category', ({ changes }) => {
+                reportedChanges.push(...changes);
+                requestRefresh();
+            });
         },
 
         /**
          * Removes deleted categories and reloads the loaded and the changed ones in place.
+         *
+         * @private
          */
-        refreshCategories(changes) {
+        applyCategoryChanges(changes) {
             changes
                 .filter(({ operation }) => operation === 'delete')
                 .forEach(({ ids }) => ids.forEach((id) => this.removeFromStore(id)));

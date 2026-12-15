@@ -112,4 +112,40 @@ describe.each([
 
         expect(search.mock.lastCall?.[0]).toEqual({ silent: true });
     });
+
+    /** @characterization */
+    it('should ignore changes to other entity types', async () => {
+        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
+
+        await publish([{ ...productChange, entity: 'category' }]);
+
+        expect(search).not.toHaveBeenCalled();
+    });
+
+    /** @characterization */
+    it('should not refetch a listing that does not declare its entity', async () => {
+        const { search } = await mountListing();
+
+        await publish([productChange]);
+
+        expect(search).not.toHaveBeenCalled();
+    });
+
+    /** @characterization */
+    it('should follow a running refetch with exactly one more, however many messages arrive meanwhile', async () => {
+        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
+        const finishRefetches: Array<() => void> = [];
+        search.mockImplementation(() => new Promise((resolve) => finishRefetches.push(() => resolve(100))));
+
+        await publish([productChange]);
+        await publish([productChange]);
+        await publish([productChange]);
+        await publish([productChange]);
+        finishRefetches.shift()?.();
+        await flushPromises();
+        finishRefetches.shift()?.();
+        await flushPromises();
+
+        expect(search).toHaveBeenCalledTimes(2);
+    });
 });

@@ -60,6 +60,8 @@ Three mechanisms decide how much runs:
   The migration suite also sets the matching Composer root version; feature flags do not select migration namespaces.
 - **`markdown-only-changes`** — a first job in each heavy workflow that
   short-circuits docs-only PRs.
+  In `php.yml` the same job also skips the `PHP lint` job of a PR that changes none of its inputs
+  (PHP files, `composer.json` files, snippet files, the workflow itself).
 
 The `major/<version>` and `major/<version>-cleanup` labels are bookkeeping, not a
 fourth mechanism: they record which unreleased major a PR affects and gate nothing.

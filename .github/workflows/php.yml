@@ -28,16 +28,34 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       docs_only: ${{ steps.check.outputs.docs_only }}
+      # 'true' only when the filter ran and matched no file, so a skipped or failed filter keeps the lint job running
+      skip_lint: ${{ steps.lint-inputs.outputs.lint_inputs == 'false' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: check
         uses: ./.github/actions/markdown-only-changes
 
+      # The files the lint job reads: PHP for the code style and the dependency analyser, the composer.json
+      # files for the version sync, the snippet files for the snippet validation. The merge queue, the
+      # nightly and the release gate always lint.
+      - name: Detect changes to the inputs of the lint job
+        id: lint-inputs
+        if: github.event_name == 'pull_request' && github.event.pull_request.changed_files > 0 && github.event.pull_request.changed_files < 3000
+        continue-on-error: true
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        with:
+          filters: |
+            lint_inputs:
+              - '**/*.php'
+              - '**/composer.json'
+              - '**/snippet/**'
+              - '.github/workflows/php.yml'
+
   lint:
     needs:
       - markdown-only-changes
-    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' }}
+    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' && needs.markdown-only-changes.outputs.skip_lint != 'true' }}
     runs-on: ubuntu-24.04
     name: "PHP lint"
     steps:
@@ -479,5 +497,5 @@ jobs:
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           # allowed-failures: docs, linters
-          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, phpstan, rector, openapi-lint, phpunit, license-check, composer-audit, bc-checker' || '' }}
+          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, phpstan, rector, openapi-lint, phpunit, license-check, composer-audit, bc-checker' || (needs.markdown-only-changes.outputs.skip_lint == 'true' && 'lint' || '') }}
           jobs: ${{ toJSON(needs) }}

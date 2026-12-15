@@ -2,10 +2,12 @@
  * @sw-package framework
  */
 import { effectScope, onBeforeUnmount, onMounted, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import type { RouteLocationRaw } from 'vue-router';
 import type { EntityChangeNotification } from 'src/app/service/entity-change.service';
 import type { Extension } from 'src/app/store/extensions.store';
+import { createRefetchQueue } from 'src/app/helper/refetch-on-entity-change.helper';
 
 type DetailPageEntityChangeOptions = {
     /** The DAL entity the page shows, e.g. `product`. */
@@ -21,10 +23,6 @@ type DetailPageEntityChangeOptions = {
     /** The module's listing, opened when an app deleted the record. */
     listingRoute: RouteLocationRaw;
 };
-
-function translate(key: string, values: Record<string, string> = {}): string {
-    return Shopware.Snippet.t(`global.entity-change.${key}`, values) as string;
-}
 
 /**
  * The label of the app in the user's language. Falls back to the technical name, which is also used for plugins.
@@ -54,41 +52,12 @@ async function appLabel(extension: Extension): Promise<string> {
  */
 export default function useDetailPageEntityChange(options: DetailPageEntityChangeOptions): void {
     const router = useRouter();
+    const i18n = useI18n();
     const scope = effectScope(true);
-    let unsubscribe: (() => void) | null = null;
-    let running = false;
-    let queued: (() => Promise<unknown>) | null = null;
-
-    /**
-     * Runs one job at a time. A job that arrives meanwhile replaces the queued one.
-     */
-    async function schedule(job: () => Promise<unknown>): Promise<void> {
-        if (!unsubscribe) {
-            return;
-        }
-
-        queued = job;
-
-        if (running) {
-            return;
-        }
-
-        running = true;
-
-        while (queued) {
-            const next = queued;
-            queued = null;
-
-            try {
-                // eslint-disable-next-line no-await-in-loop -- jobs must not run in parallel
-                await next();
-            } catch (error) {
-                console.error('[Entity change] Could not refresh the detail page.', error);
-            }
-        }
-
-        running = false;
-    }
+    // One job at a time, the latest one queued: a change refreshes, the notification's Reload action reloads.
+    const queue = createRefetchQueue((job: () => Promise<unknown>) => job());
+    // Set on mount, before any change can arrive.
+    let unsubscribe: () => void;
 
     function saveFinished(): Promise<void> {
         if (!options.isSaving()) {
@@ -108,7 +77,7 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
     async function notificationValues(extension: Extension): Promise<Record<string, string>> {
         return {
             app: await appLabel(extension),
-            entity: Shopware.Snippet.t(`global.entities.${options.entity}`, 1) as string,
+            entity: i18n.t(`global.entities.${options.entity}`, 1),
         };
     }
 
@@ -117,10 +86,10 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
 
         Shopware.Store.get('notification').createNotification({
             variant: 'info',
-            title: translate('titleChanged', values),
-            message: translate('messageChanged', values),
+            title: i18n.t('global.entity-change.titleChanged', values),
+            message: i18n.t('global.entity-change.messageChanged', values),
             autoClose: false,
-            actions: [{ label: translate('buttonReload'), method: () => void schedule(options.reload) }],
+            actions: [{ label: i18n.t('global.entity-change.buttonReload'), method: () => queue.request(options.reload) }],
         });
     }
 
@@ -136,9 +105,8 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
     }
 
     function stopListening(): void {
-        unsubscribe?.();
-        unsubscribe = null;
-        queued = null;
+        queue.stop();
+        unsubscribe();
     }
 
     async function leaveDeletedRecord(extension: Extension): Promise<void> {
@@ -148,8 +116,8 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
 
         Shopware.Store.get('notification').createNotification({
             variant: 'info',
-            title: translate('titleDeleted', values),
-            message: translate('messageDeleted', values),
+            title: i18n.t('global.entity-change.titleDeleted', values),
+            message: i18n.t('global.entity-change.messageDeleted', values),
         });
     }
 
@@ -166,7 +134,7 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
             return;
         }
 
-        void schedule(() => refresh(extension));
+        queue.request(() => refresh(extension));
     }
 
     onMounted(() => {

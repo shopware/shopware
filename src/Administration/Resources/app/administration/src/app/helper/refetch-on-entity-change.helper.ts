@@ -65,6 +65,58 @@ function useLatestWinsRunner<Request = void>(run: (request: Request) => Promise<
 }
 
 /**
+ * Calls `refetch` one call at a time: whatever is requested during a call leads to exactly one more call
+ * after it, with the latest request. A failed call is logged. `stop` drops a queued call and ignores
+ * later requests.
+ *
+ * @private
+ */
+export function createRefetchQueue<Request = void>(
+    refetch: (request: Request) => Promise<unknown>,
+): { request: (request: Request) => void; stop: () => void } {
+    let running = false;
+    let queued = false;
+    let stopped = false;
+    let latest: Request;
+
+    async function run(): Promise<void> {
+        running = true;
+
+        do {
+            queued = false;
+            try {
+                await refetch(latest);
+            } catch (error) {
+                // A missed refetch only leaves stale data until the next load.
+                Shopware.Utils.debug.error('Entity change refetch', error);
+            }
+        } while (queued && !stopped);
+
+        running = false;
+    }
+
+    return {
+        request(request: Request): void {
+            if (stopped) {
+                return;
+            }
+
+            latest = request;
+
+            if (running) {
+                queued = true;
+                return;
+            }
+
+            void run();
+        },
+        stop(): void {
+            stopped = true;
+        },
+    };
+}
+
+/**
  * The listing state that a refetch reads and writes: the component of the `listing` mixin and the state of
  * `useListing` both provide it.
  *

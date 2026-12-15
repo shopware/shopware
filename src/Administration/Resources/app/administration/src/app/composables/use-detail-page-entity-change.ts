@@ -54,8 +54,9 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
     const router = useRouter();
     const i18n = useI18n();
     const scope = effectScope(true);
+    const runJob = (job: () => Promise<unknown>) => job();
     // One job at a time, the latest one queued: a change refreshes, the notification's Reload action reloads.
-    const queue = createRefetchQueue((job: () => Promise<unknown>) => job());
+    let queue = createRefetchQueue(runJob);
     // Set on mount, before any change can arrive.
     let unsubscribe: () => void;
 
@@ -110,7 +111,9 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
     }
 
     async function leaveDeletedRecord(extension: Extension): Promise<void> {
-        stopListening();
+        // Drops the deleted record's queued reload but keeps listening: the listing may render the same page.
+        queue.stop();
+        queue = createRefetchQueue(runJob);
         void router.push(options.listingRoute);
         const values = await notificationValues(extension);
 

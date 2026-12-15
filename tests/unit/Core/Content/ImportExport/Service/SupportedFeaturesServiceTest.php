@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Content\ImportExport\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ImportExport\Service\SupportedFeaturesService;
 use Shopware\Core\Framework\Log\Package;
@@ -23,28 +24,35 @@ class SupportedFeaturesServiceTest extends TestCase
     }
 
     /**
+     * @param iterable<string> $entities
+     * @param iterable<string> $fileTypes
+     */
+    #[DataProvider('validConstructDataProvider')]
+    #[DoesNotPerformAssertions]
+    public function testConstructAcceptsStrings(iterable $entities, iterable $fileTypes): void
+    {
+        new SupportedFeaturesService($entities, $fileTypes);
+    }
+
+    /**
      * @param iterable<string|int|float|true|array{}|\stdClass|null> $entities
      * @param iterable<string|int|float|true|array{}|\stdClass|null> $fileTypes
-     * @param class-string<\Exception>|null $expectedException
+     * @param class-string<\Exception> $expectedException
      */
-    #[DataProvider('constructDataProvider')]
-    public function testConstruct(
+    #[DataProvider('invalidConstructDataProvider')]
+    public function testConstructRejectsOtherTypes(
         iterable $entities,
         iterable $fileTypes,
-        ?string $expectedException = null,
-        ?string $expectedExceptionMessage = null
+        string $expectedException,
+        string $expectedExceptionMessage
     ): void {
-        if ($expectedException && $expectedExceptionMessage) {
-            $this->expectExceptionObject(new $expectedException($expectedExceptionMessage));
-        }
+        $this->expectExceptionObject(new $expectedException($expectedExceptionMessage));
 
         /** @phpstan-ignore argument.type,argument.type (Intentionally pass wrong types) */
         new SupportedFeaturesService($entities, $fileTypes);
-
-        $this->expectNotToPerformAssertions();
     }
 
-    public static function constructDataProvider(): \Generator
+    public static function invalidConstructDataProvider(): \Generator
     {
         yield 'entities: int - file types: string' => [
             'entities' => [1],
@@ -136,7 +144,10 @@ class SupportedFeaturesServiceTest extends TestCase
             'expectedException' => \InvalidArgumentException::class,
             'expectedExceptionMessage' => 'Supported file types should be collection of strings. NULL given',
         ];
+    }
 
+    public static function validConstructDataProvider(): \Generator
+    {
         yield 'entities: string - file types: string' => [
             'entities' => ['foo'],
             'fileTypes' => ['bar'],

@@ -1023,6 +1023,11 @@ export default {
         },
 
         async onProductNotFound() {
+            // The listing is open already: an app deleted the product, and the entity change helper said so.
+            if (this.$route.name === 'sw.product.index') {
+                return;
+            }
+
             this.isProductNotFound = true;
             Shopware.Store.get('shopwareApps').selectedIds = [];
 

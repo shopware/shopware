@@ -56,9 +56,20 @@ test(
             await ShopAdmin.attemptsTo(UploadImage(imageName));
         });
 
-        await test.step('Save the product and validate the updated data', async () => {
+        await test.step('Save the product', async () => {
             await ShopAdmin.attemptsTo(SaveProduct());
-            await AdminProductDetail.page.reload();
+        });
+
+        await test.step('Validate the updated stock in the product listing', async () => {
+            await ShopAdmin.goesTo(AdminProductListing.url([product.productNumber]));
+            const productRow = await AdminProductListing.getProductRow(product.productNumber);
+
+            await ShopAdmin.expects(productRow.productStock).toHaveText(updatedStock);
+        });
+
+        await test.step('Validate the updated data on the product detail page', async () => {
+            // Coming back from the listing loads the product from the server again, without re-booting the Administration.
+            await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
 
             await ShopAdmin.expects(AdminProductDetail.descriptionEditor).toHaveText(updatedDescription);
             await ShopAdmin.expects(AdminProductDetail.priceGrossInput).toHaveValue(updatedGrossPrice);
@@ -68,13 +79,6 @@ test(
                 DefaultSalesChannel.salesChannel.name,
             );
             await ShopAdmin.expects(AdminProductDetail.productImage.first()).toHaveAttribute('alt', imageName);
-        });
-
-        await test.step('Validate the updated stock in the product listing', async () => {
-            await ShopAdmin.goesTo(AdminProductListing.url([product.productNumber]));
-            const productRow = await AdminProductListing.getProductRow(product.productNumber);
-
-            await ShopAdmin.expects(productRow.productStock).toHaveText(updatedStock);
         });
     },
 );

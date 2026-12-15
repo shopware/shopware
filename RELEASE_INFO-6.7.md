@@ -977,6 +977,10 @@ The format of the files in `public-api/` can still change while the snapshot is 
 
 ## Storefront
 
+### Storefront sliders respect reduced motion
+
+Image and product sliders and image galleries skip slide animations and disable automatic rotation for shoppers who prefer reduced motion.
+
 ### Slider clones skip more focusable elements in the tab order
 
 Cloned slides of `BaseSliderPlugin` and its subclasses (product and gallery sliders) now also take form elements, iframes, `summary` elements and elements with a `tabindex` or `contenteditable` attribute out of the tab order, not only links, buttons and images.

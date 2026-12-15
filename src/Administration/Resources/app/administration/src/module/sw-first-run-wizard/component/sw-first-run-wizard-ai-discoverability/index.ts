@@ -2,7 +2,7 @@ import useNotification from 'src/app/composables/use-notification';
 import template from './sw-first-run-wizard-ai-discoverability.html.twig';
 import './sw-first-run-wizard-ai-discoverability.scss';
 
-const { Criteria } = Shopware.Data;
+const { Criteria, EntityCollection } = Shopware.Data;
 
 const FILE_FAMILY_AGENTIC = 'agentic';
 // Same files and sales channel types as the `sales-channel:file:enable` console command, so UI and CLI installs end alike.
@@ -81,7 +81,6 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     created() {
-        this.$emit('loading');
         void this.createdComponent();
     },
 
@@ -92,6 +91,7 @@ export default Shopware.Component.wrapComponentConfig({
 
         async loadSalesChannels(): Promise<void> {
             this.isLoading = true;
+            this.$emit('loading');
 
             try {
                 const result = await this.salesChannelRepository.search(this.salesChannelCriteria);
@@ -112,22 +112,24 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            try {
-                await Promise.all(
-                    this.missingFiles.map(({ salesChannelId, fileName }) => {
-                        const file = this.salesChannelFileRepository.create();
-                        file.salesChannelId = salesChannelId;
-                        file.fileFamily = FILE_FAMILY_AGENTIC;
-                        file.fileName = fileName;
-                        file.enabled = true;
+            const files = new EntityCollection(
+                this.salesChannelFileRepository.route,
+                this.salesChannelFileRepository.entityName,
+                Shopware.Context.api,
+            );
 
-                        return this.salesChannelFileRepository.save(file);
-                    }),
-                );
-            } finally {
-                // A retry after a partial failure must only create the files that are still missing.
-                await this.loadSalesChannels();
-            }
+            this.missingFiles.forEach(({ salesChannelId, fileName }) => {
+                const file = this.salesChannelFileRepository.create();
+                file.salesChannelId = salesChannelId;
+                file.fileFamily = FILE_FAMILY_AGENTIC;
+                file.fileName = fileName;
+                file.enabled = true;
+
+                files.add(file);
+            });
+
+            await this.salesChannelFileRepository.sync(files);
+            await this.loadSalesChannels();
         },
     },
 });

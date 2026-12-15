@@ -5,21 +5,26 @@ import { mount } from '@vue/test-utils';
 
 async function createWrapper({
     salesChannels = [{ id: 'storefront', salesChannelFiles: [] }],
-    saveFile = jest.fn((file) => Promise.resolve(file)),
+    syncFiles = jest.fn(() => Promise.resolve()),
     calls = [],
 } = {}) {
     const salesChannelRepository = {
         search: jest.fn(() => Promise.resolve(salesChannels)),
     };
     const salesChannelFileRepository = {
+        route: '/sales-channel-file',
+        entityName: 'sales_channel_file',
         create: () => ({}),
-        save: jest.fn(async (file) => {
-            calls.push(`save ${file.fileName}`);
-            await saveFile(file);
+        sync: jest.fn(async (files) => {
+            const fileList = [...files];
+            calls.push(`sync ${fileList.length} files`);
+            await syncFiles(fileList);
 
-            salesChannels
-                .find((salesChannel) => salesChannel.id === file.salesChannelId)
-                .salesChannelFiles.push({ fileName: file.fileName });
+            fileList.forEach((file) => {
+                salesChannels
+                    .find((salesChannel) => salesChannel.id === file.salesChannelId)
+                    .salesChannelFiles.push({ fileName: file.fileName });
+            });
         }),
     };
 
@@ -90,8 +95,8 @@ describe('src/module/sw-first-run-wizard/view/sw-first-run-wizard-defaults', () 
 
         await clickNext(wrapper);
 
-        expect(calls[0]).toBe('save visibility');
-        expect(salesChannelFileRepository.save.mock.calls.map(([file]) => file)).toEqual([
+        expect(calls).toEqual(['save visibility', 'sync 3 files']);
+        expect([...salesChannelFileRepository.sync.mock.calls[0][0]]).toEqual([
             { salesChannelId: 'storefront', fileFamily: 'agentic', fileName: 'llms.txt', enabled: true },
             { salesChannelId: 'storefront', fileFamily: 'agentic', fileName: 'AGENTS.md', enabled: true },
             { salesChannelId: 'headless', fileFamily: 'agentic', fileName: 'AGENTS.md', enabled: true },
@@ -106,7 +111,7 @@ describe('src/module/sw-first-run-wizard/view/sw-first-run-wizard-defaults', () 
         await wrapper.find('.sw-first-run-wizard-ai-discoverability__checkbox input').setValue(false);
         await clickNext(wrapper);
 
-        expect(salesChannelFileRepository.save).not.toHaveBeenCalled();
+        expect(salesChannelFileRepository.sync).not.toHaveBeenCalled();
         expect(wrapper.emitted('frw-redirect')).toEqual([['sw.first.run.wizard.index.mailer.selection']]);
     });
 
@@ -114,7 +119,7 @@ describe('src/module/sw-first-run-wizard/view/sw-first-run-wizard-defaults', () 
     it('should stay on the step and notify when creating the files fails', async () => {
         const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
         const { wrapper } = await createWrapper({
-            saveFile: () => Promise.reject(new Error('write failed')),
+            syncFiles: () => Promise.reject(new Error('write failed')),
         });
 
         await clickNext(wrapper);
@@ -130,27 +135,29 @@ describe('src/module/sw-first-run-wizard/view/sw-first-run-wizard-defaults', () 
     });
 
     /** @characterization */
-    it('should only create the files that are still missing when retrying after a partial failure', async () => {
-        let failAgentsFile = true;
+    it('should send all missing files again when retrying after a failed request', async () => {
+        let failFirstRequest = true;
         const { wrapper, salesChannelFileRepository } = await createWrapper({
-            saveFile: (file) => {
-                if (file.fileName === 'AGENTS.md' && failAgentsFile) {
-                    failAgentsFile = false;
+            syncFiles: () => {
+                if (failFirstRequest) {
+                    failFirstRequest = false;
 
                     return Promise.reject(new Error('write failed'));
                 }
 
-                return Promise.resolve(file);
+                return Promise.resolve();
             },
         });
 
         await clickNext(wrapper);
         await clickNext(wrapper);
 
-        expect(salesChannelFileRepository.save.mock.calls.map(([file]) => file.fileName)).toEqual([
-            'llms.txt',
-            'AGENTS.md',
-            'AGENTS.md',
+        const syncedFileNames = salesChannelFileRepository.sync.mock.calls.map(([files]) => {
+            return [...files].map((file) => file.fileName);
+        });
+        expect(syncedFileNames).toEqual([
+            ['llms.txt', 'AGENTS.md'],
+            ['llms.txt', 'AGENTS.md'],
         ]);
         expect(wrapper.emitted('frw-redirect')).toEqual([['sw.first.run.wizard.index.mailer.selection']]);
     });

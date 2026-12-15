@@ -1,0 +1,173 @@
+/**
+ * @sw-package inventory
+ */
+import { shallowMount, type VueWrapper } from '@vue/test-utils';
+import { h } from 'vue';
+import { createMemoryHistory, createRouter, type Router } from 'vue-router';
+import type { EntityChange } from 'src/app/service/entity-change.service';
+import type { Extension } from 'src/app/store/extensions.store';
+
+const copilot: Extension = { name: 'Copilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' };
+const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };
+const { responses } = (
+    global as typeof globalThis & {
+        repositoryFactoryMock: {
+            responses: { addResponse(response: { method: string; url: string; response: object }): void };
+        };
+    }
+).repositoryFactoryMock;
+
+// The product the server returns from now on, with the fields its loader and change check read.
+// Without a name, the product is gone.
+function serverProduct(name?: string): void {
+    const purchasePrices = [{ currencyId: 'currency-id', net: 1, gross: 1, linked: true }];
+    const data = name
+        ? [{ id: 'product-id', type: 'product', attributes: { name, purchasePrices, extensions: {} }, relationships: {} }]
+        : [];
+    responses.addResponse({ method: 'POST', url: '/search/product', response: { data, meta: { total: data.length } } });
+}
+
+let wrapper: VueWrapper | undefined;
+
+function productDetailStore() {
+    return Shopware.Store.get('swProductDetail');
+}
+
+function notifications(): unknown[] {
+    return Object.values(Shopware.Store.get('notification').growlNotifications);
+}
+
+// Opens the detail page of the product the server has as "Shirt", and returns its router.
+async function openProductDetail(): Promise<Router> {
+    serverProduct('Shirt');
+    const product = await Shopware.Service('repositoryFactory')
+        .create('product')
+        .get('product-id' as EntityKey<'product'>);
+    productDetailStore().product = product as ReturnType<typeof productDetailStore>['product'];
+
+    const router = createRouter({
+        history: createMemoryHistory(),
+        routes: ['sw.product.index', 'sw.product.detail'].map((name) => ({
+            name,
+            path: `/${name}`,
+            component: { render: () => h('div') },
+        })),
+    });
+    await router.push({ name: 'sw.product.detail' });
+
+    wrapper = shallowMount(await wrapTestComponent('sw-product-detail', { sync: true }), {
+        props: { productId: 'product-id' },
+        global: {
+            plugins: [router],
+            mocks: { $router: router },
+            provide: {
+                mediaService: {},
+                numberRangeService: {},
+                seoUrlService: {},
+                systemConfigApiService: {},
+                entityValidationService: {},
+            },
+        },
+    });
+    await flushPromises();
+
+    return router;
+}
+
+async function publish(change: EntityChange): Promise<void> {
+    Shopware.Service('entityChangeService').publish([change], copilot);
+    await flushPromises();
+}
+
+describe('module/sw-product/page/sw-product-detail entity changes', () => {
+    beforeAll(() => {
+        // The product is opened by the test, so only changes load it.
+        Shopware.Component.override('sw-product-detail', { methods: { createdComponent() {} } });
+    });
+
+    beforeEach(() => {
+        productDetailStore().$reset();
+        Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
+    });
+
+    afterEach(() => {
+        wrapper?.unmount();
+    });
+
+    /** @characterization */
+    it('should show the product as the server has it after an app changed it', async () => {
+        await openProductDetail();
+        serverProduct('Shirt by Copilot');
+
+        await publish(productChange);
+
+        expect(productDetailStore().product.name).toBe('Shirt by Copilot');
+    });
+
+    /** @characterization */
+    it('should keep the product when an app changed another product, such as one of its variants', async () => {
+        await openProductDetail();
+        serverProduct('Shirt by Copilot');
+
+        await publish({ ...productChange, ids: ['variant-id'] });
+
+        expect(productDetailStore().product.name).toBe('Shirt');
+    });
+
+    /** @characterization */
+    it('should show the changed product only once the running save is done', async () => {
+        await openProductDetail();
+        productDetailStore().setLoading(['product', true]);
+        serverProduct('Shirt by Copilot');
+
+        await publish(productChange);
+        expect(productDetailStore().product.name).toBe('Shirt');
+
+        productDetailStore().setLoading(['product', false]);
+        await flushPromises();
+        expect(productDetailStore().product.name).toBe('Shirt by Copilot');
+    });
+
+    /** @characterization */
+    it.each([
+        ['edited the product', 'My shirt', () => (productDetailStore().product.name = 'My shirt')],
+        [
+            'changed variant documents',
+            'Shirt',
+            () =>
+                (productDetailStore().documentVariantOperations = {
+                    'media-id': { mediaId: 'media-id', title: null, type: 'remove' },
+                }),
+        ],
+    ])('should offer a reload instead of reloading when the merchant %s', async (_, shownName, edit) => {
+        await openProductDetail();
+        edit();
+        serverProduct('Shirt by Copilot');
+
+        await publish(productChange);
+
+        expect(productDetailStore().product.name).toBe(shownName);
+        expect(notifications()).toEqual([expect.objectContaining({ title: 'global.entity-change.titleChanged' })]);
+    });
+
+    /** @characterization */
+    it('should open the product listing and say so when an app deleted the product', async () => {
+        const router = await openProductDetail();
+
+        await publish({ ...productChange, operation: 'delete' });
+
+        expect(router.currentRoute.value.name).toBe('sw.product.index');
+        expect(notifications()).toEqual([expect.objectContaining({ title: 'global.entity-change.titleDeleted' })]);
+    });
+
+    /** @characterization */
+    it('should open the product listing and say so when the changed product is gone', async () => {
+        const router = await openProductDetail();
+        serverProduct();
+
+        await publish(productChange);
+
+        expect(router.currentRoute.value.name).toBe('sw.product.index');
+        expect(notifications()).toEqual([expect.objectContaining({ message: 'sw-product.detail.messageProductNotFound' })]);
+    });
+});

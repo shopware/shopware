@@ -107,6 +107,11 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
     async function refresh(extension: Extension, id: string): Promise<void> {
         await saveFinished();
 
+        // The page may show another record after the wait, which the change is not about.
+        if (options.getId() !== id) {
+            return;
+        }
+
         if (options.hasUnsavedChanges()) {
             await notifyChanged(extension, id);
             return;
@@ -126,14 +131,9 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
 
     function onEntityChange({ changes, extension }: EntityChangeNotification): void {
         const id = options.getId();
+        const ownChanges = id ? changes.filter((change) => change.ids.includes(id)) : [];
 
-        if (!id) {
-            return;
-        }
-
-        const ownChanges = changes.filter((change) => change.ids.includes(id));
-
-        if (ownChanges.length === 0) {
+        if (!id || ownChanges.length === 0) {
             return;
         }
 

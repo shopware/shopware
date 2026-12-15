@@ -221,6 +221,39 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
     });
 
     /** @characterization */
+    it.each([
+        ['without edits', () => categoryOnServer('category-2', 'Summer hats'), 'Hats'],
+        ['with unsaved edits', () => (shownCategory()!.name = 'Hats for summer'), 'Hats for summer'],
+    ])(
+        'should leave the next category %s alone when a change of the previous one waited for its save',
+        async (_, meanwhile, shownName) => {
+            let finishLoad = () => {};
+            const { wrapper, router } = await openCategory();
+            shownCategory()!.name = 'Shirts for summer';
+            // The save first reads the CMS defaults: holding them keeps the save of the first category running.
+            systemConfig.getValues.mockImplementationOnce(() => new Promise(() => {}));
+            await wrapper.get('.sw-category-detail__save-action').trigger('click');
+            await publish([upsert]);
+            // The load ends with the custom fields: holding them keeps the next category loading after it was read.
+            customFields.getCustomFieldSets.mockImplementationOnce(
+                () => new Promise((resolve) => (finishLoad = () => resolve([]))),
+            );
+            categoryOnServer('category-2', 'Hats');
+            await router.push({ name: 'sw.category.detail', params: { id: 'category-2' } });
+            await flushPromises();
+
+            meanwhile();
+            finishLoad();
+            await flushPromises();
+
+            expect({ name: shownCategory()?.name, notifications: growlTitles() }).toEqual({
+                name: shownName,
+                notifications: [],
+            });
+        },
+    );
+
+    /** @characterization */
     it('should tell the merchant that an app deleted the category and open the category module', async () => {
         const { router } = await openCategory();
 

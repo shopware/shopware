@@ -965,9 +965,9 @@ The dropdown is rendered in the new block `sw_settings_language_list_smart_bar_a
 
 ### Apps can tell the Administration which entities they changed
 
-The Administration handles the Admin SDK message `data.notifyEntitiesChanged`, which an app sends after it changed entities.
-It hands the changes to the new private `entityChangeService`, so that the views showing these entities can refetch them.
-A change is only accepted from the active app whose base URL has exactly the origin of the message,
+Apps can report the entities they changed through the Admin SDK function `data.notifyEntitiesChanged`,
+so that the Administration can show the new data without a page reload.
+The Administration only accepts a change from the active app whose base URL has exactly the origin of the message,
 and only for entities that app holds a privilege on: create, read, update, delete or `*`.
 Invalid changes are dropped and logged to the browser console.
 

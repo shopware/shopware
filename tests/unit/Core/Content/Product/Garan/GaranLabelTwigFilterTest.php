@@ -244,7 +244,7 @@ class GaranLabelTwigFilterTest extends TestCase
 
         $filter = $this->createFilter([
             new ProductCollection([$product]),
-            static fn () => static::fail('cid and duration have to come from a single product search'),
+            static fn (): never => static::fail('cid and duration have to come from a single product search'),
         ]);
 
         static::assertNotNull($filter->resolveMailLabel($product->getId(), Context::createDefaultContext()));
@@ -297,7 +297,7 @@ class GaranLabelTwigFilterTest extends TestCase
     {
         $twig = static::createStub(Environment::class);
         $twig->method('render')->willReturnCallback(
-            static fn (string $template, array $context) => str_contains($template, 'nested-label')
+            static fn (string $template, array $context): string => str_contains($template, 'nested-label')
                 ? \sprintf('<svg>nested %s</svg>', $context['guarantee'])
                 : \sprintf('<svg>%s %s %s</svg>', $context['manufacturer'], $context['productNumber'], $context['guarantee'])
         );

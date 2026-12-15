@@ -25,14 +25,9 @@ class ProductNumberFkResolver extends AbstractFkResolver
         return 'product.number';
     }
 
-    /**
-     * @param array<FkReference> $map
-     *
-     * @return array<FkReference>
-     */
     public function resolve(array $map): array
     {
-        $numbers = \array_map(static fn ($id) => $id->value, $map);
+        $numbers = \array_map(static fn (FkReference $id): mixed => $id->value, $map);
 
         $numbers = \array_filter(\array_unique($numbers));
 

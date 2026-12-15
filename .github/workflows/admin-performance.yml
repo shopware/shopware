@@ -64,6 +64,7 @@ jobs:
           env: prod
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
+          php-version: "8.5"
 
       - name: Stop already running Symfony server
         run: symfony server:stop || true

@@ -119,7 +119,7 @@ class ThumbnailServiceTest extends TestCase
             $thumbnailPath = $thumbnail->getPath();
 
             $filtered = $sizes->filter(
-                static fn (MediaThumbnailSizeEntity $size) => $size->getId() === $thumbnail->getMediaThumbnailSizeId()
+                static fn (MediaThumbnailSizeEntity $size): bool => $size->getId() === $thumbnail->getMediaThumbnailSizeId()
             );
 
             static::assertCount(1, $filtered);
@@ -483,7 +483,7 @@ class ThumbnailServiceTest extends TestCase
         static::assertCount(2, $thumbnails);
 
         // Keep aspect ratio is true so the width and height can differ from the media thumbnail size configuration
-        $filteredThumbnails = $thumbnails->filter(static fn (MediaThumbnailEntity $thumbnail) => ($thumbnail->getWidth() === 300 && $thumbnail->getHeight() === 160)
+        $filteredThumbnails = $thumbnails->filter(static fn (MediaThumbnailEntity $thumbnail): bool => ($thumbnail->getWidth() === 300 && $thumbnail->getHeight() === 160)
             || ($thumbnail->getWidth() === 150 && $thumbnail->getHeight() === 80));
 
         static::assertCount(2, $filteredThumbnails);
@@ -635,7 +635,7 @@ class ThumbnailServiceTest extends TestCase
         static::assertCount(2, $thumbnails);
 
         // Keep aspect ratio is true so the width and height can differ from the media thumbnail size configuration
-        $filteredThumbnails = $thumbnails->filter(static fn (MediaThumbnailEntity $thumbnail) => ($thumbnail->getWidth() === 300 && $thumbnail->getHeight() === 160)
+        $filteredThumbnails = $thumbnails->filter(static fn (MediaThumbnailEntity $thumbnail): bool => ($thumbnail->getWidth() === 300 && $thumbnail->getHeight() === 160)
             || ($thumbnail->getWidth() === 150 && $thumbnail->getHeight() === 80));
 
         static::assertCount(2, $filteredThumbnails);

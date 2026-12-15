@@ -168,6 +168,7 @@ export default {
                     property: 'options',
                     label: 'sw-property.list.columnOptions',
                     allowResize: true,
+                    sortable: false,
                 },
                 {
                     property: 'description',

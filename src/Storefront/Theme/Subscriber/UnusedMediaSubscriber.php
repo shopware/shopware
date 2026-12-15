@@ -47,7 +47,7 @@ class UnusedMediaSubscriber implements EventSubscriberInterface
         $mediaIds = [];
         foreach ($allThemeIds as $themeId) {
             if (!Feature::isActive('v6.8.0.0')) {
-                $config = Feature::silent('v6.8.0.0', function () use ($themeId, $context) {
+                $config = Feature::silent('v6.8.0.0', function () use ($themeId, $context): array {
                     return $this->themeService->getThemeConfiguration($themeId, false, $context);
                 });
             } else {

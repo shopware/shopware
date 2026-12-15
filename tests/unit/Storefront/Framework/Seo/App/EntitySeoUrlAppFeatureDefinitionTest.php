@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Storefront\Framework\Seo\App;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Content\Product\Aggregate\ProductCategory\ProductCategoryDefinition;
@@ -242,11 +243,10 @@ class EntitySeoUrlAppFeatureDefinitionTest extends TestCase
      * @param array<string, string> $hooksOfOtherApps hook => app name
      */
     #[DataProvider('acceptedDeclarations')]
+    #[DoesNotPerformAssertions]
     public function testValidateAcceptsTheDeclaration(array $configs, array $permissions, array $hooksOfOtherApps = []): void
     {
         $definition = $this->buildDefinition(StaticEntityRepository::of(SeoUrlTemplateCollection::class), $this->claims($hooksOfOtherApps));
-
-        $this->expectNotToPerformAssertions();
 
         $definition->validate($configs, $this->persistContext($permissions));
     }

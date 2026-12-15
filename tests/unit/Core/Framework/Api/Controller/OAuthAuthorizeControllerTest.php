@@ -185,7 +185,7 @@ class OAuthAuthorizeControllerTest extends TestCase
         $authorizationRequest = new ShopwareAuthorizationRequest();
         $this->authorizationServer->expects($this->once())->method('validateAuthorizationRequest')->willReturn($authorizationRequest);
         $this->authorizationServer->expects($this->once())->method('completeAuthorizationRequest')
-            ->willReturnCallback(static function (ShopwareAuthorizationRequest $request) {
+            ->willReturnCallback(static function (ShopwareAuthorizationRequest $request): ResponseInterface {
                 static::assertSame('http://shop.example/api/_mcp', $request->getResource());
 
                 $response = new OAuthRedirectResponse();
@@ -340,7 +340,7 @@ class OAuthAuthorizeControllerTest extends TestCase
 
         $this->authorizationServer->expects($this->once())
             ->method('completeAuthorizationRequest')
-            ->willReturnCallback(function (AuthorizationRequest $request) use ($authorizationRequest, $userId) {
+            ->willReturnCallback(function (AuthorizationRequest $request) use ($authorizationRequest, $userId): ResponseInterface {
                 static::assertSame($authorizationRequest, $request);
                 static::assertSame($userId, $request->getUser()?->getIdentifier());
                 static::assertTrue($request->isAuthorizationApproved());

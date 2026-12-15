@@ -158,21 +158,15 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
     });
 
     /** @characterization */
-    it.each([
-        ['the user may not read apps', () => (testGlobals.activeAclRoles = [])],
-        ['the sender is no app', () => respondWithApps([])],
-        [
-            'the label cannot be loaded',
-            () => responses.addResponse({ method: 'POST', url: '/search/app', status: 500, response: {} }),
-        ],
-    ])('should name the app by its technical name when %s', async (_, arrange) => {
-        arrange();
-        const { page } = await openDetailPage();
-        page.hasUnsavedChanges = true;
+    it('should name no app when it finds no label of the app', async () => {
+        testGlobals.activeAclRoles = [];
+        await openDetailPage();
 
-        await publish([upsert]);
+        await publish([{ ...upsert, operation: 'delete' }]);
 
-        expect(growlNotifications().map(({ title }) => title)).toContain('Changed by SwagCopilot');
+        expect(growlNotifications()).toEqual([
+            expect.objectContaining({ title: 'Deleted by an app', message: 'This Product was deleted by an app.' }),
+        ]);
     });
 
     /** @characterization */

@@ -196,9 +196,13 @@ keys
   global.entities.webhook  plural/2
   global.entity-change.buttonReload
   global.entity-change.messageChanged  {app, entity}
+  global.entity-change.messageChangedByAnApp  {entity}
   global.entity-change.messageDeleted  {app, entity}
+  global.entity-change.messageDeletedByAnApp  {entity}
   global.entity-change.titleChanged  {app}
+  global.entity-change.titleChangedByAnApp
   global.entity-change.titleDeleted  {app}
+  global.entity-change.titleDeletedByAnApp
   global.entity-components.deleteMessage  {count}  plural/2
   global.entity-components.deleteTitle
   global.entity-components.labelRemoveAssociation

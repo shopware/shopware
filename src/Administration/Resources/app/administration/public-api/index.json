@@ -23952,13 +23952,25 @@
         "global.entity-change.messageChanged": [
             "app"
         ],
+        "global.entity-change.messageChangedByAnApp": [
+            "app"
+        ],
         "global.entity-change.messageDeleted": [
+            "app"
+        ],
+        "global.entity-change.messageDeletedByAnApp": [
             "app"
         ],
         "global.entity-change.titleChanged": [
             "app"
         ],
+        "global.entity-change.titleChangedByAnApp": [
+            "app"
+        ],
         "global.entity-change.titleDeleted": [
+            "app"
+        ],
+        "global.entity-change.titleDeletedByAnApp": [
             "app"
         ],
         "global.entity-components.deleteMessage": [

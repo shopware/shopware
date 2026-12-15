@@ -8,8 +8,10 @@ import type { EntityChangeListener } from 'src/app/service/entity-change.service
 /**
  * Hands the changes that apps report to `entity` to `listener` while the calling component is mounted.
  * Call it in `setup()` or `created()`.
+ *
+ * @private
  */
-function useEntityChangeListener(entity: string, listener: EntityChangeListener): void {
+export function useEntityChangeListener(entity: string, listener: EntityChangeListener): void {
     // Set on mount, before the component can unmount.
     let unsubscribe: () => void;
 
@@ -23,10 +25,14 @@ function useEntityChangeListener(entity: string, listener: EntityChangeListener)
 /**
  * Runs `run` for one request at a time, and the latest request wins: whatever is requested during a run
  * leads to exactly one more run after it, with the latest request. A failed run is logged. Once the calling
- * component unmounts, a queued request is dropped. Call it in `setup()` or `created()`.
+ * component unmounts, a queued request is dropped and later ones are ignored. Call it in `setup()` or `created()`.
  * Returns the function that requests a run.
+ *
+ * @private
  */
-function useLatestWinsRunner<Request = void>(run: (request: Request) => Promise<unknown>): (request: Request) => void {
+export function useLatestWinsRunner<Request = void>(
+    run: (request: Request) => Promise<unknown>,
+): (request: Request) => void {
     let running = false;
     let queued = false;
     let stopped = false;
@@ -53,6 +59,10 @@ function useLatestWinsRunner<Request = void>(run: (request: Request) => Promise<
     });
 
     return (request: Request): void => {
+        if (stopped) {
+            return;
+        }
+
         latest = request;
 
         if (running) {
@@ -61,58 +71,6 @@ function useLatestWinsRunner<Request = void>(run: (request: Request) => Promise<
         }
 
         void runQueue();
-    };
-}
-
-/**
- * Calls `refetch` one call at a time: whatever is requested during a call leads to exactly one more call
- * after it, with the latest request. A failed call is logged. `stop` drops a queued call and ignores
- * later requests.
- *
- * @private
- */
-export function createRefetchQueue<Request = void>(
-    refetch: (request: Request) => Promise<unknown>,
-): { request: (request: Request) => void; stop: () => void } {
-    let running = false;
-    let queued = false;
-    let stopped = false;
-    let latest: Request;
-
-    async function run(): Promise<void> {
-        running = true;
-
-        do {
-            queued = false;
-            try {
-                await refetch(latest);
-            } catch (error) {
-                // A missed refetch only leaves stale rows until the next load.
-                Shopware.Utils.debug.error('Entity change refetch', error);
-            }
-        } while (queued && !stopped);
-
-        running = false;
-    }
-
-    return {
-        request(request: Request): void {
-            if (stopped) {
-                return;
-            }
-
-            latest = request;
-
-            if (running) {
-                queued = true;
-                return;
-            }
-
-            void run();
-        },
-        stop(): void {
-            stopped = true;
-        },
     };
 }
 

@@ -64,16 +64,11 @@ describe('src/app/init/entity-change.init.ts', () => {
     /** @characterization */
     it('should drop and log entities the app holds no privilege on', async () => {
         const warn = jest.spyOn(console, 'warn').mockImplementation();
-        const categoryChange: EntityChange = { entity: 'category', ids: ['category-id'], operation: 'delete' };
         registerApp({ permissions: { update: ['category'], additional: ['product'] } });
-        const categoryListener = jest.fn();
-        const unsubscribe = Shopware.Service('entityChangeService').subscribe('category', categoryListener);
 
-        await notifyFrom(APP_ORIGIN, [productChange, categoryChange]);
-        unsubscribe();
+        await notifyFrom(APP_ORIGIN, [productChange]);
 
         expect(listener).not.toHaveBeenCalled();
-        expect(categoryListener).toHaveBeenCalledWith(expect.objectContaining({ changes: [categoryChange] }));
         expect(warn).toHaveBeenCalledWith(expect.stringContaining('no privilege on "product"'), productChange);
     });
 

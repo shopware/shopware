@@ -15,6 +15,7 @@ async function createWrapper({
         languageRepositoryMock: undefined,
     },
     contactPersonRequired = true,
+    createAddressId = () => 'new-shipping-address-id',
 } = {}) {
     const repositoryFactory = {
         create: (entity) => {
@@ -62,7 +63,7 @@ async function createWrapper({
                 return {
                     create: () => {
                         return {
-                            id: 'new-shipping-address-id',
+                            id: createAddressId(),
                         };
                     },
                 };
@@ -242,6 +243,67 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         expect(errorStore.getApiError(billingAddressMock, 'company')).toBeNull();
         expect(errorStore.getApiError(customerMock, 'email')).toBeNull();
         expect(wrapper.emitted('close')).toBeTruthy();
+    });
+
+    /**
+     * A rejected postal code marked the address tabs although its address was no longer part of the form.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23624
+     */
+    describe('postal code errors of addresses that left the form', () => {
+        const errorStore = Shopware.Store.get('error');
+
+        function addZipCodeError(addressId) {
+            errorStore.addApiError({
+                expression: `customer_address.${addressId}.zipcode`,
+                error: new ShopwareError({ code: 'ZIP_CODE_INVALID' }),
+            });
+        }
+
+        /** @regression */
+        it('should clear the postal code error when the modal is closed', async () => {
+            await flushPromises();
+            addZipCodeError('new-shipping-address-id');
+
+            await wrapper.findByText('button', 'global.default.cancel').trigger('click');
+
+            expect(errorStore.existsErrorInProperty('customer_address', ['zipcode'])).toBe(false);
+        });
+
+        /** @regression */
+        it.activeFeatureFlags(['v6.8.0.0'])('should clear it when the shipping address is dropped', async () => {
+            const addressIds = ['billing-address-id', 'shipping-address-id'];
+            wrapper = await createWrapper({
+                repositoryMocks: {
+                    customerRepositoryMock: {
+                        create: () => ({
+                            id: '1',
+                            isNew: () => true,
+                            addresses: new EntityCollection('/customer_address', 'customer_address', Context.api, null, []),
+                        }),
+                    },
+                },
+                createAddressId: () => addressIds.shift(),
+            });
+            await flushPromises();
+            await wrapper.setData({ activeTab: 'shippingAddress' });
+
+            const sameBillingSwitch = wrapper.get('.mt-switch input');
+            await sameBillingSwitch.setValue(false);
+            addZipCodeError('shipping-address-id');
+            await flushPromises();
+
+            const tabErrors = () =>
+                wrapper
+                    .getComponent({ name: 'mt-tabs' })
+                    .props('items')
+                    .map(({ hasError }) => hasError);
+            expect(tabErrors()).toEqual([false, true, true]);
+
+            await sameBillingSwitch.setValue(true);
+
+            expect(tabErrors()).toEqual([false, false, false]);
+        });
     });
 
     // @deprecated tag:v6.8.0 - The test will be removed with the legacy new-customer tabs.

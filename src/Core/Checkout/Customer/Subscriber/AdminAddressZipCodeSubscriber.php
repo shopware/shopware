@@ -3,9 +3,11 @@
 namespace Shopware\Core\Checkout\Customer\Subscriber;
 
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressDefinition;
+use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerZipCode;
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressDefinition;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Log\Package;
@@ -36,6 +38,10 @@ final readonly class AdminAddressZipCodeSubscriber implements EventSubscriberInt
 
     public function validate(PreWriteValidationEvent $event): void
     {
+        if ($event->getContext()->getScope() !== Context::CRUD_API_SCOPE) {
+            return;
+        }
+
         $source = $event->getContext()->getSource();
 
         if (!$source instanceof AdminApiSource || !$source->isDirectUser()) {
@@ -71,7 +77,16 @@ final readonly class AdminAddressZipCodeSubscriber implements EventSubscriberInt
             $countryId = \is_string($countryId) ? Uuid::fromBytesToHex($countryId) : null;
 
             $context = $this->validator->startContext()->atPath($row->path . '/zipcode');
-            $context->validate($row->getResultingValue('zipcode'), new CustomerZipCode(countryId: $countryId));
+
+            try {
+                $context->validate($row->getResultingValue('zipcode'), new CustomerZipCode(countryId: $countryId));
+            } catch (CustomerException $exception) {
+                if ($exception->getErrorCode() !== CustomerException::COUNTRY_NOT_FOUND) {
+                    throw $exception;
+                }
+
+                continue;
+            }
 
             $violations->addAll($context->getViolations());
         }

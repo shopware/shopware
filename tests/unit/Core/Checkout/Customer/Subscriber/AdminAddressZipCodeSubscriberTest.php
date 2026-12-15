@@ -70,7 +70,7 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
             $this->createInsert(OrderAddressDefinition::ENTITY_NAME, $this->createAddressPayload('123')),
         ]);
 
-        $this->createSubscriber(['checkPostalCodePattern' => true])->validate($event);
+        $this->validate($this->createSubscriber(['checkPostalCodePattern' => true]), $event);
 
         $this->assertSingleZipViolation($event, CustomerZipCode::ZIP_CODE_INVALID, '/0/zipcode');
     }
@@ -81,11 +81,11 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
             $this->createInsert(CustomerAddressDefinition::ENTITY_NAME, $this->createAddressPayload('12345'), path: '/2'),
         ]);
 
-        $this->createSubscriber([
+        $this->validate($this->createSubscriber([
             'checkPostalCodePattern' => true,
             'checkAdvancedPostalCodePattern' => true,
             'advancedPostalCodePattern' => '\\d{4}[A-Z]{2}',
-        ])->validate($event);
+        ]), $event);
 
         $this->assertSingleZipViolation($event, CustomerZipCode::ZIP_CODE_INVALID, '/2/zipcode');
     }
@@ -100,7 +100,7 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
             $this->createInsert(CustomerAddressDefinition::ENTITY_NAME, $this->createAddressPayload($zipcode)),
         ]);
 
-        $this->createSubscriber($countrySettings)->validate($event);
+        $this->validate($this->createSubscriber($countrySettings), $event);
 
         $this->assertNoViolations($event);
     }
@@ -125,7 +125,7 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
             ]],
         );
 
-        $subscriber->validate($event);
+        $this->validate($subscriber, $event);
 
         $this->assertSingleZipViolation($event, CustomerZipCode::ZIP_CODE_INVALID, '/0/zipcode');
     }
@@ -145,7 +145,7 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
             ]],
         );
 
-        $subscriber->validate($event);
+        $this->validate($subscriber, $event);
 
         $this->assertNoViolations($event);
     }
@@ -156,7 +156,7 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
             $this->createInsert(CustomerAddressDefinition::ENTITY_NAME, $this->createAddressPayload(null)),
         ]);
 
-        $this->createSubscriber(['checkPostalCodePattern' => true])->validate($event);
+        $this->validate($this->createSubscriber(['checkPostalCodePattern' => true]), $event);
 
         $this->assertSingleZipViolation($event, CustomerZipCode::ZIP_CODE_INVALID, '/0/zipcode');
     }
@@ -167,7 +167,7 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
             $this->createInsert(CustomerAddressDefinition::ENTITY_NAME, $this->createAddressPayload(null)),
         ]);
 
-        $this->createSubscriber(['postalCodeRequired' => true])->validate($event);
+        $this->validate($this->createSubscriber(['postalCodeRequired' => true]), $event);
 
         $this->assertSingleZipViolation($event, NotBlank::IS_BLANK_ERROR, '/0/zipcode');
     }
@@ -179,7 +179,30 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
             new SystemSource(),
         );
 
-        $this->createSubscriber(['checkPostalCodePattern' => true])->validate($event);
+        $this->validate($this->createSubscriber(['checkPostalCodePattern' => true]), $event);
+
+        $this->assertNoViolations($event);
+    }
+
+    #[DataProvider('indirectWriteScopeProvider')]
+    public function testIgnoresIndirectWritesOfAnAdminUser(string $scope): void
+    {
+        $event = $this->createEvent([
+            $this->createInsert(OrderAddressDefinition::ENTITY_NAME, $this->createAddressPayload('123')),
+        ]);
+
+        $this->validate($this->createSubscriber(['checkPostalCodePattern' => true]), $event, $scope);
+
+        $this->assertNoViolations($event);
+    }
+
+    public function testIgnoresCountryThatIsNotStoredYet(): void
+    {
+        $event = $this->createEvent([
+            $this->createInsert(CustomerAddressDefinition::ENTITY_NAME, $this->createAddressPayload('123')),
+        ]);
+
+        $this->validate($this->createSubscriber(countries: new CountryCollection()), $event);
 
         $this->assertNoViolations($event);
     }
@@ -208,11 +231,31 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{string}>
+     */
+    public static function indirectWriteScopeProvider(): iterable
+    {
+        yield 'order version' => [Context::SYSTEM_SCOPE];
+        yield 'copied address or import' => [Context::USER_SCOPE];
+    }
+
+    private function validate(
+        AdminAddressZipCodeSubscriber $subscriber,
+        PreWriteValidationEvent $event,
+        string $scope = Context::CRUD_API_SCOPE,
+    ): void {
+        $event->getContext()->scope($scope, static fn () => $subscriber->validate($event));
+    }
+
+    /**
      * @param array<string, mixed> $countrySettings
      * @param list<array<string, mixed>> $storedRows
      */
-    private function createSubscriber(array $countrySettings = [], array $storedRows = []): AdminAddressZipCodeSubscriber
-    {
+    private function createSubscriber(
+        array $countrySettings = [],
+        array $storedRows = [],
+        ?CountryCollection $countries = null,
+    ): AdminAddressZipCodeSubscriber {
         $country = new CountryEntity();
         $country->setId(self::COUNTRY_ID);
         $country->setIso('DE');
@@ -225,7 +268,7 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
             $country->assign([$property => $value]);
         }
 
-        $countryRepository = new StaticEntityRepository([new CountryCollection([$country])]);
+        $countryRepository = new StaticEntityRepository([$countries ?? new CountryCollection([$country])]);
         $validatorFactory = new ConstraintValidatorFactory([
             CustomerZipCodeValidator::class => new CustomerZipCodeValidator($countryRepository),
         ]);

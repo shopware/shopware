@@ -85,7 +85,7 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
         $address = $this->createAddressPayload('123');
 
         $exception = $this->captureRejectedWrite(
-            fn () => $this->addressRepository->create([$address], $this->adminContext),
+            fn (Context $context) => $this->addressRepository->create([$address], $context),
         );
 
         $this->assertZipcodeViolation($exception);
@@ -111,12 +111,12 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
         $this->enableAdvancedPatternValidation();
 
         $exception = $this->captureRejectedWrite(
-            fn () => $orderAddressRepository->update([
+            fn (Context $context) => $orderAddressRepository->update([
                 [
                     'id' => $addressId,
                     'zipcode' => '12345',
                 ],
-            ], $this->adminContext),
+            ], $context),
         );
 
         $this->assertZipcodeViolation($exception);
@@ -124,6 +124,29 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
 
         static::assertNotNull($address);
         static::assertSame($originalZipcode, $address->getZipcode());
+    }
+
+    public function testAllowsVersioningAnOrderWithAnAlreadyInvalidAddress(): void
+    {
+        /** @var EntityRepository<OrderCollection> $orderRepository */
+        $orderRepository = static::getContainer()->get('order.repository');
+
+        $orderId = Uuid::randomHex();
+        $orderRepository->create($this->getOrderData($orderId, $this->systemContext), $this->systemContext);
+
+        $this->enableAdvancedPatternValidation();
+
+        $versionId = $this->adminContext->scope(
+            Context::CRUD_API_SCOPE,
+            static fn (Context $context): string => $orderRepository->createVersion($orderId, $context),
+        );
+        $order = $orderRepository->search(
+            new Criteria([$orderId]),
+            $this->systemContext->createWithVersionId($versionId),
+        )->first();
+
+        static::assertNotNull($order);
+        static::assertSame($versionId, $order->getVersionId());
     }
 
     private function enableDefaultPatternValidation(): void
@@ -172,10 +195,13 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
         ];
     }
 
-    private function captureRejectedWrite(callable $write): WriteConstraintViolationException
+    /**
+     * @param \Closure(Context): mixed $write
+     */
+    private function captureRejectedWrite(\Closure $write): WriteConstraintViolationException
     {
         try {
-            $write();
+            $this->adminContext->scope(Context::CRUD_API_SCOPE, $write);
             static::fail('Expected the address write to be rejected.');
         } catch (WriteException $exception) {
             static::assertCount(1, $exception->getExceptions());

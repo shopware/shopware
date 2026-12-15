@@ -67,6 +67,7 @@ async function createWrapper({
                     template: `
                         <div class="sw-page">
                             <slot name="smart-bar-actions"></slot>
+                            <slot name="language-switch"></slot>
                             <slot name="content"></slot>
                         </div>`,
                 },
@@ -309,6 +310,8 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail', () => {
     });
 
     describe('unsaved changes', () => {
+        const store = () => Shopware.Store.get('swPromotionDetail');
+
         beforeEach(() => {
             const relationship = (name) => ({ data: [], links: { related: `/promotion/promotionId/${name}` } });
 
@@ -327,63 +330,77 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail', () => {
                     included: [],
                 },
             });
-            Shopware.Store.get('swPromotionDetail').setGroupIdsDelete = [];
+            store().setGroupIdsDelete = [];
         });
 
+        function createPromotionWrapper() {
+            return createWrapper({ promotionId: 'promotionId', repositoryFactory: Shopware.Service('repositoryFactory') });
+        }
+
         async function createLoadedWrapper() {
-            const wrapper = await createWrapper({
-                promotionId: 'promotionId',
-                repositoryFactory: Shopware.Service('repositoryFactory'),
-            });
+            const wrapper = await createPromotionWrapper();
             await flushPromises();
 
             return wrapper;
+        }
+
+        function hasUnsavedChanges(wrapper) {
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- the check renders nothing, entity change handling calls it
+            return wrapper.vm.hasUnsavedChanges();
         }
 
         /** @characterization */
         it('should report no unsaved changes for a freshly loaded promotion', async () => {
             const wrapper = await createLoadedWrapper();
 
-            expect(wrapper.vm.hasUnsavedChanges()).toBe(false);
+            expect(hasUnsavedChanges(wrapper)).toBe(false);
+        });
+
+        /** @characterization */
+        it('should report no unsaved changes while the promotion is loading', async () => {
+            const wrapper = await createPromotionWrapper();
+
+            expect(hasUnsavedChanges(wrapper)).toBe(false);
         });
 
         /** @characterization */
         it('should report unsaved changes after the promotion is edited', async () => {
             const wrapper = await createLoadedWrapper();
 
-            wrapper.vm.promotion.name = 'Winter sale';
+            store().promotion.name = 'Winter sale';
 
-            expect(wrapper.vm.hasUnsavedChanges()).toBe(true);
+            expect(hasUnsavedChanges(wrapper)).toBe(true);
         });
 
         /** @characterization */
         it('should report unsaved changes after a discount is added', async () => {
             const wrapper = await createLoadedWrapper();
-            const discounts = wrapper.vm.promotion.discounts;
+            const discounts = store().promotion.discounts;
 
             discounts.push(Shopware.Service('repositoryFactory').create(discounts.entity, discounts.source).create());
 
-            expect(wrapper.vm.hasUnsavedChanges()).toBe(true);
+            expect(hasUnsavedChanges(wrapper)).toBe(true);
         });
 
         /** @characterization */
         it('should report unsaved changes after a set group is deleted', async () => {
             const wrapper = await createLoadedWrapper();
 
-            Shopware.Store.get('swPromotionDetail').setGroupIdsDelete = ['setGroupId'];
+            store().setGroupIdsDelete = ['setGroupId'];
 
-            expect(wrapper.vm.hasUnsavedChanges()).toBe(true);
+            expect(hasUnsavedChanges(wrapper)).toBe(true);
         });
 
         /** @characterization */
         it('should report no unsaved changes after the promotion is reloaded', async () => {
             const wrapper = await createLoadedWrapper();
-            wrapper.vm.promotion.name = 'Winter sale';
-            Shopware.Store.get('swPromotionDetail').setGroupIdsDelete = ['setGroupId'];
+            store().promotion.name = 'Winter sale';
+            store().setGroupIdsDelete = ['setGroupId'];
 
-            await wrapper.vm.loadEntityData();
+            wrapper.findComponent({ name: 'sw-language-switch' }).vm.$emit('on-change');
+            await flushPromises();
 
-            expect(wrapper.vm.hasUnsavedChanges()).toBe(false);
+            expect(hasUnsavedChanges(wrapper)).toBe(false);
         });
 
         /** @characterization */
@@ -392,22 +409,13 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail', () => {
             responses.addResponse({ method: 'PATCH', url: '/promotion/promotionId', status: 204, response: {} });
             responses.addResponse({ method: 'DELETE', url: '/promotion-setgroup/setGroupId', status: 204, response: {} });
             const wrapper = await createLoadedWrapper();
-            wrapper.vm.promotion.name = 'Winter sale';
-            Shopware.Store.get('swPromotionDetail').setGroupIdsDelete = ['setGroupId'];
+            store().promotion.name = 'Winter sale';
+            store().setGroupIdsDelete = ['setGroupId'];
 
-            await wrapper.vm.savePromotion();
+            await wrapper.find('.sw-promotion-v2-detail__save-action').trigger('click');
+            await flushPromises();
 
-            expect(wrapper.vm.hasUnsavedChanges()).toBe(false);
-        });
-
-        /** @characterization */
-        it('should report no unsaved changes while the promotion is loading', async () => {
-            const wrapper = await createWrapper({
-                promotionId: 'promotionId',
-                repositoryFactory: Shopware.Service('repositoryFactory'),
-            });
-
-            expect(wrapper.vm.hasUnsavedChanges()).toBe(false);
+            expect(hasUnsavedChanges(wrapper)).toBe(false);
         });
     });
 });

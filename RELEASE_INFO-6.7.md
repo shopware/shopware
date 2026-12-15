@@ -1044,6 +1044,10 @@ The promotion detail page is one of these pages.
 Switching its language now also discards removed product sets and code type changes that are not saved yet.
 Unsaved product set removals and code type changes no longer carry over to the next promotion that is opened and saved.
 For plugin developers: after it loads a promotion, `loadEntityData()` of `sw-promotion-v2-detail` now empties `setGroupIdsDelete` of the `swPromotionDetail` store and resets the code clean-ups `cleanUpIndividualCodes` and `cleanUpFixedCode`.
+The category detail page refetches its category when an app changes it, and `setCategory()` of `sw-category-detail` now returns the promise of that load.
+If the category has unsaved edits, a notification offers to reload it instead.
+If an app deletes the category, the page opens the category listing.
+
 The category tree follows the category changes that apps report and keeps its expanded categories and its selection.
 
 ### User verification before sensitive actions through `userVerificationService`

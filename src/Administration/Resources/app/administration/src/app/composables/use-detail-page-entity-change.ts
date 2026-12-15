@@ -55,19 +55,22 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
         });
     }
 
-    async function notificationValues(extension: Extension): Promise<Record<string, string>> {
+    async function notificationTexts(extension: Extension, event: 'Changed' | 'Deleted') {
+        const app = await findAppLabel(extension);
+        const entity = i18n.t(`global.entities.${options.entity}`, 1);
+        // A technical name means nothing to merchants: without the label, the copy names no app.
+        const key = app === null ? `${event}ByAnApp` : event;
+        const values = { app, entity };
+
         return {
-            app: (await findAppLabel(extension)) ?? extension.name,
-            entity: i18n.t(`global.entities.${options.entity}`, 1),
+            title: i18n.t(`global.entity-change.title${key}`, values),
+            message: i18n.t(`global.entity-change.message${key}`, values),
         };
     }
 
     async function notifyChanged(extension: Extension): Promise<void> {
-        const values = await notificationValues(extension);
-
         createNotificationInfo({
-            title: i18n.t('global.entity-change.titleChanged', values),
-            message: i18n.t('global.entity-change.messageChanged', values),
+            ...(await notificationTexts(extension, 'Changed')),
             autoClose: false,
             actions: [{ label: i18n.t('global.entity-change.buttonReload'), method: () => requestJob(options.reload) }],
         });
@@ -88,12 +91,8 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
         // Drops the deleted record's queued reload but keeps listening: the listing may render the same page.
         requestJob(() => Promise.resolve());
         void router.push(options.listingRoute);
-        const values = await notificationValues(extension);
 
-        createNotificationInfo({
-            title: i18n.t('global.entity-change.titleDeleted', values),
-            message: i18n.t('global.entity-change.messageDeleted', values),
-        });
+        createNotificationInfo(await notificationTexts(extension, 'Deleted'));
     }
 
     function onEntityChange({ changes, extension }: EntityChangeNotification): void {

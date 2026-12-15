@@ -1,0 +1,164 @@
+{% block sw_bulk_edit_product_documents %}
+<div class="sw-bulk-edit-product-documents">
+    {% block sw_bulk_edit_product_documents_language_hint %}
+    <mt-text
+        v-if="!isSystemDefaultLanguage"
+        size="xs"
+        color="color-text-secondary-default"
+        class="sw-bulk-edit-product-documents__hint sw-bulk-edit-product-documents__language-hint"
+    >
+        {{ $t('sw-bulk-edit.product.documents.hintDefaultLanguage') }}
+    </mt-text>
+    {% endblock %}
+
+    <template v-if="isSystemDefaultLanguage">
+    {% block sw_bulk_edit_product_documents_hint %}
+        <mt-text
+            v-if="hintText"
+            size="xs"
+            color="color-text-secondary-default"
+            class="sw-bulk-edit-product-documents__hint"
+        >
+            {{ hintText }}
+        </mt-text>
+    {% endblock %}
+
+    {% block sw_bulk_edit_product_documents_banner %}
+        <mt-banner
+            v-if="bannerText"
+            class="sw-bulk-edit-product-documents__banner"
+            variant="attention"
+        >
+            {{ bannerText }}
+        </mt-banner>
+    {% endblock %}
+
+        <template v-if="!isClear">
+        {% block sw_bulk_edit_product_documents_files %}
+            <ul
+                v-if="documents.length"
+                class="sw-bulk-edit-product-documents__files"
+            >
+                <li
+                    v-for="document in documents"
+                    :key="document.id"
+                    class="sw-bulk-edit-product-documents__file"
+                >
+                    <div class="sw-bulk-edit-product-documents__file-name">
+                        <mt-text-field
+                            v-model="document.title"
+                            :aria-label="$t('sw-product.documentForm.columnTitle')"
+                            :error="getTitleError(document)"
+                            :disabled="disabled"
+                            size="small"
+                        />
+                        <span class="sw-bulk-edit-product-documents__file-info">
+                            {{ getFileInfo(document) }}
+                        </span>
+                    </div>
+                    <mt-button
+                        class="sw-bulk-edit-product-documents__remove"
+                        :aria-label="$t('global.default.remove')"
+                        :disabled="disabled"
+                        size="small"
+                        variant="secondary"
+                        @click="removeDocument(document)"
+                    >
+                        <mt-icon
+                            name="regular-times-xs"
+                            size="var(--scale-size-8)"
+                        />
+                    </mt-button>
+                </li>
+            </ul>
+        {% endblock %}
+
+        {% block sw_bulk_edit_product_documents_add %}
+            <mt-button
+                class="sw-bulk-edit-product-documents__add"
+                :disabled="disabled"
+                size="small"
+                variant="secondary"
+                @click="showUploadModal = true"
+            >
+                {{ $t('sw-product.documentForm.buttonAdd') }}
+            </mt-button>
+        {% endblock %}
+        </template>
+
+    {% block sw_bulk_edit_product_documents_variants %}
+        <mt-checkbox
+            v-if="showVariantOption"
+            class="sw-bulk-edit-product-documents__variants"
+            :checked="applyToVariantCopies"
+            :disabled="disabled"
+            :label="$t('sw-product.documentForm.applyToVariants')"
+            :help-text="$t('sw-product.documentForm.applyToVariantsHelp')"
+            @update:checked="$emit('update:applyToVariantCopies', $event)"
+        />
+    {% endblock %}
+    </template>
+
+    {% block sw_bulk_edit_product_documents_upload_listener %}
+    <sw-upload-listener
+        upload-tag="sw-bulk-edit-product-documents"
+        auto-upload
+        @media-upload-finish="onUploadFinished"
+    />
+    {% endblock %}
+
+    {% block sw_bulk_edit_product_documents_upload_modal %}
+    <mt-modal-root
+        v-if="showUploadModal"
+        :is-open="showUploadModal"
+        @change="showUploadModal = $event"
+    >
+        <mt-modal
+            :title="$t('sw-product.documentForm.buttonAdd')"
+            width="m"
+        >
+            <sw-media-upload-v2
+                upload-tag="sw-bulk-edit-product-documents"
+                variant="regular"
+                :allow-multi-select="true"
+                :label="$t('sw-product.documentForm.fileUploadLabel')"
+                required
+                :extension-accept="uploadRules.allowedExtensions.join(',')"
+                :extension-mime-types-by-extension="uploadRules.allowedMimeTypesByExtension"
+                :max-file-size="uploadRules.maxFileSize"
+                default-folder="product_document"
+                @media-upload-sidebar-open="showMediaModal = true; showUploadModal = false"
+            />
+            <mt-text
+                size="xs"
+                color="color-text-secondary-default"
+                class="sw-bulk-edit-product-documents__upload-hint"
+            >
+                {{ uploadHint }}
+            </mt-text>
+            <template #footer>
+                <mt-button
+                    size="small"
+                    variant="secondary"
+                    @click="showUploadModal = false"
+                >
+                    {{ $t('global.default.cancel') }}
+                </mt-button>
+            </template>
+        </mt-modal>
+    </mt-modal-root>
+    {% endblock %}
+
+    {% block sw_bulk_edit_product_documents_media_modal %}
+    <sw-media-modal-v2
+        v-if="showMediaModal && mediaFolderId !== undefined"
+        entity-context="product_document"
+        :initial-folder-id="mediaFolderId"
+        :file-accept="uploadRules.fileAccept"
+        :allow-multi-select="true"
+        @media-modal-selection-change="addDocuments"
+        @modal-close="showMediaModal = false"
+    />
+    {% endblock %}
+</div>
+{% endblock %}

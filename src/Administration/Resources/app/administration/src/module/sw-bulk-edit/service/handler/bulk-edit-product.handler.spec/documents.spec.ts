@@ -1,0 +1,278 @@
+/**
+ * @sw-package inventory
+ */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- the handler is plain JavaScript and returns untyped values */
+import BulkEditApiFactory from 'src/module/sw-bulk-edit/service/bulk-edit.api.factory';
+import EntityDefinitionFactory from 'src/core/factory/entity-definition.factory';
+
+type ProductDocument = { id: string; productId?: string; mediaId: string; title: string; position: number };
+type Variant = { id: string; parentId: string; documents: ProductDocument[] };
+type SearchResult<T> = T[] & { total?: number };
+
+const parentDocuments: ProductDocument[] = [
+    { id: 'manual_1', productId: 'product_1', mediaId: 'manual', title: 'Manual', position: 0 },
+    { id: 'sheet_1', productId: 'product_1', mediaId: 'sheet', title: 'Sheet', position: 3 },
+    { id: 'manual_2', productId: 'product_2', mediaId: 'manual', title: 'Manual', position: 0 },
+];
+
+const variants: Variant[] = [
+    {
+        id: 'variant_1',
+        parentId: 'product_1',
+        documents: [
+            { id: 'variant_manual', mediaId: 'manual', title: 'Manual', position: 0 },
+            { id: 'variant_sheet', mediaId: 'sheet', title: 'Renamed sheet', position: 1 },
+            { id: 'variant_only', mediaId: 'size-chart', title: 'Size chart', position: 2 },
+        ],
+    },
+    {
+        id: 'variant_2',
+        parentId: 'product_2',
+        documents: [{ id: 'variant_2_only', mediaId: 'other', title: 'Other', position: 0 }],
+    },
+];
+
+function createHandler(entityIds = ['product_1', 'product_2']) {
+    const handler = new BulkEditApiFactory().getHandler('product');
+    handler.groupedPayload = { upsert: {}, delete: {} };
+    handler.entityIds = entityIds;
+
+    // The mock answers the way the handler's criteria would: variants of the edited products that are
+    // not edited themselves, and the edited products' own documents.
+    jest.spyOn(handler.repositoryFactory, 'create').mockImplementation((entity: string) => ({
+        search: () => {
+            const edited: string[] = handler.entityIds;
+            const result: SearchResult<Variant | ProductDocument> =
+                entity === 'product'
+                    ? variants.filter(({ id, parentId }) => edited.includes(parentId) && !edited.includes(id))
+                    : parentDocuments.filter(({ productId }) => edited.includes(productId ?? ''));
+            result.total = result.length;
+
+            return Promise.resolve(result);
+        },
+    }));
+
+    return handler;
+}
+
+describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler documents', () => {
+    beforeAll(() => {
+        Shopware.EntityDefinition = EntityDefinitionFactory;
+        Shopware.EntityDefinition.add('product', {
+            entity: 'product',
+            properties: {
+                id: { type: 'uuid' },
+                documents: {
+                    type: 'association',
+                    relation: 'one_to_many',
+                    entity: 'product_document',
+                    localField: 'id',
+                    referenceField: 'productId',
+                },
+            },
+        });
+        Shopware.EntityDefinition.add('product_document', {
+            entity: 'product_document',
+            properties: {
+                id: { type: 'uuid' },
+                productId: { type: 'uuid' },
+                mediaId: { type: 'uuid' },
+                title: { type: 'string' },
+                position: { type: 'int' },
+            },
+        });
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    /** @characterization */
+    it('adds documents after the documents each product already has, unless it has the file already', async () => {
+        const payload = await createHandler().buildBulkSyncPayload([
+            {
+                type: 'add',
+                field: 'documents',
+                mappingReferenceField: 'mediaId',
+                value: [
+                    { mediaId: 'warranty', title: 'Warranty', position: 0 },
+                    { mediaId: 'sheet', title: 'Sheet', position: 1 },
+                ],
+            },
+        ]);
+
+        expect(payload['upsert-product_document'].payload).toEqual([
+            { productId: 'product_1', mediaId: 'warranty', title: 'Warranty', position: 4 },
+            { productId: 'product_2', mediaId: 'warranty', title: 'Warranty', position: 1 },
+            { productId: 'product_2', mediaId: 'sheet', title: 'Sheet', position: 2 },
+        ]);
+        expect(payload['delete-product_document']).toBeUndefined();
+    });
+
+    /** @characterization */
+    it('replaces the copies of parent documents on variants when overwriting', async () => {
+        const payload = await createHandler().buildBulkSyncPayload([
+            {
+                type: 'overwrite',
+                field: 'documents',
+                mappingReferenceField: 'mediaId',
+                includeVariantCopies: true,
+                value: [{ mediaId: 'warranty', title: 'Warranty', position: 0 }],
+            },
+        ]);
+
+        expect(payload['delete-product_document'].payload).toEqual([
+            { id: 'manual_1' },
+            { id: 'sheet_1' },
+            { id: 'manual_2' },
+            { id: 'variant_manual' },
+        ]);
+        expect(payload['upsert-product_document'].payload).toEqual([
+            { productId: 'product_1', mediaId: 'warranty', title: 'Warranty', position: 0 },
+            { productId: 'product_2', mediaId: 'warranty', title: 'Warranty', position: 0 },
+            { productId: 'variant_1', mediaId: 'warranty', title: 'Warranty', position: 3 },
+        ]);
+    });
+
+    /** @characterization */
+    it('removes only the copies of parent documents from variants when clearing', async () => {
+        const payload = await createHandler().buildBulkSyncPayload([
+            {
+                type: 'clear',
+                field: 'documents',
+                mappingReferenceField: 'mediaId',
+                includeVariantCopies: true,
+                value: [],
+            },
+        ]);
+
+        expect(payload['delete-product_document'].payload).toEqual([
+            { id: 'manual_1' },
+            { id: 'sheet_1' },
+            { id: 'manual_2' },
+            { id: 'variant_manual' },
+        ]);
+        expect(payload['upsert-product_document']).toBeUndefined();
+    });
+
+    /** @characterization */
+    it('tells whether variants hold copies of their parent documents', async () => {
+        const handler = createHandler();
+
+        await expect(handler.hasVariantDocumentCopies(['product_1'])).resolves.toBe(true);
+        await expect(handler.hasVariantDocumentCopies(['product_2'])).resolves.toBe(false);
+    });
+
+    /** @characterization */
+    it('keeps the variant copies of files that stay and only renames them when overwriting', async () => {
+        const payload = await createHandler().buildBulkSyncPayload([
+            {
+                type: 'overwrite',
+                field: 'documents',
+                mappingReferenceField: 'mediaId',
+                includeVariantCopies: true,
+                value: [{ mediaId: 'manual', title: 'User manual', position: 0 }],
+            },
+        ]);
+
+        expect(payload['delete-product_document'].payload).toEqual([{ id: 'sheet_1' }]);
+        expect(payload['upsert-product_document'].payload).toEqual(
+            expect.arrayContaining([{ id: 'variant_manual', title: 'User manual' }]),
+        );
+        expect(payload['upsert-product_document'].payload).not.toContainEqual(
+            expect.objectContaining({ productId: 'variant_1' }),
+        );
+    });
+
+    /** @characterization */
+    it('leaves a document only the variant has untouched, even when the same file gets a new name', async () => {
+        const payload = await createHandler(['product_1']).buildBulkSyncPayload([
+            {
+                type: 'overwrite',
+                field: 'documents',
+                mappingReferenceField: 'mediaId',
+                includeVariantCopies: true,
+                value: [{ mediaId: 'size-chart', title: 'Chart', position: 0 }],
+            },
+        ]);
+
+        expect(payload['delete-product_document'].payload).toEqual([
+            { id: 'manual_1' },
+            { id: 'sheet_1' },
+            { id: 'variant_manual' },
+        ]);
+        expect(payload['upsert-product_document'].payload).toEqual([
+            { productId: 'product_1', mediaId: 'size-chart', title: 'Chart', position: 0 },
+        ]);
+    });
+
+    /** @characterization */
+    it('sends no empty list for variants when overwriting with no files', async () => {
+        const payload = await createHandler().buildBulkSyncPayload([
+            {
+                type: 'overwrite',
+                field: 'documents',
+                mappingReferenceField: 'mediaId',
+                includeVariantCopies: true,
+                value: [],
+            },
+        ]);
+
+        expect(payload['delete-product_document'].payload).toContainEqual({ id: 'variant_manual' });
+        expect(payload['upsert-product_document']).toBeUndefined();
+    });
+
+    /** @characterization */
+    it('edits a variant that is selected along with its parent once, like any other product', async () => {
+        const payload = await createHandler(['product_1', 'variant_1']).buildBulkSyncPayload([
+            {
+                type: 'overwrite',
+                field: 'documents',
+                mappingReferenceField: 'mediaId',
+                includeVariantCopies: true,
+                value: [{ mediaId: 'warranty', title: 'Warranty', position: 0 }],
+            },
+        ]);
+
+        expect(
+            payload['upsert-product_document'].payload.filter(({ productId }: ProductDocument) => productId === 'variant_1'),
+        ).toHaveLength(1);
+    });
+
+    /** @characterization */
+    it('leaves the variant copies alone when files are only added', async () => {
+        const payload = await createHandler().buildBulkSyncPayload([
+            {
+                type: 'add',
+                field: 'documents',
+                mappingReferenceField: 'mediaId',
+                includeVariantCopies: true,
+                value: [{ mediaId: 'warranty', title: 'Warranty', position: 0 }],
+            },
+        ]);
+
+        expect(payload['delete-product_document']).toBeUndefined();
+        expect(payload['upsert-product_document'].payload).not.toContainEqual(
+            expect.objectContaining({ productId: 'variant_1' }),
+        );
+    });
+
+    /** @characterization */
+    it('leaves the parents unchanged too when the variants cannot be loaded', async () => {
+        const handler = createHandler();
+        jest.spyOn(handler, '_fetchVariantsWithDocuments').mockRejectedValue(new Error('Network error'));
+        jest.spyOn(Shopware.Utils.debug, 'warn').mockImplementation(() => {});
+
+        const payload = await handler.buildBulkSyncPayload([
+            {
+                type: 'clear',
+                field: 'documents',
+                mappingReferenceField: 'mediaId',
+                includeVariantCopies: true,
+                value: [],
+            },
+        ]);
+
+        expect(payload['delete-product_document']).toBeUndefined();
+    });
+});

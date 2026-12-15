@@ -58,6 +58,10 @@ Shopware.Component.register(
     () => import('./component/product/sw-bulk-edit-product-visibility'),
 );
 Shopware.Component.register('sw-bulk-edit-product-media', () => import('./component/product/sw-bulk-edit-product-media'));
+Shopware.Component.register(
+    'sw-bulk-edit-product-documents',
+    () => import('./component/product/sw-bulk-edit-product-documents'),
+);
 Shopware.Component.extend(
     'sw-bulk-edit-product-media-form',
     'sw-product-media-form',

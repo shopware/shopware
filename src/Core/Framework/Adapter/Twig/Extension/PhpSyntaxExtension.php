@@ -110,7 +110,7 @@ class PhpSyntaxExtension extends AbstractExtension
                 /**
                  * @param int<1, max> $depth
                  */
-                static function (mixed $var, int $options = 0, $depth = 512) {
+                static function (mixed $var, int $options = 0, $depth = 512): string|false {
                     try {
                         FieldVisibility::$isInTwigRenderingContext = true;
 

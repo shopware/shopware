@@ -97,7 +97,7 @@ class SitemapExporterTest extends TestCase
     {
         $cache = static::createStub(CacheItemPoolInterface::class);
         $cacheItem = null;
-        $cache->method('getItem')->willReturnCallback(function (string $k) use (&$cacheItem) {
+        $cache->method('getItem')->willReturnCallback(function (string $k) use (&$cacheItem): CacheItemInterface {
             if ($cacheItem === null) {
                 $cacheItem = $this->createCacheItem($k, null, false);
             }
@@ -162,7 +162,7 @@ class SitemapExporterTest extends TestCase
 
         $domains = $salesChannel->getDomains();
         static::assertNotNull($domains);
-        $languageIds = $domains->map(static fn (SalesChannelDomainEntity $salesChannelDomain) => $salesChannelDomain->getLanguageId());
+        $languageIds = $domains->map(static fn (SalesChannelDomainEntity $salesChannelDomain): string => $salesChannelDomain->getLanguageId());
 
         $languageIds = array_unique($languageIds);
 

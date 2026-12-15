@@ -200,7 +200,7 @@ class VideoCaptionLoadedSubscriberTest extends TestCase
         ]);
 
         $repository = StaticEntityRepository::of(MediaCollection::class, [
-            static fn () => throw new \RuntimeException('database is gone'),
+            static fn (): never => throw new \RuntimeException('database is gone'),
             new MediaCollection([$this->media('en-file')]),
         ]);
 

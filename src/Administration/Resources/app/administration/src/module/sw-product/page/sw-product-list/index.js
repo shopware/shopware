@@ -316,8 +316,12 @@ export default {
             };
         },
 
-        async getList() {
-            this.isLoading = true;
+        /**
+         * A silent load leaves the loading state and the selection as they are,
+         * so the grid keeps its rows and swaps them in place.
+         */
+        async getList({ silent = false } = {}) {
+            this.isLoading = silent ? this.isLoading : true;
 
             let criteria = await Shopware.Service('filterService').mergeWithStoredFilters(
                 this.storeKey,
@@ -391,7 +395,7 @@ export default {
                 this.currencies = currencies;
                 this.isLoading = false;
 
-                this.selection = {};
+                this.selection = silent ? this.selection : {};
             } catch {
                 this.isLoading = false;
             }

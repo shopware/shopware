@@ -19,7 +19,9 @@ inject
 
 data
   isLoading: any
+  listingLoads: any  [private]
   promotions: any
+  refetchOnChangeOf: any
   searchConfigEntity: any
   showDeleteModal: any
   sortBy: any
@@ -37,7 +39,7 @@ computed
 
 methods
   deleteDisabledTooltip(promotion: any): any
-  getList(): Promise<any>
+  getList(arg0?: any = {}): Promise<any>
   getPromotionColumns(): any
   onChangeLanguage(): any
   onDuplicatePromotion(referencePromotion: any): Promise<any>

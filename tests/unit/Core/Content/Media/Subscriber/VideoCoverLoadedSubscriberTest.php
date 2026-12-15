@@ -58,7 +58,7 @@ class VideoCoverLoadedSubscriberTest extends TestCase
             ->expects($this->once())
             ->method('search')
             ->with(
-                static::callback(static function (Criteria $criteria) use ($coverId) {
+                static::callback(static function (Criteria $criteria) use ($coverId): bool {
                     static::assertSame([$coverId], $criteria->getIds());
                     static::assertTrue($criteria->hasAssociation('thumbnails'));
 
@@ -151,7 +151,7 @@ class VideoCoverLoadedSubscriberTest extends TestCase
             ->expects($this->once())
             ->method('search')
             ->with(
-                static::callback(static function (Criteria $criteria) use ($cover1Id, $cover2Id) {
+                static::callback(static function (Criteria $criteria) use ($cover1Id, $cover2Id): bool {
                     $ids = $criteria->getIds();
                     static::assertCount(2, $ids);
                     static::assertContains($cover1Id, $ids);

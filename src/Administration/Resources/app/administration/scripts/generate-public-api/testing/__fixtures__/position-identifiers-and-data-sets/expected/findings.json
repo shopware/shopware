@@ -1,0 +1,50 @@
+[
+    {
+        "group": "Break",
+        "rule": "dataset_missing",
+        "explanation": "The data set sw-example-card__items is gone, so extensions that get, subscribe to or update sw-example-card__items through the Extension SDK receive no data.",
+        "fix": "pattern \"Removal\". Keep the data set and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.",
+        "element": "component:sw-example-card/dataset:sw-example-card__items",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/app/component/base/sw-example-card/index.js:1"
+    },
+    {
+        "group": "Break",
+        "rule": "position_kind_changed",
+        "explanation": "The position identifier sw-example-card-details now sits on mt-card and no longer on sw-tabs, so what extensions add there for sw-tabs is no longer rendered.",
+        "fix": "pattern \"Rename\". Keep the position identifier sw-example-card-details on sw-tabs and give mt-card another one.",
+        "element": "component:sw-example-card/position:sw-example-card-details",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/app/component/base/sw-example-card/sw-example-card.html.twig:14"
+    },
+    {
+        "group": "Break",
+        "rule": "position_missing",
+        "explanation": "The position identifier sw-example-card-footer is gone, so what extensions add at sw-example-card-footer through the Extension SDK is no longer rendered.",
+        "fix": "keep the position identifier, or remove it with the block around it once that block is marked {# @deprecated tag:v6.8.0 - Will be removed. #}.",
+        "possibleRename": "sw-example-card-actions",
+        "element": "component:sw-example-card/position:sw-example-card-footer",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/app/component/base/sw-example-card/sw-example-card.html.twig:20"
+    },
+    {
+        "group": "Addition",
+        "rule": "position_added",
+        "explanation": "A new public position identifier that plugins can rely on from now on.",
+        "element": "component:sw-example-card/position:sw-example-card-actions",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/app/component/base/sw-example-card/sw-example-card.html.twig:21"
+    }
+]

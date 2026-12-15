@@ -61,6 +61,7 @@ use Shopware\Core\Checkout\Customer\SalesChannel\SalesChannelCustomerAddressDefi
 use Shopware\Core\Checkout\Customer\SalesChannel\SendPasswordRecoveryMailRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\SwitchDefaultAddressRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\UpsertAddressRoute;
+use Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService;
 use Shopware\Core\Checkout\Customer\Service\DoubleOptInService;
 use Shopware\Core\Checkout\Customer\Service\GuestAuthenticator;
 use Shopware\Core\Checkout\Customer\Service\ProductReviewCountService;
@@ -80,6 +81,7 @@ use Shopware\Core\Checkout\Customer\Subscriber\CustomerMetaFieldSubscriber;
 use Shopware\Core\Checkout\Customer\Subscriber\CustomerRemoteAddressSubscriber;
 use Shopware\Core\Checkout\Customer\Subscriber\CustomerSalutationSubscriber;
 use Shopware\Core\Checkout\Customer\Subscriber\CustomerTokenSubscriber;
+use Shopware\Core\Checkout\Customer\Subscriber\CustomerVatIdCountrySubscriber;
 use Shopware\Core\Checkout\Customer\Subscriber\ProductReviewSubscriber;
 use Shopware\Core\Checkout\Customer\Validation\AddressValidationFactory;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerEmailUniqueValidator;
@@ -90,6 +92,8 @@ use Shopware\Core\Checkout\Customer\Validation\CustomerEmailUniqueChecker;
 use Shopware\Core\Checkout\Customer\Validation\CustomerProfileValidationFactory;
 use Shopware\Core\Checkout\Customer\Validation\CustomerValidationFactory;
 use Shopware\Core\Checkout\Customer\Validation\PasswordValidationFactory;
+use Shopware\Core\Checkout\Customer\Validation\VatIdPatternProvider;
+use Shopware\Core\Checkout\Customer\Validation\VatIdPatternTwigExtension;
 use Shopware\Core\Content\Media\File\DownloadResponseGenerator;
 use Shopware\Core\Content\Newsletter\DataAbstractionLayer\Indexing\CustomerNewsletterSalesChannelsUpdater;
 use Shopware\Core\Content\Product\SalesChannel\ProductCloseoutFilterFactory;
@@ -102,6 +106,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\Routing\SessionContextTokenAccessor;
+use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
 use Shopware\Core\System\SalesChannel\Context\CartRestorer;
@@ -112,7 +117,6 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\StoreApiCustomFieldMapper;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
@@ -212,9 +216,21 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('validator.constraint_validator');
 
+    $services->set(VatIdPatternProvider::class)
+        ->args([
+            service('country.repository'),
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
+
+    $services->set(VatIdPatternTwigExtension::class)
+        ->args([
+            service(VatIdPatternProvider::class),
+        ])
+        ->tag('twig.extension');
+
     $services->set(CustomerVatIdentificationValidator::class)
         ->args([
-            service(Connection::class),
+            service(VatIdPatternProvider::class),
         ])
         ->tag('validator.constraint_validator');
 
@@ -305,7 +321,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(CustomerFlowEventsSubscriber::class)
         ->args([
-            service(EventDispatcherInterface::class),
+            service('event_dispatcher'),
             service(SalesChannelContextRestorer::class),
             service(CustomerIndexer::class),
             service(Connection::class),
@@ -338,41 +354,53 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ExtensionDispatcher::class),
         ]);
 
+    $services->set('shopware.recovery_token_hasher.customer', RecoveryTokenHasher::class)
+        ->args([
+            param('kernel.secret'),
+            CustomerRecoveryDefinition::ENTITY_NAME,
+        ]);
+
+    $services->set(CustomerRecoveryService::class)
+        ->args([
+            service('customer_recovery.repository'),
+            service('customer.repository'),
+            service('event_dispatcher'),
+            service(SystemConfigService::class),
+            service(ClockInterface::class),
+            service('shopware.recovery_token_hasher.customer'),
+        ]);
+
     $services->set(SendPasswordRecoveryMailRoute::class)
         ->public()
         ->args([
             service('customer.repository'),
-            service('customer_recovery.repository'),
             service('event_dispatcher'),
             service(DataValidator::class),
-            service(SystemConfigService::class),
             service(RequestStack::class),
             service('shopware.rate_limiter'),
             service(ExtensionDispatcher::class),
+            service(CustomerRecoveryService::class),
         ]);
 
     $services->set(ResetPasswordRoute::class)
         ->public()
         ->args([
-            service('customer.repository'),
-            service('customer_recovery.repository'),
             service('event_dispatcher'),
             service(DataValidator::class),
             service(RequestStack::class),
             service('shopware.rate_limiter'),
             service(PasswordValidationFactory::class),
-            service(ClockInterface::class),
             service(ExtensionDispatcher::class),
+            service(CustomerRecoveryService::class),
         ]);
 
     $services->set(CustomerRecoveryIsExpiredRoute::class)
         ->public()
         ->args([
-            service('customer_recovery.repository'),
             service('event_dispatcher'),
             service(DataValidator::class),
-            service(ClockInterface::class),
             service(ExtensionDispatcher::class),
+            service(CustomerRecoveryService::class),
         ]);
 
     $services->set(ChangeCustomerProfileRoute::class)
@@ -514,7 +542,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('customer_address.repository'),
             service('customer.repository'),
-            service(EventDispatcherInterface::class),
+            service('event_dispatcher'),
             service(ExtensionDispatcher::class),
         ]);
 
@@ -728,5 +756,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 
     $services->set(CustomerAddressSubscriber::class)
+        ->tag('kernel.event_subscriber');
+
+    $services->set(CustomerVatIdCountrySubscriber::class)
+        ->args([
+            service(VatIdPatternProvider::class),
+        ])
         ->tag('kernel.event_subscriber');
 };

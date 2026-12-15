@@ -175,4 +175,12 @@ blocks
 
 crossings
   v-if  sw_cms_list_listing_list_grid -> sw_cms_list_listing_list_card
+
+position-ids
+  sw-cms-list-list-mode  card  host=mt-card  block=sw_cms_list_listing_list_card
+  sw-cms-list-list-mode__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_cms_list_listing_list_card
+  sw-cms-list-list-mode__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_cms_list_listing_list_card
+  sw-cms-list-sidebar  tabs  host=sw-tabs>mt-tabs  block=sw_cms_list_sidebar_tabs  [until v6.8.0]
+  sw-cms-list-sidebar  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_cms_list_sidebar_tabs  [until v6.8.0]
+  sw-cms-list-sidebar  tabs  host=mt-tabs  block=sw_cms_list_sidebar_mt_tabs  [from v6.8.0]
 ```

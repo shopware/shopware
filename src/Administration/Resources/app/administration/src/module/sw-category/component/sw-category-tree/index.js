@@ -265,8 +265,9 @@ export default {
         uncheckRemovedCategories(previousCategories) {
             const tree = this.$refs.categoryTree;
 
+            // The tree's own deletions leave their IDs checked, which were gone before already.
             Object.keys(tree?.checkedElements ?? {})
-                .filter((id) => !(id in this.loadedCategories))
+                .filter((id) => id in previousCategories && !(id in this.loadedCategories))
                 .forEach((id) => tree.checkItem({ id, checked: false, childCount: previousCategories[id].childCount }));
         },
 

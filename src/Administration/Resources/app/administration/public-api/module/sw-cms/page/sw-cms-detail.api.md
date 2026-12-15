@@ -59,6 +59,7 @@ computed
   demoProductCriteria: any  [private]
   hasPageErrors: any  [private]
   identifier: any  [private]
+  isLiveVersion: any  [private]
   isProductPage: any  [private]
   layoutVersionContext: any  [private]
   loadPageCriteria: any  [private]

@@ -105,4 +105,27 @@ describe('module/sw-cms/page/sw-cms-detail/load-page', () => {
             );
         });
     });
+
+    describe('the shown version', () => {
+        const layoutInVersion = (versionId: string) => () =>
+            Promise.resolve({ id: 'layout-id', type: 'landingpage', versionId, sections: [] });
+
+        /** @characterization */
+        it('reports the live version of a layout as live', async () => {
+            const wrapper = await createWrapper(layoutInVersion('0fa91ce3e96a4bc2be4bd9ce752c3425'));
+            await flushPromises();
+
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- nothing renders it, the editor's change handling reads it
+            expect(wrapper.vm.isLiveVersion).toBe(true);
+        });
+
+        /** @characterization */
+        it('reports a draft version of a layout as not live', async () => {
+            const wrapper = await createWrapper(layoutInVersion('draft-version-id'));
+            await flushPromises();
+
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- nothing renders it, the editor's change handling reads it
+            expect(wrapper.vm.isLiveVersion).toBe(false);
+        });
+    });
 });

@@ -157,7 +157,6 @@ class BuildBreadcrumbExtensionTest extends TestCase
         $secondResult = $this->createCategorySearchResult($categoryId);
         $thirdResult = $this->createCategorySearchResult($categoryId);
 
-        /** @var StaticSalesChannelRepository<EntityCollection<SalesChannelCategoryEntity>> $salesChannelCategoryRepository */
         $salesChannelCategoryRepository = new StaticSalesChannelRepository([$firstResult, $secondResult, $thirdResult]);
 
         $extension = new BuildBreadcrumbExtension(
@@ -190,7 +189,6 @@ class BuildBreadcrumbExtensionTest extends TestCase
         $categoryLookupResult = $this->createCategorySearchResult($categoryId);
         $breadcrumbLookupResult = $this->createCategorySearchResult($categoryId);
 
-        /** @var StaticSalesChannelRepository<EntityCollection<SalesChannelCategoryEntity>> $salesChannelCategoryRepository */
         $salesChannelCategoryRepository = new StaticSalesChannelRepository([$categoryLookupResult, $breadcrumbLookupResult]);
 
         $extension = new BuildBreadcrumbExtension(

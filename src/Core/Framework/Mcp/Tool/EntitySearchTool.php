@@ -59,7 +59,7 @@ class EntitySearchTool extends McpToolResponse
         #[Schema(description: 'Free-text search across the entity\'s searchable fields. Prefer an exact "filter" in `criteria` when you know the field.')]
         string $term = '',
     ): McpToolResult {
-        $context = $this->contextProvider->getContext();
+        $context = $this->withInheritance($this->contextProvider->getContext());
 
         if (!$this->registry->has($entity)) {
             return $this->unknownEntityResult($this->registry, $entity);

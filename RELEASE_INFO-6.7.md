@@ -561,6 +561,13 @@ A field an entity does not have, or one that cannot be written, fails the call i
 `SyncService` no longer dispatches `EntityWrittenContainerEvent` while the context has the state `Context::DRY_RUN`, and `SyncBehavior` takes an optional `writtenCallback` that receives the event of what a sync wrote.
 Only the MCP tool sets that state.
 Like every MCP tool, it is only callable after it was added to the MCP allowlist of the integration or user.
+### MCP entity reads return inherited values of variants
+
+On `/api/_mcp`, `shopware-entity-search`, `shopware-entity-read` and `shopware-entity-aggregate` now consider DAL inheritance, like the Storefront, the Store API and the Administration product module.
+A variant that stores `null` for a field, such as `active`, is returned, filtered, sorted and aggregated with the value of its parent.
+Before, a search for active products skipped such variants and the variant showed `null`.
+There is no parameter to turn it off, and writes are unchanged.
+`shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
 
 ### Duplicate input field names inside configuration tabs are deprecated
 

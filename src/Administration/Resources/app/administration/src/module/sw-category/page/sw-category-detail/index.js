@@ -371,7 +371,8 @@ export default {
                 entity: 'category',
                 getId: () => this.categoryId,
                 reload: () => this.setCategory(),
-                hasUnsavedChanges: () => !!this.category && this.categoryRepository.hasChanges(this.category),
+                hasUnsavedChanges: () =>
+                    (!!this.category && this.categoryRepository.hasChanges(this.category)) || this.hasUnsavedSeoUrls(),
                 isSaving: () => this.isLoading,
                 listingRoute: { name: 'sw.category.index' },
                 // The deleted category's edits can't be saved anymore, so the leave guard must not keep them.
@@ -924,6 +925,19 @@ export default {
                     });
                 });
             });
+        },
+
+        /**
+         * Whether the merchant edited SEO URLs of the category without saving them.
+         *
+         * @private
+         */
+        hasUnsavedSeoUrls() {
+            if (!Shopware.Store.list().includes('swSeoUrl')) {
+                return false;
+            }
+
+            return Shopware.Store.get('swSeoUrl').newOrModifiedUrls.some((seoUrl) => seoUrl.foreignKey === this.categoryId);
         },
 
         updateSeoUrls() {

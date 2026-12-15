@@ -4,11 +4,11 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
 use Doctrine\DBAL\Connection;
 use Mcp\Schema\Enum\ProtocolVersion;
+use Mcp\Server\Builder;
 use Mcp\Server\Stateless\RequestMeta;
 use Mcp\Server\Stateless\StatelessProtocol;
 use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersions;
@@ -19,20 +19,18 @@ use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Kernel;
 use Shopware\Core\PlatformRequest;
-use Shopware\Tests\Integration\Core\Framework\Mcp\DualEra\DualEraServerFixture;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Process\PhpProcess;
-use Symfony\Contracts\Cache\CacheInterface;
 
 /**
- * List changes on the stateless era, end to end: the Admin API server gets the list version bus the way
- * `shopware.mcp.protocol_era.admin: auto` wires it, the Store API server gets none.
+ * List changes on the stateless era, end to end, with the servers the container wires for
+ * `shopware.mcp.protocol_era: auto`: the Admin API server gets the list version bus, the Store API server none.
  *
- * Like {@see McpDualEraConformanceTest}, this boots a kernel of its own and lets {@see DualEraServerFixture}
- * swap servers with both protocol legs into the controllers. It runs without a database transaction on purpose: the bump comes from another PHP
- * process and must be committed to be seen. The list versions are restored afterwards.
+ * It boots a kernel of its own to shorten the stream lifetime of the Admin API server. It runs without a
+ * database transaction on purpose: the bump comes from another PHP process and must be committed to be seen.
+ * The list versions are restored afterwards.
  *
  * What this cannot cover is a real PHP-FPM worker behind a web server; see "List change notifications" in
  * `src/Core/Framework/Mcp/AGENTS.md` for the manual check.
@@ -73,18 +71,13 @@ class McpListenStreamTest extends TestCase
         $kernel = KernelLifecycleManager::createKernel();
         $kernel->boot();
 
+        // Nothing has built the Admin API server yet, so it is built with this lifetime. The rest is the wiring
+        // of `auto`, the default era: the list version bus for the Admin API server, none for the Store API server.
         $container = $kernel->getContainer()->get('test.service_container');
         \assert($container instanceof ContainerInterface);
-
-        $listVersions = $container->get(McpListVersions::class);
-        $cache = $container->get('cache.app');
-        \assert($listVersions instanceof McpListVersions && $cache instanceof CacheInterface);
-
-        DualEraServerFixture::install(
-            $container,
-            new McpListVersionsNotificationBus($listVersions, $cache, new NullLogger()),
-            self::LIFETIME,
-        );
+        $builder = $container->get('mcp.server.admin.builder');
+        \assert($builder instanceof Builder);
+        $builder->setSubscriptionLifetime(self::LIFETIME);
 
         self::$listenKernel = $kernel;
     }

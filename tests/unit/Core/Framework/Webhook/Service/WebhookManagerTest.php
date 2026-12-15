@@ -105,12 +105,13 @@ class WebhookManagerTest extends TestCase
         // only the second dispatch matches a webhook and is delivered synchronously
         $this->webhookOutboxStore->expects($this->once())->method('markSuccess');
 
+        $webhook = $this->prepareWebhook($event2->getName());
+
         $webhookManager = $this->getWebhookManager(true);
         $webhookManager->dispatch($event1);
         $request = $this->clientMock->getLastRequest();
         static::assertNull($request);
 
-        $webhook = $this->prepareWebhook($event2->getName());
         $this->assertSyncWebhookIsSent($webhook, $event2, $webhookManager);
     }
 
@@ -254,6 +255,46 @@ class WebhookManagerTest extends TestCase
         $this->getWebhookManager(false)->dispatch($event);
         $messages = $this->bus->getMessages();
         static::assertCount(0, $messages);
+    }
+
+    public function testEmptyWebhookListIsLoadedOnceUntilCleared(): void
+    {
+        $event = new AppFlowActionEvent('foobar', [], ['foo' => 'bar']);
+
+        $this->eventFactory
+            ->expects($this->exactly(4))
+            ->method('createHookablesFor')
+            ->with($event)
+            ->willReturn([$event]);
+
+        $this->webhookLoader->expects($this->exactly(2))
+            ->method('getWebhooks')
+            ->willReturn([], [$this->getWebhook($event->getName())]);
+
+        $this->aclRoleLoader
+            ->expects($this->once())
+            ->method('getPrivilegesForRoles')
+            ->willReturnCallback(static function (array $roleIds): array {
+                $privileges = [];
+                foreach ($roleIds as $roleId) {
+                    $privileges[$roleId] = new AclPrivilegeCollection([]);
+                }
+
+                return $privileges;
+            });
+
+        $this->webhookOutboxStore->expects($this->never())->method('recordOutboxEntry');
+
+        $webhookManager = $this->getWebhookManager(false);
+
+        $webhookManager->dispatch($event);
+        $webhookManager->dispatch($event);
+        $webhookManager->dispatch($event);
+        static::assertCount(0, $this->bus->getMessages(), 'The empty webhook list is kept until the cache is cleared');
+
+        $webhookManager->clearInternalWebhookCache();
+        $webhookManager->dispatch($event);
+        static::assertCount(1, $this->bus->getMessages());
     }
 
     public function testWebhookCacheKeepsInactiveAppStateUntilCleared(): void

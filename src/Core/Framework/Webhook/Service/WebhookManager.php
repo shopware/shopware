@@ -322,10 +322,12 @@ class WebhookManager implements ResetInterface
             return;
         }
 
-        $webhooks = $this->webhookLoader->getWebhooks();
-        foreach ($webhooks as $webhook) {
-            $this->webhooks[$webhook->eventName][] = $webhook;
+        $webhooks = [];
+        foreach ($this->webhookLoader->getWebhooks() as $webhook) {
+            $webhooks[$webhook->eventName][] = $webhook;
         }
+
+        $this->webhooks = $webhooks;
     }
 
     /**

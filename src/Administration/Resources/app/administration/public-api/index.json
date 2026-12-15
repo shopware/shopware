@@ -23946,6 +23946,21 @@
         "global.entities.webhook": [
             "app"
         ],
+        "global.entity-change.buttonReload": [
+            "app"
+        ],
+        "global.entity-change.messageChanged": [
+            "app"
+        ],
+        "global.entity-change.messageDeleted": [
+            "app"
+        ],
+        "global.entity-change.titleChanged": [
+            "app"
+        ],
+        "global.entity-change.titleDeleted": [
+            "app"
+        ],
         "global.entity-components.deleteMessage": [
             "app"
         ],

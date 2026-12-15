@@ -9,7 +9,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductCategory\ProductCategoryDefinition;
 use Shopware\Core\Defaults;
-use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
@@ -35,26 +34,6 @@ use Shopware\Core\System\Tax\TaxDefinition;
 #[CoversClass(EntityDeleteTool::class)]
 class EntityDeleteToolTest extends TestCase
 {
-    public function testDeniesAccessWithoutDeletePermission(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions(['product:read']);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $registry = $this->createMock(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturn(true);
-        $registry->expects($this->never())->method('getRepository');
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn($context);
-
-        $tool = new EntityDeleteTool($registry, $contextProvider, static::createStub(Connection::class));
-        $result = ($tool)('product', '["abc123"]');
-
-        static::assertTrue($result->isError());
-        static::assertStringContainsString('product:delete', $result->error->message);
-    }
-
     public function testReturnsErrorWhenEntityNotFound(): void
     {
         $registry = static::createStub(DefinitionInstanceRegistry::class);

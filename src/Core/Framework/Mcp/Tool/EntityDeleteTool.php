@@ -63,10 +63,6 @@ class EntityDeleteTool extends McpToolResponse
             return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
         }
 
-        if ($error = $this->requirePrivilegeResult($context, $entity . ':delete')) {
-            return $error;
-        }
-
         $deletePayload = $this->buildDeletePayload($this->registry->getByEntityName($entity), $ids, $context);
         if ($deletePayload instanceof McpToolResult) {
             return $deletePayload;

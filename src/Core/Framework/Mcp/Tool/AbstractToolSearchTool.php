@@ -8,6 +8,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistProvider;
 use Shopware\Core\Framework\Mcp\McpProtocolEra;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearchEntities;
@@ -23,6 +24,12 @@ abstract class AbstractToolSearchTool extends McpToolResponse
 {
     final public const NAME = 'shopware-tool-search';
 
+    /**
+     * The search takes time in proportion to the length of the query, about 7 seconds for a megabyte. A query is a few
+     * keywords, the longest an evaluated model sent had nine words, so this leaves ample room and costs milliseconds.
+     */
+    final public const MAX_QUERY_LENGTH = 1000;
+
     public function __construct(
         private readonly ?RegistryInterface $registry,
         private readonly ToolSearch $search,
@@ -36,6 +43,14 @@ abstract class AbstractToolSearchTool extends McpToolResponse
     {
         if ($this->registry === null) {
             return $this->errorResult('MCP registry is not available.');
+        }
+
+        if (mb_strlen($query) > self::MAX_QUERY_LENGTH) {
+            return $this->errorResult(\sprintf(
+                'The query has %d characters, the limit is %d. Use a few keywords, such as "update product price".',
+                mb_strlen($query),
+                self::MAX_QUERY_LENGTH,
+            ), McpToolError::INVALID_ARGUMENTS);
         }
 
         $allowlist = $this->allowlistProvider?->forCurrentRequest();

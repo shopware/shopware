@@ -5,7 +5,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { RuleTester } = require('eslint');
+const { Linter, RuleTester } = require('eslint');
 const rule = require('./no-unknown-public-api');
 
 const element = (kind, extra = {}) => ({ kind, existsNow: true, isPrivate: false, inTarget: [], ...extra });
@@ -44,8 +44,62 @@ const dataFile = path.join(directory, 'public-api.json');
 fs.writeFileSync(dataFile, JSON.stringify(DATA));
 fs.mkdirSync(path.join(directory, 'plugin/src/module/acme/snippet'), { recursive: true });
 fs.mkdirSync(path.join(directory, 'plugin/src/app'), { recursive: true });
-fs.writeFileSync(path.join(directory, 'plugin/src/main.js'), "import './app/main';\n");
-fs.writeFileSync(path.join(directory, 'plugin/src/app/main.js'), "import '../module/acme';\n");
+fs.mkdirSync(path.join(directory, 'plugin/snippet/cms'), { recursive: true });
+fs.writeFileSync(
+    path.join(directory, 'plugin/src/main.js'),
+    ["import './app/main';", "import deDE from './../snippet/cms/de-DE';", "Shopware.Locale.extend('de-DE', deDE);"].join(
+        '\n',
+    ),
+);
+fs.writeFileSync(
+    path.join(directory, 'plugin/src/app/main.js'),
+    [
+        "import '../module/acme';",
+        "import nlNL from '../../snippet/cms/nl-NL.json';",
+        "import acmeSnippets from './acme-snippets';",
+        'const { Locale } = Shopware;',
+        "Locale.extend('nl-NL', nlNL);",
+        "Locale.extend('nl-NL', acmeSnippets);",
+    ].join('\n'),
+);
+// Parses as JSON, so only the file type keeps it from counting
+fs.writeFileSync(
+    path.join(directory, 'plugin/src/app/acme-snippets.js'),
+    JSON.stringify({ 'sw-order': { acme: { scriptTitle: 'Acme' } } }),
+);
+fs.mkdirSync(path.join(directory, 'plugin/src/module/acme'), { recursive: true });
+fs.writeFileSync(
+    path.join(directory, 'plugin/src/module/acme/snippets.ts'),
+    [
+        "import frFR from '../../../snippet/cms/fr-FR.json';",
+        "Shopware.Locale.extend('fr-FR', frFR as Record<string, unknown>);",
+    ].join('\n'),
+);
+fs.writeFileSync(
+    path.join(directory, 'plugin/snippet/cms/fr-FR.json'),
+    JSON.stringify({ 'sw-order': { acme: { cmsText: 'Acme' } } }),
+);
+fs.writeFileSync(
+    path.join(directory, 'plugin/snippet/cms/da-DK.json'),
+    JSON.stringify({ 'sw-order': { acme: { laterTitle: 'Acme' } } }),
+);
+fs.writeFileSync(
+    path.join(directory, 'plugin/src/module/acme/later.js'),
+    "import daDK from '../../../snippet/cms/da-DK.json';\n",
+);
+fs.utimesSync(path.join(directory, 'plugin/src/module/acme/later.js'), 1, 1);
+fs.writeFileSync(
+    path.join(directory, 'plugin/snippet/cms/de-DE.json'),
+    JSON.stringify({ 'sw-order': { acme: { cmsTitle: 'Acme' } } }),
+);
+fs.writeFileSync(
+    path.join(directory, 'plugin/snippet/cms/nl-NL.json'),
+    JSON.stringify({ 'sw-order': { acme: { cmsLabel: 'Acme' } } }),
+);
+fs.writeFileSync(
+    path.join(directory, 'plugin/snippet/cms/en-GB.json'),
+    JSON.stringify({ 'sw-order': { acme: { cmsHint: 'Acme' } } }),
+);
 fs.writeFileSync(
     path.join(directory, 'plugin/src/module/acme/snippet/en-GB.json'),
     JSON.stringify({ 'sw-order': { acme: { title: 'Acme' } } }),
@@ -123,6 +177,28 @@ describe('no-unknown-public-api', () => {
                 name: 'a snippet key the extension defines in a file the server loads outside a snippet folder',
                 filename: path.join(directory, 'plugin/src/app/acme-listing.js'),
                 code: "const keys = ['sw-order.acme.label', 'sw-order.acme.hint'];",
+                options,
+            },
+            /**
+             * @regression
+             * @see https://github.com/shopware/shopware/pull/24079
+             */
+            {
+                name: 'a snippet key from a file outside the main.js folder that a script registers with Shopware.Locale.extend',
+                filename: path.join(directory, 'plugin/src/module/acme/index.js'),
+                code: "const key = this.$tc('sw-order.acme.cmsTitle');",
+                options,
+            },
+            {
+                name: 'a snippet key from a file that a script registers with Locale.extend of Shopware',
+                filename: path.join(directory, 'plugin/src/module/acme/index.js'),
+                code: "const key = this.$tc('sw-order.acme.cmsLabel');",
+                options,
+            },
+            {
+                name: 'a snippet key from a file that a script registers with Locale.extend and a type cast',
+                filename: path.join(directory, 'plugin/src/module/acme/index.js'),
+                code: "const key = this.$tc('sw-order.acme.cmsText');",
                 options,
             },
             {
@@ -205,6 +281,20 @@ describe('no-unknown-public-api', () => {
                 code: "const key = 'sw-order.acme.setting';",
                 options,
                 errors: [{ message: 'Snippet key sw-order.acme.setting not found in the Administration.' }],
+            },
+            {
+                name: 'a snippet key from a file outside the main.js folder that no script registers',
+                filename: path.join(directory, 'plugin/src/module/acme/index.js'),
+                code: "const key = 'sw-order.acme.cmsHint';",
+                options,
+                errors: [{ message: 'Snippet key sw-order.acme.cmsHint not found in the Administration.' }],
+            },
+            {
+                name: 'a snippet key that only a script module passed to Locale.extend defines',
+                filename: path.join(directory, 'plugin/src/module/acme/index.js'),
+                code: "const key = 'sw-order.acme.scriptTitle';",
+                options,
+                errors: [{ message: 'Snippet key sw-order.acme.scriptTitle not found in the Administration.' }],
             },
             {
                 name: 'the override of a private component, once per file',
@@ -318,5 +408,35 @@ describe('no-unknown-public-api', () => {
                 errors: [{ message: `${PRIVATE_PREFIX}Method loadOrder of sw-order-detail is private.` }],
             },
         ],
+    });
+
+    it('sees a Locale.extend call that is added to a script while ESLint keeps running', () => {
+        const linted = path.join(directory, 'plugin/src/module/acme/index.js');
+        const script = path.join(directory, 'plugin/src/module/acme/later.js');
+        const lint = () =>
+            new Linter({ cwd: directory })
+                .verify(
+                    "const key = 'sw-order.acme.laterTitle';",
+                    [
+                        {
+                            files: ['**/*.js'],
+                            languageOptions: { ecmaVersion: 2022, sourceType: 'module' },
+                            plugins: { probe: { rules: { 'no-unknown-public-api': rule } } },
+                            rules: { 'probe/no-unknown-public-api': ['warn', ...options] },
+                        },
+                    ],
+                    { filename: linted },
+                )
+                .map(({ message }) => message);
+
+        expect(lint()).toEqual(['Snippet key sw-order.acme.laterTitle not found in the Administration.']);
+
+        fs.writeFileSync(
+            script,
+            "import daDK from '../../../snippet/cms/da-DK.json';\nShopware.Locale.extend('da-DK', daDK);\n",
+        );
+        fs.utimesSync(script, 2, 2);
+
+        expect(lint()).toEqual([]);
     });
 });

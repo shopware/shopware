@@ -174,39 +174,58 @@ class CategoryBreadcrumbBuilder
         }
 
         $mainCategories = $product->getMainCategories();
-        if ($mainCategories instanceof MainCategoryCollection) {
-            $preloadedMainCategory = $mainCategories->filterBySalesChannelId($context->getSalesChannelId())->first();
-
-            if ($preloadedMainCategory !== null) {
-                $preloadedCategory = $this->getLoadedCategory($preloadedMainCategory);
-
-                if ($preloadedCategory !== null) {
-                    if (\in_array($preloadedCategory->getId(), $categoryIds, true) && $this->isCategoryAvailableForCustomer($preloadedCategory, $context)) {
-                        return $preloadedCategory;
-                    }
-
-                    if (!$this->isOwnMainCategoryOfVariant($product, $preloadedMainCategory)) {
-                        return null;
-                    }
-                } elseif (!$this->isOwnMainCategoryOfVariant($product, $preloadedMainCategory) && isset($preloadedMainCategory->categoryId)) {
-                    if (!\in_array($preloadedMainCategory->getCategoryId(), $categoryIds, true)) {
-                        return null;
-                    }
-
-                    return $this->loadAvailableMainCategory([$preloadedMainCategory->getCategoryId()], $context);
-                }
-            } elseif ($product->getParentId() === null) {
-                return null;
-            } elseif ($mainCategories->count() === 0) {
-                if ($product instanceof SalesChannelProductEntity && $context->considerInheritance()) {
-                    return null;
-                }
-            } elseif ($this->areAllMainCategoriesFromParent($mainCategories, $product->getParentId())) {
-                return null;
-            }
+        if (!$mainCategories instanceof MainCategoryCollection) {
+            return $this->loadMainCategory($product, $categoryIds, $context);
         }
 
-        return $this->loadMainCategory($product, $categoryIds, $context);
+        $preloadedMainCategory = $mainCategories->filterBySalesChannelId($context->getSalesChannelId())->first();
+        if ($preloadedMainCategory === null) {
+            if ($this->hasNoFallbackMainCategory($product, $mainCategories, $context)) {
+                return null;
+            }
+
+            return $this->loadMainCategory($product, $categoryIds, $context);
+        }
+
+        $preloadedCategory = $this->getLoadedCategory($preloadedMainCategory);
+        if ($preloadedCategory !== null) {
+            if (\in_array($preloadedCategory->getId(), $categoryIds, true) && $this->isCategoryAvailableForCustomer($preloadedCategory, $context)) {
+                return $preloadedCategory;
+            }
+
+            if (!$this->isOwnMainCategoryOfVariant($product, $preloadedMainCategory)) {
+                return null;
+            }
+
+            return $this->loadMainCategory($product, $categoryIds, $context);
+        }
+
+        if ($this->isOwnMainCategoryOfVariant($product, $preloadedMainCategory) || !isset($preloadedMainCategory->categoryId)) {
+            return $this->loadMainCategory($product, $categoryIds, $context);
+        }
+
+        if (!\in_array($preloadedMainCategory->getCategoryId(), $categoryIds, true)) {
+            return null;
+        }
+
+        return $this->loadAvailableMainCategory([$preloadedMainCategory->getCategoryId()], $context);
+    }
+
+    private function hasNoFallbackMainCategory(
+        ProductEntity $product,
+        MainCategoryCollection $mainCategories,
+        SalesChannelContext $context
+    ): bool {
+        $parentId = $product->getParentId();
+        if ($parentId === null) {
+            return true;
+        }
+
+        if ($mainCategories->count() === 0) {
+            return $product instanceof SalesChannelProductEntity && $context->considerInheritance();
+        }
+
+        return $this->areAllMainCategoriesFromParent($mainCategories, $parentId);
     }
 
     /**

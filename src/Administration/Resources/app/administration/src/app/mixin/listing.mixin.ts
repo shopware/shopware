@@ -121,7 +121,7 @@ export default Shopware.Mixin.register(
         mounted() {
             if (this.refetchOnChangeOf) {
                 refetchOnEntityChange(this.refetchOnChangeOf, async () => {
-                    await this.getList();
+                    await this.getList({ silent: true });
                 });
             }
         },
@@ -362,7 +362,9 @@ export default Shopware.Mixin.register(
                 this.getList();
             },
 
-            getList() {
+            // A refetch on entity changes passes `{ silent: true }`: the page keeps its rows instead of showing its loader.
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the pages' overrides read the options
+            getList(options?: { silent?: boolean }): void | Promise<void> {
                 Shopware.Utils.debug.warn(
                     'Listing Mixin',
                     'When using the listing mixin you have to implement your custom "getList()" method.',

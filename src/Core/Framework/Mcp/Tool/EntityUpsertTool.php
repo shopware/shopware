@@ -6,7 +6,10 @@ use Doctrine\DBAL\Connection;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\ToolAnnotations;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
@@ -14,6 +17,9 @@ use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
+use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
+use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @experimental stableVersion:v6.8.0
@@ -23,13 +29,19 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
     name: 'shopware-entity-upsert',
     title: 'Entity Upsert',
     annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false),
-    description: 'Create or update Shopware entity data. Always use dryRun=true (default) first to validate, then set dryRun=false to persist. If you don\'t already know the required fields, shopware-entity-schema will tell you. Returns validation result in dryRun mode, or the written entity data on commit. A dry-run rolls back the write and sends no webhooks, messages or flows; a plugin that reacts to the write outside these paths, for example by calling an external system directly, can still do so. Many-to-many links (e.g. product categories) can only be added here. To remove one, use shopware-entity-delete on the mapping entity; a "remove" flag inside "categories" would be written to the category itself.'
+    description: 'Create or update Shopware entity data, for example change the stock or description of a product. Each call writes one entity and commits on its own: when records of several entities must be written together or not at all, use shopware-entity-sync, which writes them in one transaction. Always use dryRun=true (default) first to validate, then set dryRun=false to persist. If you don\'t already know the required fields, shopware-entity-schema will tell you. Returns, in dryRun mode and on commit alike, each written record with its real operation: insert, update or delete. A dry run therefore shows whether a record would be created or updated. Pass mode=\'create\' or mode=\'update\' to fail instead of silently doing the other. A dry-run rolls back the write and sends no webhooks, messages or flows; a plugin that reacts to the write outside these paths, for example by calling an external system directly, can still do so. A field the entity does not have, or one that cannot be written, fails the whole call with its pointer; the error suggests the closest field name. Many-to-many links (e.g. product categories) can only be added here. To remove one, use shopware-entity-delete on the mapping entity; a "remove" flag inside "categories" would be written to the category itself.'
 )]
 #[McpToolDependsOn('shopware-entity-schema')]
 #[McpToolGroup('entity')]
-#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
 class EntityUpsertTool extends McpToolResponse
 {
+    public const MODE_UPSERT = 'upsert';
+
+    public const MODE_CREATE = 'create';
+
+    public const MODE_UPDATE = 'update';
+
     /**
      * @internal
      */
@@ -37,6 +49,8 @@ class EntityUpsertTool extends McpToolResponse
         private readonly DefinitionInstanceRegistry $registry,
         private readonly McpContextProvider $contextProvider,
         private readonly Connection $connection,
+        private readonly McpWritePayloadValidator $payloadValidator,
+        private readonly McpRecordExistence $recordExistence,
     ) {
     }
 
@@ -47,11 +61,17 @@ class EntityUpsertTool extends McpToolResponse
         string $payload,
         #[Schema(description: 'Validate without writing. Leave true first, then call again with false to persist.')]
         bool $dryRun = true,
+        #[Schema(description: 'upsert (default) creates or updates each record, depending on whether it exists. create fails if a record with the given id already exists, update fails if a record does not exist (or has no id). An entity without an id, such as a translation or a mapping, is matched by its primary key fields instead, e.g. productId and languageId. On a mismatch nothing is written.', enum: [self::MODE_UPSERT, self::MODE_CREATE, self::MODE_UPDATE])]
+        string $mode = self::MODE_UPSERT,
     ): McpToolResult {
         $context = $this->contextProvider->getContext();
 
+        if (!\in_array($mode, [self::MODE_UPSERT, self::MODE_CREATE, self::MODE_UPDATE], true)) {
+            return $this->errorResult(\sprintf('Unknown mode "%s". Use "upsert", "create" or "update".', $mode), McpToolError::INVALID_ARGUMENTS);
+        }
+
         if (!$this->registry->has($entity)) {
-            return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
+            return $this->unknownEntityResult($this->registry, $entity);
         }
 
         $data = $this->decodeJsonOrErrorResult($payload, 'payload');
@@ -63,18 +83,154 @@ class EntityUpsertTool extends McpToolResponse
             $data = [$data];
         }
 
-        $repository = $this->registry->getRepository($entity);
-
-        if ($dryRun) {
-            return $this->executeWithDryRunResult($this->connection, $context, function () use ($repository, $data, $context): McpToolResult {
-                $events = $repository->upsert($data, $context);
-
-                return $this->successResult($this->formatWriteEvents($events, 'upsert'), ['dryRun' => true]);
-            });
+        // Before the dry run, so a dry run and a write reject the same payloads and nothing is written for either.
+        $invalidPayload = $this->payloadValidator->validate($this->registry->getByEntityName($entity), $data, $context);
+        if ($invalidPayload !== null) {
+            return new McpToolResult(error: $invalidPayload);
         }
 
-        $events = $repository->upsert($data, $context);
+        $repository = $this->registry->getRepository($entity);
 
-        return $this->successResult($this->formatWriteEvents($events, 'upsert'), ['dryRun' => false]);
+        // The DAL writes every mapping row as an insert, so its update() fails even for a link that exists.
+        if ($mode === self::MODE_UPDATE && $repository->getDefinition() instanceof MappingEntityDefinition) {
+            return $this->errorResult(\sprintf(
+                'Entity "%s" is a mapping: its rows link two records and cannot be updated. Use mode "create" or "upsert" to add a link, or shopware-entity-delete to remove one.',
+                $entity,
+            ), McpToolError::INVALID_ARGUMENTS);
+        }
+
+        if ($dryRun) {
+            return $this->executeWithDryRunResult($this->connection, $context, fn (): McpToolResult => $this->write($repository, $data, $context, $mode, true));
+        }
+
+        // No outer transaction: the DAL commits its own write before it dispatches the written events.
+        // An outer one would send webhooks, messages and cache invalidations before the data is committed.
+        return $this->write($repository, $data, $context, $mode, false);
+    }
+
+    /**
+     * @param EntityRepository<*> $repository
+     * @param list<mixed> $data
+     */
+    private function write(EntityRepository $repository, array $data, Context $context, string $mode, bool $dryRun): McpToolResult
+    {
+        if ($mode !== self::MODE_UPSERT && ($mismatch = $this->modeMismatch($repository, $data, $context, $mode))) {
+            return $mismatch;
+        }
+
+        // The DAL checks the write type of every record again while it writes, and a create runs a plain INSERT.
+        // So a record another call creates after the check above fails the create instead of being overwritten.
+        $events = match ($mode) {
+            self::MODE_CREATE => $repository->create($data, $context),
+            self::MODE_UPDATE => $repository->update($data, $context),
+            default => $repository->upsert($data, $context),
+        };
+
+        return $this->successResult($this->formatWriteResults($events), ['dryRun' => $dryRun]);
+    }
+
+    /**
+     * Checks every record against what is stored, so `create` never overwrites and `update` never creates.
+     * The DAL upsert decides by itself and would silently do the other.
+     *
+     * A record is matched by its full primary key, as the DAL writes it, see {@see McpRecordExistence}: the `id` and
+     * the version of a versioned entity, or the key fields of an entity without an `id`, such as `productId` and
+     * `languageId` of a translation or the two foreign keys of a mapping. The DAL writes a mapping with ON DUPLICATE
+     * KEY UPDATE even on create, so `create` has to look those keys up as well.
+     *
+     * @param EntityRepository<*> $repository
+     * @param list<mixed> $data
+     */
+    private function modeMismatch(EntityRepository $repository, array $data, Context $context, string $mode): ?McpToolResult
+    {
+        $definition = $repository->getDefinition();
+        $hasId = $definition->getPrimaryKeys()->get('id') !== null;
+        $keys = $this->recordExistence->keys($definition, $data, $context->getVersionId());
+
+        /** @var array<string, int> $firstIndex */
+        $firstIndex = [];
+        $lookup = [];
+        $problems = [];
+        foreach ($data as $index => $record) {
+            if (!\is_array($record)) {
+                continue;
+            }
+
+            $key = $keys[$index];
+
+            if ($hasId) {
+                $id = $record['id'] ?? null;
+                if ($id === null) {
+                    if ($mode === self::MODE_UPDATE) {
+                        $problems[] = ['recordIndex' => $index, 'problem' => 'has no id, mode "update" needs the id of an existing record'];
+                    }
+
+                    continue;
+                }
+
+                if (!\is_string($id) || !Uuid::isValid($id)) {
+                    $problems[] = ['recordIndex' => $index, 'problem' => 'has an id that is not a UUID'];
+
+                    continue;
+                }
+            } elseif ($key === null) {
+                // On create the DAL reports a missing or invalid key part when it writes.
+                if ($mode === self::MODE_UPDATE) {
+                    $problems[] = ['recordIndex' => $index, 'problem' => \sprintf(
+                        'has no complete primary key (%s), mode "update" needs an existing record',
+                        implode(', ', $this->recordExistence->identityFields($definition)),
+                    )];
+                }
+
+                continue;
+            }
+
+            if ($key === null) {
+                continue;
+            }
+
+            $identifier = $hasId ? ['id' => $key->identity['id']] : ['primaryKey' => $key->identity];
+
+            if (isset($firstIndex[$key->toString()])) {
+                if ($mode === self::MODE_CREATE) {
+                    $problems[] = ['recordIndex' => $index, ...$identifier, 'problem' => \sprintf(
+                        'repeats the %s of record %d, mode "create" would overwrite it',
+                        $hasId ? 'id' : 'primary key',
+                        $firstIndex[$key->toString()],
+                    )];
+                }
+
+                continue;
+            }
+
+            $firstIndex[$key->toString()] = $index;
+            $lookup[$index] = $key;
+        }
+
+        foreach ($this->recordExistence->exist($definition, $lookup) as $index => $stored) {
+            $identifier = $hasId ? ['id' => $lookup[$index]->identity['id']] : ['primaryKey' => $lookup[$index]->identity];
+
+            if ($mode === self::MODE_CREATE && $stored) {
+                $problems[] = ['recordIndex' => $index, ...$identifier, 'problem' => 'already exists, mode "create" would overwrite it'];
+            } elseif ($mode === self::MODE_UPDATE && !$stored) {
+                $problems[] = ['recordIndex' => $index, ...$identifier, 'problem' => 'does not exist, mode "update" would create it'];
+            }
+        }
+
+        if ($problems === []) {
+            return null;
+        }
+
+        usort($problems, static fn (array $a, array $b): int => $a['recordIndex'] <=> $b['recordIndex']);
+
+        return $this->errorResult(
+            \sprintf(
+                'Nothing was written, mode "%s" does not match the stored data: %s. Use mode "upsert" to accept either.',
+                $mode,
+                implode('; ', array_map(static fn (array $p): string => \sprintf('record %d %s', $p['recordIndex'], $p['problem']), $problems)),
+            ),
+            McpToolError::INVALID_ARGUMENTS,
+            ['records' => $problems],
+        );
     }
 }

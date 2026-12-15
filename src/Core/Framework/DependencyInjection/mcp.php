@@ -5,8 +5,12 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Content\Flow\Api\FlowActionCollector;
 use Shopware\Core\Content\Media\Upload\MediaUploadService;
 use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
+use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
+use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiEntitySchemaProvider;
 use Shopware\Core\Framework\Api\OAuth\ClientRepository;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
+use Shopware\Core\Framework\Api\Sync\SyncFkResolver;
+use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\App\AppSecretResolver;
 use Shopware\Core\Framework\App\Feature\AppFeatureStorage;
 use Shopware\Core\Framework\App\Mcp\Feature\McpPromptFeatureDefinition;
@@ -34,6 +38,9 @@ use Shopware\Core\Framework\Mcp\Controller\McpServerController;
 use Shopware\Core\Framework\Mcp\Controller\McpToolListController;
 use Shopware\Core\Framework\Mcp\Controller\StoreApiMcpServerController;
 use Shopware\Core\Framework\Mcp\Controller\UserMcpAllowlistController;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackEnvironment;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackFormLink;
+use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackScrubber;
 use Shopware\Core\Framework\Mcp\Http\McpHttpTransportFactory;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpCapabilityExecutor;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
@@ -60,9 +67,12 @@ use Shopware\Core\Framework\Mcp\Resource\EntityListResource;
 use Shopware\Core\Framework\Mcp\Resource\ExtensionsResource;
 use Shopware\Core\Framework\Mcp\Resource\FlowActionsResource;
 use Shopware\Core\Framework\Mcp\Resource\LanguageListResource;
+use Shopware\Core\Framework\Mcp\Resource\OpenApiEntityCompletionProvider;
+use Shopware\Core\Framework\Mcp\Resource\OpenApiEntityResource;
 use Shopware\Core\Framework\Mcp\Resource\SalesChannelListResource;
 use Shopware\Core\Framework\Mcp\Resource\StateMachineResource;
 use Shopware\Core\Framework\Mcp\Resource\ToolResultResource;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultParser;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultPointerSigner;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultRenderer;
@@ -73,24 +83,32 @@ use Shopware\Core\Framework\Mcp\ScheduledTask\McpToolsetSessionCleanupTaskHandle
 use Shopware\Core\Framework\Mcp\Session\McpSessionCleanupSubscriber;
 use Shopware\Core\Framework\Mcp\Session\McpSessionIdValidator;
 use Shopware\Core\Framework\Mcp\Session\McpSessionPrincipalBinding;
+use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 use Shopware\Core\Framework\Mcp\Tool\EntityAggregateTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityDeleteTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityReadTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySchemaTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySearchTool;
+use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
+use Shopware\Core\Framework\Mcp\Tool\FeedbackTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
+use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigWriteTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolSearchTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolsetEnableTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolsetsListTool;
 use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
+use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
+use Shopware\Core\Framework\Plugin\KernelPluginCollection;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
+use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiOpenApiEntityCompletionProvider;
+use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiOpenApiEntityResource;
 use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiToolResultResource;
 use Shopware\Core\System\SalesChannel\Mcp\Tool\StoreApiContextTool;
 use Shopware\Core\System\SalesChannel\Mcp\Tool\StoreApiToolSearchTool;
@@ -297,6 +315,7 @@ return static function (ContainerConfigurator $container): void {
             service(McpHttpTransportFactory::class),
             service(McpRateLimiter::class),
             service(McpSessionIdValidator::class),
+            service(SystemConfigService::class),
             service('logger'),
             service('mcp.store_api.list_changed_notifier'),
             service('mcp.server.store_api.session.store')->nullOnInvalid(),
@@ -315,6 +334,7 @@ return static function (ContainerConfigurator $container): void {
             service(DefinitionInstanceRegistry::class),
             service(McpRecordExistence::class),
             param('shopware.mcp.tool_argument_defaults'),
+            service(SyncFkResolver::class),
         ]);
 
     $services->set(McpRecordExistence::class)
@@ -382,6 +402,13 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(McpToolResultParser::class);
 
+    $services->set(McpToolErrorMapper::class)
+        ->args([service('logger'), service(DefinitionInstanceRegistry::class)])
+        ->tag('monolog.logger', ['channel' => 'mcp']);
+
+    $services->set(McpWritePayloadValidator::class)
+        ->args([service(McpToolErrorMapper::class), service(McpRecordExistence::class)]);
+
     $services->set(McpToolResultPointerSigner::class)
         ->args([param('kernel.secret'), service(ClockInterface::class)]);
 
@@ -438,11 +465,19 @@ return static function (ContainerConfigurator $container): void {
             service(McpAllowlistProvider::class),
             service(McpToolsetRegistry::class)->nullOnInvalid(),
             service('request_stack'),
+            service(DefinitionInstanceRegistry::class),
+            service(McpContextProvider::class),
+            param('shopware.mcp.tool_privileges'),
+            param('shopware.mcp.tool_entity_params_without_privilege'),
         ])
         ->tag('mcp.tool');
 
     $services->set(EntitySchemaTool::class)
-        ->args([service(DefinitionInstanceRegistry::class)])
+        ->args([
+            service(DefinitionInstanceRegistry::class),
+            service(FieldConstraintResolver::class),
+            service(McpContextProvider::class),
+        ])
         ->tag('mcp.tool');
 
     $services->set(EntitySearchTool::class)
@@ -485,6 +520,8 @@ return static function (ContainerConfigurator $container): void {
             service(DefinitionInstanceRegistry::class),
             service(McpContextProvider::class),
             service(Connection::class),
+            service(McpWritePayloadValidator::class),
+            service(McpRecordExistence::class),
         ])
         ->tag('mcp.tool');
 
@@ -496,18 +533,43 @@ return static function (ContainerConfigurator $container): void {
         ])
         ->tag('mcp.tool');
 
+    $services->set(EntitySyncTool::class)
+        ->args([
+            service(SyncService::class),
+            service(DefinitionInstanceRegistry::class),
+            service(McpContextProvider::class),
+            service(Connection::class),
+            service(McpWritePayloadValidator::class),
+            service(McpToolErrorMapper::class),
+        ])
+        ->tag('mcp.tool');
+
     $services->set(SystemConfigWriteTool::class)
         ->args([
             service(SystemConfigService::class),
         ])
         ->tag('mcp.tool');
 
+    $services->set(McpStateTransitionService::class)
+        ->args([
+            service(StateMachineRegistry::class),
+        ]);
+
     $services->set(OrderStateTool::class)
         ->args([
             service(DefinitionInstanceRegistry::class),
             service(McpContextProvider::class),
-            service(StateMachineRegistry::class),
-            service(Connection::class),
+            service(McpStateTransitionService::class),
+            service(McpToolErrorMapper::class),
+        ])
+        ->tag('mcp.tool');
+
+    $services->set(StateTransitionTool::class)
+        ->args([
+            service(DefinitionInstanceRegistry::class),
+            service(McpContextProvider::class),
+            service(McpStateTransitionService::class),
+            service(McpToolErrorMapper::class),
         ])
         ->tag('mcp.tool');
 
@@ -516,6 +578,7 @@ return static function (ContainerConfigurator $container): void {
             service(MediaUploadService::class),
             service(McpContextProvider::class),
             service(DefinitionInstanceRegistry::class),
+            service(McpToolErrorMapper::class),
         ])
         ->tag('mcp.tool');
 
@@ -567,6 +630,31 @@ return static function (ContainerConfigurator $container): void {
             service(McpToolsetRegistry::class),
             service(McpToolsetSessionStorage::class),
             service('request_stack'),
+        ])
+        ->tag('mcp.tool');
+
+    $services->set(McpFeedbackScrubber::class);
+
+    $services->set(McpFeedbackFormLink::class);
+
+    $services->set(McpFeedbackEnvironment::class)
+        ->args([
+            param('kernel.shopware_version'),
+            service('mcp.server.admin.registry')->nullOnInvalid(),
+            service(McpAllowlistProvider::class),
+            service(KernelPluginCollection::class),
+            service(AppMcpPrivilegeProvider::class),
+            service(McpToolsetRegistry::class),
+            service(McpRequestedToolsetResolver::class),
+            service(McpToolsetSessionStorage::class),
+            service('request_stack'),
+        ]);
+
+    $services->set(FeedbackTool::class)
+        ->args([
+            service(McpFeedbackScrubber::class),
+            service(McpFeedbackEnvironment::class),
+            service(McpFeedbackFormLink::class),
         ])
         ->tag('mcp.tool');
 
@@ -623,7 +711,23 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(StoreApiToolResultResource::class)
         ->args([service(ToolResultCacheStorage::class), service('request_stack')])
+        ->tag('shopware.store_api_mcp.resource_template');
+
+    $services->set(OpenApiEntityResource::class)
+        ->args([service(OpenApiEntitySchemaProvider::class), service(McpContextProvider::class)])
         ->tag('mcp.resource_template');
+
+    $services->set(OpenApiEntityCompletionProvider::class)
+        ->public()
+        ->args([service(OpenApiEntitySchemaProvider::class), service(McpContextProvider::class), service(McpAllowlistProvider::class)]);
+
+    $services->set(StoreApiOpenApiEntityResource::class)
+        ->args([service(OpenApiEntitySchemaProvider::class)])
+        ->tag('shopware.store_api_mcp.resource_template');
+
+    $services->set(StoreApiOpenApiEntityCompletionProvider::class)
+        ->public()
+        ->args([service(OpenApiEntitySchemaProvider::class)]);
 
     // App MCP Tool pipeline
     $services->set(AppMcpCapabilityExecutor::class)

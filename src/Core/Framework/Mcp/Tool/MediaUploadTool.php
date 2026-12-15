@@ -12,6 +12,8 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -37,6 +39,7 @@ class MediaUploadTool extends McpToolResponse
         private readonly MediaUploadService $mediaUploadService,
         private readonly McpContextProvider $contextProvider,
         private readonly DefinitionInstanceRegistry $registry,
+        private readonly McpToolErrorMapper $errorMapper,
     ) {
     }
 
@@ -56,7 +59,7 @@ class MediaUploadTool extends McpToolResponse
         try {
             $mediaId = $this->mediaUploadService->uploadFromURL($url, $context, $params);
         } catch (\Throwable $e) {
-            return $this->errorResult('Upload failed: ' . $e->getMessage());
+            return $this->failure('Upload failed: ', $e);
         }
 
         $result = ['mediaId' => $mediaId];
@@ -67,11 +70,22 @@ class MediaUploadTool extends McpToolResponse
                 $result['productId'] = $productId;
                 $result['assignedAsCover'] = true;
             } catch (\Throwable $e) {
-                return $this->errorResult('Media uploaded (ID: ' . $mediaId . ') but product assignment failed: ' . $e->getMessage());
+                return $this->failure('Media uploaded (ID: ' . $mediaId . ') but product assignment failed: ', $e);
             }
         }
 
         return $this->successResult($result);
+    }
+
+    /**
+     * The coded error of the exception, with the step that failed in front of its message. The raw message
+     * of the exception is not sent, see {@see McpToolErrorMapper}.
+     */
+    private function failure(string $step, \Throwable $e): McpToolResult
+    {
+        $error = $this->errorMapper->map($e);
+
+        return new McpToolResult(error: new McpToolError($step . $error->message, $error->code, $error->details, $error->pointer, $error->recordIndex));
     }
 
     private function assignToProduct(string $mediaId, string $productId, Context $context): void

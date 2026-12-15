@@ -316,6 +316,7 @@ export default {
             // Promise needed for inline edit error handling
             return new Promise((resolve) => {
                 if (!this.product?.id || this.product.parentId) {
+                    resolve();
                     return;
                 }
 

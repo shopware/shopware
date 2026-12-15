@@ -98,7 +98,7 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail/entity-change',
         expect(wrapper.find('h2').text()).toBe('Autumn sale');
         expect(growlNotifications()).toEqual([
             expect.objectContaining({
-                title: 'global.entity-change.titleChanged',
+                title: 'global.entity-change.titleChangedByAnApp',
                 actions: [expect.objectContaining({ label: 'global.entity-change.buttonReload' })],
             }),
         ]);
@@ -111,6 +111,8 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail/entity-change',
         await publish('delete');
 
         expect(router.currentRoute.value.name).toBe('sw.promotion.v2.index');
-        expect(growlNotifications()).toEqual([expect.objectContaining({ title: 'global.entity-change.titleDeleted' })]);
+        expect(growlNotifications()).toEqual([
+            expect.objectContaining({ title: 'global.entity-change.titleDeletedByAnApp' }),
+        ]);
     });
 });

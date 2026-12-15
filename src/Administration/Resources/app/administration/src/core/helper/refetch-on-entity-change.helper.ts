@@ -4,13 +4,15 @@
 
 /**
  * Calls `refetch` when apps report changes to `entity`, one call at a time: whatever arrives during a
- * call leads to exactly one more call after it. Returns a function that stops listening.
+ * call leads to exactly one more call after it. Returns a function that stops listening and drops a
+ * queued call.
  *
  * @private
  */
 export function refetchOnEntityChange(entity: string, refetch: () => Promise<void>): () => void {
     let running = false;
     let queued = false;
+    let stopped = false;
 
     async function run(): Promise<void> {
         running = true;
@@ -19,12 +21,12 @@ export function refetchOnEntityChange(entity: string, refetch: () => Promise<voi
             queued = false;
             // eslint-disable-next-line no-await-in-loop -- refetches must not overlap
             await refetch();
-        } while (queued);
+        } while (queued && !stopped);
 
         running = false;
     }
 
-    return Shopware.Service('entityChangeService').subscribe(entity, () => {
+    const unsubscribe = Shopware.Service('entityChangeService').subscribe(entity, () => {
         if (running) {
             queued = true;
             return;
@@ -32,4 +34,9 @@ export function refetchOnEntityChange(entity: string, refetch: () => Promise<voi
 
         void run();
     });
+
+    return () => {
+        stopped = true;
+        unsubscribe();
+    };
 }

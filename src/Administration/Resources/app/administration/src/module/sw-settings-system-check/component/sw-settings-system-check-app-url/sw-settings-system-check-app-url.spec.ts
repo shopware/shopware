@@ -9,6 +9,7 @@ describe('module/sw-settings-system-check/component/sw-settings-system-check-app
         const check: SystemCheck = {
             name: 'AppUrlVerification',
             category: 'EXTERNAL',
+            tags: [],
             ttl: 3600,
             result: {
                 name: 'AppUrlVerification',

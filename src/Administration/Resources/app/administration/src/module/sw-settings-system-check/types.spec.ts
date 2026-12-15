@@ -7,6 +7,7 @@ function check(status: SystemCheckStatus | null) {
     return {
         name: 'MyCheck',
         category: 'FEATURE',
+        tags: [],
         ttl: 3600,
         result:
             status === null

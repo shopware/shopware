@@ -9,6 +9,7 @@ describe('module/sw-settings-system-check/component/sw-settings-system-check-adm
         const check: SystemCheck = {
             name: 'AdministrationReadiness',
             category: 'FEATURE',
+            tags: [],
             ttl: 3600,
             result: {
                 name: 'AdministrationReadiness',

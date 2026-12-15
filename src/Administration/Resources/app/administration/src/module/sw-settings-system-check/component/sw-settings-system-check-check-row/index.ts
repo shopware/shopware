@@ -61,6 +61,10 @@ export default Shopware.Component.wrapComponentConfig({
             return this.$t(`sw-settings-system-check.category.${this.check.category}.description`);
         },
 
+        tags(): string {
+            return this.check.tags.join(', ');
+        },
+
         checkedAt(): string | null {
             return this.check.result
                 ? Shopware.Utils.format.date(this.check.result.checkedAt, { month: 'short', year: undefined })

@@ -874,6 +874,10 @@ Detail pages of the Administration that follow these changes reload their record
 If the merchant has unsaved edits, they show a notification with a Reload action instead.
 When an app deletes the record, they say so and open the module's listing.
 
+The promotion detail page refetches its promotion when an app changes it.
+If the promotion has unsaved edits, a notification offers to reload it instead.
+If an app deletes the promotion, the page opens the promotion listing.
+
 ### User verification before sensitive actions through `userVerificationService`
 
 The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.

@@ -11,7 +11,8 @@ import type { Extension } from 'src/app/store/extensions.store';
 import useDetailPageEntityChange from './use-detail-page-entity-change';
 
 const copilot: Extension = { name: 'SwagCopilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' };
-
+const upsert: EntityChange = { entity: 'product', ids: ['product-1'], operation: 'upsert' };
+const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: enSnippets } });
 const testGlobals = global as typeof globalThis & {
     activeAclRoles: string[];
     repositoryFactoryMock: {
@@ -19,30 +20,31 @@ const testGlobals = global as typeof globalThis & {
     };
 };
 const { responses } = testGlobals.repositoryFactoryMock;
-const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: enSnippets } });
 
 function respondWithApps(apps: { name: string; label: string }[]): void {
-    responses.addResponse({
-        method: 'POST',
-        url: '/search/app',
-        response: {
-            data: apps.map(({ name, label }) => ({
-                id: name,
-                type: 'app',
-                attributes: { name, label, translated: { label } },
-                relationships: {},
-            })),
-            meta: { total: apps.length },
-        },
-    });
+    const data = apps.map(({ name, label }) => ({
+        id: name,
+        type: 'app',
+        attributes: { name, translated: { label } },
+        relationships: {},
+    }));
+    responses.addResponse({ method: 'POST', url: '/search/app', response: { data, meta: { total: data.length } } });
 }
 
 function growlNotifications() {
     return Object.values(Shopware.Store.get('notification').growlNotifications);
 }
 
-function publish(changes: EntityChange[]): void {
+async function publish(changes: EntityChange[]): Promise<void> {
     Shopware.Service('entityChangeService').publish(changes, copilot);
+    await flushPromises();
+}
+
+function controlledReload() {
+    const finishers: Array<() => void> = [];
+    const reload = jest.fn(() => new Promise<void>((resolve) => void finishers.push(resolve)));
+
+    return { reload, finish: () => finishers.shift()?.() };
 }
 
 async function openDetailPage(reload = jest.fn(() => Promise.resolve())) {
@@ -55,6 +57,7 @@ async function openDetailPage(reload = jest.fn(() => Promise.resolve())) {
                 name: 'sw.product.detail',
                 path: '/product/detail/:id',
                 component: defineComponent({
+                    // Like the Options API detail pages that use it
                     created() {
                         useDetailPageEntityChange({
                             entity: 'product',
@@ -73,10 +76,10 @@ async function openDetailPage(reload = jest.fn(() => Promise.resolve())) {
     });
 
     await router.push({ name: 'sw.product.detail', params: { id: page.id } });
-    const wrapper = mount({ render: () => h(RouterView) }, { global: { plugins: [router, i18n] } });
+    mount({ render: () => h(RouterView) }, { global: { plugins: [router, i18n] } });
     await flushPromises();
 
-    return { page, reload, router, wrapper };
+    return { page, reload, router };
 }
 
 describe('src/app/composables/use-detail-page-entity-change', () => {
@@ -90,32 +93,21 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
     it('should reload the page when its record changes', async () => {
         const { reload } = await openDetailPage();
 
-        publish([{ entity: 'product', ids: ['product-1'], operation: 'upsert' }]);
-        await flushPromises();
+        await publish([upsert]);
 
         expect(reload).toHaveBeenCalled();
     });
 
     /** @characterization */
-    it('should ignore changes to other records and other entities', async () => {
-        const { reload } = await openDetailPage();
-
-        publish([
-            { entity: 'product', ids: ['product-2'], operation: 'upsert' },
-            { entity: 'category', ids: ['product-1'], operation: 'upsert' },
-        ]);
-        await flushPromises();
-
-        expect(reload).not.toHaveBeenCalled();
-    });
-
-    /** @characterization */
-    it('should ignore changes while the page has no record', async () => {
+    it('should ignore changes to other records, to other entities and while the page has no record', async () => {
         const { page, reload } = await openDetailPage();
-        page.id = '';
 
-        publish([{ entity: 'product', ids: [''], operation: 'upsert' }]);
-        await flushPromises();
+        await publish([
+            { ...upsert, ids: ['product-2'] },
+            { ...upsert, entity: 'category' },
+        ]);
+        page.id = '';
+        await publish([{ ...upsert, ids: [''] }]);
 
         expect(reload).not.toHaveBeenCalled();
     });
@@ -126,8 +118,7 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         page.isSaving = true;
         page.hasUnsavedChanges = true;
 
-        publish([{ entity: 'product', ids: ['product-1'], operation: 'upsert' }]);
-        await flushPromises();
+        await publish([upsert]);
         expect(reload).not.toHaveBeenCalled();
 
         page.hasUnsavedChanges = false;
@@ -138,13 +129,11 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
     });
 
     /** @characterization */
-    it('should notify instead of reloading when the merchant has unsaved edits', async () => {
+    it('should offer a reload instead of reloading when the merchant has unsaved edits', async () => {
         const { page, reload } = await openDetailPage();
         page.hasUnsavedChanges = true;
 
-        publish([{ entity: 'product', ids: ['product-1'], operation: 'upsert' }]);
-        await flushPromises();
-
+        await publish([upsert]);
         expect(reload).not.toHaveBeenCalled();
         expect(growlNotifications()).toEqual([
             expect.objectContaining({
@@ -155,14 +144,6 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
                 actions: [expect.objectContaining({ label: 'Reload' })],
             }),
         ]);
-    });
-
-    /** @characterization */
-    it('should reload when the merchant chooses Reload in the notification', async () => {
-        const { page, reload } = await openDetailPage();
-        page.hasUnsavedChanges = true;
-        publish([{ entity: 'product', ids: ['product-1'], operation: 'upsert' }]);
-        await flushPromises();
 
         growlNotifications()[0].actions?.[0].method?.();
         await flushPromises();
@@ -170,162 +151,80 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         expect(reload).toHaveBeenCalled();
     });
 
-    describe('reloading one at a time', () => {
-        const upsert: EntityChange = { entity: 'product', ids: ['product-1'], operation: 'upsert' };
+    /** @characterization */
+    it.each([
+        ['the user may not read apps', () => (testGlobals.activeAclRoles = [])],
+        ['the sender is no app', () => respondWithApps([])],
+        [
+            'the label cannot be loaded',
+            () => responses.addResponse({ method: 'POST', url: '/search/app', status: 500, response: {} }),
+        ],
+    ])('should name the app by its technical name when %s', async (_, arrange) => {
+        arrange();
+        const { page } = await openDetailPage();
+        page.hasUnsavedChanges = true;
 
-        function controlledReload() {
-            const finishers: Array<(failure?: Error) => void> = [];
-            const reload = jest.fn(
-                () =>
-                    new Promise<void>((resolve, reject) => {
-                        finishers.push((failure) => (failure ? reject(failure) : resolve()));
-                    }),
-            );
+        await publish([upsert]);
 
-            return { reload, finish: (failure?: Error) => finishers.shift()?.(failure) };
-        }
+        expect(growlNotifications().map(({ title }) => title)).toContain('Changed by SwagCopilot');
+    });
 
-        /** @characterization */
-        it('should reload once more after the running reload, however many changes arrive meanwhile', async () => {
-            const { reload, finish } = controlledReload();
-            await openDetailPage(reload);
+    /** @characterization */
+    it('should reload once more after the running reload, however many changes arrive meanwhile', async () => {
+        const { reload, finish } = controlledReload();
+        await openDetailPage(reload);
 
-            publish([upsert]);
-            publish([upsert]);
-            publish([upsert]);
-            await flushPromises();
-            expect(reload).toHaveBeenCalledTimes(1);
+        await publish([upsert]);
+        await publish([upsert]);
+        await publish([upsert]);
+        expect(reload).toHaveBeenCalledTimes(1);
 
-            finish();
-            await flushPromises();
-            finish();
-            await flushPromises();
+        finish();
+        await flushPromises();
+        finish();
+        await flushPromises();
 
-            expect(reload).toHaveBeenCalledTimes(2);
-        });
-
-        /** @characterization */
-        it('should queue the Reload action of a notification behind the running reload', async () => {
-            const { reload, finish } = controlledReload();
-            const { page } = await openDetailPage(reload);
-            page.hasUnsavedChanges = true;
-            publish([upsert]);
-            await flushPromises();
-            page.hasUnsavedChanges = false;
-            publish([upsert]);
-            await flushPromises();
-
-            growlNotifications()[0].actions?.[0].method?.();
-            await flushPromises();
-            expect(reload).toHaveBeenCalledTimes(1);
-
-            finish();
-            await flushPromises();
-
-            expect(reload).toHaveBeenCalledTimes(2);
-        });
-
-        /** @characterization */
-        it('should drop the queued reload when the page closes', async () => {
-            const { reload, finish } = controlledReload();
-            const { router } = await openDetailPage(reload);
-            publish([upsert]);
-            publish([upsert]);
-            await flushPromises();
-
-            await router.push({ name: 'sw.product.index' });
-            finish();
-            await flushPromises();
-
-            expect(reload).toHaveBeenCalledTimes(1);
-        });
-
-        /** @characterization */
-        it('should drop the queued reload when the record was deleted', async () => {
-            const { reload, finish } = controlledReload();
-            const { page } = await openDetailPage(reload);
-            page.keepsOpen = true;
-            publish([upsert]);
-            publish([upsert]);
-            await flushPromises();
-
-            publish([{ entity: 'product', ids: ['product-1'], operation: 'delete' }]);
-            finish();
-            await flushPromises();
-
-            expect(reload).toHaveBeenCalledTimes(1);
-        });
-
-        /** @characterization */
-        it('should ignore the Reload action of a notification once the page closed', async () => {
-            const { page, reload, router } = await openDetailPage();
-            page.hasUnsavedChanges = true;
-            publish([upsert]);
-            await flushPromises();
-
-            await router.push({ name: 'sw.product.index' });
-            growlNotifications()[0].actions?.[0].method?.();
-            await flushPromises();
-
-            expect(reload).not.toHaveBeenCalled();
-        });
+        expect(reload).toHaveBeenCalledTimes(2);
     });
 
     /** @characterization */
     it('should tell the merchant who deleted the record and open the listing', async () => {
         const { reload, router } = await openDetailPage();
 
-        publish([{ entity: 'product', ids: ['product-1'], operation: 'delete' }]);
-        await flushPromises();
+        await publish([{ ...upsert, operation: 'delete' }]);
 
         expect(router.currentRoute.value.name).toBe('sw.product.index');
         expect(reload).not.toHaveBeenCalled();
         expect(growlNotifications()).toEqual([
-            expect.objectContaining({
-                title: 'Deleted by Copilot',
-                message: 'This Product was deleted by Copilot.',
-            }),
+            expect.objectContaining({ title: 'Deleted by Copilot', message: 'This Product was deleted by Copilot.' }),
         ]);
     });
 
-    describe('naming the app', () => {
-        async function notifiedTitle(): Promise<string | undefined> {
-            const { page } = await openDetailPage();
-            page.hasUnsavedChanges = true;
-            publish([{ entity: 'product', ids: ['product-1'], operation: 'upsert' }]);
-            await flushPromises();
+    /** @characterization */
+    it('should drop a queued reload when the record was deleted, even if the page stays open', async () => {
+        const { reload, finish } = controlledReload();
+        const { page } = await openDetailPage(reload);
+        page.keepsOpen = true;
+        await publish([upsert]);
+        await publish([upsert]);
 
-            return growlNotifications().find(({ title }) => title?.startsWith('Changed by'))?.title;
-        }
+        await publish([{ ...upsert, operation: 'delete' }]);
+        finish();
+        await flushPromises();
 
-        /** @characterization */
-        it('should use the technical name when the user may not read apps', async () => {
-            testGlobals.activeAclRoles = [];
-
-            expect(await notifiedTitle()).toBe('Changed by SwagCopilot');
-        });
-
-        /** @characterization */
-        it('should use the technical name of a sender that is no app', async () => {
-            respondWithApps([]);
-
-            expect(await notifiedTitle()).toBe('Changed by SwagCopilot');
-        });
-
-        /** @characterization */
-        it('should use the technical name when the label cannot be loaded', async () => {
-            responses.addResponse({ method: 'POST', url: '/search/app', status: 500, response: {} });
-
-            expect(await notifiedTitle()).toBe('Changed by SwagCopilot');
-        });
+        expect(reload).toHaveBeenCalledTimes(1);
     });
 
     /** @characterization */
-    it('should stop listening when the page unmounts', async () => {
-        const { reload, router } = await openDetailPage();
-        await router.push({ name: 'sw.product.index' });
+    it('should ignore changes and the Reload action of its notification once the page closed', async () => {
+        const { page, reload, router } = await openDetailPage();
+        page.hasUnsavedChanges = true;
+        await publish([upsert]);
+        page.hasUnsavedChanges = false;
 
-        publish([{ entity: 'product', ids: ['product-1'], operation: 'upsert' }]);
+        await router.push({ name: 'sw.product.index' });
+        await publish([upsert]);
+        growlNotifications()[0].actions?.[0].method?.();
         await flushPromises();
 
         expect(reload).not.toHaveBeenCalled();

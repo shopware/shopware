@@ -34,6 +34,7 @@ data
 computed
   identifier: any
   isCreateMode: any
+  listingRoute: any  [private]
   promotionCriteria: any
   promotionDetailTabs: any
   promotionGroupRepository: any

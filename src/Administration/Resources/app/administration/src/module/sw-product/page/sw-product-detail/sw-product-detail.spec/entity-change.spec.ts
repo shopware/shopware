@@ -1,7 +1,7 @@
 /**
  * @sw-package inventory
  */
-import { shallowMount, type VueWrapper } from '@vue/test-utils';
+import { shallowMount } from '@vue/test-utils';
 import { h } from 'vue';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import type { EntityChange } from 'src/app/service/entity-change.service';
@@ -26,8 +26,6 @@ function serverProduct(name?: string): void {
         : [];
     responses.addResponse({ method: 'POST', url: '/search/product', response: { data, meta: { total: data.length } } });
 }
-
-let wrapper: VueWrapper | undefined;
 
 function productDetailStore() {
     return Shopware.Store.get('swProductDetail');
@@ -55,11 +53,11 @@ async function openProductDetail(): Promise<Router> {
     });
     await router.push({ name: 'sw.product.detail' });
 
-    wrapper = shallowMount(await wrapTestComponent('sw-product-detail', { sync: true }), {
+    shallowMount(await wrapTestComponent('sw-product-detail', { sync: true }), {
         props: { productId: 'product-id' },
         global: {
             plugins: [router],
-            mocks: { $router: router },
+            mocks: { $router: router }, // beats the global $router mock of the Jest setup
             provide: {
                 mediaService: {},
                 numberRangeService: {},
@@ -88,10 +86,6 @@ describe('module/sw-product/page/sw-product-detail entity changes', () => {
     beforeEach(() => {
         productDetailStore().$reset();
         Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
-    });
-
-    afterEach(() => {
-        wrapper?.unmount();
     });
 
     /** @characterization */

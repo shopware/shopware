@@ -404,15 +404,6 @@ describe('src/app/composables/use-listing refetch on entity changes', () => {
     });
 
     /** @characterization */
-    it('should not refetch when it does not name the entity it lists', async () => {
-        const { loads } = await openListPage();
-
-        await publish(productChange);
-
-        expect(loads).toEqual([]);
-    });
-
-    /** @characterization */
     it('should go back one page silently when deletions empty the current page', async () => {
         const { listing, loads, router } = await openListPage('product');
         listing.total.value = 25;

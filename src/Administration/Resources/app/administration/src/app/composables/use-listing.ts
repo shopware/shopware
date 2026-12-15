@@ -3,12 +3,12 @@
  *
  * @experimental stableVersion:v6.9.0 feature:ADMIN_MIXIN_COMPOSABLES
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import type { ComputedRef, Ref } from 'vue';
 import type { LocationQuery, RouteLocationNamedRaw } from 'vue-router';
 import type Criteria from '@shopware-ag/meteor-admin-sdk/es/data/Criteria';
-import { refetchOnEntityChange } from 'src/app/helper/refetch-on-entity-change.helper';
+import { useListingRefetch } from 'src/app/helper/refetch-on-entity-change.helper';
 
 /* The listing contract predates typing; several values cross untyped service boundaries */
 /* eslint-disable @typescript-eslint/no-unsafe-call,@typescript-eslint/no-unsafe-member-access,@typescript-eslint/no-unsafe-return,@typescript-eslint/no-explicit-any */
@@ -131,6 +131,7 @@ export default function useListing(options: UseListingOptions): UseListingReturn
     const previousRouteName = ref('');
     const storeKey = ref(options.storeKey);
     const filterCriteria = ref<any[]>(options.filterCriteria ?? []);
+    const refetchWritesRoute = ref(false);
 
     // Resolved per call instead of once: the mixin injected the service, so it was never read before
     // the container had it.
@@ -311,15 +312,6 @@ export default function useListing(options: UseListingOptions): UseListingReturn
         void options.getList();
     }
 
-    async function refetchSilently(): Promise<void> {
-        await options.getList({ silent: true });
-
-        // Deletions can empty the current page.
-        if (page.value > 1 && page.value > maxPage.value) {
-            onPageChange({ page: page.value - 1, limit: limit.value });
-        }
-    }
-
     function isValidTerm(searchTerm: string): boolean {
         return searchRankingService().isValidTerm(searchTerm);
     }
@@ -379,7 +371,7 @@ export default function useListing(options: UseListingOptions): UseListingReturn
     // `router.currentRoute` holds a new location object per navigation, which is what the mixin's
     // `$route` watcher compared; the `useRoute()` proxy keeps its identity and would never differ.
     watch(router.currentRoute, (newRoute, oldRoute) => {
-        if (disableRouteParams.value || oldRoute.name !== newRoute.name) {
+        if (disableRouteParams.value || refetchWritesRoute.value || oldRoute.name !== newRoute.name) {
             return;
         }
 
@@ -442,17 +434,10 @@ export default function useListing(options: UseListingOptions): UseListingReturn
         }
     });
 
-    let stopRefetchOnChange: (() => void) | undefined;
-
-    onMounted(() => {
-        if (options.refetchOnChangeOf) {
-            stopRefetchOnChange = refetchOnEntityChange(options.refetchOnChangeOf, refetchSilently);
-        }
-    });
-
-    onBeforeUnmount(() => {
-        stopRefetchOnChange?.();
-    });
+    if (options.refetchOnChangeOf) {
+        const listing = reactive({ page, limit, maxPage, disableRouteParams, refetchWritesRoute, getList: options.getList });
+        useListingRefetch(options.refetchOnChangeOf, listing, router);
+    }
 
     onBeforeRouteLeave((to) => {
         const targetRouteName = typeof to !== 'string' && 'name' in to ? to.name : undefined;

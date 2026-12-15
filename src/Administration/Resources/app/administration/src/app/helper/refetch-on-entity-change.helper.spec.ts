@@ -1,192 +1,109 @@
 /**
  * @sw-package framework
  */
-import 'src/app/mixin/listing.mixin';
-import { config, flushPromises, mount } from '@vue/test-utils';
-import { defineComponent } from 'vue';
-import { createRouter, createWebHashHistory } from 'vue-router';
-import type { LocationQueryRaw } from 'vue-router';
+import { flushPromises, mount } from '@vue/test-utils';
+import { defineComponent, h, reactive } from 'vue';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import type { EntityChange } from 'src/app/service/entity-change.service';
-import type { Extension } from 'src/app/store/extensions.store';
-import useListing from 'src/app/composables/use-listing';
-import type { UseListingReturn } from 'src/app/composables/use-listing';
+import { useListingRefetch } from './refetch-on-entity-change.helper';
 
-type LoadOptions = { silent?: boolean } | undefined;
-type ListingState = { page: number; term?: string; sortBy: string | null };
-type ListingSetup = { refetchOnChangeOf?: string; search: jest.Mock<Promise<number>, [LoadOptions, ListingState]> };
-
-const copilot: Extension = { name: 'Copilot', baseUrl: 'https://app.example', permissions: {}, type: 'app' };
 const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };
-const currentQuery: LocationQueryRaw = { page: '2', limit: '25', term: 'shirt', sortBy: 'name', sortDirection: 'DESC' };
 
-// A list page whose data source gets the load options and the listing state, and resolves with the total.
-function mixinPage({ refetchOnChangeOf, search }: ListingSetup) {
-    return defineComponent({
-        template: '<div></div>',
-        mixins: [Shopware.Mixin.getByName('listing')],
-        data() {
-            return refetchOnChangeOf ? { refetchOnChangeOf } : {};
-        },
-        methods: {
-            async getList(options?: LoadOptions) {
-                this.total = await search(options, { page: this.page, term: this.term, sortBy: this.sortBy });
-            },
-        },
-    });
-}
-
-function composablePage({ refetchOnChangeOf, search }: ListingSetup) {
-    return defineComponent({
-        template: '<div></div>',
-        setup() {
-            const listing: UseListingReturn = useListing({
-                refetchOnChangeOf,
-                async getList(options) {
-                    const { page, term, sortBy } = listing;
-                    listing.total.value = await search(options, {
-                        page: page.value,
-                        term: term.value,
-                        sortBy: sortBy.value,
-                    });
-                },
-            });
-
-            return {};
-        },
-    });
-}
-
-describe.each([
-    ['listing mixin', mixinPage],
-    ['useListing composable', composablePage],
-])('refetch on entity change through the %s', (_, page) => {
+describe('src/app/helper/refetch-on-entity-change.helper', () => {
+    // The pages the list page loads, and the totals it gets: 100 rows, unless a test sets another total.
+    const search = jest.fn<Promise<number>, [{ silent: true }, number]>();
     let unmount = (): void => {};
 
-    beforeAll(() => {
-        delete config.global.mocks.$router;
-        delete config.global.mocks.$route;
+    beforeEach(() => {
+        search.mockReset().mockResolvedValue(100);
     });
 
     afterEach(() => {
         unmount();
     });
 
-    async function mountListing(setup: Partial<ListingSetup> = {}, query: LocationQueryRaw = currentQuery) {
-        const search = setup.search ?? jest.fn<Promise<number>, [LoadOptions, ListingState]>(() => Promise.resolve(100));
+    // A list page on page 2 of 25 rows each.
+    async function openListPage({ page = 2, disableRouteParams = false } = {}) {
         const router = createRouter({
-            history: createWebHashHistory(),
-            routes: [{ name: 'sw.product.index', path: '/sw/product/index', component: page({ ...setup, search }) }],
+            history: createMemoryHistory(),
+            routes: [{ path: '/list', component: { render: () => null } }],
         });
-        await router.push({ name: 'sw.product.index', query });
-
-        const wrapper = mount(
-            { template: '<router-view />' },
-            {
-                global: { plugins: [router], provide: { searchRankingService: {} } },
+        await router.push({ path: '/list', query: { page: String(page), limit: '25', term: 'shirt' } });
+        const listing = reactive({
+            page,
+            limit: 25,
+            total: 100,
+            disableRouteParams,
+            refetchWritesRoute: false,
+            get maxPage(): number {
+                return Math.ceil(this.total / this.limit);
             },
-        );
-        let mounted = true;
-        unmount = () => {
-            if (mounted) {
-                wrapper.unmount();
-                mounted = false;
-            }
-        };
-        await flushPromises();
-        search.mockClear();
+            async getList(options: { silent: true }) {
+                this.total = await search(options, this.page);
+            },
+        });
+        const wrapper = mount(
+            defineComponent({
+                setup() {
+                    useListingRefetch('product', listing, router);
 
-        return { search, router };
+                    return () => h('div');
+                },
+            }),
+        );
+        unmount = () => wrapper.unmount();
+        await flushPromises();
+
+        return { router, unmount };
     }
 
     async function publish(changes: EntityChange[]): Promise<void> {
-        Shopware.Service('entityChangeService').publish(changes, copilot);
+        Shopware.Service('entityChangeService').publish(changes, {
+            name: 'Copilot',
+            baseUrl: 'https://app.example',
+            permissions: {},
+            type: 'app',
+        });
         await flushPromises();
     }
 
+    function holdSearches(): () => void {
+        const finishers: Array<() => void> = [];
+        search.mockImplementation(() => new Promise((resolve) => finishers.push(() => resolve(100))));
+
+        return () => finishers.shift()?.();
+    }
+
     /** @characterization */
-    it('should refetch once per message with the current criteria', async () => {
-        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
+    it('should refetch the current page silently once per message about its entity', async () => {
+        await openListPage();
 
         await publish([productChange, { ...productChange, ids: ['other-id'] }]);
-
-        expect(search).toHaveBeenCalledTimes(1);
-        expect(search.mock.lastCall?.[1]).toEqual({ page: 2, term: 'shirt', sortBy: 'name' });
-    });
-
-    /** @characterization */
-    it('should mark the refetch as silent, so the page can keep its rows', async () => {
-        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
-
-        await publish([productChange]);
-
-        expect(search.mock.lastCall?.[0]).toEqual({ silent: true });
-    });
-
-    /** @characterization */
-    it('should ignore changes to other entity types', async () => {
-        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
-
         await publish([{ ...productChange, entity: 'category' }]);
 
-        expect(search).not.toHaveBeenCalled();
-    });
-
-    /** @characterization */
-    it('should not refetch a listing that does not declare its entity', async () => {
-        const { search } = await mountListing();
-
-        await publish([productChange]);
-
-        expect(search).not.toHaveBeenCalled();
+        expect(search.mock.calls).toEqual([[{ silent: true }, 2]]);
     });
 
     /** @characterization */
     it('should follow a running refetch with exactly one more, however many messages arrive meanwhile', async () => {
-        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
-        const finishRefetches: Array<() => void> = [];
-        search.mockImplementation(() => new Promise((resolve) => finishRefetches.push(() => resolve(100))));
+        await openListPage();
+        const finishSearch = holdSearches();
 
         await publish([productChange]);
         await publish([productChange]);
         await publish([productChange]);
-        await publish([productChange]);
-        finishRefetches.shift()?.();
+        finishSearch();
         await flushPromises();
-        finishRefetches.shift()?.();
+        finishSearch();
         await flushPromises();
 
         expect(search).toHaveBeenCalledTimes(2);
     });
 
     /** @characterization */
-    it('should stop listening when it unmounts', async () => {
-        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
-
-        unmount();
-        await publish([productChange]);
-
-        expect(search).not.toHaveBeenCalled();
-    });
-
-    /** @characterization */
-    it('should drop a queued refetch when it unmounts', async () => {
-        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
-        let finishRefetch = (): void => {};
-        search.mockImplementation(() => new Promise((resolve) => (finishRefetch = () => resolve(100))));
-
-        await publish([productChange]);
-        await publish([productChange]);
-        unmount();
-        finishRefetch();
-        await flushPromises();
-
-        expect(search).toHaveBeenCalledTimes(1);
-    });
-
-    /** @characterization */
     it('should log a failed refetch and keep refetching', async () => {
         const consoleError = jest.spyOn(console, 'error').mockImplementation();
-        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
+        await openListPage();
         const failure = new Error('search failed');
         search.mockRejectedValueOnce(failure);
 
@@ -198,19 +115,64 @@ describe.each([
     });
 
     /** @characterization */
-    it('should go back one page when the refetched page is empty', async () => {
-        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
-        search.mockResolvedValue(25);
+    it('should stop listening and drop a queued refetch when the page unmounts', async () => {
+        const page = await openListPage();
+        const finishSearch = holdSearches();
 
-        await publish([{ ...productChange, operation: 'delete' }]);
+        await publish([productChange]);
+        await publish([productChange]);
+        page.unmount();
+        finishSearch();
+        await publish([productChange]);
 
-        expect(search.mock.lastCall?.[1]).toEqual(expect.objectContaining({ page: 1 }));
+        expect(search).toHaveBeenCalledTimes(1);
     });
 
     /** @characterization */
-    it('should stay on the first page when it is empty', async () => {
-        const { search } = await mountListing({ refetchOnChangeOf: 'product' }, { ...currentQuery, page: '1' });
-        search.mockResolvedValue(0);
+    it('should go back one page silently and write it into the route when deletions empty the current page', async () => {
+        const { router } = await openListPage();
+        search.mockResolvedValueOnce(25);
+
+        await publish([{ ...productChange, operation: 'delete' }]);
+
+        expect(search.mock.calls).toEqual([
+            [{ silent: true }, 2],
+            [{ silent: true }, 1],
+        ]);
+        expect(router.currentRoute.value.query).toEqual({ page: '1', limit: '25', term: 'shirt' });
+    });
+
+    /** @characterization */
+    it('should run a refetch that arrives while going back one page after it', async () => {
+        await openListPage();
+        search.mockResolvedValueOnce(25);
+        const finishSearch = holdSearches();
+
+        await publish([{ ...productChange, operation: 'delete' }]);
+        await publish([productChange]);
+        expect(search.mock.lastCall).toEqual([{ silent: true }, 1]);
+
+        finishSearch();
+        await flushPromises();
+
+        expect(search).toHaveBeenCalledTimes(3);
+    });
+
+    /** @characterization */
+    it('should go back one page without touching the route when the listing keeps its state out of the route', async () => {
+        const { router } = await openListPage({ disableRouteParams: true });
+        search.mockResolvedValueOnce(25);
+
+        await publish([{ ...productChange, operation: 'delete' }]);
+
+        expect(search.mock.lastCall).toEqual([{ silent: true }, 1]);
+        expect(router.currentRoute.value.query.page).toBe('2');
+    });
+
+    /** @characterization */
+    it('should stay on the first page when it comes back empty', async () => {
+        await openListPage({ page: 1 });
+        search.mockResolvedValueOnce(0);
 
         await publish([{ ...productChange, operation: 'delete' }]);
 

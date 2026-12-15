@@ -209,17 +209,13 @@ export default {
         },
 
         /**
-         * Reloads the given categories, or all loaded ones, in place. The tree is not reset,
+         * Reloads the given categories in place. The tree is not reset,
          * so expanded and checked categories stay as they are.
+         *
+         * @private
          */
-        reloadCategories(ids = Object.keys(this.loadedCategories)) {
-            const categoryIds = [...new Set(ids)].filter((id) => id !== null);
-
-            if (categoryIds.length === 0) {
-                return Promise.resolve();
-            }
-
-            const criteria = Criteria.fromCriteria(this.criteria).setIds(categoryIds);
+        reloadCategories(ids) {
+            const criteria = Criteria.fromCriteria(this.criteria).setIds([...new Set(ids)].filter((id) => id !== null));
 
             return this.categoryRepository.search(criteria).then((categories) => {
                 this.addCategories(categories);

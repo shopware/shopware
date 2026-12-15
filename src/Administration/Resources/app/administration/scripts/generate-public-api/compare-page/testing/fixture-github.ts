@@ -6,7 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { FEATURE_REGISTRY_IN_REPOSITORY, versionOfFlag } from '../../../feature-flags';
+import { FEATURE_REGISTRY_IN_REPOSITORY, isVersionFlag } from '../../../feature-flags';
 import type { HttpFetch, HttpResponse } from '../http';
 import type { SnapshotOptions } from '../../read/build-model';
 import { readSourceTree } from '../../source/source-tree';
@@ -101,10 +101,6 @@ const ROUTES: readonly Route[] = [
     },
 ];
 
-function isVersion(flag: string): boolean {
-    return versionOfFlag(flag) !== null;
-}
-
 /**
  * @private
  *
@@ -112,10 +108,10 @@ function isVersion(flag: string): boolean {
  * belonging to one of them, the version flag among the major ones, and the other major ones belonging to it.
  */
 export function featureRegistryOf({ majorFlags, releasedFlags = [] }: SnapshotOptions): string {
-    const next = majorFlags.find(isVersion) ?? 'v6.8.0.0';
-    const releasedVersions = releasedFlags.filter(isVersion);
+    const next = majorFlags.find(isVersionFlag) ?? 'v6.8.0.0';
+    const releasedVersions = releasedFlags.filter(isVersionFlag);
     const [released] = releasedVersions;
-    const otherReleased = releasedFlags.filter((flag) => !isVersion(flag));
+    const otherReleased = releasedFlags.filter((flag) => !isVersionFlag(flag));
 
     if (otherReleased.length > 0 && released === undefined) {
         throw new Error(`The released flags ${otherReleased.join(', ')} need a released version flag to belong to.`);

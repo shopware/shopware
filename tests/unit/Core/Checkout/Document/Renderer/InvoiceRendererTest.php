@@ -148,7 +148,9 @@ class InvoiceRendererTest extends TestCase
 
     public function testLanguageIdChainAssignedCorrectly(): void
     {
+        $contentLanguageId = Uuid::randomHex();
         $context = Context::createDefaultContext();
+        $context->assign(['languageIdChain' => [$contentLanguageId, Defaults::LANGUAGE_SYSTEM]]);
 
         $order = $this->createOrder([
             'accountType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE,
@@ -160,17 +162,18 @@ class InvoiceRendererTest extends TestCase
 
         $orderId = $order->getId();
         $orderCollection = new OrderCollection([$order]);
-        $orderSearchResult = new EntitySearchResult(OrderDefinition::ENTITY_NAME, 1, $orderCollection, null, new Criteria(), $context);
-
         $DELanguageId = Uuid::randomHex();
+        $DEParentLanguageId = Uuid::randomHex();
 
         $ordersLanguageId = [
             [
                 'language_id' => $DELanguageId,
+                'parent_id' => $DEParentLanguageId,
                 'ids' => $orderId,
             ],
             [
                 'language_id' => Defaults::LANGUAGE_SYSTEM,
+                'parent_id' => null,
                 'ids' => $orderId,
             ],
         ];
@@ -178,26 +181,15 @@ class InvoiceRendererTest extends TestCase
         $connectionMock = static::createStub(Connection::class);
         $connectionMock->method('fetchAllAssociative')->willReturn($ordersLanguageId);
 
-        $userCallCount = 0;
+        /** @var list<list<string>> $languageIdChains */
+        $languageIdChains = [];
 
-        $orderRepositoryMock = static::createStub(EntityRepository::class);
-        $orderRepositoryMock->method('search')->willReturnCallback(static function (Criteria $criteria, Context $context) use (&$userCallCount, $DELanguageId, $orderSearchResult): EntitySearchResult {
-            ++$userCallCount;
+        $recordLanguageIdChain = static function (Criteria $criteria, Context $context) use (&$languageIdChains, $orderCollection): OrderCollection {
+            $languageIdChains[] = $context->getLanguageIdChain();
 
-            switch ($userCallCount) {
-                case 1:
-                    static::assertCount(2, $context->getLanguageIdChain());
-                    static::assertContains(Defaults::LANGUAGE_SYSTEM, $context->getLanguageIdChain());
-                    static::assertContains($DELanguageId, $context->getLanguageIdChain());
-
-                    break;
-                case 2:
-                    static::assertCount(1, $context->getLanguageIdChain());
-                    static::assertContains(Defaults::LANGUAGE_SYSTEM, $context->getLanguageIdChain());
-            }
-
-            return $orderSearchResult;
-        });
+            return $orderCollection;
+        };
+        $orderRepositoryMock = StaticEntityRepository::of(OrderCollection::class, [$recordLanguageIdChain, $recordLanguageIdChain]);
 
         $invoiceRenderer = new InvoiceRenderer(
             $orderRepositoryMock,
@@ -217,6 +209,11 @@ class InvoiceRendererTest extends TestCase
         ];
 
         $invoiceRenderer->render($operations, $context, new DocumentRendererConfig());
+
+        static::assertSame([
+            [$DELanguageId, $DEParentLanguageId, Defaults::LANGUAGE_SYSTEM],
+            [Defaults::LANGUAGE_SYSTEM],
+        ], $languageIdChains);
     }
 
     public function testDoNotForceDocumentCreation(): void

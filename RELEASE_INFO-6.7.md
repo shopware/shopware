@@ -24,6 +24,10 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### `SalesChannelApiTestBehaviour` creates its customers without running flows
+
+Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.
+
 ### Partial reads load inherited to-many associations of variants
 
 A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.

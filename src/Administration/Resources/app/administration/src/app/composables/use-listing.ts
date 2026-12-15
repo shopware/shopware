@@ -131,7 +131,7 @@ export default function useListing(options: UseListingOptions): UseListingReturn
     const previousRouteName = ref('');
     const storeKey = ref(options.storeKey);
     const filterCriteria = ref<any[]>(options.filterCriteria ?? []);
-    const refetchWritesRoute = ref(false);
+    const refetchRoute = ref<string | null>(null);
 
     // Resolved per call instead of once: the mixin injected the service, so it was never read before
     // the container had it.
@@ -371,7 +371,7 @@ export default function useListing(options: UseListingOptions): UseListingReturn
     // `router.currentRoute` holds a new location object per navigation, which is what the mixin's
     // `$route` watcher compared; the `useRoute()` proxy keeps its identity and would never differ.
     watch(router.currentRoute, (newRoute, oldRoute) => {
-        if (disableRouteParams.value || refetchWritesRoute.value || oldRoute.name !== newRoute.name) {
+        if (disableRouteParams.value || refetchRoute.value === newRoute.fullPath || oldRoute.name !== newRoute.name) {
             return;
         }
 
@@ -435,7 +435,7 @@ export default function useListing(options: UseListingOptions): UseListingReturn
     });
 
     if (options.refetchOnChangeOf) {
-        const listing = reactive({ page, limit, maxPage, disableRouteParams, refetchWritesRoute, getList: options.getList });
+        const listing = reactive({ page, limit, maxPage, disableRouteParams, refetchRoute, getList: options.getList });
         useListingRefetch(options.refetchOnChangeOf, listing, router);
     }
 

@@ -93,4 +93,16 @@ describe('src/app/mixin/listing.mixin refetch on entity changes', () => {
             [expect.objectContaining({ silent: true, page: 1 })],
         ]);
     });
+
+    /** @characterization */
+    it('should load the page a merchant opens while going back one page waits for the router', async () => {
+        await openListPage('product');
+        search.mockResolvedValue(25);
+        router.beforeEach((to) => to.query.page !== '1' || new Promise<boolean>(() => {}));
+
+        await publish({ ...productChange, operation: 'delete' });
+        await router.push({ query: { ...router.currentRoute.value.query, page: '3' } });
+
+        expect(search).toHaveBeenLastCalledWith({ page: 3, term: 'shirt', sortBy: 'name' });
+    });
 });

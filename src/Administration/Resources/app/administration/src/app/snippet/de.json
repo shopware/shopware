@@ -1170,6 +1170,13 @@
       "recently_searched": "Kürzlich gesucht",
       "flow_sequence": "Flow"
     },
+    "entity-change": {
+      "titleChanged": "Von {app} geändert",
+      "messageChanged": "{app} hat diesen Eintrag ({entity}) geändert. Lade neu, um die Änderungen zu sehen; deine nicht gespeicherten Änderungen werden dabei verworfen. Wenn du stattdessen speicherst, überschreiben deine Änderungen die von {app}.",
+      "titleDeleted": "Von {app} gelöscht",
+      "messageDeleted": "Dieser Eintrag ({entity}) wurde von {app} gelöscht.",
+      "buttonReload": "Neu laden"
+    },
     "day-of-week": {
       "monday": "Montag",
       "tuesday": "Dienstag",

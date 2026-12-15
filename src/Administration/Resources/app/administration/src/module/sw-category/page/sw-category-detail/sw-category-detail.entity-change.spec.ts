@@ -8,6 +8,7 @@ import type { Extension } from 'src/app/store/extensions.store';
 
 const copilot: Extension = { name: 'SwagCopilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' };
 const router = { push: jest.fn() };
+const systemConfig = { getValues: jest.fn(() => Promise.resolve({})) };
 const upsert: EntityChange = { entity: 'category', ids: ['category-1'], operation: 'upsert' };
 const testGlobals = global as typeof globalThis & {
     activeAclRoles: string[];
@@ -22,7 +23,19 @@ function categoryOnServer(id: string, name: string): void {
         method: 'POST',
         url: '/search/category',
         response: {
-            data: [{ id, type: 'category', attributes: { id, name, parentId: null, cmsPageId: null, extensions: {} }, relationships: {} }],
+            data: [
+                {
+                    id,
+                    type: 'category',
+                    attributes: { id, name, parentId: null, cmsPageId: null, extensions: {} },
+                    relationships: Object.fromEntries(
+                        ['navigationSalesChannels', 'footerSalesChannels', 'serviceSalesChannels'].map((key) => [
+                            key,
+                            { data: [], links: { related: `/category/${id}/${key}` } },
+                        ]),
+                    ),
+                },
+            ],
             meta: { total: 1 },
         },
     });
@@ -46,12 +59,16 @@ async function openCategory(categoryId = 'category-1') {
         props: { categoryId },
         global: {
             mocks: { $router: router, $route: { params: {}, meta: { $module: {} } } },
+            stubs: {
+                'sw-page': { template: '<div><slot name="smart-bar-actions" /></div>' },
+                'sw-button-process': { template: '<button><slot /></button>' },
+            },
             provide: {
                 [routerKey]: router,
                 customFieldDataProviderService: { getCustomFieldSets: () => Promise.resolve([]) },
                 cmsService: {},
                 seoUrlService: {},
-                systemConfigApiService: {},
+                systemConfigApiService: systemConfig,
             },
         },
     });
@@ -90,5 +107,21 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
             name: 'Shirts for summer',
             notifications: ['global.entity-change.titleChanged'],
         });
+    });
+
+    /** @behavior */
+    it('should not take the edits of a running save for unsaved edits when an app changes the category', async () => {
+        let finishSave = () => {};
+        systemConfig.getValues.mockImplementationOnce(() => new Promise((resolve) => (finishSave = () => resolve({}))));
+        responses.addResponse({ method: 'PATCH', url: '/category/category-1', status: 204, response: {} });
+        const wrapper = await openCategory();
+        shownCategory()!.name = 'Shirts for summer';
+        await wrapper.get('.sw-category-detail__save-action').trigger('click');
+
+        await publish([upsert]);
+        finishSave();
+        await flushPromises();
+
+        expect(growlTitles()).toEqual([]);
     });
 });

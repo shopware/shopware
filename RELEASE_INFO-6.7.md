@@ -870,6 +870,10 @@ When an app changes that entity, they reload with their current filters, search 
 so that the page can keep its rows instead of showing its loader.
 If deletions empty the current page, the listing goes back one page.
 
+Detail pages of the Administration that follow these changes reload their record when an app changes it.
+If the merchant has unsaved edits, they show a notification with a Reload action instead.
+When an app deletes the record, they say so and open the module's listing.
+
 ### User verification before sensitive actions through `userVerificationService`
 
 The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.

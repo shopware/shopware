@@ -12,6 +12,7 @@ use Shopware\Core\Framework\ContentSystem\Api\DraftLayoutDecoder;
 use Shopware\Core\Framework\ContentSystem\Cache\RenderingCacheContext;
 use Shopware\Core\Framework\ContentSystem\ContentPipeline;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Diagnostics\ViolationCode;
 use Shopware\Core\Framework\ContentSystem\DraftLayoutChecker;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\LayoutReference;
@@ -86,17 +87,39 @@ class ContentPreviewPageBuilderTest extends TestCase
         static::assertSame($salesChannelContext, $result['salesChannelContext']);
     }
 
+    #[TestDox('renders a draft with an element of an unregistered type, which the preview shows as an error state')]
+    public function testBuildAcceptsAnUnregisteredComponent(): void
+    {
+        $renderResult = new RenderResult([], LayoutReference::create('preview-layout', 'preview', null), null);
+        $violations = new ConstraintViolationList([
+            new ConstraintViolation('Component "Acme:Unknown" is not a registered element type.', null, [], null, 'e1', null, null, ViolationCode::UnregisteredComponent->value),
+        ]);
+
+        $pipeline = static::createMock(ContentPipeline::class);
+        $pipeline->expects($this->once())->method('load')->willReturn($renderResult);
+
+        $builder = new ContentPreviewPageBuilder(
+            $this->contextService(Generator::generateSalesChannelContext()),
+            $this->resolverReturning($this->specification()),
+            $this->decoderReturning([new StoredElement('e1', 'Acme:Unknown')]),
+            $this->checker($violations),
+            $pipeline,
+        );
+
+        static::assertSame($renderResult, $builder->build($this->request(), Context::createDefaultContext())['result']);
+    }
+
     #[TestDox('throws elementTypesInvalid when the draft check reports a violation')]
-    public function testBuildThrowsForUnregisteredComponent(): void
+    public function testBuildThrowsWhenTheDraftCheckReportsAViolation(): void
     {
         $violations = new ConstraintViolationList([
-            new ConstraintViolation('Component "Sw:Unknown:Widget" is not a registered element type.', null, [], null, 'e1', null),
+            new ConstraintViolation('Element id "e1" is used more than once.', null, [], null, 'e1', null),
         ]);
 
         $builder = new ContentPreviewPageBuilder(
             $this->contextService(Generator::generateSalesChannelContext()),
             $this->resolverReturning($this->specification()),
-            $this->decoderReturning([new StoredElement('e1', 'Sw:Unknown:Widget')]),
+            $this->decoderReturning([new StoredElement('e1', 'Sw:Content:Text'), new StoredElement('e1', 'Sw:Content:Text')]),
             $this->checker($violations),
             static::createStub(ContentPipeline::class),
         );

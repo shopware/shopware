@@ -40,11 +40,22 @@
             {% set elementProperties = element.properties %}
             {% set elementProperties = elementProperties|merge({ 'data-element-id': element.id }) %}
 
+            {% set elementComponent = element.component %}
             {% if activeRoute === 'frontend.content-system.preview' %}
                 {% set elementProperties = elementProperties|merge({ preview: true }) %}
+
+                {# An element of an unknown type shows as an error state, so the rest of the draft still renders; saving rejects such an element. #}
+                {% if element.component is not content_element_type %}
+                    {% set elementComponent = 'Sw:Alert' %}
+                    {% set elementProperties = {
+                        'data-element-id': element.id,
+                        variant: 'danger',
+                        text: 'component.contentSystem.unknownElement'|trans({ '%component%': element.component }),
+                    } %}
+                {% endif %}
             {% endif %}
 
-            {% if element.slots is not empty %}
+            {% if element.slots is not empty and elementComponent == element.component %}
                 {% set elementProperties = elementProperties|merge({ slots: element.slots }) %}
             {% endif %}
 
@@ -93,13 +104,13 @@
 
             {% if gridItems %}
                 {# Skip the wrapper of an element without output, so it neither takes a grid cell nor counts in the :nth-child() placement rules. #}
-                {% set elementHtml %}{{ component(element.component, elementProperties) }}{% endset %}
+                {% set elementHtml %}{{ component(elementComponent, elementProperties) }}{% endset %}
                 {% set elementHtml = elementHtml|trim %}
                 {% if elementHtml is not empty %}
                     <div class="sw-grid-container__item{{ gridItemDisplayClasses }}{{ gridItemAlignmentClasses }}">{{ elementHtml }}</div>
                 {% endif %}
             {% else %}
-                {{ component(element.component, elementProperties) }}
+                {{ component(elementComponent, elementProperties) }}
             {% endif %}
         {% endfor %}
     {% endblock %}

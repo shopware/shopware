@@ -33,12 +33,13 @@ In code:
 
 ## Preview rejects what it cannot render and reports nothing else
 
-Preview renders a draft or rejects its malformed structure/intrinsic errors with a 400. Runtime provider errors, parser-engine faults, and output exhaustion retain their own failure status; they are not converted into successful blank output or generic validation errors. See [mapping error boundaries](../../Mapping/README.md#runtime-error-handling). Of the layout diagnostics, only intrinsic errors make preview reject a draft. Warnings and resolvability findings never appear in preview. The layout write may still reject a draft that previews, as [drafts-and-gates.md](drafts-and-gates.md#the-module-holds-a-draft-to-well-formedness) states, and the editor's save path must show that rejection.
+Preview renders a draft or rejects its malformed structure/intrinsic errors with a 400. Runtime provider errors, parser-engine faults, and output exhaustion retain their own failure status; they are not converted into successful blank output or generic validation errors. See [mapping error boundaries](../../Mapping/README.md#runtime-error-handling). Of the layout diagnostics, only intrinsic errors make preview reject a draft, except an element of an unregistered type: preview is the only path that accepts it, and the storefront shows it as an error state in its place, so an author sees the rest of the draft and which element to replace. Warnings and resolvability findings never appear in preview. The layout write may still reject a draft that previews, as [drafts-and-gates.md](drafts-and-gates.md#the-module-holds-a-draft-to-well-formedness) states, and the editor's save path must show that rejection.
 
 Why: Preview renders or rejects, so a warning would block a renderable draft. The diagnose route reports.
 
 In code:
 
 - `DraftLayoutChecker::check()` keeps only `DiagnosticsReport::intrinsicErrors()`.
-- `ContentPreviewPageBuilder::build()` throws those errors as `elementTypesInvalid`.
+- `ContentPreviewPageBuilder::build()` throws those errors as `elementTypesInvalid`, apart from `UnregisteredComponent`, which only it accepts.
+- `components/Slot.html.twig` renders an element whose component `is not content_element_type` as a danger `Sw:Alert` in the preview only; the Twig test comes from `Layout/Type/ElementTypeTwigExtension`.
 - See [preview-url.md](../../Api/docs/preview-url.md#errors).

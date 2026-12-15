@@ -1074,7 +1074,8 @@
         "addElementNotAllowed": "Dieses Element kann nicht in den ausgewählten Slot eingefügt werden.",
         "configureElement": "Element konfigurieren",
         "duplicateElement": "Element duplizieren",
-        "deleteElement": "Element löschen"
+        "deleteElement": "Element löschen",
+        "unknownElementType": "Den Elementtyp „{component}“ gibt es nicht. Ersetze dieses Element, bevor du speicherst."
       },
       "preview": {
         "title": "Vorschau",

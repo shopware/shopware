@@ -89,6 +89,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionStore;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\StoredTreePreparer;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\ElementTypeTwigExtension;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\DatabaseTypeLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\ElementTypeNameResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\YamlTypeLoader;
@@ -1056,4 +1057,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(LayoutRevisionService::class),
             service(StoredTreeCodec::class),
         ]);
+
+    $services->set(ElementTypeTwigExtension::class)
+        ->args([service(ContentSystemElementTypeRegistry::class)])
+        ->tag('twig.extension');
 };

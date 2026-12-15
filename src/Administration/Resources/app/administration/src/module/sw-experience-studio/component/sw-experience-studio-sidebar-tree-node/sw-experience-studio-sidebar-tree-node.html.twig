@@ -7,7 +7,8 @@
         class="sw-experience-studio-sidebar-tree-node__element"
         :class="{
             'is--active': isSelected,
-            'is--expandable': hasSlots
+            'is--expandable': hasSlots,
+            'is--unknown-type': isUnknownType
         }"
         role="button"
         tabindex="0"
@@ -34,7 +35,7 @@
         {% block sw_experience_studio_sidebar_tree_node_label %}
         <div
             class="sw-experience-studio-sidebar-tree-node__label"
-            :title="typeLabel"
+            :title="labelTitle"
         >
             <mt-icon
                 class="sw-experience-studio-sidebar-tree-node__type-icon"
@@ -51,6 +52,7 @@
         {% block sw_experience_studio_sidebar_tree_node_actions %}
         <div class="sw-experience-studio-sidebar-tree-node__actions">
             <button
+                v-if="!isUnknownType"
                 v-tooltip="{
                     message: $t('sw-experience-studio.detail.sidebarTree.duplicateElement'),
                     disabled: allowEdit

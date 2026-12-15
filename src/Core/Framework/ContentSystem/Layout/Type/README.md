@@ -9,6 +9,10 @@ Element type system. Declarative type definitions for content elements — what 
 - [docs/custom-types.md](docs/custom-types.md) - The plugin- and app-facing authoring guide.
 - [docs/introspection.md](docs/introspection.md) - The Admin API endpoint clients read to discover the registered types.
 
+## Templates
+
+`ElementTypeTwigExtension` provides the Twig test `content_element_type`, which tells whether a component names a registered type; the storefront preview uses it to show an element of an unknown type as an error state, see [preview.md](../../docs/principles/preview.md).
+
 ## Inline `bindings:` Sections
 
 A type YAML file may carry a top-level `bindings:` key that the binding system reads through `Binding/Loader/YamlBindingSpecificationLoader`, as [failure-and-loss.md](../../docs/principles/failure-and-loss.md#a-component-throws-where-it-meets-invalid-data-and-nothing-degrades-silently) states. A reference property's `resolvedBy` key needs no `bindings:` section. See [Binding/README.md](../../Binding/README.md).

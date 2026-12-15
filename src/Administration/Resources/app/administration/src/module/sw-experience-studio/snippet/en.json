@@ -1074,7 +1074,8 @@
         "addElementNotAllowed": "This element cannot be inserted into the selected slot.",
         "configureElement": "Configure element",
         "duplicateElement": "Duplicate element",
-        "deleteElement": "Delete element"
+        "deleteElement": "Delete element",
+        "unknownElementType": "The element type \"{component}\" does not exist. Replace this element before saving."
       },
       "preview": {
         "title": "Preview",

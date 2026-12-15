@@ -192,6 +192,76 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(computed.typeIcon.call(vm)).toBe('bars-square-s');
     });
 
+    /** @characterization */
+    it('marks an element whose type is not registered once the types are loaded', () => {
+        const contentElement = { component: 'Cms:AcmeTeaser' };
+
+        expect(
+            computed.isUnknownType.call({ contentElement, elementTypeStore: { hasLoaded: true, getByName: () => null } }),
+        ).toBe(true);
+        expect(
+            computed.isUnknownType.call({ contentElement, elementTypeStore: { hasLoaded: false, getByName: () => null } }),
+        ).toBe(false);
+        expect(
+            computed.isUnknownType.call({
+                contentElement,
+                elementTypeStore: { hasLoaded: true, getByName: () => ({ icon: null }) },
+            }),
+        ).toBe(false);
+    });
+
+    /** @characterization */
+    it('shows an element of an unknown type with a warning icon and tells to replace it', () => {
+        const $t = jest.fn((key: string, values: Record<string, string>) => `${key}:${values.component}`);
+
+        expect(computed.typeIcon.call({ isUnknownType: true, contentElement: { component: 'Cms:AcmeTeaser' } })).toBe(
+            'regular-exclamation-triangle',
+        );
+        expect(computed.labelTitle.call({ isUnknownType: true, contentElement: { component: 'Cms:AcmeTeaser' }, $t })).toBe(
+            'sw-experience-studio.detail.sidebarTree.unknownElementType:Cms:AcmeTeaser',
+        );
+        expect(computed.labelTitle.call({ isUnknownType: false, typeLabel: 'Text', $t })).toBe('Text');
+    });
+
+    /** @characterization */
+    it('offers no duplicate action for an element of an unknown type', () => {
+        const getStore = jest.spyOn(Shopware.Store, 'get').mockReturnValue({
+            hasLoaded: true,
+            getByName: () => null,
+        } as never);
+        const wrapper = mount(sidebarTreeNodeComponent, {
+            props: {
+                element: { id: 'unknown', component: 'acme-teaser' } as never,
+            },
+            global: {
+                provide: { acl: { can: () => true } },
+                directives: { draggable: {}, droppable: {} },
+                stubs: { 'mt-icon': true },
+            },
+        });
+
+        try {
+            const actions = wrapper.findAll('.sw-experience-studio-sidebar-tree-node__action');
+
+            expect(actions).toHaveLength(1);
+            expect(actions[0].attributes('aria-label')).toBe('sw-experience-studio.detail.sidebarTree.deleteElement');
+        } finally {
+            wrapper.unmount();
+            getStore.mockRestore();
+        }
+    });
+
+    /** @characterization */
+    it('does not duplicate an element of an unknown type', () => {
+        const $emit = jest.fn();
+
+        methods.onDuplicateElement.call({ isUnknownType: true, contentElement: { id: 'unknown' }, $emit });
+        methods.onDuplicateElement.call({ isUnknownType: false, contentElement: { id: 'known' }, $emit });
+
+        expect($emit).toHaveBeenCalledTimes(1);
+        expect($emit).toHaveBeenCalledWith('duplicate-element', 'known');
+    });
+
     it('includes defined but currently empty slots in tree entries', () => {
         const vm = {
             contentElement: {

@@ -83,8 +83,7 @@ class ContentPreviewControllerTest extends TestCase
      * PHP casts the JSON member name `"0"` to an integer array key, which the stored envelope cannot carry.
      * Without the DTO constraint the mint succeeds and the failure surfaces only on redemption.
      *
-     * The layout uses a REGISTERED component on purpose: an unregistered one is itself a 400, which would
-     * leave the status and the no-token assertions passing with the constraint removed.
+     * The layout uses a REGISTERED component on purpose, so the check under test is the only reason to reject it.
      */
     #[TestDox('previewUrl rejects a numeric queryParameters key with 400 and mints no token')]
     public function testPreviewUrlReturns400ForNumericQueryParameterKey(): void
@@ -112,8 +111,8 @@ class ContentPreviewControllerTest extends TestCase
         static::assertStringNotContainsString('"url"', (string) $response->getContent());
     }
 
-    #[TestDox('previewUrl rejects an unregistered component with 400 and mints no token')]
-    public function testPreviewUrlReturns400ForUnregisteredComponent(): void
+    #[TestDox('previewUrl mints a token for a draft with an unregistered component, which the preview shows as an error state')]
+    public function testPreviewUrlMintsATokenForAnUnregisteredComponent(): void
     {
         $this->getBrowser()->jsonRequest('POST', self::PREVIEW_URL_URL, [
             'layout' => [['id' => 'el-1', 'component' => 'Sw:Test:PreviewProbe']],
@@ -124,9 +123,8 @@ class ContentPreviewControllerTest extends TestCase
 
         $response = $this->getBrowser()->getResponse();
 
-        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
-        static::assertStringContainsString('CONTENT_SYSTEM__ELEMENT_TYPES_INVALID', (string) $response->getContent());
-        static::assertStringNotContainsString('"url"', (string) $response->getContent());
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringContainsString('"url"', (string) $response->getContent());
     }
 
     /**

@@ -115,7 +115,29 @@ export default Shopware.Component.wrapComponentConfig({
             return getContentElementLabel(this.contentElement, type?.properties, this.languageId, this.typeLabel);
         },
 
+        /**
+         * An element whose type is not registered, such as one migrated from an element without equivalent, cannot be
+         * saved; the tree marks it, as the preview does. Before the types are loaded, no element counts as unknown.
+         */
+        isUnknownType(): boolean {
+            return (
+                this.elementTypeStore.hasLoaded && this.elementTypeStore.getByName(this.contentElement.component) === null
+            );
+        },
+
+        labelTitle(): string | undefined {
+            return this.isUnknownType
+                ? this.$t('sw-experience-studio.detail.sidebarTree.unknownElementType', {
+                      component: this.contentElement.component,
+                  })
+                : this.typeLabel;
+        },
+
         typeIcon(): string {
+            if (this.isUnknownType) {
+                return 'regular-exclamation-triangle';
+            }
+
             const configuredIcon = this.elementTypeStore.getByName(this.contentElement.component)?.icon;
 
             return configuredIcon && configuredIcon.length > 0 ? configuredIcon : 'bars-square-s';
@@ -176,6 +198,11 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         onDuplicateElement(): void {
+            // An element of an unknown type has to be replaced, so it is not copied.
+            if (this.isUnknownType) {
+                return;
+            }
+
             this.$emit('duplicate-element', this.contentElement.id);
         },
 

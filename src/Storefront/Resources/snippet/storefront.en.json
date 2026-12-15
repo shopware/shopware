@@ -947,6 +947,9 @@
           "alt": "Succulent in a white pot in front of light blue background"
         }
       }
+    },
+    "contentSystem": {
+      "unknownElement": "The element type \"%component%\" does not exist. Replace this element before saving the layout."
     }
   },
   "theme": {

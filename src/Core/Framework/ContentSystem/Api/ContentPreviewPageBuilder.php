@@ -6,6 +6,7 @@ use Shopware\Core\Framework\ContentSystem\Adapter\RenderingSpecificationResolver
 use Shopware\Core\Framework\ContentSystem\Cache\RenderingCacheContext;
 use Shopware\Core\Framework\ContentSystem\ContentPipeline;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Diagnostics\ViolationCode;
 use Shopware\Core\Framework\ContentSystem\DraftLayoutChecker;
 use Shopware\Core\Framework\ContentSystem\LayoutReference;
 use Shopware\Core\Framework\ContentSystem\Output\RenderResult;
@@ -19,6 +20,8 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceInterfac
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * @internal
@@ -66,7 +69,7 @@ class ContentPreviewPageBuilder
 
         $stored = $this->decoder->decode($payload->layout);
 
-        $violations = $this->layoutValidator->check($stored);
+        $violations = $this->rejectedViolations($this->layoutValidator->check($stored));
         if ($violations->count() > 0) {
             throw ContentSystemException::elementTypesInvalid($violations);
         }
@@ -90,5 +93,22 @@ class ContentPreviewPageBuilder
             'result' => $result,
             'salesChannelContext' => $salesChannelContext,
         ];
+    }
+
+    /**
+     * The preview is the only path that accepts a violation: it shows an element of an unregistered type as a visible
+     * error state in its place, so an author sees the rest of the draft and which element to replace. Saving keeps
+     * rejecting such an element.
+     */
+    private function rejectedViolations(ConstraintViolationListInterface $violations): ConstraintViolationList
+    {
+        $rejected = new ConstraintViolationList();
+        foreach ($violations as $violation) {
+            if ($violation->getCode() !== ViolationCode::UnregisteredComponent->value) {
+                $rejected->add($violation);
+            }
+        }
+
+        return $rejected;
     }
 }

@@ -68,6 +68,14 @@
         color: var(--color-icon-secondary-default);
     }
 
+    &__element.is--unknown-type &__label {
+        color: var(--color-text-critical-default);
+    }
+
+    &__element.is--unknown-type &__type-icon {
+        color: var(--color-icon-critical-default);
+    }
+
     &__toggle {
         display: flex;
         align-items: center;

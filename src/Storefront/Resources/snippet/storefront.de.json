@@ -947,6 +947,9 @@
           "alt": "Sukkulente in weißem Topf vor hellblauem Hintergrund"
         }
       }
+    },
+    "contentSystem": {
+      "unknownElement": "Den Elementtyp „%component%“ gibt es nicht. Ersetzen Sie dieses Element, bevor Sie das Layout speichern."
     }
   },
   "theme": {

@@ -219,6 +219,7 @@ valid-tests = [
     "rootform",
     # Shopware specific tests (uncomment as needed)
     "instanceof",
+    "content_element_type",
     "true",
     "false",
     "array",

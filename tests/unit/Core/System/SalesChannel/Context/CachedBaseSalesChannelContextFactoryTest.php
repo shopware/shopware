@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\System\SalesChannel\Context;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\BaseSalesChannelContext;
@@ -29,7 +30,7 @@ class CachedBaseSalesChannelContextFactoryTest extends TestCase
         $decorated = $this->createMock(AbstractBaseSalesChannelContextFactory::class);
         $decorated->expects($this->exactly(2))
             ->method('create')
-            ->willReturnCallback(function () use ($firstContext, $secondContext, $cache, &$calls) {
+            ->willReturnCallback(function () use ($firstContext, $secondContext, $cache, &$calls): Stub {
                 if ($calls++ === 0) {
                     $cache->invalidateTags([CachedSalesChannelContextFactory::ALL_TAG]);
 

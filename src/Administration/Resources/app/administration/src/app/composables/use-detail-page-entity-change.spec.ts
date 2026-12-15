@@ -3,12 +3,42 @@
  */
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, reactive } from 'vue';
+import { createI18n } from 'vue-i18n';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
+import enSnippets from 'src/app/snippet/en.json';
 import type { EntityChange } from 'src/app/service/entity-change.service';
 import type { Extension } from 'src/app/store/extensions.store';
 import useDetailPageEntityChange from './use-detail-page-entity-change';
 
 const copilot: Extension = { name: 'SwagCopilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' };
+
+const { responses } = (
+    global as typeof globalThis & {
+        repositoryFactoryMock: {
+            responses: { addResponse(response: { method: string; url: string; status?: number; response: object }): void };
+        };
+    }
+).repositoryFactoryMock;
+
+function respondWithApps(apps: { name: string; label: string }[]): void {
+    responses.addResponse({
+        method: 'POST',
+        url: '/search/app',
+        response: {
+            data: apps.map(({ name, label }) => ({
+                id: name,
+                type: 'app',
+                attributes: { name, label, translated: { label } },
+                relationships: {},
+            })),
+            meta: { total: apps.length },
+        },
+    });
+}
+
+function growlNotifications() {
+    return Object.values(Shopware.Store.get('notification').growlNotifications);
+}
 
 function publish(changes: EntityChange[]): void {
     Shopware.Service('entityChangeService').publish(changes, copilot);
@@ -48,6 +78,23 @@ async function openDetailPage(reload = jest.fn(() => Promise.resolve())) {
 }
 
 describe('src/app/composables/use-detail-page-entity-change', () => {
+    const view = Shopware.Application.view as unknown as { i18n: unknown };
+    const mockedI18n = view.i18n;
+
+    beforeAll(() => {
+        view.i18n = createI18n({ legacy: false, locale: 'en', messages: { en: enSnippets } });
+    });
+
+    afterAll(() => {
+        view.i18n = mockedI18n;
+    });
+
+    beforeEach(() => {
+        global.activeAclRoles = ['app:read'];
+        respondWithApps([{ name: 'SwagCopilot', label: 'Copilot' }]);
+        Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
+    });
+
     /** @characterization */
     it('should reload the page when its record changes', async () => {
         const { reload } = await openDetailPage();
@@ -94,6 +141,39 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
 
         page.hasUnsavedChanges = false;
         page.isSaving = false;
+        await flushPromises();
+
+        expect(reload).toHaveBeenCalled();
+    });
+
+    /** @characterization */
+    it('should notify instead of reloading when the merchant has unsaved edits', async () => {
+        const { page, reload } = await openDetailPage();
+        page.hasUnsavedChanges = true;
+
+        publish([{ entity: 'product', ids: ['product-1'], operation: 'upsert' }]);
+        await flushPromises();
+
+        expect(reload).not.toHaveBeenCalled();
+        expect(growlNotifications()).toEqual([
+            expect.objectContaining({
+                title: 'Changed by Copilot',
+                message:
+                    'Copilot changed this Product. Reload to see the changes; your unsaved edits will be discarded. ' +
+                    'If you save instead, your edits overwrite these changes.',
+                actions: [expect.objectContaining({ label: 'Reload' })],
+            }),
+        ]);
+    });
+
+    /** @characterization */
+    it('should reload when the merchant chooses Reload in the notification', async () => {
+        const { page, reload } = await openDetailPage();
+        page.hasUnsavedChanges = true;
+        publish([{ entity: 'product', ids: ['product-1'], operation: 'upsert' }]);
+        await flushPromises();
+
+        growlNotifications()[0].actions?.[0].method?.();
         await flushPromises();
 
         expect(reload).toHaveBeenCalled();

@@ -1170,6 +1170,13 @@
       "recently_searched": "Recently searched",
       "flow_sequence": "Flow"
     },
+    "entity-change": {
+      "titleChanged": "Changed by {app}",
+      "messageChanged": "{app} changed this {entity}. Reload to see the changes; your unsaved edits will be discarded. If you save instead, your edits overwrite these changes.",
+      "titleDeleted": "Deleted by {app}",
+      "messageDeleted": "This {entity} was deleted by {app}.",
+      "buttonReload": "Reload"
+    },
     "day-of-week": {
       "monday": "Monday",
       "tuesday": "Tuesday",

@@ -4,6 +4,7 @@
 import { effectScope, onBeforeUnmount, onMounted, watch } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import type { EntityChangeNotification } from 'src/app/service/entity-change.service';
+import type { Extension } from 'src/app/store/extensions.store';
 
 type DetailPageEntityChangeOptions = {
     /** The DAL entity the page shows, e.g. `product`. */
@@ -19,6 +20,26 @@ type DetailPageEntityChangeOptions = {
     /** The module's listing, opened when an app deleted the record. */
     listingRoute: RouteLocationRaw;
 };
+
+function translate(key: string, values: Record<string, string> = {}): string {
+    return Shopware.Snippet.t(`global.entity-change.${key}`, values) as string;
+}
+
+/**
+ * The label of the app in the user's language. Falls back to the technical name, which is also used for plugins.
+ */
+async function appLabel(extension: Extension): Promise<string> {
+    if (!Shopware.Service('acl').can('app:read')) {
+        return extension.name;
+    }
+
+    const criteria = new Shopware.Data.Criteria(1, 1);
+    criteria.addFilter(Shopware.Data.Criteria.equals('name', extension.name));
+
+    const apps = await Shopware.Service('repositoryFactory').create('app').search(criteria);
+
+    return apps.first()?.translated?.label ?? extension.name;
+}
 
 /**
  * Keeps a detail page up to date when an app reports changes to its record through `entityChangeService`.
@@ -45,19 +66,40 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
         });
     }
 
-    async function refresh(): Promise<void> {
+    async function notifyChanged(extension: Extension): Promise<void> {
+        const values = {
+            app: await appLabel(extension),
+            entity: Shopware.Snippet.t(`global.entities.${options.entity}`, 1) as string,
+        };
+
+        Shopware.Store.get('notification').createNotification({
+            variant: 'info',
+            title: translate('titleChanged', values),
+            message: translate('messageChanged', values),
+            autoClose: false,
+            actions: [{ label: translate('buttonReload'), method: () => void options.reload() }],
+        });
+    }
+
+    async function refresh(extension: Extension): Promise<void> {
         await saveFinished();
+
+        if (options.hasUnsavedChanges()) {
+            await notifyChanged(extension);
+            return;
+        }
+
         await options.reload();
     }
 
-    function onEntityChange({ changes }: EntityChangeNotification): void {
+    function onEntityChange({ changes, extension }: EntityChangeNotification): void {
         const id = options.getId();
 
         if (!changes.some((change) => id && change.ids.includes(id))) {
             return;
         }
 
-        void refresh();
+        void refresh(extension);
     }
 
     onMounted(() => {

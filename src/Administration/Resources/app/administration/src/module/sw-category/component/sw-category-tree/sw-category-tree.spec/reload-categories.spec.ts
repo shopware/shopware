@@ -83,6 +83,18 @@ async function createWrapperWithSelectedCategory() {
 
 type Wrapper = Awaited<ReturnType<typeof createWrapper>>;
 
+/** Holds the next search until the returned function is called. It then returns what the server had when it started. */
+function holdNextSearch(): () => void {
+    const searchOnServer = search.getMockImplementation()!;
+    let finish = () => {};
+    search.mockImplementationOnce((criteria) => {
+        const categories = searchOnServer(criteria);
+        return new Promise((resolve) => (finish = () => resolve(categories)));
+    });
+
+    return () => finish();
+}
+
 /** Saves the selected category: the detail page then puts the saved category into the store. */
 async function saveSelectedCategory(changes: Partial<Category> = {}): Promise<void> {
     Shopware.Store.get('swCategoryDetail').category = { ...serverCategories.shirts, ...changes } as never;
@@ -211,12 +223,7 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         /** @characterization */
         it('should refresh once more for all changes reported while a refresh is running', async () => {
             const wrapper = await createWrapperWithSelectedCategory();
-            const searchOnServer = search.getMockImplementation()!;
-            let finishRunningRefresh = () => {};
-            search.mockImplementationOnce((criteria) => {
-                const staleCategories = searchOnServer(criteria);
-                return new Promise((resolve) => (finishRunningRefresh = () => resolve(staleCategories)));
-            });
+            const finishRefresh = holdNextSearch();
             await report('upsert', 'root');
             changeOnServer('clothing', { name: 'Apparel' });
             changeOnServer('shoes', { name: 'Footwear' });
@@ -224,7 +231,7 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
             await report('upsert', 'shoes');
 
             search.mockClear();
-            finishRunningRefresh();
+            finishRefresh();
             await flushPromises();
 
             expect(search).toHaveBeenCalledTimes(1);
@@ -232,11 +239,30 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         });
 
         /** @characterization */
-        it('should not request categories after it is unmounted', async () => {
+        it('should log a failed refresh and keep refreshing', async () => {
+            const consoleError = jest.spyOn(console, 'error').mockImplementation();
             const wrapper = await createWrapperWithSelectedCategory();
+            const failure = new Error('search failed');
+            search.mockRejectedValueOnce(failure);
+
+            await report('upsert', 'shoes');
+            changeOnServer('shoes', { name: 'Footwear' });
+            await report('upsert', 'shoes');
+
+            expect(consoleError).toHaveBeenCalledWith(expect.any(String), failure);
+            expect(getName(wrapper, 'shoes')).toBe('Footwear');
+        });
+
+        /** @characterization */
+        it('should drop a queued refresh and stop listening once it is unmounted', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            const finishRefresh = holdNextSearch();
+            await report('upsert', 'shoes');
+            await report('upsert', 'clothing');
             wrapper.unmount();
             search.mockClear();
 
+            finishRefresh();
             await report('upsert', 'shoes');
 
             expect(search).not.toHaveBeenCalled();

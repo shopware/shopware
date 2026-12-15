@@ -64,7 +64,7 @@ export default {
             searchConfigEntity: 'product',
             refetchOnChangeOf: 'product',
             /** @private */
-            listingLoads: createListingLoads(this),
+            listingLoads: createListingLoads(this, 'swProductGrid'),
         };
 
         if (Shopware.Feature.isActive('v6.8.0.0')) {

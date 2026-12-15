@@ -105,13 +105,14 @@ describe('module/sw-product/page/sw-product-detail entity changes', () => {
     });
 
     /** @characterization */
-    it('should keep the product when an app changed another product, such as one of its variants', async () => {
+    it.each(['upsert', 'delete'] as const)('should keep the product on a %s of one of its variants', async (operation) => {
         await openProductDetail();
         serverProduct('Shirt by Copilot');
 
-        await publish({ ...productChange, ids: ['variant-id'] });
+        await publish({ ...productChange, ids: ['variant-id'], operation });
 
         expect(productDetailStore().product.name).toBe('Shirt');
+        expect(notifications()).toEqual([]);
     });
 
     /** @characterization */

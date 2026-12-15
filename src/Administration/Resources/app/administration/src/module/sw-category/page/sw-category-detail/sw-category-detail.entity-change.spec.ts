@@ -45,6 +45,13 @@ function categoryOnServer(id: string, name: string): void {
     });
 }
 
+// The SEO URL component registers this store when it renders for the first time.
+async function editSeoUrl(): Promise<void> {
+    await jest.isolateModulesAsync(() => import('src/module/sw-settings-seo/component/sw-seo-url/store'));
+    const seoUrl = { foreignKey: 'category-1', seoPathInfo: 'summer-shirts' };
+    Shopware.Store.get('swSeoUrl').seoUrlCollection = [seoUrl] as unknown as EntityCollection<'seo_url'>;
+}
+
 function shownCategory() {
     return Shopware.Store.get('swCategoryDetail').category;
 }
@@ -110,6 +117,7 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
     beforeEach(() => {
         testGlobals.activeAclRoles = ['category.editor'];
         Shopware.Store.get('swCategoryDetail').$reset();
+        Shopware.Store.unregister('swSeoUrl');
         Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
         categoryOnServer('category-1', 'Shirts');
     });
@@ -136,18 +144,24 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
     });
 
     /** @characterization */
-    it('should keep unsaved edits and offer a reload instead when an app changes the category', async () => {
-        await openCategory();
-        shownCategory()!.name = 'Shirts for summer';
-        categoryOnServer('category-1', 'Summer shirts');
+    it.each([
+        ['edited the category', 'Shirts for summer', () => (shownCategory()!.name = 'Shirts for summer')],
+        ['edited an SEO URL of the category', 'Shirts', editSeoUrl],
+    ])(
+        'should keep unsaved edits and offer a reload instead when the merchant %s and an app changes it',
+        async (_, shownName, edit) => {
+            await openCategory();
+            await edit();
+            categoryOnServer('category-1', 'Summer shirts');
 
-        await publish([upsert]);
+            await publish([upsert]);
 
-        expect({ name: shownCategory()?.name, notifications: growlTitles() }).toEqual({
-            name: 'Shirts for summer',
-            notifications: ['global.entity-change.titleChangedByAnApp'],
-        });
-    });
+            expect({ name: shownCategory()?.name, notifications: growlTitles() }).toEqual({
+                name: shownName,
+                notifications: ['global.entity-change.titleChangedByAnApp'],
+            });
+        },
+    );
 
     /** @characterization */
     it('should keep the edits of the next category when the merchant reloads through a notification about the previous one', async () => {

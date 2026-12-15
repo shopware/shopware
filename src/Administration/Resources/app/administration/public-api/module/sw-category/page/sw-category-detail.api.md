@@ -81,6 +81,7 @@ methods
   getAssignedCmsPage(): Promise<any>
   getAssignedCmsPageForLandingPage(): Promise<any>
   getCmsPageOverrides(): any  [deprecated tag:v6.8.0]
+  hasUnsavedSeoUrls(): any  [private]
   landingPageCheckedElementsCount(count: any): any
   loadCustomFieldSet(): Promise<any>
   loadLandingPageCustomFieldSet(): Promise<any>

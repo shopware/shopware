@@ -24,6 +24,7 @@ export default {
             sortBy: 'createdAt',
             sortDirection: 'DESC',
             searchConfigEntity: 'promotion',
+            refetchOnChangeOf: 'promotion',
         };
     },
 
@@ -75,8 +76,9 @@ export default {
     },
 
     methods: {
-        async getList() {
-            this.isLoading = true;
+        // A silent load leaves the loading state alone, so the grid keeps its rows and swaps them in place.
+        async getList({ silent = false } = {}) {
+            this.isLoading = silent ? this.isLoading : true;
 
             try {
                 let criteria;

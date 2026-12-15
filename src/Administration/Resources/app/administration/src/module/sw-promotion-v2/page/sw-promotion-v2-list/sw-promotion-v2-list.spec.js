@@ -145,6 +145,74 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list', () => {
         expect(wrapper.find('sw-entity-listing-stub').attributes('is-loading')).toBe('false');
     });
 
+    describe('when an app reports changes', () => {
+        const copilot = { name: 'Copilot', baseUrl: 'https://app.example', permissions: {}, type: 'app' };
+        const promotions = (...names) =>
+            Object.assign(
+                names.map((name) => ({ id: name, name })),
+                { total: 30 },
+            );
+        let search;
+        let wrapper;
+
+        async function publish(entity) {
+            Shopware.Service('entityChangeService').publish([{ entity, ids: ['summer'], operation: 'upsert' }], copilot);
+            await flushPromises();
+        }
+
+        beforeEach(async () => {
+            search = jest.fn().mockResolvedValueOnce(promotions('summer'));
+            wrapper = await createWrapper({
+                search,
+                mocks: { $route: { query: { page: 2, limit: 10 }, meta: { $module: { icon: 'regular-content' } } } },
+                stubs: {
+                    'sw-entity-listing': {
+                        props: ['dataSource', 'isLoading'],
+                        template:
+                            '<div class="grid" :data-loading="isLoading"><p v-for="row in dataSource">{{ row.name }}</p></div>',
+                    },
+                },
+            });
+            await flushPromises();
+        });
+
+        /** @characterization */
+        it('reloads the promotions once with the current page and limit', async () => {
+            search.mockClear().mockResolvedValueOnce(promotions('summer'));
+
+            await publish('promotion');
+
+            expect(search.mock.calls).toEqual([[expect.objectContaining({ page: 2, limit: 10 })]]);
+        });
+
+        /** @characterization */
+        it('swaps in the reloaded promotions', async () => {
+            search.mockResolvedValueOnce(promotions('summer', 'winter'));
+
+            await publish('promotion');
+
+            expect(wrapper.findAll('.grid p').map((row) => row.text())).toEqual(['summer', 'winter']);
+        });
+
+        /** @characterization */
+        it('keeps the grid out of the loading state while it reloads', async () => {
+            search.mockReturnValueOnce(new Promise(() => {}));
+
+            await publish('promotion');
+
+            expect(wrapper.get('.grid').attributes('data-loading')).toBe('false');
+        });
+
+        /** @characterization */
+        it('ignores changes to other entity types', async () => {
+            search.mockClear();
+
+            await publish('product');
+
+            expect(search).not.toHaveBeenCalled();
+        });
+    });
+
     /** @characterization */
     it.activeFeatureFlags(['ENABLE_OPENSEARCH_FOR_ADMIN_API'])(
         'should search promotions by the term when the Admin search uses Elasticsearch',

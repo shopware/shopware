@@ -62,6 +62,7 @@ export default {
             activeFilterNumber: 0,
             showBulkEditModal: false,
             searchConfigEntity: 'product',
+            refetchOnChangeOf: 'product',
         };
 
         if (Shopware.Feature.isActive('v6.8.0.0')) {
@@ -378,16 +379,13 @@ export default {
                 const currencyCriteria = new Criteria(1, 500);
                 currencyCriteria.addSorting(Criteria.sort('name', 'ASC', false));
 
-                const result = await Promise.all([
+                const [products, currencies] = await Promise.all([
                     this.productRepository.search(criteria),
                     this.repositoryFactory.create('currency').search(currencyCriteria, Shopware.Context.api, {
                         cacheKey: ['shared-data', 'currencies', Shopware.Context.api.languageId ?? 'default'],
                         ttl: 5 * 60 * 1000,
                     }),
                 ]);
-
-                const products = result[0];
-                const currencies = result[1];
 
                 this.total = products.total;
                 this.products = products;

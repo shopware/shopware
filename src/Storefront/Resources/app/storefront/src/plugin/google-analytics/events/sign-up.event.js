@@ -11,7 +11,7 @@ export default class SignUpEvent extends EventAwareAnalyticsEvent
     /**
      * @returns {boolean}
      */
-    supports() {
+    supportsContext() {
         // the sign-up is reported on the page the shopper lands on, which can be any page
         return true;
     }

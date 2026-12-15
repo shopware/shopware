@@ -7,7 +7,7 @@ export default class AddToCartEvent extends EventAwareAnalyticsEvent
     /**
      * @returns {boolean}
      */
-    supports() {
+    supportsContext() {
         return true;
     }
 

@@ -19,6 +19,7 @@ import ViewItemEvent from 'src/plugin/google-analytics/events/view-item.event';
 import ViewItemListEvent from 'src/plugin/google-analytics/events/view-item-list.event';
 import ViewSearchResultsEvent from 'src/plugin/google-analytics/events/view-search-results';
 import GoogleAnalyticsPlugin from 'src/plugin/google-analytics/google-analytics.plugin';
+import AnalyticsEvent from 'src/plugin/google-analytics/analytics-event';
 
 describe('plugin/google-analytics/google-analytics.plugin', () => {
     let originalCookieDescriptor;
@@ -262,7 +263,7 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
         });
     });
 
-    test('passes controllerName, actionName and activeRoute to event supports', () => {
+    function startWithEvents(events) {
         Object.defineProperty(document, 'cookie', {
             writable: true,
             value: 'google-analytics-enabled=1',
@@ -273,21 +274,62 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
         window.activeRoute = 'frontend.custom.page';
 
         const plugin = new GoogleAnalyticsPlugin(document);
-        const supportedEvent = {
-            supports: jest.fn(() => true),
-            execute: jest.fn(),
-        };
-        const unsupportedEvent = {
+        plugin.events = events;
+        plugin.handleEvents();
+    }
+
+    test('asks events with supportsContext and the active route', () => {
+        const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        window.debug = true;
+
+        class SupportedEvent extends AnalyticsEvent {}
+        SupportedEvent.prototype.supportsContext = jest.fn(() => true);
+        SupportedEvent.prototype.execute = jest.fn();
+
+        class UnsupportedEvent extends AnalyticsEvent {}
+        UnsupportedEvent.prototype.supportsContext = jest.fn(() => false);
+        UnsupportedEvent.prototype.execute = jest.fn();
+
+        const supportedEvent = new SupportedEvent();
+        const unsupportedEvent = new UnsupportedEvent();
+        startWithEvents([supportedEvent, unsupportedEvent]);
+
+        expect(supportedEvent.supportsContext).toHaveBeenCalledWith({ activeRoute: 'frontend.custom.page' });
+        expect(supportedEvent.execute).toHaveBeenCalledTimes(1);
+        expect(unsupportedEvent.supportsContext).toHaveBeenCalledWith({ activeRoute: 'frontend.custom.page' });
+        expect(unsupportedEvent.execute).not.toHaveBeenCalled();
+        expect(warnSpy).not.toHaveBeenCalled();
+
+        delete window.debug;
+        warnSpy.mockRestore();
+    });
+
+    test('still asks an event overriding the deprecated supports with controllerName, actionName and activeRoute', () => {
+        const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        window.debug = true;
+
+        class LegacyEvent extends AnalyticsEvent {}
+        LegacyEvent.prototype.supports = jest.fn(() => true);
+        LegacyEvent.prototype.supportsContext = jest.fn(() => false);
+        LegacyEvent.prototype.execute = jest.fn();
+
+        const plainEvent = {
             supports: jest.fn(() => false),
             execute: jest.fn(),
         };
 
-        plugin.events = [supportedEvent, unsupportedEvent];
-        plugin.handleEvents();
+        const legacyEvent = new LegacyEvent();
+        startWithEvents([legacyEvent, plainEvent]);
 
-        expect(supportedEvent.supports).toHaveBeenCalledWith('product', 'index', 'frontend.custom.page');
-        expect(supportedEvent.execute).toHaveBeenCalledTimes(1);
-        expect(unsupportedEvent.supports).toHaveBeenCalledWith('product', 'index', 'frontend.custom.page');
-        expect(unsupportedEvent.execute).not.toHaveBeenCalled();
+        expect(legacyEvent.supports).toHaveBeenCalledWith('product', 'index', 'frontend.custom.page');
+        expect(legacyEvent.supportsContext).not.toHaveBeenCalled();
+        expect(legacyEvent.execute).toHaveBeenCalledTimes(1);
+        expect(plainEvent.supports).toHaveBeenCalledWith('product', 'index', 'frontend.custom.page');
+        expect(plainEvent.execute).not.toHaveBeenCalled();
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('[Deprecated] Method \'supports(controllerName, actionName, activeRoute)\' of `LegacyEvent` is deprecated'));
+        expect(warnSpy).toHaveBeenCalledTimes(2);
+
+        delete window.debug;
+        warnSpy.mockRestore();
     });
 });

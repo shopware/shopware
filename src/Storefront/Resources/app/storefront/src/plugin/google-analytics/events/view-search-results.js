@@ -3,12 +3,11 @@ import AnalyticsEvent from 'src/plugin/google-analytics/analytics-event';
 export default class ViewSearchResults extends AnalyticsEvent
 {
     /**
-     * @param {string} controllerName
-     * @param {string} actionName
-     * @param {string} activeRoute
+     * @param {Object} context
+     * @param {string} context.activeRoute
      * @returns {boolean}
      */
-    supports(controllerName, actionName, activeRoute = window.activeRoute) {
+    supportsContext({ activeRoute }) {
         return activeRoute === 'frontend.search.page';
     }
 

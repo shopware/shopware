@@ -12,12 +12,11 @@ import LineItemHelper from 'src/plugin/google-analytics/line-item.helper';
 export default class AddShippingInfoOnRegisterEvent extends EventAwareAnalyticsEvent
 {
     /**
-     * @param {string} controllerName
-     * @param {string} actionName
-     * @param {string} activeRoute
+     * @param {Object} context
+     * @param {string} context.activeRoute
      * @returns {boolean}
      */
-    supports(controllerName, actionName, activeRoute = window.activeRoute) {
+    supportsContext({ activeRoute }) {
         return activeRoute === 'frontend.checkout.register.page';
     }
 

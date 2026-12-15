@@ -13,7 +13,6 @@ describe('plugin/google-analytics/events without ecommerce data', () => {
 
     afterEach(() => {
         delete window.gtagIsTagManager;
-        delete window.activeRoute;
         window.sessionStorage.clear();
         document.body.innerHTML = '';
         delete window.performance.getEntriesByType;
@@ -101,7 +100,7 @@ describe('plugin/google-analytics/events without ecommerce data', () => {
     });
 
     test('login is checked on every page, because the shopper can land anywhere', () => {
-        expect(new LoginEvent().supports(null, null, 'frontend.home.page')).toBe(true);
+        expect(new LoginEvent().supportsContext({ activeRoute: 'frontend.home.page' })).toBe(true);
     });
 
     test('sign_up reports the method through gtag on the page after the submit', () => {
@@ -177,7 +176,7 @@ describe('plugin/google-analytics/events without ecommerce data', () => {
     });
 
     test('sign_up is checked on every page, because the shopper can land anywhere', () => {
-        expect(new SignUpEvent().supports(null, null, 'frontend.checkout.confirm.page')).toBe(true);
+        expect(new SignUpEvent().supportsContext({ activeRoute: 'frontend.checkout.confirm.page' })).toBe(true);
     });
 
     test('search reports the search term through gtag', () => {
@@ -236,17 +235,11 @@ describe('plugin/google-analytics/events without ecommerce data', () => {
         expect(window.gtag).not.toHaveBeenCalled();
     });
 
-    test('the deprecated checkout_progress supports only the cart page', () => {
+    test('the deprecated checkout_progress supportsContext only the cart page', () => {
         const event = new CheckoutProgressEvent();
 
-        expect(event.supports('', '', 'frontend.checkout.cart.page')).toBe(true);
-        expect(event.supports('', '', 'frontend.detail.page')).toBe(false);
-
-        window.activeRoute = 'frontend.checkout.cart.page';
-        expect(event.supports()).toBe(true);
-
-        window.activeRoute = 'frontend.home.page';
-        expect(event.supports()).toBe(false);
+        expect(event.supportsContext({ activeRoute: 'frontend.checkout.cart.page' })).toBe(true);
+        expect(event.supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(false);
     });
 
     test('the deprecated checkout_progress reports the line items as ecommerce data', () => {

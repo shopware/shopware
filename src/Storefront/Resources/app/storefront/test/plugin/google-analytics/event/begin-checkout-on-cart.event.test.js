@@ -28,13 +28,13 @@ describe('plugin/google-analytics/events/begin-checkout-on-cart.event', () => {
         expect(CheckoutStepHelper.hasReported('add_payment_info')).toBe(false);
     });
 
-    test('supports returns true on cart page', () => {
-        expect(new BeginCheckoutOnCartEvent().supports('', '', 'frontend.checkout.cart.page')).toBe(true);
+    test('supportsContext returns true on cart page', () => {
+        expect(new BeginCheckoutOnCartEvent().supportsContext({ activeRoute: 'frontend.checkout.cart.page' })).toBe(true);
     });
 
-    test('supports returns false on other pages', () => {
-        expect(new BeginCheckoutOnCartEvent().supports('', '', 'frontend.detail.page')).toBe(false);
-        expect(new BeginCheckoutOnCartEvent().supports('', '', 'frontend.checkout.confirm.page')).toBe(false);
+    test('supportsContext returns false on other pages', () => {
+        expect(new BeginCheckoutOnCartEvent().supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(false);
+        expect(new BeginCheckoutOnCartEvent().supportsContext({ activeRoute: 'frontend.checkout.confirm.page' })).toBe(false);
     });
 
     test('fires begin_checkout event with currency and value when checkout button is clicked', () => {

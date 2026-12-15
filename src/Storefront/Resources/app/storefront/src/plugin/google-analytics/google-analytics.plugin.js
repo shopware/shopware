@@ -1,3 +1,4 @@
+import Feature from 'src/helper/feature.helper';
 import CookieStorageHelper from 'src/helper/storage/cookie-storage.helper';
 import Storage from 'src/helper/storage/storage.helper';
 import { COOKIE_CONFIGURATION_UPDATE } from 'src/plugin/cookie/cookie-configuration.plugin';
@@ -20,6 +21,7 @@ import ViewCartEvent from 'src/plugin/google-analytics/events/view-cart.event';
 import ViewItemEvent from 'src/plugin/google-analytics/events/view-item.event';
 import ViewItemListEvent from 'src/plugin/google-analytics/events/view-item-list.event';
 import ViewSearchResultsEvent from 'src/plugin/google-analytics/events/view-search-results';
+import AnalyticsEvent from 'src/plugin/google-analytics/analytics-event';
 import Plugin from 'src/plugin-system/plugin.class';
 
 /**
@@ -61,7 +63,9 @@ export default class GoogleAnalyticsPlugin extends Plugin
         gtag('js', new Date());
         gtag('config', window.gtagTrackingId, window.gtagConfig);
 
+        /** @deprecated tag:v6.9.0 - Will be removed, use activeRoute instead. */
         this.controllerName = window.controllerName;
+        /** @deprecated tag:v6.9.0 - Will be removed, use activeRoute instead. */
         this.actionName = window.actionName;
         this.activeRoute = window.activeRoute;
         this.events = [];
@@ -93,12 +97,34 @@ export default class GoogleAnalyticsPlugin extends Plugin
 
     handleEvents() {
         this.events.forEach(event => {
-            if (!event.supports(this.controllerName, this.actionName, this.activeRoute)) {
+            if (!this._isSupported(event)) {
                 return;
             }
 
             event.execute();
         });
+    }
+
+    /**
+     * An event that overrides the legacy `supports(controllerName, actionName, activeRoute)` still decides itself.
+     * Every other event is asked with `supportsContext`.
+     *
+     * @param {AnalyticsEvent} event
+     * @returns {boolean}
+     * @private
+     */
+    _isSupported(event) {
+        // @deprecated tag:v6.9.0 - Only `supportsContext` will be called.
+        if (event.supports !== AnalyticsEvent.prototype.supports) {
+            Feature.triggerDeprecationOrThrow(
+                'v6.9.0.0',
+                `Method 'supports(controllerName, actionName, activeRoute)' of \`${event.constructor.name}\` is deprecated, override 'supportsContext({ activeRoute })' instead.`,
+            );
+
+            return event.supports(this.controllerName, this.actionName, this.activeRoute);
+        }
+
+        return event.supportsContext({ activeRoute: this.activeRoute });
     }
 
     registerDefaultEvents() {

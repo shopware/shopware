@@ -5,7 +5,7 @@ export default class SearchAjaxEvent extends EventAwareAnalyticsEvent
     /**
      * @returns {boolean}
      */
-    supports() {
+    supportsContext() {
         return true;
     }
 

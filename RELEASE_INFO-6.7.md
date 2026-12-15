@@ -1096,6 +1096,21 @@ When it is enabled, the detail page of a main product that displays a variant, f
 Query string and hash are kept, and the response itself does not change.
 The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the new block `page_product_detail_displayed_variant_url` in `storefront/page/content/product-detail.html.twig`.
 
+### Controller variables are deprecated for 6.9 instead of removed in 6.8
+
+The `controllerName` and `controllerAction` Twig variables, the `is-ctl-*` and `is-act-*` body classes, and the `window.controllerName` and `window.actionName` properties stay available in 6.8.
+They are deprecated and will be removed with 6.9.
+Use the `activeRoute` Twig variable, the `is-active-route-*` body classes, and `window.activeRoute` instead.
+
+Google Analytics events decide whether they run with the new `supportsContext({ activeRoute })` method.
+Overriding `supports(controllerName, actionName, activeRoute)` still works and logs a deprecation warning when `window.debug` is enabled.
+
+```js
+supportsContext({ activeRoute }) {
+    return activeRoute === 'frontend.detail.page';
+}
+```
+
 # 6.7.17.0
 
 ## Critical Fixes

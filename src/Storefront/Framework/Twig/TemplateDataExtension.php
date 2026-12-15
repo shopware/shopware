@@ -5,6 +5,7 @@ namespace Shopware\Storefront\Framework\Twig;
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Adapter\Request\RequestParamHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\Filter\AbstractTokenFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
@@ -66,8 +67,6 @@ class TemplateDataExtension extends AbstractExtension implements GlobalsInterfac
             $navigationPathIdList,
         );
 
-        [$controllerName, $controllerAction] = $this->getControllerInfo($request);
-
         $globals = [
             'shopware' => [
                 'dateFormat' => \DATE_ATOM,
@@ -76,8 +75,6 @@ class TemplateDataExtension extends AbstractExtension implements GlobalsInterfac
                 'showStagingBanner' => $this->showStagingBanner,
             ],
             'themeId' => $themeId, /** Not used in Twig template directly, but in @see \Shopware\Storefront\Framework\Twig\Extension\ConfigExtension::getThemeId */
-            'controllerName' => $controllerName,
-            'controllerAction' => $controllerAction,
             'context' => $context,
             'activeRoute' => $request->attributes->get('_route'),
             'formViolations' => $request->attributes->get('formViolations'),
@@ -86,6 +83,15 @@ class TemplateDataExtension extends AbstractExtension implements GlobalsInterfac
             // |escape('js') is not suitable because it escapes double quotes, breaking the JSON structure.
             'jsonLdFlags' => \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_HEX_TAG | \JSON_HEX_AMP,
         ];
+
+        if (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0')) {
+            [$controllerName, $controllerAction] = $this->getControllerInfo($request);
+
+            /** @deprecated tag:v6.9.0 - Will be removed. Use the "activeRoute" variable instead */
+            $globals['controllerName'] = $controllerName;
+            /** @deprecated tag:v6.9.0 - Will be removed. Use the "activeRoute" variable instead */
+            $globals['controllerAction'] = $controllerAction;
+        }
 
         return $globals;
     }

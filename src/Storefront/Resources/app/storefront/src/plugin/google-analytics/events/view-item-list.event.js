@@ -7,7 +7,7 @@ export default class ViewItemListEvent extends EventAwareAnalyticsEvent
     /**
      * @returns {boolean}
      */
-    supports() {
+    supportsContext() {
         const listingWrapper = document.querySelector('.cms-element-product-listing-wrapper');
         return !!listingWrapper;
     }

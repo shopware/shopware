@@ -10,9 +10,9 @@ describe('plugin/google-analytics/events/remove-from-cart.event', () => {
         jest.clearAllMocks();
     });
 
-    test('supports returns true on any page', () => {
-        expect(new RemoveFromCart().supports('', '', 'frontend.checkout.cart.page')).toBe(true);
-        expect(new RemoveFromCart().supports('', '', 'frontend.detail.page')).toBe(true);
+    test('supportsContext returns true on any page', () => {
+        expect(new RemoveFromCart().supportsContext({ activeRoute: 'frontend.checkout.cart.page' })).toBe(true);
+        expect(new RemoveFromCart().supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(true);
     });
 
     test('fires remove_from_cart event with currency and value when remove button is clicked', () => {

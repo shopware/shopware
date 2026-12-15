@@ -4,14 +4,29 @@ export default class AnalyticsEvent
 
     /* eslint-disable no-unused-vars */
     /**
+     * @param {Object} context
+     * @param {string} context.activeRoute
+     * @returns {boolean}
+     */
+    supportsContext({ activeRoute }) {
+        console.warn('[Google Analytics Plugin] Method \'supportsContext\' was not overridden by `' + this.constructor.name + '`. Default return set to false.');
+        return false;
+    }
+
+    /**
+     * Subclasses of Core events may still call `super.supports(controllerName, actionName, activeRoute)`,
+     * so the legacy method answers with `supportsContext` of the event.
+     * The GoogleAnalyticsPlugin triggers the deprecation, because an overriding method never reaches this one.
+     *
+     * @deprecated tag:v6.9.0 - Will be removed, override `supportsContext({ activeRoute })` instead.
      * @param {string} controllerName
      * @param {string} actionName
      * @param {string} activeRoute
      * @returns {boolean}
      */
+    // eslint-disable-next-line sw-core-rules/require-deprecation-guard -- the removal flag v6.9.0.0 is not registered yet
     supports(controllerName, actionName, activeRoute) {
-        console.warn('[Google Analytics Plugin] Method \'supports\' was not overridden by `' + this.constructor.name + '`. Default return set to false.');
-        return false;
+        return this.supportsContext({ activeRoute });
     }
     /* eslint-enable no-unused-vars */
 

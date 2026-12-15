@@ -7,7 +7,7 @@ export default class BeginCheckoutEvent extends EventAwareAnalyticsEvent
     /**
      * @returns {boolean}
      */
-    supports() {
+    supportsContext() {
         return true;
     }
 

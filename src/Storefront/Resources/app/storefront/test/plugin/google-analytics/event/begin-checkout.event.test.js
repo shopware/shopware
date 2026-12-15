@@ -35,8 +35,8 @@ describe('plugin/google-analytics/events/begin-checkout.event', () => {
         beginCheckoutEvent._offCanvasOpened();
     }
 
-    test('supports returns true', () => {
-        expect(beginCheckoutEvent.supports('', '', 'frontend.detail.page')).toBe(true);
+    test('supportsContext returns true', () => {
+        expect(beginCheckoutEvent.supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(true);
     });
 
     test('getPluginName returns OffCanvasCart', () => {

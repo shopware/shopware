@@ -6,7 +6,7 @@ export default class RemoveFromCart extends AnalyticsEvent
     /**
      * @returns {boolean}
      */
-    supports() {
+    supportsContext() {
         return true;
     }
 

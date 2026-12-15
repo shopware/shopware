@@ -10,13 +10,13 @@ describe('plugin/google-analytics/events/add-to-cart-by-number.event', () => {
         jest.clearAllMocks();
     });
 
-    test('supports returns true on cart page', () => {
-        expect(new AddToCartByNumberEvent().supports('', '', 'frontend.checkout.cart.page')).toBe(true);
+    test('supportsContext returns true on cart page', () => {
+        expect(new AddToCartByNumberEvent().supportsContext({ activeRoute: 'frontend.checkout.cart.page' })).toBe(true);
     });
 
-    test('supports returns false on other pages', () => {
-        expect(new AddToCartByNumberEvent().supports('', '', 'frontend.detail.page')).toBe(false);
-        expect(new AddToCartByNumberEvent().supports('', '', 'frontend.home.page')).toBe(false);
+    test('supportsContext returns false on other pages', () => {
+        expect(new AddToCartByNumberEvent().supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(false);
+        expect(new AddToCartByNumberEvent().supportsContext({ activeRoute: 'frontend.home.page' })).toBe(false);
     });
 
     test('fires add_to_cart event with currency when form is submitted', () => {

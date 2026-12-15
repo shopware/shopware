@@ -7,6 +7,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Adapter\Twig\Extension;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
@@ -101,10 +102,8 @@ class TemplateDataExtensionTest extends TestCase
         static::assertArrayHasKey('themeId', $globals);
         static::assertSame($themeId, $globals['themeId']);
 
-        static::assertArrayHasKey('controllerName', $globals);
+        // @deprecated tag:v6.9.0 - Remove these assertions when the controllerName and controllerAction globals are removed permanently.
         static::assertSame('Navigation', $globals['controllerName']);
-
-        static::assertArrayHasKey('controllerAction', $globals);
         static::assertSame('index', $globals['controllerAction']);
 
         static::assertArrayHasKey('context', $globals);
@@ -115,6 +114,28 @@ class TemplateDataExtensionTest extends TestCase
 
         static::assertArrayHasKey('formViolations', $globals);
         static::assertNull($globals['formViolations']);
+    }
+
+    /**
+     * @deprecated tag:v6.9.0 - Remove when the controllerName and controllerAction globals are removed permanently.
+     */
+    public function testLegacyControllerGlobalsAreRemovedWithV69(): void
+    {
+        Feature::registerFeature('v6.9.0.0', ['default' => true]);
+
+        $request = new Request(attributes: [
+            PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT => Generator::generateSalesChannelContext(),
+            '_controller' => NavigationController::class . '::index',
+        ]);
+
+        $globals = (new TemplateDataExtension(
+            new RequestStack([$request]),
+            true,
+            new FakeConnection([]),
+        ))->getGlobals();
+
+        static::assertArrayNotHasKey('controllerName', $globals);
+        static::assertArrayNotHasKey('controllerAction', $globals);
     }
 
     public function testLandingPageResolvesNavigationIdFromLinkedCategory(): void

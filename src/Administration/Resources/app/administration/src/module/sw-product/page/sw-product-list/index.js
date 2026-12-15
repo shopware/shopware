@@ -3,6 +3,7 @@
  */
 
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
+import { createListingLoads } from 'src/app/helper/listing-load.helper';
 import template from './sw-product-list.html.twig';
 import './sw-product-list.scss';
 
@@ -63,6 +64,8 @@ export default {
             showBulkEditModal: false,
             searchConfigEntity: 'product',
             refetchOnChangeOf: 'product',
+            /** @private */
+            listingLoads: createListingLoads(this),
         };
 
         if (Shopware.Feature.isActive('v6.8.0.0')) {
@@ -322,7 +325,7 @@ export default {
          * so the grid keeps its rows and swaps them in place.
          */
         async getList({ silent = false } = {}) {
-            if (!silent) this.isLoading = true;
+            const load = this.listingLoads.start({ silent });
 
             let criteria = await Shopware.Service('filterService').mergeWithStoredFilters(
                 this.storeKey,
@@ -353,7 +356,7 @@ export default {
             this.activeFilterNumber = criteria.filters.length - 1;
 
             if (!this.entitySearchable) {
-                this.isLoading = false;
+                load.end();
                 this.total = 0;
 
                 return;
@@ -376,8 +379,7 @@ export default {
                     }
                 }
 
-                const currencyCriteria = new Criteria(1, 500);
-                currencyCriteria.addSorting(Criteria.sort('name', 'ASC', false));
+                const currencyCriteria = new Criteria(1, 500).addSorting(Criteria.sort('name', 'ASC', false));
 
                 const [products, currencies] = await Promise.all([
                     this.productRepository.search(criteria),
@@ -386,16 +388,14 @@ export default {
                         ttl: 5 * 60 * 1000,
                     }),
                 ]);
+                if (!load.end()) return;
 
                 this.total = products.total;
                 this.products = products;
-
                 this.currencies = currencies;
-                this.isLoading = false;
-
                 if (!silent) this.selection = {};
             } catch {
-                this.isLoading = false;
+                load.end();
             }
         },
 

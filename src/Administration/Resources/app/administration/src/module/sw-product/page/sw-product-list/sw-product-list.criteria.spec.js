@@ -4,6 +4,7 @@
 
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
+import { createListingLoads } from 'src/app/helper/listing-load.helper';
 import swProductList from './index';
 
 function buildCriteria(overrides = {}) {
@@ -88,6 +89,7 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
             normalizeCategoryFilters: (filters) => filters,
             productRepository: { search },
             repositoryFactory: { create: () => ({ search: jest.fn(async () => []) }) },
+            listingLoads: createListingLoads({ isLoading: false }),
         });
 
         const [variantCriteria] = search.mock.calls[0];

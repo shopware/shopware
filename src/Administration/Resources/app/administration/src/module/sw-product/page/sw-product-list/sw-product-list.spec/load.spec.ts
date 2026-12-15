@@ -23,8 +23,20 @@ function searchResult(...names: string[]): ProductSearchResult {
     );
 }
 
-function holdNextSearch(): void {
-    productSearch.mockImplementationOnce(() => new Promise(() => {}));
+// Returns the function that lets the held search finish with its result.
+function holdNextSearch(): (result: ProductSearchResult) => Promise<void> {
+    let finish: (result: ProductSearchResult) => void = () => {};
+    productSearch.mockImplementationOnce(
+        () =>
+            new Promise((resolve) => {
+                finish = resolve;
+            }),
+    );
+
+    return async (result) => {
+        finish(result);
+        await flushPromises();
+    };
 }
 
 async function createWrapper() {
@@ -59,6 +71,11 @@ describe('module/sw-product/page/sw-product-list load', () => {
         wrapper.findComponent('.sw-product-list-grid') as unknown as VueWrapper<
             ComponentPublicInstance<{ isLoading: boolean; dataSource: Product[] }>
         >;
+
+    const rowNames = () =>
+        grid()
+            .props('dataSource')
+            .map((product) => product.name);
 
     async function refresh(): Promise<void> {
         await wrapper.get('[title="sw-product.list.titleSidebarItemRefresh"]').trigger('click');
@@ -121,9 +138,9 @@ describe('module/sw-product/page/sw-product-list load', () => {
         expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual([]);
     });
 
-    describe('when an app reports changes', () => {
-        const productChange: EntityChange = { entity: 'product', ids: ['shoe-id'], operation: 'upsert' };
+    const productChange: EntityChange = { entity: 'product', ids: ['shoe-id'], operation: 'upsert' };
 
+    describe('when an app reports changes', () => {
         /** @characterization */
         it('reloads the products once with the current page and limit', async () => {
             await goToPage(2, 10);
@@ -170,6 +187,32 @@ describe('module/sw-product/page/sw-product-list load', () => {
             await publish({ entity: 'category', ids: ['category-id'], operation: 'upsert' });
 
             expect(productSearch).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('when a reload overlaps a load the merchant started', () => {
+        /** @characterization */
+        it('keeps the rows of the later load when the earlier reload finishes last', async () => {
+            const finishReload = holdNextSearch();
+            await publish(productChange);
+            productSearch.mockResolvedValueOnce(searchResult('socks'));
+            await refresh();
+
+            await finishReload(searchResult('shirt', 'shoe'));
+
+            expect(rowNames()).toEqual(['socks']);
+        });
+
+        /** @characterization */
+        it('keeps the loading state of the later load when the earlier reload finishes first', async () => {
+            const finishReload = holdNextSearch();
+            await publish(productChange);
+            holdNextSearch();
+            await refresh();
+
+            await finishReload(searchResult('shirt', 'shoe'));
+
+            expect(grid().props('isLoading')).toBe(true);
         });
     });
 });

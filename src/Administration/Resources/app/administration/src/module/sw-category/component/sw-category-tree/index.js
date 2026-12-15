@@ -219,22 +219,26 @@ export default {
         },
 
         /**
-         * Removes deleted categories and reloads the loaded and the changed ones in place. A category that is not
-         * loaded yet only appears next to loaded siblings, so a collapsed category still loads all its children.
+         * Removes deleted categories and reloads the loaded and the changed ones in place. A category whose parent
+         * has no loaded children leaves the tree, so that the parent still loads all its children once it is expanded.
          *
          * @private
          */
         async applyCategoryChanges(changes) {
-            changes
-                .filter(({ operation }) => operation === 'delete')
-                .forEach(({ ids }) => ids.forEach((id) => this.removeFromStore(id)));
-
             const ids = new Set([...Object.keys(this.loadedCategories), ...changes.flatMap((change) => change.ids)]);
             const categories = await this.categoryRepository.search(Criteria.fromCriteria(this.criteria).setIds([...ids]));
+            const parentIds = new Set(this.categories.map(({ parentId }) => parentId));
 
-            this.addCategories(
-                categories.filter(({ parentId }) => this.categories.some((category) => category.parentId === parentId)),
-            );
+            changes
+                .filter(({ operation }) => operation === 'delete')
+                .forEach((change) => change.ids.forEach((id) => this.removeFromStore(id)));
+            categories.forEach((category) => {
+                if (parentIds.has(category.parentId)) {
+                    this.addCategory(category);
+                } else {
+                    this.removeFromStore(category.id);
+                }
+            });
         },
 
         loadActiveCategory() {

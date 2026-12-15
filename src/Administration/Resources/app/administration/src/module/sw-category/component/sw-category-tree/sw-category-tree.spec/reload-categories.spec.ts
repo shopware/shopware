@@ -104,6 +104,10 @@ async function saveSelectedCategory(changes: Partial<Category> = {}): Promise<vo
 describe('src/module/sw-category/component/sw-category-tree reloading categories', () => {
     const getTreeItem = (wrapper: Wrapper, id: string) => wrapper.get(`[data-item-id="${id}"]`);
     const getName = (wrapper: Wrapper, id: string) => getTreeItem(wrapper, id).attributes('aria-label');
+    const getChildIds = (wrapper: Wrapper, id: string) =>
+        getTreeItem(wrapper, id)
+            .findAll('[data-item-id]')
+            .map((item) => item.attributes('data-item-id'));
 
     beforeEach(() => {
         serverCategories = {
@@ -186,6 +190,35 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
             await flushPromises();
 
             expect([getName(wrapper, 'sneakers'), getName(wrapper, 'boots')]).toEqual(['sneakers', 'boots']);
+        });
+
+        /** @characterization */
+        it('should move a category under its new parent in its new position', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            changeOnServer('shoes', { parentId: 'clothing' });
+            changeOnServer('shirts', { afterCategoryId: 'shoes' });
+
+            await report('upsert', 'shoes');
+
+            expect(getChildIds(wrapper, 'root')).toEqual(['clothing', 'shoes', 'shirts']);
+        });
+
+        /** @characterization */
+        it('should move a category under a collapsed parent, where it shows once the parent is expanded', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            changeOnServer('shirts', { parentId: 'shoes', afterCategoryId: 'sneakers' });
+
+            await report('upsert', 'shirts');
+            expect(getChildIds(wrapper, 'root')).toEqual(['clothing', 'shoes']);
+
+            await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__toggle').trigger('click');
+            await flushPromises();
+            expect(getChildIds(wrapper, 'root')).toEqual([
+                'clothing',
+                'shoes',
+                'sneakers',
+                'shirts',
+            ]);
         });
 
         /** @characterization */

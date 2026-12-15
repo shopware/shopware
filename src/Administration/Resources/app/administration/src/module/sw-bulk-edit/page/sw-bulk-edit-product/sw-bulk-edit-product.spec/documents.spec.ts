@@ -37,6 +37,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product documents', () => {
                 value: [{ mediaId: 'warranty', title: 'Warranty', position: 0 }],
                 mappingReferenceField: 'mediaId',
                 includeVariantCopies: true,
+                selectedIds: ['product-1', 'product-2'],
             },
         ]);
     });

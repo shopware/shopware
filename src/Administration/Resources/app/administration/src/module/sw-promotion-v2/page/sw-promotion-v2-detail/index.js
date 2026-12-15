@@ -234,6 +234,7 @@ export default {
                 });
         },
 
+        /** @private */
         onPromotionNotFound() {
             this.createNotificationError({
                 message: this.$t('sw-promotion-v2.detail.messagePromotionNotFound'),
@@ -242,6 +243,7 @@ export default {
             void this.$router.push({ name: 'sw.promotion.v2.index' });
         },
 
+        /** @private */
         hasUnsavedChanges() {
             if (!this.promotion) {
                 return false;

@@ -123,6 +123,7 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-toolset-enable` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 
 A dynamic write privilege of a translation entity names its parent, like `AclWriteValidator` checks it: creating or updating `currency_translation` needs `currency:update`, deleting it `currency:delete`.
+A write to a mapping entity such as `product_category` needs only `create` of the mapping, even for a row that exists: the DAL writes every mapping row as an insert (`REPLACE INTO`), so `AclWriteValidator` never checks `update` there, and the enforcer does not look the row up.
 Reading it needs `currency_translation:read`.
 
 ## Response format convention
@@ -360,7 +361,8 @@ App tools from `mcp.xml` carry no annotations yet.
 - `SystemConfigReadTool` (`shopware-system-config-read`) -- read shop configuration
 
 ## Write tools
-- `EntityUpsertTool` (`shopware-entity-upsert`) -- create/update entities (dryRun wraps in transaction + rollback); `mode` `create` and `update` match every record by its full primary key through `McpRecordExistence`, so an entity without an `id`, such as a translation or a mapping, is matched by its key fields
+- `EntityUpsertTool` (`shopware-entity-upsert`) -- create/update entities (dryRun wraps in transaction + rollback); `mode` `create` and `update` match every record by its full primary key through `McpRecordExistence`, so an entity without an `id`, such as a translation or a mapping, is matched by its key fields.
+  `mode` `update` on a mapping entity is refused before anything is looked up: the DAL writes every mapping row as an insert, so its `update()` fails even for a link that exists.
 - `EntityDeleteTool` (`shopware-entity-delete`) -- delete entities (dryRun shows cascade impact). Mapping entities with a composite primary key (`product_category`, `product_property`, ...) take objects naming every key field; this is how a many-to-many link is removed, because `shopware-entity-upsert` can only add links
 - `EntitySyncTool` (`shopware-entity-sync`) -- bulk writes through `SyncService`: many upsert and delete operations, also on several entities, in one call (see below)
 - `SystemConfigWriteTool` (`shopware-system-config-write`) -- update configuration values

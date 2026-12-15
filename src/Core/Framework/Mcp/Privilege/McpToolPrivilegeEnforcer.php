@@ -7,6 +7,7 @@ use Shopware\Core\Framework\Api\Acl\Role\AclRoleDefinition;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
@@ -194,6 +195,8 @@ class McpToolPrivilegeEnforcer
      * The privileges the DAL checks for the operations on the entity, see AclWriteValidator: a write to a
      * translation is checked against its parent entity, an insert or update of it needs `update` of the parent,
      * which exists already, and a delete needs `delete` of the parent. Reading a translation needs its own `read`.
+     * A mapping row is always written as an insert, a `REPLACE INTO` whether it exists or not, so writing one needs
+     * `create` of the mapping entity and never `update`.
      *
      * @param list<string> $operations
      *
@@ -202,6 +205,10 @@ class McpToolPrivilegeEnforcer
     private function dalPrivileges(string $entity, array $operations): array
     {
         $definition = $this->registry->getByEntityName($entity);
+        if ($definition instanceof MappingEntityDefinition) {
+            return array_values(array_unique(array_map(static fn (string $operation): string => $entity . ':' . ($operation === AclRoleDefinition::PRIVILEGE_UPDATE ? AclRoleDefinition::PRIVILEGE_CREATE : $operation), $operations)));
+        }
+
         if (!$definition instanceof EntityTranslationDefinition) {
             return array_map(static fn (string $operation): string => $entity . ':' . $operation, $operations);
         }
@@ -245,6 +252,11 @@ class McpToolPrivilegeEnforcer
      */
     private function operationsOfRecords(array $operations, string $entity, mixed $records, ?Context $context): array
     {
+        // Whether a mapping row exists changes nothing, the DAL inserts it either way, see dalPrivileges().
+        if ($this->registry->getByEntityName($entity) instanceof MappingEntityDefinition) {
+            return $operations;
+        }
+
         $decoded = \is_string($records) ? json_decode($records, true) : null;
 
         if (!\is_array($decoded)) {

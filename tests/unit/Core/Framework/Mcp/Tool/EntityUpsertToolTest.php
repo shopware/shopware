@@ -455,38 +455,25 @@ class EntityUpsertToolTest extends TestCase
         static::assertFalse($result->isError());
     }
 
-    public function testModeUpdateMatchesARowOfAMappingEntityByItsPrimaryKey(): void
-    {
-        $category = Uuid::randomHex();
-        $tag = Uuid::randomHex();
-
-        $repository = $this->createMock(EntityRepository::class);
-        $repository->expects($this->once())->method('update')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
-
-        $payload = json_encode(['categoryId' => $category, 'tagId' => $tag], \JSON_THROW_ON_ERROR);
-        $result = ($this->createTool($repository, definition: $this->categoryTagDefinition(), stored: [$category . '|' . $tag]))('category_tag', $payload, false, 'update');
-
-        static::assertFalse($result->isError());
-    }
-
-    public function testModeUpdateFailsForAMissingOrIncompleteRowOfAMappingEntity(): void
+    /**
+     * The DAL writes every mapping row as an insert, so its update() fails for any row. The tool refuses the mode
+     * before it looks anything up or writes, for a stored link as for an incomplete one.
+     */
+    public function testModeUpdateOfAMappingEntityIsRefusedWithoutALookupOrAWrite(): void
     {
         $category = Uuid::randomHex();
         $tag = Uuid::randomHex();
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->expects($this->never())->method('update');
+        $repository->expects($this->never())->method('upsert');
 
-        $payload = json_encode([['categoryId' => $category, 'tagId' => $tag], ['categoryId' => $category], ['tagId' => $tag]], \JSON_THROW_ON_ERROR);
-        $result = ($this->createTool($repository, definition: $this->categoryTagDefinition(), stored: []))('category_tag', $payload, false, 'update');
+        $payload = json_encode([['categoryId' => $category, 'tagId' => $tag], ['categoryId' => $category]], \JSON_THROW_ON_ERROR);
+        $result = ($this->createTool($repository, definition: $this->categoryTagDefinition(), stored: null))('category_tag', $payload, false, 'update');
 
         static::assertTrue($result->isError());
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-        static::assertSame([
-            ['recordIndex' => 0, 'primaryKey' => ['categoryId' => $category, 'tagId' => $tag], 'problem' => 'does not exist, mode "update" would create it'],
-            ['recordIndex' => 1, 'problem' => 'has no complete primary key (categoryId, tagId), mode "update" needs an existing record'],
-            ['recordIndex' => 2, 'problem' => 'has no complete primary key (categoryId, tagId), mode "update" needs an existing record'],
-        ], $result->error->details['records']);
+        static::assertStringStartsWith('Entity "category_tag" is a mapping', $result->error->message);
     }
 
     /**

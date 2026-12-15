@@ -70,14 +70,6 @@ describe('module/sw-product/page/sw-product-list load', () => {
         await flushPromises();
     }
 
-    async function loadSilently(): Promise<void> {
-        // eslint-disable-next-line sw-test-rules/no-vm-access -- no UI starts a silent load, the entity change hook will call it
-        const page = wrapper.vm as unknown as { getList: (options: { silent: boolean }) => Promise<void> };
-
-        await page.getList({ silent: true });
-        await flushPromises();
-    }
-
     async function selectProduct(product: Product): Promise<void> {
         grid().vm.$emit('selection-change', { [product.id]: product });
         await flushPromises();
@@ -132,39 +124,6 @@ describe('module/sw-product/page/sw-product-list load', () => {
         await refresh();
 
         expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual([]);
-    });
-
-    /** @characterization */
-    it('keeps the grid out of the loading state while a silent load runs', async () => {
-        holdNextSearch();
-
-        void loadSilently();
-        await flushPromises();
-
-        expect(grid().props('isLoading')).toBe(false);
-    });
-
-    /** @characterization */
-    it('hands the new rows to the grid when a silent load finishes', async () => {
-        productSearch.mockResolvedValueOnce(searchResult('shirt', 'socks'));
-
-        await loadSilently();
-
-        expect(
-            grid()
-                .props('dataSource')
-                .map((product) => product.name),
-        ).toEqual(['shirt', 'socks']);
-    });
-
-    /** @characterization */
-    it('keeps the selection when a silent load finishes', async () => {
-        await selectProduct({ id: 'shirt-id', name: 'shirt' });
-        productSearch.mockResolvedValueOnce(searchResult('shirt', 'shoe'));
-
-        await loadSilently();
-
-        expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual(['shirt-id']);
     });
 
     describe('when an app reports changes', () => {

@@ -9,7 +9,7 @@ async function createWrapper({
     calls = [],
 } = {}) {
     const salesChannelRepository = {
-        search: jest.fn(() => Promise.resolve(salesChannels)),
+        search: jest.fn(() => Promise.resolve(JSON.parse(JSON.stringify(salesChannels)))),
     };
     const salesChannelFileRepository = {
         route: '/sales-channel-file',
@@ -20,13 +20,19 @@ async function createWrapper({
             calls.push(`sync ${fileList.length} files`);
             await syncFiles(fileList);
 
-            fileList
-                .filter((file) => file.salesChannelId)
-                .forEach((file) => {
+            fileList.forEach((file) => {
+                if (file.salesChannelId) {
                     salesChannels
                         .find((salesChannel) => salesChannel.id === file.salesChannelId)
                         .salesChannelFiles.push({ fileName: file.fileName, enabled: true });
-                });
+
+                    return;
+                }
+
+                salesChannels
+                    .flatMap((salesChannel) => salesChannel.salesChannelFiles)
+                    .find((storedFile) => storedFile.fileName === file.fileName).enabled = true;
+            });
         }),
     };
 
@@ -114,22 +120,22 @@ describe('src/module/sw-first-run-wizard/view/sw-first-run-wizard-defaults', () 
 
     /** @characterization */
     it('should switch on agentic files that a merchant switched off', async () => {
-        const switchedOffFile = { fileName: 'llms.txt', enabled: false };
-        const otherFamilyFile = { fileName: 'robots.txt', enabled: false };
         const { wrapper, salesChannelFileRepository } = await createWrapper({
             salesChannels: [
                 {
                     id: 'storefront',
-                    salesChannelFiles: [switchedOffFile, otherFamilyFile, { fileName: 'AGENTS.md', enabled: true }],
+                    salesChannelFiles: [
+                        { fileName: 'llms.txt', enabled: false },
+                        { fileName: 'robots.txt', enabled: false },
+                        { fileName: 'AGENTS.md', enabled: true },
+                    ],
                 },
             ],
         });
 
         await clickNext(wrapper);
 
-        expect([...salesChannelFileRepository.sync.mock.calls[0][0]]).toEqual([switchedOffFile]);
-        expect(switchedOffFile.enabled).toBe(true);
-        expect(otherFamilyFile.enabled).toBe(false);
+        expect([...salesChannelFileRepository.sync.mock.calls[0][0]]).toEqual([{ fileName: 'llms.txt', enabled: true }]);
         expect(wrapper.emitted('frw-redirect')).toEqual([['sw.first.run.wizard.index.mailer.selection']]);
     });
 
@@ -161,6 +167,38 @@ describe('src/module/sw-first-run-wizard/view/sw-first-run-wizard-defaults', () 
         );
         expect(wrapper.emitted('frw-redirect')).toBeUndefined();
         expect(nextButton(wrapper).disabled).toBe(false);
+    });
+
+    /** @characterization */
+    it('should switch on a switched-off file again when retrying after a failed request', async () => {
+        let failFirstRequest = true;
+        const { wrapper, salesChannelFileRepository } = await createWrapper({
+            salesChannels: [
+                {
+                    id: 'storefront',
+                    salesChannelFiles: [
+                        { fileName: 'llms.txt', enabled: false },
+                        { fileName: 'AGENTS.md', enabled: true },
+                    ],
+                },
+            ],
+            syncFiles: () => {
+                if (failFirstRequest) {
+                    failFirstRequest = false;
+
+                    return Promise.reject(new Error('write failed'));
+                }
+
+                return Promise.resolve();
+            },
+        });
+
+        await clickNext(wrapper);
+        await clickNext(wrapper);
+
+        expect(salesChannelFileRepository.sync).toHaveBeenCalledTimes(2);
+        expect([...salesChannelFileRepository.sync.mock.calls[1][0]]).toEqual([{ fileName: 'llms.txt', enabled: true }]);
+        expect(wrapper.emitted('frw-redirect')).toEqual([['sw.first.run.wizard.index.mailer.selection']]);
     });
 
     /** @characterization */

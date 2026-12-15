@@ -144,8 +144,12 @@ export default Shopware.Component.wrapComponentConfig({
                 files.add(file);
             });
 
-            await this.salesChannelFileRepository.sync(files);
-            await this.loadSalesChannels();
+            try {
+                await this.salesChannelFileRepository.sync(files);
+            } finally {
+                // The switched-on flags above live on the loaded entities, so a retry needs them reloaded.
+                await this.loadSalesChannels();
+            }
         },
     },
 });

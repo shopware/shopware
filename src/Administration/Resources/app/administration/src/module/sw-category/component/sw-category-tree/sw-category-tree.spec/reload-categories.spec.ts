@@ -246,6 +246,24 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         });
 
         /** @characterization */
+        it('should move the selected category under a collapsed parent, also when the detail page reloads it', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            changeOnServer('shirts', { parentId: 'shoes', afterCategoryId: 'sneakers' });
+
+            await report('upsert', 'shirts');
+            await saveSelectedCategory();
+            await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__toggle').trigger('click');
+            await flushPromises();
+
+            expect(getChildIds(wrapper, 'root')).toEqual([
+                'clothing',
+                'shoes',
+                'sneakers',
+                'shirts',
+            ]);
+        });
+
+        /** @characterization */
         it('should show a new subcategory of an expanded category whose subcategories were all deleted', async () => {
             const wrapper = await createWrapperWithSelectedCategory();
             await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__toggle').trigger('click');

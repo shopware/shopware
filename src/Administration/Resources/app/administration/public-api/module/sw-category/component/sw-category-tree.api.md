@@ -73,6 +73,7 @@ methods
   onGetTreeItems(parentId: any): Promise<any>
   onUpdatePositions(arg0: any): any
   openInitialTree(): any
+  placeCategories(categories: any, showsAnyway: any): any  [private]
   reloadCategories(ids: any): Promise<any>  [private]
   removeFromStore(id: any): any
   syncProducts(categoryId: any): any  [deprecated tag:v6.8.0]

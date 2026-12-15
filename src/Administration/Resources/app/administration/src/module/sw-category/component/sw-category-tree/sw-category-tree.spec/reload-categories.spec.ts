@@ -385,6 +385,25 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         });
 
         /** @characterization */
+        it('should reload a saved new category only after the running refresh', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            const finishRefresh = holdNextSearch();
+            await report('upsert', 'shoes');
+            changeOnServer('root', { name: 'Catalogue' });
+            search.mockClear();
+
+            await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__after-action').trigger('click');
+            await wrapper.get('.sw-tree-detail__edit-tree-item').setValue('Boots');
+            await flushPromises();
+            expect(search).not.toHaveBeenCalled();
+
+            finishRefresh();
+            await flushPromises();
+            expect(search).toHaveBeenCalledTimes(1);
+            expect(getName(wrapper, 'root')).toBe('Catalogue');
+        });
+
+        /** @characterization */
         it('should reload the saved category also when the reported changes fail to refresh', async () => {
             jest.spyOn(console, 'error').mockImplementation();
             const wrapper = await createWrapperWithSelectedCategory();

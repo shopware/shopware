@@ -57,6 +57,12 @@ export default {
             isLoadingInitialData: true,
             loadedParentIds: [],
             sortable: this.allowEdit,
+            /**
+             * Reloads saved categories after the running refresh, see useCategoryTreeRefresh().
+             *
+             * @private
+             */
+            requestCategoryReload: null,
         };
     },
 
@@ -175,7 +181,7 @@ export default {
 
     methods: {
         createdComponent() {
-            useCategoryTreeRefresh(this);
+            this.requestCategoryReload = useCategoryTreeRefresh(this);
 
             if (this.category !== null) {
                 this.openInitialTree();
@@ -541,7 +547,7 @@ export default {
 
             newCategory.save = () => {
                 return this.categoryRepository.save(newCategory).then(() => {
-                    this.reloadCategories([newCategory.id, parentId]).then(() => {
+                    this.requestCategoryReload([newCategory.id, parentId]).then(() => {
                         this.sortable = this.allowEdit;
                     });
                 });

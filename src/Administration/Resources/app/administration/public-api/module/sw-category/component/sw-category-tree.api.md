@@ -33,6 +33,7 @@ data
   linkContext: any
   loadedCategories: any
   loadedParentIds: any
+  requestCategoryReload: any  [private]
   sortable: any
   translationContext: any
 

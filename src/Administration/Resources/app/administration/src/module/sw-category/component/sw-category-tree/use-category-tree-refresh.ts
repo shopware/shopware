@@ -18,20 +18,35 @@ type CategoryTree = {
     reloadCategories(ids: Array<string | null>): Promise<void>;
 };
 
+type Reload = { ids: Array<string | null>; done: () => void };
+
 /**
  * Refreshes the category tree in place after the selected category is saved and when apps report category changes.
  * One refresh runs at a time; what is requested meanwhile is applied together in one more refresh.
- * Call it in `created()`.
+ * Call it in `created()`. Returns the function that requests a reload of other saved categories in that order;
+ * it resolves once they are reloaded.
  *
  * @private
  */
-export default function useCategoryTreeRefresh(tree: CategoryTree): void {
+export default function useCategoryTreeRefresh(tree: CategoryTree): (ids: Array<string | null>) => Promise<void> {
     const reportedChanges: EntityChange[] = [];
-    const savedCategoryIds: Array<string | null> = [];
+    const reloads: Reload[] = [];
+
+    async function reload(requested: Reload[]): Promise<void> {
+        if (requested.length === 0) {
+            return;
+        }
+
+        try {
+            await tree.reloadCategories(requested.flatMap(({ ids }) => ids));
+        } finally {
+            requested.forEach(({ done }) => done());
+        }
+    }
 
     const requestRefresh = useLatestWinsRunner(async () => {
         const changes = reportedChanges.splice(0);
-        const ids = savedCategoryIds.splice(0);
+        const requested = reloads.splice(0);
 
         try {
             if (changes.length > 0) {
@@ -39,11 +54,16 @@ export default function useCategoryTreeRefresh(tree: CategoryTree): void {
             }
         } finally {
             // The saved categories are reloaded also when the reported changes fail to apply.
-            if (ids.length > 0) {
-                await tree.reloadCategories(ids);
-            }
+            await reload(requested);
         }
     });
+
+    function requestReload(ids: Array<string | null>): Promise<void> {
+        return new Promise((done) => {
+            reloads.push({ ids, done });
+            requestRefresh();
+        });
+    }
 
     useEntityChangeListener('category', ({ changes }) => {
         reportedChanges.push(...changes);
@@ -58,13 +78,14 @@ export default function useCategoryTreeRefresh(tree: CategoryTree): void {
                 return;
             }
 
-            savedCategoryIds.push(
+            void requestReload([
                 previous.id,
                 ...previous.navigationSalesChannels.map((salesChannel) => salesChannel.navigationCategoryId),
                 ...previous.footerSalesChannels.map((salesChannel) => salesChannel.footerCategoryId),
                 ...previous.serviceSalesChannels.map((salesChannel) => salesChannel.serviceCategoryId),
-            );
-            requestRefresh();
+            ]);
         },
     );
+
+    return requestReload;
 }

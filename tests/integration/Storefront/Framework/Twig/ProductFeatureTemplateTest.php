@@ -50,6 +50,17 @@ class ProductFeatureTemplateTest extends TestCase
         static::assertStringContainsString('11.9', $output);
     }
 
+    public function testDatetimeCustomFieldIsFormattedForTheRequestLocale(): void
+    {
+        $formatter = new \IntlDateFormatter('de-DE', \IntlDateFormatter::MEDIUM, \IntlDateFormatter::SHORT, date_default_timezone_get());
+        $expected = $formatter->format(new \DateTimeImmutable('2030-12-31T14:00:00+00:00'));
+        static::assertIsString($expected);
+
+        $output = $this->renderFeature(CustomFieldTypes::DATETIME, ['content' => '2030-12-31T14:00:00+00:00'], 'de-DE');
+
+        static::assertStringContainsString($expected, $output);
+    }
+
     /**
      * Line items of orders placed before select, entity and price custom fields were resolved carry
      * no display value, so there is nothing to render for them.
@@ -71,7 +82,7 @@ class ProductFeatureTemplateTest extends TestCase
     /**
      * @param array<string, mixed> $value
      */
-    private function renderFeature(string $type, array $value): string
+    private function renderFeature(string $type, array $value, ?string $locale = null): string
     {
         $context = $this->createSalesChannelContext();
 
@@ -85,6 +96,6 @@ class ProductFeatureTemplateTest extends TestCase
                     'type' => ProductFeatureSetDefinition::TYPE_PRODUCT_CUSTOM_FIELD,
                 ],
             ],
-        ], $context);
+        ], $context, $locale);
     }
 }

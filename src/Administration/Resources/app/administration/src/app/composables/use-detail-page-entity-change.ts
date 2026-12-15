@@ -56,6 +56,29 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
     const router = useRouter();
     const scope = effectScope(true);
     let unsubscribe: (() => void) | null = null;
+    let running = false;
+    let queued: (() => Promise<void>) | null = null;
+
+    /**
+     * Runs one job at a time. A job that arrives meanwhile replaces the queued one.
+     */
+    async function schedule(job: () => Promise<void>): Promise<void> {
+        queued = job;
+
+        if (running) {
+            return;
+        }
+
+        running = true;
+
+        while (queued) {
+            const next = queued;
+            queued = null;
+            await next();
+        }
+
+        running = false;
+    }
 
     function saveFinished(): Promise<void> {
         if (!options.isSaving()) {
@@ -126,7 +149,7 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
             return;
         }
 
-        void refresh(extension);
+        void schedule(() => refresh(extension));
     }
 
     onMounted(() => {

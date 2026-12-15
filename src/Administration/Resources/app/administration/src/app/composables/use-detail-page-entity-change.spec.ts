@@ -179,6 +179,41 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         expect(reload).toHaveBeenCalled();
     });
 
+    describe('reloading one at a time', () => {
+        const upsert: EntityChange = { entity: 'product', ids: ['product-1'], operation: 'upsert' };
+
+        function controlledReload() {
+            const finishers: Array<(failure?: Error) => void> = [];
+            const reload = jest.fn(
+                () =>
+                    new Promise<void>((resolve, reject) => {
+                        finishers.push((failure) => (failure ? reject(failure) : resolve()));
+                    }),
+            );
+
+            return { reload, finish: (failure?: Error) => finishers.shift()?.(failure) };
+        }
+
+        /** @characterization */
+        it('should reload once more after the running reload, however many changes arrive meanwhile', async () => {
+            const { reload, finish } = controlledReload();
+            await openDetailPage(reload);
+
+            publish([upsert]);
+            publish([upsert]);
+            publish([upsert]);
+            await flushPromises();
+            expect(reload).toHaveBeenCalledTimes(1);
+
+            finish();
+            await flushPromises();
+            finish();
+            await flushPromises();
+
+            expect(reload).toHaveBeenCalledTimes(2);
+        });
+    });
+
     /** @characterization */
     it('should tell the merchant who deleted the record and open the listing', async () => {
         const { reload, router } = await openDetailPage();

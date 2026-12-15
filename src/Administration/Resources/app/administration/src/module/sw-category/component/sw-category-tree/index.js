@@ -212,17 +212,19 @@ export default {
         },
 
         /**
-         * Reloads the given categories in place. The tree is not reset,
+         * Reloads the given categories and former entry points in place. The tree is not reset,
          * so expanded and checked categories stay as they are.
          *
          * @private
          */
-        reloadCategories(ids) {
-            const criteria = Criteria.fromCriteria(this.criteria).setIds([...new Set(ids)].filter((id) => id !== null));
+        reloadCategories(ids, formerEntryPointIds) {
+            const allIds = [...new Set([...ids, ...formerEntryPointIds])].filter((id) => id !== null);
 
-            return this.categoryRepository.search(criteria).then((categories) => {
-                // A category whose parent is not in the tree shows at its top level.
-                this.placeCategories(categories, ({ parentId }) => !(parentId in this.loadedCategories));
+            return this.categoryRepository.search(Criteria.fromCriteria(this.criteria).setIds(allIds)).then((categories) => {
+                // A former entry point whose parent is not in the tree shows at its top level, unlike a saved category.
+                this.placeCategories(categories, ({ id, parentId }) => {
+                    return formerEntryPointIds.includes(id) && !ids.includes(id) && !(parentId in this.loadedCategories);
+                });
             });
         },
 

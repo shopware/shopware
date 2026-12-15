@@ -248,6 +248,25 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         });
 
         /** @characterization */
+        it('should move the selected entry point under a parent that is not loaded, where it shows once expanded', async () => {
+            changeOnServer('shirts', { navigationSalesChannels: [{ id: 'storefront', navigationCategoryId: 'shirts' }] });
+            const wrapper = await createWrapperWithSelectedCategory();
+            serverCategories.running = createCategory('running', 'sneakers');
+            changeOnServer('sneakers', { childCount: 2 });
+            changeOnServer('shirts', { parentId: 'sneakers', afterCategoryId: 'running' });
+
+            await report('upsert', 'shirts');
+            await saveSelectedCategory();
+            expect(wrapper.find('[data-item-id="shirts"]').exists()).toBe(false);
+
+            await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__toggle').trigger('click');
+            await flushPromises();
+            await getTreeItem(wrapper, 'sneakers').get('.sw-tree-item__toggle').trigger('click');
+            await flushPromises();
+            expect(getChildIds(wrapper, 'shoes')).toEqual(['sneakers', 'running', 'shirts']);
+        });
+
+        /** @characterization */
         it('should show a new subcategory of an expanded category whose subcategories were all deleted', async () => {
             const wrapper = await createWrapperWithSelectedCategory();
             await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__toggle').trigger('click');

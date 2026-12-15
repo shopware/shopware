@@ -12,10 +12,12 @@ type SavedCategory = {
     serviceSalesChannels: Array<{ serviceCategoryId: string | null }>;
 };
 
+type Ids = Array<string | null>;
+
 type CategoryTree = {
     readonly category: SavedCategory | null;
     applyCategoryChanges(changes: EntityChange[]): Promise<void>;
-    reloadCategories(ids: Array<string | null>): Promise<void>;
+    reloadCategories(ids: Ids, formerEntryPointIds: Ids): Promise<void>;
 };
 
 /**
@@ -26,9 +28,9 @@ type CategoryTree = {
  *
  * @private
  */
-export default function useCategoryTreeRefresh(tree: CategoryTree): (ids: Array<string | null>) => Promise<void> {
+export default function useCategoryTreeRefresh(tree: CategoryTree): (ids: Ids) => Promise<void> {
     const reportedChanges: EntityChange[] = [];
-    const reloads: Array<{ ids: Array<string | null>; done: () => void }> = [];
+    const reloads: Array<{ ids: Ids; formerEntryPointIds: Ids; done: () => void }> = [];
 
     const requestRefresh = useLatestWinsRunner(async () => {
         const changes = reportedChanges.splice(0);
@@ -41,16 +43,19 @@ export default function useCategoryTreeRefresh(tree: CategoryTree): (ids: Array<
         } finally {
             // The saved categories are reloaded also when the reported changes fail to apply.
             if (requested.length > 0) {
-                await tree.reloadCategories(requested.flatMap(({ ids }) => ids)).finally(() => {
-                    requested.forEach(({ done }) => done());
-                });
+                await tree
+                    .reloadCategories(
+                        requested.flatMap(({ ids }) => ids),
+                        requested.flatMap(({ formerEntryPointIds }) => formerEntryPointIds),
+                    )
+                    .finally(() => requested.forEach(({ done }) => done()));
             }
         }
     });
 
-    function requestReload(ids: Array<string | null>): Promise<void> {
+    function requestReload(ids: Ids, formerEntryPointIds: Ids = []): Promise<void> {
         return new Promise((done) => {
-            reloads.push({ ids, done });
+            reloads.push({ ids, formerEntryPointIds, done });
             requestRefresh();
         });
     }
@@ -68,12 +73,14 @@ export default function useCategoryTreeRefresh(tree: CategoryTree): (ids: Array<
                 return;
             }
 
-            void requestReload([
-                previous.id,
-                ...previous.navigationSalesChannels.map((salesChannel) => salesChannel.navigationCategoryId),
-                ...previous.footerSalesChannels.map((salesChannel) => salesChannel.footerCategoryId),
-                ...previous.serviceSalesChannels.map((salesChannel) => salesChannel.serviceCategoryId),
-            ]);
+            void requestReload(
+                [previous.id],
+                [
+                    ...previous.navigationSalesChannels.map((salesChannel) => salesChannel.navigationCategoryId),
+                    ...previous.footerSalesChannels.map((salesChannel) => salesChannel.footerCategoryId),
+                    ...previous.serviceSalesChannels.map((salesChannel) => salesChannel.serviceCategoryId),
+                ],
+            );
         },
     );
 

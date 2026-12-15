@@ -972,8 +972,9 @@ and only for entities that app holds a privilege on: create, read, update, delet
 Invalid changes are dropped and logged to the browser console.
 
 List pages built on the `listing` mixin or the `useListing` composable opt in by setting `refetchOnChangeOf` to the entity they list.
-While mounted, they then refetch through their own `getList({ silent: true })` with their current criteria, running one refetch at a time with at most one queued.
-If the current page comes back empty, the listing goes back one page.
+When an app changes that entity, they reload with their current filters, search term, sorting and page through their own `getList({ silent: true })`,
+so that the page can keep its rows instead of showing its loader.
+If deletions empty the current page, the listing goes back one page.
 
 ### User verification before sensitive actions through `userVerificationService`
 

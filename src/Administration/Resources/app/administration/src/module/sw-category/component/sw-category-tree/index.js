@@ -154,22 +154,12 @@ export default {
 
             // reload after save
             if (oldVal && newVal.id === oldVal.id) {
-                const affectedCategoryIds = [
+                this.reloadCategories([
                     newVal.id,
                     ...oldVal.navigationSalesChannels.map((salesChannel) => salesChannel.navigationCategoryId),
                     ...oldVal.footerSalesChannels.map((salesChannel) => salesChannel.footerCategoryId),
                     ...oldVal.serviceSalesChannels.map((salesChannel) => salesChannel.serviceCategoryId),
-                ];
-
-                const criteria = Criteria.fromCriteria(this.criteria).setIds(
-                    affectedCategoryIds.filter((value, index, self) => {
-                        return value !== null && self.indexOf(value) === index;
-                    }),
-                );
-
-                this.categoryRepository.search(criteria).then((categories) => {
-                    this.addCategories(categories);
-                });
+                ]);
 
                 return;
             }
@@ -215,6 +205,24 @@ export default {
                 return this.loadActiveCategory().then(() => {
                     this.isLoadingInitialData = false;
                 });
+            });
+        },
+
+        /**
+         * Reloads the given categories, or all loaded ones, in place. The tree is not reset,
+         * so expanded and checked categories stay as they are.
+         */
+        reloadCategories(ids = Object.keys(this.loadedCategories)) {
+            const categoryIds = [...new Set(ids)].filter((id) => id !== null);
+
+            if (categoryIds.length === 0) {
+                return Promise.resolve();
+            }
+
+            const criteria = Criteria.fromCriteria(this.criteria).setIds(categoryIds);
+
+            return this.categoryRepository.search(criteria).then((categories) => {
+                this.addCategories(categories);
             });
         },
 

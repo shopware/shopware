@@ -616,7 +616,7 @@ class EntityExtensionTest extends TestCase
         static::assertInstanceOf(JsonField::class, $data);
 
         $propertyNames = array_map(
-            static fn (Field $field) => $field->getPropertyName(),
+            static fn (Field $field): string => $field->getPropertyName(),
             $data->getPropertyMapping()
         );
         static::assertSame(['gross', 'net', 'foo', 'extended'], $propertyNames);

@@ -14,19 +14,19 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelCurrency\SalesChannelCurrencyDefinition;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelLanguage\SalesChannelLanguageDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * @internal
@@ -38,25 +38,16 @@ class SalesChannelValidatorTest extends TestCase
 
     private const INSERT_VALIDATION_MESSAGE = 'The sales channel with id "%s" does not have a default sales channel language id in the language list.';
     private const UPDATE_VALIDATION_MESSAGE = 'Cannot update default language id because the given id is not in the language list of sales channel with id "%s"';
-    private const DELETE_VALIDATION_MESSAGE = 'Cannot delete default language id from language list of the sales channel with id "%s".';
-
-    private const CURRENCY_INSERT_VALIDATION_MESSAGE = 'The sales channel with id "%s" does not have a default sales channel currency id in the currency list.';
-    private const CURRENCY_UPDATE_VALIDATION_MESSAGE = 'Cannot update default currency id because the given id is not in the currency list of sales channel with id "%s"';
-    private const CURRENCY_DELETE_VALIDATION_MESSAGE = 'Cannot delete default currency id from currency list of the sales channel with id "%s".';
 
     public function testCreateSalesChannelRequiresSystemLanguageName(): void
     {
         $data = $this->getSalesChannelData(Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM, [Defaults::LANGUAGE_SYSTEM]);
         unset($data['name']);
 
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation('This value should not be blank.', 'This value should not be blank.', [], null, '/name', null),
-            ]),
-            '/0/translations/' . Defaults::LANGUAGE_SYSTEM
-        ));
-
-        $this->createSalesChannelAndRethrowConstraintViolation($data);
+        WriteViolations::assertRejectedAt(
+            ['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR],
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext())
+        );
     }
 
     /**
@@ -312,31 +303,13 @@ class SalesChannelValidatorTest extends TestCase
 
     public function testPreventDeletionOfDefaultLanguageId(): void
     {
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation(
-                    \sprintf(self::DELETE_VALIDATION_MESSAGE, TestDefaults::SALES_CHANNEL),
-                    null,
-                    [],
-                    '',
-                    null,
-                    null,
-                ),
-            ]),
-        ));
-
-        try {
-            $this->getSalesChannelLanguageRepository()->delete([[
+        WriteViolations::assertRejected(
+            ['SYSTEM__CANNOT_DELETE_DEFAULT_LANGUAGE_ID'],
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelLanguageRepository()->delete([[
                 'salesChannelId' => TestDefaults::SALES_CHANNEL,
                 'languageId' => Defaults::LANGUAGE_SYSTEM,
-            ]], Context::createDefaultContext());
-        } catch (WriteException $e) {
-            foreach ($e->getExceptions() as $inner) {
-                throw $inner;
-            }
-
-            throw $e;
-        }
+            ]], Context::createDefaultContext()),
+        );
     }
 
     public function testChangingTheDefaultLanguageAndRemovingThePreviousDefaultInOneWrite(): void
@@ -375,20 +348,10 @@ class SalesChannelValidatorTest extends TestCase
         $data = $this->getSalesChannelData($id, Defaults::LANGUAGE_SYSTEM, [Defaults::LANGUAGE_SYSTEM]);
         $data['currencies'] = [];
 
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation(
-                    \sprintf(self::CURRENCY_INSERT_VALIDATION_MESSAGE, $id),
-                    null,
-                    [],
-                    '',
-                    null,
-                    null,
-                ),
-            ]),
-        ));
-
-        $this->createSalesChannelAndRethrowConstraintViolation($data);
+        WriteViolations::assertRejected(
+            ['SYSTEM__NO_GIVEN_DEFAULT_CURRENCY_ID'],
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext()),
+        );
     }
 
     public function testCurrencyValidationFailsWhenUpdatingDefaultToUnassignedCurrency(): void
@@ -398,52 +361,24 @@ class SalesChannelValidatorTest extends TestCase
             $this->getSalesChannelData($id, Defaults::LANGUAGE_SYSTEM, [Defaults::LANGUAGE_SYSTEM]),
         ], Context::createDefaultContext());
 
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation(
-                    \sprintf(self::CURRENCY_UPDATE_VALIDATION_MESSAGE, $id),
-                    null,
-                    [],
-                    '',
-                    null,
-                    null,
-                ),
-            ]),
-        ));
-
-        try {
-            $this->getSalesChannelRepository()->update([[
+        WriteViolations::assertRejected(
+            ['SYSTEM__CANNOT_UPDATE_DEFAULT_CURRENCY_ID'],
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelRepository()->update([[
                 'id' => $id,
                 'currencyId' => Uuid::randomHex(),
-            ]], Context::createDefaultContext());
-        } catch (WriteException $e) {
-            $this->rethrowConstraintViolation($e);
-        }
+            ]], Context::createDefaultContext()),
+        );
     }
 
     public function testCurrencyValidationPreventsDefaultCurrencyRemoval(): void
     {
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation(
-                    \sprintf(self::CURRENCY_DELETE_VALIDATION_MESSAGE, TestDefaults::SALES_CHANNEL),
-                    null,
-                    [],
-                    '',
-                    null,
-                    null,
-                ),
-            ]),
-        ));
-
-        try {
-            $this->getSalesChannelCurrencyRepository()->delete([[
+        WriteViolations::assertRejected(
+            ['SYSTEM__CANNOT_DELETE_DEFAULT_CURRENCY_ID'],
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelCurrencyRepository()->delete([[
                 'salesChannelId' => TestDefaults::SALES_CHANNEL,
                 'currencyId' => Defaults::CURRENCY,
-            ]], Context::createDefaultContext());
-        } catch (WriteException $e) {
-            $this->rethrowConstraintViolation($e);
-        }
+            ]], Context::createDefaultContext()),
+        );
     }
 
     public function testChangingDefaultCurrencyAndRemovingPreviousDefaultInOneWrite(): void
@@ -501,28 +436,10 @@ class SalesChannelValidatorTest extends TestCase
         $data = $this->getSalesChannelData($id, Defaults::LANGUAGE_SYSTEM);
         $data['typeId'] = Defaults::SALES_CHANNEL_TYPE_AGENTIC_COMMERCE;
 
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation(
-                    \sprintf(self::INSERT_VALIDATION_MESSAGE, $id),
-                    null,
-                    [],
-                    '',
-                    null,
-                    null,
-                ),
-            ]),
-        ));
-
-        try {
-            $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext());
-        } catch (WriteException $e) {
-            foreach ($e->getExceptions() as $inner) {
-                throw $inner;
-            }
-
-            throw $e;
-        }
+        WriteViolations::assertRejected(
+            ['SYSTEM__NO_GIVEN_DEFAULT_LANGUAGE_ID'],
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext()),
+        );
     }
 
     public function testAgenticCommerceSalesChannelValidationSucceedsWithLanguageEntry(): void
@@ -545,28 +462,10 @@ class SalesChannelValidatorTest extends TestCase
         $data = $this->getSalesChannelData($id, Defaults::LANGUAGE_SYSTEM);
         $data['typeId'] = Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON;
 
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation(
-                    \sprintf(self::INSERT_VALIDATION_MESSAGE, $id),
-                    null,
-                    [],
-                    '',
-                    null,
-                    null,
-                ),
-            ]),
-        ));
-
-        try {
-            $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext());
-        } catch (WriteException $e) {
-            foreach ($e->getExceptions() as $inner) {
-                throw $inner;
-            }
-
-            throw $e;
-        }
+        WriteViolations::assertRejected(
+            ['SYSTEM__NO_GIVEN_DEFAULT_LANGUAGE_ID'],
+            fn (): EntityWrittenContainerEvent => $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext()),
+        );
     }
 
     public function testProductComparisonSalesChannelValidationSucceedsWithLanguageEntry(): void
@@ -669,27 +568,6 @@ class SalesChannelValidatorTest extends TestCase
         }
 
         return $default;
-    }
-
-    /**
-     * @param array<string, mixed> $data
-     */
-    private function createSalesChannelAndRethrowConstraintViolation(array $data): void
-    {
-        try {
-            $this->getSalesChannelRepository()->create([$data], Context::createDefaultContext());
-        } catch (WriteException $e) {
-            $this->rethrowConstraintViolation($e);
-        }
-    }
-
-    private function rethrowConstraintViolation(WriteException $exception): never
-    {
-        foreach ($exception->getExceptions() as $inner) {
-            throw $inner;
-        }
-
-        throw $exception;
     }
 
     private function createCurrency(): string

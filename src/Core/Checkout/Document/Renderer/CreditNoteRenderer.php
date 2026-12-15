@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Document\DocumentException;
 use Shopware\Core\Checkout\Document\Event\CreditNoteOrdersEvent;
 use Shopware\Core\Checkout\Document\Event\DocumentOrderCriteriaEvent;
@@ -30,7 +31,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('after-sales')]
@@ -57,8 +57,8 @@ final class CreditNoteRenderer extends AbstractDocumentRenderer
         private readonly ReferenceInvoiceLoader $referenceInvoiceLoader,
         private readonly Connection $connection,
         private readonly DocumentFileRendererRegistry $fileRendererRegistry,
-        private readonly ValidatorInterface $validator,
         private readonly ClockInterface $clock,
+        private readonly IntraCommunityTaxResolver $intraCommunityTaxResolver,
         private readonly TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator,
     ) {
     }
@@ -87,7 +87,7 @@ final class CreditNoteRenderer extends AbstractDocumentRenderer
 
         $template = '@Framework/documents/credit_note.html.twig';
 
-        $ids = \array_map(static fn (DocumentGenerateOperation $operation) => $operation->getOrderId(), $operations);
+        $ids = \array_map(static fn (DocumentGenerateOperation $operation): string => $operation->getOrderId(), $operations);
 
         if ($ids === []) {
             return $result;
@@ -149,7 +149,7 @@ final class CreditNoteRenderer extends AbstractDocumentRenderer
                 $creditNoteItemIds = $this->getPreviouslyCreditedIdsForInvoice($referencedInvoiceId);
 
                 $creditItems = $liveCreditItems->filter(
-                    static fn (OrderLineItemEntity $item) => !\in_array($item->getId(), $invoiceCreditIds, true)
+                    static fn (OrderLineItemEntity $item): bool => !\in_array($item->getId(), $invoiceCreditIds, true)
                         && !\in_array($item->getId(), $creditNoteItemIds, true)
                 );
 
@@ -174,10 +174,7 @@ final class CreditNoteRenderer extends AbstractDocumentRenderer
                         'creditNoteNumber' => $number,
                         'invoiceNumber' => $referenceDocumentNumber,
                     ],
-                    'intraCommunityDelivery' => $this->isAllowIntraCommunityDelivery(
-                        $config->jsonSerialize(),
-                        $order,
-                    ) && $this->isValidVat($order, $this->validator),
+                    ...$this->intraCommunityTaxResolver->getDocumentNotes($order, $config->jsonSerialize()),
                 ]);
 
                 // create version of order to ensure the document stays the same even if the order changes
@@ -235,17 +232,11 @@ final class CreditNoteRenderer extends AbstractDocumentRenderer
         Context $context,
         DocumentRendererConfig $rendererConfig
     ): OrderEntity {
-        $languageId = $this->getOrdersLanguageId(
+        $languageIdChain = $this->getOrderLanguageIdChain($this->getOrdersLanguageId(
             [$operation->getOrderId()],
             $versionId,
             $this->connection
-        )[0]['language_id'];
-
-        $languageIdChain = array_values(
-            array_unique(
-                array_filter([$languageId, ...$context->getLanguageIdChain()])
-            )
-        );
+        )[0] ?? throw DocumentException::orderNotFound($operation->getOrderId()));
 
         $order = $this->loadOrder($operation, $versionId, $context, $languageIdChain, $rendererConfig);
 

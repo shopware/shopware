@@ -3,6 +3,7 @@
 namespace Shopware\Core\Content\Product\Aggregate\ProductMedia;
 
 use Shopware\Core\Content\Media\MediaCollection;
+use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\MediaType\SpatialObjectType;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
@@ -20,12 +21,12 @@ class ProductMediaCollection extends EntityCollection
      */
     public function getProductIds(): array
     {
-        return $this->fmap(static fn (ProductMediaEntity $productMedia) => $productMedia->getProductId());
+        return $this->fmap(static fn (ProductMediaEntity $productMedia): string => $productMedia->getProductId());
     }
 
     public function filterByProductId(string $id): self
     {
-        return $this->filter(static fn (ProductMediaEntity $productMedia) => $productMedia->getProductId() === $id);
+        return $this->filter(static fn (ProductMediaEntity $productMedia): bool => $productMedia->getProductId() === $id);
     }
 
     /**
@@ -33,18 +34,18 @@ class ProductMediaCollection extends EntityCollection
      */
     public function getMediaIds(): array
     {
-        return $this->fmap(static fn (ProductMediaEntity $productMedia) => $productMedia->getMediaId());
+        return $this->fmap(static fn (ProductMediaEntity $productMedia): string => $productMedia->getMediaId());
     }
 
     public function filterByMediaId(string $id): self
     {
-        return $this->filter(static fn (ProductMediaEntity $productMedia) => $productMedia->getMediaId() === $id);
+        return $this->filter(static fn (ProductMediaEntity $productMedia): bool => $productMedia->getMediaId() === $id);
     }
 
     public function getMedia(): MediaCollection
     {
         return new MediaCollection(
-            $this->fmap(static fn (ProductMediaEntity $productMedia) => $productMedia->getMedia())
+            $this->fmap(static fn (ProductMediaEntity $productMedia): ?MediaEntity => $productMedia->getMedia())
         );
     }
 
@@ -55,7 +56,7 @@ class ProductMediaCollection extends EntityCollection
 
     public function hasSpatialObjects(): bool
     {
-        return $this->firstWhere(static fn (ProductMediaEntity $productMedia) => $productMedia->getMedia()?->getMediaType() instanceof SpatialObjectType) !== null;
+        return $this->firstWhere(static fn (ProductMediaEntity $productMedia): bool => $productMedia->getMedia()?->getMediaType() instanceof SpatialObjectType) !== null;
     }
 
     protected function getExpectedClass(): string

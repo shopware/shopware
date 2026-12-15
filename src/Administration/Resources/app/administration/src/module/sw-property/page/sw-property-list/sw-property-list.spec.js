@@ -5,7 +5,24 @@ import { mount } from '@vue/test-utils';
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
 
-async function createWrapper() {
+async function createWrapper({ useRealListing = false } = {}) {
+    const realListingStubs = useRealListing
+        ? {
+              'sw-entity-listing': await wrapTestComponent('sw-entity-listing', { sync: true }),
+              'sw-data-grid': await wrapTestComponent('sw-data-grid', { sync: true }),
+              'sw-pagination': true,
+              'sw-data-grid-settings': true,
+              'sw-data-grid-skeleton': true,
+              'sw-context-button': true,
+              'sw-data-grid-column-boolean': true,
+              'sw-data-grid-inline-edit': true,
+              'sw-bulk-edit-modal': true,
+              'sw-checkbox-field': true,
+              'mt-icon': true,
+              'sw-icon': true,
+          }
+        : {};
+
     return mount(await wrapTestComponent('sw-property-list', { sync: true }), {
         global: {
             mocks: {
@@ -33,16 +50,19 @@ async function createWrapper() {
                         if (entityName === 'property_group') {
                             return {
                                 search: () =>
-                                    Promise.resolve({
-                                        total: 1,
-                                        data: [
-                                            {
-                                                id: '1a2b3c4e',
-                                                name: 'Test property',
-                                                sourceEntitiy: 'property',
-                                            },
-                                        ],
-                                    }),
+                                    Promise.resolve(
+                                        Object.assign(
+                                            [
+                                                {
+                                                    id: '1a2b3c4e',
+                                                    name: 'Test property',
+                                                    options: [],
+                                                    sourceEntitiy: 'property',
+                                                },
+                                            ],
+                                            { total: 1 },
+                                        ),
+                                    ),
                                 delete: jest.fn(() => Promise.resolve()),
                             };
                         }
@@ -93,6 +113,7 @@ async function createWrapper() {
                 'sw-checkbox-field': true,
                 'sw-sidebar-item': true,
                 'sw-sidebar': true,
+                ...realListingStubs,
             },
         },
     });
@@ -298,5 +319,30 @@ describe('module/sw-property/page/sw-property-list', () => {
 
         wrapper.vm.productRepository.searchIds.mockRestore();
         notifySpy.mockRestore();
+    });
+
+    /**
+     * Sorting by the "Property values" column sent a sort on the to-many association "options",
+     * which the DAL cannot sort by, so the list request failed with a 500.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/3516
+     */
+    it('should not offer sorting by the property values column', async () => {
+        global.activeAclRoles = [];
+
+        const wrapper = await createWrapper({ useRealListing: true });
+        await flushPromises();
+
+        const headers = wrapper.findAll('.sw-data-grid__cell--header');
+        const optionsHeader = headers.find((header) => header.text().includes('sw-property.list.columnOptions'));
+        const nameHeader = headers.find((header) => header.text().includes('sw-property.list.columnName'));
+
+        expect(optionsHeader.classes()).not.toContain('sw-data-grid__cell--sortable');
+        expect(nameHeader.classes()).toContain('sw-data-grid__cell--sortable');
+
+        await optionsHeader.trigger('click');
+        await flushPromises();
+
+        expect(optionsHeader.find('.sw-data-grid__sort-indicator').exists()).toBe(false);
     });
 });

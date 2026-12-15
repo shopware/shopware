@@ -99,7 +99,7 @@ class MediaDefinition extends EntityDefinition
     public function getRestrictDeleteMetaFields(): FieldCollection
     {
         return $this->getFields()->filter(
-            static fn (Field $field) => \in_array($field->getPropertyName(), ['id', 'fileName', 'fileExtension'], true)
+            static fn (Field $field): bool => \in_array($field->getPropertyName(), ['id', 'fileName', 'fileExtension'], true)
         );
     }
 

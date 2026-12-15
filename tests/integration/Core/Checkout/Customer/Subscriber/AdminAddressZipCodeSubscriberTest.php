@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
@@ -85,11 +86,11 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
         $address = $this->createAddressPayload('123');
 
         $exception = $this->captureRejectedWrite(
-            fn (Context $context) => $this->addressRepository->create([$address], $context),
+            fn (Context $context): EntityWrittenContainerEvent => $this->addressRepository->create([$address], $context),
         );
 
         $this->assertZipcodeViolation($exception);
-        static::assertNull($this->addressRepository->search(new Criteria([$address['id']]), $this->systemContext)->first());
+        static::assertNull($this->addressRepository->search(new Criteria([$address['id']]), $this->systemContext)->getEntities()->first());
     }
 
     public function testRejectsInvalidAdvancedPatternForOrderAddress(): void
@@ -120,7 +121,7 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
         );
 
         $this->assertZipcodeViolation($exception);
-        $address = $orderAddressRepository->search(new Criteria([$addressId]), $this->systemContext)->first();
+        $address = $orderAddressRepository->search(new Criteria([$addressId]), $this->systemContext)->getEntities()->first();
 
         static::assertNotNull($address);
         static::assertSame($originalZipcode, $address->getZipcode());
@@ -143,7 +144,7 @@ class AdminAddressZipCodeSubscriberTest extends TestCase
         $order = $orderRepository->search(
             new Criteria([$orderId]),
             $this->systemContext->createWithVersionId($versionId),
-        )->first();
+        )->getEntities()->first();
 
         static::assertNotNull($order);
         static::assertSame($versionId, $order->getVersionId());

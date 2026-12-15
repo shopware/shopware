@@ -303,6 +303,21 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         });
 
         /** @characterization */
+        it('should keep unchecking deleted categories after a checked category was deleted in the tree', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__selection input').setValue(true);
+            await getTreeItem(wrapper, 'clothing').get('.sw-tree-item__selection input').setValue(true);
+            await getTreeItem(wrapper, 'shoes').get('.sw-context-menu__group-button-delete').trigger('click');
+            await wrapper.get('.sw-modal .mt-button--critical').trigger('click');
+            await flushPromises();
+            delete serverCategories.clothing;
+
+            await report('delete', 'clothing');
+
+            expect(wrapper.emitted('category-checked-elements-count')?.at(-1)).toEqual([0]);
+        });
+
+        /** @characterization */
         it('should not fail on changes reported while the tree is still loading', async () => {
             const consoleError = jest.spyOn(console, 'error');
             await createWrapper();

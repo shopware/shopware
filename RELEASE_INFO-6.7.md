@@ -856,6 +856,15 @@ When the wizard is opened again from the settings, the option is disabled and on
 On an installation that can choose its translation source, the "Update all snippets" button of `sw-settings-language-list` is wrapped in a `sw-button-group` and got a dropdown.
 The dropdown is rendered in the new block `sw_settings_language_list_smart_bar_actions_translation_source`.
 `translationService` got the method `setSource(useReleasePackage)`.
+
+### Apps can tell the Administration which entities they changed
+
+The Administration handles the Admin SDK message `data.notifyEntitiesChanged`, which an app sends after it changed entities.
+It hands the changes to the new private `entityChangeService`, so that the views showing these entities can refetch them.
+A change is only accepted from the active app whose base URL has exactly the origin of the message,
+and only for entities that app holds a privilege on: create, read, update, delete or `*`.
+Invalid changes are dropped and logged to the browser console.
+
 ### User verification before sensitive actions through `userVerificationService`
 
 The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.

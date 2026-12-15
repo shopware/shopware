@@ -525,6 +525,12 @@ It used to count every value, so the result can be smaller than before when valu
 The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
 Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
 
+### Get the debug event dispatcher from `debug.event_dispatcher`
+
+From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatcher` in debug mode.
+If your tests use it as one, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
+This already works in 6.7.
+
 ## API
 
 ### App template priority requires a value when set explicitly

@@ -34,6 +34,7 @@ computed
 methods
   createdComponent(): any
   loadCustomFieldSets(): any
+  loadNewsletterRecipient(): Promise<any>
   onCancel(): any
   onSave(): any
   onSaveFinish(): any

@@ -13,6 +13,7 @@ use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscou
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionSetGroup\PromotionSetGroupCollection;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionSetGroup\PromotionSetGroupEntity;
+use Shopware\Core\Checkout\Promotion\Cart\PromotionPersonaRule;
 use Shopware\Core\Checkout\Promotion\PromotionEntity;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Content\Rule\RuleEntity;
@@ -64,7 +65,7 @@ class PromotionEntityTest extends TestCase
 
         $expected = new AndRule(
             [
-                new OrRule(
+                new PromotionPersonaRule(
                     [$fakePersonaRule]
                 ),
             ]
@@ -107,7 +108,7 @@ class PromotionEntityTest extends TestCase
         $expected = new AndRule(
             [
                 // this is the customer rules OR condition
-                new OrRule(
+                new PromotionPersonaRule(
                     [
                         $custRule1,
                         $custRule2,
@@ -223,7 +224,7 @@ class PromotionEntityTest extends TestCase
 
         $expected = new AndRule(
             [
-                new OrRule(
+                new PromotionPersonaRule(
                     [$custRule]
                 ),
                 new OrRule(

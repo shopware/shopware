@@ -29,7 +29,7 @@ class ImportExportHandlerTest extends AbstractImportExportTestCase
         static::assertInstanceOf(TraceableMessageBus::class, $messageBus);
 
         $importExportMessageCount = \count(
-            \array_filter($messageBus->getDispatchedMessages(), static function ($message): bool {
+            \array_filter($messageBus->getDispatchedMessages(), static function (array $message): bool {
                 return $message['message'] instanceof ImportExportMessage;
             })
         );
@@ -58,7 +58,7 @@ class ImportExportHandlerTest extends AbstractImportExportTestCase
 
         $importExportHandler->__invoke($importExportMessage);
 
-        $messages = \array_filter($messageBus->getDispatchedMessages(), static function ($message): bool {
+        $messages = \array_filter($messageBus->getDispatchedMessages(), static function (array $message): bool {
             return $message['message'] instanceof ImportExportMessage;
         });
 
@@ -85,7 +85,7 @@ class ImportExportHandlerTest extends AbstractImportExportTestCase
 
         $importExportMessageCount
             = \count(
-                \array_filter($messageBus->getDispatchedMessages(), static function ($message): bool {
+                \array_filter($messageBus->getDispatchedMessages(), static function (array $message): bool {
                     return $message['message'] instanceof ImportExportMessage;
                 })
             );
@@ -120,7 +120,7 @@ class ImportExportHandlerTest extends AbstractImportExportTestCase
 
         $importExportHandler->__invoke($importExportMessage);
 
-        $messages = \array_filter($messageBus->getDispatchedMessages(), static function ($message): bool {
+        $messages = \array_filter($messageBus->getDispatchedMessages(), static function (array $message): bool {
             return $message['message'] instanceof ImportExportMessage;
         });
 

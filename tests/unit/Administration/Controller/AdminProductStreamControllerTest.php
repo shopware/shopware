@@ -58,7 +58,7 @@ class AdminProductStreamControllerTest extends TestCase
         $this->productListingLoader->expects($this->never())->method('load');
 
         $this->salesChannelRepository->expects($this->once())->method('search')
-            ->willReturnCallback(static function (Criteria $criteria, SalesChannelContext $context) {
+            ->willReturnCallback(static function (Criteria $criteria, SalesChannelContext $context): EntitySearchResult {
                 static::assertSame(Criteria::TOTAL_COUNT_MODE_EXACT, $criteria->getTotalCountMode());
                 static::assertTrue($criteria->hasAssociation('manufacturer'));
                 static::assertTrue($criteria->hasAssociation('options'));
@@ -94,7 +94,7 @@ class AdminProductStreamControllerTest extends TestCase
         $this->salesChannelRepository->expects($this->never())->method('search');
 
         $this->productListingLoader->expects($this->once())->method('load')
-            ->willReturnCallback(static function (Criteria $criteria, SalesChannelContext $context) {
+            ->willReturnCallback(static function (Criteria $criteria, SalesChannelContext $context): EntitySearchResult {
                 static::assertTrue($criteria->hasState(ProductListingLoader::STATE_INCLUDE_INACTIVE));
                 static::assertTrue($criteria->hasAssociation('manufacturer'));
                 static::assertCount(1, $criteria->getFilters());

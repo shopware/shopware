@@ -86,7 +86,13 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
     }
 
     // The store does not return the ID of the growl: this one function per page finds the page's notification.
-    const reloadAction = () => requestJob(options.reload);
+    let notifiedId: string;
+    const reloadAction = () => {
+        // The page may show another record by now, whose edits must stay.
+        if (options.getId() === notifiedId) {
+            requestJob(options.reload);
+        }
+    };
 
     function closeChangedNotification(): void {
         const store = Shopware.Store.get('notification');
@@ -95,8 +101,9 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
             .forEach((growl) => store.removeGrowlNotification(growl));
     }
 
-    async function notifyChanged(extension: Extension): Promise<void> {
+    async function notifyChanged(extension: Extension, id: string): Promise<void> {
         closeChangedNotification();
+        notifiedId = id;
         createNotificationInfo({
             ...(await notificationTexts(extension, 'Changed')),
             autoClose: false,
@@ -104,11 +111,11 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
         });
     }
 
-    async function refresh(extension: Extension): Promise<void> {
+    async function refresh(extension: Extension, id: string): Promise<void> {
         await saveFinished();
 
         if (options.hasUnsavedChanges()) {
-            await notifyChanged(extension);
+            await notifyChanged(extension, id);
             return;
         }
 
@@ -131,7 +138,12 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
 
     function onEntityChange({ changes, extension }: EntityChangeNotification): void {
         const id = options.getId();
-        const ownChanges = id ? changes.filter((change) => change.ids.includes(id)) : [];
+
+        if (!id) {
+            return;
+        }
+
+        const ownChanges = changes.filter((change) => change.ids.includes(id));
 
         if (!id || ownChanges.length === 0) {
             return;
@@ -142,7 +154,7 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
             return;
         }
 
-        requestJob(() => refresh(extension));
+        requestJob(() => refresh(extension, id));
     }
 
     useEntityChangeListener(options.entity, onEntityChange);

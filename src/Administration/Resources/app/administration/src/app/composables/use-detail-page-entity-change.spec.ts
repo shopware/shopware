@@ -154,6 +154,19 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
     });
 
     /** @characterization */
+    it('should ignore the Reload action of its notification once the page shows another record', async () => {
+        const { page, reload } = await openDetailPage();
+        page.hasUnsavedChanges = true;
+        await publish([upsert]);
+
+        page.id = 'product-2';
+        growlNotifications()[0].actions?.[0].method?.();
+        await flushPromises();
+
+        expect(reload).not.toHaveBeenCalled();
+    });
+
+    /** @characterization */
     it('should name no app when it finds no label of the app', async () => {
         testGlobals.activeAclRoles = [];
         await openDetailPage();

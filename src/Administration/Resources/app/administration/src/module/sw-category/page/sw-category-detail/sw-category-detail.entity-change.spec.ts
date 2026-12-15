@@ -58,6 +58,11 @@ async function publish(changes: EntityChange[]): Promise<void> {
     await flushPromises();
 }
 
+async function reloadThroughNotification(): Promise<void> {
+    Object.values(Shopware.Store.get('notification').growlNotifications)[0].actions?.[0].method?.();
+    await flushPromises();
+}
+
 // Opens the category on the routes of the category module, which all render the same page instance.
 async function openCategory(): Promise<{ wrapper: VueWrapper; router: Router }> {
     const page = await wrapTestComponent('sw-category-detail', { sync: true });
@@ -129,6 +134,21 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
             name: 'Shirts for summer',
             notifications: ['global.entity-change.titleChangedByAnApp'],
         });
+    });
+
+    /** @characterization */
+    it('should keep the edits of the next category when the merchant reloads through a notification about the previous one', async () => {
+        const { router } = await openCategory();
+        shownCategory()!.name = 'Shirts for summer';
+        await publish([upsert]);
+        categoryOnServer('category-2', 'Hats');
+        await router.push({ name: 'sw.category.detail', params: { id: 'category-2' } });
+        await flushPromises();
+        shownCategory()!.name = 'Summer hats';
+
+        await reloadThroughNotification();
+
+        expect(shownCategory()?.name).toBe('Summer hats');
     });
 
     /** @characterization */

@@ -28,6 +28,7 @@ emits
   update:applyToVariantCopies(...args: any[])  [private]
 
 data
+  mediaByDocumentId: any  [private]
   mediaFolderId: any  [private]
   showMediaModal: any  [private]
   showUploadModal: any  [private]

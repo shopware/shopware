@@ -45,7 +45,7 @@ function publish(changes: EntityChange[]): void {
 }
 
 async function openDetailPage(reload = jest.fn(() => Promise.resolve())) {
-    const page = reactive({ id: 'product-1', isSaving: false, hasUnsavedChanges: false });
+    const page = reactive({ id: 'product-1', isSaving: false, hasUnsavedChanges: false, keepsOpen: false });
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [
@@ -64,6 +64,7 @@ async function openDetailPage(reload = jest.fn(() => Promise.resolve())) {
                             listingRoute: { name: 'sw.product.index' },
                         });
                     },
+                    beforeRouteLeave: () => !page.keepsOpen,
                     render: () => h('div'),
                 }),
             },
@@ -231,6 +232,72 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
             await flushPromises();
 
             expect(reload).toHaveBeenCalledTimes(2);
+        });
+
+        /** @characterization */
+        it('should queue the Reload action of a notification behind the running reload', async () => {
+            const { reload, finish } = controlledReload();
+            const { page } = await openDetailPage(reload);
+            page.hasUnsavedChanges = true;
+            publish([upsert]);
+            await flushPromises();
+            page.hasUnsavedChanges = false;
+            publish([upsert]);
+            await flushPromises();
+
+            growlNotifications()[0].actions?.[0].method?.();
+            await flushPromises();
+            expect(reload).toHaveBeenCalledTimes(1);
+
+            finish();
+            await flushPromises();
+
+            expect(reload).toHaveBeenCalledTimes(2);
+        });
+
+        /** @characterization */
+        it('should drop the queued reload when the page closes', async () => {
+            const { reload, finish } = controlledReload();
+            const { router } = await openDetailPage(reload);
+            publish([upsert]);
+            publish([upsert]);
+            await flushPromises();
+
+            await router.push({ name: 'sw.product.index' });
+            finish();
+            await flushPromises();
+
+            expect(reload).toHaveBeenCalledTimes(1);
+        });
+
+        /** @characterization */
+        it('should drop the queued reload when the record was deleted', async () => {
+            const { reload, finish } = controlledReload();
+            const { page } = await openDetailPage(reload);
+            page.keepsOpen = true;
+            publish([upsert]);
+            publish([upsert]);
+            await flushPromises();
+
+            publish([{ entity: 'product', ids: ['product-1'], operation: 'delete' }]);
+            finish();
+            await flushPromises();
+
+            expect(reload).toHaveBeenCalledTimes(1);
+        });
+
+        /** @characterization */
+        it('should ignore the Reload action of a notification once the page closed', async () => {
+            const { page, reload, router } = await openDetailPage();
+            page.hasUnsavedChanges = true;
+            publish([upsert]);
+            await flushPromises();
+
+            await router.push({ name: 'sw.product.index' });
+            growlNotifications()[0].actions?.[0].method?.();
+            await flushPromises();
+
+            expect(reload).not.toHaveBeenCalled();
         });
     });
 

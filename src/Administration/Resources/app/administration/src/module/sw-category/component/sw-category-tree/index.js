@@ -10,7 +10,7 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: ['repositoryFactory', 'syncService'],
+    inject: ['repositoryFactory', 'syncService', 'entityChangeService'],
 
     emits: ['category-checked-elements-count', 'unsaved-changes'],
 
@@ -178,8 +178,14 @@ export default {
         this.createdComponent();
     },
 
+    beforeUnmount() {
+        this.entityChangeService.unsubscribe('category', this.onCategoryChanges);
+    },
+
     methods: {
         createdComponent() {
+            this.entityChangeService.subscribe('category', this.onCategoryChanges);
+
             if (this.category !== null) {
                 this.openInitialTree();
             }
@@ -220,6 +226,15 @@ export default {
             return this.categoryRepository.search(criteria).then((categories) => {
                 this.addCategories(categories);
             });
+        },
+
+        /**
+         * Shows the category changes that apps report in place, without resetting the tree.
+         */
+        onCategoryChanges({ changes }) {
+            const ids = changes.flatMap((change) => change.ids);
+
+            return this.reloadCategories([...Object.keys(this.loadedCategories), ...ids]);
         },
 
         loadActiveCategory() {

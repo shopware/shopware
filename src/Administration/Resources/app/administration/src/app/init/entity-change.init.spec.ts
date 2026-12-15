@@ -49,7 +49,7 @@ describe('src/app/init/entity-change.init.ts', () => {
 
         expect(listener).toHaveBeenCalledWith({
             changes: [productChange],
-            extension: expect.objectContaining({ name: 'Copilot' }),
+            extension: Shopware.Store.get('extensions').extensionsState.Copilot,
         });
     });
 

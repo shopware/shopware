@@ -3,6 +3,13 @@
  */
 import type { Extension } from 'src/app/store/extensions.store';
 
+const ENTITY_PRIVILEGES = [
+    'create',
+    'read',
+    'update',
+    'delete',
+] as const;
+
 /**
  * The active extension whose base URL has exactly the given origin. Unlike a prefix match,
  * `https://app.example` does not match an extension at `https://app.example.com`.
@@ -21,7 +28,7 @@ export function findExtensionByOrigin(origin: string): Extension | undefined {
  * @private
  */
 export function extensionHasAnyPrivilege(extension: Extension, entity: string): boolean {
-    return (['create', 'read', 'update', 'delete'] as const).some((privilege) => {
+    return ENTITY_PRIVILEGES.some((privilege) => {
         return extension.permissions[privilege]?.some((granted) => granted === entity || granted === '*');
     });
 }

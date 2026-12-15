@@ -874,9 +874,8 @@ Detail pages of the Administration that follow these changes reload their record
 If the merchant has unsaved edits, they show a notification with a Reload action instead.
 When an app deletes the record, they say so and open the module's listing.
 
-The category detail page refetches its category when an app changes it, and `setCategory()` of `sw-category-detail` now returns the promise of that load.
-If the category has unsaved edits, a notification offers to reload it instead.
-If an app deletes the category, the page opens the category listing.
+The category detail page follows these changes.
+Overrides of `setCategory()` should return the result of `$super`, so the refetch waits for them.
 
 The category tree follows the category changes that apps report and keeps its expanded categories and its selection.
 

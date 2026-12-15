@@ -12,12 +12,15 @@ use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
 use Shopware\Storefront\Event\MaintenanceRedirectEvent;
+use Shopware\Storefront\Event\StorefrontRedirectEvent;
 use Shopware\Storefront\Framework\Routing\MaintenanceModeResolver;
+use Shopware\Storefront\Framework\Routing\StorefrontRouteDefaults;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Shopware\Storefront\Framework\Routing\StorefrontSubscriber;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -170,15 +173,6 @@ class StorefrontSubscriberTest extends TestCase
 
     public function testCustomerNotLoggedInHandlerAddsRedirectParametersForGetRequest(): void
     {
-        $router = $this->createMock(RouterInterface::class);
-        $router->expects($this->once())
-            ->method('generate')
-            ->with('frontend.account.login.page', [
-                'redirectTo' => 'frontend.account.order.single.page',
-                'redirectParameters' => '{"bar":"foo","deepLinkCode":"abc"}',
-            ])
-            ->willReturn('/login');
-
         $request = new Request(
             query: ['bar' => 'foo'],
             attributes: [
@@ -192,33 +186,21 @@ class StorefrontSubscriberTest extends TestCase
             ],
         );
 
-        $event = new ExceptionEvent(
-            static::createStub(HttpKernelInterface::class),
-            $request,
-            HttpKernelInterface::MAIN_REQUEST,
-            RoutingException::customerNotLoggedIn()
-        );
+        $router = $this->createMock(RouterInterface::class);
+        $router->expects($this->once())
+            ->method('generate')
+            ->with('frontend.account.login.page', [
+                'redirectTo' => 'frontend.account.order.single.page',
+                'redirectParameters' => '{"bar":"foo","deepLinkCode":"abc"}',
+            ])
+            ->willReturn('/login');
 
-        (new StorefrontSubscriber(
-            $router,
-            static::createStub(MaintenanceModeResolver::class),
-            new EventDispatcher(),
-        ))->customerNotLoggedInHandler($event);
-
-        $response = $event->getResponse();
-        static::assertInstanceOf(RedirectResponse::class, $response);
-        static::assertSame('/login', $response->getTargetUrl());
+        $this->handleCustomerNotLoggedIn($router, $request);
     }
 
     #[DataProvider('nonGetMethodProvider')]
     public function testCustomerNotLoggedInHandlerOmitsRedirectParametersForNonGetRequest(string $method): void
     {
-        $router = $this->createMock(RouterInterface::class);
-        $router->expects($this->once())
-            ->method('generate')
-            ->with('frontend.account.login.page', [])
-            ->willReturn('/login');
-
         $request = Request::create('/account/order/abc', $method);
         $request->attributes->add([
             SalesChannelRequest::ATTRIBUTE_IS_SALES_CHANNEL_REQUEST => true,
@@ -226,22 +208,13 @@ class StorefrontSubscriberTest extends TestCase
             '_route_params' => ['deepLinkCode' => 'abc'],
         ]);
 
-        $event = new ExceptionEvent(
-            static::createStub(HttpKernelInterface::class),
-            $request,
-            HttpKernelInterface::MAIN_REQUEST,
-            RoutingException::customerNotLoggedIn()
-        );
+        $router = $this->createMock(RouterInterface::class);
+        $router->expects($this->once())
+            ->method('generate')
+            ->with('frontend.account.login.page', [])
+            ->willReturn('/login');
 
-        (new StorefrontSubscriber(
-            $router,
-            static::createStub(MaintenanceModeResolver::class),
-            new EventDispatcher(),
-        ))->customerNotLoggedInHandler($event);
-
-        $response = $event->getResponse();
-        static::assertInstanceOf(RedirectResponse::class, $response);
-        static::assertSame('/login', $response->getTargetUrl());
+        $this->handleCustomerNotLoggedIn($router, $request);
     }
 
     public static function nonGetMethodProvider(): \Generator
@@ -260,20 +233,66 @@ class StorefrontSubscriberTest extends TestCase
             ->with('frontend.account.login.page', [])
             ->willReturn('/login');
 
-        $event = new ExceptionEvent(
-            static::createStub(HttpKernelInterface::class),
-            new Request(attributes: [SalesChannelRequest::ATTRIBUTE_IS_SALES_CHANNEL_REQUEST => true]),
-            HttpKernelInterface::MAIN_REQUEST,
-            RoutingException::customerNotLoggedIn()
-        );
-
-        (new StorefrontSubscriber(
+        $this->handleCustomerNotLoggedIn(
             $router,
-            static::createStub(MaintenanceModeResolver::class),
-            new EventDispatcher(),
-        ))->customerNotLoggedInHandler($event);
+            new Request(attributes: [SalesChannelRequest::ATTRIBUTE_IS_SALES_CHANNEL_REQUEST => true]),
+        );
+    }
 
-        static::assertInstanceOf(RedirectResponse::class, $event->getResponse());
+    public function testCustomerNotLoggedInHandlerUsesLoginRouteOfRequest(): void
+    {
+        $loginRoute = 'frontend.checkout.register.page';
+        $request = new Request(attributes: [
+            SalesChannelRequest::ATTRIBUTE_IS_SALES_CHANNEL_REQUEST => true,
+            '_route' => 'frontend.checkout.confirm.page',
+            '_route_params' => [
+                'XmlHttpRequest' => true,
+                StorefrontRouteDefaults::ATTRIBUTE_LOGIN_ROUTE => $loginRoute,
+            ],
+            StorefrontRouteDefaults::ATTRIBUTE_LOGIN_ROUTE => $loginRoute,
+        ]);
+
+        $router = $this->createMock(RouterInterface::class);
+        $router->expects($this->once())
+            ->method('generate')
+            ->with($loginRoute, [
+                'redirectTo' => 'frontend.checkout.confirm.page',
+                'redirectParameters' => '{"XmlHttpRequest":true}',
+            ])
+            ->willReturn('/checkout/register');
+
+        $response = $this->handleCustomerNotLoggedIn($router, $request);
+        static::assertSame('/checkout/register', $response->getTargetUrl());
+    }
+
+    public function testLoginRedirectListenerCanChangeRouteParametersAndStatus(): void
+    {
+        $request = new Request(attributes: [
+            SalesChannelRequest::ATTRIBUTE_IS_SALES_CHANNEL_REQUEST => true,
+            '_route' => 'frontend.account.home.page',
+        ]);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(StorefrontRedirectEvent::class, static function (StorefrontRedirectEvent $event): void {
+            static::assertSame('frontend.account.login.page', $event->getRoute());
+            static::assertSame('frontend.account.home.page', $event->getParameters()['redirectTo']);
+            static::assertSame(Response::HTTP_FOUND, $event->getStatus());
+
+            $event->setRoute('frontend.sso.login');
+            $event->setParameters(['returnTo' => 'account']);
+            $event->setStatus(Response::HTTP_SEE_OTHER);
+        });
+
+        $router = $this->createMock(RouterInterface::class);
+        $router->expects($this->once())
+            ->method('generate')
+            ->with('frontend.sso.login', ['returnTo' => 'account'])
+            ->willReturn('/sso?returnTo=account');
+
+        $response = $this->handleCustomerNotLoggedIn($router, $request, $dispatcher);
+
+        static::assertSame('/sso?returnTo=account', $response->getTargetUrl());
+        static::assertSame(Response::HTTP_SEE_OTHER, $response->getStatusCode());
     }
 
     public function testRedirectCustomerNonStorefrontRequest(): void
@@ -381,5 +400,29 @@ class StorefrontSubscriberTest extends TestCase
             ),
             'expected' => false,
         ];
+    }
+
+    private function handleCustomerNotLoggedIn(
+        RouterInterface $router,
+        Request $request,
+        EventDispatcher $dispatcher = new EventDispatcher(),
+    ): RedirectResponse {
+        $event = new ExceptionEvent(
+            static::createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            RoutingException::customerNotLoggedIn(),
+        );
+
+        (new StorefrontSubscriber(
+            $router,
+            static::createStub(MaintenanceModeResolver::class),
+            $dispatcher,
+        ))->customerNotLoggedInHandler($event);
+
+        $response = $event->getResponse();
+        static::assertInstanceOf(RedirectResponse::class, $response);
+
+        return $response;
     }
 }

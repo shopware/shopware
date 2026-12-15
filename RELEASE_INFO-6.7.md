@@ -1092,6 +1092,36 @@ When it is enabled, the detail page of a main product that displays a variant, f
 Query string and hash are kept, and the response itself does not change.
 The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the new block `page_product_detail_displayed_variant_url` in `storefront/page/content/product-detail.html.twig`.
 
+### Custom login redirect target for Storefront routes
+
+Storefront routes can set `StorefrontRouteDefaults::ATTRIBUTE_LOGIN_ROUTE` in their route defaults.
+For example, the following route sends visitors who need to log in to the checkout registration page.
+
+```php
+use Shopware\Core\PlatformRequest;
+use Shopware\Storefront\Framework\Routing\StorefrontRouteDefaults;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Attribute\Route;
+
+#[Route(
+    path: '/my-plugin/checkout',
+    name: 'frontend.my-plugin.checkout',
+    defaults: [
+        PlatformRequest::ATTRIBUTE_LOGIN_REQUIRED => true,
+        StorefrontRouteDefaults::ATTRIBUTE_LOGIN_ROUTE => 'frontend.checkout.register.page',
+    ],
+    methods: [Request::METHOD_GET]
+)]
+```
+
+The Storefront now dispatches `StorefrontRedirectEvent` for every login redirect, including redirects to the default login page.
+Listeners can change the destination route, parameters and HTTP status.
+
+Checkout confirmation and order submission use this route default to redirect visitors to the checkout register page.
+After a login on the checkout register page, customers return to the page they came from.
+The checkout register page no longer redirects to the cart page when the cart is empty.
+Its URL now carries `redirectTo` and `redirectParameters`, so tests waiting for `**/checkout/register` need to match the path only.
+
 # 6.7.17.0
 
 ## Critical Fixes

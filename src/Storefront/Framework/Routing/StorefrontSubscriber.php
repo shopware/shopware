@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
 use Shopware\Storefront\Event\MaintenanceRedirectEvent;
+use Shopware\Storefront\Event\StorefrontRedirectEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -79,9 +80,17 @@ class StorefrontSubscriber implements EventSubscriberInterface
             ];
         }
 
-        $redirectResponse = new RedirectResponse($this->router->generate('frontend.account.login.page', $parameters));
+        $loginRoute = $request->attributes->get(StorefrontRouteDefaults::ATTRIBUTE_LOGIN_ROUTE);
+        if (!\is_string($loginRoute) || $loginRoute === '') {
+            $loginRoute = 'frontend.account.login.page';
+        }
 
-        $event->setResponse($redirectResponse);
+        $redirectEvent = new StorefrontRedirectEvent($loginRoute, $parameters);
+        $this->eventDispatcher->dispatch($redirectEvent);
+
+        $event->setResponse(
+            new RedirectResponse($this->router->generate($redirectEvent->getRoute(), $redirectEvent->getParameters()), $redirectEvent->getStatus())
+        );
     }
 
     public function maintenanceResolver(RequestEvent $event): void
@@ -155,7 +164,7 @@ class StorefrontSubscriber implements EventSubscriberInterface
         if (\is_array($routeParams)) {
             foreach ($routeParams as $key => $value) {
                 // we don't want any default route parameter, e.g. _httpCache or _store
-                if (\in_array($key, PlatformRequest::ATTRIBUTE_INTERNAL_ROUTE_PARAMS, true)) {
+                if ($key === StorefrontRouteDefaults::ATTRIBUTE_LOGIN_ROUTE || \in_array($key, PlatformRequest::ATTRIBUTE_INTERNAL_ROUTE_PARAMS, true)) {
                     continue;
                 }
 

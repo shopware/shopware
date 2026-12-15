@@ -212,7 +212,6 @@ const missingTests = [
     'src/core/service/api/store-context.api.service.ts',
     'src/core/service/api/user-config.api.service.js',
     'src/core/service/api/user-input-sanitize.service.js',
-    'src/core/service/api/user-recovery.api.service.js',
     'src/core/service/api/user-validation.api.service.js',
     'src/core/service/api/user.api.service.js',
     'src/core/service/customer-group-registration-listener.service.js',

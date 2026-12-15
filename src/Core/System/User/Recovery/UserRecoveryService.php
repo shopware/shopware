@@ -17,8 +17,6 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
-use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryCollection;
-use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity;
 use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserEntity;
 use Shopware\Core\System\User\UserException;
@@ -31,15 +29,16 @@ use Symfony\Component\Routing\RouterInterface;
 #[Package('fundamentals@framework')]
 class UserRecoveryService
 {
+    private const TOKEN_LENGTH = 32;
+
     /**
-     * @param EntityRepository<UserRecoveryCollection> $userRecoveryRepo
      * @param EntityRepository<UserCollection> $userRepo
      * @param EntityRepository<SalesChannelCollection> $salesChannelRepository
      *
      * @internal
      */
     public function __construct(
-        private readonly EntityRepository $userRecoveryRepo,
+        private readonly UserRecoveryStorage $storage,
         private readonly EntityRepository $userRepo,
         private readonly RouterInterface $router,
         private readonly EventDispatcherInterface $dispatcher,
@@ -48,54 +47,23 @@ class UserRecoveryService
     ) {
     }
 
-    public function generateUserRecovery(string $userEmail, Context $context): void
+    public function generateUserRecovery(#[\SensitiveParameter] string $userEmail, Context $context): void
     {
-        $user = $this->getUserByEmail($userEmail, $context);
+        $userId = $this->getUserIdByEmail($userEmail, $context);
 
-        if (!$user) {
+        if ($userId === null) {
             return;
         }
 
-        $userId = $user->getId();
+        $token = Random::getAlphanumericString(self::TOKEN_LENGTH);
 
-        $userIdCriteria = new Criteria();
-        $userIdCriteria->addFilter(new EqualsFilter('userId', $userId));
-        $userIdCriteria->addAssociation('user');
+        $recovery = $this->storage->issueToken($userId, $token);
 
-        if ($existingRecovery = $this->getUserRecovery($userIdCriteria, $context)) {
-            $this->deleteRecoveryForUser($existingRecovery, $context);
-        }
-
-        $recoveryData = [
-            'userId' => $userId,
-            'hash' => Random::getAlphanumericString(32),
-        ];
-
-        $this->userRecoveryRepo->create([$recoveryData], $context);
-
-        $recovery = $this->getUserRecovery($userIdCriteria, $context);
-
-        if (!$recovery) {
+        if ($recovery === null) {
             return;
         }
 
-        $hash = $recovery->getHash();
-
-        if (Request::getTrustedHosts() === []) {
-            // The router takes the host from the incoming request, which Symfony only validates against
-            // configured trusted hosts. Without them the host can't be trusted, because it's client provided,
-            // therefore we fall back to use the APP_URL.
-            $url = $this->buildAdministrationUrlFromAppUrl();
-        } else {
-            try {
-                $url = $this->router->generate('administration.index', [], UrlGeneratorInterface::ABSOLUTE_URL);
-            } catch (RouteNotFoundException) {
-                // fallback if admin bundle is not installed, the url should work once the bundle is installed
-                $url = $this->buildAdministrationUrlFromAppUrl();
-            }
-        }
-
-        $recoveryUrl = $url . '#/login/user-recovery/' . $hash;
+        $recoveryUrl = $this->buildAdministrationUrl() . '#/login/user-recovery/' . $token;
 
         $salesChannel = $this->getSalesChannel($context);
 
@@ -117,78 +85,64 @@ class UserRecoveryService
         );
     }
 
-    public function checkHash(string $hash, Context $context): bool
+    public function checkHash(#[\SensitiveParameter] string $hash, Context $context): bool
     {
-        $criteria = new Criteria();
-        $criteria->addFilter(
-            new EqualsFilter('hash', $hash)
-        );
-
-        $recovery = $this->getUserRecovery($criteria, $context);
-
-        $validDateTime = (new \DateTime())->sub(new \DateInterval('PT2H'));
-
-        return $recovery && $validDateTime < $recovery->getCreatedAt();
+        return $this->checkToken($hash, $context);
     }
 
-    public function updatePassword(string $hash, string $password, Context $context): bool
+    public function checkToken(#[\SensitiveParameter] string $token, Context $context): bool
     {
-        if (!$this->checkHash($hash, $context)) {
-            return false;
+        return $this->storage->findRecovery($token) !== null;
+    }
+
+    public function updatePassword(#[\SensitiveParameter] string $hash, #[\SensitiveParameter] string $password, Context $context): bool
+    {
+        return $this->storage->claim($hash, function (string $userId) use ($password, $context): void {
+            $this->userRepo->update([['id' => $userId, 'password' => $password]], $context);
+        });
+    }
+
+    public function getUserByHash(#[\SensitiveParameter] string $hash, Context $context): ?UserEntity
+    {
+        $recovery = $this->storage->findRecovery($hash);
+
+        if ($recovery === null) {
+            return null;
         }
 
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('hash', $hash));
-
-        /** @var UserRecoveryEntity $recovery It can't be null as we checked the hash before */
-        $recovery = $this->getUserRecovery($criteria, $context);
-
-        $updateData = [
-            'id' => $recovery->getUserId(),
-            'password' => $password,
-        ];
-
-        $this->userRepo->update([$updateData], $context);
-
-        $this->deleteRecoveryForUser($recovery, $context);
-
-        return true;
+        return $this->userRepo->search(new Criteria([$recovery->getUserId()]), $context)->getEntities()->first();
     }
 
-    public function getUserByHash(string $hash, Context $context): ?UserEntity
+    public function getRecoveryByToken(#[\SensitiveParameter] string $token): ?UserRecoveryStruct
     {
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('hash', $hash));
-        $criteria->addAssociation('user');
-
-        $user = $this->getUserRecovery($criteria, $context);
-
-        return $user?->getUser();
+        return $this->storage->findRecovery($token);
     }
 
-    private function getUserByEmail(string $userEmail, Context $context): ?UserEntity
+    private function getUserIdByEmail(#[\SensitiveParameter] string $userEmail, Context $context): ?string
     {
         $criteria = new Criteria();
-
         $criteria->addFilter(
             new EqualsFilter('email', $userEmail)
         );
 
-        return $this->userRepo->search($criteria, $context)->getEntities()->first();
+        return $this->userRepo->searchIds($criteria, $context)->firstId();
     }
 
-    private function getUserRecovery(Criteria $criteria, Context $context): ?UserRecoveryEntity
+    private function buildAdministrationUrl(): string
     {
-        return $this->userRecoveryRepo->search($criteria, $context)->getEntities()->first();
-    }
+        if (Request::getTrustedHosts() === []) {
+            // The router takes the host from the incoming request, which Symfony only validates against
+            // configured trusted hosts. Without them the host can't be trusted, because it's client provided,
+            // therefore we fall back to use the APP_URL.
+            return $this->buildAdministrationUrlFromAppUrl();
+        }
 
-    private function deleteRecoveryForUser(UserRecoveryEntity $userRecoveryEntity, Context $context): void
-    {
-        $recoveryData = [
-            'id' => $userRecoveryEntity->getId(),
-        ];
-
-        $this->userRecoveryRepo->delete([$recoveryData], $context);
+        try {
+            return $this->router->generate('administration.index', [], UrlGeneratorInterface::ABSOLUTE_URL);
+        } catch (RouteNotFoundException) {
+            // fallback if admin bundle is not installed, the url should work once the bundle is installed
+            return $this->buildAdministrationUrlFromAppUrl();
+        }
     }
 
     private function buildAdministrationUrlFromAppUrl(): string

@@ -51,6 +51,13 @@ class FirstRunWizardService
 
     private const FRW_MAX_FAILURES = 3;
 
+    /**
+     * @todo Tighten to the exact file name and content format once the Store team confirms the verification file contract, see https://github.com/shopware/shopware-private/issues/785
+     */
+    private const VERIFICATION_FILE_NAME_PATTERN = '/^[A-Za-z0-9_-]+\.(html|txt)$/D';
+
+    private const VERIFICATION_CONTENT_PATTERN = '/^[A-Za-z0-9]{1,1024}$/D';
+
     public function __construct(
         private readonly StoreService $storeService,
         private readonly SystemConfigService $configService,
@@ -323,11 +330,29 @@ class FirstRunWizardService
 
     private function storeVerificationSecret(string $domain, DomainVerificationRequestStruct $validationRequest): void
     {
+        if (!$this->isValidVerificationFile($validationRequest)) {
+            throw new LicenseDomainVerificationException($domain);
+        }
+
         try {
             $this->filesystem->write($validationRequest->getFileName(), $validationRequest->getContent());
         } catch (UnableToWriteFile) {
             throw new LicenseDomainVerificationException($domain);
         }
+    }
+
+    /**
+     * Only a bare file name with an allowed extension and short alphanumeric content is accepted
+     */
+    private function isValidVerificationFile(DomainVerificationRequestStruct $validationRequest): bool
+    {
+        $fileName = $validationRequest->getFileName();
+
+        if (preg_match(self::VERIFICATION_FILE_NAME_PATTERN, $fileName) !== 1) {
+            return false;
+        }
+
+        return preg_match(self::VERIFICATION_CONTENT_PATTERN, $validationRequest->getContent()) === 1;
     }
 
     private function getFrwState(): FrwState

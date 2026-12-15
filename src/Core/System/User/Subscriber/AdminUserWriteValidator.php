@@ -122,11 +122,8 @@ class AdminUserWriteValidator implements EventSubscriberInterface
         foreach ($event->getExplicitCommandsForEntity(UserAccessKeyDefinition::ENTITY_NAME) as $command) {
             if (!$command instanceof InsertCommand) {
                 $existingKeyIds[] = $command->getPrimaryKey()['id'];
-
-                continue;
             }
 
-            // a new key: the user it is created for
             if (isset($command->getPayload()['user_id'])) {
                 $ownerIds[] = $command->getPayload()['user_id'];
             }

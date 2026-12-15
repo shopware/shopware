@@ -13,6 +13,7 @@ class DependencyInjectionException extends HttpException
     public const BUNDLES_METADATA_IS_NOT_AN_ARRAY = 'FRAMEWORK__BUNDLES_METADATA_IS_NOT_AN_ARRAY';
     public const TAGGED_SERVICE_HAS_WRONG_TYPE = 'FRAMEWORK__TAGGED_SERVICE_HAS_WRONG_TYPE';
     public const PARAMETER_HAS_WRONG_TYPE = 'FRAMEWORK__PARAMETER_HAS_WRONG_TYPE';
+    public const TWIG_CONTROLLER_TAG_MISSING_CONTROLLER = 'FRAMEWORK__TWIG_CONTROLLER_TAG_MISSING_CONTROLLER';
 
     public static function projectDirNotInContainer(): self
     {
@@ -47,6 +48,16 @@ class DependencyInjectionException extends HttpException
             Response::HTTP_INTERNAL_SERVER_ERROR,
             self::PARAMETER_HAS_WRONG_TYPE,
             \sprintf('Parameter "%s" should be: "%s". Got: "%s"', $parameter, $expectedType, $actualType)
+        );
+    }
+
+    public static function twigControllerTagMissingController(string $serviceId): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::TWIG_CONTROLLER_TAG_MISSING_CONTROLLER,
+            'Service "{{ serviceId }}" is tagged as "shopware.twig.allowed_controller" without a "controller" attribute in the form "ClassName::method".',
+            ['serviceId' => $serviceId],
         );
     }
 }

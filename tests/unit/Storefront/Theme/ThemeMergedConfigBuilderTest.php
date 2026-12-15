@@ -319,7 +319,7 @@ class ThemeMergedConfigBuilderTest extends TestCase
     {
         // Set up the mock to handle both the main search and the parent theme search
         $this->themeRepositoryMock->method('search')->willReturnCallback(
-            function (Criteria $criteria) use ($themeCollection) {
+            function (Criteria $criteria) use ($themeCollection): EntitySearchResult {
                 // If the criteria has a filter for a specific ID, find that theme
                 $filters = $criteria->getFilters();
                 foreach ($filters as $filter) {

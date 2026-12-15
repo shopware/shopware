@@ -19,7 +19,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\Context\ExecutionContextFactory;
 use Symfony\Component\Validator\Mapping\Factory\BlackHoleMetadataFactory;
@@ -139,9 +140,7 @@ class DateTimeFieldSerializerTest extends TestCase
 
     public function testRequiredFieldRejectsNull(): void
     {
-        $this->expectException(WriteConstraintViolationException::class);
-
-        $this->encode(null);
+        WriteViolations::assertRejectedAt(['/date' => NotNull::IS_NULL_ERROR], fn (): array => $this->encode(null));
     }
 
     /**

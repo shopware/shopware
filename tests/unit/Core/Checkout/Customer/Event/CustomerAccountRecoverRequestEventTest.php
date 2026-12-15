@@ -53,7 +53,7 @@ class CustomerAccountRecoverRequestEventTest extends TestCase
     public function testTheMailRecipientCarriesTheResolvedName(): void
     {
         MailRecipientNameFixture::assertRecipientNames(
-            fn (CustomerEntity $customer, SalesChannelContext $context) => new CustomerAccountRecoverRequestEvent($context, $this->recovery($customer), 'https://example.com/reset')
+            fn (CustomerEntity $customer, SalesChannelContext $context): CustomerAccountRecoverRequestEvent => new CustomerAccountRecoverRequestEvent($context, $this->recovery($customer), 'https://example.com/reset')
         );
     }
 

@@ -282,7 +282,7 @@ class ProductListingLoaderTest extends TestCase
             'isCloseout' => true,
         ]], $this->salesChannelContext->getContext());
 
-        $variants = array_values(\array_map(static fn ($item) => ['id' => $item, 'stock' => 0], $this->variantIds));
+        $variants = array_values(\array_map(static fn (string $item): array => ['id' => $item, 'stock' => 0], $this->variantIds));
 
         $this->productRepository->update($variants, $this->salesChannelContext->getContext());
 
@@ -301,7 +301,7 @@ class ProductListingLoaderTest extends TestCase
             'configuratorGroupConfig' => [],
         ]], $this->salesChannelContext->getContext());
 
-        $variants = array_values(\array_map(static fn ($item) => ['id' => $item, 'active' => false], $this->variantIds));
+        $variants = array_values(\array_map(static fn (string $item): array => ['id' => $item, 'active' => false], $this->variantIds));
 
         $this->productRepository->update($variants, $this->salesChannelContext->getContext());
 
@@ -467,7 +467,7 @@ class ProductListingLoaderTest extends TestCase
     {
         $this->createProduct(['color', 'size'], true);
 
-        $filters = array_map(fn (string $key) => new OrFilter([
+        $filters = array_map(fn (string $key): OrFilter => new OrFilter([
             new EqualsAnyFilter('product.optionIds', [$this->optionIds[$key]]),
             new EqualsAnyFilter('product.propertyIds', [$this->optionIds[$key]]),
         ]), $filterOptionKeys);

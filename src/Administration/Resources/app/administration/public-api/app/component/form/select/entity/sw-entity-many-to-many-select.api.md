@@ -49,6 +49,7 @@ data
   displayItemsResultCollection: any  [private]
   isAdvancedSelectionModalVisible: any  [private]
   isLoading: any  [private]
+  latestRequestId: any  [private]
   resultCollection: any  [private]
   searchCriteria: any  [private]
   searchTerm: any  [private]

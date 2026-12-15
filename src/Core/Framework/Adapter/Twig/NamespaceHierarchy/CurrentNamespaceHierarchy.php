@@ -20,7 +20,7 @@ use Symfony\Contracts\Service\ResetInterface;
 class CurrentNamespaceHierarchy implements ResetInterface
 {
     /**
-     * @var array<string, int|string>|null
+     * @var array<string, int>|null
      */
     private ?array $hierarchy = null;
 
@@ -43,7 +43,7 @@ class CurrentNamespaceHierarchy implements ResetInterface
     /**
      * Builds the hierarchy on the first call after construction or reset().
      *
-     * @return array<string, int|string> namespace priorities or extension-provided cache metadata
+     * @return array<string, int> namespace priorities
      */
     public function get(): array
     {

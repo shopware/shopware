@@ -152,7 +152,7 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
      * Transforms priority-based ordering to a list of namespace names.
      * Priority values are discarded after serving their sorting purpose.
      *
-     * @return list<string> Ordered namespace names (last element = highest priority)
+     * @return list<string> Namespace names in lookup order, with the originally requested template used as fallback
      */
     private function getNamespaceHierarchy(): array
     {
@@ -160,10 +160,9 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
             return $this->namespaceHierarchy;
         }
 
-        // Priority hierarchy of the current reset cycle.
         $namespaceHierarchy = $this->currentNamespaceHierarchy->get();
 
-        // Different hierarchies get different cache directories
+        // The cache directory varies with the hierarchy and the versions of the apps in it
         $this->defineCache();
 
         // Final step: Extract keys only, discarding the values

@@ -96,8 +96,9 @@ Custom loaders that change their cache keys within the same request must reset `
 ### App template priorities are independent of versions
 
 With an active storefront theme, app template precedence now follows `template-load-priority` rather than the app version.
-Apps and plugins now use the same precedence rule: higher numeric priority values take precedence, and equal priorities retain their existing relative order.
-Use a higher `template-load-priority` value when an app's templates should take precedence over other extensions, including plugins.
+With an active storefront theme, apps and plugins in the `@Plugins` group use the same precedence rule: higher numeric priority values take precedence, and equal priorities retain their existing relative order.
+Use a higher `template-load-priority` value when an app's storefront templates should take precedence over other extensions in that group.
+Explicit positions in the theme's view inheritance continue to determine their placement.
 App updates still invalidate compiled templates.
 
 ### Company accounts can register without a contact person

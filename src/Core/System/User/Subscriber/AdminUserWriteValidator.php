@@ -5,8 +5,8 @@ namespace Shopware\Core\System\User\Subscriber;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\InsertCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\User\Aggregate\UserAccessKey\UserAccessKeyDefinition;
@@ -24,8 +24,10 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 #[Package('fundamentals@framework')]
 class AdminUserWriteValidator implements EventSubscriberInterface
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly WriteOutcome $writeOutcome,
+    ) {
     }
 
     public static function getSubscribedEvents(): array
@@ -45,7 +47,7 @@ class AdminUserWriteValidator implements EventSubscriberInterface
         }
 
         // integrations have no user, so a non-admin integration may not change any user or access key
-        $callerId = $source->getUserId() !== null ? Uuid::fromHexToBytes($source->getUserId()) : null;
+        $callerId = $source->isDirectUser() ? Uuid::fromHexToBytes($source->getUserId()) : null;
 
         $this->validateUsers($event, $callerId);
         $this->validateAccessKeys($event, $callerId);
@@ -79,35 +81,16 @@ class AdminUserWriteValidator implements EventSubscriberInterface
 
     /**
      * A non-admin may only create, change or delete their own access keys.
-     * The user of an existing key can't be changed, `user_access_key.user_id` is immutable.
      */
     private function validateAccessKeys(PreWriteValidationEvent $event, ?string $callerId): void
     {
         $ownerIds = [];
-        $existingKeyIds = [];
-        foreach ($event->getExplicitCommandsForEntity(UserAccessKeyDefinition::ENTITY_NAME) as $command) {
-            if (!$command instanceof InsertCommand) {
-                $existingKeyIds[] = $command->getPrimaryKey()['id'];
-
-                continue;
-            }
-
-            // a new key: the user it is created for
-            if (isset($command->getPayload()['user_id'])) {
-                $ownerIds[] = $command->getPayload()['user_id'];
-            }
+        foreach ($this->writeOutcome->touchedRows($event->getExplicitCommandsForEntity(UserAccessKeyDefinition::ENTITY_NAME), ['user_id']) as $key) {
+            $ownerIds[] = $key->getStoredValue('user_id');
+            $ownerIds[] = $key->getResultingValue('user_id');
         }
 
-        if ($existingKeyIds !== []) {
-            // existing keys: the users they belong to
-            $ownerIds = [...$ownerIds, ...$this->connection->fetchFirstColumn(
-                'SELECT user_id FROM user_access_key WHERE id IN (:keyIds)',
-                ['keyIds' => $existingKeyIds],
-                ['keyIds' => ArrayParameterType::BINARY]
-            )];
-        }
-
-        if (array_diff($ownerIds, [$callerId]) !== []) {
+        if (array_diff(array_filter($ownerIds), [$callerId]) !== []) {
             throw UserException::userChangeNotAllowed();
         }
     }

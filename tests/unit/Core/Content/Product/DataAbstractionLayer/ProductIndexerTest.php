@@ -162,7 +162,7 @@ class ProductIndexerTest extends TestCase
         $iterator->method('getOffset')->willReturn(['offset' => 2]);
 
         $iteratorFactory = static::createStub(IteratorFactory::class);
-        $iteratorFactory->method('createIterator')->willReturn($iterator);
+        $iteratorFactory->method('createIndexingIterator')->willReturn($iterator);
 
         $message = $this->createIndexer(static::createStub(Connection::class), static::createStub(AbstractStockStorage::class), iteratorFactory: $iteratorFactory)->iterate(null);
 

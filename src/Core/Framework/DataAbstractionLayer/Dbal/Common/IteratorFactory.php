@@ -38,9 +38,19 @@ class IteratorFactory
     }
 
     /**
+     * @internal
+     *
      * @param array{offset: int|null}|null $lastId
      */
-    public function createIterator(string|EntityDefinition $definition, ?array $lastId = null, ?int $limit = null, ?string $versionId = null): IterableQuery
+    public function createIndexingIterator(string|EntityDefinition $definition, ?array $lastId = null, ?string $versionId = null): IterableQuery
+    {
+        return $this->createIterator($definition, $lastId, $this->indexingBatchSize, $versionId);
+    }
+
+    /**
+     * @param array{offset: int|null}|null $lastId
+     */
+    public function createIterator(string|EntityDefinition $definition, ?array $lastId = null, int $limit = 50, ?string $versionId = null): IterableQuery
     {
         if (\is_string($definition)) {
             $definition = $this->registry->getByEntityName($definition);
@@ -57,7 +67,7 @@ class IteratorFactory
             $query = new PrimaryKeyScanQueryBuilder($this->connection, $entity, $index);
             $query->orderBy($escaped . '.id');
         }
-        $query->setMaxResults($limit ?? $this->indexingBatchSize);
+        $query->setMaxResults($limit);
 
         if ($definition->isVersionAware() && $versionId !== null) {
             $versionColumn = 'version_id';

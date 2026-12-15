@@ -335,7 +335,7 @@ SQL;
      */
     private function getIterator(?array $offset): IterableQuery
     {
-        return $this->iteratorFactory->createIterator($this->repository->getDefinition(), $offset);
+        return $this->iteratorFactory->createIndexingIterator($this->repository->getDefinition(), $offset);
     }
 
     /**

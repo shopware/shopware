@@ -300,7 +300,7 @@ The PHP class is deprecated and will be removed in 6.8.
 ### Configurable DAL indexing batches
 
 Product and category indexing after DAL writes, including product indexing after category moves, now uses up to 500 IDs per message instead of 50 by default.
-Full DAL reindexing uses the same default for indexers without an explicit iteration limit.
+Core DAL indexers use the same setting during full reindexing.
 Set `SHOPWARE_DAL_INDEXING_BATCH_SIZE` to a positive integer, for example to restore the previous limit:
 
 ```dotenv
@@ -318,7 +318,8 @@ Product and category updaters also use this setting for entity read and write ba
 SEO-template regeneration messages use the same setting.
 Product-stream search pages retain their separate limit and remain capped by the OpenSearch result window.
 Admin OpenSearch uses it to decide whether document changes include variants immediately or leave them to queued inheritance updates.
-Calls to `IteratorFactory::createIterator()` that omit the limit also use this setting; pass an explicit limit when the caller needs its own size.
+`IteratorFactory::createIterator()` still defaults to 50 IDs and accepts an explicit limit.
+Custom indexers can inject `shopware.dal.indexing_batch_size` and pass it as the limit to follow the configured batch size.
 Elasticsearch and OpenSearch retain their separate settings for search-index iteration and message batches.
 
 `ProductIndexer::UPDATE_IDS_CHUNK_SIZE` is deprecated and retains its previous value of 50 until removal in 6.8.

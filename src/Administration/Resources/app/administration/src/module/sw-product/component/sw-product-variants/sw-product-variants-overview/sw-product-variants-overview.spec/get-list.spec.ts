@@ -5,9 +5,7 @@ import { mountVariantsOverview, openParentProduct } from './fixtures';
 
 type Settlement = 'resolved' | 'rejected' | 'pending';
 
-type VariantsOverview = {
-    getList: () => Promise<void>;
-};
+type VariantsOverview = { getList: () => Promise<void> };
 
 const variantsResult = { total: 1, first: () => ({ id: 'variant-id' }) };
 

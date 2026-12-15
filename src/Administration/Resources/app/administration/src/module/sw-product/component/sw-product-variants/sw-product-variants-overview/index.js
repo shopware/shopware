@@ -314,8 +314,7 @@ export default {
             });
         },
 
-        // Returns a promise that always settles, needed for inline edit error handling and refetches
-        // A refetch on product changes is silent: the grid keeps its rows instead of showing its loader
+        // Settles on every path (inline edit error handling, refetches); a silent load keeps the rows and shows no loader
         async getList(options = {}) {
             if (!this.product?.id || this.product.parentId) {
                 return;

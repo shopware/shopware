@@ -16,8 +16,7 @@ export function openParentProduct(): void {
     store.product = { id: 'product-id', parentId: null } as unknown as typeof store.product;
 }
 
-// Mounts the variants overview on a product detail route. Unless `stubs` replace it, the grid shows the stock of
-// its rows and, in `aria-busy`, whether it shows its loader.
+// Mounts the variants overview on a product detail route; its default grid shows the rows' stock and, in aria-busy, its loader.
 /** @private */
 export async function mountVariantsOverview(
     repository: Record<string, jest.Mock>,

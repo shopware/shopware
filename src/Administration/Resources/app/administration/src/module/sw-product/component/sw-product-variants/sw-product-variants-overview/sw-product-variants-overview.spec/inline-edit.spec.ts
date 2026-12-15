@@ -74,6 +74,15 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
     });
 
     /** @characterization */
+    it('should show the change of the app right away while no inline edit is open', async () => {
+        const { wrapper } = await openVariants();
+
+        await appChangesVariant({ stock: 3 });
+
+        expect(stockCell(wrapper).text()).toBe('3');
+    });
+
+    /** @characterization */
     it('should keep the typed stock in the open inline edit when an app changes the variant', async () => {
         const { wrapper } = await openVariants();
         await editStock(wrapper, 7);

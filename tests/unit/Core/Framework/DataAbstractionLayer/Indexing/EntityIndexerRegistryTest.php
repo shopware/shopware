@@ -271,6 +271,21 @@ class EntityIndexerRegistryTest extends TestCase
         $registry->refresh($event);
     }
 
+    public function testExplicitSkipsTakePrecedenceOverTheAllowlist(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->addExtension(EntityIndexerRegistry::EXTENSION_INDEXER_ONLY, new ArrayEntity(['onlies' => ['selected', 'excluded']]));
+        $context->addExtension(EntityIndexerRegistry::EXTENSION_INDEXER_SKIP, new ArrayEntity(['skips' => ['excluded']]));
+        $message = new EntityIndexingMessage(['id-1'], null, $context);
+        $message->addSkip('selected');
+
+        EntityIndexerRegistry::applyIndexingRestrictions($message, ['selected', 'excluded', 'other'], $context);
+
+        static::assertTrue($message->allow('selected'));
+        static::assertFalse($message->allow('excluded'));
+        static::assertFalse($message->allow('other'));
+    }
+
     public function testAddOnliesAddsCorrectSkips(): void
     {
         $context = Context::createDefaultContext();

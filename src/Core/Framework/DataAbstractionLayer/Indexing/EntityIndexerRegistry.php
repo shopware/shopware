@@ -152,14 +152,25 @@ class EntityIndexerRegistry
                 $message->setIndexer($indexer->getName());
                 $message->isFullIndexing = false;
 
-                self::addOnlyAllowedIndexers($message, $indexer->getOptions(), $context);
-                self::addSkips($message, $context);
+                self::applyIndexingRestrictions($message, $indexer->getOptions(), $context);
 
                 $this->sendOrHandle($message, $useQueue);
             }
         } finally {
             $this->working = false;
         }
+    }
+
+    /**
+     * @internal
+     *
+     * @param array<string> $options
+     */
+    public static function applyIndexingRestrictions(EntityIndexingMessage $message, array $options, Context $context): void
+    {
+        // The allowlist replaces the skip list, so explicit skips must be applied last.
+        self::addOnlyAllowedIndexers($message, $options, $context);
+        self::addSkips($message, $context);
     }
 
     public static function addSkips(EntityIndexingMessage $message, Context $context): void

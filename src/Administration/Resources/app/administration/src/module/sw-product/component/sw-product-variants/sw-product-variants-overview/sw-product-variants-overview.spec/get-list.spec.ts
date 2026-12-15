@@ -16,16 +16,10 @@ async function createWrapper(search: jest.Mock) {
     return (await mountVariantsOverview({ search })).vm as unknown as VariantsOverview;
 }
 
+// An endless load is still pending once the pending requests are done.
 async function settlementOf(promise: Promise<void>): Promise<Settlement> {
     let settlement: Settlement = 'pending';
-    promise.then(
-        () => {
-            settlement = 'resolved';
-        },
-        () => {
-            settlement = 'rejected';
-        },
-    );
+    promise.then(() => (settlement = 'resolved')).catch(() => (settlement = 'rejected'));
     await flushPromises();
 
     return settlement;

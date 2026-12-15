@@ -447,7 +447,7 @@ class ProductSubscriberTest extends TestCase
         $measurementBuilder->expects($this->exactly(1))
             ->method('build')
             ->with($product, 'ft', 'lb')
-            ->willReturnCallback(static function (ProductEntity $product, $from, $to) {
+            ->willReturnCallback(static function (ProductEntity $product, $from, $to): ConvertedUnitSet {
                 // Simulate conversion logic
                 // For the sake of this example, we will just double the value
 
@@ -557,7 +557,7 @@ class ProductSubscriberTest extends TestCase
             $measurementBuilder->expects($this->exactly(1))
                 ->method('build')
                 ->with($product, $headers[PlatformRequest::HEADER_MEASUREMENT_LENGTH_UNIT] ?? 'mm', $headers[PlatformRequest::HEADER_MEASUREMENT_WEIGHT_UNIT] ?? 'kg')
-                ->willReturnCallback(static function (ProductEntity $product, $from, $to) {
+                ->willReturnCallback(static function (ProductEntity $product, $from, $to): ConvertedUnitSet {
                     // Simulate conversion logic
                     // For the sake of this example, we will just double the value
 

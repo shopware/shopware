@@ -240,14 +240,14 @@ class OrderConverterTest extends TestCase
         $order = $orderRepository->search($criteria, $context->getContext())->getEntities()->get($orderId);
         static::assertNotNull($order);
 
-        $orderDeliveryIdentifiers = array_values($order->getDeliveries()?->map(static fn (OrderDeliveryEntity $orderDelivery) => $orderDelivery->getIdentifier()) ?? []);
+        $orderDeliveryIdentifiers = array_values($order->getDeliveries()?->map(static fn (OrderDeliveryEntity $orderDelivery): ?string => $orderDelivery->getIdentifier()) ?? []);
         sort($orderDeliveryIdentifiers);
         static::assertSame(['warehouse-1', 'warehouse-2'], $orderDeliveryIdentifiers);
         static::assertSame(Transaction::DEFAULT_IDENTIFIER, $order->getTransactions()?->first()?->getIdentifier());
 
         $convertedCart = $this->orderConverter->convertToCart($order, $context->getContext());
 
-        $cartDeliveryIdentifiers = array_values($convertedCart->getDeliveries()->map(static fn (Delivery $convertedDelivery) => $convertedDelivery->getIdentifier()));
+        $cartDeliveryIdentifiers = array_values($convertedCart->getDeliveries()->map(static fn (Delivery $convertedDelivery): ?string => $convertedDelivery->getIdentifier()));
         sort($cartDeliveryIdentifiers);
         static::assertSame(['warehouse-1', 'warehouse-2'], $cartDeliveryIdentifiers);
         static::assertSame(Transaction::DEFAULT_IDENTIFIER, $convertedCart->getTransactions()->first()?->getIdentifier());

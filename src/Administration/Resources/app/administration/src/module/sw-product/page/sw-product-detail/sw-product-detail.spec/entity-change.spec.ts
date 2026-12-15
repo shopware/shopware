@@ -1,12 +1,16 @@
 /**
  * @sw-package inventory
  */
-import { shallowMount } from '@vue/test-utils';
-import { h, toRef, watch } from 'vue';
+import { config, shallowMount } from '@vue/test-utils';
+import { toRef, watch } from 'vue';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import type { EntityChange } from 'src/app/service/entity-change.service';
 import 'src/module/sw-settings-seo/component/sw-seo-url/store';
 import { copilot } from 'src/module/sw-product/component/sw-product-variants/sw-product-variants-overview/sw-product-variants-overview.spec/fixtures';
+
+// The page uses the router of the test, not the $route and $router mocks of the Jest setup.
+delete config.global.mocks.$route;
+delete config.global.mocks.$router;
 
 const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };
 const { responses } = (
@@ -45,11 +49,7 @@ async function openProductDetail(): Promise<Router> {
 
     const router = createRouter({
         history: createMemoryHistory(),
-        routes: ['sw.product.index', 'sw.product.detail'].map((name) => ({
-            name,
-            path: `/${name}`,
-            component: { render: () => h('div') },
-        })),
+        routes: ['sw.product.index', 'sw.product.detail'].map((name) => ({ name, path: `/${name}`, component: {} })),
     });
     await router.push({ name: 'sw.product.detail' });
 
@@ -57,7 +57,6 @@ async function openProductDetail(): Promise<Router> {
         props: { productId: 'product-id' },
         global: {
             plugins: [router],
-            mocks: { $router: router }, // beats the global $router mock of the Jest setup
             provide: {
                 mediaService: {},
                 numberRangeService: {},
@@ -182,6 +181,20 @@ describe('module/sw-product/page/sw-product-detail entity changes', () => {
         await publish({ ...productChange, operation: 'delete' });
 
         expect(router.currentRoute.value.name).toBe('sw.product.index');
+        expect(notifications()).toEqual([expect.objectContaining({ title: 'global.entity-change.titleDeletedByAnApp' })]);
+    });
+
+    /** @characterization */
+    it('should say only once that an app deleted the product while its change waited for a save', async () => {
+        await openProductDetail();
+        productDetailStore().setLoading(['product', true]);
+        await publish(productChange);
+        await publish({ ...productChange, operation: 'delete' });
+        serverProduct();
+
+        productDetailStore().setLoading(['product', false]);
+        await flushPromises();
+
         expect(notifications()).toEqual([expect.objectContaining({ title: 'global.entity-change.titleDeletedByAnApp' })]);
     });
 

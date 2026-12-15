@@ -25,6 +25,7 @@ props
   bulkGridEditColumns?: any[]  default=factory  [private]
   criteriaLimit?: number  default=25  [private]
   dataSource?: any[] | object  [private]
+  deselectDeletedByApps?: boolean  default=false  [private] [private]
   detailRoute?: string  default=null  [private]
   disableDataFetching?: boolean  default=false  [private]
   fullPage?: boolean  default=true  [private]
@@ -80,7 +81,6 @@ data
   page: any  [private]
   showBulkDeleteModal: any  [private]
   total: any  [private]
-  unsubscribeEntityChanges: any  [private]
 
 computed
   detailPageLinkText: any  [private]
@@ -93,6 +93,7 @@ methods
   deleteItem(id: any): Promise<any>  [private]
   deleteItems(): Promise<any>  [private]
   deleteItemsFinish(): any  [private]
+  deselectDeletedItems(arg0: any): any  [private]
   doSearch(): Promise<any>  [private]
   onClickBulkEdit(): any  [private]
   onCloseBulkEditModal(): any  [private]

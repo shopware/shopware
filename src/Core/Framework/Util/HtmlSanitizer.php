@@ -29,6 +29,25 @@ class HtmlSanitizer implements ResetInterface
     private const DOUBLE_ENCODED_ENTITY_PATTERN = '/&amp;(?:amp;)*(#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i';
 
     /**
+     * Exact HTMLPurifier_Encoder::cleanUTF8() character set minus `<`, `>`, `&`, and `\r`.
+     * Strings matching this pattern contain no markup, entities, line-ending normalization targets,
+     * control characters, or invalid UTF-8 and are returned verbatim by HTMLPurifier under default options.
+     */
+    private const SAFE_PLAIN_TEXT_PATTERN = '/^[\x{9}\x{A}\x{20}-\x{25}\x{27}-\x{3B}\x{3D}\x{3F}-\x{7E}\x{A0}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]*$/Du';
+
+    private const PLAIN_TEXT_SAFE_OPTION_PREFIXES = [
+        'Attr.',
+        'Cache.',
+        'CSS.',
+        'URI.',
+    ];
+
+    private const PLAIN_TEXT_SAFE_OPTIONS = [
+        'HTML.Forms' => true,
+        'HTML.Trusted' => true,
+    ];
+
+    /**
      * @var \HTMLPurifier[]
      */
     private array $purifiers = [];
@@ -38,6 +57,13 @@ class HtmlSanitizer implements ResetInterface
     private readonly string $cacheDir;
 
     private readonly HtmlPurifierConfigProvider $configProvider;
+
+    private readonly bool $hasCustomConfigProvider;
+
+    /**
+     * @var array<string, bool>
+     */
+    private array $plainTextBypassAllowed = [];
 
     /**
      * @deprecated tag:v6.8.0 - Will be removed, double-encoded input is no longer repaired
@@ -59,6 +85,7 @@ class HtmlSanitizer implements ResetInterface
         ?HtmlPurifierConfigProvider $configProvider = null,
     ) {
         $this->cacheDir = (string) $cacheDir;
+        $this->hasCustomConfigProvider = $configProvider !== null && $configProvider::class !== HtmlPurifierConfigProvider::class;
         $this->configProvider = $configProvider ?? new HtmlPurifierConfigProvider();
         $this->repairDoubleEncodedEntities = !Feature::isActive('v6.8.0.0');
     }
@@ -69,6 +96,10 @@ class HtmlSanitizer implements ResetInterface
     public function sanitize(string $text, ?array $options = [], bool $override = false, ?string $field = null): string
     {
         if (!$this->enabled) {
+            return $text;
+        }
+
+        if ($this->canBypassForPlainText($override, $field) && $this->isSafePlainText($text)) {
             return $text;
         }
 
@@ -119,6 +150,70 @@ class HtmlSanitizer implements ResetInterface
     public function reset(): void
     {
         $this->purifiers = [];
+    }
+
+    private function canBypassForPlainText(bool $override, ?string $field): bool
+    {
+        if ($this->hasCustomConfigProvider) {
+            return false;
+        }
+
+        if ($override) {
+            return true;
+        }
+
+        $fieldKey = (string) $field;
+        if (isset($this->plainTextBypassAllowed[$fieldKey])) {
+            return $this->plainTextBypassAllowed[$fieldKey];
+        }
+
+        $sets = $this->fieldSets[$fieldKey]['sets'] ?? ['basic'];
+
+        foreach ($sets as $set) {
+            if (!isset($this->sets[$set]['options'])) {
+                continue;
+            }
+
+            foreach (array_keys($this->sets[$set]['options']) as $optionKey) {
+                if (!$this->isPlainTextSafeOption($optionKey)) {
+                    return $this->plainTextBypassAllowed[$fieldKey] = false;
+                }
+            }
+        }
+
+        return $this->plainTextBypassAllowed[$fieldKey] = true;
+    }
+
+    private function isPlainTextSafeOption(string $optionKey): bool
+    {
+        if (isset(self::PLAIN_TEXT_SAFE_OPTIONS[$optionKey])) {
+            return true;
+        }
+
+        foreach (self::PLAIN_TEXT_SAFE_OPTION_PREFIXES as $prefix) {
+            if (str_starts_with($optionKey, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isSafePlainText(string $text): bool
+    {
+        if ($text === '') {
+            return true;
+        }
+
+        if (\strpbrk($text, "<>&\r") !== false) {
+            return false;
+        }
+
+        if (\PHP_EOL !== "\n" && str_contains($text, "\n")) {
+            return false;
+        }
+
+        return preg_match(self::SAFE_PLAIN_TEXT_PATTERN, $text) === 1;
     }
 
     /**

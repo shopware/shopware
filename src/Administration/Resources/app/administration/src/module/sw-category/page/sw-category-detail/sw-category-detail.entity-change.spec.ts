@@ -105,7 +105,7 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
 
         expect({ name: shownCategory()?.name, notifications: growlTitles() }).toEqual({
             name: 'Shirts for summer',
-            notifications: ['global.entity-change.titleChanged'],
+            notifications: ['global.entity-change.titleChangedByAnApp'],
         });
     });
 
@@ -126,14 +126,14 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
     });
 
     /** @characterization */
-    it('should tell the merchant who deleted the category and open the category module', async () => {
+    it('should tell the merchant that an app deleted the category and open the category module', async () => {
         await openCategory();
 
         await publish([{ ...upsert, operation: 'delete' }]);
 
         expect({ route: router.push.mock.lastCall?.[0], notifications: growlTitles() }).toEqual({
             route: { name: 'sw.category.index' },
-            notifications: ['global.entity-change.titleDeleted'],
+            notifications: ['global.entity-change.titleDeletedByAnApp'],
         });
     });
 

@@ -34,12 +34,7 @@ async function createWrapper() {
                 'sw-page': { template: '<div><slot name="content" /><slot name="sidebar" /></div>' },
                 'sw-sidebar': { template: '<div><slot /></div>' },
                 'sw-sidebar-item': { emits: ['click'], template: '<button @click="$emit(\'click\')" />' },
-                'sw-entity-listing': {
-                    name: 'sw-entity-listing',
-                    props: ['isLoading', 'dataSource'],
-                    emits: ['selection-change', 'page-change'],
-                    template: '<div />',
-                },
+                'sw-entity-listing': await wrapTestComponent('sw-entity-listing', { sync: true }),
             },
             mocks: { $router: router, $route: { name: 'sw.product.index', query: {}, meta: { $module: {} } } },
             provide: {
@@ -61,7 +56,7 @@ describe('module/sw-product/page/sw-product-list load', () => {
     let wrapper: VueWrapper;
 
     const grid = () =>
-        wrapper.findComponent({ name: 'sw-entity-listing' }) as unknown as VueWrapper<
+        wrapper.findComponent('.sw-product-list-grid') as unknown as VueWrapper<
             ComponentPublicInstance<{ isLoading: boolean; dataSource: Product[] }>
         >;
 

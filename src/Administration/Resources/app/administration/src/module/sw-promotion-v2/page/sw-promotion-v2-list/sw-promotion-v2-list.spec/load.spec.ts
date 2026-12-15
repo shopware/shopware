@@ -1,0 +1,110 @@
+/**
+ * @sw-package checkout
+ */
+import { shallowMount, type VueWrapper } from '@vue/test-utils';
+import type { EntityChange } from 'src/app/service/entity-change.service';
+
+type Promotion = { id: string; name: string };
+type PromotionSearchResult = Promotion[] & { total: number };
+
+const promotionSearch = jest.fn<Promise<PromotionSearchResult>, [{ page: number; limit: number }]>();
+const router = {
+    replace: jest.fn<void, [{ query: object }]>(),
+    push: jest.fn(),
+    resolve: () => ({ fullPath: '/sw/promotion/v2/index' }),
+    currentRoute: { value: { query: {} } },
+};
+
+function searchResult(...names: string[]): PromotionSearchResult {
+    return Object.assign(
+        names.map((name) => ({ id: `${name}-id`, name })),
+        { total: 30 },
+    );
+}
+
+async function createWrapper(query = {}) {
+    return shallowMount(await wrapTestComponent('sw-promotion-v2-list', { sync: true }), {
+        global: {
+            stubs: {
+                'sw-page': { template: '<div><slot name="content" /><slot name="sidebar" /></div>' },
+                'sw-sidebar': { template: '<div><slot /></div>' },
+                'sw-sidebar-item': { emits: ['click'], template: '<button @click="$emit(\'click\')" />' },
+                'sw-entity-listing': await wrapTestComponent('sw-entity-listing', { sync: true }),
+            },
+            mocks: {
+                $router: router,
+                $route: { name: 'sw.promotion.v2.index', query: { page: 2, limit: 10, ...query }, meta: { $module: {} } },
+            },
+            provide: {
+                repositoryFactory: { create: () => ({ search: promotionSearch, save: () => Promise.resolve() }) },
+                searchRankingService: { isValidTerm: () => false },
+                acl: { can: () => true },
+            },
+        },
+    });
+}
+
+describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
+    let wrapper: VueWrapper;
+
+    const rowNames = () => wrapper.findAll('.sw-data-grid__cell--name').map((cell) => cell.text());
+
+    async function publish(change: EntityChange): Promise<void> {
+        Shopware.Service('entityChangeService').publish([change], {
+            name: 'Copilot',
+            baseUrl: 'https://app.example',
+            permissions: {},
+            type: 'app',
+        });
+        await flushPromises();
+    }
+
+    beforeEach(async () => {
+        promotionSearch.mockReset();
+        router.replace.mockReset();
+
+        promotionSearch.mockResolvedValueOnce(searchResult('summer'));
+        wrapper = await createWrapper();
+        await flushPromises();
+    });
+
+    const promotionChange: EntityChange = { entity: 'promotion', ids: ['summer-id'], operation: 'upsert' };
+
+    describe('when an app reports changes', () => {
+        /** @characterization */
+        it('reloads the promotions once with the current page and limit', async () => {
+            promotionSearch.mockClear().mockResolvedValueOnce(searchResult('summer'));
+
+            await publish(promotionChange);
+
+            expect(promotionSearch.mock.calls).toEqual([[expect.objectContaining({ page: 2, limit: 10 })]]);
+        });
+
+        /** @characterization */
+        it('swaps in the reloaded promotions', async () => {
+            promotionSearch.mockResolvedValueOnce(searchResult('summer', 'winter'));
+
+            await publish(promotionChange);
+
+            expect(rowNames()).toEqual(['summer', 'winter']);
+        });
+
+        /** @characterization */
+        it('keeps the grid out of the loading state while it reloads', async () => {
+            promotionSearch.mockReturnValueOnce(new Promise(() => {}));
+
+            await publish(promotionChange);
+
+            expect(wrapper.find('.sw-data-grid__body').exists()).toBe(true);
+        });
+
+        /** @characterization */
+        it('ignores changes to other entity types', async () => {
+            promotionSearch.mockClear();
+
+            await publish({ entity: 'product', ids: ['shirt-id'], operation: 'upsert' });
+
+            expect(promotionSearch).not.toHaveBeenCalled();
+        });
+    });
+});

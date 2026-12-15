@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearchDSL\Aggregation\Bucketing\CompositeAggregation;
+use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
 use OpenSearchDSL\Sort\FieldSort;
 use OpenSearchDSL\Sort\NestedSort;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -26,6 +27,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\SumAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
@@ -134,6 +136,35 @@ class CriteriaParserTest extends TestCase
                 'size' => 10000,
             ],
         ], $esAgg->toArray());
+    }
+
+    public function testParseCountAggregationCountsDistinctValues(): void
+    {
+        $parser = new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        );
+
+        $esAgg = $parser->parseAggregation(new CountAggregation('manufacturers', 'manufacturerId'), $this->getDefinition(), Context::createDefaultContext());
+
+        static::assertInstanceOf(CardinalityAggregation::class, $esAgg);
+        static::assertSame(['cardinality' => ['field' => 'manufacturerId']], $esAgg->toArray());
+    }
+
+    public function testParseCountAggregationUsesTheConfiguredPrecisionThreshold(): void
+    {
+        $parser = new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+            40000,
+        );
+
+        $esAgg = $parser->parseAggregation(new CountAggregation('manufacturers', 'manufacturerId'), $this->getDefinition(), Context::createDefaultContext());
+
+        static::assertInstanceOf(CardinalityAggregation::class, $esAgg);
+        static::assertSame(['cardinality' => ['field' => 'manufacturerId', 'precision_threshold' => 40000]], $esAgg->toArray());
     }
 
     /**

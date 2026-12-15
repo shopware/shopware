@@ -10,6 +10,7 @@ require __DIR__ . '/vendor/symfony/dependency-injection/Loader/Configurator/Cont
 $config = new Configuration();
 
 configureImagickSupport($config);
+configurePolyfillSupport($config);
 
 return $config
     /** Scanned as prod, which might cause some false positives */
@@ -59,7 +60,7 @@ return $config
     ->ignoreErrorsOnPackage('shopware/conflicts', [ErrorType::UNUSED_DEPENDENCY])
 
     /** Used by 3rd party libraries */
-    ->ignoreErrorsOnExtensions(['ext-pdo_mysql', 'ext-sodium', 'ext-xml'], [ErrorType::UNUSED_DEPENDENCY])
+    ->ignoreErrorsOnExtensions(['ext-sodium', 'ext-xml'], [ErrorType::UNUSED_DEPENDENCY])
 
     /** Only used if `function_exists` is successful @see \Shopware\Core\Framework\Plugin\ExtensionExtractor */
     ->ignoreErrorsOnExtension('ext-apcu', [ErrorType::SHADOW_DEPENDENCY])
@@ -77,9 +78,6 @@ return $config
     /** Only used in dev envs. @see config/bundles.php which is scanned as prod */
     ->ignoreErrorsOnPackage('symfony/web-profiler-bundle', [ErrorType::DEV_DEPENDENCY_IN_PROD])
 
-    /** Somehow triggered in our CI job and might not be valid locally */
-    ->ignoreErrorsOnPackage('symfony/polyfill-php83', [ErrorType::UNUSED_DEPENDENCY])
-
     /** @deprecated tag:v6.8.0 - Remove these dependencies from the composer.json files */
     ->ignoreErrorsOnPackages([
         'doctrine/inflector',
@@ -96,5 +94,27 @@ function configureImagickSupport(Configuration $config): void
         $config->ignoreErrorsOnExtension('ext-imagick', [ErrorType::SHADOW_DEPENDENCY]);
     } else {
         $config->ignoreUnknownClasses(['Imagick', 'ImagickPixel']);
+    }
+}
+
+function configurePolyfillSupport(Configuration $config): void
+{
+    /** A polyfill counts as unused once the PHP version running the analysis provides its functions natively */
+    $polyfills = [
+        80300 => ['symfony/polyfill-php83'],
+        /** `symfony/polyfill-mbstring` is only needed for `mb_trim` and `mb_ucfirst`, which are native since PHP 8.4 */
+        80400 => ['symfony/polyfill-php84', 'symfony/polyfill-mbstring'],
+        80500 => ['symfony/polyfill-php85'],
+    ];
+
+    foreach ($polyfills as $nativeSince => $packages) {
+        if ($nativeSince <= \PHP_VERSION_ID) {
+            $config->ignoreErrorsOnPackages($packages, [ErrorType::UNUSED_DEPENDENCY]);
+        }
+    }
+
+    /** Before PHP 8.4 `Pdo\Mysql` comes from `symfony/polyfill-php84`, so the extension is only used by 3rd party libraries */
+    if (\PHP_VERSION_ID < 80400) {
+        $config->ignoreErrorsOnExtension('ext-pdo_mysql', [ErrorType::UNUSED_DEPENDENCY]);
     }
 }

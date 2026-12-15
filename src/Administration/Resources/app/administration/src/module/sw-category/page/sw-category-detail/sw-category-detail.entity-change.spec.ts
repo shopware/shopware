@@ -1,13 +1,13 @@
 /**
  * @sw-package discovery
  */
-import { flushPromises, shallowMount } from '@vue/test-utils';
+import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
 import { routerKey } from 'vue-router';
 import type { EntityChange } from 'src/app/service/entity-change.service';
 import type { Extension } from 'src/app/store/extensions.store';
 
 const copilot: Extension = { name: 'SwagCopilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' };
-const router = { push: jest.fn() };
+const router = { push: jest.fn<void, [{ name: string }]>() };
 const systemConfig = { getValues: jest.fn(() => Promise.resolve({})) };
 const upsert: EntityChange = { entity: 'category', ids: ['category-1'], operation: 'upsert' };
 const testGlobals = global as typeof globalThis & {
@@ -54,9 +54,9 @@ async function publish(changes: EntityChange[]): Promise<void> {
     await flushPromises();
 }
 
-async function openCategory(categoryId = 'category-1') {
+async function openCategory(): Promise<VueWrapper> {
     const wrapper = shallowMount(await wrapTestComponent('sw-category-detail', { sync: true }), {
-        props: { categoryId },
+        props: { categoryId: 'category-1' },
         global: {
             mocks: { $router: router, $route: { params: {}, meta: { $module: {} } } },
             stubs: {
@@ -85,7 +85,7 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
         categoryOnServer('category-1', 'Shirts');
     });
 
-    /** @behavior */
+    /** @characterization */
     it('should reload the open category when an app changes it', async () => {
         await openCategory();
         categoryOnServer('category-1', 'Summer shirts');
@@ -95,7 +95,7 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
         expect(shownCategory()?.name).toBe('Summer shirts');
     });
 
-    /** @behavior */
+    /** @characterization */
     it('should keep unsaved edits and offer a reload instead when an app changes the category', async () => {
         await openCategory();
         shownCategory()!.name = 'Shirts for summer';
@@ -109,7 +109,7 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
         });
     });
 
-    /** @behavior */
+    /** @characterization */
     it('should not take the edits of a running save for unsaved edits when an app changes the category', async () => {
         let finishSave = () => {};
         systemConfig.getValues.mockImplementationOnce(() => new Promise((resolve) => (finishSave = () => resolve({}))));
@@ -125,7 +125,7 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
         expect(growlTitles()).toEqual([]);
     });
 
-    /** @behavior */
+    /** @characterization */
     it('should tell the merchant who deleted the category and open the category module', async () => {
         await openCategory();
 
@@ -137,7 +137,7 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
         });
     });
 
-    /** @behavior */
+    /** @characterization */
     it('should keep refreshing the next category after a deletion, as the category module keeps the page open', async () => {
         const wrapper = await openCategory();
         await publish([{ ...upsert, operation: 'delete' }]);

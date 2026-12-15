@@ -6,7 +6,7 @@
 import type Criteria from '@shopware-ag/meteor-admin-sdk/es/data/Criteria';
 import { defineComponent } from 'vue';
 import type { LocationQuery, RouteLocationNamedRaw } from 'vue-router';
-import { refetchOnEntityChange } from 'src/core/helper/refetch-on-entity-change.helper';
+import { refetchOnEntityChange } from 'src/app/helper/refetch-on-entity-change.helper';
 
 /* @private */
 export {};

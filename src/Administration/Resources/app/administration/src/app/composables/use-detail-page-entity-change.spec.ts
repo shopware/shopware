@@ -201,9 +201,10 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
     });
 
     /** @characterization */
-    it('should drop a queued reload when the record was deleted, even if the page stays open', async () => {
+    it('should drop the queued reload of a deleted record', async () => {
         const { reload, finish } = controlledReload();
         const { page } = await openDetailPage(reload);
+        // A leave guard keeps the page open, so it is not the unmount that drops the reload.
         page.keepsOpen = true;
         await publish([upsert]);
         await publish([upsert]);
@@ -213,6 +214,17 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         await flushPromises();
 
         expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    /** @characterization */
+    it('should keep refreshing the record when a leave guard keeps the page open after a deletion', async () => {
+        const { page, reload } = await openDetailPage();
+        page.keepsOpen = true;
+        await publish([{ ...upsert, operation: 'delete' }]);
+
+        await publish([upsert]);
+
+        expect(reload).toHaveBeenCalled();
     });
 
     /** @characterization */

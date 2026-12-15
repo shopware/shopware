@@ -178,6 +178,9 @@ class ImportExportHandlerTest extends TestCase
         static::assertSame(1, $importExportExceptionImportExportHandlerEventCount);
     }
 
+    /**
+     * @param non-empty-string $method
+     */
     #[DataProvider('provideDataForTestingExportFinishedEventIsDispatched')]
     public function testImportExportHandlerDispatchesProcessFinishedEventWhenImportAndExportAreFinished(
         string $activity,
@@ -237,7 +240,7 @@ class ImportExportHandlerTest extends TestCase
 
     /**
      * @return iterable<string, array{
-     *     activity: string,method: string,processState: string,expectEventShouldBeDispatched: bool
+     *     activity: string,method: non-empty-string,processState: string,expectEventShouldBeDispatched: bool
      * }>
      */
     public static function provideDataForTestingExportFinishedEventIsDispatched(): iterable

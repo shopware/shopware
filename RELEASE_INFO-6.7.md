@@ -981,6 +981,7 @@ If the merchant has unsaved edits, they show a notification with a Reload action
 When an app deletes the record, they say so and open the module's listing.
 
 The layout editor is one of these pages: it reloads the layout with all its sections, blocks and elements.
+It follows `cms_page` changes only, so an app that changes a section, block or element reports it as a `cms_page` change with the layout's ID.
 While it shows a draft version of a layout, it ignores these changes.
 
 ### User verification before sensitive actions through `userVerificationService`

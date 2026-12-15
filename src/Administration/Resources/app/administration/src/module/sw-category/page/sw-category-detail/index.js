@@ -535,14 +535,17 @@ export default {
                     this.cmsPageState.resetCmsPageState();
                     return this.getAssignedCmsPage().then(this.loadCustomFieldSet);
                 })
-                .then(() => {
+                .catch(() => {
+                    this.createNotificationError({
+                        message: this.$t('global.notification.notificationLoadingDataErrorMessage'),
+                    });
+                })
+                .finally(() => {
                     this.isLoading = false;
                 });
         },
 
         onCategoryNotFound() {
-            Shopware.Store.get('shopwareApps').selectedIds = [];
-
             this.createNotificationError({
                 message: this.$t('sw-category.general.messageCategoryNotFound'),
             });

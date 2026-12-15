@@ -310,6 +310,28 @@ describe('src/module/sw-category/page/sw-category-detail', () => {
 
             expect(routerPushMock).toHaveBeenCalledWith({ name: 'sw.category.index' });
         });
+
+        /** @characterization */
+        it('should tell the merchant when the category cannot be loaded', async () => {
+            await createWrapper({
+                props: { categoryId: 'category-id' },
+                getCategory: () => Promise.reject(new Error('Network Error')),
+            });
+            await flushPromises();
+
+            expect(getGrowlMessages()).toEqual(['global.notification.notificationLoadingDataErrorMessage']);
+        });
+
+        /** @characterization */
+        it('should stop loading when the category cannot be loaded', async () => {
+            const wrapper = await createWrapper({
+                props: { categoryId: 'category-id' },
+                getCategory: () => Promise.reject(new Error('Network Error')),
+            });
+            await flushPromises();
+
+            expect(wrapper.find('sw-skeleton-stub').exists()).toBe(false);
+        });
     });
 
     it('should load landing page translations for CMS inheritance handling', async () => {

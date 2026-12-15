@@ -296,6 +296,10 @@ export default {
             return Shopware.Context.api;
         },
 
+        isLiveVersion() {
+            return this.page.versionId === Shopware.Context.api.liveVersionId;
+        },
+
         ...mapPropertyErrors('page', [
             'name',
             'sections',
@@ -1202,9 +1206,8 @@ export default {
             const response = await this.systemConfigApiService.getValues('core.cms');
             const productDetailId = response['core.cms.default_category_cms_page'];
             const productListId = response['core.cms.default_product_cms_page'];
-            const isLiveVersion = this.page.versionId === Shopware.Context.api.liveVersionId;
 
-            if (isLiveVersion && [productDetailId, productListId].includes(this.pageId)) {
+            if (this.isLiveVersion && [productDetailId, productListId].includes(this.pageId)) {
                 this.isDefaultLayout = true;
             }
         },

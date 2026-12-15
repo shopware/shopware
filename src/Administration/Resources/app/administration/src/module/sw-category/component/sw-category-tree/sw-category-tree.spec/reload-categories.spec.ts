@@ -239,6 +239,21 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         });
 
         /** @characterization */
+        it('should reload the saved category only after the running refresh', async () => {
+            await createWrapperWithSelectedCategory();
+            search.mockClear();
+            const finishRefresh = holdNextSearch();
+            await report('upsert', 'shoes');
+
+            await saveSelectedCategory();
+            expect(search).toHaveBeenCalledTimes(1);
+
+            finishRefresh();
+            await flushPromises();
+            expect(search).toHaveBeenCalledTimes(2);
+        });
+
+        /** @characterization */
         it('should log a failed refresh and keep refreshing', async () => {
             const consoleError = jest.spyOn(console, 'error').mockImplementation();
             const wrapper = await createWrapperWithSelectedCategory();

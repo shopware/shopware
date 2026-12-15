@@ -1,6 +1,6 @@
 import template from './sw-category-tree.html.twig';
 import './sw-category-tree.scss';
-import { useEntityChangeListener, useLatestWinsRunner } from 'src/app/helper/refetch-on-entity-change.helper';
+import useCategoryTreeRefresh from './use-category-tree-refresh';
 
 const { Criteria } = Shopware.Data;
 
@@ -153,15 +153,8 @@ export default {
                 return;
             }
 
-            // reload after save
+            // reload after save, see useCategoryTreeRefresh()
             if (oldVal && newVal.id === oldVal.id) {
-                this.reloadCategories([
-                    newVal.id,
-                    ...oldVal.navigationSalesChannels.map((salesChannel) => salesChannel.navigationCategoryId),
-                    ...oldVal.footerSalesChannels.map((salesChannel) => salesChannel.footerCategoryId),
-                    ...oldVal.serviceSalesChannels.map((salesChannel) => salesChannel.serviceCategoryId),
-                ]);
-
                 return;
             }
 
@@ -181,7 +174,7 @@ export default {
 
     methods: {
         createdComponent() {
-            this.refreshOnCategoryChanges();
+            useCategoryTreeRefresh(this);
 
             if (this.category !== null) {
                 this.openInitialTree();
@@ -225,22 +218,6 @@ export default {
                 this.addCategories(
                     categories.filter(({ parentId }) => this.categories.some((category) => category.parentId === parentId)),
                 );
-            });
-        },
-
-        /**
-         * Refreshes the tree in place when apps report category changes. One refresh runs at a time;
-         * the changes reported meanwhile are applied together in one more refresh.
-         *
-         * @private
-         */
-        refreshOnCategoryChanges() {
-            const reportedChanges = [];
-            const requestRefresh = useLatestWinsRunner(() => this.applyCategoryChanges(reportedChanges.splice(0)));
-
-            useEntityChangeListener('category', ({ changes }) => {
-                reportedChanges.push(...changes);
-                requestRefresh();
             });
         },
 

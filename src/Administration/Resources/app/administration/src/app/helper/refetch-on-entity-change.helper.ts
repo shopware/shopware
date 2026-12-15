@@ -87,7 +87,7 @@ export function createRefetchQueue<Request = void>(
             try {
                 await refetch(latest);
             } catch (error) {
-                // A missed refetch only leaves stale data until the next load.
+                // A missed refetch only leaves stale rows until the next load.
                 Shopware.Utils.debug.error('Entity change refetch', error);
             }
         } while (queued && !stopped);

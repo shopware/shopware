@@ -529,12 +529,7 @@ export default {
 
             newCategory.save = () => {
                 return this.categoryRepository.save(newCategory).then(() => {
-                    const criteria = Criteria.fromCriteria(this.criteria).setIds(
-                        [newCategory.id, parentId].filter((id) => id !== null),
-                    );
-                    this.categoryRepository.search(criteria).then((categories) => {
-                        this.addCategories(categories);
-
+                    this.reloadCategories([newCategory.id, parentId]).then(() => {
                         this.sortable = this.allowEdit;
                     });
                 });

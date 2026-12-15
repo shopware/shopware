@@ -239,6 +239,20 @@ export default {
                     this.removeFromStore(category.id);
                 }
             });
+            this.uncheckRemovedCategories();
+        },
+
+        /**
+         * Unchecks the checked categories that are no longer in the tree, as deleting a category does.
+         *
+         * @private
+         */
+        uncheckRemovedCategories() {
+            const tree = this.$refs.categoryTree;
+
+            Object.keys(tree?.checkedElements ?? {})
+                .filter((id) => !(id in this.loadedCategories))
+                .forEach((id) => tree.checkItem({ id, checked: false }));
         },
 
         loadActiveCategory() {

@@ -2,10 +2,12 @@
 
 namespace Shopware\Core\Content\ProductExport\Service;
 
+use League\Flysystem\FileAttributes;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\FilesystemOperator;
-use League\Flysystem\StorageAttributes;
 use League\Flysystem\UnableToDeleteFile;
+use League\Flysystem\UnableToReadFile;
+use League\Flysystem\UnableToWriteFile;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -37,15 +39,19 @@ final readonly class ProductExportPartialFileHandler
         $temporaryFilePath = $finalFilePath . '.' . Uuid::randomHex() . '.tmp';
 
         try {
-            fwrite($content, $headerContent);
+            $this->append($content, $headerContent);
 
-            foreach ($this->getBatchFilePaths($partialFilePath) as $batchFilePath) {
+            foreach ($this->getBatchFiles($partialFilePath) as $batchFilePath => $fileSize) {
                 $batch = $this->fileSystem->readStream($batchFilePath);
-                stream_copy_to_stream($batch, $content);
+                $copied = stream_copy_to_stream($batch, $content);
                 fclose($batch);
+
+                if ($copied !== $fileSize) {
+                    throw UnableToReadFile::fromLocation($batchFilePath, \sprintf('Copied %d of %d bytes', (int) $copied, $fileSize));
+                }
             }
 
-            fwrite($content, $footerContent);
+            $this->append($content, $footerContent);
             rewind($content);
 
             $this->fileSystem->writeStream($temporaryFilePath, $content);
@@ -63,26 +69,41 @@ final readonly class ProductExportPartialFileHandler
             }
         }
 
-        $this->removePartialExport($partialFilePath);
+        try {
+            $this->removePartialExport($partialFilePath);
+        } catch (FilesystemException) {
+        }
     }
 
     /**
-     * @return list<string>
+     * @param resource $content
      */
-    private function getBatchFilePaths(string $partialFilePath): array
+    private function append($content, string $data): void
     {
-        $batchFilePaths = $this->fileSystem->listContents($this->getBatchDirectory($partialFilePath))
-            ->filter(static fn (StorageAttributes $attributes): bool => $attributes->isFile())
-            ->map(static fn (StorageAttributes $attributes): string => $attributes->path())
-            ->toArray();
+        if (fwrite($content, $data) !== \strlen($data)) {
+            throw UnableToWriteFile::atLocation('php://temp', 'Short write');
+        }
+    }
 
-        sort($batchFilePaths, \SORT_STRING);
-
-        if ($this->fileSystem->fileExists($partialFilePath)) {
-            array_unshift($batchFilePaths, $partialFilePath);
+    /**
+     * @return array<string, int>
+     */
+    private function getBatchFiles(string $partialFilePath): array
+    {
+        $batchFiles = [];
+        foreach ($this->fileSystem->listContents($this->getBatchDirectory($partialFilePath)) as $attributes) {
+            if ($attributes instanceof FileAttributes) {
+                $batchFiles[$attributes->path()] = $attributes->fileSize() ?? $this->fileSystem->fileSize($attributes->path());
+            }
         }
 
-        return $batchFilePaths;
+        ksort($batchFiles, \SORT_STRING);
+
+        if ($this->fileSystem->fileExists($partialFilePath)) {
+            $batchFiles = [$partialFilePath => $this->fileSystem->fileSize($partialFilePath)] + $batchFiles;
+        }
+
+        return $batchFiles;
     }
 
     private function removePartialExport(string $partialFilePath): void

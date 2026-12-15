@@ -6,7 +6,9 @@ use League\Flysystem\Config;
 use League\Flysystem\Filesystem;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\StorageAttributes;
+use League\Flysystem\UnableToDeleteDirectory;
 use League\Flysystem\UnableToMoveFile;
+use League\Flysystem\UnableToReadFile;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ProductExport\Service\ProductExportPartialFileHandler;
@@ -154,6 +156,52 @@ class ProductExportPartialFileHandlerTest extends TestCase
                 $this->listFiles($fileSystem)
             );
         }
+    }
+
+    public function testIncompleteBatchCopyKeepsTheFeedAndTheBatches(): void
+    {
+        $fileSystem = new Filesystem(new class extends InMemoryFilesystemAdapter {
+            public function readStream(string $path)
+            {
+                $stream = fopen('php://memory', 'w+b');
+                \assert(\is_resource($stream));
+                fwrite($stream, substr($this->read($path), 0, 3));
+                rewind($stream);
+
+                return $stream;
+            }
+        });
+        $fileSystem->write(self::FINAL_FILE, '<previous/>');
+        $handler = new ProductExportPartialFileHandler($fileSystem);
+        $handler->writeBatch(self::PARTIAL_FILE, 0, '<first/>');
+
+        $this->expectException(UnableToReadFile::class);
+
+        try {
+            $handler->finalize(self::PARTIAL_FILE, self::FINAL_FILE, '<feed>', '</feed>');
+        } finally {
+            static::assertSame('<previous/>', $fileSystem->read(self::FINAL_FILE));
+            static::assertSame(
+                [self::FINAL_FILE, self::PARTIAL_FILE . '.batches/00000000000000000000'],
+                $this->listFiles($fileSystem)
+            );
+        }
+    }
+
+    public function testFailedCleanupKeepsThePublishedFeed(): void
+    {
+        $fileSystem = new Filesystem(new class extends InMemoryFilesystemAdapter {
+            public function deleteDirectory(string $path): void
+            {
+                throw UnableToDeleteDirectory::atLocation($path);
+            }
+        });
+        $handler = new ProductExportPartialFileHandler($fileSystem);
+        $handler->writeBatch(self::PARTIAL_FILE, 200, '<second/>');
+
+        $handler->finalize(self::PARTIAL_FILE, self::FINAL_FILE, '<feed>', '</feed>');
+
+        static::assertSame('<feed><second/></feed>', $fileSystem->read(self::FINAL_FILE));
     }
 
     /**

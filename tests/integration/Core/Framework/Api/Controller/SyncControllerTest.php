@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Messenger\TraceableMessageBus;
 
 /**
  * @internal
@@ -493,6 +494,51 @@ class SyncControllerTest extends TestCase
         $connection = static::getContainer()->get(Connection::class);
         $count = (int) $connection->fetchOne('SELECT COUNT(*) FROM product_search_keyword WHERE product_id = ?', [Uuid::fromHexToBytes($id1)]);
         static::assertSame(0, $count, 'Search keywords should be empty as we skipped it');
+    }
+
+    public function testIndexingOnlyAppliesToEveryProductBatch(): void
+    {
+        $products = [];
+        $taxId = Uuid::randomHex();
+        for ($i = 0; $i < 51; ++$i) {
+            $products[] = [
+                'id' => Uuid::randomHex(),
+                'productNumber' => Uuid::randomHex(),
+                'name' => 'Product ' . $i,
+                'stock' => 1,
+                'tax' => ['id' => $taxId, 'name' => 'test', 'taxRate' => 15],
+                'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 50, 'net' => 25, 'linked' => false]],
+            ];
+        }
+
+        $headers = [
+            'HTTP_' . PlatformRequest::HEADER_INDEXING_ONLY => ProductIndexer::RATING_AVERAGE_UPDATER . ',' . ProductIndexer::STREAM_UPDATER,
+            'HTTP_' . PlatformRequest::HEADER_INDEXING_SKIP => ProductIndexer::STREAM_UPDATER,
+            'HTTP_' . PlatformRequest::HEADER_INDEXING_BEHAVIOR => EntityIndexerRegistry::USE_INDEXING_QUEUE,
+        ];
+        $data = [['action' => SyncController::ACTION_UPSERT, 'entity' => ProductDefinition::ENTITY_NAME, 'payload' => $products]];
+        $this->getBrowser()->request('POST', '/api/_action/sync', [], [], $headers, json_encode($data, \JSON_THROW_ON_ERROR));
+        static::assertSame(Response::HTTP_OK, $this->getBrowser()->getResponse()->getStatusCode());
+
+        $bus = static::getContainer()->get('messenger.bus.test_shopware');
+        static::assertInstanceOf(TraceableMessageBus::class, $bus);
+        $ids = [];
+        foreach ($bus->getDispatchedMessages() as $envelope) {
+            $message = $envelope['message'];
+            if (!$message instanceof ProductIndexingMessage) {
+                continue;
+            }
+
+            static::assertTrue($message->allow(ProductIndexer::RATING_AVERAGE_UPDATER));
+            static::assertFalse($message->allow(ProductIndexer::STREAM_UPDATER));
+            static::assertFalse($message->allow(ProductIndexer::SEARCH_KEYWORD_UPDATER));
+            $batch = $message->getData();
+            static::assertIsArray($batch);
+            $ids = array_merge($ids, $batch);
+        }
+
+        static::assertSame(2, $this->getDispatchedMessageCount(ProductIndexingMessage::class));
+        static::assertEqualsCanonicalizing(array_column($products, 'id'), array_values($ids));
     }
 
     public function testOnlyIndexer(): void

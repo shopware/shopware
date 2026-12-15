@@ -137,6 +137,7 @@ class ProductIndexer extends EntityIndexer
         foreach (\array_chunk($parentAndChildIdsToBeChunked, self::UPDATE_IDS_CHUNK_SIZE) as $chunk) {
             $child = new ProductIndexingMessage($chunk, null, $event->getContext());
             $child->setIndexer($this->getName());
+            EntityIndexerRegistry::addOnlyAllowedIndexers($child, $this->getOptions(), $event->getContext());
             EntityIndexerRegistry::addSkips($child, $event->getContext());
 
             $this->messageBus->dispatch($child);
@@ -148,6 +149,7 @@ class ProductIndexer extends EntityIndexer
         foreach ($idsToBeChunked as $chunk) {
             $message = new ProductIndexingMessage($chunk, null, $event->getContext());
             $message->setIndexer($this->getName());
+            EntityIndexerRegistry::addOnlyAllowedIndexers($message, $this->getOptions(), $event->getContext());
             $message->addSkip(self::INHERITANCE_UPDATER, self::STOCK_UPDATER);
             EntityIndexerRegistry::addSkips($message, $event->getContext());
 

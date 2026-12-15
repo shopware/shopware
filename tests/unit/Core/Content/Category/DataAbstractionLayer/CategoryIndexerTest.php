@@ -11,6 +11,7 @@ use Shopware\Core\Content\Category\Aggregate\CategoryTranslation\CategoryTransla
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Category\DataAbstractionLayer\CategoryBreadcrumbUpdater;
 use Shopware\Core\Content\Category\DataAbstractionLayer\CategoryIndexer;
+use Shopware\Core\Content\Category\DataAbstractionLayer\CategoryIndexingMessage;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingMessage;
 use Shopware\Core\Framework\Context;
@@ -20,10 +21,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\TreeUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\ArrayEntity;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -172,6 +175,52 @@ class CategoryIndexerTest extends TestCase
         // The parent is required only for child-count recomputation; handing it to
         // the recursive tree updater would walk its entire subtree of siblings.
         static::assertNotContains($parentId, $treeUpdateIds, 'Parent id leaked into the tree updater.');
+    }
+
+    public function testOnlySelectedUpdatersRunForQueuedCategoriesAndProductsAfterAMove(): void
+    {
+        $children = array_map(static fn (): string => Uuid::randomHex(), range(1, 50));
+        $this->connectionMock->method('fetchFirstColumn')->willReturn([Uuid::randomHex()], $children);
+        $this->connectionMock->method('transactional')->willReturnCallback(fn (\Closure $closure) => $closure($this->connectionMock));
+        $productIndexer = static::createStub(ProductIndexer::class);
+        $productIndexer->method('getOptions')->willReturn([ProductIndexer::STOCK_UPDATER, ProductIndexer::STREAM_UPDATER, ProductIndexer::CATEGORY_DENORMALIZER_UPDATER]);
+        $messages = [];
+        $bus = static::createStub(MessageBusInterface::class);
+        $bus->method('dispatch')->willReturnCallback(static function (object $message) use (&$messages): Envelope {
+            $messages[$message::class] = $message;
+
+            return new Envelope($message);
+        });
+        $indexer = new CategoryIndexer(
+            $this->connectionMock,
+            static::createStub(IteratorFactory::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(ChildCountUpdater::class),
+            static::createStub(TreeUpdater::class),
+            static::createStub(CategoryBreadcrumbUpdater::class),
+            static::createStub(EventDispatcherInterface::class),
+            $bus,
+            $productIndexer,
+        );
+        $event = $this->createCategoryWrittenEvent(['parentId' => Uuid::randomHex()], EntityWriteResult::OPERATION_UPDATE);
+        $event->getContext()->addExtension(EntityIndexerRegistry::EXTENSION_INDEXER_ONLY, new ArrayEntity([
+            'onlies' => [CategoryIndexer::TREE_UPDATER, ProductIndexer::STREAM_UPDATER, ProductIndexer::STOCK_UPDATER],
+        ]));
+        $indexer->update($event);
+
+        $category = $messages[CategoryIndexingMessage::class] ?? null;
+        static::assertInstanceOf(CategoryIndexingMessage::class, $category);
+        static::assertEqualsCanonicalizing(
+            [CategoryIndexer::BREADCRUMB_UPDATER, CategoryIndexer::CHILD_COUNT_UPDATER],
+            array_values($category->getSkip())
+        );
+
+        $product = $messages[ProductIndexingMessage::class] ?? null;
+        static::assertInstanceOf(ProductIndexingMessage::class, $product);
+        static::assertEqualsCanonicalizing(
+            [ProductIndexer::STOCK_UPDATER, ProductIndexer::CATEGORY_DENORMALIZER_UPDATER],
+            array_values($product->getSkip())
+        );
     }
 
     public function testMovedCategoryQueuesItsProductsWithOnlyTheCategoryRelatedUpdaters(): void

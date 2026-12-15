@@ -26,14 +26,17 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\InheritanceUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ManyToManyIdFieldUpdater;
 use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\ArrayEntity;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
@@ -158,7 +161,28 @@ class ProductIndexerTest extends TestCase
         $this->createIndexer($connection, $stockStorage)->update($this->writtenEvent($context, $parentId, ['stock' => 0]));
     }
 
-    private function createIndexer(Connection $connection, AbstractStockStorage $stockStorage, ?EventDispatcher $eventDispatcher = null, ?IteratorFactory $iteratorFactory = null): ProductIndexer
+    public function testOnlySelectedUpdatersRunForSeparatelyQueuedVariants(): void
+    {
+        $variants = array_map(static fn (): string => Uuid::randomHex(), range(1, 50));
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn($variants, []);
+        $context = Context::createDefaultContext();
+        $context->addExtension(EntityIndexerRegistry::EXTENSION_INDEXER_ONLY, new ArrayEntity(['onlies' => [ProductIndexer::RATING_AVERAGE_UPDATER]]));
+
+        $bus = $this->createMock(MessageBusInterface::class);
+        $bus->expects($this->once())->method('dispatch')->willReturnCallback(static function (ProductIndexingMessage $message) use ($variants): Envelope {
+            static::assertSame($variants, $message->getData());
+            static::assertTrue($message->allow(ProductIndexer::RATING_AVERAGE_UPDATER));
+            static::assertFalse($message->allow(ProductIndexer::STREAM_UPDATER));
+
+            return new Envelope($message);
+        });
+
+        $indexer = $this->createIndexer($connection, static::createStub(AbstractStockStorage::class), messageBus: $bus);
+        $indexer->update($this->writtenEvent($context, Uuid::randomHex()));
+    }
+
+    private function createIndexer(Connection $connection, AbstractStockStorage $stockStorage, ?EventDispatcher $eventDispatcher = null, ?IteratorFactory $iteratorFactory = null, ?MessageBusInterface $messageBus = null): ProductIndexer
     {
         return new ProductIndexer(
             $iteratorFactory ?? static::createStub(IteratorFactory::class),
@@ -175,7 +199,7 @@ class ProductIndexerTest extends TestCase
             $eventDispatcher ?? static::createStub(EventDispatcher::class),
             static::createStub(CheapestPriceUpdater::class),
             static::createStub(ProductStreamUpdater::class),
-            static::createStub(MessageBusInterface::class),
+            $messageBus ?? static::createStub(MessageBusInterface::class),
             Feature::isActive('v6.8.0.0') ? null : static::createStub(StatesUpdater::class),
             new NativeClock()
         );

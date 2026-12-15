@@ -173,6 +173,7 @@ class CategoryIndexer extends EntityIndexer
         foreach ($chunks as $chunk) {
             $childrenIndexingMessage = new CategoryIndexingMessage($chunk, null, $event->getContext());
             $childrenIndexingMessage->setIndexer($this->getName());
+            EntityIndexerRegistry::addOnlyAllowedIndexers($childrenIndexingMessage, $this->getOptions(), $event->getContext());
             $childrenIndexingMessage->addSkip(...$updatersSkips);
             $childrenIndexingMessage->setChildCountOnlyIds($childCountOnlyIds);
             EntityIndexerRegistry::addSkips($childrenIndexingMessage, $event->getContext());
@@ -291,11 +292,13 @@ SQL;
             return;
         }
 
-        $skips = array_values(array_diff($this->productIndexer->getOptions(), self::PRODUCT_UPDATERS_AFTER_MOVE));
+        $options = $this->productIndexer->getOptions();
+        $skips = array_values(array_diff($options, self::PRODUCT_UPDATERS_AFTER_MOVE));
 
         foreach (\array_chunk($this->fetchProductIds($movedCategoryIds), self::UPDATE_IDS_CHUNK_SIZE) as $chunk) {
             $message = new ProductIndexingMessage($chunk, null, $context);
             $message->setIndexer('product.indexer');
+            EntityIndexerRegistry::addOnlyAllowedIndexers($message, $options, $context);
             $message->addSkip(...$skips);
             EntityIndexerRegistry::addSkips($message, $context);
 

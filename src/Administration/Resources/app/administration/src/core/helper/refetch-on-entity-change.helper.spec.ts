@@ -72,16 +72,19 @@ describe.each([
     });
 
     async function mountListing(setup: Partial<ListingSetup> = {}, query: LocationQueryRaw = currentQuery) {
-        const search = setup.search ?? jest.fn(() => Promise.resolve(100));
+        const search = setup.search ?? jest.fn<Promise<number>, [LoadOptions, ListingState]>(() => Promise.resolve(100));
         const router = createRouter({
             history: createWebHashHistory(),
             routes: [{ name: 'sw.product.index', path: '/sw/product/index', component: page({ ...setup, search }) }],
         });
         await router.push({ name: 'sw.product.index', query });
 
-        const wrapper = mount({ template: '<router-view />' }, {
-            global: { plugins: [router], provide: { searchRankingService: {} } },
-        });
+        const wrapper = mount(
+            { template: '<router-view />' },
+            {
+                global: { plugins: [router], provide: { searchRankingService: {} } },
+            },
+        );
         let mounted = true;
         unmount = () => {
             if (mounted) {

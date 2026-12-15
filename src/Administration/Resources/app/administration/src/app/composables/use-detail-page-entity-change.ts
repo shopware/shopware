@@ -58,9 +58,11 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
     async function notificationTexts(extension: Extension, event: 'Changed' | 'Deleted') {
         const app = await findAppLabel(extension);
         const entity = i18n.t(`global.entities.${options.entity}`, 1);
+        // Lower case for mid-sentence use, keeping acronyms like SEO URL.
+        const entityInSentence = entity.replace(/\b[A-Z][a-z]+\b/g, (word) => word.toLowerCase());
         // A technical name means nothing to merchants: without the label, the copy names no app.
         const key = app === null ? `${event}ByAnApp` : event;
-        const values = { app, entity };
+        const values = { app, entity, entityInSentence };
 
         return {
             title: i18n.t(`global.entity-change.title${key}`, values),

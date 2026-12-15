@@ -145,7 +145,7 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
             expect.objectContaining({
                 title: 'Changed by Copilot',
                 message:
-                    'Copilot changed this Product. Reload to see the changes; your unsaved edits will be discarded. ' +
+                    'Copilot changed this product. Reload to see the changes; your unsaved edits will be discarded. ' +
                     'If you save instead, your edits overwrite these changes.',
                 actions: [expect.objectContaining({ label: 'Reload' })],
             }),
@@ -165,7 +165,7 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         await publish([{ ...upsert, operation: 'delete' }]);
 
         expect(growlNotifications()).toEqual([
-            expect.objectContaining({ title: 'Deleted by an app', message: 'This Product was deleted by an app.' }),
+            expect.objectContaining({ title: 'Deleted by an app', message: 'This product was deleted by an app.' }),
         ]);
     });
 
@@ -196,7 +196,7 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         expect(router.currentRoute.value.name).toBe('sw.product.index');
         expect(reload).not.toHaveBeenCalled();
         expect(growlNotifications()).toEqual([
-            expect.objectContaining({ title: 'Deleted by Copilot', message: 'This Product was deleted by Copilot.' }),
+            expect.objectContaining({ title: 'Deleted by Copilot', message: 'This product was deleted by Copilot.' }),
         ]);
     });
 

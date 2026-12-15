@@ -327,7 +327,7 @@ class SessionContextTokenResolutionTest extends TestCase
         $this->onStack($request, function () use ($request): void {
             $this->subscriber->resolveFromSession(new ControllerEvent(
                 static::getContainer()->get('kernel'),
-                static fn () => null,
+                static fn (): null => null,
                 $request,
                 HttpKernelInterface::MAIN_REQUEST
             ));

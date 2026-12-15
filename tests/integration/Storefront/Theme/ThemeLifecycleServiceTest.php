@@ -415,18 +415,18 @@ class ThemeLifecycleServiceTest extends TestCase
         $translation = $this->getTranslationByLocale('de-DE-1', $theme->getTranslations());
         static::assertSame([
             'fields.sw-image' => 'test label',
-        ], Feature::silent('v6.8.0.0', fn () => $translation->getLabels()));
+        ], Feature::silent('v6.8.0.0', fn (): ?array => $translation->getLabels()));
         static::assertSame([
             'fields.sw-image' => 'test help',
-        ], Feature::silent('v6.8.0.0', fn () => $translation->getHelpTexts()));
+        ], Feature::silent('v6.8.0.0', fn (): ?array => $translation->getHelpTexts()));
 
         $germanTranslation = $this->getTranslationByLocale('de-DE', $theme->getTranslations());
         static::assertSame([
             'fields.sw-image' => 'Test label',
-        ], Feature::silent('v6.8.0.0', fn () => $germanTranslation->getLabels()));
+        ], Feature::silent('v6.8.0.0', fn (): ?array => $germanTranslation->getLabels()));
         static::assertSame([
             'fields.sw-image' => 'Test Hilfe',
-        ], Feature::silent('v6.8.0.0', fn () => $germanTranslation->getHelpTexts()));
+        ], Feature::silent('v6.8.0.0', fn (): ?array => $germanTranslation->getHelpTexts()));
     }
 
     public function testItRemovesAThemeCorrectly(): void

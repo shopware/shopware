@@ -187,7 +187,7 @@ class ProductEntity extends Entity implements \Stringable
 
     protected ?UnitEntity $unit = null;
 
-    protected ProductPriceCollection $prices;
+    protected ?ProductPriceCollection $prices = null;
 
     protected ?ProductMediaEntity $cover = null;
 

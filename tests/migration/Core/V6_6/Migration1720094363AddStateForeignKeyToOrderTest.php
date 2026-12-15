@@ -47,7 +47,7 @@ class Migration1720094363AddStateForeignKeyToOrderTest extends TestCase
             $initialState = static::getContainer()->get(InitialStateIdLoader::class)->get('order.state');
             $otherState = static::getContainer()->get(StateMachineRegistry::class)
                 ->getStateMachine(OrderStates::STATE_MACHINE, Context::createDefaultContext())
-                ->getStates()?->filter(static function (StateMachineStateEntity $state) use ($initialState) {
+                ->getStates()?->filter(static function (StateMachineStateEntity $state) use ($initialState): bool {
                     return $state->getId() !== $initialState;
                 })->first()?->getId() ?? Uuid::randomHex();
             $invalidState = Uuid::randomHex();

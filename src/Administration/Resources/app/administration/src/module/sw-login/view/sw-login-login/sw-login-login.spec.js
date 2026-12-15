@@ -14,8 +14,10 @@ async function createWrapper(
     ssoUrl = 'https://sso.test',
     loginError = null,
     configFails = false,
+    attachTo = undefined,
 ) {
     const wrapper = mount(await wrapTestComponent('sw-login-login', { sync: true }), {
+        attachTo,
         global: {
             mocks: {
                 $t: (...args) => JSON.stringify([...args]),
@@ -380,5 +382,65 @@ describe('module/sw-login/view/sw-login-login/sw-login-login.spec.js', () => {
 
         expect(navigateToSpy).toHaveBeenCalledWith('https://sso.test');
         expect(sessionStorage.getItem('sw-login-alert')).toBeNull();
+    });
+
+    /**
+     * After a failed login the password field lost its focus, so the first typed character was dropped.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23723
+     */
+    it('should focus the emptied password field after invalid credentials', async () => {
+        const invalidCredentialsError = {
+            config: {
+                url: 'test.test.de',
+            },
+            response: {
+                data: {
+                    errors: {
+                        status: 401,
+                        code: '6',
+                    },
+                },
+            },
+        };
+
+        const { wrapper, usernameInput, passwordInput } = await createWrapper(
+            false,
+            true,
+            'https://sso.test',
+            invalidCredentialsError,
+            false,
+            document.body,
+        );
+
+        await usernameInput.setValue('Username');
+        await passwordInput.setValue('Password');
+        await wrapper.get('.sw-login-login').trigger('submit');
+        await flushPromises();
+
+        expect(passwordInput.element.value).toBe('');
+        expect(document.activeElement).toBe(passwordInput.element);
+
+        wrapper.unmount();
+    });
+
+    it('should not focus the disabled password field when the login is rate limited', async () => {
+        const { wrapper, usernameInput, passwordInput } = await createWrapper(
+            false,
+            true,
+            'https://sso.test',
+            null,
+            false,
+            document.body,
+        );
+
+        await usernameInput.setValue('Username');
+        await passwordInput.setValue('Password');
+        await wrapper.get('.sw-login-login').trigger('submit');
+        await flushPromises();
+
+        expect(document.activeElement).not.toBe(passwordInput.element);
+
+        wrapper.unmount();
     });
 });

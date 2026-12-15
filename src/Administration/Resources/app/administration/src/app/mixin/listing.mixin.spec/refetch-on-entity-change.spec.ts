@@ -3,7 +3,6 @@
  */
 import 'src/app/mixin/listing.mixin';
 import { config, flushPromises, mount } from '@vue/test-utils';
-import type { VueWrapper } from '@vue/test-utils';
 import { defineComponent } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import type { Router } from 'vue-router';
@@ -14,7 +13,6 @@ type Load = { silent?: boolean; page: number; term?: string; sortBy: string | nu
 const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };
 
 describe('src/app/mixin/listing.mixin refetch on entity changes', () => {
-    let wrapper: VueWrapper;
     let router: Router;
     // The loads of the list page, and the totals it gets: 100 rows, unless a test sets another total.
     const search = jest.fn<Promise<number>, [Load]>();
@@ -22,10 +20,6 @@ describe('src/app/mixin/listing.mixin refetch on entity changes', () => {
     beforeAll(() => {
         delete config.global.mocks.$router;
         delete config.global.mocks.$route;
-    });
-
-    afterEach(() => {
-        wrapper.unmount();
     });
 
     async function openListPage(refetchOnChangeOf?: string): Promise<void> {
@@ -44,10 +38,7 @@ describe('src/app/mixin/listing.mixin refetch on entity changes', () => {
             routes: [{ name: 'sw.product.index', path: '/sw/product/index', component: listPage }],
         });
         await router.push({ name: 'sw.product.index', query: { page: '2', limit: '25', term: 'shirt', sortBy: 'name' } });
-        wrapper = mount(
-            { template: '<router-view />' },
-            { global: { plugins: [router], provide: { searchRankingService: {} } } },
-        );
+        mount({ template: '<router-view />' }, { global: { plugins: [router], provide: { searchRankingService: {} } } });
         await flushPromises();
         search.mockReset().mockResolvedValue(100);
     }

@@ -186,6 +186,8 @@ async function createWrapper(versionId = '0fa91ce3e96a4bc2be4bd9ce752c3425') {
                 },
                 mocks: {
                     $route: reactive({ params: { id: '1a' } }),
+                    // The editor listens for failed navigations.
+                    $router: { push: jest.fn(), afterEach: () => () => {} },
                     $device: {
                         getSystemKey: () => 'Strg',
                     },

@@ -75,6 +75,7 @@ async function openCategory(): Promise<{ wrapper: VueWrapper; router: Router }> 
                 path: '/index/:id',
                 component: page,
                 props: ({ params }) => ({ categoryId: params.id }),
+                meta: { $module: {} },
             },
         ],
     });
@@ -108,12 +109,24 @@ async function openCategory(): Promise<{ wrapper: VueWrapper; router: Router }> 
 describe('src/module/sw-category/page/sw-category-detail entity changes', () => {
     beforeEach(() => {
         testGlobals.activeAclRoles = ['category.editor'];
+        Shopware.Store.get('swCategoryDetail').$reset();
         Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
         categoryOnServer('category-1', 'Shirts');
     });
 
     /** @characterization */
     it('should reload the open category when an app changes it', async () => {
+        await openCategory();
+        categoryOnServer('category-1', 'Summer shirts');
+
+        await publish([upsert]);
+
+        expect(shownCategory()?.name).toBe('Summer shirts');
+    });
+
+    /** @characterization */
+    it('should load the category when an app changes it after the page could not load it', async () => {
+        responses.addResponse({ method: 'POST', url: '/search/category', status: 500, response: {} });
         await openCategory();
         categoryOnServer('category-1', 'Summer shirts');
 

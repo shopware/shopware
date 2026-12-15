@@ -95,6 +95,10 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
     });
 
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
     /** @characterization */
     it('should reload the page when its record changes', async () => {
         const { reload } = await openDetailPage();
@@ -208,6 +212,22 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
             finish();
             await flushPromises();
             finish();
+            await flushPromises();
+
+            expect(reload).toHaveBeenCalledTimes(2);
+        });
+
+        /** @characterization */
+        it('should keep reloading on changes after a reload failed', async () => {
+            jest.spyOn(console, 'error').mockImplementation(() => {});
+            const { reload, finish } = controlledReload();
+            await openDetailPage(reload);
+            publish([upsert]);
+            await flushPromises();
+
+            finish(new Error('Network error'));
+            await flushPromises();
+            publish([upsert]);
             await flushPromises();
 
             expect(reload).toHaveBeenCalledTimes(2);

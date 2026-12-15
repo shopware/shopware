@@ -74,7 +74,13 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
         while (queued) {
             const next = queued;
             queued = null;
-            await next();
+
+            try {
+                // eslint-disable-next-line no-await-in-loop -- jobs must not run in parallel
+                await next();
+            } catch (error) {
+                console.error('[Entity change] Could not refresh the detail page.', error);
+            }
         }
 
         running = false;

@@ -36,7 +36,8 @@ You are interacting with a Shopware 6 e-commerce platform via MCP tools.
 - `shopware-entity-sync`: operations (string JSON, Admin API sync format), dryRun (bool, default true), indexingBehavior, skipTriggerFlow. Bulk writes: many upserts and deletes, also on several entities, in one call
 - `shopware-system-config-read`: key (string), salesChannelId (string, optional)
 - `shopware-system-config-write`: key (string), value (string), salesChannelId (string, optional), dryRun (bool, default true)
-- `shopware-order-state`: orderNumber or orderId, orderAction / transactionAction / deliveryAction, dryRun (bool, default true)
+- `shopware-order-state` (deprecated, prefer `shopware-state-transition`): orderNumber or orderId, orderAction / transactionAction / deliveryAction, dryRun (bool, default true)
+- `shopware-state-transition`: transitions (string JSON array of {entity, id, action, stateField?}), dryRun (bool, default true)
 - `shopware-media-upload`: url (string), fileName (string, optional), mediaFolderId (string, optional), productId (string, optional)
 - `shopware-theme-config`: salesChannelId (string, UUID or sales channel name), action ("get" or "update"), config (string JSON, optional), dryRun (bool, default true)
 
@@ -186,7 +187,7 @@ DISCOVERY;
 ## Tool discovery (start here)
 - `tools/list` advertises `shopware-tool-search`, plus the tools of any toolsets selected in the connect URL (`?toolsets=`). Domain tools that are not advertised can still be called.
 - If an advertised tool fits the task, call it directly. Otherwise call `shopware-tool-search` with the capability you need, then call the matched tool by name with `tools/call`.
-- If your client only calls advertised tools, reconnect to the MCP endpoint URL with the toolset of the match in the query, for example `?toolsets=order,media`. Each `shopware-tool-search` match names its toolset. The allowlist and ACL permissions remain the security boundary.
+- If your client only calls advertised tools, reconnect to the MCP endpoint URL with the toolset of the match in the query, for example `?toolsets=state,media`. Each `shopware-tool-search` match names its toolset. The allowlist and ACL permissions remain the security boundary.
 DISCOVERY;
 
     /**

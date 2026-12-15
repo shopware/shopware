@@ -46,9 +46,10 @@ Static data the AI client can read. Resources are identified by URIs and provide
 
 The Admin API endpoint uses progressive disclosure: `tools/list` advertises only a small set (`shopware-tool-search`, `shopware-toolsets-list`, `shopware-toolset-enable`, plus anything the connection advertises up front or has enabled), not the full catalogue. There are three ways to reach a deferred tool, and they differ in what they demand of the client:
 
-- **Connect-time selection (works on every client).** Naming toolsets in the MCP URL as `?toolsets=order,media` or `?toolsets=all`, on `/api/_mcp` and `/store-api/_mcp` alike, advertises those tools from the first `tools/list` of the connection. The only client behaviour this relies on is posting to the URL it was configured with, which is the Streamable HTTP transport itself. `McpRequestedToolsetResolver` reads the parameter off the main request, and `McpToolsetRegistry::advertisedToolsForNames()` validates it and resolves `all`. The result is paginated like any other list (`shopware.mcp.pagination_limit`, 50), so a client that ignores `nextCursor` sees the first page only — a constraint `?toolsets=all` can reach once enough apps contribute toolsets.
+- **Connect-time selection (works on every client).** Naming toolsets in the MCP URL as `?toolsets=state,media` or `?toolsets=all`, on `/api/_mcp` and `/store-api/_mcp` alike, advertises those tools from the first `tools/list` of the connection. The only client behaviour this relies on is posting to the URL it was configured with, which is the Streamable HTTP transport itself. `McpRequestedToolsetResolver` reads the parameter off the main request, and `McpToolsetRegistry::advertisedToolsForNames()` validates it and resolves `all`. The result is paginated like any other list (`shopware.mcp.pagination_limit`, 50), so a client that ignores `nextCursor` sees the first page only — a constraint `?toolsets=all` can reach once enough apps contribute toolsets.
 - **`shopware-toolset-enable` + `listChanged` (only for clients that re-read `tools/list`).** Enabling a toolset stores it on the session, advertises its tools, and emits a `tools/listChanged` notification. The notification is advisory: a client MAY refresh, and nothing obliges it to. claude.ai reads `tools/list` once per connection and ignores the notification, so an enable mid-conversation never becomes visible there. Claude Code re-lists but does not re-index its deferred-tool store ([claude-code#66084](https://github.com/anthropics/claude-code/issues/66084)). Treat this path as an optimisation for well-behaved clients. On the stateless era (2026-07-28) there is no session to keep a toolset in, so `shopware-toolset-enable` and `shopware-toolsets-list` are not advertised there (`McpProtocolEra::HIDDEN_ON_STATELESS_ERA`, filtered in `McpAllowlistListRequestHandler` before paginating). A client that kept either name from a handshake connection and calls it directly gets `isError` pointing to `?toolsets=` and `shopware-tool-search`; both tools answer that way, because a tool the era does not list is not callable on it either. The stateless `server/discover` instructions (`McpServerInstructions`), the stateless `shopware-context` prompt and the stateless `shopware-tool-search` result name the same two ways instead, and the search result carries the `toolset` of every match. The SDK builds `server/discover` from the same configured instructions as `initialize`, so both controllers swap the shipped text for its stateless twin in non-streamed JSON `server/discover` answers; this is a workaround until mcp/sdk supports instructions per protocol era, and it leaves instructions a project configured itself alone. Removing toolset enable on both eras is tracked in [#22049](https://github.com/shopware/shopware/issues/22049).
 - **`shopware-tool-search` inline definitions (only for tool-search-capable clients).** Search returns full tool definitions inline. This requires the client to promote inline results into its callable set. Anthropic expands a `tool_reference` only for tools already present in the request's top-level `tools` array, so a tool that was never advertised cannot be promoted this way. `tools/call` itself never blocks an allowlisted tool for being unadvertised, so the server never dead-ends, though a client that treats `tools/list` as the immutable callable set will loop. The `shopware-tool-search` result of both endpoints carries a `_meta.usage` hint pointing at the enable path on the handshake era and at `?toolsets=` on the stateless era.
+  A query longer than `AbstractToolSearchTool::MAX_QUERY_LENGTH` (1000) characters is refused with `invalid_arguments` before the search runs, because the search takes time in proportion to the query length (about 7 seconds for 1 MB).
 
 Every registered tool belongs to a group, and group membership is the single source of truth for visibility. The `discovery` group holds the always-advertised meta-tools (`shopware-tool-search`, `shopware-toolsets-list`, `shopware-toolset-enable`) and is never an enable-able toolset; it is the only thing on a fresh `tools/list` of a connection without `?toolsets=`. The Admin endpoint adds one more tool to the `discovery` group, `shopware-mcp-feedback` (see "Feedback tool" in `Tool/AGENTS.md`), so that an agent that is stuck always finds it. It is the exception to "never an enable-able toolset" only in that it is advertised up front; unlike the three meta-tools it is subject to the allowlist and the `shopware.mcp.feedback_tool_enabled` switch. Every other tool is **deferred** — advertised only once its toolset is enabled — so no domain tool can leak into the default surface and the model is forced through discovery. Core and plugin tools declare their group with `#[McpToolGroup]` at compile time (`McpToolDiscoveryCompilerPass` derives `shopware.mcp.advertised_tools` from the `discovery` group); app tools (loaded at runtime, so they carry no attribute) are grouped under their owning app's technical name via `AppMcpPrivilegeProvider::getAppToolGroups()`, so each app forms its own toolset. Anything still without a group falls to the `other` catch-all, which is itself an enable-able toolset so that no allowlisted tool is ever reachable through `shopware-tool-search` alone.
 
@@ -178,6 +179,12 @@ The MCP server is **no longer feature-flag gated** — it is always enabled. Cla
 
 The `=== null` null-checks on injected `mcp.*` dependencies in controllers/commands are a safety net for "`symfony/mcp-bundle` truly absent" (they resolve to `null` via `nullOnInvalid()`), **not** a feature-flag substitute. Because the bundle is in `require` and registered unconditionally in `config/bundles.php`, they never resolve to `null` in practice; the guards will be removed once MCP is stable (v6.8.0).
 
+The Store API endpoint is switched on per sales channel with the system config `core.mcp.storeApiEnabled` (`StoreApiMcpServerController::CONFIG_KEY_ENABLED`), off by default.
+A switched off sales channel gets `404` with `MCP__STORE_API_DISABLED` before the session ID check, the rate limiter and the protocol run.
+Keep that order: the access key is public, so a switched off sales channel must not create sessions or use rate limit budget.
+Integration tests that call `/store-api/_mcp` create their browser with `StoreApiMcpTestBehaviour::createStoreApiMcpBrowser()`, which switches the endpoint on for the new sales channel only.
+Details are in `docs/store-api-mcp.md`.
+
 ## Cache hints
 
 The 2026-07-28 revision (SEP-2549) puts `ttlMs` and `cacheScope` on `server/discover`, the four list methods and `resources/read`.
@@ -207,7 +214,7 @@ The hints are fields of the JSON-RPC result, not HTTP headers, and every request
 - Entity tools validate entity existence with `registry->has()` before ACL checks to provide clear error messages
 - Service IDs use FQCN; tags include `mcp.tool` for SDK discovery
 - Tools declare prerequisites with `#[McpToolDependsOn('other-tool-name')]` (repeatable) — the allowlist UI auto-expands these when a user enables a tool; `debug:mcp` shows them in the Dependencies column
-- Tools declare required ACL privileges with `#[McpToolRequires]` (repeatable) — **enforced** by the tool executor (`McpToolPrivilegeReferenceHandler`) before `__invoke()`, so a tool does not check a privilege it declares; the DAL still checks the ACL of every repository call. A privilege that is not needed by every call is declared with `whenArgument`, `exceptDryRun`, `recordsArgument`, `operationsArgument` or `modeArgument`, see `adr/2026-12-03-mcp-conditional-privileges.md`. The attribute is used by `debug:mcp` (Privileges column), the API (`/_action/mcp/tools`), and the Admin UI to help operators configure roles correctly
+- Tools declare required ACL privileges with `#[McpToolRequires]` (repeatable) — **enforced** by the tool executor (`McpToolPrivilegeReferenceHandler`) before `__invoke()`, so a tool does not check a privilege it declares; the DAL still checks the ACL of every repository call. A privilege that is not needed by every call is declared with `whenArgument`, `exceptDryRun`, `recordsArgument`, `operationsArgument`, `modeArgument` or, when every record names its own entity, `recordsArgument` with `entityKey`, see `adr/2026-12-03-mcp-conditional-privileges.md`. The attribute is used by `debug:mcp` (Privileges column), the API (`/_action/mcp/tools`), and the Admin UI to help operators configure roles correctly
 - Privileges are declared, see "Declaring privileges" below
 
 ### Declaring privileges
@@ -216,6 +223,7 @@ Every Admin API tool declares exactly one of two attributes on its class.
 `#[McpToolRequires]` lists the ACL privileges it needs.
 `#[McpToolRequiresNoPrivilege(reason: '...')]` is the explicit opt-out for a tool that reads no shop data, such as the three discovery meta-tools.
 Only `#[McpToolRequires]` is enforced. The opt-out grants nothing: it is not shown in `debug:mcp` or the capabilities API, a tool with it simply has no privileges listed and nothing to check, and the DAL still checks the ACL of every repository call.
+An opt-out tool that works on one entity names its parameter with `entityParam`; only the tool search reads it, to match the entity a query names.
 
 Store API tools declare neither ACL attribute nor call `requirePrivilege()` or `requirePrivilegeResult()`, because Admin ACL privileges do not exist in a sales channel context.
 
@@ -238,6 +246,23 @@ Avoid adding a new PHP attribute for every MCP tool hint. Choose the smallest re
 - Behaviour hints for clients (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) go into the SDK's `annotations:` argument of `#[McpTool]` (`ToolAnnotations`), neither `meta` nor a Shopware attribute. Every core tool declares them; the rules and the table are in `Tool/AGENTS.md`.
 - Do not duplicate the same concept in both places. If `meta` grows validation rules, multiple consumers, or cross-cutting behavior, consider promoting it to an attribute in a follow-up. If an attribute is just a single optional scalar with one consumer, prefer `meta` instead.
 - Before adding a new attribute, document why `meta` is not enough in the PR description or nearby tests. Attribute sprawl makes tool declarations harder to scan.
+
+#### Deprecating a tool
+
+Mark a deprecated tool with two `meta` keys, `McpCapabilityCatalog::META_DEPRECATED` and `McpCapabilityCatalog::META_REPLACED_BY`:
+
+```php
+#[McpTool(
+    name: self::NAME,
+    description: 'Deprecated, use shopware-state-transition instead. ...',
+    meta: [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => 'shopware-state-transition'],
+)]
+```
+
+- `deprecated` counts only when it is `true`; `replacedBy` is the name of the replacing tool and is optional.
+- The capabilities API (`/api/_action/mcp/tools`) returns both as `deprecated` (bool) and `replacedBy` (tool name or null) on every tool entry, and the MCP allowlist in the Administration shows a "Deprecated" badge for them.
+- MCP clients receive the same keys in the tool's `_meta` from `tools/list`.
+- Keep saying it in the `description` too: a model reads the description, not `_meta`.
 
 ## Validating capabilities are loaded
 

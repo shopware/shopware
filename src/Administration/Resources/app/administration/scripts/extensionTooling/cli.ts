@@ -51,7 +51,8 @@ export const EXTENSION_FLAG: FlagSpec = {
     valueName: '<path>',
     description:
         'Work on the extension in this folder instead of the extensions var/plugins.json lists. ' +
-        'It may lie outside the project root. Excludes --only and --all.',
+        'It may lie outside the project root; a relative path is read from the project root. ' +
+        'Excludes --only and --all.',
 };
 
 /** Switches the report to one JSON document on stdout, for tools like shopware-cli. Shared by all four commands. */
@@ -75,7 +76,10 @@ export function outputFormat(parsed: ParsedArgs): OutputFormat {
     return value;
 }
 
-/** The absolute `--extension` folder, or undefined. Throws when it is combined with a name selection. */
+/**
+ * The `--extension` value as given, or undefined. Throws when it is combined with a name selection.
+ * Resolve it with {@link resolveExtensionPath}: the commands run in the Administration folder.
+ */
 export function extensionOption(parsed: ParsedArgs): string | undefined {
     const value = parsed.values['--extension'];
 
@@ -87,7 +91,18 @@ export function extensionOption(parsed: ParsedArgs): string | undefined {
         throw new CliUsageError('--extension names the extension itself and cannot be combined with --only or --all.');
     }
 
-    return path.resolve(value);
+    return value;
+}
+
+/**
+ * The absolute `--extension` folder. A relative one is read from the project root, not from the
+ * working directory: bin/console and the composer scripts start the commands in the Administration folder.
+ *
+ * @example
+ * resolveExtensionPath('custom/static-plugins/MyPlugin', '/srv/shop'); // → '/srv/shop/custom/static-plugins/MyPlugin'
+ */
+export function resolveExtensionPath(value: string | undefined, projectRoot: string): string | undefined {
+    return value === undefined ? undefined : path.resolve(projectRoot, value);
 }
 
 export function parseCli(argv: string[], spec: CommandSpec): ParsedArgs {

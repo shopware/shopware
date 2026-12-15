@@ -17,22 +17,22 @@ npx @shopware-ag/admin-extension-tooling check --extension=./SwagPayPal --shopwa
 npx @shopware-ag/admin-extension-tooling upgrade --extension=./SwagPayPal --shopware-version=6.7.17.0 --write
 ```
 
-| Command | What it does |
-| --- | --- |
-| `setup` | Writes the `.shopware/` bridge into the extension and scaffolds missing `tsconfig.json` and `eslint.config.mjs` files. |
-| `check` | Type-checks with vue-tsc and lints with ESLint, including the public API check. `--with=prettier,stylelint` adds formatting and SCSS lint. |
-| `test` | Runs the extension's Jest specs on the Administration's harness. Jest options go after `--`. |
-| `upgrade` | Runs the codemods for a Shopware major. Dry run unless `--write`. |
-| `bundle` | Builds the bundle of a Shopware version from an Administration. |
-| `info` | Shows the cache, the installed tools and the available bundles. |
+| Command   | What it does                                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `setup`   | Writes the `.shopware/` bridge into the extension and scaffolds missing `tsconfig.json` and `eslint.config.mjs` files.                     |
+| `check`   | Type-checks with vue-tsc and lints with ESLint, including the public API check. `--with=prettier,stylelint` adds formatting and SCSS lint. |
+| `test`    | Runs the extension's Jest specs on the Administration's harness. Jest options go after `--`.                                               |
+| `upgrade` | Runs the codemods for a Shopware major. Dry run unless `--write`.                                                                          |
+| `bundle`  | Builds the bundle of a Shopware version from an Administration.                                                                            |
+| `info`    | Shows the cache, the installed tools and the available bundles.                                                                            |
 
-| Option | Meaning |
-| --- | --- |
-| `--extension=<path>` | The extension folder. It may lie anywhere, a shop is not needed. |
-| `--shopware-version=<version>` | Check against the bundle of this version. |
-| `--administration=<path>` | Check against a local Administration instead, e.g. a platform checkout or `vendor/shopware/administration`. |
-| `--bundles=<dir>` | Where bundles are looked up. Default: `$SHOPWARE_ADMIN_EXTENSION_TOOLING_BUNDLES`, else `<cache>/bundles`. |
-| `--format=json` | Prints one JSON document on stdout. Progress and tool output go to stderr. |
+| Option                         | Meaning                                                                                                     |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `--extension=<path>`           | The extension folder. It may lie anywhere, a shop is not needed.                                            |
+| `--shopware-version=<version>` | Check against the bundle of this version.                                                                   |
+| `--administration=<path>`      | Check against a local Administration instead, e.g. a platform checkout or `vendor/shopware/administration`. |
+| `--bundles=<dir>`              | Where bundles are looked up. Default: `$SHOPWARE_ADMIN_EXTENSION_TOOLING_BUNDLES`, else `<cache>/bundles`.  |
+| `--format=json`                | Prints one JSON document on stdout. Progress and tool output go to stderr.                                  |
 
 Every other option goes to the command unchanged, for example `check --target=6.8 --fix`,
 `check --update-baseline` or `upgrade --with=sfc-migration --write`.
@@ -45,7 +45,7 @@ runs unchanged.
 It expects to sit inside an Administration, so on first use the package puts one together in its cache:
 
 ```text
-<cache>/admins/<version>-<bundle hash>-<tooling version>-<tooling hash>/
+<cache>/admins/<version>-<bundle hash>-<tooling version>-<payload hash>-<tools hash>/
   src/Core/Framework/Resources/config/packages/feature.yaml   ← bundle
   src/Administration/Resources/app/administration/
     src/, test/, build/…, tsconfig.json                         ← bundle: Shopware version X
@@ -72,12 +72,12 @@ It must not lie below a `node_modules` folder: TypeScript and Jest treat files t
 
 ## Support per Shopware version
 
-| | 6.7.0.0 | 6.7.17.0 | trunk |
-| --- | --- | --- | --- |
-| `check` | yes | yes | yes |
-| `check --target=6.8` | yes | yes | yes |
-| `upgrade` | yes | yes | yes |
-| `test` | no Jest harness | yes | yes |
+|                      | 6.7.0.0         | 6.7.17.0 | trunk |
+| -------------------- | --------------- | -------- | ----- |
+| `check`              | yes             | yes      | yes   |
+| `check --target=6.8` | yes             | yes      | yes   |
+| `upgrade`            | yes             | yes      | yes   |
+| `test`               | no Jest harness | yes      | yes   |
 
 `test` needs the Jest harness of the checked version, which is complete from 6.7.17.0 on.
 Against an older version it reports `unsupported` instead of guessing.
@@ -108,30 +108,37 @@ file paths inside it are relative to that path, all other file paths are absolut
 
 ```json
 {
-  "schemaVersion": 1,
-  "command": "check",
-  "exitCode": 1,
-  "apiTarget": "6.8",
-  "fatalDiagnostics": [],
-  "warnings": [],
-  "extensions": [
-    {
-      "name": "SwagPayPal",
-      "path": "/dev/SwagPayPal",
-      "tools": {
-        "typescript": {
-          "status": "failed",
-          "findings": 1,
-          "diagnostics": [
-            { "file": "src/Resources/app/administration/src/main.ts", "line": 3, "column": 7, "code": "TS2322", "severity": "error", "message": "…" }
-          ]
-        },
-        "eslint": { "status": "passed", "findings": 0, "diagnostics": [] }
-      }
-    }
-  ],
-  "tooling": { "name": "@shopware-ag/admin-extension-tooling", "version": "0.1.0" },
-  "shopware": { "version": "6.7.17.0" }
+    "schemaVersion": 1,
+    "command": "check",
+    "exitCode": 1,
+    "apiTarget": "6.8",
+    "fatalDiagnostics": [],
+    "warnings": [],
+    "extensions": [
+        {
+            "name": "SwagPayPal",
+            "path": "/dev/SwagPayPal",
+            "tools": {
+                "typescript": {
+                    "status": "failed",
+                    "findings": 1,
+                    "diagnostics": [
+                        {
+                            "file": "src/Resources/app/administration/src/main.ts",
+                            "line": 3,
+                            "column": 7,
+                            "code": "TS2322",
+                            "severity": "error",
+                            "message": "…"
+                        }
+                    ]
+                },
+                "eslint": { "status": "passed", "findings": 0, "diagnostics": [] }
+            }
+        }
+    ],
+    "tooling": { "name": "@shopware-ag/admin-extension-tooling", "version": "0.1.0" },
+    "shopware": { "version": "6.7.17.0" }
 }
 ```
 
@@ -146,11 +153,11 @@ file paths inside it are relative to that path, all other file paths are absolut
 
 The CLI maps `--check-against` to a bundle, like it picks the Shopware version for PHPStan:
 
-| `--check-against` | Bundle | Extra option |
-| --- | --- | --- |
-| `lowest` | lowest version the extension supports | |
-| `highest` | highest version the extension supports | |
-| `next-major` | highest version the extension supports | `--target=<next major>` for check, default for upgrade |
+| `--check-against` | Bundle                                 | Extra option                                           |
+| ----------------- | -------------------------------------- | ------------------------------------------------------ |
+| `lowest`          | lowest version the extension supports  |                                                        |
+| `highest`         | highest version the extension supports |                                                        |
+| `next-major`      | highest version the extension supports | `--target=<next major>` for check, default for upgrade |
 
 The CLI calls the package with `--extension` and `--format=json` and turns the documents into its own findings.
 A fixer runs `upgrade --write` and `check --fix`.

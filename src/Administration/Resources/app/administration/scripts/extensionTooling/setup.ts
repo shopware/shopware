@@ -33,7 +33,16 @@
 
 import fs from 'fs';
 import path from 'path';
-import { CliUsageError, EXTENSION_FLAG, FORMAT_FLAG, extensionOption, outputFormat, parseCli, renderHelp } from './cli';
+import {
+    CliUsageError,
+    EXTENSION_FLAG,
+    FORMAT_FLAG,
+    extensionOption,
+    outputFormat,
+    parseCli,
+    renderHelp,
+    resolveExtensionPath,
+} from './cli';
 import type { CommandSpec } from './cli';
 import { renderSetupReport } from './report';
 import {
@@ -344,7 +353,7 @@ export function runSetupCli(argv: string[]): number {
             rootConfig,
             checkOnly: checkFlag,
             noGitignore: parsed.flags.has('--no-gitignore'),
-            extension,
+            extension: resolveExtensionPath(extension, projectRoot),
         });
         const exitCode = checkFlag && result.changed ? 1 : 0;
 

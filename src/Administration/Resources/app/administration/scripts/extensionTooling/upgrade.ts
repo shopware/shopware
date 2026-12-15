@@ -32,7 +32,16 @@ import {
     toPosix,
 } from './shared';
 import type { BundleConfig, ExtensionToolingProject } from './shared';
-import { CliUsageError, EXTENSION_FLAG, FORMAT_FLAG, extensionOption, outputFormat, parseCli, renderHelp } from './cli';
+import {
+    CliUsageError,
+    EXTENSION_FLAG,
+    FORMAT_FLAG,
+    extensionOption,
+    outputFormat,
+    parseCli,
+    renderHelp,
+    resolveExtensionPath,
+} from './cli';
 import type { CommandSpec } from './cli';
 import { CODEMODS, CodemodSelectionError, availableTargets, selectCodemods } from './upgrade-codemods';
 import type { Codemod, EslintCodemod, SfcMigrationCodemod } from './upgrade-codemods';
@@ -642,16 +651,23 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
         return 2;
     }
 
-    if (write && parsed.values['--only'] === undefined && !all && extension === undefined && !isInteractiveTerminal()) {
+    // A JSON run never prompts, so it needs a selection for --write like a run without a terminal.
+    if (
+        write &&
+        parsed.values['--only'] === undefined &&
+        !all &&
+        extension === undefined &&
+        (!isInteractiveTerminal() || format === 'json')
+    ) {
         console.error(
-            'Not an interactive terminal: --write needs --only=<name[,name]> or --all. ' +
+            'Not an interactive terminal or a JSON run: --write needs --only=<name[,name]>, --all or --extension. ' +
                 'Run without --write first to see what would change.',
         );
 
         return 2;
     }
 
-    // A named extension is the whole selection, and a JSON run never prompts.
+    // A named extension is the whole selection, and a JSON run never prompts (see the --write check above).
     const selection = await resolveCliSelection({
         only: parsed.values['--only'],
         all: all || extension !== undefined || (format === 'json' && !write),
@@ -683,7 +699,7 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
             optIns: normalizeSelection(parsed.values['--with']),
             write,
             skipGitCheck: parsed.flags.has('--skip-git-check'),
-            extension,
+            extension: resolveExtensionPath(extension, projectRoot),
         });
     } catch (error) {
         if (error instanceof CodemodSelectionError) {

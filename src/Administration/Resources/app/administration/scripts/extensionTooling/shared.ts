@@ -421,6 +421,14 @@ function escapeRegExp(value: string): string {
 }
 
 /**
+ * The absolute root of an extension whose basePath climbs out of the project root (one named via
+ * --extension), as relativizeToolOutput takes it; empty for every other extension.
+ */
+export function outsideRoots(projectRoot: string, basePath: string): string[] {
+    return basePath === '..' || basePath.startsWith('../') ? [path.resolve(projectRoot, basePath)] : [];
+}
+
+/**
  * Strips the project root from a tool's output so every stream reports
  * project-relative paths — ESLint prints absolute ones, and vue-tsc does too
  * once its `--project` argument is canonicalized away from the cwd. Both the
@@ -433,18 +441,12 @@ function escapeRegExp(value: string): string {
  * itself: with cwd `/tmp/shop` and canonical `/private/tmp/shop`, removing
  * `/tmp/shop/` from `/private/tmp/shop/custom/a.ts` yielded
  * `/privatecustom/a.ts`.
+ *
+ * The roots of extensions outside the project root (`externalRoots`, see
+ * outsideRoots) are rewritten to the `../` form of their basePath instead, so
+ * their findings match the extension like any other.
  */
-/**
- * The absolute root of an extension whose basePath climbs out of the project root (one named via
- * --extension), as relativizeToolOutput takes it; empty for every other extension.
- */
-export function outsideRoots(projectRoot: string, basePath: string): string[] {
-    return basePath === '..' || basePath.startsWith('../') ? [path.resolve(projectRoot, basePath)] : [];
-}
-
 export function relativizeToolOutput(output: string, projectRoot: string, externalRoots: string[] = []): string {
-    // An extension named via --extension may lie outside the project root. Its paths are
-    // rewritten to the `../` form its basePath has, so findings match it like any other.
     const replacements = new Map<string, string>();
 
     for (const root of externalRoots) {

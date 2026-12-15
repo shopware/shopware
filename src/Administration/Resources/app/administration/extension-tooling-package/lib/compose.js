@@ -190,7 +190,8 @@ function ensureComposedAdministration({ packageRoot, toolsDir, bundleFolder, bun
     const folder = path.join(
         cacheRoot(),
         'admins',
-        `${bundle.shopwareVersion}-${bundle.hash}-${tooling.version}-${tooling.payloadHash}`,
+        // The tools hash too: node_modules links into the tools folder of exactly that lockfile.
+        `${bundle.shopwareVersion}-${bundle.hash}-${tooling.version}-${tooling.payloadHash}-${tooling.toolsHash}`,
     );
     const admin = path.join(folder, ADMIN_PATH);
 

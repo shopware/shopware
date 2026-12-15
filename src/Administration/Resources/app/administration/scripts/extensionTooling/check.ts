@@ -36,8 +36,17 @@ import {
     resolveToolingCommands,
 } from './shared';
 import type { ExtensionToolingProject, SetupWarning, ToolingCommands } from './shared';
-import { CliUsageError, EXTENSION_FLAG, FORMAT_FLAG, extensionOption, outputFormat, parseCli, renderHelp } from './cli';
-import { checkReportJson } from './report-json';
+import {
+    CliUsageError,
+    EXTENSION_FLAG,
+    FORMAT_FLAG,
+    extensionOption,
+    outputFormat,
+    parseCli,
+    renderHelp,
+    resolveExtensionPath,
+} from './cli';
+import { checkReportJson, failureJson } from './report-json';
 import type { CommandSpec } from './cli';
 import { createLimiter, runPool } from './check-pipeline';
 import { checkProject, computeExitCode, probeExtensionModes, recordProjectBaseline } from './check-run';
@@ -331,19 +340,32 @@ export async function runCheckCli(argv: string[]): Promise<number> {
         return 0;
     }
 
-    const check = await checkExtensions({
-        projectRoot,
-        administrationRoot,
-        extension,
-        only: selection.only,
-        strictVendor: parsed.flags.has('--strict-vendor'),
-        maxWorkers,
-        fix: parsed.flags.has('--fix'),
-        explicitOnly: selection.explicitOnly,
-        updateBaseline: parsed.flags.has('--update-baseline'),
-        failOnSkipped: parsed.flags.has('--fail-on-skipped'),
-        target: parsed.values['--target'],
-    });
+    let check;
+
+    try {
+        check = await checkExtensions({
+            projectRoot,
+            administrationRoot,
+            extension: resolveExtensionPath(extension, projectRoot),
+            only: selection.only,
+            strictVendor: parsed.flags.has('--strict-vendor'),
+            maxWorkers,
+            fix: parsed.flags.has('--fix'),
+            explicitOnly: selection.explicitOnly,
+            updateBaseline: parsed.flags.has('--update-baseline'),
+            failOnSkipped: parsed.flags.has('--fail-on-skipped'),
+            target: parsed.values['--target'],
+        });
+    } catch (error) {
+        if (format !== 'json') {
+            throw error;
+        }
+
+        console.error(error instanceof Error ? error.message : error);
+        console.log(JSON.stringify(failureJson('check', error), null, 2));
+
+        return 1;
+    }
 
     if (format === 'json') {
         console.log(JSON.stringify(checkReportJson(check, path.resolve(projectRoot)), null, 2));

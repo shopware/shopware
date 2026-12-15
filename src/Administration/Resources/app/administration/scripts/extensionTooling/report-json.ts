@@ -7,7 +7,7 @@
  * per run on stdout, for tools like shopware-cli that wrap the commands. Every
  * document carries `schemaVersion`, `command` and `exitCode`. An extension is
  * given by name and absolute `path`; file paths inside it are relative to that
- * path, every other file path is absolute.
+ * path, every other file path is absolute. A warning is `{ message, extension? }`.
  */
 
 import path from 'path';
@@ -160,7 +160,7 @@ export function checkReportJson(result: CheckExtensionsResult, projectRoot: stri
         exitCode: result.exitCode,
         apiTarget: result.apiTarget ?? null,
         fatalDiagnostics: result.fatalDiagnostics,
-        warnings: result.warnings,
+        warnings: result.warnings.map((message) => ({ message })),
         baselineUpdates: result.baselineUpdates,
         extensions: result.results.map((extension) => checkResultJson(extension, projectRoot)),
     };
@@ -172,7 +172,7 @@ export function testReportJson(result: TestExtensionsResult, projectRoot: string
         command: 'test' as const,
         exitCode: result.exitCode,
         fatalDiagnostics: result.fatalDiagnostics,
-        warnings: result.setupWarnings,
+        warnings: result.setupWarnings.map((message) => ({ message })),
         runs: result.runs.map((run) => ({
             extension: run.extension,
             config: absolute(projectRoot, run.config),

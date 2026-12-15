@@ -108,10 +108,10 @@ export function discoverProjectsFromBundles(
     administrationRoot: string,
     bundles: BundleConfig[],
     /** Set for an extension named via `--extension`: every bundle belongs to it and must lie inside it. */
-    extensionRoot?: string,
+    namedExtensionRoot?: string,
 ): ExtensionToolingProject[] {
     const administrationSourcePath = path.resolve(administrationRoot, 'src');
-    const boundary = extensionRoot ?? projectRoot;
+    const boundary = namedExtensionRoot ?? projectRoot;
     const vendorRoot = path.join(projectRoot, 'vendor');
 
     interface ProjectGroup {
@@ -137,7 +137,8 @@ export function discoverProjectsFromBundles(
         // var/plugins.json is only semi-trusted (it mirrors installed plugin
         // composer data). An absolute or `../`-traversing basePath must not let
         // the checker read, type-check, lint, or print files outside the
-        // project — clamp discovery to the project root. Canonicalize both
+        // project — clamp discovery to the project root, or to the folder named via
+        // --extension. Canonicalize both
         // sides so a symlinked project root (e.g. macOS /var → /private/var)
         // does not reject legitimate in-project targets.
         if (
@@ -148,7 +149,7 @@ export function discoverProjectsFromBundles(
             continue;
         }
 
-        const ownerRoot = extensionRoot ?? findExtensionRoot(projectRoot, bundleBasePath);
+        const ownerRoot = namedExtensionRoot ?? findExtensionRoot(projectRoot, bundleBasePath);
         const group = groups.get(ownerRoot) ?? {
             extensionRoot: ownerRoot,
             technicalNames: new Set<string>(),
@@ -217,9 +218,9 @@ export function discoverProjectsFromBundles(
                 name,
                 technicalNames: [...group.technicalNames].sort(),
                 basePath: relativePosix(projectRoot, group.extensionRoot),
-                vendor: extensionRoot === undefined && isWithin(group.extensionRoot, vendorRoot),
+                vendor: namedExtensionRoot === undefined && isWithin(group.extensionRoot, vendorRoot),
                 targets,
-                ...(extensionRoot === undefined ? {} : { external: true as const }),
+                ...(namedExtensionRoot === undefined ? {} : { external: true as const }),
             };
         });
 }

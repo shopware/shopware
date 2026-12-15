@@ -5,8 +5,16 @@
  * and that `--help` renders every declared flag with the composer `--` caveat.
  */
 
-import path from 'path';
-import { CliUsageError, EXTENSION_FLAG, FORMAT_FLAG, extensionOption, outputFormat, parseCli, renderHelp } from './cli';
+import {
+    CliUsageError,
+    EXTENSION_FLAG,
+    FORMAT_FLAG,
+    extensionOption,
+    outputFormat,
+    parseCli,
+    renderHelp,
+    resolveExtensionPath,
+} from './cli';
 import type { CommandSpec } from './cli';
 
 const COMMAND: CommandSpec = {
@@ -87,10 +95,11 @@ describe('scripts/extensionTooling/cli', () => {
             ],
         };
 
-        it('resolves the extension folder and reads the format, text by default', () => {
+        it('reads the extension folder from the project root, not the working directory, and the format', () => {
             const parsed = parseCli(['--extension=plugins/Probe', '--format=json'], SELECTING);
 
-            expect(extensionOption(parsed)).toBe(path.resolve('plugins/Probe'));
+            expect(resolveExtensionPath(extensionOption(parsed), '/srv/shop')).toBe('/srv/shop/plugins/Probe');
+            expect(resolveExtensionPath('/dev/Probe', '/srv/shop')).toBe('/dev/Probe');
             expect(outputFormat(parsed)).toBe('json');
             expect(outputFormat(parseCli([], SELECTING))).toBe('text');
             expect(extensionOption(parseCli([], SELECTING))).toBeUndefined();

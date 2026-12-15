@@ -14,10 +14,10 @@
 
 'use strict';
 
-const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { hashFiles, writeJson } = require('./lib/cache');
 const { isSpecFile, listFiles, packagesImportedBy, relativeClosure, specifiersOf } = require('./lib/imports');
 const { pruneLockfile } = require('./lib/lockfile');
 
@@ -106,22 +106,6 @@ function parseArgs(argv) {
 function copyFile(from, to) {
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.copyFileSync(from, to);
-}
-
-function writeJson(file, data) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
-}
-
-function hashFiles(root, files) {
-    const hash = crypto.createHash('sha256');
-
-    for (const file of [...files].sort()) {
-        hash.update(path.relative(root, file));
-        hash.update(fs.readFileSync(file));
-    }
-
-    return hash.digest('hex').slice(0, 16);
 }
 
 function isCodebaseFile(file) {

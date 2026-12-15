@@ -1,7 +1,7 @@
 /**
  * @sw-package framework
  *
- * Cuts an npm lockfile (v3) down to the packages a set of root packages needs,
+ * Cuts an npm lockfile (v2 or v3, written as v3) down to the packages a set of root packages needs,
  * so a few hundred packages install in exactly the versions the Administration
  * locks, instead of its whole tree of about 2,000 packages.
  */
@@ -79,13 +79,6 @@ function closure(lock, rootNames, isSkipped = () => false) {
     return { keys, missing };
 }
 
-/** The package name of a lockfile key, e.g. `@vue/shared` for `node_modules/vue/node_modules/@vue/shared`. */
-function nameOfKey(key) {
-    const index = key.lastIndexOf('node_modules/');
-
-    return key.slice(index + 'node_modules/'.length);
-}
-
 /**
  * The overrides of the source package.json with every `$name` reference
  * replaced by the version that package.json declares: the cut-down package.json
@@ -111,7 +104,7 @@ function resolvedOverrides(sourcePackageJson) {
  * need, in the versions of `lock`. The roots become plain dependencies, pinned
  * to their locked versions, so `npm ci` accepts the pair.
  *
- * @param {object} lock parsed package-lock.json, lockfileVersion 3
+ * @param {object} lock parsed package-lock.json, lockfileVersion 2 or 3
  * @param {string[]} rootNames packages to install
  * @param {string} name name for the generated package.json
  * @param {(name: string) => boolean} [isSkipped] packages not installed as roots or peers, because another install provides them;
@@ -170,4 +163,4 @@ function isToolchainPackage(name) {
     );
 }
 
-module.exports = { isToolchainPackage, pruneLockfile, nameOfKey, resolveFrom };
+module.exports = { isToolchainPackage, pruneLockfile };

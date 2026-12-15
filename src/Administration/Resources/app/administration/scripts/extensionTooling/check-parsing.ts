@@ -130,9 +130,9 @@ export function countEslintFindings(output: string): number {
 /**
  * Structures the TypeScript findings the counter counts — one per
  * `error TSxxxx:` line, in both the compact `file(l,c):` and the pretty
- * `file:l:c -` location formats. Line and column are kept for reports only: the
- * baseline keys on file + code + message so a recorded finding survives line
- * drift. Indented related-information lines carry no `error TSxxxx:` and are
+ * `file:l:c -` location formats. Line and column are kept for reports and the
+ * de-duplication across programs, never for the baseline key: it is file + code +
+ * message, so a recorded finding survives line drift. Indented related-information lines carry no `error TSxxxx:` and are
  * skipped, so the result length matches countTypeScriptFindings.
  */
 export function parseTypeScriptFindings(output: string): TypeScriptFinding[] {
@@ -162,8 +162,8 @@ const ESLINT_FILE_HEADER_PATTERN = /\.(ts|tsx|js|jsx|mjs|cjs|vue|twig|html|json)
 /**
  * Structures ESLint's stylish output — a bare file-header line followed by
  * indented `line:col severity message rule` rows (rule id last, separated from
- * the message by column padding). Line and column are kept for reports only (the
- * baseline keys on file + rule + message). Both severities are returned so the length
+ * the message by column padding). Line and column are kept for reports and the
+ * de-duplication across programs (the baseline keys on file + rule + message). Both severities are returned so the length
  * matches countEslintFindings; callers baseline only error-severity findings,
  * since warnings never fail the check.
  */

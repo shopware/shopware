@@ -37,6 +37,18 @@ function cacheRoot() {
     return path.join(process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), '.cache'), FOLDER_NAME);
 }
 
+/** A short digest of files by their path relative to `root` and their content; the cache keys use it. */
+function hashFiles(root, files) {
+    const hash = crypto.createHash('sha256');
+
+    for (const file of [...files].sort()) {
+        hash.update(path.relative(root, file));
+        hash.update(fs.readFileSync(file));
+    }
+
+    return hash.digest('hex').slice(0, 16);
+}
+
 function shortHash(...parts) {
     const hash = crypto.createHash('sha256');
 
@@ -128,6 +140,14 @@ function buildOnce(folder, create) {
 
     try {
         create(temporary);
+
+        // A parallel first run finished first: keep its entry, it may be in use already.
+        if (fs.existsSync(path.join(folder, '.ready'))) {
+            fs.rmSync(temporary, { recursive: true, force: true });
+
+            return folder;
+        }
+
         fs.writeFileSync(path.join(temporary, '.ready'), `${new Date().toISOString()}\n`);
         fs.rmSync(folder, { recursive: true, force: true });
         fs.renameSync(temporary, folder);
@@ -166,4 +186,4 @@ function copyTree(from, to, accept = () => true, relative = '') {
     }
 }
 
-module.exports = { buildOnce, cacheRoot, copyTree, log, npmCi, npmCommand, readJson, run, shortHash, writeJson };
+module.exports = { buildOnce, cacheRoot, copyTree, hashFiles, log, npmCi, readJson, run, shortHash, writeJson };

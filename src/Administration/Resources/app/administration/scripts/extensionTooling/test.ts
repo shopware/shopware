@@ -18,8 +18,17 @@ import path from 'path';
 import colors from 'picocolors';
 import type { StdioOptions } from 'child_process';
 import { selectedSetupWarnings } from './check';
-import { CliUsageError, EXTENSION_FLAG, FORMAT_FLAG, extensionOption, outputFormat, parseCli, renderHelp } from './cli';
-import { testReportJson } from './report-json';
+import {
+    CliUsageError,
+    EXTENSION_FLAG,
+    FORMAT_FLAG,
+    extensionOption,
+    outputFormat,
+    parseCli,
+    renderHelp,
+    resolveExtensionPath,
+} from './cli';
+import { failureJson, testReportJson } from './report-json';
 import type { CommandSpec } from './cli';
 import { promptSelection } from './select';
 import { discoverProjects, setupExtensionTooling } from './setup';
@@ -877,17 +886,31 @@ async function runTestCommand(argv: string[]): Promise<number> {
         }
     }
 
-    const result = await testExtensions({
-        projectRoot,
-        administrationRoot,
-        extension,
-        only,
-        strictVendor: parsed.flags.has('--strict-vendor'),
-        target: parsed.values['--target'],
-        jestArgs,
-        ...(format === 'json' ? { runJest: createJestRunner(administrationRoot, ['inherit', 2, 2]) } : {}),
-        onJestRun: (name, config, ownJest) => log(colors.bold(`\n▶ ${name} · ${config}${ownJest ? ' (own Jest)' : ''}`)),
-    });
+    let result;
+
+    try {
+        result = await testExtensions({
+            projectRoot,
+            administrationRoot,
+            extension: resolveExtensionPath(extension, projectRoot),
+            only,
+            strictVendor: parsed.flags.has('--strict-vendor'),
+            target: parsed.values['--target'],
+            jestArgs,
+            ...(format === 'json' ? { runJest: createJestRunner(administrationRoot, ['inherit', 2, 2]) } : {}),
+            onJestRun: (name, config, ownJest) =>
+                log(colors.bold(`\n▶ ${name} · ${config}${ownJest ? ' (own Jest)' : ''}`)),
+        });
+    } catch (error) {
+        if (format !== 'json' || error instanceof CliUsageError) {
+            throw error;
+        }
+
+        console.error(error instanceof Error ? error.message : error);
+        console.log(JSON.stringify(failureJson('test', error), null, 2));
+
+        return 1;
+    }
 
     if (format === 'json') {
         console.log(JSON.stringify(testReportJson(result, path.resolve(projectRoot)), null, 2));

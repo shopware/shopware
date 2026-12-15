@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
-const { buildBundle, bundlesFolder, findBundle, localBundle } = require('./bundle');
+const { buildBundle, bundlesFolder, findBundle, localBundle, missingHarnessFiles } = require('./bundle');
 const { cacheRoot, log, readJson, shortHash } = require('./cache');
 const { ensureComposedAdministration } = require('./compose');
 const { QUALITY_STEPS, renderQualitySteps, runQualitySteps } = require('./quality');
@@ -215,8 +215,9 @@ function runTooling({ command, admin, toolsDir, args, capture }) {
     });
 }
 
-function toolingJson(bundle, composed) {
+function toolingJson(bundle, bundleFolder, composed) {
     const info = buildInfo(PACKAGE_ROOT);
+    const missing = missingHarnessFiles(PACKAGE_ROOT, bundleFolder);
 
     return {
         tooling: { name: '@shopware-ag/admin-extension-tooling', version: info.version, commit: info.commit },
@@ -225,7 +226,7 @@ function toolingJson(bundle, composed) {
             bundle: bundle.hash,
             administration: composed?.admin ?? null,
             entitySchema: bundle.entitySchema,
-            harness: bundle.harness,
+            harness: { complete: missing.length === 0, missing },
         },
     };
 }
@@ -263,16 +264,21 @@ async function runCommand(command, argv) {
         log(`⚠ Shopware ${bundle.shopwareVersion}: ${warning}`);
     }
 
-    if (command === 'test' && !bundle.harness.complete) {
+    const missingHarness = missingHarnessFiles(PACKAGE_ROOT, bundleFolder);
+
+    if (command === 'test' && missingHarness.length > 0) {
         const message =
             `Shopware ${bundle.shopwareVersion} has no complete Jest harness for extension specs ` +
-            `(missing ${bundle.harness.missing.join(', ')}), so test is not supported against it. ` +
+            `(missing ${missingHarness.join(', ')}), so test is not supported against it. ` +
             'Run the specs against Shopware 6.7.17.0 or newer.';
 
         if (format === 'json') {
             console.log(
                 JSON.stringify(
-                    { ...failureDocument('test', message, { unsupported: true }), ...toolingJson(bundle, null) },
+                    {
+                        ...failureDocument('test', message, { unsupported: true }),
+                        ...toolingJson(bundle, bundleFolder, null),
+                    },
                     null,
                     2,
                 ),
@@ -347,7 +353,7 @@ async function runCommand(command, argv) {
         );
     }
 
-    console.log(JSON.stringify({ ...document, exitCode, ...toolingJson(bundle, composed) }, null, 2));
+    console.log(JSON.stringify({ ...document, exitCode, ...toolingJson(bundle, bundleFolder, composed) }, null, 2));
 
     return exitCode;
 }
@@ -364,23 +370,27 @@ function runBundleCommand(argv) {
     }
 
     const toolsDir = own['entity-schema'] ? ensureTools(PACKAGE_ROOT) : null;
-    const version = own['shopware-version'];
-    const out = own.out ?? (version ? path.join(bundlesFolder(own.bundles), version) : null);
     const started = Date.now();
     const result = buildBundle({
         administration: own.administration,
-        out: out ?? path.join(bundlesFolder(own.bundles), 'local'),
-        shopwareVersion: version,
+        out: own.out,
+        bundlesRoot: bundlesFolder(own.bundles),
+        shopwareVersion: own['shopware-version'],
         entitySchema: own['entity-schema'],
         featureRegistry: own['feature-registry'],
         packageRoot: PACKAGE_ROOT,
         toolsDir,
     });
     const { bundle } = result;
+    const missingHarness = missingHarnessFiles(PACKAGE_ROOT, result.folder);
 
     if (outputFormat(own) === 'json') {
         console.log(
-            JSON.stringify({ schemaVersion: 1, command: 'bundle', exitCode: 0, folder: result.folder, bundle }, null, 2),
+            JSON.stringify(
+                { schemaVersion: 1, command: 'bundle', exitCode: 0, folder: result.folder, bundle, missingHarness },
+                null,
+                2,
+            ),
         );
 
         return 0;
@@ -392,7 +402,7 @@ function runBundleCommand(argv) {
     console.log(`  npm packages: ${bundle.packages.roots.length} imported, ${bundle.packages.total} with dependencies`);
     console.log(`  entity schema: ${bundle.entitySchema ? 'yes' : 'no'}`);
     console.log(
-        `  Jest harness: ${bundle.harness.complete ? 'complete' : `incomplete, missing ${bundle.harness.missing.length} file(s)`}`,
+        `  Jest harness: ${missingHarness.length === 0 ? 'complete' : `incomplete, missing ${missingHarness.length} file(s)`}`,
     );
 
     for (const warning of bundle.warnings) {
@@ -407,30 +417,51 @@ function runInfoCommand(argv) {
     const info = buildInfo(PACKAGE_ROOT);
     const listFolder = (folder) =>
         fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => !name.includes('.tmp-')) : [];
-    const bundles = listFolder(bundlesFolder(own.bundles)).filter((name) =>
-        fs.existsSync(path.join(bundlesFolder(own.bundles), name, 'bundle.json')),
-    );
+    const root = bundlesFolder(own.bundles);
+    const bundles = listFolder(root).filter((name) => fs.existsSync(path.join(root, name, 'bundle.json')));
     const document = {
         tooling: info,
         cache: cacheRoot(),
         tools: listFolder(path.join(cacheRoot(), 'tools')),
-        bundlesFolder: bundlesFolder(own.bundles),
+        bundlesFolder: root,
         bundles: bundles.map((name) => {
-            const bundle = readJson(path.join(bundlesFolder(own.bundles), name, 'bundle.json'));
+            const bundle = readJson(path.join(root, name, 'bundle.json'));
 
             return {
                 name,
                 shopwareVersion: bundle.shopwareVersion,
                 entitySchema: bundle.entitySchema,
-                harnessComplete: bundle.harness.complete,
+                harnessComplete: missingHarnessFiles(PACKAGE_ROOT, path.join(root, name)).length === 0,
             };
         }),
         administrations: listFolder(path.join(cacheRoot(), 'admins')),
     };
 
-    console.log(outputFormat(own) === 'json' ? JSON.stringify(document, null, 2) : JSON.stringify(document, null, 2));
+    if (outputFormat(own) === 'json') {
+        console.log(JSON.stringify(document, null, 2));
+
+        return 0;
+    }
+
+    console.log(`Tooling ${info.version} (${info.commit}), cache ${document.cache}`);
+    console.log(`  tools installed: ${document.tools.join(', ') || '(none)'}`);
+    console.log(`  bundles in ${root}:`);
+
+    for (const bundle of document.bundles) {
+        console.log(
+            `    ${bundle.name}: entity schema ${bundle.entitySchema ? 'yes' : 'no'}, ` +
+                `Jest harness ${bundle.harnessComplete ? 'complete' : 'incomplete'}`,
+        );
+    }
+
+    console.log(`  prepared Administrations: ${document.administrations.length}`);
 
     return 0;
+}
+
+/** Whether the arguments ask for JSON, in either form parseArguments accepts. */
+function wantsJson(argv) {
+    return argv.some((arg, index) => arg === '--format=json' || (arg === '--format' && argv[index + 1] === 'json'));
 }
 
 async function main(argv) {
@@ -469,21 +500,16 @@ async function main(argv) {
 
         throw new UsageError(`Unknown command ${command}.`);
     } catch (error) {
-        if (error instanceof UsageError) {
-            console.error(`${error.message}\n\nRun shopware-admin-extension-tooling --help for the usage.`);
+        const usage = error instanceof UsageError;
+        const message = error instanceof Error ? error.message : String(error);
 
-            return 2;
+        console.error(usage ? `${message}\n\nRun shopware-admin-extension-tooling --help for the usage.` : message);
+
+        if (COMMANDS.includes(command) && wantsJson(rest)) {
+            console.log(JSON.stringify({ ...failureDocument(command, message), exitCode: usage ? 2 : 1 }, null, 2));
         }
 
-        console.error(error instanceof Error ? error.message : error);
-
-        if (COMMANDS.includes(command) && rest.some((arg) => arg === '--format=json')) {
-            console.log(
-                JSON.stringify(failureDocument(command, error instanceof Error ? error.message : String(error)), null, 2),
-            );
-        }
-
-        return 1;
+        return usage ? 2 : 1;
     }
 }
 

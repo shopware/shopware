@@ -725,8 +725,10 @@ export default shopwareAdminExtension({ tsconfigRootDir: import.meta.dirname, pu
 
 `administration:setup-extension-tooling`, `administration:check-extensions`, `administration:test-extensions` and `administration:upgrade-extensions` accept `--extension=<path>`.
 It names the extension by its folder instead of reading the installed extensions from `var/plugins.json`, and the folder may lie outside the shop.
+A relative path is read from the shop root.
+The root `tsconfig.json` and `eslint.config.mjs` that setup generates in the shop then cover only that extension, until setup runs without `--extension` again.
 `--format=json` prints the result as one JSON document on stdout, for tools such as shopware-cli.
-Tool output then goes to stderr.
+Run through the composer scripts or `npm run extension-tooling:*`, the tool output goes to stderr; `bin/console` passes it on to stdout when no terminal is attached.
 
 ```bash
 bin/console administration:check-extensions -- --extension=../MyPlugin --format=json

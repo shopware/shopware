@@ -14,11 +14,10 @@
 
 'use strict';
 
-const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { cacheRoot, copyTree, log, readJson, run, shortHash, writeJson } = require('./cache');
+const { cacheRoot, copyTree, hashFiles, log, readJson, run, shortHash, writeJson } = require('./cache');
 const { isSpecFile, listFiles, packagesImportedBy, relativeClosure } = require('./imports');
 const { isToolchainPackage, pruneLockfile } = require('./lockfile');
 
@@ -146,23 +145,13 @@ function convertEntitySchema(administrationRoot, bundleAdmin, toolsDir, packageR
     }
 }
 
-function contentHash(root) {
-    const hash = crypto.createHash('sha256');
-
-    for (const file of listFiles(root).sort()) {
-        hash.update(path.relative(root, file));
-        hash.update(fs.readFileSync(file));
-    }
-
-    return hash.digest('hex').slice(0, 16);
-}
-
 /**
  * Builds a bundle from an Administration into `out`.
  *
  * @param {object} options
  * @param {string} options.administration Administration root, platform checkout or Composer package
- * @param {string} options.out bundle folder to (re)create
+ * @param {string} [options.out] bundle folder to (re)create
+ * @param {string} [options.bundlesRoot] without `out`: the bundle goes to `<bundlesRoot>/<version>`
  * @param {string} [options.shopwareVersion] e.g. 6.7.17.0; read from an exact git tag when absent
  * @param {string} [options.entitySchema] entity-schema.json for an Administration without generated schema types
  * @param {string} [options.featureRegistry] Core's feature.yaml, when it is not next to the Administration
@@ -172,7 +161,7 @@ function contentHash(root) {
 function buildBundle(options) {
     const administrationRoot = resolveAdministrationRoot(options.administration);
     const shopwareVersion = options.shopwareVersion ?? versionFromGit(administrationRoot) ?? 'local';
-    const out = path.resolve(options.out);
+    const out = path.resolve(options.out ?? path.join(options.bundlesRoot, shopwareVersion));
     const admin = path.join(out, 'admin');
     const warnings = [];
 
@@ -276,8 +265,6 @@ function buildBundle(options) {
     writeJson(path.join(admin, 'package.json'), pruned.packageJson);
     writeJson(path.join(admin, 'package-lock.json'), pruned.lock);
 
-    const harness = harnessFiles(options.packageRoot);
-    const missingHarness = harness.filter((file) => !fs.existsSync(path.join(admin, file)));
     const bundle = {
         schema: BUNDLE_SCHEMA,
         shopwareVersion,
@@ -286,14 +273,22 @@ function buildBundle(options) {
         entitySchema,
         featureRegistry: featureRegistry !== null,
         packages: { roots: roots.filter((root) => !isToolchainPackage(root)), total: pruned.count },
-        harness: { complete: missingHarness.length === 0, missing: missingHarness },
         warnings,
     };
 
-    bundle.hash = contentHash(out);
+    bundle.hash = hashFiles(out, listFiles(out));
     writeJson(path.join(out, 'bundle.json'), bundle);
 
     return { folder: out, bundle };
+}
+
+/**
+ * The harness files the running tooling's Jest config needs that the bundle
+ * lacks. Worked out per run, not stored in the bundle: a newer tooling may
+ * need files an older bundle was never checked for.
+ */
+function missingHarnessFiles(packageRoot, bundleFolder) {
+    return harnessFiles(packageRoot).filter((file) => !fs.existsSync(path.join(bundleFolder, 'admin', file)));
 }
 
 /** The default bundles folder: `SHOPWARE_ADMIN_EXTENSION_TOOLING_BUNDLES`, else in the cache. */
@@ -319,17 +314,16 @@ function readBundle(folder) {
 
 /** The published bundle of a Shopware version. The prototype looks it up in a local folder. */
 function findBundle(shopwareVersion, explicitFolder) {
-    const folder = path.join(bundlesFolder(explicitFolder), shopwareVersion);
+    const root = bundlesFolder(explicitFolder);
+    const folder = path.join(root, shopwareVersion);
 
     if (!fs.existsSync(path.join(folder, 'bundle.json'))) {
-        const available = fs.existsSync(bundlesFolder(explicitFolder))
-            ? fs
-                  .readdirSync(bundlesFolder(explicitFolder))
-                  .filter((name) => fs.existsSync(path.join(bundlesFolder(explicitFolder), name, 'bundle.json')))
+        const available = fs.existsSync(root)
+            ? fs.readdirSync(root).filter((name) => fs.existsSync(path.join(root, name, 'bundle.json')))
             : [];
 
         throw new Error(
-            `No bundle for Shopware ${shopwareVersion} in ${bundlesFolder(explicitFolder)}. ` +
+            `No bundle for Shopware ${shopwareVersion} in ${root}. ` +
                 `Available: ${available.join(', ') || '(none)'}. Build one with the bundle command, or pass --administration=<path>.`,
         );
     }
@@ -350,4 +344,4 @@ function localBundle(administration, options) {
     return buildBundle({ ...options, administration: administrationRoot, out: folder });
 }
 
-module.exports = { buildBundle, bundlesFolder, findBundle, localBundle, readBundle, resolveAdministrationRoot };
+module.exports = { buildBundle, bundlesFolder, findBundle, localBundle, missingHarnessFiles };

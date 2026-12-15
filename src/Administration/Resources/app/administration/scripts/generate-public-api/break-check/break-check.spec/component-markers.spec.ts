@@ -45,6 +45,13 @@ describe('scripts/generate-public-api/break-check/break-check markers of a compo
     });
 
     /** @characterization */
+    it('keeps it a break when the marker is a @bc-change', () => {
+        expect(removed(markedAtExport('@bc-change BecomesPrivate version:v6.8.0'))).toEqual([
+            'Break  position_missing  sw-example-card/position:sw-example  current, major',
+        ]);
+    });
+
+    /** @characterization */
     it('keeps it a break without a marker', () => {
         expect(removed(OFFERING)).toEqual(['Break  position_missing  sw-example-card/position:sw-example  current, major']);
     });
@@ -68,6 +75,18 @@ describe('scripts/generate-public-api/break-check/break-check markers of a compo
 
         expect(files['module/sw-example/component/sw-example-card.api.md']).toContain(
             'component sw-example-card  public  js  [deprecated tag:v6.8.0]\n',
+        );
+    });
+
+    /** @characterization */
+    it('shows a @bc-change marker on the component line of the report', () => {
+        const { files } = snapshotOf(
+            componentsTree({ 'sw-example-card': markedAtExport('@bc-change BecomesPrivate version:v6.8.0') }),
+            OPTIONS,
+        );
+
+        expect(files['module/sw-example/component/sw-example-card.api.md']).toContain(
+            'component sw-example-card  public  js  [bc-change BecomesPrivate v6.8.0]\n',
         );
     });
 });

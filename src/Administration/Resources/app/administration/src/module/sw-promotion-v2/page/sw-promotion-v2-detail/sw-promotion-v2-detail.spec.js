@@ -307,4 +307,72 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail', () => {
             expect(routerPush).toHaveBeenCalledWith({ name: 'sw.promotion.v2.index' });
         });
     });
+
+    describe('unsaved changes', () => {
+        beforeEach(() => {
+            const relationship = (name) => ({ data: [], links: { related: `/promotion/promotionId/${name}` } });
+
+            global.repositoryFactoryMock.responses.addResponse({
+                method: 'POST',
+                url: '/search/promotion',
+                response: {
+                    data: [
+                        {
+                            id: 'promotionId',
+                            type: 'promotion',
+                            attributes: { name: 'Summer sale', orderCount: 0, extensions: {} },
+                            relationships: { discounts: relationship('discounts'), setgroups: relationship('setgroups') },
+                        },
+                    ],
+                    included: [],
+                },
+            });
+            Shopware.Store.get('swPromotionDetail').setGroupIdsDelete = [];
+        });
+
+        async function createLoadedWrapper() {
+            const wrapper = await createWrapper({
+                promotionId: 'promotionId',
+                repositoryFactory: Shopware.Service('repositoryFactory'),
+            });
+            await flushPromises();
+
+            return wrapper;
+        }
+
+        /** @characterization */
+        it('should report no unsaved changes for a freshly loaded promotion', async () => {
+            const wrapper = await createLoadedWrapper();
+
+            expect(wrapper.vm.hasUnsavedChanges()).toBe(false);
+        });
+
+        /** @characterization */
+        it('should report unsaved changes after the promotion is edited', async () => {
+            const wrapper = await createLoadedWrapper();
+
+            wrapper.vm.promotion.name = 'Winter sale';
+
+            expect(wrapper.vm.hasUnsavedChanges()).toBe(true);
+        });
+
+        /** @characterization */
+        it('should report unsaved changes after a discount is added', async () => {
+            const wrapper = await createLoadedWrapper();
+            const discounts = wrapper.vm.promotion.discounts;
+
+            discounts.push(Shopware.Service('repositoryFactory').create(discounts.entity, discounts.source).create());
+
+            expect(wrapper.vm.hasUnsavedChanges()).toBe(true);
+        });
+
+        /** @characterization */
+        it('should report unsaved changes after a set group is deleted', async () => {
+            const wrapper = await createLoadedWrapper();
+
+            Shopware.Store.get('swPromotionDetail').setGroupIdsDelete = ['setGroupId'];
+
+            expect(wrapper.vm.hasUnsavedChanges()).toBe(true);
+        });
+    });
 });

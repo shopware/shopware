@@ -64,7 +64,6 @@ export default {
             filterOptions: [],
             activeFilter: [],
             includeOptions: [],
-            appliedFilterCount: 0,
             filterWindowOpen: false,
             showBulkEditModal: false,
             toBeDeletedVariantIds: [],
@@ -73,6 +72,10 @@ export default {
     },
 
     computed: {
+        appliedFilterCount() {
+            return this.includeOptions.length;
+        },
+
         product() {
             return Shopware.Store.get('swProductDetail').product;
         },
@@ -348,7 +351,6 @@ export default {
                 this.buildSearchQuery(searchCriteria);
 
                 // User selected filters
-                this.appliedFilterCount = this.includeOptions.length;
                 if (this.getFilterCriteria()) {
                     this.getFilterCriteria().forEach((criteria) => {
                         searchCriteria.addFilter(criteria);

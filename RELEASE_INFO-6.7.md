@@ -792,6 +792,7 @@ The variant names in `sw-product-variants-overview` and its bulk edit modal no l
 `.sw-product-variants-overview__variation-link-icon` was removed.
 
 If your extension overrides the toolbar blocks of these components or styles their filter menus or variant links, check your customization.
+
 ### Core components render the Meteor loaders
 
 The components of the Administration render `mt-loader` and `mt-skeleton-bar` instead of the deprecated `sw-loader` and `sw-skeleton-bar`.

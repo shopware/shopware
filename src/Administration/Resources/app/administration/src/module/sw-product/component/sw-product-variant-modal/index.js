@@ -43,13 +43,16 @@ export default {
             groups: [],
             filterOptions: [],
             includeOptions: [],
-            appliedFilterCount: 0,
             filterWindowOpen: false,
             showBulkEditModal: false,
         };
     },
 
     computed: {
+        appliedFilterCount() {
+            return this.includeOptions.length;
+        },
+
         modalTitle() {
             return this.$t('sw-product.list.variantModalTitle', {
                 productName: this.productEntity.translated.name,
@@ -369,7 +372,6 @@ export default {
 
         fetchProductVariants() {
             this.isLoading = true;
-            this.appliedFilterCount = this.includeOptions.length;
 
             return this.productRepository
                 .search(this.productVariantCriteria)

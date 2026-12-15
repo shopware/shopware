@@ -24,7 +24,6 @@ emits
   modal-close(...args: any[])
 
 data
-  appliedFilterCount: any
   currency: any
   filterOptions: any
   filterWindowOpen: any
@@ -44,6 +43,7 @@ data
   toBeDeletedVariants: any
 
 computed
+  appliedFilterCount: any
   canBeDeletedCriteria: any
   contextMenuEditText: any
   currencyRepository: any

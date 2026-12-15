@@ -32,7 +32,6 @@ emits
 
 data
   activeFilter: any
-  appliedFilterCount: any
   filterOptions: any
   filterWindowOpen: any
   includeOptions: any
@@ -46,6 +45,7 @@ data
   toBeDeletedVariantIds: any
 
 computed
+  appliedFilterCount: any
   canBeDeletedCriteria: any
   currencies: any
   currencyColumns: any

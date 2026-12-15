@@ -119,6 +119,9 @@ class McpToolRegistrationTest extends TestCase
      */
     public function testTheToolsetDescriptionsSendMaintenanceModeToTheSalesChannelEntity(): void
     {
+        // Building the server fills its registry, which the toolsets are read from.
+        $this->registry(self::ADMIN);
+
         $registry = static::getContainer()->get(McpToolsetRegistry::class);
         static::assertInstanceOf(McpToolsetRegistry::class, $registry);
 

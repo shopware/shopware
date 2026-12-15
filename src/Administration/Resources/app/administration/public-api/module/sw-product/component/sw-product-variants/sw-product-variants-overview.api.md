@@ -38,6 +38,7 @@ data
   modalLoading: any
   priceEdit: any
   productDownloadFolderId: any
+  refetchAfterInlineEdit: any  [private]
   refetchOnChangeOf: any
   showBulkEditModal: any
   showDeleteModal: any

@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Elasticsearch\Framework\DataAbstractionLayer;
 
 use Doctrine\DBAL\Connection;
 use OpenSearch\Client;
+use OpenSearch\Exception\ForbiddenHttpException;
 use OpenSearchDSL\Aggregation\Metric\MaxAggregation as MaxMetric;
 use OpenSearchDSL\Query\TermLevel\TermQuery;
 use OpenSearchDSL\Search;
@@ -162,6 +163,18 @@ final class ListingMultiSearchTest extends TestCase
         $this->client->expects($this->once())->method('msearch')->willReturn(['responses' => [
             ['hits' => ['hits' => []]], ['error' => ['type' => 'search_phase_execution_exception']],
         ]]);
+        $this->client->expects($this->once())->method('search')->willReturn([
+            'hits' => ['hits' => []], 'aggregations' => ['total-count' => ['value' => 42]],
+        ]);
+
+        $result = $this->searcher->search(new ProductDefinition(), $this->createListing(), Context::createDefaultContext());
+
+        static::assertSame(42, $result->getTotal());
+    }
+
+    public function testDeniedMultiSearchUsesTheIndexedSearch(): void
+    {
+        $this->client->expects($this->once())->method('msearch')->willThrowException(new ForbiddenHttpException());
         $this->client->expects($this->once())->method('search')->willReturn([
             'hits' => ['hits' => []], 'aggregations' => ['total-count' => ['value' => 42]],
         ]);

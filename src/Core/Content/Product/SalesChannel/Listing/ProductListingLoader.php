@@ -42,7 +42,7 @@ class ProductListingLoader
     /**
      * @internal Allows the ID search to prefetch the following aggregation on the same listing.
      */
-    final public const LISTING_AGGREGATIONS = 'listingAggregations';
+    final public const LISTING_AGGREGATIONS = 'shopware.internal.listing.aggregations';
 
     /**
      * Criteria state that suppresses the variant grouping (`displayGroup` field grouping) otherwise
@@ -180,7 +180,9 @@ class ProductListingLoader
         }
 
         $aggregations = $this->productRepository->aggregate($clone, $context);
-        $clone->removeExtension(self::LISTING_AGGREGATIONS);
+        if ($prefetched !== null) {
+            $clone->removeExtension(self::LISTING_AGGREGATIONS);
+        }
 
         $ids = $idResult->getIds();
         // no products found, no need to continue

@@ -3,6 +3,7 @@
 namespace Shopware\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearch\Client;
+use OpenSearch\Exception\HttpExceptionInterface;
 use OpenSearchDSL\Aggregation\AbstractAggregation;
 use OpenSearchDSL\Aggregation\Bucketing\FilterAggregation;
 use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
@@ -162,7 +163,17 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
             $body[] = $filters;
         }
 
-        $responses = $this->client->msearch(['body' => $body, 'max_concurrent_searches' => isset($filters) ? 3 : 2])['responses'] ?? [];
+        try {
+            $responses = $this->client->msearch(['body' => $body, 'max_concurrent_searches' => isset($filters) ? 3 : 2])['responses'] ?? [];
+        } catch (HttpExceptionInterface $exception) {
+            // Proxies may allow indexed searches but reject the multi-search endpoint.
+            if (!\in_array($exception->getStatusCode(), [403, 404, 405, 501], true)) {
+                throw $exception;
+            }
+
+            return [$this->client->search($params), null];
+        }
+
         $total = $criteria->getPostFilters()
             ? $responses[1]['aggregations']['total-filtered-count']['total-count']['value'] ?? null
             : $responses[1]['aggregations']['total-count']['value'] ?? null;

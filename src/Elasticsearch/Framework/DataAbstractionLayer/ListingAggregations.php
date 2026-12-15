@@ -29,6 +29,7 @@ final class ListingAggregations extends Struct
     public function forRequest(array $request): ?array
     {
         // Repository decorators and criteria processors can change the filters after the ID search.
-        return $this->request === $request ? $this->response : null;
+        // Compare the wire representation, including independently created empty JSON objects.
+        return \json_encode($this->request, \JSON_THROW_ON_ERROR) === \json_encode($request, \JSON_THROW_ON_ERROR) ? $this->response : null;
     }
 }

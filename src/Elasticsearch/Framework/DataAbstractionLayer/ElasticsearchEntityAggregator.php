@@ -48,7 +48,10 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
             }
 
             $prefetched = $criteria->getExtensionOfType(ProductListingLoader::LISTING_AGGREGATIONS, ListingAggregations::class);
-            $criteria->removeExtension(ProductListingLoader::LISTING_AGGREGATIONS);
+            if ($prefetched !== null) {
+                $criteria->removeExtension(ProductListingLoader::LISTING_AGGREGATIONS);
+            }
+
             $search = self::createSearch($this->helper, $definition, $criteria, $context);
 
             $this->eventDispatcher->dispatch(

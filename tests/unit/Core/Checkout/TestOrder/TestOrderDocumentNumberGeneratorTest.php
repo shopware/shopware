@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Checkout\TestOrder;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\DocumentV2\DocumentCollection;
 use Shopware\Core\Checkout\DocumentV2\DocumentEntity;
@@ -25,20 +26,22 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 #[CoversClass(TestOrderDocumentNumberGenerator::class)]
 class TestOrderDocumentNumberGeneratorTest extends TestCase
 {
-    public function testTheFirstDocumentOfTheOrderTakesTheOrderNumber(): void
+    #[DataProvider('orderNumberProvider')]
+    public function testTheFirstDocumentOfTheOrderTakesTheOrderNumber(string $orderNumber): void
     {
         $generator = new TestOrderDocumentNumberGenerator(new StaticEntityRepository([new DocumentCollection()]));
 
-        static::assertSame('TEST-10001', $generator->generate($this->order('10001'), Context::createDefaultContext()));
+        static::assertSame('TEST-10001', $generator->generate($this->order($orderNumber), Context::createDefaultContext()));
     }
 
-    public function testTheNextDocumentGetsASuffixWhateverTypeTookTheNumber(): void
+    #[DataProvider('orderNumberProvider')]
+    public function testTheNextDocumentGetsASuffixWhateverTypeTookTheNumber(string $orderNumber): void
     {
         $generator = new TestOrderDocumentNumberGenerator(new StaticEntityRepository([
             new DocumentCollection([$this->document('TEST-10001', 'zugferd_embedded_invoice')]),
         ]));
 
-        static::assertSame('TEST-10001-2', $generator->generate($this->order('10001'), Context::createDefaultContext()));
+        static::assertSame('TEST-10001-2', $generator->generate($this->order($orderNumber), Context::createDefaultContext()));
     }
 
     public function testANumberFreedByADeletedDocumentIsUsedAgainInsteadOfCollidingWithALaterOne(): void
@@ -50,7 +53,8 @@ class TestOrderDocumentNumberGeneratorTest extends TestCase
         static::assertSame('TEST-10001', $generator->generate($this->order('10001'), Context::createDefaultContext()));
     }
 
-    public function testOnlyNumbersDerivedFromTheOrderNumberAreLookedUp(): void
+    #[DataProvider('orderNumberProvider')]
+    public function testOnlyNumbersDerivedFromTheOrderNumberAreLookedUp(string $orderNumber): void
     {
         $generator = new TestOrderDocumentNumberGenerator(new StaticEntityRepository([
             static function (Criteria $criteria): DocumentCollection {
@@ -63,7 +67,7 @@ class TestOrderDocumentNumberGeneratorTest extends TestCase
             },
         ]));
 
-        static::assertSame('TEST-10001', $generator->generate($this->order('10001'), Context::createDefaultContext()));
+        static::assertSame('TEST-10001', $generator->generate($this->order($orderNumber), Context::createDefaultContext()));
     }
 
     public function testAnOrderWithoutNumberIsRejected(): void
@@ -76,6 +80,15 @@ class TestOrderDocumentNumberGeneratorTest extends TestCase
         $this->expectExceptionObject(TestOrderException::testOrderWithoutOrderNumber('order-id'));
 
         $generator->generate($order, Context::createDefaultContext());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function orderNumberProvider(): iterable
+    {
+        yield 'an order number from the regular range gets the prefix' => ['10001'];
+        yield 'an order number that already has the prefix is not prefixed again' => ['TEST-10001'];
     }
 
     private function order(string $orderNumber): OrderEntity

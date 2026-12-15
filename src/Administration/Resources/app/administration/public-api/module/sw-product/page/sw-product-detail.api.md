@@ -118,6 +118,7 @@ methods
   getDocumentVariantsSaver(): any  [private]
   getInheritTitle(): any
   getPreferredMeasurementUnits(): Promise<any>
+  hasUnsavedChanges(): any  [private]
   initAdvancedModeSettings(): any  [deprecated tag:v6.8.0]
   initProductMeasurementUnits(): Promise<any>
   initState(): any

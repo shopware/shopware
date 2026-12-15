@@ -3,6 +3,7 @@
  */
 
 import EntityValidationService from 'src/app/service/entity-validation.service';
+import useDetailPageEntityChange from 'src/app/composables/use-detail-page-entity-change';
 import template from './sw-product-detail.html.twig';
 import errorConfiguration from './error.cfg.json';
 import './sw-product-detail.scss';
@@ -597,6 +598,15 @@ export default {
 
     created() {
         this.createdComponent();
+
+        useDetailPageEntityChange({
+            entity: 'product',
+            getId: () => this.productId,
+            reload: () => this.loadProduct(),
+            hasUnsavedChanges: () => this.hasUnsavedChanges(),
+            isSaving: () => this.isLoading,
+            listingRoute: { name: 'sw.product.index' },
+        });
     },
 
     beforeRouteLeave() {
@@ -1230,7 +1240,12 @@ export default {
         },
 
         abortOnLanguageChange() {
-            return this.productRepository.hasChanges(this.product) || Object.keys(this.documentVariantOperations).length > 0;
+            return this.hasUnsavedChanges();
+        },
+
+        /** @private */
+        hasUnsavedChanges() {
+            return this.productRepository.hasChanges(this.product) || this.hasUnsavedVariantDocuments;
         },
 
         saveOnLanguageChange() {

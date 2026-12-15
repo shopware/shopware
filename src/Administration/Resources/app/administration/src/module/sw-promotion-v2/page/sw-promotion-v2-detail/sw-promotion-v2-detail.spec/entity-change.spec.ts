@@ -7,7 +7,9 @@ import {
     holdResponses,
     openPromotion,
     promotionOnServer,
+    promotionView,
     publish,
+    removeSetGroup,
     serverAcceptsSaves,
     testGlobals,
 } from './fixtures';
@@ -65,6 +67,27 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail/entity-change',
         await releaseResponses();
 
         expect(wrapper.find('h2').text()).toBe('Autumn sale');
+    });
+
+    /** @characterization */
+    it('should save none of the edits that the merchant discarded with Reload', async () => {
+        const { clientMock } = testGlobals.repositoryFactoryMock;
+        promotionOnServer({ name: 'Summer sale', code: 'SUMMER', useCodes: true });
+        const { wrapper } = await openPromotion();
+        // What the general tab does when the merchant switches from the fixed code to individual codes
+        displayedPromotion(wrapper).useIndividualCodes = true;
+        wrapper.getComponent(promotionView).vm.$emit('clean-up-codes', false, true);
+        removeSetGroup();
+        await publish('upsert');
+
+        growlNotifications()[0].actions?.[0].method?.();
+        await flushPromises();
+        clientMock.resetHistory();
+        await wrapper.find('.sw-promotion-v2-detail__save-action').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('.sw-promotion-v2-detail__change-modal').exists()).toBe(false);
+        expect([...clientMock.history.patch, ...clientMock.history.delete]).toEqual([]);
     });
 
     /** @characterization */

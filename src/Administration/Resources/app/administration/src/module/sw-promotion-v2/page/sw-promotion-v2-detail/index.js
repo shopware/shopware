@@ -211,8 +211,9 @@ export default {
                     }
 
                     this.promotion = promotion;
-                    // Pending set group deletions belong to the replaced promotion
+                    // Pending set group deletions and code clean-ups belong to the replaced promotion
                     Shopware.Store.get('swPromotionDetail').setGroupIdsDelete = [];
+                    this.cleanUpCodes(false, false);
 
                     if (!this.promotion || !this.promotion.discounts || this.promotion.length < 1) {
                         return;

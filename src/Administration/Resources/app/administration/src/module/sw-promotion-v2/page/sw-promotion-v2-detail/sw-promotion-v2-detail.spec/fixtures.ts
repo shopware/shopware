@@ -5,7 +5,7 @@ import { mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import type { AxiosInstance } from 'axios';
 import type MockAdapter from 'axios-mock-adapter';
-import { h } from 'vue';
+import { defineComponent, h } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import type { EntityChange } from 'src/app/service/entity-change.service';
 import type { Extension } from 'src/app/store/extensions.store';
@@ -26,7 +26,7 @@ export const testGlobals = global as typeof globalThis & {
  * The view in the page's router view: it gets the promotion and emits the views' events.
  * @private
  */
-export const promotionView = { props: ['promotion'], render: () => h('div') };
+export const promotionView = defineComponent({ props: ['promotion'], render: () => h('div') });
 
 /**
  * The promotion `promotionId` on the server, with `attributes`, or no promotion for `null`.

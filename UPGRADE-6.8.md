@@ -362,6 +362,22 @@ After a customer logs out, the storefront session now holds the context token th
 
 <details>
 
+## Administration password recovery
+
+`GET /api/_action/user/user-recovery/hash` was removed, because it carried the reset token in the query
+string where proxies, access logs and browser history record it.
+Use `POST /api/_action/user/user-recovery/token/check` with the token in the JSON body's `token` field.
+
+`PATCH /api/_action/user/user-recovery/password` no longer accepts the token under `hash`; send it under
+`token` alongside `password` and `passwordConfirm`.
+
+Start recovery with `POST /api/_action/user/user-recovery` and the user's email address. If your integration
+created recovery records through the Admin API or Sync API, use that route instead; the 6.7 security update
+already restricted direct DAL access to user and system scope.
+
+The class `Shopware\Core\System\User\Recovery\UserRecoveryService` is now marked as internal and is supposed
+to be used for internal purposes only. Use the recovery routes above instead.
+
 ## Plain JSON is the default Admin API response format
 
 Admin API entity responses switched to plain JSON when the `Accept` header is missing or contains only `*/*`.
@@ -462,6 +478,54 @@ Previously, these routes could return unrelated records or fail because the unde
 
 `UserEntity::getRecoveryUser()`, `UserEntity::setRecoveryUser()`, `CustomerEntity::getRecoveryCustomer()`, and `CustomerEntity::setRecoveryCustomer()` were removed.
 Remove criteria using the `user.recoveryUser` or `customer.recoveryCustomer` associations, which were removed in a security update.
+
+## The Administration `user_recovery` DAL entity was removed
+
+`UserRecoveryDefinition`, `UserRecoveryEntity` and `UserRecoveryCollection` were removed, together with the
+`user_recovery.repository` service, the `user_recovery` DAL events, and the mail data provider for that
+entity. The table remains and is written only by `UserRecoveryService`, which stores a SHA-256 verifier of
+the reset token rather than the token.
+
+Keep subscribing to `user.recovery.request`. `UserRecoveryRequestEvent::getUserRecovery()` was removed; read
+`getRecoveryData()` instead, which returns a `Shopware\Core\System\User\Recovery\UserRecoveryStruct`:
+
+```php
+$recovery = $event->getRecoveryData();
+
+$recovery->getRecoveryId();          // identifies the record a queued flow refers to
+$recovery->getUserId();
+$recovery->getUsername();
+$recovery->getUser()->getEmail();
+$recovery->getUser()->getFirstName();
+$recovery->getUser()->getLastName();
+```
+
+The event constructor now takes that struct as its first argument instead of the entity.
+
+`UserRecoveryRequestEvent::getUserId()` returns the user's id. It previously returned the recovery record's
+id, which never matched the `UserAware` contract. Use `getRecoveryId()` where the record id is what you need.
+
+Listeners that detected issuance through DAL write events must move to `user.recovery.request`. Extensions
+relying on DAL searches, hydration or deletion hooks for this entity need to be reviewed separately, because
+the issuance event only covers new requests.
+
+Flow mail templates need no change: `userRecovery.user.firstName`, `userRecovery.user.lastName` and
+`resetUrl` keep resolving. Custom templates that referenced other fields of the removed entity, or that
+rebuilt the reset link from `userRecovery.hash`, must be updated — the token is no longer stored.
+
+### Renamed recovery methods
+
+All of these were deprecated in 6.7.
+
+| Removed | Replacement |
+| --- | --- |
+| `UserRecoveryService::checkHash()` | `UserRecoveryService::checkToken()` |
+| `UserRecoveryService::getUserByHash()` | `UserRecoveryService::getRecoveryByToken()` |
+| `UserRecoveryService::updatePassword($hash, …)` | `UserRecoveryService::updatePassword($token, …)` |
+| `userRecoveryService.checkHash()` (Administration) | `userRecoveryService.checkToken()` |
+
+`getUserByHash()` returned a `UserEntity`; `getRecoveryByToken()` returns the recovery struct. Only callers
+using named arguments are affected by the `updatePassword()` parameter rename.
 
 <details>
 

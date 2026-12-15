@@ -164,4 +164,19 @@ describe.each([
 
         expect(search).not.toHaveBeenCalled();
     });
+
+    /** @characterization */
+    it('should drop a queued refetch when it unmounts', async () => {
+        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
+        let finishRefetch = (): void => {};
+        search.mockImplementation(() => new Promise((resolve) => (finishRefetch = () => resolve(100))));
+
+        await publish([productChange]);
+        await publish([productChange]);
+        unmount();
+        finishRefetch();
+        await flushPromises();
+
+        expect(search).toHaveBeenCalledTimes(1);
+    });
 });

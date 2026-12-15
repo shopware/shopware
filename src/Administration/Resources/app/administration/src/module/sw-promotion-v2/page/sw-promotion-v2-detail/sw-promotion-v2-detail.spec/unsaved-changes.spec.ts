@@ -1,26 +1,19 @@
 /**
  * @sw-package checkout
  */
-import type { VueWrapper } from '@vue/test-utils';
 import {
+    displayedPromotion,
     growlNotifications,
     holdResponses,
     openPromotion,
     promotionOnServer,
-    promotionView,
     publish,
+    removeSetGroup,
+    serverAcceptsSaves,
     testGlobals,
 } from './fixtures';
 
 type Promotion = EntitySchema.Entity<'promotion'>;
-
-function displayedPromotion(wrapper: VueWrapper): Promotion {
-    return wrapper.getComponent(promotionView).props('promotion') as Promotion;
-}
-
-function removeSetGroup(): void {
-    Shopware.Store.get('swPromotionDetail').setGroupIdsDelete = ['setGroupId'] as never[];
-}
 
 describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail/unsaved-changes', () => {
     beforeEach(() => {
@@ -85,9 +78,7 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail/unsaved-changes
 
     /** @characterization */
     it('should reload after the edits are saved', async () => {
-        const { responses } = testGlobals.repositoryFactoryMock;
-        responses.addResponse({ method: 'PATCH', url: '/promotion/promotionId', status: 204, response: {} });
-        responses.addResponse({ method: 'DELETE', url: '/promotion-setgroup/setGroupId', status: 204, response: {} });
+        serverAcceptsSaves();
         const { wrapper } = await openPromotion();
         displayedPromotion(wrapper).name = 'Autumn sale';
         removeSetGroup();

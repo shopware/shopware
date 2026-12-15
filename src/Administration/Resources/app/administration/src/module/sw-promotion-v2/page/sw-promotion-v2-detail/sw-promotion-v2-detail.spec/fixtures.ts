@@ -2,6 +2,7 @@
  * @sw-package checkout
  */
 import { mount } from '@vue/test-utils';
+import type { VueWrapper } from '@vue/test-utils';
 import type { AxiosInstance } from 'axios';
 import type MockAdapter from 'axios-mock-adapter';
 import { h } from 'vue';
@@ -51,6 +52,13 @@ export function promotionOnServer(attributes: Record<string, unknown> | null): v
 }
 
 /** @private */
+export function serverAcceptsSaves(): void {
+    const { responses } = testGlobals.repositoryFactoryMock;
+    responses.addResponse({ method: 'PATCH', url: '/promotion/promotionId', status: 204, response: {} });
+    responses.addResponse({ method: 'DELETE', url: '/promotion-setgroup/setGroupId', status: 204, response: {} });
+}
+
+/** @private */
 export async function openPromotion() {
     const router = createRouter({
         history: createMemoryHistory(),
@@ -83,6 +91,16 @@ export async function openPromotion() {
     await flushPromises();
 
     return { wrapper, router };
+}
+
+/** @private */
+export function displayedPromotion(wrapper: VueWrapper): EntitySchema.Entity<'promotion'> {
+    return wrapper.getComponent(promotionView).props('promotion') as EntitySchema.Entity<'promotion'>;
+}
+
+/** @private */
+export function removeSetGroup(): void {
+    Shopware.Store.get('swPromotionDetail').setGroupIdsDelete = ['setGroupId'] as never[];
 }
 
 /** @private */

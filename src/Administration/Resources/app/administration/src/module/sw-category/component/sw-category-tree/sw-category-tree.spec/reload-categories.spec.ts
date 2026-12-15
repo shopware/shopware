@@ -309,17 +309,18 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
             const wrapper = await createWrapperWithSelectedCategory();
             const finishRefresh = holdNextSearch();
             await report('upsert', 'root');
+            delete serverCategories.shoes;
             changeOnServer('clothing', { name: 'Apparel' });
-            changeOnServer('shoes', { name: 'Footwear' });
+            await report('delete', 'shoes');
             await report('upsert', 'clothing');
-            await report('upsert', 'shoes');
 
             search.mockClear();
             finishRefresh();
             await flushPromises();
 
             expect(search).toHaveBeenCalledTimes(1);
-            expect([getName(wrapper, 'clothing'), getName(wrapper, 'shoes')]).toEqual(['Apparel', 'Footwear']);
+            expect(getChildIds(wrapper, 'root')).toEqual(['clothing', 'shirts']);
+            expect(getName(wrapper, 'clothing')).toBe('Apparel');
         });
 
         /** @characterization */

@@ -175,7 +175,7 @@ export default {
         },
 
         getMailHeaderFooterCriteria(mailHeaderFooter) {
-            const criteria = new Criteria(1, 25);
+            const criteria = new Criteria(1, null);
 
             criteria.addFilter(Criteria.equalsAny('id', mailHeaderFooter));
 

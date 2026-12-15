@@ -32,7 +32,9 @@ class PromotionGateway implements PromotionGatewayInterface
     {
         $criteria->setTitle('cart::promotion');
         $criteria->addSorting(
-            new FieldSorting('priority', FieldSorting::DESCENDING)
+            new FieldSorting('priority', FieldSorting::DESCENDING),
+            // tie-breaker: equal priorities must keep the same order across requests, otherwise the cart hash changes
+            new FieldSorting('id', FieldSorting::ASCENDING)
         );
 
         return $this->promotionRepository->search($criteria, $context->getContext())->getEntities();

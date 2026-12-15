@@ -55,11 +55,9 @@ describe('module/sw-cms/page/sw-cms-detail/load-page', () => {
     /**
      * Opening a deleted layout threw a second error inside the load error handling,
      * because it read `statusText` from an error without a response.
-     * @regression
-     * @see https://github.com/shopware/merchant-assistant-service/issues/2286
      */
     describe('a layout that cannot be loaded', () => {
-        /** @regression */
+        /** @characterization */
         it('returns to the layout listing with a notification when the layout does not exist', async () => {
             await createWrapper(() => Promise.resolve(null));
             await flushPromises();
@@ -73,7 +71,7 @@ describe('module/sw-cms/page/sw-cms-detail/load-page', () => {
             expect(routerPush).toHaveBeenCalledWith({ name: 'sw.cms.index' });
         });
 
-        /** @regression */
+        /** @characterization */
         it('shows the error when the request fails without a response', async () => {
             // The editor logs every load error as a warning.
             jest.spyOn(console, 'warn').mockImplementation(() => {});

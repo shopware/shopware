@@ -64,8 +64,7 @@ export function collectSkippedTargets(project: ExtensionToolingProject): Skipped
 
 export type ToolStatus = 'passed' | 'failed' | 'unmanaged' | 'no-files' | 'blocked' | 'tooling-error';
 
-export interface ToolRunResult {
-    status: ToolStatus;
+interface ToolRunFields {
     output: string;
     /** Wall-clock time of this tool's stage, including time queued behind other tool runs of the same check. */
     durationMs: number;
@@ -92,6 +91,23 @@ export interface ToolRunResult {
      * it), are always fatal, and are never recorded in the extension baseline.
      */
     surfaceDiagnostics?: number;
+}
+
+/**
+ * The result of one tool. Only an `unmanaged` run can be `partial`: it still ran for the targets whose config it
+ * does not skip.
+ */
+export type ToolRunResult = ToolRunFields &
+    ({ status: Exclude<ToolStatus, 'unmanaged'> } | { status: 'unmanaged'; partial?: true });
+
+/** Whether the tool ran, for every target or, next to targets with a skipped config, for the others. */
+export function toolRan(run: ToolRunResult): boolean {
+    return run.status === 'unmanaged' ? run.partial === true : run.status === 'passed' || run.status === 'failed';
+}
+
+/** A passing run that left targets with a skipped config out is `unmanaged`, but partial. */
+export function withSkippedTargets(run: ToolRunResult, skippedTargets: number): ToolRunResult {
+    return skippedTargets > 0 && run.status === 'passed' ? { ...run, status: 'unmanaged', partial: true } : run;
 }
 
 export interface AdministrationTargetCoverage {

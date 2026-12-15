@@ -8,9 +8,15 @@ import { allowDeprecation } from 'test/_helper_/deprecations';
 describe('src/module/sw-category/page/sw-category-detail', () => {
     const saveMock = jest.fn(() => Promise.resolve());
     const updateCanonicalUrlMock = jest.fn(() => Promise.resolve());
-    async function createWrapper() {
+    const routerPushMock = jest.fn();
+    async function createWrapper({ props = {}, getCategory = null } = {}) {
         return mount(await wrapTestComponent('sw-category-detail', { sync: true }), {
+            props,
             global: {
+                mocks: {
+                    $router: { push: routerPushMock },
+                    $route: { params: {}, meta: { $module: {} } },
+                },
                 stubs: {
                     'sw-page': {
                         template: `
@@ -59,13 +65,15 @@ describe('src/module/sw-category/page/sw-category-detail', () => {
                                     get: () => ({ sections: [] }),
                                 }),
                             save: saveMock,
-                            get: () =>
-                                Promise.resolve({
-                                    slotConfig: '',
-                                    navigationSalesChannels: [],
-                                    footerSalesChannels: [],
-                                    serviceSalesChannels: [],
-                                }),
+                            get:
+                                getCategory ??
+                                (() =>
+                                    Promise.resolve({
+                                        slotConfig: '',
+                                        navigationSalesChannels: [],
+                                        footerSalesChannels: [],
+                                        serviceSalesChannels: [],
+                                    })),
                         }),
                     },
                     seoUrlService: { updateCanonicalUrl: updateCanonicalUrlMock },
@@ -275,6 +283,33 @@ describe('src/module/sw-category/page/sw-category-detail', () => {
         const result = wrapper.vm.extractSlotOverrides(origin, changes);
 
         expect(result).toEqual(expectedSlotOverrides);
+    });
+
+    describe('loading a category', () => {
+        const getGrowlMessages = () =>
+            Object.values(Shopware.Store.get('notification').growlNotifications).map(({ message }) => message);
+
+        beforeEach(() => {
+            routerPushMock.mockClear();
+            Shopware.Store.get('notification').growlNotifications = {};
+            Shopware.Store.get('swCategoryDetail').$reset();
+        });
+
+        /** @characterization */
+        it('should tell the merchant when the category does not exist', async () => {
+            await createWrapper({ props: { categoryId: 'missing-category' }, getCategory: () => Promise.resolve(null) });
+            await flushPromises();
+
+            expect(getGrowlMessages()).toEqual(['sw-category.general.messageCategoryNotFound']);
+        });
+
+        /** @characterization */
+        it('should return to the category listing when the category does not exist', async () => {
+            await createWrapper({ props: { categoryId: 'missing-category' }, getCategory: () => Promise.resolve(null) });
+            await flushPromises();
+
+            expect(routerPushMock).toHaveBeenCalledWith({ name: 'sw.category.index' });
+        });
     });
 
     it('should load landing page translations for CMS inheritance handling', async () => {

@@ -75,6 +75,15 @@
         </input-field>
 
         <input-field type="bool">
+            <name>showDisplayedVariantUrl</name>
+            <label>Show URL of displayed variant</label>
+            <label lang="de-DE">URL der angezeigten Variante anzeigen</label>
+            <helpText>Activate to show the URL of the variant in the address bar when the detail page of its main product displays it, for example the main variant selected in the product's "Storefront presentation &gt; Product Listing" configuration.</helpText>
+            <helpText lang="de-DE">Wenn aktiviert, wird die URL der Variante in der Adressleiste angezeigt, wenn die Detailseite ihres Hauptprodukts sie darstellt, z. B. die unter "Storefront-Darstellung &gt; Produktliste" gewählte Hauptvariante.</helpText>
+            <defaultValue>false</defaultValue>
+        </input-field>
+
+        <input-field type="bool">
             <name>showReview</name>
             <label>Show reviews</label>
             <label lang="de-DE">Bewertungen anzeigen</label>
@@ -102,8 +111,8 @@
 
         <input-field type="int">
             <name>markAsNew</name>
-            <label>Mark products as 'new', for ? days</label>
-            <label lang="de-DE">Markiert Produkte als 'neu' markieren, für ? Tage</label>
+            <label>Number of days products are marked as new</label>
+            <label lang="de-DE">Anzahl der Tage, für die Produkte als neu markiert werden</label>
             <helpText>Products are marked as new, if their release date does not date back past the set number of days.</helpText>
             <helpText lang="de-DE">Produkte werden als neu markiert, wenn ihr Erscheinungsdatum nicht länger als die angegebene Anzahl an Tagen zurückliegt.</helpText>
         </input-field>

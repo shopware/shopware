@@ -334,6 +334,13 @@
                     {% endblock %}
                 </template>
 
+                <template v-else-if="isCaptionFile">
+                    <sw-media-caption-preview
+                        class="sw-media-quickinfo__caption-preview"
+                        :media-id="item.id"
+                    />
+                </template>
+
                 <template v-else>
                     <sw-media-preview-v2
                         class="sw-media-quickinfo__media-preview"
@@ -347,6 +354,23 @@
         </template>
         {% endblock %}
     </sw-media-collapse>
+    {% endblock %}
+
+    {% block sw_media_quickinfo_captions %}
+    <sw-media-quickinfo-captions
+        v-if="isVideoMedia && item.hasFile"
+        :item="item"
+        :editable="editable"
+    />
+    {% endblock %}
+
+    {% block sw_media_quickinfo_caption_link %}
+    <sw-media-quickinfo-caption-link
+        v-if="canLinkToVideo && item.hasFile"
+        :item="item"
+        :editable="editable"
+        @link-change="onCaptionLinkChange"
+    />
     {% endblock %}
 
     {% block sw_media_quickinfo_metadata %}
@@ -495,7 +519,7 @@
 
     {% block sw_media_quickinfo_usage %}
     <sw-media-collapse
-        v-if="editable && item.hasFile"
+        v-if="editable && item.hasFile && !isLinkedCaptionFile"
         :expand-on-loading="true"
         :title="$t('sw-media.sidebar.sections.usage')"
     >

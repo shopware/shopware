@@ -36,13 +36,10 @@ class CustomEntitySchemaUpdater
             /** @var list<array{name: string, fields: string}> $tables */
             $tables = $this->connection->fetchAllAssociative('SELECT name, fields FROM custom_entity');
 
-            $schema = $this->connection->createSchemaManager()->introspectSchema();
+            $schema = new Schema($this->connection->createSchemaManager()->introspectTables());
 
-            $this->cleanup($schema);
-
-            $this->schemaUpdater->applyCustomEntities($schema, $tables);
-
-            $this->applyNewSchema($schema);
+            $updated = $this->schemaUpdater->applyCustomEntities($this->cleanup($schema), $tables);
+            $this->applyNewSchema($schema, $updated);
         });
     }
 
@@ -57,10 +54,9 @@ class CustomEntitySchemaUpdater
         }
     }
 
-    private function applyNewSchema(Schema $update): void
+    private function applyNewSchema(Schema $baseSchema, Schema $update): void
     {
         $schemaManager = $this->connection->createSchemaManager();
-        $baseSchema = $schemaManager->introspectSchema();
         $queries = $this->getPlatform()->getAlterSchemaSQL($schemaManager->createComparator()->compareSchemas($baseSchema, $update));
 
         // Store the current value of foreign key checks and disable them
@@ -91,30 +87,42 @@ class CustomEntitySchemaUpdater
         return $this->connection->getDatabasePlatform();
     }
 
-    private function cleanup(Schema $schema): void
+    private function cleanup(Schema $schema): Schema
     {
+        $editor = null;
         foreach ($schema->getTables() as $table) {
             if ($table->getComment() === self::COMMENT) {
-                $schema->dropTable($table->getObjectName()->getUnqualifiedName()->getValue());
+                $editor ??= $schema->edit();
+                $editor->dropTable($table->getObjectName());
 
                 continue;
             }
 
+            $changes = null;
             foreach ($table->getForeignKeys() as $foreignKey) {
-                $foreignKeyName = $foreignKey->getObjectName()?->getIdentifier()->getValue();
+                $foreignKeyName = $foreignKey->getObjectName();
                 if ($foreignKeyName === null) {
                     continue;
                 }
-                if (\str_starts_with($foreignKeyName, 'fk_ce_')) {
-                    $table->dropForeignKey($foreignKeyName);
+                if (\str_starts_with($foreignKeyName->getIdentifier()->getValue(), 'fk_ce_')) {
+                    $changes ??= $table->edit();
+                    $changes->dropForeignKeyConstraint($foreignKeyName);
                 }
             }
 
             foreach ($table->getColumns() as $column) {
                 if ($column->getComment() === self::COMMENT) {
-                    $table->dropColumn($column->getObjectName()->getIdentifier()->getValue());
+                    $changes ??= $table->edit();
+                    $changes->dropColumn($column->getObjectName());
                 }
             }
+
+            if ($changes !== null) {
+                $editor ??= $schema->edit();
+                $editor->dropTable($table->getObjectName())->addTable($changes->create());
+            }
         }
+
+        return $editor?->create() ?? $schema;
     }
 }

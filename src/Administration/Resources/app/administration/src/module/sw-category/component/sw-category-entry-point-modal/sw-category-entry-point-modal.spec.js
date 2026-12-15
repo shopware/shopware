@@ -5,24 +5,31 @@ import { mount } from '@vue/test-utils';
 
 const { Context } = Shopware;
 const { EntityCollection } = Shopware.Data;
+const { CMS } = Shopware.Constants;
 
-async function createWrapper() {
-    const salesChannelCollection = new EntityCollection('/sales_channel', 'sales_channel', Context.api, null, [
-        {
-            id: '',
-            name: '',
-            homeEnabled: false,
-            homeName: '',
-            homeMetaTitle: '',
-            homeMetaDescription: '',
-            homeKeywords: '',
-            homeCmsPageId: '',
-            homeCmsPage: null,
-            translated: {
+async function createWrapper(salesChannels = null) {
+    const salesChannelCollection = new EntityCollection(
+        '/sales_channel',
+        'sales_channel',
+        Context.api,
+        null,
+        salesChannels ?? [
+            {
+                id: '',
                 name: '',
+                homeEnabled: false,
+                homeName: '',
+                homeMetaTitle: '',
+                homeMetaDescription: '',
+                homeKeywords: '',
+                homeCmsPageId: '',
+                homeCmsPage: null,
+                translated: {
+                    name: '',
+                },
             },
-        },
-    ]);
+        ],
+    );
 
     return mount(
         await wrapTestComponent('sw-category-entry-point-modal', {
@@ -40,7 +47,10 @@ async function createWrapper() {
                         </div>
                     `,
                     },
-                    'sw-single-select': true,
+                    'sw-single-select': {
+                        props: ['value', 'options'],
+                        template: '<div :data-value="value">{{ options.map((option) => option.label).join() }}</div>',
+                    },
                     'sw-textarea-field': true,
                     'mt-textarea': true,
                     'sw-cms-list-item': true,
@@ -53,20 +63,20 @@ async function createWrapper() {
                         getTypes: () => {
                             return [
                                 {
-                                    name: 'page',
-                                    title: 'page',
+                                    name: CMS.PAGE_TYPES.SHOP,
+                                    title: CMS.PAGE_TYPES.SHOP,
                                 },
                                 {
-                                    name: 'landingpage',
-                                    title: 'landingpage',
+                                    name: CMS.PAGE_TYPES.LANDING,
+                                    title: CMS.PAGE_TYPES.LANDING,
                                 },
                                 {
-                                    name: 'product_list',
-                                    title: 'product_list',
+                                    name: CMS.PAGE_TYPES.LISTING,
+                                    title: CMS.PAGE_TYPES.LISTING,
                                 },
                                 {
-                                    name: 'product_detail',
-                                    title: 'product_detail',
+                                    name: CMS.PAGE_TYPES.PRODUCT_DETAIL,
+                                    title: CMS.PAGE_TYPES.PRODUCT_DETAIL,
                                 },
                             ];
                         },
@@ -107,6 +117,45 @@ describe('src/module/sw-category/component/sw-category-entry-point-modal', () =>
         expect(wrapper.findComponent('.sw-category-entry-point-modal__meta-title').props().disabled).toBe(true);
         expect(wrapper.find('.sw-category-entry-point-modal__meta-description').attributes().disabled).toBe('true');
         expect(wrapper.findComponent('.sw-category-entry-point-modal__seo-keywords').props().disabled).toBe(true);
+    });
+
+    it('should not offer or preselect export sales channels', async () => {
+        const wrapper = await createWrapper([
+            { id: 'feed', name: 'Feed', typeId: Shopware.Defaults.productComparisonTypeId, translated: { name: 'Feed' } },
+            {
+                id: 'agentic',
+                name: 'Agentic',
+                typeId: Shopware.Defaults.agenticCommerceTypeId,
+                translated: { name: 'Agentic' },
+            },
+            {
+                id: 'shop',
+                name: 'Shop',
+                typeId: Shopware.Defaults.storefrontSalesChannelTypeId,
+                translated: { name: 'Shop' },
+            },
+        ]);
+
+        const selection = wrapper.find('.sw-category-entry-point-modal__sales-channel-selection');
+        expect(selection.text()).toBe('Shop');
+        expect(selection.attributes('data-value')).toBe('shop');
+    });
+
+    it('should select nothing when only export sales channels use the category', async () => {
+        const wrapper = await createWrapper([
+            { id: 'feed', name: 'Feed', typeId: Shopware.Defaults.productComparisonTypeId, translated: { name: 'Feed' } },
+            {
+                id: 'agentic',
+                name: 'Agentic',
+                typeId: Shopware.Defaults.agenticCommerceTypeId,
+                translated: { name: 'Agentic' },
+            },
+        ]);
+
+        const selection = wrapper.find('.sw-category-entry-point-modal__sales-channel-selection');
+        expect(selection.text()).toBe('');
+        expect(selection.attributes('data-value')).toBe('');
+        expect(wrapper.find('.sw-category-entry-point-modal__layout-headline').exists()).toBe(false);
     });
 
     it('should have sales channel options which contain no changes', async () => {

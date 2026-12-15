@@ -5,7 +5,9 @@ namespace Shopware\Core\Framework\App\Lifecycle;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppUpdateParameters;
+use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
 use Shopware\Core\Framework\App\Manifest\Manifest;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -15,7 +17,7 @@ use Shopware\Core\Framework\Log\Package;
 /**
  * @internal only for use by the app-system
  *
- * @phpstan-type RegisteredApps = array<string, array{id: string, version: string, roleId: string, hasUnconfirmedSecrets: bool}>
+ * @phpstan-type RegisteredApps = array<string, array{id: string, version: string, roleId: string}>
  */
 #[Package('framework')]
 class AppLifecycleIterator
@@ -25,7 +27,8 @@ class AppLifecycleIterator
      */
     public function __construct(
         private readonly EntityRepository $appRepository,
-        private readonly AppLoader $appLoader
+        private readonly AppLoader $appLoader,
+        private readonly AppSecretStore $appSecretStore,
     ) {
     }
 
@@ -89,7 +92,7 @@ class AppLifecycleIterator
     private function getRegisteredApps(Context $context): array
     {
         $criteria = (new Criteria())->addFilter(new EqualsFilter('selfManaged', false));
-        $criteria->addFields(['id', 'name', 'aclRoleId', 'version', 'unconfirmedAppSecrets']);
+        $criteria->addFields(['id', 'name', 'aclRoleId', 'version']);
         $apps = $this->appRepository->search($criteria, $context)->getEntities();
 
         $appData = [];
@@ -108,7 +111,6 @@ class AppLifecycleIterator
                 'id' => $id,
                 'version' => $version,
                 'roleId' => $roleId,
-                'hasUnconfirmedSecrets' => $app->get('unconfirmedAppSecrets') !== null,
             ];
         }
 
@@ -132,7 +134,7 @@ class AppLifecycleIterator
         foreach ($appsFromDb as $appName => $app) {
             // Pending secret from an interrupted install — a later app:install recovers it; this refresh
             // path would otherwise uninstall and destroy the app, so skip.
-            if ($app['hasUnconfirmedSecrets']) {
+            if ($this->appSecretStore->has(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, $appName)) {
                 continue;
             }
 

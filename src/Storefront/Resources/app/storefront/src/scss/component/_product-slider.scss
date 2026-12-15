@@ -25,7 +25,7 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
 
     &.is-nav-prev-inside,
     &.is-nav-next-inside {
-        background: var(--bs-gray-200);
+        background: var(--#{$prefix}gray-200);
     }
 }
 

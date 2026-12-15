@@ -16,11 +16,22 @@ const { CUSTOMER } = Shopware.Constants;
 export default {
     template,
 
-    inject: ['acl', 'contextStoreService', 'repositoryFactory'],
+    inject: [
+        'acl',
+        'contextStoreService',
+        'repositoryFactory',
+        'customerVatIdService',
+    ],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('salutation')],
 
     props: {
+        companyNamesRequired: {
+            type: Boolean,
+            required: false,
+            default: true,
+        },
+
         customer: {
             type: Object,
             required: true,
@@ -45,10 +56,15 @@ export default {
         return {
             showImitateCustomerModal: false,
             showConvertCustomerModal: false,
+            euVatIdPatterns: null,
         };
     },
 
     computed: {
+        avatarName() {
+            return Shopware.Utils.string.avatarName(this.customer);
+        },
+
         hasActionSlot() {
             return !!this.$slots.actions?.[0];
         },
@@ -69,15 +85,18 @@ export default {
         },
 
         fullName() {
-            const name = {
-                name: this.salutation(this.customer),
-                company: this.customer.company,
-            };
+            const hasContactPerson = `${this.customer.firstName ?? ''}${this.customer.lastName ?? ''}`.trim() !== '';
 
-            return Object.values(name)
-                .filter((item) => item !== null)
-                .join(' - ')
-                .trim();
+            if (!hasContactPerson) {
+                return this.customer.displayName || this.salutation(this.customer);
+            }
+
+            return [
+                this.salutation(this.customer),
+                (this.customer.company ?? '').trim(),
+            ]
+                .filter((part) => part !== '')
+                .join(' - ');
         },
 
         salutationCriteria() {
@@ -105,6 +124,41 @@ export default {
 
         isBusinessAccountType() {
             return this.customer?.accountType === CUSTOMER.ACCOUNT_TYPE_BUSINESS;
+        },
+
+        contactPersonRequired() {
+            return !this.isBusinessAccountType || this.companyNamesRequired;
+        },
+
+        billingCountry() {
+            return this.customerVatIdService.getBillingCountry(this.customer);
+        },
+
+        isVatIdRequired() {
+            return this.customerVatIdService.isVatIdRequired(this.customer, this.billingCountry);
+        },
+
+        vatIdIssue() {
+            return this.customerVatIdService.getVatIdIssue(
+                this.isBusinessAccountType,
+                this.customer?.vatIds,
+                this.billingCountry,
+                this.euVatIdPatterns,
+            );
+        },
+
+        vatIdWarning() {
+            if (this.vatIdIssue === 'required') {
+                return this.$t('sw-customer.card.warningVatIdRequired');
+            }
+
+            if (this.vatIdIssue !== 'format') {
+                return null;
+            }
+
+            return this.customerVatIdService.isBlockingVatIdIssue(this.vatIdIssue, this.billingCountry)
+                ? this.$t('sw-customer.card.warningVatIdFormatNotCorrect')
+                : this.$t('sw-customer.card.warningVatIdFormatUnusual');
         },
 
         canUseCustomerImitation() {
@@ -184,9 +238,28 @@ export default {
 
             Shopware.Store.get('error').removeApiError(`customer.${this.customer.id}.company`);
         },
+
+        'customer.vatIds': {
+            deep: true,
+            handler() {
+                if (!this.customerVatIdsError) {
+                    return;
+                }
+
+                Shopware.Store.get('error').removeApiError(`customer.${this.customer.id}.vatIds`);
+            },
+        },
+    },
+
+    created() {
+        this.createdComponent();
     },
 
     methods: {
+        async createdComponent() {
+            this.euVatIdPatterns = await this.customerVatIdService.loadEuVatIdPatterns();
+        },
+
         getMailTo(mail) {
             return `mailto:${mail}`;
         },

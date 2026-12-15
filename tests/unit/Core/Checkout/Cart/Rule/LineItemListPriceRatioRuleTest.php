@@ -17,6 +17,9 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Checkout\CartRuleFixture;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 
 /**
  * @internal
@@ -41,7 +44,10 @@ class LineItemListPriceRatioRuleTest extends TestCase
     {
         $ruleConstraints = $this->rule->getConstraints();
 
-        static::assertArrayHasKey('amount', $ruleConstraints, 'Rule Constraint amount is not defined');
+        static::assertEquals([
+            new NotBlank(),
+            new AtLeastOneOf([new Type('float'), new Type('int')]),
+        ], $ruleConstraints['amount']);
         static::assertArrayHasKey('operator', $ruleConstraints, 'Rule Constraint operator is not defined');
     }
 

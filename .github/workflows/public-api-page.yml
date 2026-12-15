@@ -1,0 +1,81 @@
+name: Public API compare page
+
+# Deploys the compare page and its Worker from trunk. The page bundles the checker, so it deploys whenever the
+# checker changes, and a comparison in the browser uses the same checker as public-api-report.yml. The deploy fails
+# while the Worker, the bucket or the secrets are missing.
+#
+# The Worker secrets live in the environment public-api-page, which only trunk may deploy to. A workflow of a pull
+# request can't read them, because whoever can edit the Worker can replace the page that asks for a GitHub token.
+# See the README of generate-public-api.
+on:
+  push:
+    branches: [trunk]
+    paths:
+      - src/Administration/Resources/app/administration/scripts/generate-public-api/**
+      - src/Administration/Resources/app/administration/scripts/public-api-source-files.ts
+      - src/Administration/Resources/app/administration/scripts/feature-flags.ts
+      - src/Administration/Resources/app/administration/package-lock.json
+      - .github/workflows/public-api-page.yml
+  workflow_dispatch:
+
+concurrency:
+  group: public-api-page
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PAGE: https://public-admin-api-compare.shopware-team.workers.dev
+  WRANGLER: wrangler@4.169.1
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: public-api-page
+    defaults:
+      run:
+        working-directory: src/Administration/Resources/app/administration
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: src/Administration/Resources/app/administration/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the page
+        run: npm run build-public-api-page
+
+      - name: Deploy the Worker
+        working-directory: src/Administration/Resources/app/administration/scripts/generate-public-api/compare-page
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PUBLIC_ADMIN_API_WORKER_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PUBLIC_ADMIN_API_CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes "$WRANGLER" deploy
+
+      # Fails the deploy when the page is not the one of this commit or the Worker can't read the bucket.
+      - name: Smoke-check the deployment
+        run: |
+          commit=$(git rev-parse HEAD)
+          for _ in $(seq 1 12); do
+            curl -sf "${PAGE}/compare-page.js" | grep -q "$commit" && break
+            sleep 5
+          done
+          if ! curl -sf "${PAGE}/compare-page.js" | grep -q "$commit"; then
+            echo "::error::${PAGE} does not serve the page of ${commit}."
+            exit 1
+          fi
+          if ! curl -sf "${PAGE}/api/pulls/1" | jq -e '.state' > /dev/null; then
+            echo "::error::${PAGE}/api/pulls/1 does not answer with a pointer."
+            exit 1
+          fi

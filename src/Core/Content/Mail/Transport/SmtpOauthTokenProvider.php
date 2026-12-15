@@ -28,7 +28,7 @@ class SmtpOauthTokenProvider
 
     public function getToken(): string
     {
-        return $this->cache->get(self::CACHE_KEY, function (ItemInterface $cacheItem) {
+        return $this->cache->get(self::CACHE_KEY, function (ItemInterface $cacheItem): string {
             return $this->fetchToken($cacheItem);
         });
     }

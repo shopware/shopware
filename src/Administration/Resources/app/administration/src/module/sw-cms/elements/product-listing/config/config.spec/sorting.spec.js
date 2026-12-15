@@ -192,6 +192,11 @@ describe('src/module/sw-cms/elements/product-listing/config - sorting', () => {
         expect(wrapper.vm.defaultSortingId).toBeNull();
     });
 
+    /**
+     * The clear button of the default sorting did not clear it.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18478
+     */
     it('should clear the default sorting through the select', async () => {
         const wrapper = await createWrapper();
 
@@ -243,6 +248,11 @@ describe('src/module/sw-cms/elements/product-listing/config - sorting', () => {
         ]);
     });
 
+    /**
+     * Sortings added after clearing all of them were not persisted.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18478
+     */
     it('should assign a new object to availableSortings.value (not mutate) to trigger Vue reactivity', async () => {
         const wrapper = await createWrapper();
 
@@ -283,5 +293,32 @@ describe('src/module/sw-cms/elements/product-listing/config - sorting', () => {
             bar_id: 5,
             foo_id: 2,
         });
+    });
+
+    /**
+     * Only the first 25 configured product sortings were loaded,
+     * and the config was rewritten to those 25, so saving the page dropped the others.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24005
+     */
+    it('should keep every configured product sorting', async () => {
+        const productSortings = Array.from({ length: 27 }, (_, index) => ({ id: `sorting-${index}`, priority: index }));
+        const availableSortings = Object.fromEntries(productSortings.map(({ id, priority }) => [id, priority]));
+
+        const wrapper = await createWrapper('sorting', {
+            availableSortings,
+            productSortingRepository: {
+                search: (criteria) => {
+                    const result = productSortings.slice(0, criteria.limit ?? undefined);
+
+                    return Promise.resolve(
+                        new EntityCollection('', 'product_sorting', Shopware.Context.api, criteria, result, result.length),
+                    );
+                },
+            },
+        });
+        await flushPromises();
+
+        expect(wrapper.props('element').config.availableSortings.value).toStrictEqual(availableSortings);
     });
 });

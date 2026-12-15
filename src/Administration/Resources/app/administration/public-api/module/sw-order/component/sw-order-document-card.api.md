@@ -107,7 +107,7 @@ methods
   onMarkDocumentAsUnsent(id: any): any
   onOpenDocument(id: any, deepLink: any, fileType: any): any
   onPrepareDocument(): any  [deprecated tag:v6.9.0]
-  onPreview(params: any, fileType: any): Promise<any>
+  onPreview(params: any, fileType: any, referencedDocumentId?: any = null): Promise<any>
   onSearchTermChange(searchTerm: any): any
   onSendDocument(id: any): any
   onShowDeleteDocumentModal(id: any): any
@@ -115,7 +115,7 @@ methods
   onShowUploadDocumentModal(): any
   onUploadDocument(params: any, additionalAction: any, file?: any = null): Promise<any>
   openDocument(documentId: any, documentDeepLink: any, fileType: any): any  [deprecated tag:v6.9.0]
-  previewDocumentV2(params: any, fileType: any): any
+  previewDocumentV2(params: any, fileType: any, referencedDocumentId: any): any
   resolveDownloadFileType(document: any): any
   resolveOpenFileType(document: any): any
   sendDocumentAction(documentId: any): Promise<any>
@@ -154,6 +154,11 @@ blocks
       sw_order_document_card_header_filter
         sw_order_document_card_header_create_document_context_button
           sw_order_document_card_header_create_document_button_label
+
+position-ids
+  sw-order-document-card  card  host=mt-card  block=sw_order_document_card
+  sw-order-document-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_document_card
+  sw-order-document-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_document_card
 
 refs
   entityListing  -> sw-entity-listing  block=sw_order_document_card_grid

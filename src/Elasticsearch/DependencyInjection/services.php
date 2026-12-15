@@ -43,6 +43,7 @@ use Shopware\Elasticsearch\Admin\Indexer\PromotionAdminSearchIndexer;
 use Shopware\Elasticsearch\Admin\Indexer\PropertyGroupAdminSearchIndexer;
 use Shopware\Elasticsearch\Admin\Indexer\SalesChannelAdminSearchIndexer;
 use Shopware\Elasticsearch\Admin\Indexer\ShippingMethodAdminSearchIndexer;
+use Shopware\Elasticsearch\Admin\Subscriber\ProductAdminSearchChangeSetSubscriber;
 use Shopware\Elasticsearch\Admin\Subscriber\ProductInheritanceSubscriber;
 use Shopware\Elasticsearch\Admin\Subscriber\RefreshIndexSubscriber;
 use Shopware\Elasticsearch\ExplainFieldQueryBuilder;
@@ -140,6 +141,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(EntityDefinitionQueryHelper::class),
             service(CustomFieldService::class),
             service(AbstractKeyValueStorage::class),
+            param('elasticsearch.search.precision_threshold'),
         ]);
 
     $services->set(ElasticsearchHelper::class)
@@ -575,6 +577,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('kernel.event_subscriber');
 
+    $services->set(ProductAdminSearchChangeSetSubscriber::class)
+        ->args([
+            service(AdminElasticsearchHelper::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
     $services->set(ProductInheritanceSubscriber::class)
         ->args([
             service(AdminSearchRegistry::class),
@@ -808,6 +816,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CustomFieldService::class),
             service(AbstractKeyValueStorage::class),
             service(ProductCriteriaParser::class . '.inner'),
+            param('elasticsearch.search.precision_threshold'),
         ]);
 
     $services->set(ElasticsearchOptimizeSwitch::class)

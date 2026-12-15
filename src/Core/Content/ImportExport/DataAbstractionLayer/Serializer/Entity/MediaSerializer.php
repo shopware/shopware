@@ -70,7 +70,7 @@ class MediaSerializer extends AbstractMediaSerializer implements ResetInterface
             $url = UrlEncoder::encodeUrl($url);
         }
 
-        if (!filter_var($url, \FILTER_VALIDATE_URL)) {
+        if ($url === null || !filter_var($url, \FILTER_VALIDATE_URL)) {
             $deserialized['_error'] = new InvalidMediaUrlException($url);
 
             return $deserialized;
@@ -92,7 +92,7 @@ class MediaSerializer extends AbstractMediaSerializer implements ResetInterface
 
         $deserialized['id'] ??= Uuid::randomHex();
 
-        $parsed = parse_url((string) $url);
+        $parsed = parse_url($url);
         if (!$parsed) {
             throw ImportExportException::failedParsingMediaUrl($url);
         }

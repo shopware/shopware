@@ -371,7 +371,7 @@ export default {
                 entity: 'category',
                 getId: () => this.categoryId,
                 reload: () => this.setCategory(),
-                hasUnsavedChanges: () => this.abortOnLanguageChange(),
+                hasUnsavedChanges: () => !!this.category && this.categoryRepository.hasChanges(this.category),
                 isSaving: () => this.isLoading,
                 listingRoute: { name: 'sw.category.index' },
                 // The deleted category's edits can't be saved anymore, so the leave guard must not keep them.

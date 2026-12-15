@@ -180,6 +180,19 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
     });
 
     /** @characterization */
+    it('should open the category module without asking to discard unsaved edits when an app deleted the category', async () => {
+        const { wrapper, router } = await openCategory();
+        shownCategory()!.name = 'Shirts for summer';
+
+        await publish([{ ...upsert, operation: 'delete' }]);
+
+        expect({
+            route: router.currentRoute.value.name,
+            discardModal: wrapper.find('sw-discard-changes-modal').exists(),
+        }).toEqual({ route: 'sw.category.index', discardModal: false });
+    });
+
+    /** @characterization */
     it('should keep refreshing the next category after a deletion, as the category module keeps the page open', async () => {
         const { router } = await openCategory();
         await publish([{ ...upsert, operation: 'delete' }]);

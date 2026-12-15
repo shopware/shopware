@@ -2,7 +2,9 @@
 
 namespace Shopware\Core\Checkout\Cart\Delivery\Struct;
 
+use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItem\LineItemCollection;
+use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\PriceCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Collection;
@@ -48,7 +50,7 @@ class DeliveryPositionCollection extends Collection
     public function getPrices(): PriceCollection
     {
         return new PriceCollection(
-            $this->map(static fn (DeliveryPosition $position) => $position->getPrice())
+            $this->map(static fn (DeliveryPosition $position): CalculatedPrice => $position->getPrice())
         );
     }
 
@@ -56,7 +58,7 @@ class DeliveryPositionCollection extends Collection
     {
         return new LineItemCollection(
             array_map(
-                static fn (DeliveryPosition $position) => $position->getLineItem(),
+                static fn (DeliveryPosition $position): LineItem => $position->getLineItem(),
                 $this->elements
             )
         );
@@ -64,7 +66,7 @@ class DeliveryPositionCollection extends Collection
 
     public function getWeight(): float
     {
-        $weights = $this->map(static function (DeliveryPosition $position) {
+        $weights = $this->map(static function (DeliveryPosition $position): float|int {
             $deliveryInformation = $position->getLineItem()->getDeliveryInformation();
             if ($deliveryInformation) {
                 return (float) $deliveryInformation->getWeight() * $position->getQuantity();
@@ -78,14 +80,14 @@ class DeliveryPositionCollection extends Collection
 
     public function getQuantity(): float
     {
-        $quantities = $this->map(static fn (DeliveryPosition $position) => $position->getQuantity());
+        $quantities = $this->map(static fn (DeliveryPosition $position): int => $position->getQuantity());
 
         return array_sum($quantities);
     }
 
     public function getVolume(): float
     {
-        $volumes = $this->map(static function (DeliveryPosition $position) {
+        $volumes = $this->map(static function (DeliveryPosition $position): int|float {
             $information = $position->getLineItem()->getDeliveryInformation();
             if ($information === null) {
                 return 0;
@@ -115,7 +117,7 @@ class DeliveryPositionCollection extends Collection
 
     public function getWithoutDeliveryFree(): DeliveryPositionCollection
     {
-        return $this->filter(static function (DeliveryPosition $position) {
+        return $this->filter(static function (DeliveryPosition $position): bool {
             return $position->getLineItem()->getDeliveryInformation()?->getFreeDelivery() === false;
         });
     }

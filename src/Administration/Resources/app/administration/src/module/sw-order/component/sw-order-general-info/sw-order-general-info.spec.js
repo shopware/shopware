@@ -113,6 +113,28 @@ orderMock.deliveries.last = () => ({
     },
 });
 
+function createTransactions() {
+    const transactions = ['open', 'paid_partially', 'paid'].map((technicalName, index) => ({
+        id: `transaction-${index}`,
+        paymentMethodId: `payment-method-${index}`,
+        stateMachineState: {
+            technicalName,
+            translated: {
+                name: technicalName,
+            },
+        },
+        paymentMethod: {
+            translated: {
+                distinguishableName: 'Payment Method',
+            },
+        },
+    }));
+    transactions.last = () => transactions[transactions.length - 1];
+    transactions.getIds = () => transactions.map((transaction) => transaction.id);
+
+    return transactions;
+}
+
 async function createWrapper(order = orderMock) {
     return mount(await wrapTestComponent('sw-order-general-info', { sync: true }), {
         props: {
@@ -336,5 +358,22 @@ describe('src/module/sw-order/component/sw-order-general-info', () => {
             const selectStub = select.find('sw-order-state-select-v2-stub');
             expect(selectStub.attributes('disabled')).toBe('false');
         });
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/3280
+     */
+    it('should use the primary transaction instead of the first open one', async () => {
+        const transactions = createTransactions();
+        wrapper = await createWrapper({
+            ...orderMock,
+            transactions,
+            primaryOrderTransactionId: 'transaction-2',
+            primaryOrderTransaction: transactions[2],
+        });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-order-general-info__order-state-payment').attributes('state-name')).toBe('paid');
     });
 });

@@ -126,7 +126,7 @@ class MediaGenerator implements DemodataGeneratorInterface
 
             if ($chosenTags !== []) {
                 $tagAssignments = array_values(array_map(
-                    static fn (string $id) => ['id' => $id],
+                    static fn (string $id): array => ['id' => $id],
                     $chosenTags
                 ));
             }

@@ -118,8 +118,8 @@ for (const [key, code] of cases) {
         line: message.line,
     }));
 
-    // Applies the first suggestion the way an editor quick-fix does
-    const fix = report.messages.find(({ suggestions }) => suggestions?.length)?.suggestions[0].fix;
+    // Applies the suggestion of the shorthand rule the way an editor quick-fix does
+    const fix = report.messages.find(({ ruleId }) => ruleId === 'vue/prefer-true-attribute-shorthand')?.suggestions?.[0].fix;
     if (fix) {
         result.suggested[key] = code.slice(0, fix.range[0]) + fix.text + code.slice(fix.range[1]);
     }

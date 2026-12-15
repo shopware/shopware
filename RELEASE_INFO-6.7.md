@@ -24,6 +24,10 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### `SalesChannelApiTestBehaviour` creates its customers without running flows
+
+Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.
+
 ### Partial reads load inherited to-many associations of variants
 
 A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.
@@ -196,6 +200,22 @@ Delayed invalidation still requires enough capacity to store and process the res
 The migration adds a secondary index on `media(id)` for DAL indexing jobs.
 Allow time and disk space for the online index build on large catalogs.
 For non-versioned entities iterated by a single UUID `id`, extensions can pass the name of an ID-only secondary index to `new PrimaryKey(iterationIndex: 'idx_example_id')`.
+
+### Indexes for the payment and delivery status filters in the order list
+
+Filtering the Administration order list by payment or delivery status read the whole `order` table on large shops.
+The migration adds `idx.order.primary_order_transaction` on `order(primary_order_transaction_id, primary_order_transaction_version_id)` and `idx.order.primary_order_delivery` on `order(primary_order_delivery_id, primary_order_delivery_version_id)`.
+It builds them online with `ALGORITHM=INPLACE, LOCK=NONE` and skips an index when another index on `order` already starts with the same two columns.
+The build waits for running queries on `order` to finish, and new queries on `order` (including checkout) wait behind it in the meantime.
+On large shops, run it at a quiet time or create the indexes before the update:
+
+```sql
+ALTER TABLE `order`
+    ADD INDEX `idx.order.primary_order_transaction` (`primary_order_transaction_id`, `primary_order_transaction_version_id`),
+    ADD INDEX `idx.order.primary_order_delivery` (`primary_order_delivery_id`, `primary_order_delivery_version_id`),
+    ALGORITHM=INPLACE,
+    LOCK=NONE;
+```
 
 ### Sort collections using precomputed values
 

@@ -79,7 +79,9 @@ async function createWrapperWithSelectedCategory() {
     return wrapper;
 }
 
-async function reloadCategories(wrapper: Awaited<ReturnType<typeof createWrapper>>, ids?: string[]): Promise<void> {
+type Wrapper = Awaited<ReturnType<typeof createWrapper>>;
+
+async function reloadCategories(wrapper: Wrapper, ids?: string[]): Promise<void> {
     // eslint-disable-next-line sw-test-rules/no-vm-access -- reloadCategories is called by code, the tree's UI has no trigger for it
     const tree = wrapper.vm as unknown as { reloadCategories(categoryIds?: string[]): Promise<void> };
     await tree.reloadCategories(ids);
@@ -87,10 +89,8 @@ async function reloadCategories(wrapper: Awaited<ReturnType<typeof createWrapper
 }
 
 describe('src/module/sw-category/component/sw-category-tree reloading categories', () => {
-    const getTreeItem = (wrapper: Awaited<ReturnType<typeof createWrapper>>, id: string) =>
-        wrapper.get(`[data-item-id="${id}"]`);
-    const getName = (wrapper: Awaited<ReturnType<typeof createWrapper>>, id: string) =>
-        getTreeItem(wrapper, id).attributes('aria-label');
+    const getTreeItem = (wrapper: Wrapper, id: string) => wrapper.get(`[data-item-id="${id}"]`);
+    const getName = (wrapper: Wrapper, id: string) => getTreeItem(wrapper, id).attributes('aria-label');
 
     beforeEach(() => {
         serverCategories = {

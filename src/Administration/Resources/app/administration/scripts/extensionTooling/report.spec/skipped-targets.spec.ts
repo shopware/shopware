@@ -231,7 +231,9 @@ describe('scripts/extensionTooling/report skipped targets', () => {
                 extension(suite, { eslint: run('unmanaged', { partial: true, eslintFindings: [finding] }) }),
             ]);
 
-            expect(output).toContain('    Installed Administration: 1 use(s) not found or private (partial: 1 target(s) skipped).');
+            expect(output).toContain(
+                '    Installed Administration: 1 use(s) not found or private (partial: 1 target(s) skipped).',
+            );
         });
 
         /** @characterization */

@@ -1,16 +1,17 @@
 /**
  * @sw-package framework
  *
- * Reads JSON files for the public API rules. A file is read again once it changed, so an editor that keeps ESLint
- * running sees the change. The files are only read, never written.
+ * Reads files for the public API rules. A file is read again once it changed, so an editor that keeps ESLint running
+ * sees the change. The files are only read, never written.
  */
 
 const fs = require('fs');
 
 /**
- * A reader of JSON files by path that returns `derive(<parsed JSON>)`, or `null` for a missing or broken file.
+ * A reader of text files by path that returns `derive(<source>, <path>)`, or `null` for a missing file or when
+ * `derive` throws.
  */
-function cachedJsonReader(derive = (json) => json) {
+function cachedFileReader(derive) {
     const cache = new Map();
 
     return (file) => {
@@ -26,7 +27,7 @@ function cachedJsonReader(derive = (json) => json) {
             let value;
 
             try {
-                value = derive(JSON.parse(fs.readFileSync(file, 'utf8')));
+                value = derive(fs.readFileSync(file, 'utf8'), file);
             } catch {
                 value = null;
             }
@@ -38,6 +39,14 @@ function cachedJsonReader(derive = (json) => json) {
     };
 }
 
+/**
+ * A reader of JSON files by path that returns `derive(<parsed JSON>)`, or `null` for a missing or broken file.
+ */
+function cachedJsonReader(derive = (json) => json) {
+    return cachedFileReader((source) => derive(JSON.parse(source)));
+}
+
 module.exports = {
+    cachedFileReader,
     cachedJsonReader,
 };

@@ -16,9 +16,8 @@
 const fs = require('fs');
 const path = require('path');
 const { escapeRegExp } = require('../utils/escape-reg-exp');
+const { isScript, readSource } = require('./scripts');
 
-const SCRIPT = /\.(?:[cm]?js|[cm]?ts)$/;
-const SPEC = /\.spec\.[cm]?[jt]s$/;
 const ENTRY = /^main\.[jt]s$/;
 const LEVELS_ABOVE = 6;
 const METHODS = ['register', 'override', 'extend'];
@@ -101,15 +100,7 @@ function overrideTargets(calls) {
 }
 
 function scriptNames(names) {
-    return names.filter((name) => SCRIPT.test(name) && !SPEC.test(name)).sort();
-}
-
-function readSource(file) {
-    try {
-        return fs.readFileSync(file, 'utf8');
-    } catch {
-        return null;
-    }
+    return names.filter(isScript).sort();
 }
 
 function lazyCalls({ file, source }) {

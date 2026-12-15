@@ -949,7 +949,7 @@
       }
     },
     "contentSystem": {
-      "unknownElement": "Den Elementtyp „%component%“ gibt es nicht. Ersetzen Sie dieses Element, bevor Sie das Layout speichern."
+      "unknownElement": "Den Elementtyp „%component%“ gibt es nicht. Ersetze dieses Element, bevor du das Layout speicherst."
     }
   },
   "theme": {

@@ -385,5 +385,29 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail', () => {
 
             expect(wrapper.vm.hasUnsavedChanges()).toBe(false);
         });
+
+        /** @characterization */
+        it('should report no unsaved changes after the promotion is saved', async () => {
+            const { responses } = global.repositoryFactoryMock;
+            responses.addResponse({ method: 'PATCH', url: '/promotion/promotionId', status: 204, response: {} });
+            responses.addResponse({ method: 'DELETE', url: '/promotion-setgroup/setGroupId', status: 204, response: {} });
+            const wrapper = await createLoadedWrapper();
+            wrapper.vm.promotion.name = 'Winter sale';
+            Shopware.Store.get('swPromotionDetail').setGroupIdsDelete = ['setGroupId'];
+
+            await wrapper.vm.savePromotion();
+
+            expect(wrapper.vm.hasUnsavedChanges()).toBe(false);
+        });
+
+        /** @characterization */
+        it('should report no unsaved changes while the promotion is loading', async () => {
+            const wrapper = await createWrapper({
+                promotionId: 'promotionId',
+                repositoryFactory: Shopware.Service('repositoryFactory'),
+            });
+
+            expect(wrapper.vm.hasUnsavedChanges()).toBe(false);
+        });
     });
 });

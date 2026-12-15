@@ -255,7 +255,7 @@ export default {
             }
 
             return (
-                Shopware.Store.get('swPromotionDetail').setGroupIdsDelete.length > 0 ||
+                Shopware.Store.get('swPromotionDetail').hasPendingSetGroupDeletions ||
                 this.promotionRepository.hasChanges(this.promotion)
             );
         },

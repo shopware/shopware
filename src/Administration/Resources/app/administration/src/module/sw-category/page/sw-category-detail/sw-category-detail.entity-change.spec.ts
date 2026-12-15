@@ -1,13 +1,17 @@
 /**
  * @sw-package discovery
  */
-import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
-import { routerKey } from 'vue-router';
+import { config, flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
+import { h } from 'vue';
+import { createMemoryHistory, createRouter, RouterView, type Router } from 'vue-router';
 import type { EntityChange } from 'src/app/service/entity-change.service';
 import type { Extension } from 'src/app/store/extensions.store';
 
+// The page uses the router of the test, not the $route and $router mocks of the Jest setup.
+delete config.global.mocks.$route;
+delete config.global.mocks.$router;
+
 const copilot: Extension = { name: 'SwagCopilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' };
-const router = { push: jest.fn<void, [{ name: string }]>() };
 const systemConfig = { getValues: jest.fn(() => Promise.resolve({})) };
 const upsert: EntityChange = { entity: 'category', ids: ['category-1'], operation: 'upsert' };
 const testGlobals = global as typeof globalThis & {
@@ -54,33 +58,51 @@ async function publish(changes: EntityChange[]): Promise<void> {
     await flushPromises();
 }
 
-async function openCategory(): Promise<VueWrapper> {
-    const wrapper = shallowMount(await wrapTestComponent('sw-category-detail', { sync: true }), {
-        props: { categoryId: 'category-1' },
-        global: {
-            mocks: { $router: router, $route: { params: {}, meta: { $module: {} } } },
-            stubs: {
-                'sw-page': { template: '<div><slot name="smart-bar-actions" /></div>' },
-                'sw-button-process': { template: '<button><slot /></button>' },
+// Opens the category on the routes of the category module, which all render the same page instance.
+async function openCategory(): Promise<{ wrapper: VueWrapper; router: Router }> {
+    const page = await wrapTestComponent('sw-category-detail', { sync: true });
+    const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+            { name: 'sw.category.index', path: '/index', component: page, meta: { $module: {} } },
+            {
+                name: 'sw.category.detail',
+                path: '/index/:id',
+                component: page,
+                props: ({ params }) => ({ categoryId: params.id }),
             },
-            provide: {
-                [routerKey]: router,
-                customFieldDataProviderService: { getCustomFieldSets: () => Promise.resolve([]) },
-                cmsService: {},
-                seoUrlService: {},
-                systemConfigApiService: systemConfig,
+        ],
+    });
+    await router.push({ name: 'sw.category.detail', params: { id: 'category-1' } });
+    const wrapper = shallowMount(
+        { render: () => h(RouterView) },
+        {
+            global: {
+                plugins: [router],
+                // Shallow mounting stubs every component but the router view and the page.
+                stubs: {
+                    RouterView: false,
+                    [page.name as string]: false,
+                    'sw-page': { template: '<div><slot name="smart-bar-actions" /><slot name="content" /></div>' },
+                    'sw-button-process': { template: '<button><slot /></button>' },
+                },
+                provide: {
+                    customFieldDataProviderService: { getCustomFieldSets: () => Promise.resolve([]) },
+                    cmsService: {},
+                    seoUrlService: {},
+                    systemConfigApiService: systemConfig,
+                },
             },
         },
-    });
+    );
     await flushPromises();
 
-    return wrapper;
+    return { wrapper, router };
 }
 
 describe('src/module/sw-category/page/sw-category-detail entity changes', () => {
     beforeEach(() => {
         testGlobals.activeAclRoles = ['category.editor'];
-        router.push.mockClear();
         Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
         categoryOnServer('category-1', 'Shirts');
     });
@@ -114,7 +136,7 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
         let finishSave = () => {};
         systemConfig.getValues.mockImplementationOnce(() => new Promise((resolve) => (finishSave = () => resolve({}))));
         responses.addResponse({ method: 'PATCH', url: '/category/category-1', status: 204, response: {} });
-        const wrapper = await openCategory();
+        const { wrapper } = await openCategory();
         shownCategory()!.name = 'Shirts for summer';
         await wrapper.get('.sw-category-detail__save-action').trigger('click');
 
@@ -127,24 +149,22 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
 
     /** @characterization */
     it('should tell the merchant that an app deleted the category and open the category module', async () => {
-        await openCategory();
+        const { router } = await openCategory();
 
         await publish([{ ...upsert, operation: 'delete' }]);
 
-        expect({ route: router.push.mock.lastCall?.[0], notifications: growlTitles() }).toEqual({
-            route: { name: 'sw.category.index' },
+        expect({ route: router.currentRoute.value.name, notifications: growlTitles() }).toEqual({
+            route: 'sw.category.index',
             notifications: ['global.entity-change.titleDeletedByAnApp'],
         });
     });
 
     /** @characterization */
     it('should keep refreshing the next category after a deletion, as the category module keeps the page open', async () => {
-        const wrapper = await openCategory();
+        const { router } = await openCategory();
         await publish([{ ...upsert, operation: 'delete' }]);
-        // The routes `sw.category.index` and `sw.category.detail` render this same page instance.
-        await wrapper.setProps({ categoryId: null });
         categoryOnServer('category-2', 'Hats');
-        await wrapper.setProps({ categoryId: 'category-2' });
+        await router.push({ name: 'sw.category.detail', params: { id: 'category-2' } });
         await flushPromises();
         categoryOnServer('category-2', 'Summer hats');
 

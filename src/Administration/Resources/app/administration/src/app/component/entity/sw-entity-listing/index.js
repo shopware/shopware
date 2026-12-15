@@ -2,6 +2,7 @@
  * @sw-package framework
  */
 
+import { useEntityChangeListener } from 'src/app/helper/refetch-on-entity-change.helper';
 import template from './sw-entity-listing.html.twig';
 
 const { Criteria } = Shopware.Data;
@@ -180,7 +181,6 @@ export default {
             limit: this.criteriaLimit,
             total: 10,
             lastSortedColumn: null,
-            unsubscribeEntityChanges: null,
         };
     },
     computed: {
@@ -215,10 +215,6 @@ export default {
         },
     },
 
-    beforeUnmount() {
-        this.unsubscribeEntityChanges?.();
-    },
-
     methods: {
         createdComponent() {
             this.$super('createdComponent');
@@ -228,10 +224,7 @@ export default {
             }
 
             if (this.deselectDeletedByApps) {
-                this.unsubscribeEntityChanges = Shopware.Service('entityChangeService').subscribe(
-                    this.repository.entityName,
-                    this.deselectDeletedItems,
-                );
+                useEntityChangeListener(this.repository.entityName, this.deselectDeletedItems);
             }
         },
 

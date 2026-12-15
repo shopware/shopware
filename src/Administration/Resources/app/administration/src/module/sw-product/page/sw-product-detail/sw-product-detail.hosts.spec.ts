@@ -2,10 +2,9 @@
  * @sw-package inventory
  */
 import { shallowMount, type VueWrapper } from '@vue/test-utils';
-import type { EntityDetailHost } from 'src/app/composables/hosts/entity-hosts';
+import type { SwProductDetailHosts } from './sw-product-detail.hosts';
 
-type ProductDetailWrapper = VueWrapper<{
-    productDetail: EntityDetailHost<'product'>;
+type ProductDetailWrapper = VueWrapper<SwProductDetailHosts & {
     productCriteria: InstanceType<typeof Shopware.Data.Criteria>;
     saveProduct: () => Promise<{ status: string }>;
     savePreferenceUnits: () => Promise<void>;
@@ -76,7 +75,7 @@ describe('module/sw-product/page/sw-product-detail hosts', () => {
     it('loads what a plugin adds to the product criteria', async () => {
         const { wrapper } = await createWrapper(jest.fn());
 
-        wrapper.vm.productDetail.criteria.modify((criteria) => {
+        wrapper.vm.criteria.modify((criteria) => {
             criteria.addAssociation('warehouses');
         });
 
@@ -94,10 +93,10 @@ describe('module/sw-product/page/sw-product-detail hosts', () => {
             calls.push('loadAll');
             return Promise.resolve();
         });
-        wrapper.vm.productDetail.save.modify((request) => {
+        wrapper.vm.save.modify((request) => {
             calls.push(`modify ${request.entity.id}`);
         });
-        wrapper.vm.productDetail.save.onSuccess(({ result }) => {
+        wrapper.vm.save.onSuccess(({ result }) => {
             calls.push(`onSuccess persisted=${String(result.persisted)}`);
         });
 
@@ -119,7 +118,7 @@ describe('module/sw-product/page/sw-product-detail hosts', () => {
             jest.fn().mockRejectedValue({ response: { data: { errors: [{ detail: 'Generic' }] } } }),
         );
 
-        wrapper.vm.productDetail.save.onError(() => ({ errorMessage: 'Bundle quantities are invalid.' }));
+        wrapper.vm.save.onError(() => ({ errorMessage: 'Bundle quantities are invalid.' }));
 
         const report = await wrapper.vm.saveProduct();
 

@@ -144,7 +144,7 @@ function createCriteriaHost(hostId: string): CriteriaHost {
  *
  * ```js
  * productCriteria() {
- *     return this.productDetail.criteria.apply(buildProductCriteria());
+ *     return this.criteria.apply(buildProductCriteria());
  * }
  * ```
  *

@@ -126,7 +126,7 @@ export default {
 
             this.filterCriteria.forEach((filter) => productCriteria.addFilter(filter));
 
-            return this.productListing.criteria.apply(productCriteria);
+            return this.criteria.apply(productCriteria);
         },
 
         salesChannelCriteria() {

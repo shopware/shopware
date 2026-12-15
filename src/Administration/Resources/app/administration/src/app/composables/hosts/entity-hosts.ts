@@ -6,7 +6,6 @@
 import type Repository from 'src/core/data/repository.data';
 import type { CriteriaHost } from './criteria-host';
 import { useCriteriaHost } from './criteria-host';
-import { defineHost } from './define-host';
 import type { DeletingRepository, DeletionHost } from './deletion-host';
 import { useDeletionHost } from './deletion-host';
 import type { SaveHost } from './save-host';
@@ -38,34 +37,39 @@ type EntityHostOptions<TEntityName extends keyof EntitySchema.EntityKeys> = {
 };
 
 /**
- * Creates the hosts of a list page. Hand `deletion` to `sw-entity-listing`, and pass the page's
- * criteria through `criteria.apply()`.
+ * Creates the hosts of a list page. Return them from the page's `setup()` as they are, so an
+ * override reads `criteria` and `deletion` directly. Hand `deletion` to `sw-entity-listing`, and pass
+ * the page's criteria through `criteria.apply()`.
+ *
+ * @example
+ * setup() {
+ *     return useEntityListingHost('sw-product-list', { repository });
+ * }
  *
  * @private
  */
-export const useEntityListingHost = defineHost(
-    'entity-listing',
-    (
-        hostId,
-        options: { repository: DeletingRepository; context?: () => typeof Shopware.Context.api },
-    ): EntityListingHost => ({
-        criteria: useCriteriaHost(hostId),
-        deletion: useDeletionHost(hostId, options),
-    }),
-);
+export function useEntityListingHost(
+    pageName: string,
+    options: { repository: DeletingRepository; context?: () => typeof Shopware.Context.api },
+): EntityListingHost {
+    return {
+        criteria: useCriteriaHost(pageName),
+        deletion: useDeletionHost(pageName, options),
+    };
+}
 
 /**
- * Creates the hosts of a detail page.
+ * Creates the hosts of a detail page. Return them from the page's `setup()` as they are, so an
+ * override reads `criteria` and `save` directly.
  *
  * @private
  */
-export const useEntityDetailHost = defineHost(
-    'entity-detail',
-    (hostId, options: Partial<EntityHostOptions<keyof EntitySchema.EntityKeys>> = {}) => ({
-        criteria: useCriteriaHost(hostId),
-        save: useSaveHost(hostId, options),
-    }),
-) as <TEntityName extends keyof EntitySchema.EntityKeys>(
-    id: string,
-    options?: Partial<EntityHostOptions<TEntityName>>,
-) => EntityDetailHost<TEntityName> & { kind: string; id: string };
+export function useEntityDetailHost<TEntityName extends keyof EntitySchema.EntityKeys>(
+    pageName: string,
+    options: Partial<EntityHostOptions<TEntityName>> = {},
+): EntityDetailHost<TEntityName> {
+    return {
+        criteria: useCriteriaHost(pageName),
+        save: useSaveHost(pageName, options),
+    };
+}

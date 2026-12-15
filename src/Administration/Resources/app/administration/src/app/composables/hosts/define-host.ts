@@ -15,7 +15,7 @@ const HOST_MARKER = Symbol.for('sw-host');
 export type HostIdentity = {
     /** What the host is about, e.g. `criteria` or `deletion`. */
     readonly kind: string;
-    /** Names this host in error reports, e.g. `deletion:productListing`. */
+    /** Names this host in error reports, e.g. `deletion:sw-product-list`. */
     readonly id: string;
 };
 
@@ -23,7 +23,7 @@ export type HostIdentity = {
  * Turns a host factory into a `useXHost(id, options)` composable.
  *
  * The result is marked as a host, which lets the extension system hand it to overrides as it is:
- * `previousState.productListing.deletion.modify(…)`, without unwrapping a ref first. It is also kept
+ * `previousState.deletion.modify(…)`, without unwrapping a ref first. It is also kept
  * out of Vue's reactivity, because a host is a registry of functions, not state to render.
  *
  * @example

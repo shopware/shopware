@@ -364,7 +364,7 @@ export default {
 
             criteria.getAssociation('manufacturer').addAssociation('media');
 
-            return this.productDetail.criteria.apply(criteria);
+            return this.criteria.apply(criteria);
         },
 
         defaultFeatureSetCriteria() {
@@ -1390,7 +1390,7 @@ export default {
 
         /**
          * Core's error message for a failed save. Plugins replace it by returning an `errorMessage`
-         * from `productDetail.save.onError()`.
+         * from `save.onError()`.
          */
         getSaveErrorOutcome(error) {
             const apiError = error?.response?.data?.errors?.[0];
@@ -1414,7 +1414,7 @@ export default {
         },
 
         /**
-         * Saves the product through the `productDetail.save` host, so plugins can hook into the save.
+         * Saves the product through the `save` host, so plugins can hook into the save.
          * Resolves with the host's run report.
          */
         async saveProduct() {
@@ -1422,7 +1422,7 @@ export default {
 
             this.updateSeoPromises = [];
 
-            const report = await this.productDetail.save.run(
+            const report = await this.save.run(
                 { entity: this.product },
                 {
                     step: ({ entity }) => this.persistProduct(entity),

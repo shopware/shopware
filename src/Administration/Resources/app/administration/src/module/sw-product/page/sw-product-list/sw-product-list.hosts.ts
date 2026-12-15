@@ -10,15 +10,13 @@ import type { EntityListingHost } from 'src/app/composables/hosts/entity-hosts';
  * The hosts of the product list, as an override reads them:
  *
  * ```ts
- * const { productListing } = useSwPreviousState<SwProductListHosts>();
- * productListing.deletion.modify((request) => { … });
+ * const { deletion } = useSwPreviousState<SwProductListHosts>();
+ * deletion.modify((request) => { … });
  * ```
  *
  * @public
  */
-export type SwProductListHosts = {
-    productListing: EntityListingHost;
-};
+export type SwProductListHosts = EntityListingHost;
 
 /**
  * The `setup()` of `sw-product-list`: creates the page's hosts.
@@ -26,9 +24,7 @@ export type SwProductListHosts = {
  * @private
  */
 export function setupProductListHosts(): SwProductListHosts {
-    return {
-        productListing: useEntityListingHost('productListing', {
-            repository: Shopware.Service('repositoryFactory').create('product'),
-        }),
-    };
+    return useEntityListingHost('sw-product-list', {
+        repository: Shopware.Service('repositoryFactory').create('product'),
+    });
 }

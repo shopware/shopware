@@ -10,15 +10,13 @@ import type { EntityDetailHost } from 'src/app/composables/hosts/entity-hosts';
  * The hosts of the product detail page, as an override reads them:
  *
  * ```ts
- * const { productDetail } = useSwPreviousState<SwProductDetailHosts>();
- * productDetail.criteria.modify((criteria) => criteria.addAssociation('warehouses'));
+ * const { criteria, save } = useSwPreviousState<SwProductDetailHosts>();
+ * criteria.modify((criteria) => criteria.addAssociation('warehouses'));
  * ```
  *
  * @public
  */
-export type SwProductDetailHosts = {
-    productDetail: EntityDetailHost<'product'>;
-};
+export type SwProductDetailHosts = EntityDetailHost<'product'>;
 
 /**
  * The `setup()` of `sw-product-detail`: creates the page's hosts. The save step is passed by the
@@ -27,7 +25,5 @@ export type SwProductDetailHosts = {
  * @private
  */
 export function setupProductDetailHosts(): SwProductDetailHosts {
-    return {
-        productDetail: useEntityDetailHost<'product'>('productDetail'),
-    };
+    return useEntityDetailHost<'product'>('sw-product-detail');
 }

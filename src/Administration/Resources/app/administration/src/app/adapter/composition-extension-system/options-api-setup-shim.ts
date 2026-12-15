@@ -146,7 +146,7 @@ export function attachSetupOverrideShim(componentName: string, config: Component
                             const current = read(key);
 
                             // A host is a registry of hooks, not state: it is handed over as it is, the same
-                            // as on a migrated component, so `previousState.x.deletion.modify()` works on both.
+                            // as on a migrated component, so `previousState.deletion.modify()` works on both.
                             if (typeof current === 'function' || isHost(current)) {
                                 wrapperCache.set(key, current);
                             } else {

@@ -57,6 +57,7 @@ export default {
             sortable: this.allowEdit,
             queuedCategoryChanges: [],
             categoryRefresh: Promise.resolve(),
+            unsubscribeCategoryChanges: null,
         };
     },
 
@@ -181,12 +182,12 @@ export default {
     },
 
     beforeUnmount() {
-        this.entityChangeService.unsubscribe('category', this.onCategoryChanges);
+        this.unsubscribeCategoryChanges();
     },
 
     methods: {
         createdComponent() {
-            this.entityChangeService.subscribe('category', this.onCategoryChanges);
+            this.unsubscribeCategoryChanges = this.entityChangeService.subscribe('category', this.onCategoryChanges);
 
             if (this.category !== null) {
                 this.openInitialTree();

@@ -38,6 +38,7 @@ data
   queuedCategoryChanges: any
   sortable: any
   translationContext: any
+  unsubscribeCategoryChanges: any
 
 computed
   categories: any

@@ -25,6 +25,7 @@ use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotEligibleError;
 use Shopware\Core\Checkout\Promotion\PromotionException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Rule\Container\AndRule;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
 /**
@@ -98,7 +99,7 @@ class PromotionDeliveryCalculator
                 // hide the notEligibleErrors on automatic discounts
                 if (!$this->isAutomaticDiscount($discountItem)) {
                     $name = $discountItem->getLabel() ?? $discountItem->getId();
-                    if ($context->getCustomer() === null && $discountItem->getPayloadValue('hasPersonaRestriction')) {
+                    if ($context->getCustomer() === null && $discountItem->getPayloadValue('hasPersonaRestriction') && $this->isPersonaRuleFailing($discountItem, $toCalculate, $context)) {
                         $toCalculate->addErrors(new PromotionNotEligibleError($name, 'not-logged-in'));
                     } else {
                         $ruleIds = \is_array($discountItem->getPayloadValue('conditionRuleIds'))
@@ -197,7 +198,7 @@ class PromotionDeliveryCalculator
         }
 
         $fixedPricesDiscountLineItems = $fixedPricesDiscountLineItems->filter(
-            fn (LineItem $discountLineItem) => $this->isRequirementValid($discountLineItem, $toCalculate, $context)
+            fn (LineItem $discountLineItem): bool => $this->isRequirementValid($discountLineItem, $toCalculate, $context)
         );
 
         // none of them applies, so the remaining discounts keep their chance and the calculation loop reports the errors
@@ -212,7 +213,7 @@ class PromotionDeliveryCalculator
 
         // if there are more than one fixed price lineitems in filtered collection
         // we are sorting all by lowest fixed price (lowest price to beginning)
-        $fixedPricesDiscountLineItems->sort(static function (LineItem $discountA, LineItem $discountB) {
+        $fixedPricesDiscountLineItems->sort(static function (LineItem $discountA, LineItem $discountB): int {
             $priceDefA = $discountA->getPriceDefinition();
             $priceDefB = $discountB->getPriceDefinition();
 
@@ -243,6 +244,22 @@ class PromotionDeliveryCalculator
         // now we return a collection with the first price discountLineItem
         // of filtered and sorted discount lineItems
         return new LineItemCollection([$fixedPricesDiscountLineItems->first()]);
+    }
+
+    private function isPersonaRuleFailing(LineItem $lineItem, Cart $cart, SalesChannelContext $context): bool
+    {
+        $requirement = $lineItem->getRequirement();
+        if (!$requirement instanceof AndRule) {
+            return true;
+        }
+
+        foreach ($requirement->getRules() as $rule) {
+            if ($rule instanceof PromotionPersonaRule) {
+                return !$rule->match(new CartRuleScope($cart, $context));
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -513,7 +530,7 @@ class PromotionDeliveryCalculator
     private function addFakeLineitem(Cart $toCalculate, LineItem $discount, SalesChannelContext $context): void
     {
         // filter all cart line items with the code
-        $lineItems = $toCalculate->getLineItems()->filterType(PromotionProcessor::LINE_ITEM_TYPE)->filter(static fn (LineItem $discountLineItem) => $discountLineItem->getId() === $discount->getId());
+        $lineItems = $toCalculate->getLineItems()->filterType(PromotionProcessor::LINE_ITEM_TYPE)->filter(static fn (LineItem $discountLineItem): bool => $discountLineItem->getId() === $discount->getId());
 
         // if we have a line item in cart for this discount, it is already stored and we do not need to add
         // another lineitem

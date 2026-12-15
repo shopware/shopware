@@ -42,7 +42,7 @@ class CustomerLoginEventTest extends TestCase
     public function testTheMailRecipientCarriesTheResolvedName(): void
     {
         MailRecipientNameFixture::assertRecipientNames(
-            fn (CustomerEntity $customer, SalesChannelContext $context) => new CustomerLoginEvent($context, $customer, 'context-token')
+            fn (CustomerEntity $customer, SalesChannelContext $context): CustomerLoginEvent => new CustomerLoginEvent($context, $customer, 'context-token')
         );
     }
 }

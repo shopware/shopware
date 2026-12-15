@@ -34,6 +34,7 @@ use Shopware\Core\Framework\DependencyInjection\CompilerPass\RouteScopeCompilerP
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\ScheduledTaskExecutorCompilerPass;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\TelemetrySubscriberCompilerPass;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\ThemeAssetVersionStrategyCompilerPass;
+use Shopware\Core\Framework\DependencyInjection\CompilerPass\TwigControllerAllowlistCompilerPass;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\TwigDebugCommandCompilerPass;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\TwigEnvironmentCompilerPass;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\TwigLoaderConfigCompilerPass;
@@ -44,6 +45,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\MessageQueue\MessageHandlerCompilerPass;
 use Shopware\Core\Framework\Telemetry\Metrics\MeterProvider;
 use Shopware\Core\Framework\Test\DependencyInjection\CompilerPass\ContainerVisibilityCompilerPass;
+use Shopware\Core\Framework\Test\DependencyInjection\CompilerPass\FixedOAuthEncryptionKeyCompilerPass;
 use Shopware\Core\Framework\Test\RateLimiter\DisableRateLimiterCompilerPass;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
@@ -127,6 +129,7 @@ class Framework extends Bundle
         $container->addCompilerPass(new MessengerMiddlewareCompilerPass());
         $container->addCompilerPass(new TwigLoaderConfigCompilerPass());
         $container->addCompilerPass(new TwigEnvironmentCompilerPass());
+        $container->addCompilerPass(new TwigControllerAllowlistCompilerPass());
         $container->addCompilerPass(new TwigDebugCommandCompilerPass());
         $container->addCompilerPass(new RouteScopeCompilerPass());
         $container->addCompilerPass(new AssetRegistrationCompilerPass());
@@ -149,6 +152,7 @@ class Framework extends Bundle
         if ($container->getParameter('kernel.environment') === 'test') {
             $container->addCompilerPass(new DisableRateLimiterCompilerPass());
             $container->addCompilerPass(new ContainerVisibilityCompilerPass());
+            $container->addCompilerPass(new FixedOAuthEncryptionKeyCompilerPass());
         }
 
         $container->addCompilerPass(new FrameworkMigrationReplacementCompilerPass());

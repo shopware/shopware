@@ -64,7 +64,7 @@ class Migration1759390536CartConfigShowTosCheckboxTest extends TestCase
     private function getConditionValues(): array
     {
         return array_map(
-            static fn (string $json) => json_decode($json, true),
+            static fn (string $json): mixed => json_decode($json, true),
             static::getContainer()->get(Connection::class)->fetchAllKeyValue(
                 'SELECT LOWER(HEX(`id`)), `configuration_value` FROM `system_config` WHERE `configuration_key` = :key',
                 ['key' => self::SYSTEM_KEY],

@@ -366,7 +366,7 @@ class CustomEntityLifecycleServiceTest extends TestCase
         return \array_values(
             \array_filter(
                 $customEntities,
-                static fn (Entity $customEntity) => $customEntity->getName() === $ceName
+                static fn (Entity $customEntity): bool => $customEntity->getName() === $ceName
             )
         )[0];
     }

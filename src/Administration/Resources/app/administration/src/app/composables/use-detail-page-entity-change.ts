@@ -1,13 +1,13 @@
 /**
  * @sw-package framework
  */
-import { effectScope, onBeforeUnmount, onMounted, watch } from 'vue';
+import { effectScope, onBeforeUnmount, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import type { RouteLocationRaw } from 'vue-router';
 import type { EntityChangeNotification } from 'src/app/service/entity-change.service';
 import type { Extension } from 'src/app/store/extensions.store';
-import { createRefetchQueue } from 'src/app/helper/refetch-on-entity-change.helper';
+import { useEntityChangeListener, useLatestWinsRunner } from 'src/app/helper/refetch-on-entity-change.helper';
 
 type DetailPageEntityChangeOptions = {
     /** The DAL entity the page shows, e.g. `product`. */
@@ -54,11 +54,8 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
     const router = useRouter();
     const i18n = useI18n();
     const scope = effectScope(true);
-    const runJob = (job: () => Promise<unknown>) => job();
     // One job at a time, the latest one queued: a change refreshes, the notification's Reload action reloads.
-    let queue = createRefetchQueue(runJob);
-    // Set on mount, before any change can arrive.
-    let unsubscribe: () => void;
+    const requestJob = useLatestWinsRunner((job: () => Promise<unknown>) => job());
 
     function saveFinished(): Promise<void> {
         if (!options.isSaving()) {
@@ -90,7 +87,7 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
             title: i18n.t('global.entity-change.titleChanged', values),
             message: i18n.t('global.entity-change.messageChanged', values),
             autoClose: false,
-            actions: [{ label: i18n.t('global.entity-change.buttonReload'), method: () => queue.request(options.reload) }],
+            actions: [{ label: i18n.t('global.entity-change.buttonReload'), method: () => requestJob(options.reload) }],
         });
     }
 
@@ -105,15 +102,9 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
         await options.reload();
     }
 
-    function stopListening(): void {
-        queue.stop();
-        unsubscribe();
-    }
-
     async function leaveDeletedRecord(extension: Extension): Promise<void> {
         // Drops the deleted record's queued reload but keeps listening: the listing may render the same page.
-        queue.stop();
-        queue = createRefetchQueue(runJob);
+        requestJob(() => Promise.resolve());
         void router.push(options.listingRoute);
         const values = await notificationValues(extension);
 
@@ -137,15 +128,9 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
             return;
         }
 
-        queue.request(() => refresh(extension));
+        requestJob(() => refresh(extension));
     }
 
-    onMounted(() => {
-        unsubscribe = Shopware.Service('entityChangeService').subscribe(options.entity, onEntityChange);
-    });
-
-    onBeforeUnmount(() => {
-        stopListening();
-        scope.stop();
-    });
+    useEntityChangeListener(options.entity, onEntityChange);
+    onBeforeUnmount(() => scope.stop());
 }

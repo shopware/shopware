@@ -228,6 +228,23 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
     });
 
     /** @characterization */
+    it('should start the reload of the next record after the one that ran when the record was deleted', async () => {
+        const { reload, finish } = controlledReload();
+        const { page } = await openDetailPage(reload);
+        page.keepsOpen = true;
+        await publish([upsert]);
+        await publish([{ ...upsert, operation: 'delete' }]);
+        page.id = 'product-2';
+
+        await publish([{ ...upsert, ids: ['product-2'] }]);
+        expect(reload).toHaveBeenCalledTimes(1);
+        finish();
+        await flushPromises();
+
+        expect(reload).toHaveBeenCalledTimes(2);
+    });
+
+    /** @characterization */
     it('should keep listening for the next record after a deletion while the page stays mounted', async () => {
         const { page, reload } = await openDetailPage();
         page.keepsOpen = true;

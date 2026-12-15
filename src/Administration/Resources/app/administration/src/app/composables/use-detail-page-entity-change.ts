@@ -8,6 +8,7 @@ import type { RouteLocationRaw } from 'vue-router';
 import type { EntityChangeNotification } from 'src/app/service/entity-change.service';
 import type { Extension } from 'src/app/store/extensions.store';
 import { useEntityChangeListener, useLatestWinsRunner } from 'src/app/helper/refetch-on-entity-change.helper';
+import useNotification from './use-notification';
 
 type DetailPageEntityChangeOptions = {
     /** The DAL entity the page shows, e.g. `product`. */
@@ -53,6 +54,7 @@ async function appLabel(extension: Extension): Promise<string> {
 export default function useDetailPageEntityChange(options: DetailPageEntityChangeOptions): void {
     const router = useRouter();
     const i18n = useI18n();
+    const { createNotificationInfo } = useNotification();
     const scope = effectScope(true);
     // One job at a time, the latest one queued: a change refreshes, the notification's Reload action reloads.
     const requestJob = useLatestWinsRunner((job: () => Promise<unknown>) => job());
@@ -82,8 +84,7 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
     async function notifyChanged(extension: Extension): Promise<void> {
         const values = await notificationValues(extension);
 
-        Shopware.Store.get('notification').createNotification({
-            variant: 'info',
+        createNotificationInfo({
             title: i18n.t('global.entity-change.titleChanged', values),
             message: i18n.t('global.entity-change.messageChanged', values),
             autoClose: false,
@@ -108,8 +109,7 @@ export default function useDetailPageEntityChange(options: DetailPageEntityChang
         void router.push(options.listingRoute);
         const values = await notificationValues(extension);
 
-        Shopware.Store.get('notification').createNotification({
-            variant: 'info',
+        createNotificationInfo({
             title: i18n.t('global.entity-change.titleDeleted', values),
             message: i18n.t('global.entity-change.messageDeleted', values),
         });

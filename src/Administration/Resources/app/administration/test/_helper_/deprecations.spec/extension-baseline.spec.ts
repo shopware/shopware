@@ -85,7 +85,7 @@ function outsideTest(callback: () => void): string {
 }
 
 /**
- * An extension that keeps its own deprecation baseline opts into failing on unasserted deprecations.
+ * An extension can baseline the deprecations it uses, ready for its runs failing on unasserted ones.
  * @behavior
  * @see adr/2026-12-15-administration-extension-deprecation-baseline.md
  */
@@ -104,21 +104,12 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
 
     describe('in a test', () => {
         /** @behavior */
-        it('fails on an unasserted deprecation the baseline does not list', () => {
+        it('does not fail on an unasserted deprecation the baseline does not list', () => {
             useExtensionBaseline({});
 
             callFromExtension();
 
-            expect(failureOfEndDeprecationLog()).toContain(`1. ${oldFunctionMessage}`);
-        });
-
-        /** @behavior */
-        it('names the update run in the failure', () => {
-            useExtensionBaseline({});
-
-            callFromExtension();
-
-            expect(failureOfEndDeprecationLog()).toContain('DEPRECATION_BASELINE=update');
+            expect(failureOfEndDeprecationLog()).toBe('');
         });
 
         /** @behavior */

@@ -69,8 +69,8 @@ function loadedBaseline(): Baseline {
 }
 
 /**
- * Whether the run is an extension's that keeps its own deprecation baseline: it fails on unasserted
- * deprecations like the platform's run, and baselined deprecations do not throw outside a test either.
+ * Whether the run is an extension's that keeps its own deprecation baseline: the deprecations it lists do not
+ * throw outside a test either.
  *
  * @private
  * @example

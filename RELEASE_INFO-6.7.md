@@ -987,8 +987,8 @@ DEPRECATION_BASELINE=update V6_8_0_0=1 composer admin:test-extensions -- --only=
 
 The run writes `.shopware-admin-deprecation-baseline.json` beside the Jest config.
 A deprecation it lists no longer throws once the major flag is active, also while a spec file imports the extension's modules.
-With the file, a run fails on every unasserted deprecation the baseline does not list, and a full run fails on entries no spec needs anymore.
-An extension without the file runs as before.
+A full run fails on entries no spec needs anymore.
+Unasserted deprecations still fail only in the platform's own run; the baseline keeps an extension's current ones passing once they fail in extension runs too.
 See "Deprecation baseline" in `extension-tooling/README.md`.
 
 ## Storefront

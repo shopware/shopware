@@ -274,8 +274,7 @@ export function shopwareAdminJest(options = {}) {
     // to a test failure by the console.warn guard in prepare_environment.js once the lockfile data ages 6 months.
     process.env.BROWSERSLIST_IGNORE_OLD_DATA = process.env.BROWSERSLIST_IGNORE_OLD_DATA || 'true';
 
-    // An extension's own deprecation baseline, see `extensionDeprecationBaseline.js`. Without one, an extension run
-    // records its unasserted deprecations without failing on them.
+    // An extension's own deprecation baseline, see `extensionDeprecationBaseline.js`.
     const {
         findExtensionDeprecationBaseline,
         useExtensionDeprecationBaseline,

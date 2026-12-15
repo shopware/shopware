@@ -370,9 +370,13 @@ export default {
             useDetailPageEntityChange({
                 entity: 'category',
                 getId: () => this.categoryId,
-                reload: () => this.setCategory(),
+                reload: () => {
+                    this.discardSeoUrlEdits();
+                    return this.setCategory();
+                },
                 hasUnsavedChanges: () =>
-                    (!!this.category && this.categoryRepository.hasChanges(this.category)) || this.hasUnsavedSeoUrls(),
+                    (!!this.category && this.categoryRepository.hasChanges(this.category)) ||
+                    this.unsavedSeoUrls().length > 0,
                 // Waits for the page's loads too, so a reload never runs next to one of them.
                 isSaving: () => this.isLoading,
                 listingRoute: { name: 'sw.category.index' },
@@ -929,16 +933,31 @@ export default {
         },
 
         /**
-         * Whether the merchant edited SEO URLs of the category without saving them.
+         * The SEO URLs of the category that the merchant edited without saving them.
          *
          * @private
          */
-        hasUnsavedSeoUrls() {
+        unsavedSeoUrls() {
             if (!Shopware.Store.list().includes('swSeoUrl')) {
-                return false;
+                return [];
             }
 
-            return Shopware.Store.get('swSeoUrl').newOrModifiedUrls.some((seoUrl) => seoUrl.foreignKey === this.categoryId);
+            return Shopware.Store.get('swSeoUrl').newOrModifiedUrls.filter(
+                (seoUrl) => seoUrl.foreignKey === this.categoryId,
+            );
+        },
+
+        /**
+         * Puts the SEO URLs of the category that the merchant edited back to their saved paths.
+         * The SEO URL component only resets them on a reload while it is shown.
+         *
+         * @private
+         */
+        discardSeoUrlEdits() {
+            this.unsavedSeoUrls().forEach((seoUrl) => {
+                const savedUrl = Shopware.Store.get('swSeoUrl').originalSeoUrls.find(({ id }) => id === seoUrl.id);
+                seoUrl.seoPathInfo = savedUrl?.seoPathInfo ?? null;
+            });
         },
 
         updateSeoUrls() {

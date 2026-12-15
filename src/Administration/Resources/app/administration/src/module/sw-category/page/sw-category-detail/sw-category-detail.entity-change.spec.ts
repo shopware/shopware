@@ -14,6 +14,7 @@ delete config.global.mocks.$router;
 const copilot: Extension = { name: 'SwagCopilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' };
 const systemConfig = { getValues: jest.fn(() => Promise.resolve({})) };
 const customFields = { getCustomFieldSets: jest.fn(() => Promise.resolve([])) };
+const seoUrls = { updateCanonicalUrl: jest.fn(() => Promise.resolve()) };
 const upsert: EntityChange = { entity: 'category', ids: ['category-1'], operation: 'upsert' };
 const testGlobals = global as typeof globalThis & {
     activeAclRoles: string[];
@@ -46,13 +47,20 @@ function categoryOnServer(id: string, name: string): void {
     });
 }
 
-// The SEO URL component registers this store when it renders for the first time.
-async function editSeoUrl(): Promise<void> {
+// The SEO URL component registers this store when it renders for the first time,
+// and keeps it as the merchant left it when another tab replaces the component.
+async function editSeoUrls(): Promise<void> {
     await jest.isolateModulesAsync(async () => {
         await import('src/module/sw-settings-seo/component/sw-seo-url/store');
     });
-    const seoUrl = { foreignKey: 'category-1', seoPathInfo: 'summer-shirts' };
-    Shopware.Store.get('swSeoUrl').seoUrlCollection = [seoUrl] as unknown as EntityCollection<'seo_url'>;
+    const savedUrl = { id: 'seo-url-1', foreignKey: 'category-1', seoPathInfo: 'shirts' };
+    const store = Shopware.Store.get('swSeoUrl');
+    store.originalSeoUrls = [savedUrl] as unknown as Entity<'seo_url'>[];
+    // The merchant changed the saved URL and added one for a sales channel.
+    store.seoUrlCollection = [
+        { ...savedUrl, seoPathInfo: 'summer-shirts' },
+        { id: 'seo-url-2', foreignKey: 'category-1', seoPathInfo: 'shirts-sale' },
+    ] as unknown as EntityCollection<'seo_url'>;
 }
 
 function shownCategory() {
@@ -105,7 +113,7 @@ async function openCategory(): Promise<{ wrapper: VueWrapper; router: Router }> 
                 provide: {
                     customFieldDataProviderService: customFields,
                     cmsService: {},
-                    seoUrlService: {},
+                    seoUrlService: seoUrls,
                     systemConfigApiService: systemConfig,
                 },
             },
@@ -121,6 +129,7 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
         testGlobals.activeAclRoles = ['category.editor'];
         Shopware.Store.get('swCategoryDetail').$reset();
         Shopware.Store.unregister('swSeoUrl');
+        seoUrls.updateCanonicalUrl.mockClear();
         Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
         categoryOnServer('category-1', 'Shirts');
     });
@@ -149,7 +158,7 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
     /** @characterization */
     it.each([
         ['edited the category', 'Shirts for summer', () => (shownCategory()!.name = 'Shirts for summer')],
-        ['edited an SEO URL of the category', 'Shirts', editSeoUrl],
+        ['edited SEO URLs of the category', 'Shirts', editSeoUrls],
     ])(
         'should keep unsaved edits and offer a reload instead when the merchant %s and an app changes it',
         async (_, shownName, edit) => {
@@ -165,6 +174,28 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
             });
         },
     );
+
+    /** @characterization */
+    it('should discard the unsaved SEO URL edits when the merchant reloads the category through the notification', async () => {
+        const { wrapper } = await openCategory();
+        await editSeoUrls();
+        await publish([upsert]);
+        await reloadThroughNotification();
+        Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
+        categoryOnServer('category-1', 'Summer shirts');
+
+        await publish([upsert]);
+        const nameAfterChange = shownCategory()?.name;
+        responses.addResponse({ method: 'PATCH', url: '/category/category-1', status: 204, response: {} });
+        await wrapper.get('.sw-category-detail__save-action').trigger('click');
+        await flushPromises();
+
+        expect({
+            name: nameAfterChange,
+            notifications: growlTitles(),
+            savedSeoUrls: seoUrls.updateCanonicalUrl.mock.calls,
+        }).toEqual({ name: 'Summer shirts', notifications: [], savedSeoUrls: [] });
+    });
 
     /** @characterization */
     it('should keep the edits of the next category when the merchant reloads through a notification about the previous one', async () => {

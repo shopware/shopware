@@ -4,8 +4,8 @@
 
 /**
  * Calls `refetch` when apps report changes to `entity`, one call at a time: whatever arrives during a
- * call leads to exactly one more call after it. Returns a function that stops listening and drops a
- * queued call.
+ * call leads to exactly one more call after it. A failed call is logged. Returns a function that stops
+ * listening and drops a queued call.
  *
  * @private
  */
@@ -19,8 +19,13 @@ export function refetchOnEntityChange(entity: string, refetch: () => Promise<voi
 
         do {
             queued = false;
-            // eslint-disable-next-line no-await-in-loop -- refetches must not overlap
-            await refetch();
+            try {
+                // eslint-disable-next-line no-await-in-loop -- refetches must not overlap
+                await refetch();
+            } catch (error) {
+                // A missed refetch only leaves stale rows until the next load.
+                Shopware.Utils.debug.error('Entity change refetch', error);
+            }
         } while (queued && !stopped);
 
         running = false;

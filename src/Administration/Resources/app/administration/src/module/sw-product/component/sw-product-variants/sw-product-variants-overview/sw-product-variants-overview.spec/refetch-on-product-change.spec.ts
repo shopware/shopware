@@ -4,7 +4,6 @@
 import { copilot, mountVariantsOverview, openParentProduct } from './fixtures';
 
 const { Criteria } = Shopware.Data;
-const variantChange = [{ entity: 'product', ids: ['variant-id'], operation: 'upsert' as const }];
 const variants = (stock: number) => Object.assign([{ id: 'variant-id', stock }], { total: 100 });
 
 // Opens the variants; the product search finds the variant with a stock of 5.
@@ -15,8 +14,8 @@ async function openVariants(query?: Record<string, string>, productType?: string
     return { wrapper: await mountVariantsOverview({ search }, { query, productType }), search };
 }
 
-async function publishVariantChange(): Promise<void> {
-    Shopware.Service('entityChangeService').publish(variantChange, copilot);
+async function publishVariantChange(operation: 'upsert' | 'delete' = 'upsert'): Promise<void> {
+    Shopware.Service('entityChangeService').publish([{ entity: 'product', ids: ['variant-id'], operation }], copilot);
     await flushPromises();
 }
 
@@ -30,6 +29,15 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         await publishVariantChange();
 
         expect(wrapper.get('table').text()).toBe('3');
+    });
+
+    /** @characterization */
+    it('should drop a variant from the list after an app deleted it', async () => {
+        const { wrapper, search } = await openVariants();
+        search.mockResolvedValueOnce(Object.assign([], { total: 0 }));
+        await publishVariantChange('delete');
+
+        expect(wrapper.get('table').text()).toBe('');
     });
 
     /** @characterization */

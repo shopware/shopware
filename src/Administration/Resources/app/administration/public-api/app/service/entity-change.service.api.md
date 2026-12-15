@@ -13,5 +13,4 @@ service entityChangeService  private  ts  typed  provider  [private]
 methods
   publish(changes: EntityChange[], extension: Extension): void  [private]
   subscribe(entity: string, listener: EntityChangeListener): () => void  [private]
-  unsubscribe(entity: string, listener: EntityChangeListener): void  [private]
 ```

@@ -46,23 +46,19 @@ describe('src/app/service/entity-change.service.ts', () => {
     /** @characterization */
     it('should not notify subscribers that unsubscribed', () => {
         const service = new EntityChangeService();
-        const unsubscribed = jest.fn();
-        const unsubscribedByReturn = jest.fn();
-        service.subscribe('product', unsubscribed);
-        const unsubscribe = service.subscribe('product', unsubscribedByReturn);
+        const listener = jest.fn();
+        const unsubscribe = service.subscribe('product', listener);
 
-        service.unsubscribe('product', unsubscribed);
         unsubscribe();
         service.publish([{ entity: 'product', ids: ['a'], operation: 'upsert' }], extension);
 
-        expect(unsubscribed).not.toHaveBeenCalled();
-        expect(unsubscribedByReturn).not.toHaveBeenCalled();
+        expect(listener).not.toHaveBeenCalled();
     });
 
     /** @characterization */
     it('should ignore changes to an entity without subscribers', () => {
         const service = new EntityChangeService();
-        service.unsubscribe('product', jest.fn());
+        service.subscribe('product', jest.fn())();
 
         expect(() => {
             service.publish([{ entity: 'product', ids: ['a'], operation: 'upsert' }], extension);

@@ -101,17 +101,29 @@ const ROUTES: readonly Route[] = [
     },
 ];
 
+function isVersion(flag: string): boolean {
+    return versionOfFlag(flag) !== null;
+}
+
 /**
  * @private
  *
- * `feature.yaml` with the flags of the case: the released ones on by default, the version flag among the major ones,
- * and the other major ones belonging to it.
+ * `feature.yaml` with the flags of the case: the released version flags on by default, the other released flags
+ * belonging to one of them, the version flag among the major ones, and the other major ones belonging to it.
  */
 export function featureRegistryOf({ majorFlags, releasedFlags = [] }: SnapshotOptions): string {
-    const next = majorFlags.find((flag) => versionOfFlag(flag) !== null) ?? 'v6.8.0.0';
+    const next = majorFlags.find(isVersion) ?? 'v6.8.0.0';
+    const releasedVersions = releasedFlags.filter(isVersion);
+    const [released] = releasedVersions;
+    const otherReleased = releasedFlags.filter((flag) => !isVersion(flag));
+
+    if (otherReleased.length > 0 && released === undefined) {
+        throw new Error(`The released flags ${otherReleased.join(', ')} need a released version flag to belong to.`);
+    }
 
     return featureRegistryYaml([
-        ...releasedFlags.map((name) => ({ name, default: true })),
+        ...releasedVersions.map((name) => ({ name, default: true })),
+        ...otherReleased.map((name) => ({ name, major: released })),
         { name: next },
         ...majorFlags.filter((flag) => flag !== next).map((name) => ({ name, major: next })),
     ]);

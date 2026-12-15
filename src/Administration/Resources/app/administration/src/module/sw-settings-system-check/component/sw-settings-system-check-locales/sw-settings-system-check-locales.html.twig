@@ -1,0 +1,11 @@
+{% block sw_settings_system_check_locales %}
+<sw-settings-system-check-check-details
+    :check="check"
+    :summary="summary"
+>
+    <sw-settings-system-check-values
+        v-if="codes.length > 0"
+        :items="[{ key: 'codes', label: $t('sw-settings-system-check.locales.codes'), value: codes.join(', ') }]"
+    />
+</sw-settings-system-check-check-details>
+{% endblock %}

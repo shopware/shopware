@@ -116,6 +116,8 @@ export default {
             isDefaultLayout: false,
             showMissingElementModal: false,
             missingElements: [],
+            /** @private */
+            isLeaving: false,
         };
     },
 
@@ -331,6 +333,7 @@ export default {
 
     beforeRouteLeave() {
         Shopware.Store.get('shopwareApps').selectedIds = [];
+        this.isLeaving = true;
     },
 
     beforeUnmount() {
@@ -422,6 +425,11 @@ export default {
         },
 
         async onPageNotFound() {
+            // Whoever leaves the editor, such as an app that reported the deletion, already decided what comes next.
+            if (this.isLeaving) {
+                return;
+            }
+
             this.createNotificationError({
                 message: this.$t('sw-cms.detail.notification.messageLayoutNotFound'),
             });

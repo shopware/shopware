@@ -224,6 +224,13 @@ export default {
             void this.$router.push({ name: 'sw.promotion.v2.index' });
         },
 
+        hasUnsavedChanges() {
+            return (
+                Shopware.Store.get('swPromotionDetail').setGroupIdsDelete.length > 0 ||
+                this.promotionRepository.hasChanges(this.promotion)
+            );
+        },
+
         onChangeLanguage() {
             this.loadEntityData();
         },

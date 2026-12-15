@@ -227,6 +227,10 @@ export default {
         },
 
         hasUnsavedChanges() {
+            if (!this.promotion) {
+                return false;
+            }
+
             return (
                 Shopware.Store.get('swPromotionDetail').setGroupIdsDelete.length > 0 ||
                 this.promotionRepository.hasChanges(this.promotion)

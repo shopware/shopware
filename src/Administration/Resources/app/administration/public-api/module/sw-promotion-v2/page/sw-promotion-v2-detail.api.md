@@ -43,6 +43,7 @@ computed
 methods
   cleanUpCodes(cleanUpIndividual: any, cleanUpFixed: any): any
   createdComponent(): any
+  hasUnsavedChanges(): any
   loadEntityData(): Promise<any>
   onCancel(): any
   onChangeLanguage(): any
@@ -51,6 +52,7 @@ methods
   onConfirmSave(): any
   onDeleteIndividualCodesFinish(): any
   onGenerateIndividualCodesFinish(): any
+  onPromotionNotFound(): any
   onSave(): any
   saveFinish(): any
   savePromotion(): Promise<any>

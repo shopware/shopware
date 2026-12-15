@@ -61,6 +61,8 @@ async function createWrapper(routeParams = {}) {
                 },
                 mocks: {
                     $route: { params: routeParams },
+                    // The layout editor it extends listens for failed navigations.
+                    $router: { push: jest.fn(), afterEach: () => () => {} },
                 },
                 provide: {
                     // The layout editor it extends listens for app changes with the router.

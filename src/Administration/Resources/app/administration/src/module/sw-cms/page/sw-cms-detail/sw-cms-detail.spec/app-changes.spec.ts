@@ -117,4 +117,21 @@ describe('module/sw-cms/page/sw-cms-detail/app-changes', () => {
         expect(router.currentRoute.value.name).toBe('sw.cms.index');
         expect(notifications()).toEqual([deletedByAnApp]);
     });
+
+    /** @characterization */
+    it('reports a layout that a reload finds gone after a guard kept the editor open', async () => {
+        const router = await openLayoutEditor(
+            jest.fn<Promise<unknown>, []>().mockResolvedValueOnce(storedLayout()).mockResolvedValueOnce(null),
+        );
+        const removeGuard = router.beforeEach(() => false);
+        await router.push({ name: 'sw.cms.index' });
+        removeGuard();
+
+        await reportLayoutChange('upsert');
+
+        expect(router.currentRoute.value.name).toBe('sw.cms.index');
+        expect(notifications()).toEqual([
+            expect.objectContaining({ message: 'sw-cms.detail.notification.messageLayoutNotFound' }),
+        ]);
+    });
 });

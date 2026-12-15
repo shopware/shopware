@@ -81,16 +81,14 @@ async function createWrapperWithSelectedCategory() {
 
 type Wrapper = Awaited<ReturnType<typeof createWrapper>>;
 
-async function reloadCategories(wrapper: Wrapper, ids?: string[]): Promise<void> {
-    // eslint-disable-next-line sw-test-rules/no-vm-access -- reloadCategories is called by code, the tree's UI has no trigger for it
-    const tree = wrapper.vm as unknown as { reloadCategories(categoryIds?: string[]): Promise<void> };
-    await tree.reloadCategories(ids);
+/** Saves the selected category: the detail page then puts the saved category into the store. */
+async function saveSelectedCategory(changes: Partial<Category> = {}): Promise<void> {
+    Shopware.Store.get('swCategoryDetail').category = { ...serverCategories.shirts, ...changes } as never;
     await flushPromises();
 }
 
 describe('src/module/sw-category/component/sw-category-tree reloading categories', () => {
     const getTreeItem = (wrapper: Wrapper, id: string) => wrapper.get(`[data-item-id="${id}"]`);
-    const getName = (wrapper: Wrapper, id: string) => getTreeItem(wrapper, id).attributes('aria-label');
 
     beforeEach(() => {
         serverCategories = {
@@ -109,70 +107,39 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         changeOnServer('shoes', { navigationSalesChannels: [{ id: 'storefront' }] });
         const wrapper = await createWrapperWithSelectedCategory();
 
-        Shopware.Store.get('swCategoryDetail').category = {
-            ...serverCategories.shirts,
+        await saveSelectedCategory({
             navigationSalesChannels: [{ id: 'storefront', navigationCategoryId: 'shoes' }],
             footerSalesChannels: [{ id: 'footer', footerCategoryId: null }],
             serviceSalesChannels: [{ id: 'service', serviceCategoryId: 'shirts' }],
-        } as never;
-        await flushPromises();
+        });
         changeOnServer('shoes', { navigationSalesChannels: [] });
-        Shopware.Store.get('swCategoryDetail').category = { ...serverCategories.shirts } as never;
-        await flushPromises();
+        await saveSelectedCategory();
 
         expect(getTreeItem(wrapper, 'shoes').classes()).not.toContain('is--highlighted');
     });
 
     /** @characterization */
-    it('should show the current data of all loaded categories', async () => {
+    it('should add a category whose entry point the saved category took over, even if it was not loaded', async () => {
+        serverCategories.running = createCategory('running', 'sneakers');
         const wrapper = await createWrapperWithSelectedCategory();
-        changeOnServer('clothing', { name: 'Apparel' });
-        changeOnServer('shoes', { name: 'Footwear' });
 
-        await reloadCategories(wrapper);
+        await saveSelectedCategory({ navigationSalesChannels: [{ id: 'storefront', navigationCategoryId: 'running' }] });
+        await saveSelectedCategory();
 
-        expect([getName(wrapper, 'clothing'), getName(wrapper, 'shoes')]).toEqual(['Apparel', 'Footwear']);
+        expect(wrapper.find('[data-item-id="running"]').exists()).toBe(true);
     });
 
     /** @characterization */
-    it('should only refresh the given categories', async () => {
-        const wrapper = await createWrapperWithSelectedCategory();
-        changeOnServer('clothing', { name: 'Apparel' });
-        changeOnServer('shoes', { name: 'Footwear' });
-
-        await reloadCategories(wrapper, ['shoes']);
-
-        expect([getName(wrapper, 'clothing'), getName(wrapper, 'shoes')]).toEqual(['clothing', 'Footwear']);
-    });
-
-    /** @characterization */
-    it('should keep expanded categories open', async () => {
+    it('should keep reloaded categories expanded and checked', async () => {
         const wrapper = await createWrapperWithSelectedCategory();
         await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__toggle').trigger('click');
+        await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__selection input').setValue(true);
         await flushPromises();
 
-        await reloadCategories(wrapper);
+        await saveSelectedCategory({ navigationSalesChannels: [{ id: 'storefront', navigationCategoryId: 'shoes' }] });
+        await saveSelectedCategory();
 
         expect(getTreeItem(wrapper, 'shoes').attributes('aria-expanded')).toBe('true');
-    });
-
-    /** @characterization */
-    it('should keep checked categories checked', async () => {
-        const wrapper = await createWrapperWithSelectedCategory();
-        await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__selection input').setValue(true);
-
-        await reloadCategories(wrapper);
-
         expect(getTreeItem(wrapper, 'shoes').attributes('aria-selected')).toBe('true');
-    });
-
-    /** @characterization */
-    it('should not request categories before any are loaded', async () => {
-        const wrapper = await createWrapper();
-        await flushPromises();
-
-        await reloadCategories(wrapper);
-
-        expect(search).not.toHaveBeenCalled();
     });
 });

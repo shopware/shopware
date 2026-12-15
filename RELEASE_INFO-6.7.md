@@ -721,6 +721,19 @@ The hints on private components and members are shown by default. Pass `publicAp
 export default shopwareAdminExtension({ tsconfigRootDir: import.meta.dirname, publicApiPrivateHints: false });
 ```
 
+### Extension tooling for one extension folder, with JSON output
+
+`administration:setup-extension-tooling`, `administration:check-extensions`, `administration:test-extensions` and `administration:upgrade-extensions` accept `--extension=<path>`.
+It names the extension by its folder instead of reading the installed extensions from `var/plugins.json`, and the folder may lie outside the shop.
+`--format=json` prints the result as one JSON document on stdout, for tools such as shopware-cli.
+Tool output then goes to stderr.
+
+```bash
+bin/console administration:check-extensions -- --extension=../MyPlugin --format=json
+```
+
+The tooling is experimental, so the terms of [Opt-in TypeScript and ESLint configuration for Administration extensions](#opt-in-typescript-and-eslint-configuration-for-administration-extensions-experimental) apply.
+
 ### Position identifiers and data sets are part of the public API snapshot
 
 `public-api/index.json` of the Administration now lists the position identifiers and data set ids of the Extension SDK, under `positionIdentifiers` and `dataSets`, each with the components that offer it.

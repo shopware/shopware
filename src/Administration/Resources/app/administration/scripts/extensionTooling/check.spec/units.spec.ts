@@ -130,6 +130,16 @@ describe('scripts/extensionTooling/check units', () => {
         expect(relativized).not.toContain(canonicalRoot);
     });
 
+    it('rewrites the paths of an extension outside the project root to the ../ form of its basePath', () => {
+        const extensionRoot = path.join(path.dirname(projectRoot), 'outside', 'Probe');
+        const output = [`${extensionRoot}/src/main.ts  1:1  error  nope`, `${projectRoot}/custom/plugins/X/a.ts`].join('\n');
+
+        expect(relativizeToolOutput(output, projectRoot, [extensionRoot]).split('\n')).toEqual([
+            '../outside/Probe/src/main.ts  1:1  error  nope',
+            'custom/plugins/X/a.ts',
+        ]);
+    });
+
     /**
      * The reported failure: a shop reached through /tmp/shop whose real location
      * is /private/tmp/shop. The root then also occurs in the MIDDLE of the path
@@ -209,7 +219,7 @@ describe('scripts/extensionTooling/check units', () => {
         expect(countTypeCheckableFiles(projectRoot, ['does/not/exist'])).toBe(0);
     });
 
-    it('parses TypeScript findings into structured entries without line numbers', () => {
+    it('parses TypeScript findings into structured entries with their position', () => {
         const output = [
             "src/main.ts(4,7): error TS2322: Type 'string' is not assignable to type 'number'.",
             'src/App.vue:8:3 - error TS2339: Property missing does not exist.',
@@ -220,8 +230,14 @@ describe('scripts/extensionTooling/check units', () => {
         const findings = parseTypeScriptFindings(output);
 
         expect(findings).toEqual([
-            { file: 'src/main.ts', code: 'TS2322', message: "Type 'string' is not assignable to type 'number'." },
-            { file: 'src/App.vue', code: 'TS2339', message: 'Property missing does not exist.' },
+            {
+                file: 'src/main.ts',
+                code: 'TS2322',
+                message: "Type 'string' is not assignable to type 'number'.",
+                line: 4,
+                column: 7,
+            },
+            { file: 'src/App.vue', code: 'TS2339', message: 'Property missing does not exist.', line: 8, column: 3 },
         ]);
         // The related-information line is ignored, so the structured count
         // matches the regex counter (the baseline exit-code safety net).
@@ -247,18 +263,24 @@ describe('scripts/extensionTooling/check units', () => {
                 rule: 'no-console',
                 message: 'Unexpected console statement',
                 severity: 'error',
+                line: 4,
+                column: 7,
             },
             {
                 file: 'custom/plugins/X/src/main.ts',
                 rule: '@typescript-eslint/explicit-function-return-type',
                 message: 'Missing return type',
                 severity: 'warning',
+                line: 9,
+                column: 1,
             },
             {
                 file: 'custom/plugins/X/src/other.ts',
                 rule: '',
                 message: 'Parsing error: Unexpected token',
                 severity: 'error',
+                line: 1,
+                column: 1,
             },
         ]);
         // Both severities are parsed so the total matches the summary counter.

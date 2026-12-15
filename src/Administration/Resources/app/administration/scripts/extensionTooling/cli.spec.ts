@@ -5,7 +5,8 @@
  * and that `--help` renders every declared flag with the composer `--` caveat.
  */
 
-import { CliUsageError, parseCli, renderHelp } from './cli';
+import path from 'path';
+import { CliUsageError, EXTENSION_FLAG, FORMAT_FLAG, extensionOption, outputFormat, parseCli, renderHelp } from './cli';
 import type { CommandSpec } from './cli';
 
 const COMMAND: CommandSpec = {
@@ -72,6 +73,35 @@ describe('scripts/extensionTooling/cli', () => {
             expect(help).toContain('--root-config=<Extension>:<dir>');
             expect(help).toContain('--project-root=<path>');
             expect(help).toContain('-h, --help');
+        });
+    });
+    describe('--extension and --format', () => {
+        const SELECTING: CommandSpec = {
+            ...COMMAND,
+            flags: [
+                ...COMMAND.flags,
+                { name: '--only', value: 'required', description: 'Names.' },
+                { name: '--all', description: 'All.' },
+                EXTENSION_FLAG,
+                FORMAT_FLAG,
+            ],
+        };
+
+        it('resolves the extension folder and reads the format, text by default', () => {
+            const parsed = parseCli(['--extension=plugins/Probe', '--format=json'], SELECTING);
+
+            expect(extensionOption(parsed)).toBe(path.resolve('plugins/Probe'));
+            expect(outputFormat(parsed)).toBe('json');
+            expect(outputFormat(parseCli([], SELECTING))).toBe('text');
+            expect(extensionOption(parseCli([], SELECTING))).toBeUndefined();
+        });
+
+        it('rejects an unknown format and an extension next to a name selection', () => {
+            expect(() => outputFormat(parseCli(['--format=xml'], SELECTING))).toThrow(CliUsageError);
+            expect(() => extensionOption(parseCli(['--extension=a', '--only=b'], SELECTING))).toThrow(
+                '--extension names the extension itself and cannot be combined with --only or --all.',
+            );
+            expect(() => extensionOption(parseCli(['--extension=a', '--all'], SELECTING))).toThrow(CliUsageError);
         });
     });
 });

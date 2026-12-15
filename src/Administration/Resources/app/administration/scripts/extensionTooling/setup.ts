@@ -33,7 +33,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { CliUsageError, parseCli, renderHelp } from './cli';
+import { CliUsageError, EXTENSION_FLAG, FORMAT_FLAG, extensionOption, outputFormat, parseCli, renderHelp } from './cli';
 import type { CommandSpec } from './cli';
 import { renderSetupReport } from './report';
 import {
@@ -48,7 +48,8 @@ import {
 import type { ExtensionToolingManifest, SetupWarning, WriteResult } from './shared';
 import { record, toManifestState, warn, warnTypeCheckOrLint } from './setup-context';
 import type { GeneratorContext } from './setup-context';
-import { discoverProjects } from './setup-discovery';
+import { discoverExtensionProjects, discoverProjects } from './setup-discovery';
+import { failureJson, setupReportJson } from './report-json';
 import { createIdeBootstraps, createRootEslintConfig, createRootTsconfig, ensureEntitySchema } from './setup-configs';
 import { createBridges } from './setup-bridge';
 import { writePublicApiData } from './setup-public-api';
@@ -70,6 +71,8 @@ export interface SetupExtensionToolingOptions {
     checkOnly?: boolean;
     /** Never touch the project .gitignore (persisted in the manifest). */
     noGitignore?: boolean;
+    /** The one extension to set up, named by its folder (`--extension`), instead of var/plugins.json. */
+    extension?: string;
 }
 
 export interface SetupExtensionToolingResult {
@@ -125,7 +128,11 @@ export function setupExtensionTooling(options: SetupExtensionToolingOptions): Se
     const publicApi = writePublicApiData(context);
     const previousManifest = readPreviousManifest(projectRoot);
 
-    let discovered = discoverProjects(projectRoot, administrationRoot, bundleDumpPath);
+    const discover = () =>
+        options.extension === undefined
+            ? discoverProjects(projectRoot, administrationRoot, bundleDumpPath)
+            : discoverExtensionProjects(projectRoot, administrationRoot, options.extension);
+    let discovered = discover();
     const rootConfigDirs: Record<string, string> = {};
 
     if (options.rootConfig) {
@@ -152,7 +159,7 @@ export function setupExtensionTooling(options: SetupExtensionToolingOptions): Se
     // (A --check dry-run cannot see unwritten bridges, so it reports the
     // projection a real run would not need — the exit code is 1 either way.)
     createBridges(context, discovered, rootConfigDirs);
-    discovered = discoverProjects(projectRoot, administrationRoot, bundleDumpPath);
+    discovered = discover();
 
     const rootTsconfigState = createRootTsconfig(context, discovered);
     const rootEslintState = createRootEslintConfig(context, discovered);
@@ -248,6 +255,8 @@ const SETUP_COMMAND: CommandSpec = {
             valueName: '<path>',
             description: 'Administration app root (defaults to the installed one running this script).',
         },
+        EXTENSION_FLAG,
+        FORMAT_FLAG,
     ],
 };
 
@@ -264,9 +273,13 @@ function isFeatureFlagEnabled(value: string | undefined): boolean {
 /** Runs the setup command; returns the process exit code (0 ok, 1 drift/error, 2 usage error). */
 export function runSetupCli(argv: string[]): number {
     let parsed;
+    let format;
+    let extension;
 
     try {
         parsed = parseCli(argv, SETUP_COMMAND);
+        format = outputFormat(parsed);
+        extension = extensionOption(parsed);
     } catch (error) {
         if (error instanceof CliUsageError) {
             console.error(`${error.message}\n\n${renderHelp(SETUP_COMMAND)}`);
@@ -331,7 +344,15 @@ export function runSetupCli(argv: string[]): number {
             rootConfig,
             checkOnly: checkFlag,
             noGitignore: parsed.flags.has('--no-gitignore'),
+            extension,
         });
+        const exitCode = checkFlag && result.changed ? 1 : 0;
+
+        if (format === 'json') {
+            console.log(JSON.stringify(setupReportJson(result, path.resolve(projectRoot), exitCode), null, 2));
+
+            return exitCode;
+        }
 
         console.log(
             renderSetupReport(result, {
@@ -343,9 +364,13 @@ export function runSetupCli(argv: string[]): number {
             }),
         );
 
-        return checkFlag && result.changed ? 1 : 0;
+        return exitCode;
     } catch (error) {
         console.error(error instanceof Error ? error.message : error);
+
+        if (format === 'json') {
+            console.log(JSON.stringify(failureJson('setup', error), null, 2));
+        }
 
         return 1;
     }

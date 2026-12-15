@@ -23,6 +23,9 @@ export interface TypeScriptFinding {
     /** Diagnostic code, e.g. "TS2322". */
     code: string;
     message: string;
+    /** Position for reports; never part of a baseline key, so a recorded finding survives line drift. */
+    line?: number;
+    column?: number;
 }
 
 export interface EslintFinding {
@@ -32,6 +35,9 @@ export interface EslintFinding {
     rule: string;
     message: string;
     severity: 'error' | 'warning';
+    /** Position for reports; never part of a baseline key, so a recorded finding survives line drift. */
+    line?: number;
+    column?: number;
 }
 
 export interface BaselineTsEntry {
@@ -74,6 +80,7 @@ export interface BaselineSplit<F> {
 interface BaselineProject {
     basePath: string;
     vendor: boolean;
+    external?: true;
 }
 
 /**
@@ -84,7 +91,7 @@ interface BaselineProject {
  * baseline" is a stated condition instead of a silent absence.
  */
 export function canHoldBaseline(project: BaselineProject): boolean {
-    return !project.vendor && project.basePath.startsWith('custom/plugins/');
+    return project.external === true || (!project.vendor && project.basePath.startsWith('custom/plugins/'));
 }
 
 /** Absolute path to a project's baseline file, or null when the project cannot carry one. */

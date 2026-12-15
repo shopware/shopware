@@ -1,0 +1,26 @@
+{
+  "name": "@shopware-ag/admin-extension-tooling",
+  "version": "0.1.0",
+  "description": "Type-check, lint, test and upgrade Shopware Administration extensions against any Shopware version.",
+  "license": "MIT",
+  "homepage": "https://github.com/shopware/shopware/tree/trunk/src/Administration/Resources/app/administration/extension-tooling-package",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shopware/shopware.git",
+    "directory": "src/Administration/Resources/app/administration/extension-tooling-package"
+  },
+  "bin": {
+    "shopware-admin-extension-tooling": "bin/shopware-admin-extension-tooling.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "payload",
+    "tools",
+    "build-info.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  }
+}

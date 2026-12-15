@@ -111,6 +111,11 @@ export interface ExtensionToolingProject {
     vendor: boolean;
     /** Every canonical Administration source root owned by this extension. */
     targets: AdministrationTarget[];
+    /**
+     * Named by path via `--extension`, so it may lie outside the project root and its `basePath`
+     * then climbs out of it with `../`. Always writable: the developer named it on purpose.
+     */
+    external?: true;
 }
 
 export interface ExtensionToolingManifest {
@@ -224,7 +229,7 @@ export function firstDrift(project: ExtensionToolingProject, tool: 'tsconfig' | 
  * their repository commits its own configs.
  */
 export function isPlatformProject(project: ExtensionToolingProject): boolean {
-    return !project.vendor && !project.basePath.startsWith('custom/plugins/');
+    return project.external !== true && !project.vendor && !project.basePath.startsWith('custom/plugins/');
 }
 
 /**
@@ -429,17 +434,40 @@ function escapeRegExp(value: string): string {
  * `/tmp/shop/` from `/private/tmp/shop/custom/a.ts` yielded
  * `/privatecustom/a.ts`.
  */
-export function relativizeToolOutput(output: string, projectRoot: string): string {
-    const roots = [...new Set([projectRoot, canonicalizePath(projectRoot)])].sort(
-        (left, right) => right.length - left.length,
-    );
+/**
+ * The absolute root of an extension whose basePath climbs out of the project root (one named via
+ * --extension), as relativizeToolOutput takes it; empty for every other extension.
+ */
+export function outsideRoots(projectRoot: string, basePath: string): string[] {
+    return basePath === '..' || basePath.startsWith('../') ? [path.resolve(projectRoot, basePath)] : [];
+}
+
+export function relativizeToolOutput(output: string, projectRoot: string, externalRoots: string[] = []): string {
+    // An extension named via --extension may lie outside the project root. Its paths are
+    // rewritten to the `../` form its basePath has, so findings match it like any other.
+    const replacements = new Map<string, string>();
+
+    for (const root of externalRoots) {
+        const relative = relativePosix(projectRoot, root);
+
+        for (const form of [root, canonicalizePath(root)]) {
+            replacements.set(form, `${relative}/`);
+        }
+    }
+
+    for (const root of [projectRoot, canonicalizePath(projectRoot)]) {
+        replacements.set(root, '');
+    }
 
     let relativized = output;
 
-    for (const root of roots) {
+    for (const [root, replacement] of [...replacements].sort(([left], [right]) => right.length - left.length)) {
         const prefix = escapeRegExp(`${root}${path.sep}`);
 
-        relativized = relativized.replace(new RegExp(`(^|[^\\w.\\-/\\\\])${prefix}`, 'gm'), '$1');
+        relativized = relativized.replace(
+            new RegExp(`(^|[^\\w.\\-/\\\\])${prefix}`, 'gm'),
+            (_match, lead: string) => `${lead}${replacement}`,
+        );
     }
 
     return relativized;

@@ -36,7 +36,8 @@ import {
     resolveToolingCommands,
 } from './shared';
 import type { ExtensionToolingProject, SetupWarning, ToolingCommands } from './shared';
-import { CliUsageError, parseCli, renderHelp } from './cli';
+import { CliUsageError, EXTENSION_FLAG, FORMAT_FLAG, extensionOption, outputFormat, parseCli, renderHelp } from './cli';
+import { checkReportJson } from './report-json';
 import type { CommandSpec } from './cli';
 import { createLimiter, runPool } from './check-pipeline';
 import { checkProject, computeExitCode, probeExtensionModes, recordProjectBaseline } from './check-run';
@@ -103,7 +104,7 @@ export async function checkExtensions(options: CheckExtensionsOptions): Promise<
     const projectRoot = path.resolve(options.projectRoot);
     const administrationRoot = path.resolve(options.administrationRoot);
     const commands = resolveToolingCommands(projectRoot, administrationRoot);
-    const setupResult = setupExtensionTooling({ projectRoot, administrationRoot });
+    const setupResult = setupExtensionTooling({ projectRoot, administrationRoot, extension: options.extension });
     const selected = normalizeSelection(options.only);
     const selection = filterSelectedProjects(setupResult.manifest.projects, selected);
     const fatalDiagnostics = [...collectSetupDiagnostics(setupResult, commands), ...selectionDiagnostics(selection)];
@@ -253,15 +254,21 @@ const CHECK_COMMAND: CommandSpec = {
             valueName: '<path>',
             description: 'Administration app root (defaults to the installed one running this script).',
         },
+        EXTENSION_FLAG,
+        FORMAT_FLAG,
     ],
 };
 
 /** Runs the check command; returns the process exit code (0 ok, 1 findings/error, 2 usage error). */
 export async function runCheckCli(argv: string[]): Promise<number> {
     let parsed;
+    let format;
+    let extension;
 
     try {
         parsed = parseCli(argv, CHECK_COMMAND);
+        format = outputFormat(parsed);
+        extension = extensionOption(parsed);
     } catch (error) {
         if (error instanceof CliUsageError) {
             console.error(`${error.message}\n\n${renderHelp(CHECK_COMMAND)}`);
@@ -304,9 +311,10 @@ export async function runCheckCli(argv: string[]): Promise<number> {
         return 2;
     }
 
+    // A named extension is the whole selection, and a JSON run never prompts.
     const selection = await resolveCliSelection({
         only: parsed.values['--only'],
-        all: parsed.flags.has('--all'),
+        all: parsed.flags.has('--all') || extension !== undefined || format === 'json',
         candidates: () => {
             const resolvedRoot = path.resolve(projectRoot);
 
@@ -326,6 +334,7 @@ export async function runCheckCli(argv: string[]): Promise<number> {
     const check = await checkExtensions({
         projectRoot,
         administrationRoot,
+        extension,
         only: selection.only,
         strictVendor: parsed.flags.has('--strict-vendor'),
         maxWorkers,
@@ -336,6 +345,12 @@ export async function runCheckCli(argv: string[]): Promise<number> {
         target: parsed.values['--target'],
     });
 
+    if (format === 'json') {
+        console.log(JSON.stringify(checkReportJson(check, path.resolve(projectRoot)), null, 2));
+
+        return check.exitCode;
+    }
+
     console.log(
         renderCheckReport(check, {
             verbose: parsed.flags.has('--verbose'),
@@ -343,6 +358,7 @@ export async function runCheckCli(argv: string[]): Promise<number> {
             failOnSkipped: parsed.flags.has('--fail-on-skipped'),
             fix: parsed.flags.has('--fix'),
             commands: resolveToolingCommands(path.resolve(projectRoot), administrationRoot),
+            projectRoot: path.resolve(projectRoot),
         }),
     );
 

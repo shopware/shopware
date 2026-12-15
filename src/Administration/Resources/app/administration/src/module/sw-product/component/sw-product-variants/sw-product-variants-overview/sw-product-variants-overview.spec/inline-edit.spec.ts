@@ -70,7 +70,7 @@ async function appChangesVariant(change: Partial<Variant>): Promise<void> {
 describe('src/module/sw-product/component/sw-product-variants/sw-product-variants-overview inline edit', () => {
     beforeEach(() => {
         openParentProduct();
-        global.activeAclRoles = ['product.editor'];
+        Object.assign(global, { activeAclRoles: ['product.editor'] });
     });
 
     /** @characterization */

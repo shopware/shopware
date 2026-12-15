@@ -599,6 +599,20 @@ A variant that stores `null` for a field, such as `active`, is returned, filtere
 Before, a search for active products skipped such variants and the variant showed `null`.
 There is no parameter to turn it off, and writes are unchanged.
 `shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
+### MCP tool search finds the entity tools by entity name
+
+`shopware-tool-search` on `/api/_mcp` now recognises entity names in a query, such as "products" or "shipping methods".
+The tools that take an entity as a parameter, such as `shopware-entity-aggregate`, match these names when the caller may run them on that entity, and each such result names the entity to pass in a new `entity` field.
+The entity name does not rank these tools higher; the other words of the query decide between them, so "count products" now finds `shopware-entity-aggregate` first and "delete customer" finds `shopware-entity-delete` first.
+A field of a named entity matches the same way, so "average price of a product" also finds `shopware-entity-aggregate` first.
+
+The search also matches whole words only, so "count" no longer matches "account", and a query of only filler words, such as "the", returns no result.
+A verb still matches its past or progressive form, so "cancel" matches "cancelled".
+A few everyday verbs match as the verb the tools use, so "remove a customer" finds `shopware-entity-delete` and "rename a category" finds `shopware-entity-upsert`.
+The first sentence of a tool description weighs more than the rest, and "how many" and "number of" read as "count".
+The words of a date range, such as "last month" or "today", are ignored like filler words.
+A tool must match more than half of the words of a query, so "maintenance mode status" no longer returns a tool that only shares the word "status"; it returns no result instead.
+If an app or plugin tool relies on a word that only a later sentence of its description names, move that word to the first sentence.
 
 ### Duplicate input field names inside configuration tabs are deprecated
 

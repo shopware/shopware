@@ -8,8 +8,10 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistProvider;
 use Shopware\Core\Framework\Mcp\McpProtocolEra;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
+use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearchEntities;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -28,6 +30,12 @@ abstract class AbstractToolSearchTool extends McpToolResponse
      */
     final public const DEPRECATED_TOOLS = [OrderStateTool::NAME];
 
+    /**
+     * The search takes time in proportion to the length of the query, about 7 seconds for a megabyte. A query is a few
+     * keywords, the longest an evaluated model sent had nine words, so this leaves ample room and costs milliseconds.
+     */
+    final public const MAX_QUERY_LENGTH = 1000;
+
     public function __construct(
         private readonly ?RegistryInterface $registry,
         private readonly ToolSearch $search,
@@ -41,6 +49,14 @@ abstract class AbstractToolSearchTool extends McpToolResponse
     {
         if ($this->registry === null) {
             return $this->errorResult('MCP registry is not available.');
+        }
+
+        if (mb_strlen($query) > self::MAX_QUERY_LENGTH) {
+            return $this->errorResult(\sprintf(
+                'The query has %d characters, the limit is %d. Use a few keywords, such as "update product price".',
+                mb_strlen($query),
+                self::MAX_QUERY_LENGTH,
+            ), McpToolError::INVALID_ARGUMENTS);
         }
 
         $allowlist = $this->allowlistProvider?->forCurrentRequest();
@@ -69,7 +85,7 @@ abstract class AbstractToolSearchTool extends McpToolResponse
         $toolsetOf = $stateless ? $this->toolsetsByTool() : null;
 
         $results = [];
-        foreach ($this->search->search($tools, $query, min($maxResults, 20)) as $result) {
+        foreach ($this->search->search($tools, $query, min($maxResults, 20), $this->searchEntities()) as $result) {
             $entry = [
                 // The SDK Tool serializes itself with the JSON Schema object invariant intact
                 // (an empty `properties` stays `{}`), so it is embedded as is.
@@ -77,6 +93,10 @@ abstract class AbstractToolSearchTool extends McpToolResponse
                 'score' => $result->score,
                 'matchedIn' => $result->matchedIn,
             ];
+
+            if ($result->entity !== null) {
+                $entry['entity'] = $result->entity;
+            }
 
             if ($toolsetOf !== null) {
                 $entry['toolset'] = $toolsetOf[$result->tool->name] ?? null;
@@ -104,6 +124,15 @@ abstract class AbstractToolSearchTool extends McpToolResponse
      * the scope has no progressive disclosure (e.g. Store API advertises all tools).
      */
     protected function usageHint(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * The entities the search recognises in a query, for the tools that take an entity as a parameter. Null when
+     * the scope has no such tools.
+     */
+    protected function searchEntities(): ?ToolSearchEntities
     {
         return null;
     }

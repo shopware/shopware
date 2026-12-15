@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\AllowList\McpAllowlist;
 use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistProvider;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Tool\AbstractToolSearchTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
@@ -93,6 +94,23 @@ class AbstractToolSearchToolTest extends TestCase
 
         static::assertTrue($data->isError());
         static::assertSame('MCP registry is not available.', $data->error->message);
+    }
+
+    /**
+     * The search takes time in proportion to the length of the query, so a longer one is refused before it runs.
+     * Characters are counted, not bytes, so a query in another script gets the same room.
+     */
+    public function testAQueryLongerThanTheLimitIsRefusedAndOneAtTheLimitIsSearched(): void
+    {
+        $tool = new ToolSearchTool($this->registry(), new ToolSearch());
+
+        $atLimit = $tool('search entities ' . str_repeat('ü', AbstractToolSearchTool::MAX_QUERY_LENGTH - 16));
+        static::assertFalse($atLimit->isError());
+
+        $tooLong = $tool(str_repeat('product ', 125) . 'x');
+        static::assertTrue($tooLong->isError());
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $tooLong->error->code);
+        static::assertSame('The query has 1001 characters, the limit is 1000. Use a few keywords, such as "update product price".', $tooLong->error->message);
     }
 
     public function testSearchResultCountIsCappedAtTwenty(): void

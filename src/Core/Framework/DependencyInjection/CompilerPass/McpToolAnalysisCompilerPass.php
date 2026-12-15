@@ -358,6 +358,72 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
     }
 
     /**
+     * Stores tool-name => entity parameter for the tools that take an entity but need no privilege on it
+     * to be called without further arguments: those whose #[McpToolRequiresNoPrivilege] names an entity
+     * parameter, and those whose #[McpToolRequires] entity rules all apply only when an argument is
+     * passed (`whenArgument`). Without that argument the tool needs no privilege, so the tool search
+     * matches the entity of a query for every caller. It grants nothing.
+     */
+    private function buildEntityParamsWithoutPrivilegeMap(ContainerBuilder $container, string $tag, string $paramPrefix): void
+    {
+        /** @var array<string, string> $entityParams */
+        $entityParams = [];
+
+        foreach ($this->toolServiceIds($container, $tag) as $serviceId) {
+            $definition = $container->getDefinition($serviceId);
+            $class = $definition->getClass() ?? $serviceId;
+            $toolInfo = McpToolAttributeReader::resolveInfo($class, McpTool::class, ['name', 'description']);
+
+            if ($toolInfo === null || $toolInfo['name'] === null || !class_exists($class)) {
+                continue;
+            }
+
+            foreach ((new \ReflectionClass($class))->getAttributes(McpToolRequiresNoPrivilege::class) as $attr) {
+                $entityParam = $attr->newInstance()->entityParam;
+
+                if ($entityParam !== null) {
+                    $entityParams[$toolInfo['name']] = $entityParam;
+                }
+            }
+
+            $conditionalEntityParam = $this->conditionalEntityParam($class);
+            if ($conditionalEntityParam !== null) {
+                $entityParams[$toolInfo['name']] = $conditionalEntityParam;
+            }
+        }
+
+        $container->setParameter($paramPrefix . 'tool_entity_params_without_privilege', $entityParams);
+    }
+
+    /**
+     * The entity parameter of a tool whose #[McpToolRequires] entity rules all carry `whenArgument`, or null
+     * when it has none or one of them applies on every call.
+     *
+     * @param class-string $class
+     */
+    private function conditionalEntityParam(string $class): ?string
+    {
+        $entityParam = null;
+
+        foreach ((new \ReflectionClass($class))->getAttributes(McpToolRequires::class) as $attr) {
+            $instance = $attr->newInstance();
+
+            if ($instance->entityParam === null) {
+                continue;
+            }
+
+            // `whenArgument` exists on the attribute from the enforcement of the declared privileges on.
+            if (!property_exists($instance, 'whenArgument') || $instance->whenArgument === null) {
+                return null;
+            }
+
+            $entityParam = $instance->entityParam;
+        }
+
+        return $entityParam;
+    }
+
+    /**
      * Stores tool-name => group and group => description. A description describes the whole toolset,
      * so a group needs it on one tool only. See resolveGroupDescriptions() for who wins.
      */

@@ -74,6 +74,14 @@ const ownTemplateTagTwig = [
     '',
 ].join('\n');
 
+// An attribute bound to `true`, which the shorthand rule offers to rewrite as a suggestion
+const suggestionTwig = [
+    '{% block sw_box %}',
+    '<sw-switch :disabled="true" />',
+    '{% endblock %}',
+    '',
+].join('\n');
+
 const probeScript = `
 import { ESLint } from 'eslint';
 
@@ -83,7 +91,14 @@ const config = shopwareAdminExtension({ tsconfigRootDir: process.cwd() });
 // The factory leaves html-indent off on legacy Twig; the Administration's own
 // config runs it as an error over the same templates, so turn it on here to
 // guard the parser behaviour that keeps those 994 files clean.
-config.push({ files: ['**/*.html.twig'], rules: { 'vue/html-indent': ['error', 4, { baseIndent: 0 }], 'vue/no-deprecated-filter': 'error' } });
+config.push({
+    files: ['**/*.html.twig'],
+    rules: {
+        'vue/html-indent': ['error', 4, { baseIndent: 0 }],
+        'vue/no-deprecated-filter': 'error',
+        'vue/prefer-true-attribute-shorthand': 'error',
+    },
+});
 const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: config });
 const fixingEslint = new ESLint({ overrideConfigFile: true, overrideConfig: config, fix: true });
 
@@ -93,14 +108,21 @@ const cases = [
     ['filterOpaque', ${JSON.stringify(filterTwig)}],
     ['selfClosing', ${JSON.stringify(selfClosingTwig)}],
     ['ownTemplateTag', ${JSON.stringify(ownTemplateTagTwig)}],
+    ['suggestion', ${JSON.stringify(suggestionTwig)}],
 ];
-const result = { messages: {}, fixed: {}, linted: {} };
+const result = { messages: {}, fixed: {}, suggested: {}, linted: {} };
 for (const [key, code] of cases) {
     const [report] = await eslint.lintText(code, { filePath: key + '.html.twig' });
     result.messages[key] = report.messages.map((message) => ({
         ruleId: message.ruleId ?? (message.fatal ? 'FATAL' : null),
         line: message.line,
     }));
+
+    // Applies the first suggestion the way an editor quick-fix does
+    const fix = report.messages.find(({ suggestions }) => suggestions?.length)?.suggestions[0].fix;
+    if (fix) {
+        result.suggested[key] = code.slice(0, fix.range[0]) + fix.text + code.slice(fix.range[1]);
+    }
 }
 for (const [key, code] of cases.filter(([key]) => ['selfClosing', 'ownTemplateTag'].includes(key))) {
     const [fixed] = await fixingEslint.lintText(code, { filePath: key + '.html.twig' });
@@ -124,6 +146,7 @@ process.stdout.write(JSON.stringify(result));
 interface ProbeResult {
     messages: Record<string, Array<{ ruleId: string | null; line: number }>>;
     fixed: Record<string, string>;
+    suggested: Record<string, string>;
     linted: Record<string, boolean>;
 }
 
@@ -183,6 +206,22 @@ describe('extension-tooling legacy Twig lint behaviour', () => {
                 '<template>',
                 '<div class="box" />',
                 '</template>',
+                '',
+            ].join('\n'),
+        );
+    });
+
+    /**
+     * An editor applied the suggestion of a finding in a Twig template eleven characters too late.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24100
+     */
+    it('applies a suggestion at its place in the template', () => {
+        expect(result.suggested.suggestion).toBe(
+            [
+                '{% block sw_box %}',
+                '<sw-switch disabled />',
+                '{% endblock %}',
                 '',
             ].join('\n'),
         );

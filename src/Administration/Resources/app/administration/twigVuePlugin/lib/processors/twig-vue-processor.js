@@ -29,14 +29,19 @@ function isFakeBlockElementMessage(message) {
     return message.ruleId === 'vue/html-self-closing' && message.message.includes('<bloc>');
 }
 
+function moveToTemplateOffset(fix) {
+    fix.range = fix.range.map((offset) => offset - templateTagBefore.length);
+}
+
 function moveToTemplatePosition(message) {
     message.line -= 1;
     if (message.endLine !== undefined) {
         message.endLine -= 1;
     }
     if (message.fix) {
-        message.fix.range = message.fix.range.map((offset) => offset - templateTagBefore.length);
+        moveToTemplateOffset(message.fix);
     }
+    message.suggestions?.forEach(({ fix }) => moveToTemplateOffset(fix));
 }
 
 module.exports = {

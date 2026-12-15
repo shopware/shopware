@@ -1,3 +1,4 @@
+import useDetailPageEntityChange from 'src/app/composables/use-detail-page-entity-change';
 import './store';
 import template from './sw-category-detail.html.twig';
 import './sw-category-detail.scss';
@@ -366,6 +367,15 @@ export default {
             this.checkViewport();
             this.registerListener();
 
+            useDetailPageEntityChange({
+                entity: 'category',
+                getId: () => this.categoryId,
+                reload: () => this.setCategory(),
+                hasUnsavedChanges: () => this.abortOnLanguageChange(),
+                isSaving: () => this.isLoading,
+                listingRoute: { name: 'sw.category.index' },
+            });
+
             if (this.categoryId !== null) {
                 this.setCategory();
 
@@ -520,7 +530,7 @@ export default {
 
             const categoryId = this.categoryId;
             Shopware.Store.get('shopwareApps').selectedIds = [categoryId];
-            Shopware.Store.get('swCategoryDetail')
+            return Shopware.Store.get('swCategoryDetail')
                 .loadActiveCategory({
                     repository: this.categoryRepository,
                     apiContext: Shopware.Context.api,

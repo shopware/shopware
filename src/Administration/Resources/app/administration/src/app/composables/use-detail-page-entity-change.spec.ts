@@ -216,6 +216,18 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
     });
 
     /** @characterization */
+    it('should keep listening for the next record after a deletion while the page stays mounted', async () => {
+        const { page, reload } = await openDetailPage();
+        page.keepsOpen = true;
+        await publish([{ ...upsert, operation: 'delete' }]);
+        page.id = 'product-2';
+
+        await publish([{ ...upsert, ids: ['product-2'] }]);
+
+        expect(reload).toHaveBeenCalled();
+    });
+
+    /** @characterization */
     it('should ignore changes and the Reload action of its notification once the page closed', async () => {
         const { page, reload, router } = await openDetailPage();
         page.hasUnsavedChanges = true;

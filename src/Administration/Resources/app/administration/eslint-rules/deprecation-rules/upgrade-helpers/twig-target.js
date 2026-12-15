@@ -92,9 +92,9 @@ function callsWithTemplate({ source, importedAs }) {
     const calls = registeringCalls(source);
     const value =
         importedAs === 'template' ? '(?:\\s*:\\s*template)?\\s*[,}]' : `\\s*:\\s*${escapeRegExp(importedAs)}(?![\\w$])`;
-    const passesTemplate = new RegExp(`(?<=[{,]\\s*)template${value}`);
+    const templatePattern = new RegExp(`(?<=[{,]\\s*)template${value}`);
 
-    return calls.filter((call, index) => passesTemplate.test(source.slice(call.index, calls[index + 1]?.index)));
+    return calls.filter((call, index) => templatePattern.test(source.slice(call.index, calls[index + 1]?.index)));
 }
 
 /**

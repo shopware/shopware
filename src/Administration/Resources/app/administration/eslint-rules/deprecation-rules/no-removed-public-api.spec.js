@@ -22,6 +22,7 @@ const DATA = {
         'component:sw-order-detail': unit({
             sw_order_detail_content_tabs_general: [element('block', [GONE])],
             sw_order_detail_content: [element('block')],
+            sw_order_card_title: [element('block', [GONE])],
             sw_order_detail_line_items: [
                 element('block', [{ rule: 'block_scope_missing', text: 'The block loses the variable item.', mentions: 'item' }]),
             ],
@@ -29,6 +30,7 @@ const DATA = {
             isLoading: [element('data')],
             showModeSetting: [element('computed', [{ rule: 'computed_missing', text: 'The computed is gone.' }])],
         }),
+        'component:sw-order-card': unit({ sw_order_card_title: [element('block')] }),
         'component:sw-order-legacy-card': unit({}, { inTarget: [{ rule: 'component_missing', text: 'The component is gone.' }] }),
         'component:sw-order-internal': unit(
             { sw_order_internal_body: [element('block', [{ rule: 'block_missing', text: 'The block is gone.' }])] },
@@ -166,6 +168,12 @@ describe('no-removed-public-api', () => {
                 name: 'a block that loses a scope variable the override does not use',
                 filename: ORDER_DETAIL,
                 code: template('{% block sw_order_detail_line_items %}{{ items.length }}{% endblock %}'),
+                options,
+            },
+            {
+                name: 'a block of a template without known component, by a name that one core component keeps',
+                filename: UNKNOWN,
+                code: template('{% block sw_order_card_title %}{% endblock %}'),
                 options,
             },
         ],

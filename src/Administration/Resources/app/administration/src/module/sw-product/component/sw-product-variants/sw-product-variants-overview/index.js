@@ -322,6 +322,11 @@ export default {
                 return;
             }
 
+            // A silent refetch would replace the row in inline edit, so it waits until the edit is saved or cancelled.
+            if (options.silent && this.$refs.variantGrid?.currentInlineEditId) {
+                return;
+            }
+
             if (!options.silent) {
                 Shopware.Store.get('swProductDetail').setLoading(['variants', true]);
             }

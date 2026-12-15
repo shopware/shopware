@@ -48,6 +48,7 @@ for (const path of [
     'src/Core/composer.json',
     'src/Storefront/Resources/snippet/storefront.en.json',
     'src/Administration/Resources/app/administration/src/module/sw-product/snippet/de.json',
+    'snippet-validation.json',
     '.github/workflows/php.yml',
     '.github/bin/js/php-lint-inputs.ts',
 ]) {

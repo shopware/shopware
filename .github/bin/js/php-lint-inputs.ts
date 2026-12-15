@@ -2,7 +2,8 @@
  * Decides whether the `PHP lint` job of `php.yml` can be skipped for a pull request.
  *
  * The job reads PHP files (code style, dependency analyser), the `composer.json` files (version sync) and
- * the snippet files (snippet validation). A pull request that changes none of them cannot change its result.
+ * the snippet files with their allow list `snippet-validation.json` (snippet validation).
+ * A pull request that changes none of them cannot change its result.
  * Every doubt keeps the job running: another event, a failed or truncated file list, an empty one.
  */
 
@@ -36,6 +37,7 @@ export function isLintInput(path: string): boolean {
         path === 'composer.json' ||
         path.endsWith('/composer.json') ||
         path.includes('/snippet/') ||
+        path === 'snippet-validation.json' ||
         path === '.github/workflows/php.yml' ||
         path === '.github/bin/js/php-lint-inputs.ts'
     );

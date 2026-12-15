@@ -109,7 +109,7 @@ class AppSecretRotationServiceTest extends TestCase
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(function (RotateAppSecretMessage $message) use ($appId) {
+            ->with(static::callback(function (RotateAppSecretMessage $message) use ($appId): bool {
                 return $message->getAppId() === $appId
                     && $message->getTrigger() === AppSecretRotationService::TRIGGER_API;
             }))

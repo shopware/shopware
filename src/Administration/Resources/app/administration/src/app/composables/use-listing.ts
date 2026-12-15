@@ -8,6 +8,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import type { ComputedRef, Ref } from 'vue';
 import type { LocationQuery, RouteLocationNamedRaw } from 'vue-router';
 import type Criteria from '@shopware-ag/meteor-admin-sdk/es/data/Criteria';
+import { refetchOnEntityChange } from 'src/core/helper/refetch-on-entity-change.helper';
 
 /* The listing contract predates typing; several values cross untyped service boundaries */
 /* eslint-disable @typescript-eslint/no-unsafe-call,@typescript-eslint/no-unsafe-member-access,@typescript-eslint/no-unsafe-return,@typescript-eslint/no-explicit-any */
@@ -39,6 +40,8 @@ export interface ListingParams {
 export interface UseListingOptions {
     getList: () => void | Promise<void>;
     filters?: () => ListingFilter[];
+    /** The entity the page lists: the listing refetches silently when apps report changes to it. */
+    refetchOnChangeOf?: string;
     page?: number;
     limit?: number;
     total?: number;
@@ -426,6 +429,14 @@ export default function useListing(options: UseListingOptions): UseListingReturn
             parseBooleanQueryParams(actualQueryParameters);
             updateData(actualQueryParameters);
             void options.getList();
+        }
+    });
+
+    onMounted(() => {
+        if (options.refetchOnChangeOf) {
+            refetchOnEntityChange(options.refetchOnChangeOf, async () => {
+                await options.getList();
+            });
         }
     });
 

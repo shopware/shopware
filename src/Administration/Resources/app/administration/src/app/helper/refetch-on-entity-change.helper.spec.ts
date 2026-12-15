@@ -12,14 +12,9 @@ const productChange: EntityChange = { entity: 'product', ids: ['product-id'], op
 describe('src/app/helper/refetch-on-entity-change.helper', () => {
     // The pages the list page loads, and the totals it gets: 100 rows, unless a test sets another total.
     const search = jest.fn<Promise<number>, [{ silent: true }, number]>();
-    let unmount = (): void => {};
 
     beforeEach(() => {
         search.mockReset().mockResolvedValue(100);
-    });
-
-    afterEach(() => {
-        unmount();
     });
 
     // A list page on page 2 of 25 rows each.
@@ -51,10 +46,9 @@ describe('src/app/helper/refetch-on-entity-change.helper', () => {
                 },
             }),
         );
-        unmount = () => wrapper.unmount();
         await flushPromises();
 
-        return { router, unmount };
+        return { router, wrapper };
     }
 
     async function publish(changes: EntityChange[]): Promise<void> {
@@ -121,7 +115,7 @@ describe('src/app/helper/refetch-on-entity-change.helper', () => {
 
         await publish([productChange]);
         await publish([productChange]);
-        page.unmount();
+        page.wrapper.unmount();
         finishSearch();
         await publish([productChange]);
 

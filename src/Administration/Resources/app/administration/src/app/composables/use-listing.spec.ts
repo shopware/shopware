@@ -2,7 +2,6 @@
  * @sw-package framework
  */
 import { flushPromises, mount } from '@vue/test-utils';
-import type { VueWrapper } from '@vue/test-utils';
 import { createRouter, createWebHashHistory } from 'vue-router';
 import type { RouteLocationRaw, Router } from 'vue-router';
 import type { EntityChange } from 'src/app/service/entity-change.service';
@@ -19,7 +18,6 @@ interface MountResult {
     listing: UseListingReturn;
     getList: jest.Mock;
     router: Router;
-    wrapper: VueWrapper;
     /** How often `getList` had run by the end of the setup function. */
     callsDuringSetup: number;
 }
@@ -63,10 +61,10 @@ async function mountListing(
 
     await router.push(initialRoute);
 
-    const wrapper = mount({ template: '<router-view />' }, { global: { plugins: [router] } });
+    mount({ template: '<router-view />' }, { global: { plugins: [router] } });
     await flushPromises();
 
-    return { listing: listing as UseListingReturn, getList, router, wrapper, callsDuringSetup };
+    return { listing: listing as UseListingReturn, getList, router, callsDuringSetup };
 }
 
 describe('src/app/composables/use-listing', () => {
@@ -356,11 +354,6 @@ describe('src/app/composables/use-listing', () => {
 
 describe('src/app/composables/use-listing refetch on entity changes', () => {
     const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };
-    let unmount = (): void => {};
-
-    afterEach(() => {
-        unmount();
-    });
 
     // A list page on page 2 of 100 rows; it records the loads after the first, with the listing state they read.
     async function openListPage(refetchOnChangeOf?: string) {
@@ -379,7 +372,6 @@ describe('src/app/composables/use-listing refetch on entity changes', () => {
         );
         listing = page.listing;
         listing.total.value = 100;
-        unmount = () => page.wrapper.unmount();
 
         return { ...page, loads };
     }

@@ -92,21 +92,21 @@ export default {
                     criteria = await this.addQueryScores(this.term, this.promotionCriteria);
                 }
                 if (!this.entitySearchable) {
-                    load.end();
+                    await load.end();
                     this.total = 0;
 
                     return false;
                 }
 
                 const searchResult = await this.promotionRepository.search(criteria);
-                if (load.end()) {
+                if (await load.end()) {
                     this.total = searchResult.total;
                     this.promotions = searchResult;
                 }
 
                 return this.promotions;
             } catch (error) {
-                load.end();
+                await load.end();
                 throw error;
             }
         },

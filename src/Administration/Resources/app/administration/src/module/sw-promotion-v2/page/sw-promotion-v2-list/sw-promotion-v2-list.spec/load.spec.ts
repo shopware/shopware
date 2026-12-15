@@ -186,6 +186,18 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
         });
     });
 
+    /** @characterization */
+    it('goes back one page after an inline edit when deletions emptied its page', async () => {
+        await wrapper.get('.sw-data-grid__cell--name').trigger('dblclick');
+        promotionSearch.mockResolvedValue(Object.assign(searchResult(), { total: 10 }));
+        await publish({ entity: 'promotion', ids: ['summer-id'], operation: 'delete' });
+
+        await wrapper.get('.sw-data-grid__inline-edit-save').trigger('click');
+        await flushPromises();
+
+        expect(router.replace.mock.lastCall?.[0]).toMatchObject({ query: { page: 1, limit: 10 } });
+    });
+
     describe('while a row is in inline edit', () => {
         beforeEach(async () => {
             await wrapper.get('.sw-data-grid__cell--name').trigger('dblclick');
@@ -216,6 +228,23 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
             await flushPromises();
 
             expect(rowNames()).toEqual(['summer', 'winter']);
+        });
+
+        /** @characterization */
+        it('reloads for changes that apps report during the reload after the edit only once it finished', async () => {
+            // The grid searches on its own after the save, then the page reloads.
+            promotionSearch.mockResolvedValueOnce(searchResult('summer', 'winter'));
+            const finishReload = holdNextSearch();
+            await wrapper.get('.sw-data-grid__inline-edit-save').trigger('click');
+            await flushPromises();
+            const searches = promotionSearch.mock.calls.length;
+            promotionSearch.mockResolvedValue(searchResult('summer'));
+
+            await publish(promotionChange);
+            expect(promotionSearch).toHaveBeenCalledTimes(searches);
+
+            await finishReload(searchResult('summer', 'winter'));
+            expect(promotionSearch).toHaveBeenCalledTimes(searches + 1);
         });
     });
 });

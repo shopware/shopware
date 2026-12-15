@@ -160,10 +160,8 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
 
             await report('upsert', 'jeans');
 
-            expect([getName(wrapper, 'jeans'), getTreeItem(wrapper, 'clothing').attributes('aria-expanded')]).toEqual([
-                'jeans',
-                'true',
-            ]);
+            expect(getName(wrapper, 'jeans')).toBe('jeans');
+            expect(getTreeItem(wrapper, 'clothing').attributes('aria-expanded')).toBe('true');
         });
 
         /** @characterization */
@@ -206,10 +204,8 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
 
             await report('upsert', 'sneakers');
 
-            expect([
-                getTreeItem(wrapper, 'shoes').attributes('aria-expanded'),
-                getTreeItem(wrapper, 'shirts').classes('is--active'),
-            ]).toEqual(['true', true]);
+            expect(getTreeItem(wrapper, 'shoes').attributes('aria-expanded')).toBe('true');
+            expect(getTreeItem(wrapper, 'shirts').classes()).toContain('is--active');
         });
 
         /** @characterization */
@@ -218,10 +214,8 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
             const searchOnServer = search.getMockImplementation()!;
             let finishRunningRefresh = () => {};
             search.mockImplementationOnce((criteria) => {
-                const categories = searchOnServer(criteria);
-                return new Promise((resolve) => {
-                    finishRunningRefresh = () => resolve(categories);
-                });
+                const staleCategories = searchOnServer(criteria);
+                return new Promise((resolve) => (finishRunningRefresh = () => resolve(staleCategories)));
             });
             await report('upsert', 'root');
             changeOnServer('clothing', { name: 'Apparel' });
@@ -233,11 +227,8 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
             finishRunningRefresh();
             await flushPromises();
 
-            expect([search.mock.calls.length, getName(wrapper, 'clothing'), getName(wrapper, 'shoes')]).toEqual([
-                1,
-                'Apparel',
-                'Footwear',
-            ]);
+            expect(search).toHaveBeenCalledTimes(1);
+            expect([getName(wrapper, 'clothing'), getName(wrapper, 'shoes')]).toEqual(['Apparel', 'Footwear']);
         });
 
         /** @characterization */

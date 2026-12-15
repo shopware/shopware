@@ -305,6 +305,20 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         });
 
         /** @characterization */
+        it('should not warn about subcategories of a deleted checked category when deleting the checked categories', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__selection input').setValue(true);
+            await getTreeItem(wrapper, 'shirts').get('.sw-tree-item__selection input').setValue(true);
+            delete serverCategories.shoes;
+            await report('delete', 'shoes');
+
+            Shopware.Store.get('swCategoryDetail').categoriesToDelete = null as never;
+            await flushPromises();
+
+            expect(wrapper.get('.sw_tree__confirm-delete-text').text()).not.toContain('textDeleteChildrenConfirm');
+        });
+
+        /** @characterization */
         it('should not fail on changes reported while the tree is still loading', async () => {
             const consoleError = jest.spyOn(console, 'error');
             await createWrapper();

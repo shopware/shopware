@@ -44,7 +44,7 @@ class SystemChecker
     {
         return array_values(array_filter(
             [...$this->checks],
-            fn (BaseCheck $check) => !\in_array($check->name(), $this->disabledChecks, true)
+            fn (BaseCheck $check): bool => !\in_array($check->name(), $this->disabledChecks, true)
                 && ($names === null || \in_array($check->name(), $names, true)),
         ));
     }
@@ -59,7 +59,7 @@ class SystemChecker
      */
     public function latestResults(?array $names = null): array
     {
-        $checkNames = array_map(static fn (BaseCheck $check) => $check->name(), $this->checks($names));
+        $checkNames = array_map(static fn (BaseCheck $check): string => $check->name(), $this->checks($names));
         $results = array_intersect_key($this->resultStorage->all(), array_flip($checkNames));
 
         [$webChecks] = $this->groupByPermissionToRun([SystemCheckExecutionContext::WEB], $names);
@@ -77,7 +77,7 @@ class SystemChecker
      */
     public function queueCheck(?array $names = null): void
     {
-        $known = array_map(static fn (BaseCheck $check) => $check->name(), $this->checks());
+        $known = array_map(static fn (BaseCheck $check): string => $check->name(), $this->checks());
         foreach ($names ?? [] as $name) {
             if (!\in_array($name, $known, true)) {
                 throw SystemCheckException::unknownCheck($name);

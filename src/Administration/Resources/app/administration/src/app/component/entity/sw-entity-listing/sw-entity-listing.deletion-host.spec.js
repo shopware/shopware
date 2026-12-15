@@ -82,9 +82,7 @@ describe('src/app/component/entity/sw-entity-listing/deletion-host', () => {
      * @characterization
      */
     it('deletes only what a plugin left in the request', async () => {
-        deletion.modify((request) => {
-            request.ids = request.ids.filter((id) => id !== 'id2');
-        });
+        deletion.modify((request) => ({ ...request, ids: request.ids.filter((id) => id !== 'id2') }));
 
         await wrapper.vm.deleteItems();
 

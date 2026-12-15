@@ -10,6 +10,18 @@ import { mergeOutcomes, showOutcome } from './outcome';
 
 type Awaitable<T> = T | Promise<T>;
 
+declare const stoppedBrand: unique symbol;
+
+/**
+ * What `stop()` returns, so a hook can end with `return stop(outcome)` where it would otherwise
+ * return the changed request.
+ *
+ * @private
+ */
+export type Stopped = { readonly [stoppedBrand]: true };
+
+const STOPPED = Object.freeze({}) as Stopped;
+
 /**
  * Passed to every hook that runs before the step. `onSuccess` and `onError` registered here apply to
  * the current run only, which is how a hook carries a value it computed to the end of the run.
@@ -18,7 +30,7 @@ type Awaitable<T> = T | Promise<T>;
  */
 export type RunContext<TRequest, TResult, TOutcome extends Outcome> = {
     /** Ends the run on purpose: no step, no `onSuccess`/`onError`; only `outcome` is shown. */
-    stop: (outcome?: TOutcome) => void;
+    stop: (outcome?: TOutcome) => Stopped;
     /** Aborted by `stop()`. Pass it to your own requests so they are cancelled with the run. */
     signal: AbortSignal;
     onSuccess: (hook: SuccessHook<TRequest, TResult, TOutcome>) => void;
@@ -35,23 +47,28 @@ export type WrapContext<TRequest, TResult, TOutcome extends Outcome> = RunContex
     next: () => Promise<TResult>;
 };
 
-/** @private */
+/**
+ * Receives the request frozen and returns the request the run continues with:
+ * `({ ...request, ids: kept })`. Returning nothing is a bug and drops the hook's change.
+ *
+ * @private
+ */
 export type ModifyHook<TRequest, TResult, TOutcome extends Outcome> = (
-    request: TRequest,
+    request: Readonly<TRequest>,
     context: RunContext<TRequest, TResult, TOutcome>,
-) => Awaitable<void>;
+) => Awaitable<TRequest | Stopped>;
 
 /** @private */
 export type BeforeHook<TRequest, TResult, TOutcome extends Outcome> = (
     request: Readonly<TRequest>,
     context: RunContext<TRequest, TResult, TOutcome>,
-) => Awaitable<void>;
+) => Awaitable<void | Stopped>;
 
 /** @private */
 export type WrapHook<TRequest, TResult, TOutcome extends Outcome> = (
     request: Readonly<TRequest>,
     context: WrapContext<TRequest, TResult, TOutcome>,
-) => Promise<TResult>;
+) => Promise<TResult | Stopped>;
 
 /** @private */
 export type SuccessHook<TRequest, TResult, TOutcome extends Outcome> = (run: {
@@ -99,7 +116,7 @@ export type RunReport<TRequest, TResult, TOutcome extends Outcome> =
  * @private
  */
 export type ActionHost<TRequest extends object, TResult, TOutcome extends Outcome> = {
-    /** Changes what the run does, on a copy. The only hook that may change anything. */
+    /** Changes what the run does by returning a new request. The only hook that may change anything. */
     modify: (hook: ModifyHook<TRequest, TResult, TOutcome>) => () => void;
     /** Checks the final request just before core acts. Read-only; may `stop()`. */
     onBefore: (hook: BeforeHook<TRequest, TResult, TOutcome>) => () => void;
@@ -128,6 +145,27 @@ class RunStoppedError extends Error {
         super('The run was stopped.');
         this.name = 'RunStoppedError';
     }
+}
+
+/**
+ * A shallow, frozen copy of `request`, with its arrays copied and frozen too. Writing to it throws,
+ * so a hook that edits the request instead of returning a new one fails loudly. Entities inside stay
+ * mutable: the repository tracks their changes on the object itself.
+ */
+function freezeRequest<TRequest extends object>(request: TRequest): Readonly<TRequest> {
+    const copy = { ...request } as Record<string, unknown>;
+
+    Object.keys(copy).forEach((key) => {
+        if (Array.isArray(copy[key])) {
+            copy[key] = Object.freeze([...(copy[key] as unknown[])]);
+        }
+    });
+
+    return Object.freeze(copy) as Readonly<TRequest>;
+}
+
+function isRequest(value: unknown): value is object {
+    return typeof value === 'object' && value !== null && !Array.isArray(value) && value !== STOPPED;
 }
 
 function throwIfStopped(signal: AbortSignal): void {
@@ -162,7 +200,7 @@ class ActionRun<TRequest extends object, TResult, TOutcome extends Outcome> {
 
     private stopOutcome: TOutcome | undefined;
 
-    private request: TRequest;
+    private request: Readonly<TRequest>;
 
     constructor(
         private readonly hostId: string,
@@ -170,7 +208,7 @@ class ActionRun<TRequest extends object, TResult, TOutcome extends Outcome> {
         private readonly definition: ActionDefinition<TRequest, TResult, TOutcome>,
         request: TRequest,
     ) {
-        this.request = { ...request };
+        this.request = freezeRequest(request);
     }
 
     async execute(): Promise<RunReport<TRequest, TResult, TOutcome>> {
@@ -180,7 +218,6 @@ class ActionRun<TRequest extends object, TResult, TOutcome extends Outcome> {
             return this.finishStopped();
         }
 
-        this.request = Object.freeze({ ...this.request });
         await this.runOnBefore();
 
         if (this.stopped) {
@@ -202,13 +239,13 @@ class ActionRun<TRequest extends object, TResult, TOutcome extends Outcome> {
     private createContext(owner: HostOwner): RunContext<TRequest, TResult, TOutcome> {
         return {
             stop: (outcome) => {
-                if (this.stopped) {
-                    return;
+                if (!this.stopped) {
+                    this.stopped = true;
+                    this.stopOutcome = outcome;
+                    this.controller.abort(new RunStoppedError(outcome));
                 }
 
-                this.stopped = true;
-                this.stopOutcome = outcome;
-                this.controller.abort(new RunStoppedError(outcome));
+                return STOPPED;
             },
             signal: this.controller.signal,
             onSuccess: (hook) => this.runHooks.onSuccess.push({ hook, owner }),
@@ -239,13 +276,20 @@ class ActionRun<TRequest extends object, TResult, TOutcome extends Outcome> {
 
     private runModify(): Promise<void> {
         return this.forEachActive(this.hooks.modify, async ({ hook, owner }) => {
-            // Each hook edits its own copy, so a throw drops exactly that hook's changes.
-            const draft = { ...this.request };
-
             try {
-                await hook(draft, this.createContext(owner));
-                this.request = draft;
+                const returned = await hook(this.request, this.createContext(owner));
+
+                if (this.stopped) {
+                    return;
+                }
+
+                if (!isRequest(returned)) {
+                    throw new Error('modify must return the request the run continues with, or `stop()`.');
+                }
+
+                this.request = freezeRequest(returned as TRequest);
             } catch (error) {
+                // The request stays as the previous hook returned it.
                 this.skip('modify', owner, error);
             }
         });
@@ -273,7 +317,7 @@ class ActionRun<TRequest extends object, TResult, TOutcome extends Outcome> {
         );
     }
 
-    private callWrap(
+    private async callWrap(
         hook: WrapHook<TRequest, TResult, TOutcome>,
         owner: HostOwner,
         next: () => Promise<TResult>,
@@ -282,17 +326,17 @@ class ActionRun<TRequest extends object, TResult, TOutcome extends Outcome> {
         const { signal } = this.controller;
         let nextCalled = false;
 
-        return hook(this.request, {
+        const returned = await hook(this.request, {
             ...context,
             stop: (outcome) => {
                 if (nextCalled) {
                     console.error(
                         `[host ${this.hostId}] stop() after next() in a wrap of ${owner.name} is ignored: the step already ran.`,
                     );
-                    return;
+                    return STOPPED;
                 }
 
-                context.stop(outcome);
+                return context.stop(outcome);
             },
             next: async () => {
                 if (nextCalled) {
@@ -311,6 +355,16 @@ class ActionRun<TRequest extends object, TResult, TOutcome extends Outcome> {
                 return result;
             },
         });
+
+        if (returned !== STOPPED) {
+            return returned as TResult;
+        }
+
+        if (signal.aborted) {
+            throw signal.reason as RunStoppedError;
+        }
+
+        throw new Error(`[host ${this.hostId}] a wrap of ${owner.name} returned stop() after next(): the step already ran.`);
     }
 
     private async collectOutcomes<TArgument>(

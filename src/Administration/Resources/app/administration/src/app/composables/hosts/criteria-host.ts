@@ -11,30 +11,45 @@ import { getCurrentHostOwner, reportHookError } from './host-owner';
 
 type Criteria = CriteriaType;
 
-/**
- * The part of a criteria a plugin may change: what to load, not how the list is paged or sorted.
- * Paging, the search term, the root sorting and the total count stay with core.
- *
- * @private
- */
-export type CriteriaDraft = {
-    addAssociation: (path: string) => CriteriaDraft;
+interface DraftMethods<TSelf> {
+    addAssociation: (path: string) => TSelf;
     getAssociation: (path: string) => AssociationDraft;
-    addFilter: (filter: Parameters<Criteria['addFilter']>[0]) => CriteriaDraft;
-    addIncludes: (include: Parameters<Criteria['addIncludes']>[0]) => CriteriaDraft;
-    addFields: (...fields: string[]) => CriteriaDraft;
-    addAggregation: (aggregation: Parameters<Criteria['addAggregation']>[0]) => CriteriaDraft;
-};
+    addFilter: (filter: Parameters<Criteria['addFilter']>[0]) => TSelf;
+    addIncludes: (include: Parameters<Criteria['addIncludes']>[0]) => TSelf;
+    addFields: (...fields: string[]) => TSelf;
+    addAggregation: (aggregation: Parameters<Criteria['addAggregation']>[0]) => TSelf;
+}
+
+declare const rootDraftBrand: unique symbol;
 
 /**
- * An association's criteria. Unlike the root, its sorting is the plugin's to set.
+ * The part of a criteria a plugin may change: what to load, not how the list is paged or sorted.
+ * Paging, the search term, the root sorting and the total count stay with core. Its methods return
+ * the draft, so a hook can end with `return draft.addAssociation(…)`.
  *
  * @private
  */
-export type AssociationDraft = CriteriaDraft & {
+export interface CriteriaDraft extends DraftMethods<CriteriaDraft> {
+    readonly [rootDraftBrand]: true;
+}
+
+/**
+ * An association's criteria. Unlike the root, its sorting is the plugin's to set. It is not a
+ * {@link CriteriaDraft}, so returning it from a hook instead of the root fails type checking.
+ *
+ * @private
+ */
+export interface AssociationDraft extends DraftMethods<AssociationDraft> {
     addSorting: (sorting: Parameters<Criteria['addSorting']>[0]) => AssociationDraft;
-    getAssociation: (path: string) => AssociationDraft;
-};
+}
+
+/**
+ * Receives a draft of the criteria and returns it with the plugin's changes. Returning anything but
+ * the draft it received is a bug and drops the hook's change.
+ *
+ * @private
+ */
+export type CriteriaModifyHook = (draft: CriteriaDraft) => CriteriaDraft;
 
 /**
  * A host around a criteria core builds.
@@ -43,7 +58,7 @@ export type AssociationDraft = CriteriaDraft & {
  */
 export type CriteriaHost = {
     /** Changes what core loads. Runs every time core builds the criteria; must be synchronous. */
-    modify: (hook: (criteria: CriteriaDraft) => void) => () => void;
+    modify: (hook: CriteriaModifyHook) => () => void;
     /** Returns `criteria` with every plugin's changes applied. Core only; reactive in a computed. */
     apply: (criteria: Criteria) => Criteria;
 };
@@ -91,13 +106,13 @@ function createDraft(criteria: Criteria, isAssociation: boolean): CriteriaDraft 
                 return draft;
             };
         },
-    });
+    }) as Criteria & CriteriaDraft;
 
     return draft;
 }
 
 function createCriteriaHost(hostId: string): CriteriaHost {
-    const hooks: { hook: (criteria: CriteriaDraft) => void; owner: HostOwner }[] = [];
+    const hooks: { hook: CriteriaModifyHook; owner: HostOwner }[] = [];
     // Bumped on every (un)registration, so a computed that calls apply() rebuilds when an override
     // hooks in after the first render.
     const version = ref(0);
@@ -120,16 +135,22 @@ function createCriteriaHost(hostId: string): CriteriaHost {
 
             return hooks.reduce((current, { hook, owner }) => {
                 const copy = Shopware.Data.Criteria.fromCriteria(current);
+                const draft = createDraft(copy, false);
 
                 try {
-                    const returned = hook(createDraft(copy, false)) as unknown;
+                    const returned = hook(draft) as unknown;
 
                     if (returned instanceof Promise) {
                         throw new Error('criteria hooks run while core builds the criteria and must be synchronous.');
                     }
 
+                    if (returned !== draft) {
+                        throw new Error('modify must return the draft it received, e.g. `return draft.addAssociation(…)`.');
+                    }
+
                     return copy;
                 } catch (error) {
+                    // The criteria stays as the previous hook returned it.
                     reportHookError(hostId, 'modify', owner, error);
 
                     return current;

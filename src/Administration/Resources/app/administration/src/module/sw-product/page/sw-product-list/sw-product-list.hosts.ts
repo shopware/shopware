@@ -11,7 +11,7 @@ import type { EntityListingHost } from 'src/app/composables/hosts/entity-hosts';
  *
  * ```ts
  * const { deletion } = useSwPreviousState<SwProductListHosts>();
- * deletion.modify((request) => { … });
+ * deletion.modify((request) => ({ ...request, ids: request.ids.filter(isDeletable) }));
  * ```
  *
  * @public

@@ -11,7 +11,7 @@ import type { EntityDetailHost } from 'src/app/composables/hosts/entity-hosts';
  *
  * ```ts
  * const { criteria, save } = useSwPreviousState<SwProductDetailHosts>();
- * criteria.modify((criteria) => criteria.addAssociation('warehouses'));
+ * criteria.modify((draft) => draft.addAssociation('warehouses'));
  * ```
  *
  * @public

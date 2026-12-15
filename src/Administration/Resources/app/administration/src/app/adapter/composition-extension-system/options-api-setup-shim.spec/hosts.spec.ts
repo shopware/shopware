@@ -44,9 +44,10 @@ describe('src/app/adapter/composition-extension-system/options-api-setup-shim/ho
     it('hands a host to overrides as it is, so hooks registered there reach the base component', async () => {
         _overridesMap['sw-shim-host'] = [
             (previousState: { listing: DeletionHost }) => {
-                previousState.listing.modify((request) => {
-                    request.ids = request.ids.filter((id) => id !== 'blocked');
-                });
+                previousState.listing.modify((request) => ({
+                    ...request,
+                    ids: request.ids.filter((id) => id !== 'blocked'),
+                }));
 
                 return {};
             },
@@ -88,7 +89,7 @@ describe('src/app/adapter/composition-extension-system/options-api-setup-shim/ho
         await (wrapper.vm as unknown as ListingVm).deleteSelection();
 
         expect(errorSpy).toHaveBeenCalledWith(
-            '[host deletion:test] "onBefore" of sw-shim-host-owner override #2 threw and is skipped for this run.',
+            '[host deletion:test] "onBefore" of sw-shim-host-owner override #2 failed and is skipped for this run.',
             expect.any(Error),
         );
 

@@ -24,8 +24,10 @@ describe('src/app/composables/hosts/criteria-host', () => {
         const host = useCriteriaHost('product');
         const coreCriteria = new Criteria(1, 1);
 
-        host.modify((criteria) => {
-            criteria.addAssociation('warehouses').getAssociation('warehouseGroups').addAssociation('warehouses');
+        host.modify((draft) => {
+            draft.getAssociation('warehouseGroups').addAssociation('warehouses');
+
+            return draft.addAssociation('warehouses');
         });
 
         const result = host.apply(coreCriteria);
@@ -41,15 +43,17 @@ describe('src/app/composables/hosts/criteria-host', () => {
     it('keeps paging and the root sorting with core', () => {
         const host = useCriteriaHost('product');
 
-        host.modify((criteria) => {
-            (criteria as unknown as { setLimit: (limit: number) => void }).setLimit(500);
+        host.modify((draft) => {
+            (draft as unknown as { setLimit: (limit: number) => void }).setLimit(500);
+
+            return draft;
         });
 
         const result = host.apply(new Criteria(1, 25));
 
         expect(result.getLimit()).toBe(25);
         expect(console.error).toHaveBeenCalledWith(
-            '[host criteria:product] "modify" of core threw and is skipped for this run.',
+            '[host criteria:product] "modify" of core failed and is skipped for this run.',
             new Error('[criteria host] "setLimit" is not available on a criteria draft.'),
         );
     });
@@ -60,8 +64,10 @@ describe('src/app/composables/hosts/criteria-host', () => {
     it('allows sorting associations', () => {
         const host = useCriteriaHost('product');
 
-        host.modify((criteria) => {
-            criteria.getAssociation('media').addSorting(Criteria.sort('position'));
+        host.modify((draft) => {
+            draft.getAssociation('media').addSorting(Criteria.sort('position'));
+
+            return draft;
         });
 
         const result = host.apply(new Criteria(1, 1));
@@ -75,11 +81,9 @@ describe('src/app/composables/hosts/criteria-host', () => {
     it('drops only the changes of a hook that throws', () => {
         const host = useCriteriaHost('product');
 
-        host.modify((criteria) => {
-            criteria.addAssociation('kept');
-        });
-        host.modify((criteria) => {
-            criteria.addAssociation('dropped');
+        host.modify((draft) => draft.addAssociation('kept'));
+        host.modify((draft) => {
+            draft.addAssociation('dropped');
             throw new Error('bug');
         });
 
@@ -92,15 +96,35 @@ describe('src/app/composables/hosts/criteria-host', () => {
     /**
      * @characterization
      */
+    it('drops the changes of a hook that does not return its draft', () => {
+        const host = useCriteriaHost('product');
+
+        host.modify(((draft: CriteriaDraft) => {
+            draft.addAssociation('dropped');
+        }) as never);
+        host.modify(((draft: CriteriaDraft) => draft.getAssociation('media').addAssociation('dropped')) as never);
+
+        const result = host.apply(new Criteria(1, 1));
+
+        expect(result.hasAssociation('dropped')).toBe(false);
+        expect(result.hasAssociation('media')).toBe(false);
+        expect(console.error).toHaveBeenCalledTimes(2);
+        expect(console.error).toHaveBeenCalledWith(
+            '[host criteria:product] "modify" of core failed and is skipped for this run.',
+            new Error('modify must return the draft it received, e.g. `return draft.addAssociation(…)`.'),
+        );
+    });
+
+    /**
+     * @characterization
+     */
     it('rebuilds a computed that applies it when a hook is registered later', () => {
         const host = useCriteriaHost('product');
         const criteria = computed(() => host.apply(new Criteria(1, 1)));
 
         expect(criteria.value.hasAssociation('late')).toBe(false);
 
-        host.modify((draft: CriteriaDraft) => {
-            draft.addAssociation('late');
-        });
+        host.modify((draft) => draft.addAssociation('late'));
 
         expect(criteria.value.hasAssociation('late')).toBe(true);
     });

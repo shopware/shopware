@@ -75,9 +75,7 @@ describe('module/sw-product/page/sw-product-detail hosts', () => {
     it('loads what a plugin adds to the product criteria', async () => {
         const { wrapper } = await createWrapper(jest.fn());
 
-        wrapper.vm.criteria.modify((criteria) => {
-            criteria.addAssociation('warehouses');
-        });
+        wrapper.vm.criteria.modify((draft) => draft.addAssociation('warehouses'));
 
         expect(wrapper.vm.productCriteria.hasAssociation('warehouses')).toBe(true);
     });
@@ -95,6 +93,7 @@ describe('module/sw-product/page/sw-product-detail hosts', () => {
         });
         wrapper.vm.save.modify((request) => {
             calls.push(`modify ${request.entity.id}`);
+            return request;
         });
         wrapper.vm.save.onSuccess(({ result }) => {
             calls.push(`onSuccess persisted=${String(result.persisted)}`);

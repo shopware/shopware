@@ -52,8 +52,9 @@ describe('src/app/composables/hosts/action-host', () => {
         host.onBefore(() => {
             calls.push('onBefore');
         });
-        host.modify(() => {
+        host.modify((request) => {
             calls.push('modify');
+            return request;
         });
 
         await host.run(
@@ -78,12 +79,14 @@ describe('src/app/composables/hosts/action-host', () => {
     /**
      * @characterization
      */
-    it('passes the modified request to onBefore and the step', async () => {
+    it('chains the requests modify returns and passes the last one to onBefore and the step', async () => {
         const { host, step } = createHost();
         const seen: string[][] = [];
 
+        host.modify((request) => ({ ...request, ids: request.ids.filter((id) => id !== 'blocked') }));
         host.modify((request) => {
-            request.ids = request.ids.filter((id) => id !== 'blocked');
+            seen.push([...request.ids]);
+            return { ...request, ids: [...request.ids, 'added'] };
         });
         host.onBefore((request) => {
             seen.push([...request.ids]);
@@ -91,9 +94,51 @@ describe('src/app/composables/hosts/action-host', () => {
 
         const report = await host.run({ ids: ['a', 'blocked'] });
 
-        expect(seen).toEqual([['a']]);
+        expect(seen).toEqual([['a'], ['a', 'added']]);
+        expect(step).toHaveBeenCalledWith({ ids: ['a', 'added'] }, expect.any(AbortSignal));
+        expect(report).toMatchObject({ status: 'success', result: { deleted: ['a', 'added'] } });
+    });
+
+    /**
+     * @characterization
+     */
+    it('drops the change of a modify that returns nothing and reports it', async () => {
+        const { host, step } = createHost();
+
+        runAsHostOwner(plugin, () => {
+            host.modify(((request: Request) => {
+                request.ids.filter((id) => id !== 'a');
+            }) as never);
+        });
+
+        const report = await host.run({ ids: ['a'] });
+
         expect(step).toHaveBeenCalledWith({ ids: ['a'] }, expect.any(AbortSignal));
-        expect(report).toMatchObject({ status: 'success', result: { deleted: ['a'] } });
+        expect(report.status).toBe('success');
+        expect(console.error).toHaveBeenCalledWith(
+            '[host deletion:test] "modify" of sw-product-list override #1 failed and is skipped for this run.',
+            new Error('modify must return the request the run continues with, or `stop()`.'),
+        );
+    });
+
+    /**
+     * @characterization
+     */
+    it('hands modify a frozen request, so editing it in place fails loudly', async () => {
+        const { host, step } = createHost();
+
+        host.modify(((request: Request) => {
+            request.ids.push('added');
+            return request;
+        }) as never);
+
+        await host.run({ ids: ['a'] });
+
+        expect(step).toHaveBeenCalledWith({ ids: ['a'] }, expect.any(AbortSignal));
+        expect(console.error).toHaveBeenCalledWith(
+            '[host deletion:test] "modify" of core failed and is skipped for this run.',
+            expect.any(TypeError),
+        );
     });
 
     /**
@@ -120,8 +165,7 @@ describe('src/app/composables/hosts/action-host', () => {
         const laterHookOfSamePlugin = jest.fn();
 
         runAsHostOwner(plugin, () => {
-            host.modify((request) => {
-                request.ids = [];
+            host.modify(() => {
                 throw new Error('bug');
             });
             host.onSuccess(laterHookOfSamePlugin);
@@ -133,7 +177,7 @@ describe('src/app/composables/hosts/action-host', () => {
         expect(laterHookOfSamePlugin).not.toHaveBeenCalled();
         expect(report.status).toBe('success');
         expect(console.error).toHaveBeenCalledWith(
-            '[host deletion:test] "modify" of sw-product-list override #1 threw and is skipped for this run.',
+            '[host deletion:test] "modify" of sw-product-list override #1 failed and is skipped for this run.',
             expect.any(Error),
         );
     });
@@ -147,9 +191,7 @@ describe('src/app/composables/hosts/action-host', () => {
         const refresh = jest.fn();
 
         host.onError(onError);
-        host.modify((_request, { stop }) => {
-            stop({ errorMessage: 'Nothing left to delete.' });
-        });
+        host.modify((_request, { stop }) => stop({ errorMessage: 'Nothing left to delete.' }));
 
         const report = await host.run({ ids: ['a'] }, { refresh });
 
@@ -171,13 +213,15 @@ describe('src/app/composables/hosts/action-host', () => {
         const { host } = createHost();
         let run = 0;
 
-        host.modify((_request, { onSuccess }) => {
+        host.modify((request, { onSuccess }) => {
             run += 1;
             const thisRun = run;
 
             if (thisRun === 1) {
                 onSuccess(() => ({ messages: [{ variant: 'info', message: `run ${thisRun}` }] }));
             }
+
+            return request;
         });
 
         const first = await host.run({ ids: ['a'] });
@@ -291,10 +335,7 @@ describe('src/app/composables/hosts/action-host', () => {
             afterWork();
             return result;
         });
-        host.wrap((_request, { stop }) => {
-            stop();
-            return Promise.resolve({ deleted: [] });
-        });
+        host.wrap((_request, { stop }) => Promise.resolve(stop()));
 
         const report = await host.run({ ids: ['a'] });
 
@@ -329,7 +370,7 @@ describe('src/app/composables/hosts/action-host', () => {
 
         host.modify((_request, context) => {
             signal = context.signal;
-            context.stop();
+            return context.stop();
         });
 
         await host.run({ ids: ['a'] });

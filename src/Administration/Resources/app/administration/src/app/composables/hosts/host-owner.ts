@@ -60,11 +60,12 @@ export function createOverrideOwner(componentName: string, index: number): HostO
 }
 
 /**
- * Reports a hook that threw. A throw is treated as a bug, not a decision: the owner is skipped for
- * the rest of the run instead of failing it. `stop()` is the way to end a run on purpose.
+ * Reports a hook that threw or returned something unusable. Either is treated as a bug, not a
+ * decision: the owner is skipped for the rest of the run instead of failing it. `stop()` is the way
+ * to end a run on purpose.
  *
  * @private
  */
 export function reportHookError(hostId: string, hook: string, owner: HostOwner, error: unknown): void {
-    console.error(`[host ${hostId}] "${hook}" of ${owner.name} threw and is skipped for this run.`, error);
+    console.error(`[host ${hostId}] "${hook}" of ${owner.name} failed and is skipped for this run.`, error);
 }

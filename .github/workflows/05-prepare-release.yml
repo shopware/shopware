@@ -29,13 +29,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: "v6.7.17.1"
           fetch-depth: "0"
           fetch-tags: "true"
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: 8.2
+          php-version: 8.5
           coverage: none
           extensions: gd, xml, dom, curl, pdo, mysqli, mbstring, pdo_mysql, bcmath
 
@@ -82,7 +83,7 @@ jobs:
   split:
     needs: build
     runs-on: ubuntu-24.04
-    environment: ${{ format('manyrepos_{0}', github.ref_type) }}
+    environment: 'manyrepos_tag'
     # we use this image to get an older git version, which does not suffer from a performance regression
     container: node:lts-alpine3.19
     if: github.repository == 'shopware/shopware'
@@ -108,6 +109,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: "v6.7.17.1"
           fetch-depth: "0"
           fetch-tags: "true"
 
@@ -140,17 +142,16 @@ jobs:
 
       - name: Require core version
         run: |
-          bash .github/bin/split.bash require_core_version "${{ matrix.package }}" "${{ github.ref_name }}" ${{ github.ref_type }}
+          bash .github/bin/split.bash require_core_version "${{ matrix.package }}" "v6.7.17.1" tag
 
       - name: Commit assets
         if: matrix.package != 'core'
         run: |
-          bash .github/bin/split.bash commit "${{ matrix.package }}" "${{ github.ref_name }} (+ assets)"
+          bash .github/bin/split.bash commit "${{ matrix.package }}" "v6.7.17.1 (+ assets)"
 
       - name: Tag commit
-        if: github.ref_type == 'tag'
         run: |
-          bash .github/bin/split.bash tag "${{ matrix.package }}" "${{ github.ref_name }}"
+          bash .github/bin/split.bash tag "${{ matrix.package }}" "v6.7.17.1"
 
       - name: Diff
         if: matrix.package != 'core'
@@ -159,25 +160,9 @@ jobs:
           git -C repos/${{ matrix.package }} log -n 2
           git -C repos/${{ matrix.package }} diff @^.. | head -n 100
 
-      - name: Create temporary branch
-        if: github.ref_type != 'tag' && !github.ref_protected
-        run: |
-          bash .github/bin/split.bash branch "${{ matrix.package }}" "tmp-${{ github.sha }}"
-
-      - name: Create named branch
-        if: github.ref_type != 'tag' && github.ref_protected
-        run: |
-          bash .github/bin/split.bash branch "${{ matrix.package }}" "${{ github.ref_name }}"
-
       - name: Push
-        if: github.ref_type == 'tag' || github.ref_protected
         run: |
-          bash .github/bin/split.bash push "${{ matrix.package }}" https://x-access-token:${{ steps.sts-shopware-split.outputs.token }}@github.com/shopware "${{ github.ref_name }}"
-
-      - name: Push temporary branch
-        if: github.ref_type != 'tag' && !github.ref_protected && !env.ACT
-        run: |
-          bash .github/bin/split.bash push "${{ matrix.package }}" https://x-access-token:${{ steps.sts-shopware-split.outputs.token }}@github.com/shopware "tmp-${{ github.sha }}"
+          bash .github/bin/split.bash push "${{ matrix.package }}" https://x-access-token:${{ steps.sts-shopware-split.outputs.token }}@github.com/shopware "v6.7.17.1"
 
   draft-release-notes:
     needs: split
@@ -194,10 +179,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # set dry run if it's not a tag
-          DRY_RUN: ${{ github.ref_type != 'tag' && '1' || '' }}
+          DRY_RUN: ''
         run: |
           echo DRY_RUN: "${DRY_RUN}"
-          bash .github/bin/create_github_release.bash draft "${{ github.ref_name }}"
+          bash .github/bin/create_github_release.bash draft "v6.7.17.1"
 
   create-sbp-release:
     needs: split
@@ -210,7 +195,7 @@ jobs:
       SBP_API_URL: ${{ secrets[format('SBP_API_URL_{0}', matrix.sbp-environment)] }}
       SBP_TOKEN: ${{ secrets[format('SBP_API_TOKEN_{0}', matrix.sbp-environment)] }}
       # set dry run if it's not a tag
-      DRY_RUN: ${{ github.ref_type != 'tag' && '1' || '' }}
+      DRY_RUN: ''
     continue-on-error: true
     steps:
       - name: Checkout
@@ -218,7 +203,7 @@ jobs:
       - name: Create sbp release
         run: |
           echo DRY_RUN: "${DRY_RUN}"
-          bash .github/bin/sbp_release.bash create "${{ github.ref_type == 'tag' && github.ref_name || 'v6.7.9999999.9999999-dev' }}"
+          bash .github/bin/sbp_release.bash create "v6.7.17.1"
 
   update-milestones:
     needs: split

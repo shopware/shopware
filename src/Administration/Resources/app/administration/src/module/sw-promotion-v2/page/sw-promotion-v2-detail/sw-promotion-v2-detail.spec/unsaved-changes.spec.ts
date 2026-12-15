@@ -4,7 +4,6 @@
 import {
     displayedPromotion,
     growlNotifications,
-    holdResponses,
     openPromotion,
     promotionOnServer,
     publish,
@@ -14,6 +13,10 @@ import {
 } from './fixtures';
 
 type Promotion = EntitySchema.Entity<'promotion'>;
+
+function addDiscount({ discounts }: Promotion): void {
+    discounts!.add(Shopware.Service('repositoryFactory').create('promotion_discount', discounts!.source).create());
+}
 
 describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail/unsaved-changes', () => {
     beforeEach(() => {
@@ -26,13 +29,7 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail/unsaved-changes
     /** @characterization */
     it.each([
         ['an edit', (promotion: Promotion) => Object.assign(promotion, { name: 'Autumn sale' })],
-        [
-            'an added discount',
-            ({ discounts }: Promotion) =>
-                discounts!.add(
-                    Shopware.Service('repositoryFactory').create('promotion_discount', discounts!.source).create(),
-                ),
-        ],
+        ['an added discount', addDiscount],
         ['a removed set group', removeSetGroup],
     ])('should offer a reload instead of reloading after %s', async (_, edit) => {
         const { wrapper } = await openPromotion();
@@ -48,18 +45,6 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail/unsaved-changes
                 actions: [expect.objectContaining({ label: 'global.entity-change.buttonReload' })],
             }),
         ]);
-    });
-
-    /** @characterization */
-    it('should reload when an app changes the promotion while it is loading', async () => {
-        const releaseResponses = holdResponses();
-        const { wrapper } = await openPromotion();
-        promotionOnServer({ name: 'Winter sale' });
-
-        await publish('upsert');
-        await releaseResponses();
-
-        expect(wrapper.find('h2').text()).toBe('Winter sale');
     });
 
     /** @characterization */

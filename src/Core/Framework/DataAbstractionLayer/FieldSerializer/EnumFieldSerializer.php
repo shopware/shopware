@@ -13,7 +13,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\DataStack\KeyValuePair;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 use Symfony\Component\Validator\Constraints\IsNull;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -60,8 +59,6 @@ class EnumFieldSerializer extends AbstractFieldSerializer
 
     /**
      * @param StringField $field
-     *
-     * @return list<Constraint>
      */
     protected function getConstraints(Field $field): array
     {

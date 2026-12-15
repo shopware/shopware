@@ -15,7 +15,7 @@ function createCategory(id: string, parentId: string | null, childCount = 0) {
         name: id,
         parentId,
         childCount,
-        afterCategoryId: null,
+        afterCategoryId: null as string | null,
         path: null as string | null,
         navigationSalesChannels: [] as SalesChannel[],
         footerSalesChannels: [] as SalesChannel[],
@@ -265,7 +265,7 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
             await report('delete', 'shoes');
             expect(wrapper.emitted('category-checked-elements-count')?.at(-1)).toEqual([1]);
 
-            Shopware.Store.get('swCategoryDetail').categoriesToDelete = null;
+            Shopware.Store.get('swCategoryDetail').categoriesToDelete = null as never;
             await flushPromises();
             await wrapper.get('.sw-modal .mt-button--critical').trigger('click');
             await flushPromises();

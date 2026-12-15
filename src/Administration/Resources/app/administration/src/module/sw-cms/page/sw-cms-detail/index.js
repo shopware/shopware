@@ -1,4 +1,5 @@
 import useDetailPageEntityChange from 'src/app/composables/use-detail-page-entity-change';
+import useNotification from 'src/app/composables/use-notification';
 import template from './sw-cms-detail.html.twig';
 import './sw-cms-detail.scss';
 
@@ -12,6 +13,7 @@ const { warn } = Shopware.Utils.debug;
 const { Criteria } = Shopware.Data;
 const { CMS } = Shopware.Constants;
 const debounceTimeout = 800;
+const listingRoute = { name: 'sw.cms.index' };
 
 /**
  * @private
@@ -299,6 +301,7 @@ export default {
             return Shopware.Context.api;
         },
 
+        /** @private */
         isLiveVersion() {
             return this.page.versionId === Shopware.Context.api.liveVersionId;
         },
@@ -326,7 +329,7 @@ export default {
             reload: () => this.loadPage(this.pageId),
             hasUnsavedChanges: () => this.hasUnsavedChanges(),
             isSaving: () => this.isLoading,
-            listingRoute: { name: 'sw.cms.index' },
+            listingRoute,
         });
         this.createdComponent();
     },
@@ -396,7 +399,7 @@ export default {
                 const page = await this.pageRepository.get(pageId, Shopware.Context.api, this.loadPageCriteria);
 
                 if (!page) {
-                    await this.onPageNotFound();
+                    this.onPageNotFound();
 
                     return;
                 }
@@ -424,17 +427,17 @@ export default {
             }
         },
 
-        async onPageNotFound() {
+        /** @private */
+        onPageNotFound() {
             // Whoever leaves the editor, such as an app that reported the deletion, already decided what comes next.
             if (this.isLeaving) {
                 return;
             }
 
-            this.createNotificationError({
+            void this.$router.push(listingRoute);
+            useNotification().createNotificationError({
                 message: this.$t('sw-cms.detail.notification.messageLayoutNotFound'),
             });
-
-            await this.$router.push({ name: 'sw.cms.index' });
         },
 
         async hydratePage() {

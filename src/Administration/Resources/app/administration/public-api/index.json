@@ -15395,6 +15395,22 @@
                 "sw_settings_store_smart_bar_header_title_text"
             ]
         },
+        "sw-settings-system-check-administration": {
+            "file": "module/sw-settings-system-check/component/sw-settings-system-check-administration",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_check_administration"
+            ]
+        },
+        "sw-settings-system-check-app-url": {
+            "file": "module/sw-settings-system-check/component/sw-settings-system-check-app-url",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_check_app_url"
+            ]
+        },
         "sw-settings-system-check-check-default": {
             "file": "module/sw-settings-system-check/component/sw-settings-system-check-check-default",
             "visibility": "private",
@@ -15433,12 +15449,36 @@
                 "sw_settings_system_check_index_summary"
             ]
         },
+        "sw-settings-system-check-locales": {
+            "file": "module/sw-settings-system-check/component/sw-settings-system-check-locales",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_check_locales"
+            ]
+        },
+        "sw-settings-system-check-request": {
+            "file": "module/sw-settings-system-check/component/sw-settings-system-check-request",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_check_request"
+            ]
+        },
         "sw-settings-system-check-section": {
             "file": "module/sw-settings-system-check/component/sw-settings-system-check-section",
             "visibility": "private",
             "extends": null,
             "blocks": [
                 "sw_settings_system_check_section"
+            ]
+        },
+        "sw-settings-system-check-storefront-pages": {
+            "file": "module/sw-settings-system-check/component/sw-settings-system-check-storefront-pages",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_system_check_storefront_pages"
             ]
         },
         "sw-settings-system-check-values": {
@@ -44950,6 +44990,21 @@
         "sw-settings-store.general.textHeadline": [
             "sw-settings-store"
         ],
+        "sw-settings-system-check.administration.missing": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.administration.no-scripts": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.administration.not-loading": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.app-url.ERROR": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.app-url.WARNING": [
+            "sw-settings-system-check"
+        ],
         "sw-settings-system-check.category.AUXILIARY.description": [
             "sw-settings-system-check"
         ],
@@ -44989,6 +45044,24 @@
         "sw-settings-system-check.check-row.run": [
             "sw-settings-system-check"
         ],
+        "sw-settings-system-check.check.AdministrationReadiness": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.check.AppUrlVerification": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.check.LocalesReadiness": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.check.ProductDetailReadiness": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.check.ProductListingReadiness": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.check.SalesChannelsReadiness": [
+            "sw-settings-system-check"
+        ],
         "sw-settings-system-check.general.description": [
             "sw-settings-system-check"
         ],
@@ -45019,6 +45092,105 @@
         "sw-settings-system-check.index.run-all": [
             "sw-settings-system-check"
         ],
+        "sw-settings-system-check.locales.codes": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.locales.summary": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.AdministrationReadiness.FAILURE": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.AdministrationReadiness.OK": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.AppUrlVerification.ERROR": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.AppUrlVerification.OK": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.AppUrlVerification.WARNING": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.LocalesReadiness.OK": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.LocalesReadiness.WARNING": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.ProductDetailReadiness.ERROR": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.ProductDetailReadiness.FAILURE": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.ProductDetailReadiness.OK": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.ProductListingReadiness.ERROR": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.ProductListingReadiness.FAILURE": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.ProductListingReadiness.OK": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.SalesChannelsReadiness.ERROR": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.SalesChannelsReadiness.FAILURE": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.message.SalesChannelsReadiness.OK": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.request.duration": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.request.failed": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.request.no-response": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.request.ok": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.AdministrationReadiness.action": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.AdministrationReadiness.impact": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.AppUrlVerification.impact": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.LocalesReadiness.action": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.LocalesReadiness.impact": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.ProductDetailReadiness.action": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.ProductDetailReadiness.impact": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.ProductListingReadiness.action": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.ProductListingReadiness.impact": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.SalesChannelsReadiness.action": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.resolution.SalesChannelsReadiness.impact": [
+            "sw-settings-system-check"
+        ],
         "sw-settings-system-check.resolution.resolve": [
             "sw-settings-system-check"
         ],
@@ -45047,6 +45219,9 @@
             "sw-settings-system-check"
         ],
         "sw-settings-system-check.status.UNKNOWN": [
+            "sw-settings-system-check"
+        ],
+        "sw-settings-system-check.storefront-pages.summary": [
             "sw-settings-system-check"
         ],
         "sw-settings-system-check.summary.attention": [

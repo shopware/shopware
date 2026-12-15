@@ -1,0 +1,55 @@
+{% block sw_settings_system_check_check_details %}
+<div class="sw-settings-system-check-check-details">
+    <template v-if="showsResolution">
+        <sw-settings-system-check-section
+            v-if="summary"
+            :title="$t('sw-settings-system-check.section.what-happened')"
+        >
+            <template
+                v-if="actionOnTop"
+                #action
+            >
+                <slot name="action">
+                    <mt-button
+                        v-if="resolveRoute"
+                        variant="secondary"
+                        size="small"
+                        @click="resolve"
+                    >
+                        {{ actionLabel }}
+                    </mt-button>
+                </slot>
+            </template>
+
+            <p>{{ summary }}</p>
+        </sw-settings-system-check-section>
+
+        <sw-settings-system-check-section :title="$t('sw-settings-system-check.section.what-to-do')">
+            <template
+                v-if="!actionOnTop"
+                #action
+            >
+                <slot name="action">
+                    <mt-button
+                        v-if="resolveRoute"
+                        variant="secondary"
+                        size="small"
+                        @click="resolve"
+                    >
+                        {{ actionLabel }}
+                    </mt-button>
+                </slot>
+            </template>
+
+            <p>{{ impactText }}</p>
+        </sw-settings-system-check-section>
+    </template>
+
+    <sw-settings-system-check-section
+        v-if="$slots.default"
+        :title="$t('sw-settings-system-check.section.details')"
+    >
+        <slot></slot>
+    </sw-settings-system-check-section>
+</div>
+{% endblock %}

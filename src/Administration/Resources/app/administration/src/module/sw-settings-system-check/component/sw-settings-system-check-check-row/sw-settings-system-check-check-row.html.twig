@@ -1,0 +1,76 @@
+{% block sw_settings_system_check_check_row %}
+<mt-collapsible
+    class="sw-settings-system-check-check-row"
+    :open="isOpen && hasPanel"
+    :disabled="!hasPanel"
+    @update:open="$emit('toggle', check.name)"
+>
+    {% block sw_settings_system_check_check_row_summary %}
+    <div class="sw-settings-system-check-check-row__summary">
+        <mt-collapsible-trigger
+            type="button"
+            class="sw-settings-system-check-check-row__toggle"
+        >
+            <mt-badge
+                class="sw-settings-system-check-check-row__status"
+                :variant="statusColor"
+                status-indicator
+            >
+                {{ $t(statusLabel) }}
+            </mt-badge>
+
+            <span class="sw-settings-system-check-check-row__name">
+                <strong>{{ label }}</strong>
+                <span class="sw-settings-system-check-check-row__meta">
+                    <span
+                        v-tooltip="{ message: categoryDescription, width: 280 }"
+                        class="sw-settings-system-check-check-row__meta-category"
+                    >
+                        {{ $t('sw-settings-system-check.check-row.category-line', { category: categoryName }) }}
+                    </span>
+
+                </span>
+            </span>
+
+            <span class="sw-settings-system-check-check-row__message">
+                <span>{{ message }}</span>
+                <span
+                    v-if="checkedAt"
+                    class="sw-settings-system-check-check-row__checked-at"
+                >
+                    {{ checkedAtLabel }}
+                </span>
+            </span>
+        </mt-collapsible-trigger>
+
+        <mt-button
+            variant="secondary"
+            size="small"
+            :is-loading="isRunning"
+            @click="$emit('run', check.name)"
+        >
+            {{ $t('sw-settings-system-check.check-row.run') }}
+        </mt-button>
+    </div>
+    {% endblock %}
+
+    {% block sw_settings_system_check_check_row_panel %}
+    <mt-collapsible-content v-if="hasPanel">
+        <div class="sw-settings-system-check-check-row__panel">
+            <component
+                :is="resultComponent"
+                v-if="check.result"
+                :check="check"
+            />
+
+            <sw-settings-system-check-section
+                v-else
+                :title="$t('sw-settings-system-check.section.what-to-do')"
+            >
+                <p>{{ $t('sw-settings-system-check.check-row.not-run') }}</p>
+            </sw-settings-system-check-section>
+        </div>
+    </mt-collapsible-content>
+    {% endblock %}
+</mt-collapsible>
+{% endblock %}

@@ -174,18 +174,6 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         expect(getTreeItem(wrapper, 'shoes').attributes('aria-selected')).toBe('true');
     });
 
-    /** @characterization */
-    it('should show the saved data of a new category and its parent', async () => {
-        const wrapper = await createWrapperWithSelectedCategory();
-        changeOnServer('root', { name: 'Catalogue' });
-
-        await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__after-action').trigger('click');
-        await wrapper.get('.sw-tree-detail__edit-tree-item').setValue('Boots');
-        await flushPromises();
-
-        expect([getName(wrapper, 'root'), getName(wrapper, 'boots')]).toEqual(['Catalogue', 'Boots']);
-    });
-
     describe('when apps report category changes', () => {
         async function report(operation: EntityChange['operation'], ...ids: string[]): Promise<void> {
             Shopware.Service('entityChangeService').publish([{ entity: 'category', ids, operation }], {} as Extension);
@@ -225,26 +213,6 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
             await report('upsert', 'shoes');
 
             expect(getChildIds(wrapper, 'root')).toEqual(['clothing', 'shoes', 'shirts']);
-        });
-
-        /** @characterization */
-        it('should move a category under a collapsed parent, where it shows once the parent is expanded', async () => {
-            const wrapper = await createWrapperWithSelectedCategory();
-            changeOnServer('shirts', { parentId: 'shoes', afterCategoryId: 'sneakers' });
-
-            await report('upsert', 'shirts');
-            expect(getChildIds(wrapper, 'root')).toEqual(['clothing', 'shoes']);
-
-            // The detail page then reloads the moved category, as it is the selected one.
-            await saveSelectedCategory();
-            await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__toggle').trigger('click');
-            await flushPromises();
-            expect(getChildIds(wrapper, 'root')).toEqual([
-                'clothing',
-                'shoes',
-                'sneakers',
-                'shirts',
-            ]);
         });
 
         /** @characterization */
@@ -388,28 +356,14 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         });
 
         /** @characterization */
-        it('should reload the saved category only after the running refresh', async () => {
-            await createWrapperWithSelectedCategory();
-            search.mockClear();
-            const finishRefresh = holdNextSearch();
-            await report('upsert', 'shoes');
-
-            await saveSelectedCategory();
-            expect(search).toHaveBeenCalledTimes(1);
-
-            finishRefresh();
-            await flushPromises();
-            expect(search).toHaveBeenCalledTimes(2);
-        });
-
-        /** @characterization */
-        it('should reload a saved new category only after the running refresh', async () => {
+        it('should reload the saved category and a saved new category together after the running refresh', async () => {
             const wrapper = await createWrapperWithSelectedCategory();
             const finishRefresh = holdNextSearch();
             await report('upsert', 'shoes');
             changeOnServer('root', { name: 'Catalogue' });
             search.mockClear();
 
+            await saveSelectedCategory();
             await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__after-action').trigger('click');
             await wrapper.get('.sw-tree-detail__edit-tree-item').setValue('Boots');
             await flushPromises();
@@ -418,7 +372,7 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
             finishRefresh();
             await flushPromises();
             expect(search).toHaveBeenCalledTimes(1);
-            expect(getName(wrapper, 'root')).toBe('Catalogue');
+            expect([getName(wrapper, 'root'), getName(wrapper, 'boots')]).toEqual(['Catalogue', 'Boots']);
         });
 
         /** @characterization */

@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\DependencyInjection\CompilerPass;
 
 use PHPUnit\Framework\Attributes\CoversTrait;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\CompilerPassConfigTrait;
 use Shopware\Core\Framework\Log\Package;
@@ -19,6 +20,7 @@ use Symfony\Component\DependencyInjection\ParameterBag\EnvPlaceholderParameterBa
 #[CoversTrait(CompilerPassConfigTrait::class)]
 class CompilerPassConfigTraitTest extends TestCase
 {
+    #[DoesNotPerformAssertions]
     public function testAutoConfigure(): void
     {
         $parameterBag = new EnvPlaceholderParameterBag();
@@ -35,7 +37,6 @@ class CompilerPassConfigTraitTest extends TestCase
         $container->addCompilerPass(new ValidateEnvPlaceholdersPass());
         $container->addCompilerPass(new ExampleCompilerPass());
 
-        $this->expectNotToPerformAssertions();
         $container->compile(true);
     }
 }

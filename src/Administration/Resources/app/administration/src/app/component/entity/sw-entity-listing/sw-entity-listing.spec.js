@@ -303,4 +303,35 @@ describe('src/app/component/entity/sw-entity-listing', () => {
         await wrapper.vm.doSearch();
         expect(wrapper.vm.repository.search).toHaveBeenCalledWith(dataSource.criteria, dataSource.context);
     });
+
+    describe('when an app reports changes to the listed entity', () => {
+        const copilot = { name: 'Copilot', baseUrl: 'https://app.example', permissions: {}, type: 'app' };
+        let wrapper;
+
+        async function publish(operation) {
+            Shopware.Service('entityChangeService').publish([{ entity: 'product', ids: ['id1'], operation }], copilot);
+            await flushPromises();
+        }
+
+        beforeEach(async () => {
+            wrapper = await createWrapper({
+                repository: { entityName: 'product', search: () => {} },
+                preSelection: { id1: { id: 'id1' }, id2: { id: 'id2' } },
+            });
+        });
+
+        /** @characterization */
+        it('drops deleted items from the selection', async () => {
+            await publish('delete');
+
+            expect(wrapper.get('.sw-data-grid__bulk-selected-count').text()).toBe('1');
+        });
+
+        /** @characterization */
+        it('keeps updated items in the selection', async () => {
+            await publish('upsert');
+
+            expect(wrapper.get('.sw-data-grid__bulk-selected-count').text()).toBe('2');
+        });
+    });
 });

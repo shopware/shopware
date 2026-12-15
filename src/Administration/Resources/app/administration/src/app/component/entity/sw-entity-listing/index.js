@@ -203,12 +203,28 @@ export default {
         },
     },
 
+    beforeUnmount() {
+        Shopware.Service('entityChangeService').unsubscribe(this.repository.entityName, this.deselectDeletedItems);
+    },
+
     methods: {
         createdComponent() {
             this.$super('createdComponent');
 
             if (this.internalDataSource) {
                 this.applyResult(this.internalDataSource);
+            }
+
+            Shopware.Service('entityChangeService').subscribe(this.repository.entityName, this.deselectDeletedItems);
+        },
+
+        // Items that apps delete leave the selection, so bulk actions only target items that still exist.
+        deselectDeletedItems({ changes }) {
+            const deletedIds = changes.filter(({ operation }) => operation === 'delete').flatMap(({ ids }) => ids);
+            const kept = Object.entries(this.selection).filter(([id]) => !deletedIds.includes(id));
+
+            if (kept.length < this.selectionCount) {
+                this.selection = Object.fromEntries(kept);
             }
         },
 

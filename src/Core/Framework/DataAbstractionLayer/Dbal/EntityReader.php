@@ -29,6 +29,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ParentAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ParentFkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
@@ -137,6 +138,51 @@ class EntityReader implements EntityReaderInterface
     }
 
     /**
+     * @param array<string, mixed> $fieldsForPartialLoading
+     */
+    private function hasInheritedToManyField(EntityDefinition $definition, array $fieldsForPartialLoading): bool
+    {
+        if (!$definition->isInheritanceAware()) {
+            return false;
+        }
+
+        foreach (array_keys($fieldsForPartialLoading) as $propertyName) {
+            $field = $definition->getFields()->get($propertyName);
+
+            if (($field instanceof OneToManyAssociationField || $field instanceof ManyToManyAssociationField) && $field->is(Inherited::class)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<string, mixed> $fieldsForPartialLoading
+     *
+     * @return array<string, mixed>
+     */
+    private function addParentIdForInheritedToManyFields(EntityDefinition $definition, array $fieldsForPartialLoading): array
+    {
+        if ($this->hasInheritedToManyField($definition, $fieldsForPartialLoading)) {
+            $parentFkField = $definition->getFields()->filterInstance(ParentFkField::class)->first();
+            if ($parentFkField instanceof Field) {
+                $fieldsForPartialLoading[$parentFkField->getPropertyName()] = [];
+            }
+        }
+
+        foreach ($fieldsForPartialLoading as $propertyName => $nestedFields) {
+            $field = $definition->getFields()->get($propertyName);
+
+            if (($field instanceof ManyToOneAssociationField || $field instanceof OneToOneAssociationField) && \is_array($nestedFields) && $nestedFields !== []) {
+                $fieldsForPartialLoading[$propertyName] = $this->addParentIdForInheritedToManyFields($field->getReferenceDefinition(), $nestedFields);
+            }
+        }
+
+        return $fieldsForPartialLoading;
+    }
+
+    /**
      * @param EntityCollection<Entity> $collection
      * @param array<string, mixed> $fieldsForPartialLoading
      *
@@ -162,6 +208,10 @@ class EntityReader implements EntityReaderInterface
         // Do not re-use `$isPartialLoading` here, as this method could be called for associations
         // and only the initial call is relevant for marking the whole read as partial
         if ($fieldsForPartialLoading !== []) {
+            if ($context->considerInheritance()) {
+                $fieldsForPartialLoading = $this->addParentIdForInheritedToManyFields($definition, $fieldsForPartialLoading);
+            }
+
             $fields = $definition->getFields()->filter(static function (Field $field) use (&$fieldsForPartialLoading): bool {
                 if ($field->getFlag(PrimaryKey::class)) {
                     $fieldsForPartialLoading[$field->getPropertyName()] = [];

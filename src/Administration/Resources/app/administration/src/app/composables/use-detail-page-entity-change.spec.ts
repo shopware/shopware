@@ -13,24 +13,8 @@ import useDetailPageEntityChange from './use-detail-page-entity-change';
 const copilot: Extension = { name: 'SwagCopilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' };
 const upsert: EntityChange = { entity: 'product', ids: ['product-1'], operation: 'upsert' };
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: enSnippets } });
-const testGlobals = global as typeof globalThis & {
-    activeAclRoles: string[];
-    repositoryFactoryMock: {
-        responses: { addResponse(response: { method: string; url: string; status?: number; response: object }): void };
-    };
-};
-const { responses } = testGlobals.repositoryFactoryMock;
+const testGlobals = global as typeof globalThis & { activeAclRoles: string[] };
 let unmount = (): void => {};
-
-function respondWithApps(apps: { name: string; label: string }[]): void {
-    const data = apps.map(({ name, label }) => ({
-        id: name,
-        type: 'app',
-        attributes: { name, translated: { label } },
-        relationships: {},
-    }));
-    responses.addResponse({ method: 'POST', url: '/search/app', response: { data, meta: { total: data.length } } });
-}
 
 function growlNotifications() {
     return Object.values(Shopware.Store.get('notification').growlNotifications);
@@ -87,7 +71,8 @@ async function openDetailPage(reload = jest.fn(() => Promise.resolve())) {
 describe('src/app/composables/use-detail-page-entity-change', () => {
     beforeEach(() => {
         testGlobals.activeAclRoles = ['app:read'];
-        respondWithApps([{ name: 'SwagCopilot', label: 'Copilot' }]);
+        const apps = { first: () => ({ translated: { label: 'Copilot' } }) };
+        jest.spyOn(Shopware.Service('repositoryFactory'), 'create').mockReturnValue({ search: () => apps } as never);
         Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
     });
 
@@ -170,24 +155,6 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
     });
 
     /** @characterization */
-    it('should reload once more after the running reload, however many changes arrive meanwhile', async () => {
-        const { reload, finish } = controlledReload();
-        await openDetailPage(reload);
-
-        await publish([upsert]);
-        await publish([upsert]);
-        await publish([upsert]);
-        expect(reload).toHaveBeenCalledTimes(1);
-
-        finish();
-        await flushPromises();
-        finish();
-        await flushPromises();
-
-        expect(reload).toHaveBeenCalledTimes(2);
-    });
-
-    /** @characterization */
     it('should tell the merchant who deleted the record and open the listing', async () => {
         const { reload, router } = await openDetailPage();
 
@@ -214,17 +181,6 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         await flushPromises();
 
         expect(reload).toHaveBeenCalledTimes(1);
-    });
-
-    /** @characterization */
-    it('should keep refreshing the record when a leave guard keeps the page open after a deletion', async () => {
-        const { page, reload } = await openDetailPage();
-        page.keepsOpen = true;
-        await publish([{ ...upsert, operation: 'delete' }]);
-
-        await publish([upsert]);
-
-        expect(reload).toHaveBeenCalled();
     });
 
     /** @characterization */

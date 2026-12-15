@@ -1,8 +1,7 @@
 /**
  * @sw-package checkout
  */
-import { mount } from '@vue/test-utils';
-import type { VueWrapper } from '@vue/test-utils';
+import { mount, type VueWrapper } from '@vue/test-utils';
 import type { AxiosInstance } from 'axios';
 import type MockAdapter from 'axios-mock-adapter';
 import { defineComponent, h } from 'vue';
@@ -33,10 +32,7 @@ export const promotionView = defineComponent({ props: ['promotion'], render: () 
  * @private
  */
 export function promotionOnServer(attributes: Record<string, unknown> | null): void {
-    const relationship = (association: string) => ({
-        data: [],
-        links: { related: `/promotion/promotionId/${association}` },
-    });
+    const relationship = (name: string) => ({ data: [], links: { related: `/promotion/promotionId/${name}` } });
     const promotion = {
         id: 'promotionId',
         type: 'promotion',
@@ -76,14 +72,7 @@ export async function openPromotion() {
             plugins: [router],
             mocks: { $router: router },
             stubs: {
-                'sw-page': {
-                    template: `<div>
-                        <slot name="smart-bar-header" />
-                        <slot name="smart-bar-actions" />
-                        <slot name="language-switch" />
-                        <slot name="content" />
-                    </div>`,
-                },
+                'sw-page': { template: '<div><slot v-for="(_, name) in $slots" :key="name" :name="name" /></div>' },
                 'sw-card-view': { template: '<div><slot /></div>' },
             },
         },
@@ -110,16 +99,19 @@ export async function publish(operation: EntityChange['operation'], ids = ['prom
 }
 
 /**
- * Holds the server's answers until the returned function releases them.
+ * Holds the server's next answer until the returned function releases it. Later answers pass.
  * @private
  */
-export function holdResponses(): () => Promise<void> {
+export function holdNextResponse(): () => Promise<void> {
     const { interceptors } = testGlobals.repositoryFactoryMock.httpClient;
     let release = () => {};
     const released = new Promise<void>((resolve) => {
         release = resolve;
     });
-    const interceptor = interceptors.response.use((response) => released.then(() => response));
+    const interceptor = interceptors.response.use((response) => {
+        interceptors.response.eject(interceptor);
+        return released.then(() => response);
+    });
 
     return async () => {
         interceptors.response.eject(interceptor);

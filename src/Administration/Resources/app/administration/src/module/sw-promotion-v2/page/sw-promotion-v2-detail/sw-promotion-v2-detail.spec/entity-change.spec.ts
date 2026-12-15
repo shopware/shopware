@@ -4,7 +4,7 @@
 import {
     displayedPromotion,
     growlNotifications,
-    holdResponses,
+    holdNextResponse,
     openPromotion,
     promotionOnServer,
     promotionView,
@@ -46,7 +46,7 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail/entity-change',
         serverAcceptsSaves();
         const { wrapper } = await openPromotion();
         displayedPromotion(wrapper).name = 'Autumn sale';
-        const releaseResponses = holdResponses();
+        const releaseResponses = holdNextResponse();
 
         await wrapper.find('.sw-promotion-v2-detail__save-action').trigger('click');
         await publish('upsert');
@@ -56,9 +56,41 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail/entity-change',
     });
 
     /** @characterization */
+    it('should wait for the initial load, then reload the promotion once', async () => {
+        const { clientMock } = testGlobals.repositoryFactoryMock;
+        const releaseResponse = holdNextResponse();
+        const { wrapper } = await openPromotion();
+        promotionOnServer({ name: 'Winter sale' });
+        clientMock.resetHistory();
+
+        await publish('upsert');
+        await releaseResponse();
+
+        expect(wrapper.find('h2').text()).toBe('Winter sale');
+        expect(clientMock.history.post).toHaveLength(1);
+    });
+
+    /** @characterization */
+    it('should wait for a language switch load, then reload the promotion once', async () => {
+        const { clientMock } = testGlobals.repositoryFactoryMock;
+        const { wrapper } = await openPromotion();
+        const releaseResponse = holdNextResponse();
+        await wrapper.find('sw-language-switch').trigger('on-change');
+        await flushPromises();
+        promotionOnServer({ name: 'Winter sale' });
+        clientMock.resetHistory();
+
+        await publish('upsert');
+        await releaseResponse();
+
+        expect(wrapper.find('h2').text()).toBe('Winter sale');
+        expect(clientMock.history.post).toHaveLength(1);
+    });
+
+    /** @characterization */
     it('should disable saving while it reloads the promotion', async () => {
         const { wrapper } = await openPromotion();
-        const releaseResponses = holdResponses();
+        const releaseResponses = holdNextResponse();
 
         await publish('upsert');
         const disabledWhileReloading = wrapper.find('.sw-promotion-v2-detail__save-action').attributes('disabled');
@@ -70,7 +102,7 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail/entity-change',
     /** @characterization */
     it('should show the latest promotion when an app changes it again during a reload', async () => {
         const { wrapper } = await openPromotion();
-        const releaseResponses = holdResponses();
+        const releaseResponses = holdNextResponse();
         promotionOnServer({ name: 'Winter sale' });
         await publish('upsert');
 

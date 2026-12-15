@@ -166,12 +166,10 @@ export default {
         useDetailPageEntityChange({
             entity: 'promotion',
             getId: () => this.promotionId,
-            reload: () => {
-                this.isLoading = true;
-                return this.loadEntityData();
-            },
+            reload: () => this.loadEntityData(),
             hasUnsavedChanges: () => this.hasUnsavedChanges(),
-            isSaving: () => this.isSaving,
+            // Waits for any running save or load, then reloads: a load started before the app's write may be stale
+            isSaving: () => this.isSaving || this.isLoading,
             listingRoute: this.listingRoute,
         });
     },
@@ -210,6 +208,8 @@ export default {
             if (!this.promotionId) {
                 return Promise.resolve();
             }
+
+            this.isLoading = true;
 
             return this.promotionRepository
                 .get(this.promotionId, Shopware.Context.api, this.promotionCriteria)

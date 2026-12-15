@@ -5,9 +5,8 @@ import { shallowMount } from '@vue/test-utils';
 import { h } from 'vue';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import type { EntityChange } from 'src/app/service/entity-change.service';
-import type { Extension } from 'src/app/store/extensions.store';
+import { copilot } from 'src/module/sw-product/component/sw-product-variants/sw-product-variants-overview/sw-product-variants-overview.spec/fixtures';
 
-const copilot: Extension = { name: 'Copilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' };
 const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };
 const { responses } = (
     global as typeof globalThis & {

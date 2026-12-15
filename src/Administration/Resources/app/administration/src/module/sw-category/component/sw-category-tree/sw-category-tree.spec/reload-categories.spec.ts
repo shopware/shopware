@@ -246,6 +246,20 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         });
 
         /** @characterization */
+        it('should show a new subcategory of an expanded category whose subcategories were all deleted', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__toggle').trigger('click');
+            await flushPromises();
+            delete serverCategories.sneakers;
+            await report('delete', 'sneakers');
+            serverCategories.boots = createCategory('boots', 'shoes');
+
+            await report('upsert', 'boots');
+
+            expect(getChildIds(wrapper, 'shoes')).toEqual(['boots']);
+        });
+
+        /** @characterization */
         it('should remove a deleted category', async () => {
             const wrapper = await createWrapperWithSelectedCategory();
             delete serverCategories.shoes;

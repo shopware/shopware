@@ -100,12 +100,36 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
 
     describe('when an app reports changes', () => {
         /** @characterization */
-        it('reloads the promotions once with the current page and limit', async () => {
-            promotionSearch.mockClear().mockResolvedValueOnce(searchResult('summer'));
+        it('reloads the promotions once with the current search term, sorting and page', async () => {
+            wrapper.unmount();
+            promotionSearch.mockResolvedValue(searchResult('summer'));
+            wrapper = await createWrapper({ term: 'summer', sortBy: 'name', sortDirection: 'ASC' });
+            await flushPromises();
+            promotionSearch.mockClear();
 
             await publish(promotionChange);
 
-            expect(promotionSearch.mock.calls).toEqual([[expect.objectContaining({ page: 2, limit: 10 })]]);
+            expect(promotionSearch.mock.calls).toEqual([
+                [
+                    expect.objectContaining({
+                        page: 2,
+                        limit: 10,
+                        term: 'summer',
+                        sortings: [expect.objectContaining({ field: 'name', order: 'ASC' })] as unknown,
+                    }),
+                ],
+            ]);
+        });
+
+        /** @characterization */
+        it('goes back one page when deletions empty the current page', async () => {
+            promotionSearch
+                .mockResolvedValueOnce(Object.assign(searchResult(), { total: 10 }))
+                .mockResolvedValueOnce(searchResult('winter'));
+
+            await publish({ entity: 'promotion', ids: ['summer-id'], operation: 'delete' });
+
+            expect(router.replace.mock.lastCall?.[0]).toMatchObject({ query: { page: 1, limit: 10 } });
         });
 
         /** @characterization */

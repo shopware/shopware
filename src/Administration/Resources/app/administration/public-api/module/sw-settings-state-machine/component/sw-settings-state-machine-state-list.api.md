@@ -10,10 +10,44 @@ component sw-settings-state-machine-state-list  public  js
   source src/module/sw-settings-state-machine/component/sw-settings-state-machine-state-list/index.js
   template src/module/sw-settings-state-machine/component/sw-settings-state-machine-state-list/sw-settings-state-machine-state-list.html.twig
 
+mixins
+  notification
+
+inject
+  acl
+  repositoryFactory
+
+props
+  stateMachineId: string
+
+data
+  currentStateMachineState: any
+  isLoading: any
+  isSaveSuccessful: any
+  stateMachineStates: any
+
+computed
+  stateMachineStateColumns: any
+  stateMachineStateCriteria: any
+  stateMachineStateRepository: any
+
+methods
+  createdComponent(): any
+  loadStateMachineStates(): Promise<any>
+  onInlineEditCancel(): any
+  onInlineEditSave(stateMachineState: any): Promise<any>
+  onModalClose(): any
+  showModal(stateMachineState: any): any
+
 blocks
   sw_settings_state_machine_state_list
     sw_settings_state_machine_state_list_detail
     sw_settings_state_machine_state_list_grid
       sw_settings_state_machine_state_list_grid_actions
-        sw_settings_state_machine_state_list_grid_actions_edit
+        sw_settings_state_machine_state_list_grid_actions_edit  [scope: item]
+
+position-ids
+  sw-settings-state-machine-state-list  card  host=mt-card  block=sw_settings_state_machine_state_list
+  sw-settings-state-machine-state-list__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_state_machine_state_list
+  sw-settings-state-machine-state-list__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_state_machine_state_list
 ```

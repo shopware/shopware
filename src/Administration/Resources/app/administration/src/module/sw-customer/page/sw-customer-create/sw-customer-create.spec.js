@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import CustomerVatIdService from 'src/app/service/customer-vat-id.service';
 
 /**
  * @sw-package checkout
@@ -7,16 +8,65 @@ import { mount } from '@vue/test-utils';
 const { Context } = Shopware;
 const { EntityCollection } = Shopware.Data;
 
+const germany = {
+    isEu: true,
+    vatIdRequired: true,
+    checkVatIdPattern: true,
+    vatIdPattern: 'DE\\d{9}',
+};
+
 async function createWrapper({
     customerRepositorySaveMock = jest.fn(() => Promise.resolve()),
     languageRepositorySearchIdsMock = jest.fn(() => Promise.resolve({ total: 1, data: ['1'] })),
     salutationRepositorySearchIdsMock = jest.fn(() => Promise.resolve({ total: 1, data: ['salutationId'] })),
     checkCustomerEmail = jest.fn(() => Promise.resolve({ isValid: true })),
     getCustomFieldSets = jest.fn(() => Promise.resolve([])),
+    isContactPersonRequired = jest.fn(() => Promise.resolve(true)),
     customer = {},
     address = {},
     errorHandler,
+    country = germany,
 } = {}) {
+    const repositoryFactory = {
+        create: (entity) => {
+            if (entity === 'customer') {
+                return {
+                    create: () => {
+                        return {
+                            id: '63e27affb5804538b5b06cb4e344b130',
+                            ...customer,
+                            addresses: new EntityCollection('/customer_address', 'customer_address', Context.api, null, []),
+                        };
+                    },
+                    save: customerRepositorySaveMock,
+                };
+            }
+
+            if (entity === 'language') {
+                return {
+                    searchIds: languageRepositorySearchIdsMock,
+                };
+            }
+
+            if (entity === 'salutation') {
+                return {
+                    searchIds: salutationRepositorySearchIdsMock,
+                };
+            }
+
+            if (entity === 'country') {
+                return {
+                    get: () => Promise.resolve(country),
+                    search: () => Promise.resolve([{ vatIdPattern: 'ATU\\d{8}' }, { vatIdPattern: 'DE\\d{9}' }]),
+                };
+            }
+
+            return {
+                create: () => ({ id: 'address-id', ...address }),
+            };
+        },
+    };
+
     return mount(await wrapTestComponent('sw-customer-create', { sync: true }), {
         global: {
             config: { errorHandler },
@@ -39,7 +89,12 @@ async function createWrapper({
                 },
                 'sw-customer-base-form': {
                     name: 'sw-customer-base-form',
-                    props: ['customer', 'isLoading'],
+                    props: [
+                        'customer',
+                        'isLoading',
+                        'companyNamesRequired',
+                        'isVatIdRequired',
+                    ],
                     emits: ['sales-channel-change'],
                     template: `
                         <select aria-label="Account type" v-model="customer.accountType">
@@ -67,48 +122,13 @@ async function createWrapper({
                             'core.register.minPasswordLength': 8,
                         }),
                 },
+                companyAccountNameFieldsService: { isContactPersonRequired },
                 customerValidationService: { checkCustomerEmail },
                 customFieldDataProviderService: {
                     getCustomFieldSets,
                 },
-                repositoryFactory: {
-                    create: (entity) => {
-                        if (entity === 'customer') {
-                            return {
-                                create: () => {
-                                    return {
-                                        id: '63e27affb5804538b5b06cb4e344b130',
-                                        ...customer,
-                                        addresses: new EntityCollection(
-                                            '/customer_address',
-                                            'customer_address',
-                                            Context.api,
-                                            null,
-                                            [],
-                                        ),
-                                    };
-                                },
-                                save: customerRepositorySaveMock,
-                            };
-                        }
-
-                        if (entity === 'language') {
-                            return {
-                                searchIds: languageRepositorySearchIdsMock,
-                            };
-                        }
-
-                        if (entity === 'salutation') {
-                            return {
-                                searchIds: salutationRepositorySearchIdsMock,
-                            };
-                        }
-
-                        return {
-                            create: () => ({ id: 'address-id', ...address }),
-                        };
-                    },
-                },
+                repositoryFactory,
+                customerVatIdService: new CustomerVatIdService(repositoryFactory),
             },
         },
     });
@@ -130,6 +150,21 @@ function customerForm(wrapper) {
     return wrapper.findComponent({ name: 'sw-customer-base-form' });
 }
 
+const contactPerson = { firstName: 'Ada', lastName: 'Lovelace' };
+
+async function createBusinessCustomer({ vatIds, country, countryId = 'countryId' }) {
+    const customerRepositorySaveMock = jest.fn(() => Promise.resolve());
+    const wrapper = await createWrapper({ country, customerRepositorySaveMock });
+    await flushPromises();
+
+    await wrapper.setData({
+        customer: { id: '1', accountType: 'business', vatIds, ...contactPerson },
+        address: { id: '2', countryId, company: 'Shopware AG' },
+    });
+
+    return { wrapper, customerRepositorySaveMock };
+}
+
 describe('module/sw-customer/page/sw-customer-create', () => {
     afterEach(() => {
         jest.restoreAllMocks();
@@ -138,7 +173,7 @@ describe('module/sw-customer/page/sw-customer-create', () => {
     it('should save without checking email when no email is given', async () => {
         const checkCustomerEmail = jest.fn();
         const customerRepositorySaveMock = jest.fn(() => Promise.resolve());
-        const wrapper = await createWrapper({ checkCustomerEmail, customerRepositorySaveMock });
+        const wrapper = await createWrapper({ checkCustomerEmail, customerRepositorySaveMock, customer: contactPerson });
         await flushPromises();
 
         await saveCustomer(wrapper);
@@ -185,12 +220,92 @@ describe('module/sw-customer/page/sw-customer-create', () => {
     });
 
     it.each([
+        [
+            'a missing required VAT ID',
+            [],
+            germany,
+            'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+        ],
+        [
+            'a malformed VAT ID',
+            ['DE12345'],
+            germany,
+            '463d3548-1caf-11eb-adc1-0242ac120002',
+        ],
+    ])('should reject %s of a business customer', async (_, vatIds, country, expectedCode) => {
+        const { wrapper, customerRepositorySaveMock } = await createBusinessCustomer({ vatIds, country });
+
+        await saveCustomer(wrapper);
+
+        expect(customerRepositorySaveMock).not.toHaveBeenCalled();
+        expect(Shopware.Store.get('error').getApiErrorFromPath('customer', '1', ['vatIds'])).toEqual(
+            expect.objectContaining({ code: expectedCode }),
+        );
+    });
+
+    it.each([
+        [
+            'a VAT ID of another member state',
+            ['ATU12345678'],
+            germany,
+        ],
+        [
+            'a malformed VAT ID without format check',
+            ['DE12345'],
+            { ...germany, checkVatIdPattern: false },
+        ],
+    ])('should accept %s of a business customer', async (_, vatIds, country) => {
+        const { wrapper, customerRepositorySaveMock } = await createBusinessCustomer({ vatIds, country });
+
+        await saveCustomer(wrapper);
+
+        expect(customerRepositorySaveMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not validate the VAT ID without a billing country', async () => {
+        const { wrapper, customerRepositorySaveMock } = await createBusinessCustomer({ vatIds: [], countryId: null });
+
+        await saveCustomer(wrapper);
+
+        expect(customerRepositorySaveMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should remove a stale VAT ID error once the VAT IDs pass', async () => {
+        const { wrapper } = await createBusinessCustomer({ vatIds: [] });
+        const errorStore = Shopware.Store.get('error');
+
+        await saveCustomer(wrapper);
+        expect(errorStore.getApiErrorFromPath('customer', '1', ['vatIds'])).not.toBeNull();
+
+        await wrapper.setData({ customer: { vatIds: ['ATU12345678'] } });
+        await saveCustomer(wrapper);
+
+        expect(errorStore.getApiErrorFromPath('customer', '1', ['vatIds'])).toBeNull();
+    });
+
+    it.each([
+        { accountType: 'business', country: germany, expected: true },
+        { accountType: 'business', country: { ...germany, vatIdRequired: false }, expected: false },
+        { accountType: 'private', country: germany, expected: false },
+    ])('should require the VAT ID of a $accountType customer: $expected', async ({ accountType, country, expected }) => {
+        const { wrapper } = await createBusinessCustomer({ vatIds: [], country });
+        await wrapper.setData({ customer: { accountType } });
+        await flushPromises();
+
+        expect(customerForm(wrapper).props('isVatIdRequired')).toBe(expected);
+    });
+
+    it.each([
         ['the sales channel language', 'salesChannelLanguageId'],
         ['the API language when supported by the sales channel', Shopware.Context.api.languageId],
     ])('should save using %s', async (_, languageId) => {
         const customerRepositorySaveMock = jest.fn(() => Promise.resolve());
         const languageRepositorySearchIdsMock = jest.fn(() => Promise.resolve({ total: 1, data: [languageId] }));
-        const wrapper = await createWrapper({ customerRepositorySaveMock, languageRepositorySearchIdsMock });
+        const wrapper = await createWrapper({
+            customerRepositorySaveMock,
+            languageRepositorySearchIdsMock,
+            customer: contactPerson,
+        });
         await flushPromises();
 
         await changeSalesChannel(wrapper);
@@ -279,7 +394,7 @@ describe('module/sw-customer/page/sw-customer-create', () => {
         const customerRepositorySaveMock = jest.fn(() => Promise.reject(error));
         const notificationMock = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
         const errorHandler = jest.fn();
-        const wrapper = await createWrapper({ customerRepositorySaveMock, errorHandler });
+        const wrapper = await createWrapper({ customerRepositorySaveMock, errorHandler, customer: contactPerson });
         await flushPromises();
 
         await saveCustomer(wrapper);
@@ -313,5 +428,130 @@ describe('module/sw-customer/page/sw-customer-create', () => {
         expect(wrapper.find('.sw-customer-create__custom-field-sets').exists()).toBe(true);
         expect(renderer.props('sets')).toEqual(customFieldSets);
         expect(renderer.props('entity')).toEqual(customerForm(wrapper).props('customer'));
+    });
+
+    it('is strict again while the settings of the next sales channel are read', async () => {
+        let resolveNextSalesChannel;
+        const nextSalesChannelRequirement = new Promise((resolve) => {
+            resolveNextSalesChannel = resolve;
+        });
+        const isContactPersonRequired = (salesChannelId) => {
+            return salesChannelId ? nextSalesChannelRequirement : Promise.resolve(false);
+        };
+        const wrapper = await createWrapper({ isContactPersonRequired });
+        await flushPromises();
+
+        expect(customerForm(wrapper).props('companyNamesRequired')).toBe(false);
+
+        await changeSalesChannel(wrapper);
+
+        expect(customerForm(wrapper).props('companyNamesRequired')).toBe(true);
+
+        resolveNextSalesChannel(false);
+        await flushPromises();
+
+        expect(customerForm(wrapper).props('companyNamesRequired')).toBe(false);
+    });
+
+    it.each([
+        [
+            'the account company wins when both are set',
+            'Acme GmbH',
+            'Old GmbH',
+            'Acme GmbH',
+        ],
+        [
+            'a cleared account company falls back to the address',
+            '',
+            'Addr GmbH',
+            'Addr GmbH',
+        ],
+        [
+            'a blank account company falls back to the address',
+            '   ',
+            'Addr GmbH',
+            'Addr GmbH',
+        ],
+    ])('should resolve the company: %s', async (_name, company, addressCompany, expected) => {
+        const customerRepositorySaveMock = jest.fn(() => Promise.resolve());
+        const wrapper = await createWrapper({ customerRepositorySaveMock });
+        await flushPromises();
+
+        await wrapper.setData({
+            customer: { accountType: 'business', company, ...contactPerson },
+            address: { company: addressCompany },
+        });
+        await saveCustomer(wrapper);
+
+        const [savedCustomer] = customerRepositorySaveMock.mock.calls[0];
+        expect(savedCustomer.company).toBe(expected);
+    });
+
+    it('should mark both company fields when a company account has none', async () => {
+        const customerRepositorySaveMock = jest.fn(() => Promise.resolve());
+        const wrapper = await createWrapper({ customerRepositorySaveMock });
+        await flushPromises();
+
+        await wrapper.setData({
+            customer: { id: '1', accountType: 'business', ...contactPerson },
+            address: { id: '2' },
+        });
+        await saveCustomer(wrapper);
+
+        expect(customerRepositorySaveMock).not.toHaveBeenCalled();
+
+        const errors = Shopware.Store.get('error');
+
+        expect(errors.getApiError({ getEntityName: () => 'customer', id: '1' }, 'company')).not.toBeNull();
+        expect(errors.getApiError({ getEntityName: () => 'customer_address', id: '2' }, 'company')).not.toBeNull();
+    });
+
+    it('should refuse to save a company account without a contact person while the settings require one', async () => {
+        const customerRepositorySaveMock = jest.fn(() => Promise.resolve());
+        const wrapper = await createWrapper({ customerRepositorySaveMock });
+        await flushPromises();
+
+        await wrapper.setData({
+            customer: { accountType: 'business' },
+            address: { company: 'Acme GmbH' },
+        });
+        await saveCustomer(wrapper);
+
+        expect(customerRepositorySaveMock).not.toHaveBeenCalled();
+    });
+
+    it('should save a company account without a contact person once the settings allow it', async () => {
+        const customerRepositorySaveMock = jest.fn(() => Promise.resolve());
+        const wrapper = await createWrapper({
+            customerRepositorySaveMock,
+            isContactPersonRequired: () => Promise.resolve(false),
+        });
+        await flushPromises();
+
+        await wrapper.setData({
+            customer: { accountType: 'business' },
+            address: { company: 'Acme GmbH' },
+        });
+        await saveCustomer(wrapper);
+
+        expect(customerRepositorySaveMock).toHaveBeenCalledTimes(1);
+
+        const [savedCustomer] = customerRepositorySaveMock.mock.calls[0];
+        expect(savedCustomer.firstName).toBe('');
+        expect(savedCustomer.lastName).toBe('');
+    });
+
+    it('should still require a contact person on a private account', async () => {
+        const customerRepositorySaveMock = jest.fn(() => Promise.resolve());
+        const wrapper = await createWrapper({
+            customerRepositorySaveMock,
+            isContactPersonRequired: () => Promise.resolve(false),
+        });
+        await flushPromises();
+
+        await wrapper.setData({ customer: { accountType: 'private' } });
+        await saveCustomer(wrapper);
+
+        expect(customerRepositorySaveMock).not.toHaveBeenCalled();
     });
 });

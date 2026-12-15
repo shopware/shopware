@@ -10,6 +10,25 @@ component sw-settings-logging-entry-info  public  js
   source src/module/sw-settings-logging/component/sw-settings-logging-entry-info/index.js
   template src/module/sw-settings-logging/component/sw-settings-logging-entry-info/sw-settings-logging-entry-info.html.twig
 
+inject
+  feature
+
+props
+  logEntry: object
+
+emits
+  close(...args: any[])
+
+data
+  activeTab: any
+
+computed
+  displayString: any
+  entryInfoTabs: any
+
+methods
+  onClose(): any
+
 blocks
   sw_settings_logging_entry_info
     sw_settings_logging_entry_info_footer
@@ -21,4 +40,9 @@ blocks
         sw_settings_logging_entry_info_mt_raw_content  [from v6.8.0]
       sw_settings_logging_entry_info_mt_tabs  [from v6.8.0]
       sw_settings_logging_entry_info_tab_items  [until v6.8.0]
+
+position-ids
+  sw-settings-logging-entry-info  tabs  host=sw-tabs>mt-tabs  block=sw_settings_logging_entry_info_tabs  [until v6.8.0]
+  sw-settings-logging-entry-info  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_settings_logging_entry_info_tabs  [until v6.8.0]
+  sw-settings-logging-entry-info  tabs  host=mt-tabs  block=sw_settings_logging_entry_info_mt_tabs  [from v6.8.0]
 ```

@@ -10,6 +10,43 @@ component sw-review-detail  public  js
   source src/module/sw-review/page/sw-review-detail/index.js
   template src/module/sw-review/page/sw-review-detail/sw-review-detail.html.twig
 
+mixins
+  placeholder, notification, salutation
+
+inject
+  acl
+  customFieldDataProviderService
+  repositoryFactory
+
+slots
+  default  {}  block=sw_customer_card_row_secondary
+
+data
+  customFieldSets: any
+  isLoading: any
+  isSaveSuccessful: any
+  review: any
+  reviewId: any
+
+computed
+  dateFilter: any  [deprecated tag:v6.8.0]
+  emailIdnFilter: any
+  identifier: any
+  languageCriteria: any
+  repository: any
+  showCustomFields: any
+  stars: any
+  tooltipCancel: any
+  tooltipSave: any
+
+methods
+  createdComponent(): any
+  loadCustomFieldSets(): any
+  loadEntityData(): any
+  onCancel(): any
+  onSave(): any
+  onSaveFinish(): any
+
 blocks
   sw_review_detail
     sw_review_detail_actions
@@ -43,6 +80,23 @@ blocks
       sw_review_detail_basic_info_card_description_list
         sw_review_detail_description_list_language
         sw_review_detail_description_list_status
-      sw_review_detail_custom_field_sets
+      sw_review_detail_custom_field_sets  [after v-if]
     sw_review_detail_header
+
+position-ids
+  sw-review-detail-basic-info  card  host=mt-card  block=sw_review_detail_basic_info_card
+  sw-review-detail-basic-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_basic_info_card
+  sw-review-detail-basic-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_basic_info_card
+  sw-review-detail-comment  card  host=mt-card  block=sw_review_detail_content
+  sw-review-detail-comment__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_content
+  sw-review-detail-comment__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_content
+  sw-review-detail-custom-field-sets  card  host=mt-card  block=sw_review_detail_custom_field_sets
+  sw-review-detail-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_custom_field_sets
+  sw-review-detail-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_custom_field_sets
+  sw-review-detail-properties  card  host=mt-card  block=sw_review_detail_content
+  sw-review-detail-properties__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_content
+  sw-review-detail-properties__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_review_detail_content
+
+data-sets
+  sw-review-detail__review  path=review
 ```

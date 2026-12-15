@@ -10,6 +10,46 @@ component sw-settings-cache-index  public  js
   source src/module/sw-settings-cache/page/sw-settings-cache-index/index.js
   template src/module/sw-settings-cache/page/sw-settings-cache-index/sw-settings-cache-index.html.twig
 
+mixins
+  notification
+
+inject
+  cacheApiService
+  feature
+
+data
+  cacheInfo: any
+  componentIsBuilding: any
+  indexerSelection: any
+  indexingMethod: any
+  isLoading: any
+  processSuccess: object  [deprecated tag:v6.8.0]
+    normalClearCache: any
+    updateIndexes: any
+  processes: object
+    normalClearCache: any
+    refreshCache: any
+    updateIndexes: any
+
+computed
+  cacheAdapterValue: any
+  environmentValue: any
+  httpCacheValue: any
+  indexers: any
+  indexingMethodOptions: any
+  isIndexSelectionComplete: any
+
+methods
+  changeSelection(selected: any, name: any): any
+  clearCache(): any
+  clearDataCache(): any
+  clearIndexerSelection(): any
+  createOnlySelection(only: any): any
+  createdComponent(): any
+  decreaseWorkerPoll(): any
+  resetButtons(): any  [deprecated tag:v6.8.0]
+  updateIndexes(): any
+
 blocks
   sw_settings_cache_index
     sw_settings_cache_content
@@ -39,4 +79,9 @@ blocks
     sw_settings_cache_smart_bar_header
       sw_settings_cache_smart_bar_header_title
         sw_settings_cache_smart_bar_header_title_text
+
+position-ids
+  sw-settings-cache-content  card  host=mt-card  block=sw_settings_cache_content
+  sw-settings-cache-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_cache_content
+  sw-settings-cache-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_cache_content
 ```

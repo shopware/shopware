@@ -6,10 +6,12 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\Rule\DaysSinceLastLoginRule;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Type;
@@ -32,44 +34,34 @@ class DaysSinceLastLoginRuleTest extends TestCase
 
     public function testValidateWithMissingParameters(): void
     {
-        try {
-            static::getContainer()->get('rule_condition.repository')->create([
+        WriteViolations::assertRejectedAt(
+            [
+                '/0/value/operator' => NotBlank::IS_BLANK_ERROR,
+                '/0/value/daysPassed' => NotBlank::IS_BLANK_ERROR,
+            ],
+            fn () => static::getContainer()->get('rule_condition.repository')->create([
                 [
                     'type' => $this->rule->getName(),
                     'ruleId' => Uuid::randomHex(),
                 ],
-            ], Context::createDefaultContext());
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(2, $exceptions);
-            static::assertSame('/0/value/operator', $exceptions[0]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[0]['code']);
-
-            static::assertSame('/0/value/daysPassed', $exceptions[1]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[1]['code']);
-        }
+            ], Context::createDefaultContext())
+        );
     }
 
     public function testValidateWithIllegalParameters(): void
     {
-        try {
-            static::getContainer()->get('rule_condition.repository')->create([
+        WriteViolations::assertRejectedAt(
+            [
+                '/0/value/operator' => Choice::NO_SUCH_CHOICE_ERROR,
+                '/0/value/daysPassed' => [NotBlank::IS_BLANK_ERROR, Feature::isActive('v6.8.0.0') ? AtLeastOneOf::AT_LEAST_ONE_OF_ERROR : Type::INVALID_TYPE_ERROR],
+            ],
+            fn () => static::getContainer()->get('rule_condition.repository')->create([
                 [
                     'type' => $this->rule->getName(),
                     'ruleId' => Uuid::randomHex(),
                     'value' => ['operator' => 'foo', 'daysPassed' => false],
                 ],
-            ], Context::createDefaultContext());
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(3, $exceptions);
-            static::assertSame('/0/value/operator', $exceptions[0]['source']['pointer']);
-            static::assertSame(Choice::NO_SUCH_CHOICE_ERROR, $exceptions[0]['code']);
-
-            static::assertSame('/0/value/daysPassed', $exceptions[2]['source']['pointer']);
-            static::assertSame(Type::INVALID_TYPE_ERROR, $exceptions[2]['code']);
-        }
+            ], Context::createDefaultContext())
+        );
     }
 }

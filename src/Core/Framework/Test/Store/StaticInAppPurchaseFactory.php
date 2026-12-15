@@ -68,7 +68,7 @@ class StaticInAppPurchaseFactory
     {
         return \array_map(
             /** @var array<int, string> $purchases */
-            static fn (array $purchases) => \md5(\json_encode($purchases, \JSON_THROW_ON_ERROR)),
+            static fn (array $purchases): string => \md5(\json_encode($purchases, \JSON_THROW_ON_ERROR)),
             $activePurchases
         );
     }

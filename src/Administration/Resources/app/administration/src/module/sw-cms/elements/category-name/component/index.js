@@ -11,7 +11,7 @@ export default {
 
     computed: {
         isCategoryPage() {
-            return this.cmsPageState?.currentPage?.type === 'product_list';
+            return this.cmsPageState?.currentPage?.type === Shopware.Constants.CMS.PAGE_TYPES.LISTING;
         },
     },
 

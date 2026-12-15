@@ -62,6 +62,12 @@ class CriteriaPartResolver
 
     private function resolveJoinGroup(JoinGroup $group, EntityDefinition $definition, QueryBuilder $query, Context $context): void
     {
+        // A previous build stores the EXISTS text on the filter. That text names parameters which are not kept
+        // with it, so parsing it again nests a second EXISTS and leaves :param_ unbound.
+        foreach ($group->getQueries() as $filter) {
+            $filter->resetResolved();
+        }
+
         $fields = EntityDefinitionQueryHelper::getFieldsOfAccessor($definition, $group->getPath(), false);
 
         $first = array_shift($fields);
@@ -243,7 +249,7 @@ class CriteriaPartResolver
 
     private function resolveField(CriteriaPartInterface $criteriaPart, string $accessor, EntityDefinition $definition, QueryBuilder $query, Context $context): void
     {
-        $accessor = EntityDefinitionQueryHelper::removeExtensionPathSegments($accessor);
+        $accessor = EntityDefinitionQueryHelper::removeExtensionPathSegments($accessor, $definition);
 
         $root = $definition->getEntityName();
 

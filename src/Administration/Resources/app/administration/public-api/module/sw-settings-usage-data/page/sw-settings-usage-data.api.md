@@ -11,6 +11,17 @@ component sw-settings-usage-data  private  ts  [private]
   template src/module/sw-settings-usage-data/page/sw-settings-usage-data/sw-settings-usage-data.html.twig  [private]
   visibility-source export  [private]
 
+inject
+  feature  [private]
+
+computed
+  usageDataTabs: TabItem[]  [private]
+
 blocks
   sw_settings_usage_data  [private]
+
+position-ids
+  sw-settings-usage-data  tabs  host=sw-tabs>mt-tabs  block=sw_settings_usage_data  [until v6.8.0] [public]
+  sw-settings-usage-data  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_settings_usage_data  [until v6.8.0] [public]
+  sw-settings-usage-data  tabs  host=mt-tabs  block=sw_settings_usage_data  [from v6.8.0] [public]
 ```

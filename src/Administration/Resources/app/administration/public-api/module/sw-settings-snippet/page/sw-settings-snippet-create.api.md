@@ -10,6 +10,9 @@ component sw-settings-snippet-create  public  js
   registered src/module/sw-settings-snippet/index.js
   source src/module/sw-settings-snippet/page/sw-settings-snippet-create/index.js
 
+data
+  isCreate: any
+
 blocks
   sw_settings_snippet_detail  [inherited]
     sw_settings_snippet_detail_actions  [inherited]
@@ -23,4 +26,12 @@ blocks
           sw_settings_snippet_set_detail_card_snippets_fields  [inherited]
     sw_settings_snippet_detail_header  [inherited]
     sw_settings_snippet_detail_smart_bar  [inherited]
+
+position-ids
+  sw-settings-snippet-detail-information  card  host=mt-card  block=sw_settings_snippet_set_detail_card_information
+  sw-settings-snippet-detail-information__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_snippet_set_detail_card_information
+  sw-settings-snippet-detail-information__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_snippet_set_detail_card_information
+  sw-settings-snippet-detail-snippets  card  host=mt-card  block=sw_settings_snippet_set_detail_card_snippets
+  sw-settings-snippet-detail-snippets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_snippet_set_detail_card_snippets
+  sw-settings-snippet-detail-snippets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_snippet_set_detail_card_snippets
 ```

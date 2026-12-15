@@ -18,6 +18,7 @@ export default {
         'repositoryFactory',
         'acl',
         'ssoSettingsService',
+        'userVerificationService',
     ],
 
     emits: ['get-list'],
@@ -136,6 +137,10 @@ export default {
     },
 
     methods: {
+        canDeleteUser(user) {
+            return this.acl.can('users_and_permissions.deleter') && this.acl.isAdmin() && user.id !== this.currentUser?.id;
+        },
+
         getItemToDelete(item) {
             if (!this.itemToDelete) {
                 return false;
@@ -167,6 +172,10 @@ export default {
         },
 
         onDelete(user) {
+            if (!this.canDeleteUser(user)) {
+                return;
+            }
+
             this.itemToDelete = user;
             this.isConfirmDeleteModalOpen = true;
         },
@@ -203,19 +212,25 @@ export default {
                 return;
             }
 
-            this.isConfirmDeleteModalOpen = false;
-
-            if (this.isSso) {
-                this.deleteUser({ ...Shopware.Context.api });
-
+            if (!this.canDeleteUser(user)) {
                 return;
             }
 
+            this.isConfirmDeleteModalOpen = false;
             this.isConfirmingPasswordModalOpen = true;
+
+            return this.userVerificationService
+                .verify()
+                .then((context) => this.deleteUser(context))
+                .catch(() => this.onCloseConfirmPasswordModal());
         },
 
         deleteUser(context) {
             const user = this.itemToDelete;
+            if (!user || !this.canDeleteUser(user)) {
+                return;
+            }
+
             const username = `${user.firstName} ${user.lastName} `;
             const titleDeleteSuccess = this.$t('global.default.success');
             const messageDeleteSuccess = this.$t(

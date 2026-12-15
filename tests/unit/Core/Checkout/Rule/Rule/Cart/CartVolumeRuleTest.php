@@ -15,6 +15,9 @@ use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Rule\RuleScope;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 
 /**
  * @internal
@@ -191,7 +194,10 @@ class CartVolumeRuleTest extends TestCase
         static::assertArrayHasKey('volume', $result);
         static::assertArrayHasKey('operator', $result);
 
-        static::assertIsArray($result['volume']);
+        static::assertEquals([
+            new NotBlank(),
+            new AtLeastOneOf([new Type('float'), new Type('int')]),
+        ], $result['volume']);
         static::assertIsArray($result['operator']);
     }
 

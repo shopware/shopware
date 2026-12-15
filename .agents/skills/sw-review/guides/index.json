@@ -321,6 +321,21 @@
         "@deprecated tag:",
         "triggerDeprecationOrThrow"
       ]
+    },
+    {
+      "guide": "hot-path-writes",
+      "personas": [
+        "architecture"
+      ],
+      "paths_any": [
+        "src/*/DataAbstractionLayer/*Updater.php",
+        "src/*/DataAbstractionLayer/*Indexer.php",
+        "src/*/DataAbstractionLayer/*Denormalizer.php",
+        "src/*/DataAbstractionLayer/Indexing/*",
+        "src/*/Indexing/*",
+        "src/Core/Content/Seo/SeoUrlUpdater.php",
+        "src/Core/Content/Product/Stock/*"
+      ]
     }
   ]
 }

@@ -10,9 +10,35 @@ component sw-category-layout-card  public  js
   source src/module/sw-category/component/sw-category-layout-card/index.js
   template src/module/sw-category/component/sw-category-layout-card/sw-category-layout-card.html.twig
 
+inject
+  acl
+  cmsPageTypeService
+
+props
+  category: object
+  cmsPage?: object  default=null
+  headline?: string  default=''
+  isLoading?: boolean  default=false
+  pageTypes?: any[]  default=factory
+
+data
+  showLayoutSelectionModal: any
+
+computed
+  pageName: any
+  pageTypeTitle: any
+
+methods
+  closeLayoutModal(): any
+  onLayoutReset(): any
+  onLayoutSelect(selectedLayout: any): any
+  openInPagebuilder(): any
+  openLayoutModal(): any
+  resetSlotConfig(): any
+
 blocks
   sw_category_layout_card
-    sw_category_detail_layout_desc
+    sw_category_detail_layout_desc  [after v-if]
       sw_category_detail_layout_desc_actions
         sw_category_detail_layout_desc_actions_designer
         sw_category_detail_layout_desc_actions_layout
@@ -22,4 +48,9 @@ blocks
         sw_category_detail_layout_desc_info_subheadline
     sw_category_detail_layout_modal
     sw_category_detail_layout_preview
+
+position-ids
+  sw-category-layout  card  host=mt-card  block=sw_category_layout_card
+  sw-category-layout__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_layout_card
+  sw-category-layout__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_layout_card
 ```

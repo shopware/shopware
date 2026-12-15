@@ -21,6 +21,8 @@ use Shopware\Core\Migration\V6_7\Migration1788531955MakeProductGuaranteeConfirme
 #[CoversClass(Migration1788531955MakeProductGuaranteeConfirmedInheritable::class)]
 class Migration1788531955MakeProductGuaranteeConfirmedInheritableTest extends TestCase
 {
+    private const VARIANTS_SPANNING_TWO_BATCHES = 1001;
+
     private Connection $connection;
 
     private string $versionId;
@@ -79,6 +81,29 @@ class Migration1788531955MakeProductGuaranteeConfirmedInheritableTest extends Te
         static::assertNull($column->defaultValue);
     }
 
+    public function testMigrationRemovesTheDefaultOfAnAlreadyNullableColumn(): void
+    {
+        $this->recreateColumn('TINYINT(1) NULL DEFAULT \'0\'');
+        $this->createProducts();
+
+        $migration = new Migration1788531955MakeProductGuaranteeConfirmedInheritable();
+        $migration->update($this->connection);
+        $migration->update($this->connection);
+
+        $column = TableHelper::getColumnOfTable($this->connection, 'product', 'guarantee_confirmed');
+
+        static::assertFalse($column->isNotNull);
+        static::assertNull($column->defaultValue);
+        static::assertSame(
+            [null, '0'],
+            $this->connection->fetchFirstColumn(
+                'SELECT `guarantee_confirmed` FROM `product` WHERE `id` IN (:ids) ORDER BY `parent_id` IS NULL',
+                ['ids' => [$this->untouchedVariantId, $this->singleProductId]],
+                ['ids' => ArrayParameterType::BINARY]
+            )
+        );
+    }
+
     public function testMigrationLetsVariantsWithoutOwnValueFallBackToTheParent(): void
     {
         $this->restoreColumnAsAddedByGaranLabelMigration();
@@ -100,6 +125,46 @@ class Migration1788531955MakeProductGuaranteeConfirmedInheritableTest extends Te
         static::assertSame('0', $values[Uuid::fromBytesToHex($this->singleProductId)]);
     }
 
+    public function testMigrationUpdatesVariantsBeyondTheFirstBatch(): void
+    {
+        $this->restoreColumnAsAddedByGaranLabelMigration();
+
+        $this->connection->insert('product', [
+            'id' => $this->parentId,
+            'version_id' => $this->versionId,
+            'stock' => 10,
+            'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
+
+        $queue = new MultiInsertQueryQueue($this->connection);
+
+        for ($i = 0; $i < self::VARIANTS_SPANNING_TWO_BATCHES; ++$i) {
+            $queue->addInsert('product', [
+                'id' => Uuid::randomBytes(),
+                'version_id' => $this->versionId,
+                'parent_id' => $this->parentId,
+                'parent_version_id' => $this->versionId,
+                'stock' => 10,
+                'guarantee_confirmed' => 0,
+                'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+            ]);
+        }
+
+        $queue->execute();
+
+        $migration = new Migration1788531955MakeProductGuaranteeConfirmedInheritable();
+        $migration->update($this->connection);
+        $migration->update($this->connection);
+
+        static::assertSame(
+            self::VARIANTS_SPANNING_TWO_BATCHES,
+            (int) $this->connection->fetchOne(
+                'SELECT COUNT(*) FROM `product` WHERE `parent_id` = :parentId AND `guarantee_confirmed` IS NULL',
+                ['parentId' => $this->parentId]
+            )
+        );
+    }
+
     /**
      * Migration1783944800AddGaranLabel added the column as NOT NULL DEFAULT 0, which is the state
      * this migration corrects. How far the shared test database has been migrated is unknown, so
@@ -107,11 +172,16 @@ class Migration1788531955MakeProductGuaranteeConfirmedInheritableTest extends Te
      */
     private function restoreColumnAsAddedByGaranLabelMigration(): void
     {
+        $this->recreateColumn('TINYINT(1) NOT NULL DEFAULT \'0\'');
+    }
+
+    private function recreateColumn(string $definition): void
+    {
         if (TableHelper::columnExists($this->connection, 'product', 'guarantee_confirmed')) {
             $this->connection->executeStatement('ALTER TABLE `product` DROP COLUMN `guarantee_confirmed`');
         }
 
-        $this->connection->executeStatement('ALTER TABLE `product` ADD COLUMN `guarantee_confirmed` TINYINT(1) NOT NULL DEFAULT \'0\'');
+        $this->connection->executeStatement('ALTER TABLE `product` ADD COLUMN `guarantee_confirmed` ' . $definition);
     }
 
     private function createProducts(): void

@@ -10,7 +10,16 @@ component sw-order-customer-comment  public  js
   source src/module/sw-order/component/sw-order-customer-comment/index.js
   template src/module/sw-order/component/sw-order-customer-comment/sw-order-customer-comment.html.twig
 
+props
+  customerComment: string  default=''
+  isLoading?: boolean  default=false
+
 blocks
   sw_order_customer_comment
     sw_order_customer_comment_content
+
+position-ids
+  sw-order-customer-comment  card  host=mt-card  block=sw_order_customer_comment
+  sw-order-customer-comment__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_customer_comment
+  sw-order-customer-comment__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_customer_comment
 ```

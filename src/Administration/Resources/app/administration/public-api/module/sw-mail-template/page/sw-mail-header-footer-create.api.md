@@ -11,6 +11,11 @@ component sw-mail-header-footer-create  public  js
   source src/module/sw-mail-template/page/sw-mail-header-footer-create/index.js
   template src/module/sw-mail-template/page/sw-mail-header-footer-create/sw-mail-header-footer-create.html.twig
 
+methods
+  createdComponent(): any
+  onSave(): any
+  saveFinish(): any
+
 blocks
   sw_mail_header_footer_detail  [inherited]
     sw_mail_header_footer_detail_actions  [inherited]
@@ -30,4 +35,15 @@ blocks
       sw_mail_header_footer_detail_content_language_info  [inherited]
     sw_mail_header_footer_detail_header  [inherited]
     sw_mail_header_footer_detail_language_switch  [replaced]
+
+position-ids
+  sw-mail-header-footer-detail-basic-info  card  host=mt-card  block=sw_mail_header_footer_detail_basic_info
+  sw-mail-header-footer-detail-basic-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_header_footer_detail_basic_info
+  sw-mail-header-footer-detail-basic-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_header_footer_detail_basic_info
+  sw-mail-header-footer-detail-content-footer  card  host=mt-card  block=sw_mail_header_footer_detail_content_footer
+  sw-mail-header-footer-detail-content-footer__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_header_footer_detail_content_footer
+  sw-mail-header-footer-detail-content-footer__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_header_footer_detail_content_footer
+  sw-mail-header-footer-detail-content-header  card  host=mt-card  block=sw_mail_header_footer_detail_content_header
+  sw-mail-header-footer-detail-content-header__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_header_footer_detail_content_header
+  sw-mail-header-footer-detail-content-header__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_header_footer_detail_content_header
 ```

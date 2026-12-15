@@ -10,6 +10,46 @@ component sw-users-permissions-role-detail  public  js
   source src/module/sw-users-permissions/page/sw-users-permissions-role-detail/index.js
   template src/module/sw-users-permissions/page/sw-users-permissions-role-detail/sw-users-permissions-role-detail.html.twig
 
+mixins
+  notification
+
+inject
+  acl
+  appAclService
+  feature
+  loginService
+  privileges
+  repositoryFactory
+  ssoSettingsService  [deprecated tag:v6.8.0]
+  userService
+  userVerificationService
+
+data
+  confirmPasswordModal: any
+  detailedPrivileges: any
+  isLoading: any
+  isSaveSuccessful: any
+  role: any
+
+computed
+  languageId: any
+  roleDetailTabs: any
+  roleId: any
+  roleRepository: any
+  tooltipCancel: any
+  tooltipSave: any
+
+methods
+  createNewRole(): any
+  createdComponent(): any
+  getRole(): Promise<any>
+  onCancel(): any
+  onCloseConfirmPasswordModal(): any
+  onSave(): Promise<any>
+  saveFinish(): any
+  saveRole(context: any): Promise<any>
+  updateCurrentUser(): Promise<any>
+
 blocks
   sw_users_permissions_role_detail
     sw_users_permissions_role_detail_content
@@ -22,4 +62,13 @@ blocks
       sw_users_permissions_role_detail_smart_bar_actions_button_save
     sw_users_permissions_role_detail_smart_bar_header
       sw_users_permissions_role_detail_smart_bar_header_title
+
+position-ids
+  sw-users-permissions-role-detail-content  tabs  host=sw-tabs>mt-tabs  block=sw_users_permissions_role_detail_content_card_view_tabs  [until v6.8.0]
+  sw-users-permissions-role-detail-content  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_users_permissions_role_detail_content_card_view_tabs  [until v6.8.0]
+  sw-users-permissions-role-detail-content  tabs  host=mt-tabs  block=sw_users_permissions_role_detail_content_card_view_mt_tabs  [from v6.8.0]
+
+data-sets
+  sw-users-permissions-role-detail__detailedPrivileges  path=detailedPrivileges
+  sw-users-permissions-role-detail__role  path=role
 ```

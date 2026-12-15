@@ -10,8 +10,22 @@ component sw-category-detail-seo  public  js
   source src/module/sw-category/view/sw-category-detail-seo/index.js
   template src/module/sw-category/view/sw-category-detail-seo/sw-category-detail-seo.html.twig
 
+inject
+  acl
+
+props
+  isLoading: boolean
+
+computed
+  category: any
+
 blocks
   sw_category_detail_seo
     sw_category_detail_seo_config
     sw_category_detail_seo_list
+
+position-ids
+  sw-category-detail-seo  card  host=mt-card  block=sw_category_detail_seo_config
+  sw-category-detail-seo__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_seo_config
+  sw-category-detail-seo__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_seo_config
 ```

@@ -10,6 +10,25 @@ component sw-landing-page-detail-base  public  js
   source src/module/sw-category/view/sw-landing-page-detail-base/index.js
   template src/module/sw-category/view/sw-landing-page-detail-base/sw-landing-page-detail-base.html.twig
 
+mixins
+  placeholder
+
+inject
+  acl
+  repositoryFactory
+
+props
+  isLoading: boolean
+
+computed
+  cmsPage: any
+  customFieldSetsArray: any
+  isLayoutSet: any
+  landingPage: any
+  landingPageNameError: any
+  landingPageSalesChannelsError: any
+  landingPageUrlError: any
+
 blocks
   sw_landing_page_detail_base
     sw_landing_page_detail_base_attribute_sets
@@ -19,9 +38,20 @@ blocks
       sw_landing_page_detail_base_information_tags
       sw_landing_page_detail_base_seo_form_sales_channel
     sw_landing_page_detail_base_seo
-      sw_landing_page_detail_base_seo_form
+      sw_landing_page_detail_base_seo_form  [after v-if]
         sw_landing_page_detail_base_seo_form_keywords
         sw_landing_page_detail_base_seo_form_meta_description
         sw_landing_page_detail_base_seo_form_meta_title
         sw_landing_page_detail_base_seo_form_url
+
+position-ids
+  sw-landing-page-detail-attribute-sets  card  host=mt-card  block=sw_landing_page_detail_base_attribute_sets
+  sw-landing-page-detail-attribute-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_landing_page_detail_base_attribute_sets
+  sw-landing-page-detail-attribute-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_landing_page_detail_base_attribute_sets
+  sw-landing-page-detail-base  card  host=mt-card  block=sw_landing_page_detail_base_information
+  sw-landing-page-detail-base__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_landing_page_detail_base_information
+  sw-landing-page-detail-base__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_landing_page_detail_base_information
+  sw-landing-page-detail-seo  card  host=mt-card  block=sw_landing_page_detail_base_seo
+  sw-landing-page-detail-seo__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_landing_page_detail_base_seo
+  sw-landing-page-detail-seo__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_landing_page_detail_base_seo
 ```

@@ -19,9 +19,11 @@ use Shopware\Core\Content\Cms\SalesChannel\SalesChannelCmsPageLoader;
 use Shopware\Core\Content\Cms\Service\CmsFormSlotConfigResolver;
 use Shopware\Core\Content\Cms\Service\EntityCmsSlotConfigInheritanceBuilder;
 use Shopware\Core\Content\Cms\Subscriber\CmsPageDefaultChangeSubscriber;
+use Shopware\Core\Content\Cms\Subscriber\CmsPageLayoutCacheInvalidationSubscriber;
 use Shopware\Core\Content\Cms\Subscriber\CmsVersionMergeSubscriber;
 use Shopware\Core\Content\Cms\Subscriber\UnusedMediaSubscriber;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
+use Shopware\Core\Framework\DataAbstractionLayer\Cache\EntityCacheKeyGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
@@ -92,6 +94,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CmsSlotsDataResolver::class),
             service('event_dispatcher'),
             service(CacheTagCollector::class),
+            service('cache.object'),
+            service(EntityCacheKeyGenerator::class),
         ]);
 
     $services->set(CmsFormSlotConfigResolver::class)
@@ -118,6 +122,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(CmsPageDefaultChangeSubscriber::class)
         ->args([
             service(Connection::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(CmsPageLayoutCacheInvalidationSubscriber::class)
+        ->args([
+            service('cache.object'),
         ])
         ->tag('kernel.event_subscriber');
 

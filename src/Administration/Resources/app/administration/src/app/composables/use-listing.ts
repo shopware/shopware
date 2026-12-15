@@ -8,7 +8,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import type { ComputedRef, Ref } from 'vue';
 import type { LocationQuery, RouteLocationNamedRaw } from 'vue-router';
 import type Criteria from '@shopware-ag/meteor-admin-sdk/es/data/Criteria';
-import { refetchOnEntityChange } from 'src/core/helper/refetch-on-entity-change.helper';
+import { refetchOnEntityChange } from 'src/app/helper/refetch-on-entity-change.helper';
 
 /* The listing contract predates typing; several values cross untyped service boundaries */
 /* eslint-disable @typescript-eslint/no-unsafe-call,@typescript-eslint/no-unsafe-member-access,@typescript-eslint/no-unsafe-return,@typescript-eslint/no-explicit-any */

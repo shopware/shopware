@@ -2,6 +2,7 @@
  * @sw-package discovery
  */
 import { mount } from '@vue/test-utils';
+import { routerKey } from 'vue-router';
 
 import 'src/module/sw-cms/mixin/sw-cms-state.mixin';
 import CmsPageTypeService from '../../../sw-cms/service/cms-page-type.service';
@@ -61,6 +62,8 @@ async function createWrapper(routeParams = {}) {
                     $route: { params: routeParams },
                 },
                 provide: {
+                    // The layout editor it extends listens for app changes, which may open the layout listing.
+                    [routerKey]: { push: jest.fn() },
                     mediaDefaultFolderService: {
                         getDefaultFolderId: () => Promise.resolve('default-folder-id'),
                     },

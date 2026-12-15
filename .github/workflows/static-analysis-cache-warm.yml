@@ -91,6 +91,9 @@ jobs:
     if: github.repository == 'shopware/shopware'
     runs-on: ubuntu-24.04
     name: "Code style cache warm"
+    env:
+      # a manual run from a branch without a version alias needs it to resolve shopware/conflicts
+      COMPOSER_ROOT_VERSION: 6.7.9999999-dev
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

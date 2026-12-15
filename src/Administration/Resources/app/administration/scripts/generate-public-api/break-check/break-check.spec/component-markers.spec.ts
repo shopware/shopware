@@ -71,7 +71,7 @@ describe('scripts/generate-public-api/break-check/break-check markers of a compo
 
     /** @characterization */
     it('keeps it a break when the marker is a @bc-change', () => {
-        expect(removed(markedAtExport('@bc-change BecomesPrivate version:v6.8.0'))).toEqual([
+        expect(removed(markedAtExport('@bc-change BecomesPrivate version:v6.7.0'))).toEqual([
             'Break  position_missing  sw-example-card/position:sw-example  current, major',
         ]);
     });

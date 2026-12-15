@@ -1,0 +1,61 @@
+/**
+ * @sw-package inventory
+ */
+import type { VueWrapper } from '@vue/test-utils';
+import { copilot, mountVariantsOverview, openParentProduct } from './fixtures';
+
+type Variant = { id: string; stock: number; productNumber: string; options: never[] };
+
+// The variant as the server has it; every search returns a fresh copy.
+let serverVariant: Variant;
+
+// Opens the variants in the real data grid; the server has the variant with a stock of 5.
+async function openVariants() {
+    serverVariant = { id: 'variant-id', stock: 5, productNumber: 'SW-1', options: [] };
+    const repository = {
+        search: jest.fn(() => Promise.resolve(Object.assign([{ ...serverVariant }], { total: 1 }))),
+    };
+    const grid = await wrapTestComponent('sw-data-grid', { sync: true });
+
+    return {
+        wrapper: await mountVariantsOverview(repository, { stubs: { 'sw-data-grid': grid, 'mt-base-field': false } }),
+        repository,
+    };
+}
+
+function stockCell(wrapper: VueWrapper) {
+    return wrapper.get('.sw-data-grid__body .sw-data-grid__cell--stock');
+}
+
+async function editStock(wrapper: VueWrapper, stock: number): Promise<void> {
+    await stockCell(wrapper).trigger('dblclick');
+    const input = stockCell(wrapper).get('input');
+    await input.setValue(String(stock));
+    await input.trigger('change');
+}
+
+async function appChangesVariant(change: Partial<Variant>): Promise<void> {
+    serverVariant = { ...serverVariant, ...change };
+    Shopware.Service('entityChangeService').publish(
+        [{ entity: 'product', ids: ['variant-id'], operation: 'upsert' }],
+        copilot,
+    );
+    await flushPromises();
+}
+
+describe('src/module/sw-product/component/sw-product-variants/sw-product-variants-overview inline edit', () => {
+    beforeEach(() => {
+        openParentProduct();
+        global.activeAclRoles = ['product.editor'];
+    });
+
+    /** @characterization */
+    it('should keep the typed stock in the open inline edit when an app changes the variant', async () => {
+        const { wrapper } = await openVariants();
+        await editStock(wrapper, 7);
+
+        await appChangesVariant({ stock: 3 });
+
+        expect(stockCell(wrapper).get<HTMLInputElement>('input').element.value).toBe('7');
+    });
+});

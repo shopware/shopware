@@ -15,7 +15,7 @@ Each file in this directory is a single MCP tool -- an action that AI clients ca
 - Place the `#[McpTool]` attribute on the class with `name` and `description`
 - Extend `McpToolResponse`, declare `__invoke(): McpToolResult` and return `$this->successResult()` or `$this->errorResult()`
 - Use `McpContextProvider` to get the authenticated `Context`
-- Write operations must accept a `bool $dryRun = true` parameter. The `executeWithDryRun` helper adds `SKIP_TRIGGER_FLOW` to the context to prevent Flow Builder actions from firing during preview, and rolls back the transaction afterward
+- Write operations must accept a `bool $dryRun = true` parameter. The `executeWithDryRunResult` helper (`executeWithDryRun` for the deprecated string tools) runs the operation in a `DryRunScope` and rolls the transaction back afterward. The scope sets `Context::DRY_RUN` and `SKIP_TRIGGER_FLOW`: the DAL dispatches no written events and runs no success callbacks, no webhook is delivered, no flow runs, and `DryRunMiddleware` drops every message dispatched meanwhile. A tool that writes through other means than the DAL (direct SQL, a service that calls an external system) has to check `Context::DRY_RUN` itself
 - Entity tools must validate entity existence with `$this->registry->has($entity)` before ACL checks to provide clear "entity not found" messages
 - Entity tools that accept criteria JSON must validate the built `Criteria` with `AclCriteriaValidator` before DAL access — the top-level `requirePrivilegeResult()` check does not cover association reads (see `EntityReadTool`/`EntitySearchTool`/`EntityAggregateTool`)
 - Entity tools that return DAL data must inject `JsonEntityEncoder` and use it instead of `jsonSerialize()` to respect `includes`/`excludes`

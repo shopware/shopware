@@ -7,10 +7,12 @@ use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Controller\StoreApiMcpServerController;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelFile\SalesChannelFileCollection;
 use Shopware\Core\System\SalesChannel\File\Discovery\SalesChannelFileDiscovery;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Storefront\Test\Controller\StorefrontControllerTestBehaviour;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -83,6 +85,7 @@ class SalesChannelFilePublicRequestTest extends TestCase
     {
         $salesChannelId = $this->getSalesChannelId();
         static::assertNotSame('', $salesChannelId);
+        static::getContainer()->get(SystemConfigService::class)->set(StoreApiMcpServerController::CONFIG_KEY_ENABLED, true, $salesChannelId);
 
         $this->getSalesChannelFileRepository()->upsert([
             [

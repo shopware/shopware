@@ -3,6 +3,7 @@
  */
 
 import { mount } from '@vue/test-utils';
+import { markRaw } from 'vue';
 
 async function createWrapper(options = {}) {
     const {
@@ -11,13 +12,17 @@ async function createWrapper(options = {}) {
             'core.measurementUnits.length': 'mm',
             'core.measurementUnits.weight': 'kg',
         }),
+        storeApiMcpValues = Promise.resolve({}),
+        typeId = 'sales-channel-type-id',
+        newSalesChannel = {},
+        stubs = {},
     } = options;
     const systemConfigApiService = {
-        getValues: jest.fn().mockReturnValue(measurementUnits),
+        getValues: jest.fn((domain) => (domain === 'core.mcp' ? storeApiMcpValues : measurementUnits)),
     };
     const repositoryFactory = {
         create: () => ({
-            create: () => ({}),
+            create: () => ({ ...newSalesChannel }),
             get: () =>
                 Promise.resolve({
                     productExports: {
@@ -49,6 +54,7 @@ async function createWrapper(options = {}) {
                 'sw-tabs-item': true,
                 'router-view': true,
                 'sw-skeleton': true,
+                ...stubs,
             },
             provide: {
                 repositoryFactory,
@@ -61,7 +67,7 @@ async function createWrapper(options = {}) {
                 $route: {
                     params: {
                         id: '1a2b3c4d',
-                        typeId: 'sales-channel-type-id',
+                        typeId,
                     },
                     name: '',
                 },
@@ -69,7 +75,7 @@ async function createWrapper(options = {}) {
         },
     });
 
-    return { wrapper };
+    return { wrapper, systemConfigApiService };
 }
 
 describe('src/module/sw-sales-channel/page/sw-sales-channel-create', () => {
@@ -181,5 +187,40 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-create', () => {
 
         expect(languageRepository.get).toHaveBeenCalledWith(mockLanguageId, expect.any(Object));
         expect(languageCollection.add).toHaveBeenCalledWith(expect.objectContaining({ id: mockLanguageId }));
+    });
+
+    /**
+     * A new Sales Channel has no own value, so the switch shows the value for all Sales Channels, which is off by default.
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/24080
+     * @seeException The decisions are recorded in the issue body, which has no comment link.
+     */
+    it.each([
+        ['off without a value for all sales channels', {}, false],
+        ['on when it is switched on for all sales channels', { 'core.mcp.storeApiEnabled': true }, true],
+    ])('should show the Store API MCP switch %s', async (_name, values, expected) => {
+        const routedView = markRaw({
+            name: 'routed-view',
+            props: { storeApiMcpEnabled: { type: Boolean, default: false } },
+            template: '<div class="routed-view"></div>',
+        });
+
+        const { wrapper, systemConfigApiService } = await createWrapper({
+            storeApiMcpValues: Promise.resolve(values),
+            typeId: Shopware.Defaults.storefrontSalesChannelTypeId,
+            newSalesChannel: { id: 'new-sales-channel-id', productExports: { first: () => ({}) } },
+            stubs: {
+                'sw-page': { template: '<div class="sw-page"><slot name="content"></slot></div>' },
+                'sw-card-view': { template: '<div class="sw-card-view"><slot /></div>' },
+                'router-view': {
+                    template: '<div class="router-view"><slot :Component="component" /></div>',
+                    data: () => ({ component: routedView }),
+                },
+            },
+        });
+        await flushPromises();
+
+        expect(systemConfigApiService.getValues).toHaveBeenCalledWith('core.mcp', 'new-sales-channel-id', { inherit: true });
+        expect(wrapper.getComponent({ name: 'routed-view' }).props('storeApiMcpEnabled')).toBe(expected);
     });
 });

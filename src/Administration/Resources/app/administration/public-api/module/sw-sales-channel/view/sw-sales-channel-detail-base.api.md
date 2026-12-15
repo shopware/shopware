@@ -30,6 +30,7 @@ props
   productExport: object
   salesChannel: any
   showTemplateModal?: boolean  default=false
+  storeApiMcpEnabled?: boolean  default=false
   storefrontSalesChannelCriteria?: Criteria
   templateName?: string  default=null
   templateOptions?: any[]  default=factory
@@ -41,6 +42,7 @@ emits
   template-modal-close(...args: any[])
   template-modal-confirm(...args: any[])
   template-selected(...args: any[])
+  update:store-api-mcp-enabled(...args: any[])
   valid-file-name(...args: any[])
 
 data
@@ -123,6 +125,7 @@ computed
   serviceCategoryPlaceholder: any
   shippingMethodCriteria: any
   showOptionsApiCard: any  [private]
+  showStoreApiMcpSwitch: any  [private]
   storefrontDomainsLoaded: any
   storefrontSalesChannelCurrencyCriteria: any
   storefrontSalesChannelDomainCriteria: any
@@ -226,10 +229,11 @@ blocks
     sw_sales_channel_detail_base_options_status  [after v-if]
       sw_sales_channel_detail_base_maintenance_input_active
       sw_sales_channel_detail_base_maintenance_ipwhitelist
-      sw_sales_channel_detail_base_options_maintenance_header
+      sw_sales_channel_detail_base_options_maintenance_header  [after v-if]
       sw_sales_channel_detail_base_options_status_description
       sw_sales_channel_detail_base_settings_link
       sw_sales_channel_detail_base_status_input_active
+      sw_sales_channel_detail_base_status_input_store_api_mcp
     sw_sales_channel_detail_custom_field_sets  [after v-if]
     sw_sales_channel_shipping_payment  [after v-if]
       sw_sales_channel_detail_base_disabled_payments_methods_warning

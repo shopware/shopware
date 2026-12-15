@@ -980,9 +980,8 @@ Detail pages of the Administration that follow these changes reload their record
 If the merchant has unsaved edits, they show a notification with a Reload action instead.
 When an app deletes the record, they say so and open the module's listing.
 
-The layout editor refetches its layout when an app changes it, unless it shows a draft version.
-If the layout has unsaved edits, a notification offers to reload it instead.
-If an app deletes the layout, the editor opens the layout listing.
+The layout editor is one of these pages: it reloads the layout with all its sections, blocks and elements.
+While it shows a draft version of a layout, it ignores these changes.
 
 ### User verification before sensitive actions through `userVerificationService`
 

@@ -5,7 +5,7 @@ import { shallowMount, type VueWrapper } from '@vue/test-utils';
 import type { ComponentPublicInstance } from 'vue';
 import type { EntityChange } from 'src/app/service/entity-change.service';
 
-type Promotion = { id: string; name: string };
+type Promotion = { id: string; name: string; orderCount?: number };
 type PromotionSearchResult = Promotion[] & { total: number };
 
 const promotionSearch = jest.fn<Promise<PromotionSearchResult>, [{ page: number; limit: number }]>();
@@ -55,7 +55,12 @@ async function createWrapper(query = {}) {
             },
             provide: {
                 repositoryFactory: {
-                    create: () => ({ search: promotionSearch, clone: promotionClone, save: () => Promise.resolve() }),
+                    create: () => ({
+                        entityName: 'promotion',
+                        search: promotionSearch,
+                        clone: promotionClone,
+                        save: () => Promise.resolve(),
+                    }),
                 },
                 searchRankingService: { isValidTerm: () => false },
                 acl: { can: () => true },
@@ -134,6 +139,24 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
             await publish({ entity: 'promotion', ids: ['summer-id'], operation: 'delete' });
 
             expect(router.replace.mock.lastCall?.[0]).toMatchObject({ query: { page: 1, limit: 10 } });
+        });
+
+        /** @characterization */
+        it('allows the bulk delete again once an app deletes the selected promotion that has orders', async () => {
+            promotionSearch.mockResolvedValueOnce(
+                Object.assign([{ id: 'summer-id', name: 'summer', orderCount: 3 }, ...searchResult('winter')], {
+                    total: 30,
+                }),
+            );
+            await refresh();
+            const [summerCheckbox, winterCheckbox] = wrapper.findAll('.sw-data-grid__body .mt-field__checkbox input');
+            await summerCheckbox.setValue(true);
+            await winterCheckbox.setValue(true);
+            promotionSearch.mockResolvedValueOnce(searchResult('winter'));
+
+            await publish({ entity: 'promotion', ids: ['summer-id'], operation: 'delete' });
+
+            expect(wrapper.find('.sw-data-grid__bulk .link-danger').exists()).toBe(true);
         });
 
         /** @characterization */

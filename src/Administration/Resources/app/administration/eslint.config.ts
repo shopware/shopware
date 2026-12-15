@@ -32,7 +32,12 @@ import twigVue from 'eslint-plugin-twig-vue';
 // extensions. pluginVue/swDeprecationRules must be the factory's own objects:
 // ESLint refuses to redefine a plugin key with a different object reference,
 // and the factory blocks register these plugins for overlapping files.
-import shopwareAdminExtension, { pluginVue, swCoreRules, swDeprecationRules } from './extension-tooling/eslint.mjs';
+import shopwareAdminExtension, {
+    pluginVue,
+    swCoreRules,
+    swDeprecationRules,
+    vueRuleOptions,
+} from './extension-tooling/eslint.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -636,10 +641,7 @@ export default [
                 'error',
                 { 'nested-comment': false },
             ],
-            'vue/valid-v-slot': [
-                'error',
-                { allowModifiers: true },
-            ],
+            ...vueRuleOptions,
             'vue/v-slot-style': 'error',
             'vue/attributes-order': 'error',
             'vue/no-deprecated-slot-attribute': ['error'],

@@ -82,6 +82,18 @@ const suggestionTwig = [
     '',
 ].join('\n');
 
+// A data grid column slot named after a property path
+const slotModifierTwig = [
+    '{% block sw_file_list_grid %}',
+    '<sw-data-grid :data-source="files">',
+    '    <template #column-file.size="{ item }">',
+    '        <span>{{ item.size }}</span>',
+    '    </template>',
+    '</sw-data-grid>',
+    '{% endblock %}',
+    '',
+].join('\n');
+
 const probeScript = `
 import { ESLint } from 'eslint';
 
@@ -109,6 +121,7 @@ const cases = [
     ['selfClosing', ${JSON.stringify(selfClosingTwig)}],
     ['ownTemplateTag', ${JSON.stringify(ownTemplateTagTwig)}],
     ['suggestion', ${JSON.stringify(suggestionTwig)}],
+    ['slotModifier', ${JSON.stringify(slotModifierTwig)}],
 ];
 const result = { messages: {}, fixed: {}, suggested: {}, linted: {} };
 for (const [key, code] of cases) {
@@ -225,6 +238,15 @@ describe('extension-tooling legacy Twig lint behaviour', () => {
                 '',
             ].join('\n'),
         );
+    });
+
+    /**
+     * A data grid column slot such as `#column-file.size` was reported as a `v-slot` with a modifier.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24100
+     */
+    it('accepts a slot name with a dot, such as a data grid column slot', () => {
+        expect(ruleIds('slotModifier')).not.toContain('vue/valid-v-slot');
     });
 
     /**

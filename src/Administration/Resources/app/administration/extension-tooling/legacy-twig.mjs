@@ -38,12 +38,34 @@ const vueParser = resolveVueParser();
  */
 export const defaultTwigFiles = ['**/*.html.twig', '**/*.vue.twig', '**/+([!.]).twig'];
 
-export function legacyTwigConfig(files = defaultTwigFiles) {
+/** The options of `flat/recommended` rules that the Administration and the extension presets share. */
+export const vueRuleOptions = {
+    // The data grid names its column slots after property paths, such as `#column-file.size`
+    'vue/valid-v-slot': ['error', { allowModifiers: true }],
+};
+
+/**
+ * The `flat/recommended` rules of eslint-plugin-vue for `files`, with the shared rule options.
+ * The blocks are named `<name>-<index>` and `<name>-options`.
+ */
+export function vueRecommendedConfig(files, name) {
     return [
-        ...pluginVue.configs['flat/recommended'].map((config) => ({
+        ...pluginVue.configs['flat/recommended'].map((config, index) => ({
             ...config,
+            name: `${name}-${index}`,
             files,
         })),
+        {
+            name: `${name}-options`,
+            files,
+            rules: vueRuleOptions,
+        },
+    ];
+}
+
+export function legacyTwigConfig(files = defaultTwigFiles) {
+    return [
+        ...vueRecommendedConfig(files, 'shopware/admin-extension/legacy-twig-vue'),
         {
             name: 'shopware/admin-extension/legacy-twig',
             files,

@@ -94,6 +94,33 @@ const slotModifierTwig = [
     '',
 ].join('\n');
 
+// A block override whose content is a slot of the component the parent template renders around it
+const blockSlotTwig = [
+    '{% block sw_example_page_header %}',
+    '<template #smart-bar-header>',
+    '    <h2>Title</h2>',
+    '</template>',
+    '{% endblock %}',
+    '',
+].join('\n');
+
+// Slot templates whose owner in the template is not a component
+const nonComponentSlotOwnersTwig = [
+    '{% block sw_example_page_header %}',
+    '<div>',
+    '    <template #smart-bar-header>',
+    '        <h2>Title</h2>',
+    '    </template>',
+    '</div>',
+    '<template v-if="isNew">',
+    '    <template #smart-bar-actions>',
+    '        <h2>Title</h2>',
+    '    </template>',
+    '</template>',
+    '{% endblock %}',
+    '',
+].join('\n');
+
 const probeScript = `
 import { ESLint } from 'eslint';
 
@@ -122,6 +149,8 @@ const cases = [
     ['ownTemplateTag', ${JSON.stringify(ownTemplateTagTwig)}],
     ['suggestion', ${JSON.stringify(suggestionTwig)}],
     ['slotModifier', ${JSON.stringify(slotModifierTwig)}],
+    ['blockSlot', ${JSON.stringify(blockSlotTwig)}],
+    ['nonComponentSlotOwners', ${JSON.stringify(nonComponentSlotOwnersTwig)}],
 ];
 const result = { messages: {}, fixed: {}, suggested: {}, linted: {} };
 for (const [key, code] of cases) {
@@ -247,6 +276,27 @@ describe('extension-tooling legacy Twig lint behaviour', () => {
      */
     it('accepts a slot name with a dot, such as a data grid column slot', () => {
         expect(ruleIds('slotModifier')).not.toContain('vue/valid-v-slot');
+    });
+
+    /**
+     * A block override that starts with a slot template was reported, because the template the linter wraps the file
+     * in looked like the owner of the slot.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24100
+     */
+    it('accepts a slot template at the top of a block override', () => {
+        expect(ruleIds('blockSlot')).not.toContain('vue/valid-v-slot');
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24100
+     */
+    it('reports a slot template whose owner in the template is not a component', () => {
+        expect(result.messages.nonComponentSlotOwners.filter(({ ruleId }) => ruleId === 'vue/valid-v-slot')).toEqual([
+            { ruleId: 'vue/valid-v-slot', line: 3 },
+            { ruleId: 'vue/valid-v-slot', line: 8 },
+        ]);
     });
 
     /**

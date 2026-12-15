@@ -114,11 +114,6 @@ A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartL
 Passing numeric strings to rule condition fields that use `RuleConstraints::float()` is deprecated.
 When creating or updating these conditions through an extension or the Admin API, send numbers, for example `12.5` in place of `"12.5"` for a cart amount.
 
-### Sync API indexing restrictions across batches
-
-The Sync API now applies `indexing-only` to every product and category batch, including variants and products affected by category moves.
-If your imports relied on later batches running additional updaters, include those updaters explicitly.
-
 ### Twig loader cache keys are cached per request
 
 Repeated template loader cache-key lookups are cached until `HierarchyAwareLoader::reset()` when auto-reload is disabled.
@@ -578,6 +573,11 @@ Adjust clients that match this error by the old code or pointer.
 
 Guest order lookup and document downloads now accept the original Unicode-domain email address used at checkout, alongside its ASCII domain form.
 This applies to `GET /store-api/order`, the Storefront order page, and guest downloads through `/store-api/document/download/{documentId}/{deepLinkCode}`.
+
+### Sync API indexing restrictions across batches
+
+The Sync API now applies `indexing-only` to every product and category batch, including variants and products affected by category moves.
+If your imports relied on later batches running additional updaters, include those updaters explicitly.
 
 ### Newsletter unsubscribe accepts internationalized domains
 

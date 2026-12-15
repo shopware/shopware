@@ -158,6 +158,17 @@ export default {
             required: false,
             default: 1000,
         },
+
+        /**
+         * Set by pages that follow app changes: the items that apps delete leave the selection.
+         *
+         * @private
+         */
+        deselectDeletedByApps: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
     },
 
     data() {
@@ -205,7 +216,7 @@ export default {
     },
 
     beforeUnmount() {
-        this.unsubscribeEntityChanges();
+        this.unsubscribeEntityChanges?.();
     },
 
     methods: {
@@ -216,10 +227,12 @@ export default {
                 this.applyResult(this.internalDataSource);
             }
 
-            this.unsubscribeEntityChanges = Shopware.Service('entityChangeService').subscribe(
-                this.repository.entityName,
-                this.deselectDeletedItems,
-            );
+            if (this.deselectDeletedByApps) {
+                this.unsubscribeEntityChanges = Shopware.Service('entityChangeService').subscribe(
+                    this.repository.entityName,
+                    this.deselectDeletedItems,
+                );
+            }
         },
 
         // Items that apps delete leave the selection, so bulk actions only target items that still exist.

@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Elasticsearch\Product;
 
+use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
 use OpenSearchDSL\BuilderInterface;
 use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\TermLevel\TermQuery;
@@ -19,6 +20,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
@@ -350,6 +352,24 @@ class ProductCriteriaParserTest extends TestCase
 
         static::assertInstanceOf(TermQuery::class, $result);
         static::assertContains('test', $result->toArray()['term']);
+    }
+
+    public function testParseCountAggregationUsesTheConfiguredPrecisionThreshold(): void
+    {
+        $parser = new ProductCriteriaParser(
+            $this->helper,
+            $this->customFieldService,
+            new ArrayKeyValueStorage(),
+            $this->decoratedParser,
+            40000
+        );
+
+        $this->decoratedParser->expects($this->never())->method('parseAggregation');
+
+        $esAgg = $parser->parseAggregation(new CountAggregation('manufacturers', 'manufacturerId'), $this->productDefinition, $this->context);
+
+        static::assertInstanceOf(CardinalityAggregation::class, $esAgg);
+        static::assertSame(['cardinality' => ['field' => 'manufacturerId', 'precision_threshold' => 40000]], $esAgg->toArray());
     }
 
     private function getRegistry(): DefinitionInstanceRegistry

@@ -95,6 +95,25 @@ describe('scripts/generate-public-api/lookup-data/lookup-data', () => {
     });
 
     /** @characterization */
+    it('does not report a method that only loses a parameter with the next major as removed', () => {
+        const sources = {
+            card: '{% block sw_example_card %}{% endblock %}',
+            cardOptions: `methods: {
+/**
+ * @bc-change ParameterRemoval version:v6.8.0 parameter:fallback
+ *   The fallback will be removed.
+ */
+getSnippet(key, fallback = '') { return fallback; },
+}`,
+        };
+
+        const [method] = cardElement(sources, 'getSnippet');
+
+        expect(method).toEqual(expect.objectContaining({ kind: 'method', existsNow: true }));
+        expect(method.inTarget).not.toContainEqual(expect.objectContaining({ rule: 'deprecated_removal' }));
+    });
+
+    /** @characterization */
     it('lists a member that an extend child inherits on the child', () => {
         expect(cardElement({ ...deprecatedSave('v6.8.0'), tile: '' }, 'onSave', 'component:sw-example-tile')).toEqual([
             expect.objectContaining({

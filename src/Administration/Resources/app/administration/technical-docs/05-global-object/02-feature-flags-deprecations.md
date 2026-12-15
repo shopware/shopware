@@ -252,8 +252,9 @@ A marker counts once it follows the grammar of `valid-api-markers`, which report
 The inline config of a `Component.register('sw-x', { … })` call is not covered.
 
 A `@deprecated tag:vX.Y.Z - Will be private` marker counts as `@bc-change BecomesPrivate` and needs no guard.
-A deprecation of a single parameter takes an `eslint-disable-next-line` until `@bc-change ParameterRemoval`
-replaces it, see [the public API snapshot ADR](../../../../../../../adr/2026-11-10-administration-public-api-snapshot.md).
+A method that only loses a parameter carries `@bc-change ParameterRemoval version:vX.Y.Z parameter:<name>`
+instead of `@deprecated`, because the method stays. The guard of that parameter takes a `// @deprecated tag:` comment
+right above it, see [the public API snapshot ADR](../../../../../../../adr/2026-11-10-administration-public-api-snapshot.md).
 
 Pair runtime warnings with an autofixable ESLint rule where the migration is mechanical, like
 `sw-core-rules/no-tc-translation`, and enable it in the extension tooling (`extension-tooling/eslint.mjs`).

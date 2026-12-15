@@ -179,6 +179,23 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         expect(reload).toHaveBeenCalled();
     });
 
+    /** @characterization */
+    it('should tell the merchant who deleted the record and open the listing', async () => {
+        const { reload, router } = await openDetailPage();
+
+        publish([{ entity: 'product', ids: ['product-1'], operation: 'delete' }]);
+        await flushPromises();
+
+        expect(router.currentRoute.value.name).toBe('sw.product.index');
+        expect(reload).not.toHaveBeenCalled();
+        expect(growlNotifications()).toEqual([
+            expect.objectContaining({
+                title: 'Deleted by Copilot',
+                message: 'This Product was deleted by Copilot.',
+            }),
+        ]);
+    });
+
     describe('naming the app', () => {
         async function notifiedTitle(): Promise<string | undefined> {
             const { page } = await openDetailPage();

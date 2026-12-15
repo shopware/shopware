@@ -34,6 +34,23 @@
     <sw-extension-component-section position-identifier="sw-media-modal-delete-usage" />
     {% endblock %}
 
+    {% block sw_media_modal_delete_caption_file_warning %}
+    <i18n-t
+        v-if="captionFileWarning"
+        class="sw-media-modal-delete__caption-file-warning"
+        :keypath="captionFileWarning.keypath"
+        tag="p"
+    >
+        <template #video>
+            <strong>{{ captionFileWarning.video }}</strong>
+        </template>
+
+        <template #language>
+            {{ captionFileWarning.language }}
+        </template>
+    </i18n-t>
+    {% endblock %}
+
     <p v-html="$sanitize(snippets.deleteMessage)"></p>
     {% endblock %}
 

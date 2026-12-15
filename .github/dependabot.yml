@@ -60,3 +60,19 @@ updates:
     allow:
       - dependency-name: "@shopware-ag/acceptance-test-suite"
         dependency-type: "direct"
+
+  - package-ecosystem: "npm"
+    target-branch: trunk
+    directory: "/.github/bin/js"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "ci(deps): "
+    labels:
+      - "domain/product-ops"
+    groups:
+      all:
+        patterns:
+          - "*"

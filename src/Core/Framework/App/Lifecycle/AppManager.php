@@ -12,7 +12,6 @@ use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
-use Shopware\Core\Framework\App\DeletedApps\DeletedAppsGateway;
 use Shopware\Core\Framework\App\Event\AppActivatedEvent;
 use Shopware\Core\Framework\App\Event\AppDeactivatedEvent;
 use Shopware\Core\Framework\App\Event\AppDeletedEvent;
@@ -35,6 +34,7 @@ use Shopware\Core\Framework\App\Lifecycle\Parameters\AppUpdateParameters;
 use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
 use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Manifest\ManifestFactory;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\App\Validation\AppValidator;
 use Shopware\Core\Framework\App\Validation\Error\Error;
@@ -60,6 +60,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[Package('framework')]
 class AppManager
 {
+    public const APP_SECRET_TYPE_DELETED = 'deleted';
+
     /**
      * @param EntityRepository<AppCollection> $appRepository
      * @param EntityRepository<LanguageCollection> $languageRepository
@@ -87,7 +89,7 @@ class AppManager
         private readonly AppFeatureValidator $appFeatureValidator,
         private readonly SourceResolver $sourceResolver,
         private readonly ConfigReader $configReader,
-        private readonly DeletedAppsGateway $deletedAppsGateway,
+        private readonly AppSecretStore $appSecretStore,
         private readonly AppValidator $appValidator,
         private readonly ClockInterface $clock,
     ) {
@@ -100,8 +102,7 @@ class AppManager
 
         // A pending secret marks a registration that never confirmed. Recover before validation so a
         // completed app's credential repair isn't blocked by a later compatibility change.
-        if ($app?->getUnconfirmedAppSecrets() !== null
-            || $this->deletedAppsGateway->getDeletedAppUnconfirmedSecrets($appName) !== null) {
+        if ($this->appSecretStore->has(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, $appName)) {
             $this->recoverInstallation($manifest, $parameters, $app, $context);
 
             return;
@@ -316,14 +317,14 @@ class AppManager
             $app = $this->loadApp($app->getId(), $context);
         }
 
-        if ($app->getUnconfirmedAppSecrets() === null) {
+        if (!$this->appSecretStore->has(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, $app->getName())) {
             throw AppException::alreadyInstalled($app->getName());
         }
 
         // Capture this before recovery commits a secret and the installed event removes a retained
         // deleted-app secret. These are the two durable markers that the install lifecycle never finished.
         $resumeInstallation = !$app->getAppSecret()
-            || $this->deletedAppsGateway->getDeletedAppSecret($app->getName()) !== null;
+            || $this->appSecretStore->has(self::APP_SECRET_TYPE_DELETED, $app->getName());
 
         if ($resumeInstallation) {
             // These checks belong to installation, not credential repair. Run them before recovery clears
@@ -431,7 +432,7 @@ class AppManager
             } catch (AppRegistrationException $e) {
                 // An ambiguous failure leaves an unconfirmed secret the app may already hold, so deleting
                 // the app would lose it — keep the half-installed app for a later installation repair.
-                if ($this->loadApp($id, $context)->getUnconfirmedAppSecrets() === null) {
+                if (!$this->appSecretStore->has(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, $app->getName())) {
                     $this->removeAppData($app, $context);
                 }
 
@@ -619,12 +620,9 @@ class AppManager
         $metadata['active'] = false;
         // when the app was installed before and we have the old secret stored, we set it here
         // so the registration is signed correctly with the old secret
-        $oldSecret = $this->deletedAppsGateway->getDeletedAppSecret($appName);
+        $oldSecret = $this->appSecretStore->find(self::APP_SECRET_TYPE_DELETED, $appName)[0] ?? null;
         if ($oldSecret !== null) {
-            $metadata['appSecret'] = $oldSecret;
-            // The candidates on the row are what mark the install unfinished for the recovery guard, the
-            // cleanup guard in persistApp, and app:refresh, which would otherwise uninstall and drop them.
-            $metadata['unconfirmedAppSecrets'] = $this->deletedAppsGateway->getDeletedAppUnconfirmedSecrets($appName);
+            $metadata['appSecret'] = $oldSecret->secret;
         }
 
         return $metadata;

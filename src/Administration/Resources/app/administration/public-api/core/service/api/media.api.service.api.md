@@ -29,13 +29,16 @@ methods
   addListener(uploadTag: any, callback: any): any
   addUpload(uploadTag: any, uploadData: any): any
   addUploads(uploadTag: any, uploadCollection: any): any
+  assignVideoCaptions(videoId: any, captions: any): Promise<any>
   assignVideoCover(videoId: any, coverMediaId: any): Promise<any>
   cancelUpload(uploadTag: any, uploadData: any): any
+  convertCaptionFile(subRipMediaId: any): Promise<any>
   downloadMedia(mediaId: any): Promise<any>
   getApiBasePath(id?: string | number, prefix?: any = ''): string
   getBasicHeaders(additionalHeaders?: any = {}): BasicHeaders
   getDefaultFolderId(entity: any): Promise<any>
   getListenerForTag(uploadTag: any): any
+  getVideoCaptionFile(captionMediaId: any): Promise<any>
   hasDefaultListeners(): any
   hasListeners(uploadTag: any): any
   keepFile(uploadTag: any, uploadData: any): any

@@ -196,7 +196,7 @@ class EntityAggregator implements EntityAggregatorInterface
 
             $scoreQuery = $this->criteriaQueryBuilder->build($scoreQuery, $definition, $scoreCriteria, $context, $paths);
             // @phpstan-ignore argument.type (Phpstan can't correctly infer the type in the map function, as the StorageAware is an interface not directly implemented by the Field class)
-            $pks = $definition->getFields()->filterByFlag(PrimaryKey::class)->filterInstance(StorageAware::class)->map(static fn (StorageAware $f) => $f->getStorageName());
+            $pks = $definition->getFields()->filterByFlag(PrimaryKey::class)->filterInstance(StorageAware::class)->map(static fn (StorageAware $f): string => $f->getStorageName());
 
             $join = '';
             foreach ($pks as $pk) {
@@ -699,7 +699,8 @@ class EntityAggregator implements EntityAggregatorInterface
 
         $grouped = [];
         foreach ($rows as $row) {
-            $value = $row[$valueKey];
+            // A bucket without a value is keyed by an empty string, null is deprecated as an array offset.
+            $value = $row[$valueKey] ?? '';
             $count = (int) $row[$countKey];
 
             if (isset($grouped[$value])) {

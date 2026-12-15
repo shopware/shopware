@@ -26,6 +26,8 @@ data
 
 computed
   documentPreconditionsFulfilled: any
+  orderDeliveryId: any
+  shipmentOptions: any
 
 methods
   onCreateDocument(additionalAction?: any = false): any
@@ -48,6 +50,7 @@ blocks
       sw_order_document_settings_modal_form_file_upload_input  [inherited]
       sw_order_document_settings_modal_form_file_upload_toggle  [inherited]
     sw_order_document_settings_modal_form_first_row  [replaced] [deprecated tag:v6.9.0]
+      sw_order_document_settings_delivery_note_modal_shipment
       sw_order_document_settings_modal_form_document_date
       sw_order_document_settings_modal_form_document_delivery_date
       sw_order_document_settings_modal_form_document_number

@@ -24,6 +24,7 @@ use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\ShopwareYamlConfigSchemaHint
 use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\SingleCoversClassInTests;
 use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\SqlHeredocUsage;
 use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\TraitUsageInNewUnitTests;
+use Shopware\Core\DevOps\StaticAnalyze\Danger\Rules\TwigSortUsage;
 
 // danger runs on its own vendor-bin autoloader (vendor-bin/danger-php), which does not know the
 // Shopware namespaces — load the rule classes directly instead
@@ -49,6 +50,7 @@ return (new Config())
     ->useRule(new ProcessIsolationInTests())
     ->useRule(new SqlHeredocUsage())
     ->useRule(new RemovedTwigBlocks())
+    ->useRule(new TwigSortUsage())
     ->useRule(new InvalidFileNameCharacters())
     ->useRule(new LegacyTestsInSrc())
     ->useRule(new TraitUsageInNewUnitTests())

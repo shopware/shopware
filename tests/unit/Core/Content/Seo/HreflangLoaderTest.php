@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Seo\Hreflang\HreflangStruct;
 use Shopware\Core\Content\Seo\HreflangLoader;
 use Shopware\Core\Content\Seo\HreflangLoaderParameter;
 use Shopware\Core\Framework\Log\Package;
@@ -73,7 +74,7 @@ class HreflangLoaderTest extends TestCase
         $result = $this->loader->load($parameter);
 
         static::assertCount(2, $result);
-        $urls = array_map(static fn ($item) => $item->getUrl(), $result->getElements());
+        $urls = array_map(static fn (HreflangStruct $item): string => $item->getUrl(), $result->getElements());
         static::assertContains('https://test.de/nice-product', $urls);
         static::assertContains('https://test.de/en/nice-product-en', $urls);
     }
@@ -115,7 +116,7 @@ class HreflangLoaderTest extends TestCase
         $result = $this->loader->load($parameter);
 
         static::assertCount(2, $result);
-        $urls = array_map(static fn ($item) => $item->getUrl(), $result->getElements());
+        $urls = array_map(static fn (HreflangStruct $item): string => $item->getUrl(), $result->getElements());
         static::assertContains('https://test.de/nice-product', $urls);
         static::assertContains('https://test.de/en/nice-product-en', $urls);
     }
@@ -151,7 +152,7 @@ class HreflangLoaderTest extends TestCase
         $result = $this->loader->load($parameter);
 
         static::assertCount(2, $result);
-        $urls = array_map(static fn ($item) => $item->getUrl(), $result->getElements());
+        $urls = array_map(static fn (HreflangStruct $item): string => $item->getUrl(), $result->getElements());
         static::assertContains('https://test.de', $urls);
         static::assertContains('https://test.de/en', $urls);
     }

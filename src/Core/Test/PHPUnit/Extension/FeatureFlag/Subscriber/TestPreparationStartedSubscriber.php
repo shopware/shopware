@@ -24,6 +24,9 @@ class TestPreparationStartedSubscriber implements PreparationStartedSubscriber
 
     public function notify(PreparationStarted $event): void
     {
+        // PHPUnit emits no Finished event when setUp() errors, so the previous test may not have been restored yet
+        $this->savedConfig->restore();
+
         $test = $event->test();
 
         if (!$test->isTestMethod()) {

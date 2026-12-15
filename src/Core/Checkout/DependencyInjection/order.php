@@ -35,6 +35,7 @@ use Shopware\Core\Checkout\Order\OrderAddressService;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderExceptionHandler;
 use Shopware\Core\Checkout\Order\SalesChannel\CancelOrderRoute;
+use Shopware\Core\Checkout\Order\SalesChannel\OrderPromotionPaymentChecker;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderRoute;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
 use Shopware\Core\Checkout\Order\SalesChannel\SetPaymentOrderRoute;
@@ -188,7 +189,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->public()
         ->args([
             service('order.repository'),
-            service('promotion.repository'),
+            service(OrderPromotionPaymentChecker::class),
             service('shopware.rate_limiter'),
             service('event_dispatcher'),
             service(AccountService::class),
@@ -219,6 +220,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(InitialStateIdLoader::class),
             service(CheckoutGatewayRoute::class),
             service(ExtensionDispatcher::class),
+            service(OrderPromotionPaymentChecker::class),
+        ]);
+
+    $services->set(OrderPromotionPaymentChecker::class)
+        ->args([
+            service('promotion.repository'),
         ]);
 
     // events

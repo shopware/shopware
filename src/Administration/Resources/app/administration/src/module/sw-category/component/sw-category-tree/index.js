@@ -1,5 +1,6 @@
 import template from './sw-category-tree.html.twig';
 import './sw-category-tree.scss';
+import { deletedIds } from 'src/app/service/entity-change.service';
 import useCategoryTreeRefresh from './use-category-tree-refresh';
 
 const { Criteria } = Shopware.Data;
@@ -229,9 +230,7 @@ export default {
             const categories = await this.categoryRepository.search(Criteria.fromCriteria(this.criteria).setIds([...ids]));
             const parentIds = new Set(this.categories.map(({ parentId }) => parentId));
 
-            changes
-                .filter(({ operation }) => operation === 'delete')
-                .forEach((change) => change.ids.forEach((id) => this.removeFromStore(id)));
+            deletedIds(changes).forEach((id) => this.removeFromStore(id));
             categories.forEach((category) => {
                 if (parentIds.has(category.parentId)) {
                     this.addCategory(category);

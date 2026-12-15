@@ -48,24 +48,39 @@ export function treeOf(files: Record<string, string>): SourceTree {
  *
  * What a component is made of. `options` is the body of its options object, `script` the whole file instead,
  * `preamble` what stands before the export, `template` its Twig template and `files` other files of its folder,
- * by their names.
+ * by their names. `sfc` is the content of a `.vue` file that the index file re-exports instead, as after the SFC
+ * migration.
  */
 export interface Card {
     options?: string;
     script?: string;
     preamble?: string;
     template?: string;
+    sfc?: string;
     extension?: 'js' | 'ts';
     files?: Record<string, string>;
 }
 
 function componentFiles(
     name: string,
-    { options = '', script, preamble = '', template = '', extension = 'js', files = {} }: Card,
+    { options = '', script, preamble = '', template = '', sfc, extension = 'js', files = {} }: Card,
 ): Record<string, string> {
+    const index = `${FOLDER}/${name}/index.${extension}`;
+    const otherFiles = Object.fromEntries(
+        Object.entries(files).map(([file, content]) => [`${FOLDER}/${name}/${file}`, content]),
+    );
+
+    if (sfc !== undefined) {
+        return {
+            ...otherFiles,
+            [index]: script ?? [preamble, `export { default } from './${name}.vue';`].join('\n'),
+            [`${FOLDER}/${name}/${name}.vue`]: sfc,
+        };
+    }
+
     return {
-        ...Object.fromEntries(Object.entries(files).map(([file, content]) => [`${FOLDER}/${name}/${file}`, content])),
-        [`${FOLDER}/${name}/index.${extension}`]:
+        ...otherFiles,
+        [index]:
             script ??
             [
                 `import template from './${name}.html.twig';`,

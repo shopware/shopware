@@ -661,9 +661,9 @@ A break behind the major flag would be invisible in a single state.
 ### Visibility
 
 Everything without `@private` is public.
-A component is private when the comment directly above its `export default`, or directly above its registration, has an `@private` tag.
+A component is private when the comment directly above its `export default`, above the `export { default } from './….vue'` that re-exports its `.vue` file, or directly above its registration, has an `@private` tag.
 A `@deprecated` or `@bc-change` marker in one of these comments is the marker of the component, and its report shows it on the `component` line.
-When the component goes away, the marker announces the removal of the position identifiers and data sets it offered too.
+When the component goes away, a `@deprecated` marker announces the removal of the position identifiers and data sets it offered too.
 A file header comment is no marker of the component.
 A private component stays in the snapshot, and its report marks every line `[private]`.
 A position identifier and a data set are the exception.

@@ -23,7 +23,7 @@ const fs = require('fs');
 const path = require('path');
 const { isTwigFile } = require('./todo-comment');
 const { escapeRegExp } = require('../utils/escape-reg-exp');
-const { CORE_COMPONENT_NAME, fileTargets } = require('./override-target');
+const { CORE_COMPONENT_NAME, fileTargets, findOverrides, overridesInScript } = require('./override-target');
 const {
     componentCalls,
     isOverride,
@@ -177,14 +177,6 @@ function targetsByImports(scripts, filename) {
 }
 
 /**
- * The core components the linted template may override, and whether it belongs to a component the extension
- * registers itself.
- */
-function templateOwner(context) {
-    return ownerByCall(importingScripts(context)) ?? ownerBySiblings(context);
-}
-
-/**
  * The core components the linted template overrides, for the script rewrite codemods: like `templateOwner()`, but
  * a script that imports the template decides by its own calls before the scripts next to it do. For an
  * `export default {…}` that is passed to an override elsewhere, that is the target of the call that registers the
@@ -198,6 +190,74 @@ function templateTargets(context) {
         targetsByImports(scripts, physicalFilename(context)) ??
         ownerBySiblings(context).targets
     );
+}
+
+/**
+ * Whether the options of a call pass the template that the script imports as `importedAs`.
+ */
+function passesTemplate(options, importedAs) {
+    return (options?.properties ?? []).some(
+        (property) =>
+            property.type === 'Property' &&
+            !property.computed &&
+            property.key.type === 'Identifier' &&
+            property.key.name === 'template' &&
+            property.value.type === 'Identifier' &&
+            property.value.name === importedAs,
+    );
+}
+
+/**
+ * The owner of the linted `.html.twig` file, with `overrides()` that reads the overrides the template belongs to
+ * from the scripts and calls that decided the targets, and only those that target one of the targets: the calls the
+ * template is passed to, otherwise the overrides of the scripts next to it.
+ */
+function twigOwner(context) {
+    const scripts = importingScripts(context);
+    const byCall = ownerByCall(scripts);
+
+    if (byCall) {
+        return {
+            ...byCall,
+            overrides: () =>
+                scripts.flatMap((script) =>
+                    overridesInScript(script).filter(
+                        ({ target, options }) =>
+                            byCall.targets.includes(target) && passesTemplate(options, script.importedAs),
+                    ),
+                ),
+        };
+    }
+
+    const owner = ownerBySiblings(context);
+
+    return {
+        ...owner,
+        overrides: () =>
+            readScripts(path.dirname(physicalFilename(context)))
+                .flatMap(overridesInScript)
+                .filter(({ target }) => owner.targets.includes(target)),
+    };
+}
+
+/**
+ * The core components the linted template may override, and whether it belongs to a component the extension
+ * registers itself.
+ */
+function templateOwner(context) {
+    const { targets, ownComponent } = twigOwner(context);
+
+    return { targets, ownComponent };
+}
+
+/**
+ * Like `templateOwner()`, for `.vue` and `.html.twig` files, with `overrides()` that reads the overrides the
+ * template belongs to as `{ target, options }`: for a `.vue` file its own overrides.
+ */
+function templateOverride(context) {
+    return isTwigFile(context)
+        ? twigOwner(context)
+        : { targets: fileTargets(context), ownComponent: false, overrides: () => findOverrides(context) };
 }
 
 /**
@@ -219,6 +279,7 @@ module.exports = {
     physicalFilename,
     importingScripts,
     templateOwner,
+    templateOverride,
     templateTargets,
     twigTargets,
     targetsOfTemplate,

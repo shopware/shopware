@@ -306,4 +306,38 @@ describe('scripts/extensionTooling/check checkExtensions', () => {
         expect(refusedUpdate.fatalDiagnostics.join('\n')).toContain('baseline not updated');
         expect(fs.readFileSync(baselinePath)).toEqual(baselineBefore);
     }, 60000);
+
+    /** @characterization */
+    it('counts a clean ESLint run that skipped one target as skipped', async () => {
+        copyRealTooling(administrationRoot);
+        linkRealToolchain(administrationRoot);
+        writeFile(path.join(projectRoot, 'custom/plugins/Mixed/composer.json'), '{}\n');
+        writeFile(path.join(projectRoot, 'custom/plugins/Mixed/src/Resources/app/administration/src/main.js'), [
+            'export default {};',
+        ]);
+        writeFile(path.join(projectRoot, 'custom/plugins/Mixed/src/Legacy/Resources/app/administration/src/main.js'), [
+            'export default {};',
+        ]);
+        writeFile(path.join(projectRoot, 'custom/plugins/Mixed/src/Legacy/Resources/app/administration/eslint.config.mjs'), [
+            'export default [{ rules: {} }];',
+        ]);
+        writePluginsConfig(projectRoot, [
+            {
+                technicalName: 'Mixed',
+                basePath: 'custom/plugins/Mixed/src',
+                administrationPath: 'Resources/app/administration/src',
+            },
+            {
+                technicalName: 'MixedLegacy',
+                basePath: 'custom/plugins/Mixed/src/Legacy',
+                administrationPath: 'Resources/app/administration/src',
+            },
+        ]);
+
+        const check = await checkExtensions({ projectRoot, administrationRoot });
+        const strict = await checkExtensions({ projectRoot, administrationRoot, failOnSkipped: true });
+
+        expect(check.exitCode).toBe(0);
+        expect(strict.exitCode).toBe(1);
+    }, 60000);
 });

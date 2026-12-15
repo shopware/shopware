@@ -15,6 +15,8 @@ function markedAtExport(marker: string): Card {
     return { ...OFFERING, preamble: `/** ${marker} */` };
 }
 
+const SHIM: Card = { sfc: '<template><mt-card position-identifier="sw-example"></mt-card></template>' };
+
 function removed(card: Card & Pick<Components[string], 'registeredBy'>): string[] {
     return summary(checkComponents({ 'sw-example-card': card, 'sw-example-panel': {} }, { 'sw-example-panel': {} }));
 }
@@ -38,6 +40,13 @@ describe('scripts/generate-public-api/break-check/break-check markers of a compo
     });
 
     /** @characterization */
+    it('allows the same when the comment above the re-export of a .vue file announces it', () => {
+        expect(removed({ ...SHIM, preamble: '/** @deprecated tag:v6.7.0 - Will be removed. */' })).toEqual([
+            'Allowed  deprecated_removal  sw-example-card/position:sw-example  current, major',
+        ]);
+    });
+
+    /** @characterization */
     it('keeps it a break when the marker names the major after the next one', () => {
         expect(removed(markedAtExport('@deprecated tag:v6.9.0 - Will be removed.'))).toEqual([
             'Break  position_missing  sw-example-card/position:sw-example  current, major',
@@ -51,6 +60,13 @@ describe('scripts/generate-public-api/break-check/break-check markers of a compo
      */
     it('keeps it a break when the marker only says that the component will be private', () => {
         expect(removed(markedAtExport('@deprecated tag:v6.7.0 - Will be private'))).toEqual([
+            'Break  position_missing  sw-example-card/position:sw-example  current, major',
+        ]);
+    });
+
+    /** @characterization */
+    it('keeps it a break when the marker is a @bc-change', () => {
+        expect(removed(markedAtExport('@bc-change BecomesPrivate version:v6.7.0'))).toEqual([
             'Break  position_missing  sw-example-card/position:sw-example  current, major',
         ]);
     });
@@ -79,6 +95,30 @@ describe('scripts/generate-public-api/break-check/break-check markers of a compo
 
         expect(files['module/sw-example/component/sw-example-card.api.md']).toContain(
             'component sw-example-card  public  js  [deprecated tag:v6.8.0]\n',
+        );
+    });
+
+    /** @characterization */
+    it('shows the marker above the re-export of a .vue file on the component line of the report', () => {
+        const { files } = snapshotOf(
+            componentsTree({ 'sw-example-card': { ...SHIM, preamble: '/** @deprecated tag:v6.8.0 - Will be removed. */' } }),
+            OPTIONS,
+        );
+
+        expect(files['module/sw-example/component/sw-example-card.api.md']).toContain(
+            'component sw-example-card  public  vue  [deprecated tag:v6.8.0]\n',
+        );
+    });
+
+    /** @characterization */
+    it('shows a @bc-change marker on the component line of the report', () => {
+        const { files } = snapshotOf(
+            componentsTree({ 'sw-example-card': markedAtExport('@bc-change BecomesPrivate version:v6.8.0') }),
+            OPTIONS,
+        );
+
+        expect(files['module/sw-example/component/sw-example-card.api.md']).toContain(
+            'component sw-example-card  public  js  [bc-change BecomesPrivate v6.8.0]\n',
         );
     });
 });

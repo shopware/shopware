@@ -18,8 +18,8 @@
  * - `templateBlocks`: for a block, the names of every block of the file, nested ones included
  *
  * A name that an override declares itself in `data`, `props`, `computed`, `methods` or `inject`, a member of a
- * component the file registers itself and every use in a spec file belong to the plugin. Reading or watching them
- * is no use; declaring one that the component has is.
+ * component the file registers itself and every use in a spec file belong to the plugin. Reading or watching them,
+ * in the script or in the template of the override, is no use; declaring one that the component has is.
  */
 
 const { contains, walk } = require('../upgrade-helpers/component-tags');
@@ -40,7 +40,7 @@ const { defineKeyVisitors } = require('../upgrade-helpers/string-literals');
 const { isTwigFile } = require('../upgrade-helpers/todo-comment');
 const { blocksWithContent } = require('../upgrade-helpers/twig-block-overrides');
 const { locOf, twigInterpolations } = require('../upgrade-helpers/twig-interpolations');
-const { physicalFilename, targetsOfTemplate, templateOwner } = require('../upgrade-helpers/twig-target');
+const { physicalFilename, templateOverride } = require('../upgrade-helpers/twig-target');
 
 const SPEC_FILE = /\.spec\.[cm]?[jt]s$/;
 
@@ -177,9 +177,7 @@ function scriptUses(context, emit) {
     };
 }
 
-function blockUses(context, emit) {
-    const owner = templateOwner(context);
-
+function blockUses(context, emit, owner) {
     if (owner.ownComponent) {
         return;
     }
@@ -202,28 +200,32 @@ function blockUses(context, emit) {
     });
 }
 
-function templateUses(context, emit) {
+function templateUses(context, emit, ownerOf) {
     const { sourceCode } = context;
-    let targets = null;
-    const targetsOfFile = () => {
-        targets ??= isTwigFile(context) && templateOwner(context).ownComponent ? [] : targetsOfTemplate(context);
+    let own = null;
+    const ownNames = () => {
+        own ??= new Set(ownerOf().overrides().flatMap(({ options }) => (options ? [...ownNamesOf(options)] : [])));
 
-        return targets;
+        return own;
     };
     const emitReferences = (identifiers) => {
-        if (targetsOfFile().length === 0) {
+        const { targets, ownComponent } = ownerOf();
+
+        if (ownComponent || targets.length === 0) {
             return;
         }
 
-        identifiers.forEach((identifier) =>
-            emit({
-                kind: 'member',
-                units: targetsOfFile(),
-                name: identifier.name,
-                loc: locOf(sourceCode, identifier),
-                via: 'template',
-            }),
-        );
+        identifiers
+            .filter(({ name }) => !ownNames().has(name))
+            .forEach((identifier) =>
+                emit({
+                    kind: 'member',
+                    units: targets,
+                    name: identifier.name,
+                    loc: locOf(sourceCode, identifier),
+                    via: 'template',
+                }),
+            );
     };
 
     return {
@@ -260,8 +262,14 @@ function definePluginUses(context, onUse) {
 
         emit({ kind: 'literal', units: [], name: value, loc, via: 'literal' });
     };
+    let owner = null;
+    const ownerOf = () => {
+        owner ??= templateOverride(context);
+
+        return owner;
+    };
     const scriptVisitors = isTwigFile(context)
-        ? { Program: () => blockUses(context, emit) }
+        ? { Program: () => blockUses(context, emit, ownerOf()) }
         : scriptUses(context, emit);
     const stringVisitors = defineKeyVisitors(context, literal);
     const parserServices = context.sourceCode.parserServices;
@@ -272,7 +280,7 @@ function definePluginUses(context, onUse) {
 
     return mergeVisitors(
         stringVisitors,
-        parserServices.defineTemplateBodyVisitor(templateUses(context, emit), scriptVisitors),
+        parserServices.defineTemplateBodyVisitor(templateUses(context, emit, ownerOf), scriptVisitors),
     );
 }
 

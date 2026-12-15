@@ -18,6 +18,7 @@
  */
 
 const path = require('path');
+const { parse } = require('@typescript-eslint/parser');
 const { contains, walk, readComponentCall } = require('./component-tags');
 const { lazyOwner } = require('./registering-calls');
 
@@ -56,11 +57,10 @@ function exportDefaultOptions(ast) {
 }
 
 /**
- * The components that the `export default` of the linted file overrides or extends: those of the calls that
- * register the file, otherwise the folder name when it is a core component name.
+ * The components that the `export default` of a file overrides or extends: those of the calls that register the
+ * file, otherwise the folder name when it is a core component name.
  */
-function exportTargets(context) {
-    const filename = context.physicalFilename ?? context.filename ?? '';
+function exportTargets(filename) {
     const owner = lazyOwner(filename);
 
     if (owner) {
@@ -73,11 +73,9 @@ function exportTargets(context) {
 }
 
 /**
- * Every override or extension of a component in the linted file.
+ * Every override or extension of a component in the script `ast` of `filename`, also of a script that is not linted.
  */
-function findOverrides(context) {
-    const ast = context.sourceCode.ast;
-
+function overridesIn(ast, filename) {
     if (cache.has(ast)) {
         return cache.get(ast);
     }
@@ -99,7 +97,7 @@ function findOverrides(context) {
     if (overrides.length === 0) {
         const options = exportDefaultOptions(ast);
 
-        (options ? exportTargets(context) : []).forEach((target) => {
+        (options ? exportTargets(filename) : []).forEach((target) => {
             overrides.push({ target, options, node: options });
         });
     }
@@ -107,6 +105,29 @@ function findOverrides(context) {
     cache.set(ast, overrides);
 
     return overrides;
+}
+
+/**
+ * Every override or extension of a component in the linted file.
+ */
+function findOverrides(context) {
+    return overridesIn(context.sourceCode.ast, context.physicalFilename ?? context.filename ?? '');
+}
+
+/**
+ * Every override or extension of a component in a script that is not linted, given as `readScripts()` reads it,
+ * none when it cannot be parsed.
+ */
+function overridesInScript({ file, source }) {
+    let ast;
+
+    try {
+        ast = parse(source, { ecmaVersion: 'latest', sourceType: 'module', range: true, loc: true, filePath: file });
+    } catch {
+        return [];
+    }
+
+    return overridesIn(ast, file);
 }
 
 /**
@@ -179,6 +200,7 @@ module.exports = {
     unwrapOptions,
     findOverrides,
     overriddenOptions,
+    overridesInScript,
     findOwnComponents,
     targetsAt,
     fileTargets,

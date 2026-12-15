@@ -4,9 +4,9 @@
  * Warns about a use of the Administration that the next major removes or changes: an override of a component, a
  * member it declares or reads, a block it overrides, and a string that names a snippet key, a position identifier
  * or a data set. What the major does to a name comes from the public API data that
- * `admin:setup-extension-tooling` writes, see `public-api/lookup-data.js`. Without that file the rule reports
- * nothing, and so it does when the option `target` names another major than the data. `check --target` switches it
- * on through the preset.
+ * `admin:setup-extension-tooling` writes, see `public-api/lookup-data.js`. Without that file, or with one of
+ * another layout, the rule reports nothing, and so it does when the option `target` names another major than the
+ * data. `check --target` switches it on through the preset.
  */
 
 const { PRIVATE_PREFIX, loadLookupData, lookUp } = require('./public-api/lookup-data');

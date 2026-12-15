@@ -179,4 +179,18 @@ describe.each([
 
         expect(search).toHaveBeenCalledTimes(1);
     });
+
+    /** @characterization */
+    it('should log a failed refetch and keep refetching', async () => {
+        const consoleError = jest.spyOn(console, 'error').mockImplementation();
+        const { search } = await mountListing({ refetchOnChangeOf: 'product' });
+        const failure = new Error('search failed');
+        search.mockRejectedValueOnce(failure);
+
+        await publish([productChange]);
+        await publish([productChange]);
+
+        expect(consoleError).toHaveBeenCalledWith(expect.any(String), failure);
+        expect(search).toHaveBeenCalledTimes(2);
+    });
 });

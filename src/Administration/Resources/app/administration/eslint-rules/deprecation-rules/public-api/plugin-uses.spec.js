@@ -305,6 +305,33 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
      * @regression
      * @see https://github.com/shopware/shopware/pull/24073
      */
+    it('finds a member of a shared override template for the targets whose override does not declare it', () => {
+        write(
+            'src/extension/acme-shared/order-list.js',
+            "import template from './shared.html.twig';\nShopware.Component.override('sw-order-list', { template });",
+        );
+        write(
+            'src/extension/acme-shared/order-detail.js',
+            [
+                "import template from './shared.html.twig';",
+                "Shopware.Component.override('sw-order-detail', { template, data() { return { isLoading: false }; } });",
+            ].join('\n'),
+        );
+
+        const uses = usesOf(
+            'src/extension/acme-shared/shared.html.twig',
+            '<template>{% block sw_order_list_grid %}{{ isLoading }}{% endblock %}</template>',
+        );
+
+        expect(uses.filter(({ via }) => via === 'template')).toEqual([
+            { kind: 'member', units: ['sw-order-list'], name: 'isLoading', via: 'template', line: 1 },
+        ]);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
     it('finds a member in an override template that a script with another target declares', () => {
         write(
             'src/extension/sw-order-card/order-list.js',

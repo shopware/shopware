@@ -203,29 +203,32 @@ function blockUses(context, emit, owner) {
 function templateUses(context, emit, ownerOf) {
     const { sourceCode } = context;
     let own = null;
-    const ownNames = () => {
-        own ??= new Set(ownerOf().overrides().flatMap(({ options }) => (options ? [...ownNamesOf(options)] : [])));
+    // Per target, as two overrides of different components can take the same template
+    const ownNamesByTarget = () => {
+        own ??= ownerOf()
+            .overrides()
+            .reduce(
+                (byTarget, { target, options }) =>
+                    byTarget.set(target, new Set([...(byTarget.get(target) ?? []), ...(options ? ownNamesOf(options) : [])])),
+                new Map(),
+            );
 
         return own;
     };
     const emitReferences = (identifiers) => {
         const { targets, ownComponent } = ownerOf();
 
-        if (ownComponent || targets.length === 0) {
+        if (ownComponent) {
             return;
         }
 
-        identifiers
-            .filter(({ name }) => !ownNames().has(name))
-            .forEach((identifier) =>
-                emit({
-                    kind: 'member',
-                    units: targets,
-                    name: identifier.name,
-                    loc: locOf(sourceCode, identifier),
-                    via: 'template',
-                }),
-            );
+        identifiers.forEach((identifier) => {
+            const units = targets.filter((target) => !ownNamesByTarget().get(target)?.has(identifier.name));
+
+            if (units.length > 0) {
+                emit({ kind: 'member', units, name: identifier.name, loc: locOf(sourceCode, identifier), via: 'template' });
+            }
+        });
     };
 
     return {

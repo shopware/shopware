@@ -192,18 +192,20 @@ describe('scripts/extensionTooling/report skipped targets', () => {
                     'it does not compose the Shopware factory.',
                 ),
             });
+        const partlySkipped = () =>
+            project('Suite', {
+                targets: [
+                    target('SuiteCore', { sourcePath: 'custom/plugins/Suite/src/Core/Resources/app/administration/src' }),
+                    eslintSkipped('FeatureA'),
+                ],
+            });
 
         /**
          * @regression
          * @see https://github.com/shopware/shopware/pull/24073
          */
         it('says ok as partial when ESLint checked some targets and skipped the others', () => {
-            const suite = project('Suite', {
-                targets: [
-                    target('SuiteCore', { sourcePath: 'custom/plugins/Suite/src/Core/Resources/app/administration/src' }),
-                    eslintSkipped('FeatureA'),
-                ],
-            });
+            const suite = partlySkipped();
             const output = report([extension(suite, { eslint: run('unmanaged', { partial: true, eslintFindings: [] }) })], {
                 apiTarget: '6.8',
             });
@@ -218,12 +220,7 @@ describe('scripts/extensionTooling/report skipped targets', () => {
          * @see https://github.com/shopware/shopware/pull/24079
          */
         it('counts the uses the installed Administration lacks as partial when ESLint skipped a target', () => {
-            const suite = project('Suite', {
-                targets: [
-                    target('SuiteCore', { sourcePath: 'custom/plugins/Suite/src/Core/Resources/app/administration/src' }),
-                    eslintSkipped('FeatureA'),
-                ],
-            });
+            const suite = partlySkipped();
             const finding = {
                 file: 'custom/plugins/Suite/src/Core/Resources/app/administration/src/main.js',
                 rule: 'sw-deprecation-rules/no-unknown-public-api',

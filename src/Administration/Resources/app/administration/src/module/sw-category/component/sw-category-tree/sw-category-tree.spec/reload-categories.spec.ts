@@ -177,5 +177,15 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
 
             expect([getName(wrapper, 'sneakers'), getName(wrapper, 'boots')]).toEqual(['sneakers', 'boots']);
         });
+
+        /** @characterization */
+        it('should remove a deleted category', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            delete serverCategories.shoes;
+
+            await report('delete', 'shoes');
+
+            expect(wrapper.find('[data-item-id="shoes"]').exists()).toBe(false);
+        });
     });
 });

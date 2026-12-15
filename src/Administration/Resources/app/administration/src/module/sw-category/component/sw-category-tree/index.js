@@ -233,7 +233,9 @@ export default {
          * New categories only appear next to loaded siblings, so a collapsed parent still loads all its children.
          */
         async onCategoryChanges({ changes }) {
-            const newIds = changes.flatMap((change) => change.ids).filter((id) => !this.loadedCategories[id]);
+            const idsOf = (operation) => changes.filter((change) => change.operation === operation).flatMap(({ ids }) => ids);
+            idsOf('delete').forEach((id) => this.removeFromStore(id));
+            const newIds = idsOf('upsert').filter((id) => !this.loadedCategories[id]);
 
             await this.reloadCategories();
 

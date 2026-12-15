@@ -47,22 +47,33 @@ export function treeOf(files: Record<string, string>): SourceTree {
  * @private
  *
  * What a component is made of. `options` is the body of its options object, `script` the whole file instead,
- * `preamble` what stands before the export, and `template` its Twig template.
+ * `preamble` what stands before the export, and `template` its Twig template. `sfc` is the content of a `.vue`
+ * file that the index file re-exports instead, as after the SFC migration.
  */
 export interface Card {
     options?: string;
     script?: string;
     preamble?: string;
     template?: string;
+    sfc?: string;
     extension?: 'js' | 'ts';
 }
 
 function componentFiles(
     name: string,
-    { options = '', script, preamble = '', template = '', extension = 'js' }: Card,
+    { options = '', script, preamble = '', template = '', sfc, extension = 'js' }: Card,
 ): Record<string, string> {
+    const index = `${FOLDER}/${name}/index.${extension}`;
+
+    if (sfc !== undefined) {
+        return {
+            [index]: script ?? [preamble, `export { default } from './${name}.vue';`].join('\n'),
+            [`${FOLDER}/${name}/${name}.vue`]: sfc,
+        };
+    }
+
     return {
-        [`${FOLDER}/${name}/index.${extension}`]:
+        [index]:
             script ??
             [
                 `import template from './${name}.html.twig';`,

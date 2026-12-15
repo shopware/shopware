@@ -111,7 +111,12 @@ export function versionOfFlag(flag: string): [major: number, minor: number] | nu
     return major === undefined ? null : [Number(major), Number(minor)];
 }
 
-function isVersionFlag(flag: string): boolean {
+/**
+ * @private
+ *
+ * Whether a flag is a version flag such as `v6.8.0.0`.
+ */
+export function isVersionFlag(flag: string): boolean {
     return versionOfFlag(flag) !== null;
 }
 

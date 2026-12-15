@@ -142,7 +142,6 @@ describe('scripts/feature-flags', () => {
             ]);
         });
 
-        /** @characterization */
         /**
          * The PHP side switches a flag on with the version flag it names as its `major`, whatever its own default.
          * @characterization

@@ -226,6 +226,146 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
         ]);
     });
 
+    /**
+     * A template that renders a member its override declares itself was reported as a use of the core member, so
+     * a removal of the core member warned about the plugin's own member.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('finds no member in an override template that the importing script declares itself', () => {
+        write(
+            'src/extension/sw-order-list/sw-order-list.ts',
+            [
+                "import template from './sw-order-list.html.twig';",
+                "Shopware.Component.override('sw-order-list', {",
+                '    template,',
+                "    props: ['isLoading'],",
+                '    data(): { label: string } { return { label: \'\' }; },',
+                '});',
+            ].join('\n'),
+        );
+
+        const uses = usesOf(
+            'src/extension/sw-order-list/sw-order-list.html.twig',
+            '<template>{% block sw_order_list_grid %}{{ isLoading }} {{ label }} {{ orders }}{% endblock %}</template>',
+        );
+
+        expect(uses.filter(({ via }) => via === 'template').map(({ name }) => name)).toEqual(['orders']);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('finds a member in an override template that only another override of the same script declares', () => {
+        write(
+            'src/extension/acme-overrides/index.js',
+            [
+                "import template from './acme-order-list.html.twig';",
+                "Shopware.Component.override('sw-order-list', { template });",
+                "Shopware.Component.override('sw-order-detail', { data() { return { isLoading: false }; } });",
+            ].join('\n'),
+        );
+
+        const uses = usesOf(
+            'src/extension/acme-overrides/acme-order-list.html.twig',
+            '<template>{% block sw_order_list_grid %}{{ isLoading }}{% endblock %}</template>',
+        );
+
+        expect(uses.filter(({ via }) => via === 'template')).toEqual([
+            { kind: 'member', units: ['sw-order-list'], name: 'isLoading', via: 'template', line: 1 },
+        ]);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('finds a member in an override template that a script with another target declares', () => {
+        write(
+            'src/extension/sw-order-card/order-list.js',
+            "import template from './shared.html.twig';\nShopware.Component.override('sw-order-list', { template });",
+        );
+        write(
+            'src/extension/sw-order-card/index.js',
+            "import template from './shared.html.twig';\nexport default { template, data() { return { isLoading: false }; } };",
+        );
+
+        const uses = usesOf(
+            'src/extension/sw-order-card/shared.html.twig',
+            '<template>{% block sw_order_list_grid %}{{ isLoading }}{% endblock %}</template>',
+        );
+
+        expect(uses.filter(({ via }) => via === 'template').map(({ units, name }) => `${units} ${name}`)).toEqual([
+            'sw-order-list isLoading',
+        ]);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('finds a member in an override template that a script next to it declares for another component', () => {
+        write(
+            'lazy/src/main.js',
+            [
+                "Shopware.Component.override('sw-order-list', () => import('./extension/acme/a'));",
+                "Shopware.Component.override('sw-order-detail', () => import('./extension/acme/b'));",
+            ].join('\n'),
+        );
+        write('lazy/src/extension/acme/a.js', "import template from './acme.html.twig';\nexport default { template };");
+        write('lazy/src/extension/acme/b.js', 'export default { data() { return { isLoading: false }; } };');
+
+        const uses = usesOf(
+            'lazy/src/extension/acme/acme.html.twig',
+            '<template>{% block sw_order_list_grid %}{{ isLoading }}{% endblock %}</template>',
+        );
+
+        expect(uses.filter(({ via }) => via === 'template').map(({ units, name }) => `${units} ${name}`)).toEqual([
+            'sw-order-list isLoading',
+        ]);
+    });
+
+    /**
+     * A template that reaches its override through another module was linked to its component by the scripts next
+     * to it, but its own names were only read from the scripts that import it.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('finds no member in an override template that the override next to it declares itself', () => {
+        write('src/extension/acme-list/template.js', "export { default } from './acme-list.html.twig';");
+        write(
+            'src/extension/acme-list/index.js',
+            [
+                "import template from './template';",
+                "Shopware.Component.override('sw-order-list', { template, data() { return { isLoading: false }; } });",
+            ].join('\n'),
+        );
+
+        const uses = usesOf(
+            'src/extension/acme-list/acme-list.html.twig',
+            '<template>{% block sw_order_list_grid %}{{ isLoading }} {{ orders }}{% endblock %}</template>',
+        );
+
+        expect(uses.filter(({ via }) => via === 'template').map(({ name }) => name)).toEqual(['orders']);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('finds no member in the template of a .vue override that its script declares itself', () => {
+        const uses = usesOf(
+            'src/extension/sw-order-list/sw-order-list.vue',
+            [
+                '<template><div>{{ isLoading }} {{ orders }}</div></template>',
+                "<script>export default { computed: { isLoading() { return false; } } };</script>",
+            ].join('\n'),
+        );
+
+        expect(uses.filter(({ via }) => via === 'template').map(({ name }) => name)).toEqual(['orders']);
+    });
+
     /** @characterization */
     it('finds the blocks an override template overrides, with their content and whether they stand in another one', () => {
         write('src/extension/sw-order-detail/index.js', "import template from './sw-order-detail.html.twig';\nexport default { template };");

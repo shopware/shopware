@@ -30,6 +30,7 @@ const { majorFlag, majorVersion } = createFlagContext(currentSnapshotOptions());
 const TARGET = majorVersion.slice(1, -2);
 const PLUGIN_SOURCE = 'custom/plugins/AcmeCard/src/Resources/app/administration/src';
 const LEGACY_BLOCK = 'sw_example_card_legacy';
+const LEGACY_ADMIN = 'custom/plugins/AcmeCard/src/Legacy/Resources/app/administration';
 
 describe('scripts/extensionTooling/check --target', () => {
     let projectRoot: string;
@@ -127,6 +128,38 @@ describe('scripts/extensionTooling/check --target', () => {
         expect(report(check)).toContain(`    ${TARGET}: ok`);
     }, 60000);
 
+    /**
+     * With a target whose own ESLint config was skipped, the verdict said ESLint did not run and the uses it found
+     * in the other targets were not printed.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('prints the uses of the checked targets as a partial verdict when ESLint skipped another target', async () => {
+        writePlugin(LEGACY_BLOCK);
+        writeFile(path.join(projectRoot, LEGACY_ADMIN, 'src/main.js'), ['export {};']);
+        writeFile(path.join(projectRoot, LEGACY_ADMIN, 'eslint.config.mjs'), ['export default [{ rules: {} }];']);
+        writePluginsConfig(projectRoot, [
+            {
+                technicalName: 'AcmeCard',
+                basePath: 'custom/plugins/AcmeCard/src',
+                administrationPath: 'Resources/app/administration/src',
+            },
+            {
+                technicalName: 'AcmeCardLegacy',
+                basePath: 'custom/plugins/AcmeCard/src/Legacy',
+                administrationPath: 'Resources/app/administration/src',
+            },
+        ]);
+
+        const printed = report(await checkExtensions({ projectRoot, administrationRoot, target: TARGET }));
+
+        expect(printed).toMatch(new RegExp(`\\d+:1  warning  Block ${LEGACY_BLOCK} of sw-example-card: The block is gone`));
+        expect(printed).toContain(
+            `    ${TARGET}: 1 use(s) removed or changed (partial: 1 target(s) skipped). ` +
+                'Automatic fixes: composer admin:upgrade-extensions',
+        );
+    }, 60000);
+
     /** @characterization */
     it('accepts only the next major of the installed Administration', async () => {
         writePlugin(LEGACY_BLOCK);
@@ -137,6 +170,23 @@ describe('scripts/extensionTooling/check --target', () => {
         expect(check.results).toEqual([]);
         expect(check.fatalDiagnostics).toEqual([
             `--target accepts only the next major of the installed Administration, ${TARGET}. Got "6.7".`,
+        ]);
+    }, 60000);
+
+    /** @characterization */
+    it('runs nothing when setup could not build the public API data', async () => {
+        writePlugin(LEGACY_BLOCK);
+        writeAdminComponents(administrationRoot, [
+            { name: 'sw-example-card', template: '' },
+            { name: 'sw-example-card', folder: 'sw-example-card-copy', template: '' },
+        ]);
+
+        const check = await checkExtensions({ projectRoot, administrationRoot, target: TARGET });
+
+        expect(check.exitCode).toBe(2);
+        expect(check.results).toEqual([]);
+        expect(check.fatalDiagnostics).toEqual([
+            '--target needs the public API data of the Administration, which setup could not build (see the warning).',
         ]);
     }, 60000);
 });

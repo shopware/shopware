@@ -30,7 +30,7 @@ import {
 } from './check-parsing';
 import { applyBaseline, formatCommand, groupTargetsByConfig, runPool } from './check-pipeline';
 import { runTypeScriptPrograms } from './check-typescript-program';
-import { collectSkippedTargets, isUnmanagedConfig } from './check-types';
+import { collectSkippedTargets, isUnmanagedConfig, withSkippedTargets } from './check-types';
 import type { CheckExtensionsOptions, ExtensionCheckResult, Limiter, ToolRunResult } from './check-types';
 
 /**
@@ -218,13 +218,7 @@ async function runTypeScriptStream(context: {
         expectedFiles,
         limit,
     );
-    const result = program.result;
-
-    if (unmanagedTargets.length > 0 && result.status === 'passed') {
-        result.status = 'unmanaged';
-    }
-
-    return { result, commands: program.commands };
+    return { result: withSkippedTargets(program.result, unmanagedTargets.length), commands: program.commands };
 }
 
 /** With `--target`, the variable that switches the public API rule of the preset on. */
@@ -350,20 +344,19 @@ async function runEslintStream(context: {
     }
 
     const output = outputs.join('\n\n');
-    const result: ToolRunResult = {
-        ...applyBaseline(runs.some((run) => run.run.status !== 0) ? 1 : 0, parsedFindings.length, split, (finding) => ({
-            file: finding.file,
-            code: finding.rule,
-        })),
-        output: applyFix ? output : appendFixHint(output, project.name, toolingCommands),
-        durationMs: Date.now() - startedAt,
-        eslintFindings: parsedFindings,
-        parseMismatch: split.parseMismatch,
-    };
-
-    if (unmanagedTargets.length > 0 && result.status === 'passed') {
-        result.status = 'unmanaged';
-    }
+    const result = withSkippedTargets(
+        {
+            ...applyBaseline(runs.some((run) => run.run.status !== 0) ? 1 : 0, parsedFindings.length, split, (finding) => ({
+                file: finding.file,
+                code: finding.rule,
+            })),
+            output: applyFix ? output : appendFixHint(output, project.name, toolingCommands),
+            durationMs: Date.now() - startedAt,
+            eslintFindings: parsedFindings,
+            parseMismatch: split.parseMismatch,
+        },
+        unmanagedTargets.length,
+    );
 
     return { result, commands, warnings };
 }

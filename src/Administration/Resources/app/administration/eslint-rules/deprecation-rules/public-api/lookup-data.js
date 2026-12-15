@@ -12,7 +12,9 @@ const { cachedJsonReader } = require('./json-file');
 
 const DATA_FILE = path.join('var', 'admin-extension-tooling', 'public-api.json');
 
-const readData = cachedJsonReader();
+const readData = cachedJsonReader((data) =>
+    data?.version === 1 && typeof data.majorVersion === 'string' ? data : null,
+);
 
 function findAbove(directory) {
     for (let current = directory; ; current = path.dirname(current)) {
@@ -45,7 +47,8 @@ function dataFileOf(context) {
 }
 
 /**
- * The parsed data file, or `null` without one that can be read.
+ * The parsed data file, or `null` without one that can be read and has the layout this file reads, as for a file
+ * that an older or newer setup wrote.
  */
 function loadLookupData(context) {
     const file = dataFileOf(context);

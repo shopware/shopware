@@ -14,6 +14,12 @@ async function openVariants() {
     serverVariant = { id: 'variant-id', stock: 5, productNumber: 'SW-1', options: [] };
     const repository = {
         search: jest.fn(() => Promise.resolve(Object.assign([{ ...serverVariant }], { total: 1 }))),
+        hasChanges: jest.fn(() => true),
+        // The merchant's save writes only the field they edited.
+        save: jest.fn(({ stock }: Variant) => {
+            serverVariant = { ...serverVariant, stock };
+            return Promise.resolve();
+        }),
     };
     const grid = await wrapTestComponent('sw-data-grid', { sync: true });
 
@@ -23,8 +29,12 @@ async function openVariants() {
     };
 }
 
+function cell(wrapper: VueWrapper, property: string) {
+    return wrapper.get(`.sw-data-grid__body .sw-data-grid__cell--${property}`);
+}
+
 function stockCell(wrapper: VueWrapper) {
-    return wrapper.get('.sw-data-grid__body .sw-data-grid__cell--stock');
+    return cell(wrapper, 'stock');
 }
 
 async function editStock(wrapper: VueWrapper, stock: number): Promise<void> {
@@ -57,5 +67,29 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         await appChangesVariant({ stock: 3 });
 
         expect(stockCell(wrapper).get<HTMLInputElement>('input').element.value).toBe('7');
+    });
+
+    /** @characterization */
+    it('should show the variant as the server has it after the merchant cancels the inline edit', async () => {
+        const { wrapper } = await openVariants();
+        await editStock(wrapper, 7);
+        await appChangesVariant({ stock: 3 });
+
+        await wrapper.get('.sw-data-grid__inline-edit-cancel').trigger('click');
+        await flushPromises();
+
+        expect(stockCell(wrapper).text()).toBe('3');
+    });
+
+    /** @characterization */
+    it('should show the change of the app after the merchant saves the inline edit', async () => {
+        const { wrapper } = await openVariants();
+        await editStock(wrapper, 7);
+        await appChangesVariant({ productNumber: 'SW-1-COPILOT' });
+
+        await wrapper.get('.sw-data-grid__inline-edit-save').trigger('click');
+        await flushPromises();
+
+        expect(cell(wrapper, 'productNumber').text()).toBe('SW-1-COPILOT');
     });
 });

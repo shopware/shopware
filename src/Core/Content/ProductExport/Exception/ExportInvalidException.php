@@ -28,7 +28,7 @@ class ExportInvalidException extends ShopwareHttpException
     ) {
         $errorMessages = array_merge(
             ...array_map(
-                static fn (Error $error) => $error->getErrorMessages(),
+                static fn (Error $error): array => $error->getErrorMessages(),
                 $errors
             )
         );

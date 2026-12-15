@@ -83,7 +83,7 @@ class ProductListingLoaderTest extends TestCase
             static::assertCount(1, $criteria->getGroupFields());
             static::assertTrue(array_filter(
                 $criteria->getFilters(),
-                static fn ($filter): bool => $filter instanceof NotEqualsFilter && $filter->getField() === 'displayGroup'
+                static fn (Filter $filter): bool => $filter instanceof NotEqualsFilter && $filter->getField() === 'displayGroup'
             ) !== []);
 
             return $this->createIdSearchResult($criteria, [
@@ -137,7 +137,7 @@ class ProductListingLoaderTest extends TestCase
             static::assertCount(0, $criteria->getGroupFields());
             static::assertFalse(array_filter(
                 $criteria->getFilters(),
-                static fn ($filter): bool => $filter instanceof NotEqualsFilter && $filter->getField() === 'displayGroup'
+                static fn (Filter $filter): bool => $filter instanceof NotEqualsFilter && $filter->getField() === 'displayGroup'
             ) !== []);
 
             return $this->createIdSearchResult($criteria, [

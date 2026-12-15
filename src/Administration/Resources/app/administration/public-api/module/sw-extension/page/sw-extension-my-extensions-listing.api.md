@@ -104,4 +104,7 @@ blocks
 
 crossings
   v-if  sw_extension_my_extensions_list_empty_state -> (root)  [private]
+
+position-ids
+  sw-extension-my-extensions-listing__before-content  componentSection  host=sw-extension-component-section  block=(root)  [public]
 ```

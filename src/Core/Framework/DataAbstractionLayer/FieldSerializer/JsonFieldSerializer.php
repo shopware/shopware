@@ -61,8 +61,16 @@ class JsonFieldSerializer extends AbstractFieldSerializer
             return $field->getDefault();
         }
 
-        $raw = json_decode((string) $value, true);
+        return $this->decodeJsonData($field, json_decode((string) $value, true));
+    }
+
+    /**
+     * @internal
+     */
+    protected function decodeJsonData(JsonField $field, mixed $raw): mixed
+    {
         $decoded = $raw;
+        // Performance: JSON without mapped properties is already fully decoded.
         if ($field->getPropertyMapping() === []) {
             return $raw;
         }
@@ -72,16 +80,22 @@ class JsonFieldSerializer extends AbstractFieldSerializer
             if (!isset($raw[$key])) {
                 continue;
             }
-            $value = $embedded instanceof JsonField
-                ? Json::encode($raw[$key])
-                : $raw[$key];
-
             // decode() runs per embedded property for every hydrated row; compile() only assigns
             // the (singleton) registry and is idempotent, so skip it once the field is compiled.
             if (!$embedded->isCompiled()) {
                 $embedded->compile($this->definitionRegistry);
             }
-            $decodedValue = $embedded->getSerializer()->decode($embedded, $value);
+            $serializer = $embedded->getSerializer();
+            // Performance: the outer JSON decode already produced this nested value.
+            // Without a property mapping, the standard JSON serializer would only encode and decode it again.
+            if ($embedded::class === JsonField::class && $serializer::class === self::class && $embedded->getPropertyMapping() === []) {
+                continue;
+            }
+
+            $value = $embedded instanceof JsonField
+                ? Json::encode($raw[$key])
+                : $raw[$key];
+            $decodedValue = $serializer->decode($embedded, $value);
             if ($decodedValue instanceof \DateTimeInterface) {
                 $format = $embedded instanceof DateField ? Defaults::STORAGE_DATE_FORMAT : \DATE_ATOM;
                 $decodedValue = $decodedValue->format($format);
@@ -119,7 +133,7 @@ class JsonFieldSerializer extends AbstractFieldSerializer
         $existence = EntityExistence::createEmpty();
         $fieldPath = $parameters->getPath() . '/' . $field->getPropertyName();
 
-        $propertyKeys = array_map(static fn (Field $field) => $field->getPropertyName(), $field->getPropertyMapping());
+        $propertyKeys = array_map(static fn (Field $field): string => $field->getPropertyName(), $field->getPropertyMapping());
 
         // If a mapping is defined, undefined properties are rejected unless the field explicitly allows extensions.
         $keyDiff = $field->allowsAdditionalProperties() ? [] : array_diff(array_keys($data), $propertyKeys);

@@ -135,9 +135,11 @@ export default {
                 .then((data) => {
                     this.isLoadingValidate = false;
 
+                    // @deprecated tag:v6.8.0 - Remove this branch once validation errors always return HTTP 422.
                     if (data.errors) {
                         this.previewContent = data.content;
                         this.previewErrors = data.errors;
+                        this.isValidateSuccessful = false;
                         return;
                     }
 
@@ -145,13 +147,20 @@ export default {
                     this.isValidateSuccessful = true;
                 })
                 .catch((exception) => {
-                    this.createNotificationError({
-                        message: exception.response.data.errors[0].detail,
-                    });
-                    warn(this._name, exception.message, exception.response);
-
                     this.isLoadingValidate = false;
                     this.isValidateSuccessful = false;
+
+                    const response = exception.response;
+                    if (response?.status === 422) {
+                        this.previewContent = response.data.content;
+                        this.previewErrors = response.data.errors;
+                        return;
+                    }
+
+                    this.createNotificationError({
+                        message: response?.data?.errors?.[0]?.detail ?? exception.message,
+                    });
+                    warn(this._name, exception.message, response);
                 });
         },
 

@@ -14,6 +14,7 @@ use Shopware\Elasticsearch\Framework\Indexing\ElasticsearchIndexer;
 use Shopware\Elasticsearch\Framework\Indexing\ElasticsearchIndexingMessage;
 use Shopware\Elasticsearch\Framework\Indexing\IndexingDto;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Messenger\Envelope;
 
 /**
  * @internal
@@ -51,7 +52,7 @@ class ElasticsearchIndexingCommandTest extends TestCase
         $this->tester->execute([]);
 
         $this->tester->assertCommandIsSuccessful();
-        static::assertSame([$first, $last], array_map(static fn ($envelope) => $envelope->getMessage(), $this->bus->getMessages()));
+        static::assertSame([$first, $last], array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), $this->bus->getMessages()));
     }
 
     public function testEarlierBatchesAreQueuedWhenALaterReadFails(): void

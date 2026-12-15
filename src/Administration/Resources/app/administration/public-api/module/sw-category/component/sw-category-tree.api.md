@@ -51,7 +51,7 @@ computed
 methods
   addCategories(categories: any): any
   addCategory(category: any): any
-  applyCategoryChanges(changes: any): any  [private]
+  applyCategoryChanges(changes: any): Promise<any>  [private]
   changeCategory(category: any): any
   checkedElementsCount(count: any): any
   createNewCategory(name: any, parentId: any): any

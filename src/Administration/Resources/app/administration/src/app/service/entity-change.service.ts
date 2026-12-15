@@ -36,16 +36,13 @@ export type EntityChangeListener = (notification: EntityChangeNotification) => v
 export default class EntityChangeService {
     readonly #listeners = new Map<string, Set<EntityChangeListener>>();
 
+    /** Returns the function that unsubscribes the listener again. */
     subscribe(entity: string, listener: EntityChangeListener): () => void {
         const listeners = this.#listeners.get(entity) ?? new Set<EntityChangeListener>();
         listeners.add(listener);
         this.#listeners.set(entity, listeners);
 
-        return () => this.unsubscribe(entity, listener);
-    }
-
-    unsubscribe(entity: string, listener: EntityChangeListener): void {
-        this.#listeners.get(entity)?.delete(listener);
+        return () => listeners.delete(listener);
     }
 
     publish(changes: EntityChange[], extension: Extension): void {

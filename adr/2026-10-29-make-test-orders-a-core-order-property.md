@@ -126,7 +126,7 @@ While that setting is on, the "test order" toggle on the create order screen is 
   The generator skips every number that any document already uses, so a clash moves on to the next free suffix.
   That also covers an old Rufus test order `TEST-10001` next to a new test order `10001`, which share one sequence.
 * Rufus switches over together with core.
-  It drops the detector and the test number range.
+  It drops the per-request detection and no longer uses the test number range.
   The cookie iframe keeps its other jobs, such as access to shops that are not live, but no longer decides which orders are test orders.
   Every order of a shop that is not live stays a test order; a small persister decorator enforces that until the sales channel setting lands and can replace it.
   Rufus keeps the revenue share exclusion and the BI field, both reading `order.isTest`, and backfills the custom field into the column.

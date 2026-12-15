@@ -26,6 +26,7 @@ data
   cleanUpIndividualCodes: any
   isLoading: any
   isSaveSuccessful: any
+  isSaving: any  [private]
   promotion: any
   saveCallbacks: any
   showCodeTypeChangeModal: any

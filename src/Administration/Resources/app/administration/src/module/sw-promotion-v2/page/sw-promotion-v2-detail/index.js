@@ -50,6 +50,8 @@ export default {
             showCodeTypeChangeModal: false,
             isSaveSuccessful: false,
             saveCallbacks: [],
+            /** @private */
+            isSaving: false,
         };
     },
 
@@ -164,7 +166,7 @@ export default {
                 return this.loadEntityData();
             },
             hasUnsavedChanges: () => this.hasUnsavedChanges(),
-            isSaving: () => this.isLoading,
+            isSaving: () => this.isSaving,
             listingRoute: { name: 'sw.promotion.v2.index' },
         });
     },
@@ -282,6 +284,7 @@ export default {
 
         async savePromotion() {
             this.isLoading = true;
+            this.isSaving = true;
 
             if (this.cleanUpIndividualCodes === true) {
                 this.promotion.individualCodes = this.promotion.individualCodes.filter(() => false);
@@ -329,6 +332,7 @@ export default {
                     ),
                 });
             } finally {
+                this.isSaving = false;
                 this.cleanUpCodes(false, false);
             }
         },

@@ -5,6 +5,12 @@ namespace Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldEnumProviderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
@@ -173,6 +179,34 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
 
         static::assertSame(['first', 'second'], $properties['stringField']['enum']);
         static::assertArrayNotHasKey('enum', $properties['intField']);
+    }
+
+    public function testHasApiFields(): void
+    {
+        $simple = $this->definitionRegistry->get(SimpleDefinition::class);
+        $adminOnly = new class extends EntityDefinition {
+            public function getEntityName(): string
+            {
+                return 'admin_only';
+            }
+
+            protected function defineFields(): FieldCollection
+            {
+                return new FieldCollection([(new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required())]);
+            }
+
+            protected function defaultFields(): array
+            {
+                return [];
+            }
+        };
+        $adminOnly->compile(static::createStub(DefinitionInstanceRegistry::class));
+
+        static::assertTrue($this->schemaBuilder->hasApiFields($simple, false));
+        static::assertTrue($this->schemaBuilder->hasApiFields($simple, true));
+        // A field without an ApiAware flag is exposed to the Admin API only.
+        static::assertTrue($this->schemaBuilder->hasApiFields($adminOnly, false));
+        static::assertFalse($this->schemaBuilder->hasApiFields($adminOnly, true));
     }
 
     public function testComputedAndRuntimeJsonFieldsAreReadOnly(): void

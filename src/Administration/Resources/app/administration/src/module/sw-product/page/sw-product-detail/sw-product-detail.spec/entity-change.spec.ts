@@ -13,13 +13,8 @@ delete config.global.mocks.$route;
 delete config.global.mocks.$router;
 
 const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };
-const { responses } = (
-    global as typeof globalThis & {
-        repositoryFactoryMock: {
-            responses: { addResponse(response: { method: string; url: string; response: object }): void };
-        };
-    }
-).repositoryFactoryMock;
+type Responses = { addResponse(response: { method: string; url: string; response: object }): void };
+const { responses } = (global as unknown as { repositoryFactoryMock: { responses: Responses } }).repositoryFactoryMock;
 
 // The product the server returns from now on, with the fields its loader and change check read.
 // Without a name, the product is gone.

@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Content\Product;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\Aggregate\ProductPrice\ProductPriceCollection;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Framework\Adapter\Twig\TwigEnvironment;
 use Shopware\Core\Framework\Feature\FeatureException;
@@ -19,6 +20,18 @@ use Twig\Loader\ArrayLoader;
 #[CoversClass(ProductEntity::class)]
 class ProductEntityTest extends TestCase
 {
+    public function testPricesAcceptNullAndDefaultToAnEmptyCollection(): void
+    {
+        $product = new ProductEntity();
+        $prices = $product->getPrices();
+        static::assertInstanceOf(ProductPriceCollection::class, $prices);
+        static::assertCount(0, $prices);
+
+        $product->assign(['prices' => null]);
+
+        static::assertNull($product->getPrices());
+    }
+
     public function testStringify(): void
     {
         $entity = new ProductEntity();

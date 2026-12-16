@@ -9,7 +9,7 @@ import { byCodePoint } from '../../helpers/code-point-order';
 import type { FlagContext } from '../../model/flag-states';
 import type { StoreUnit } from '../../model/model';
 import type { SourceTree } from '../../source/source-tree';
-import { registeredUnit, unitDoc } from '../registered-units';
+import { assertUniqueNames, registeredUnit, unitDoc } from '../registered-units';
 import type { RegisteredObject } from '../registered-units';
 import type { Declarations } from '../declarations';
 import { interfaceEntries } from '../global-interfaces';
@@ -48,21 +48,6 @@ function storeObject(
     return { members: [], notes: reading.notes, sections: {}, style: 'unknown', home: null, doc: unitDoc(holder) };
 }
 
-/** A second registration of an id would replace the first, and the snapshot could list only one of them. */
-function assertUniqueIds(registrations: StoreRegistration[]): void {
-    const registeredIn = new Map<string, string>();
-
-    registrations.forEach(({ name, registeredIn: file }) => {
-        const first = registeredIn.get(name);
-
-        if (first !== undefined) {
-            throw new Error(`The store ${name} is registered twice, in ${first} and in ${file}.`);
-        }
-
-        registeredIn.set(name, file);
-    });
-}
-
 /**
  * @private
  *
@@ -72,7 +57,7 @@ export function storeUnits(tree: SourceTree, declarations: Declarations, flags: 
     const registrations = storeRegistrations(tree, declarations, flags);
     const declared = interfaceEntries(ROOT_STATE, tree, declarations);
 
-    assertUniqueIds(registrations);
+    assertUniqueNames('store', registrations);
 
     return registrations
         .map((registration): StoreUnit => {

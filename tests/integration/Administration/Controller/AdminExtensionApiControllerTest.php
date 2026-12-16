@@ -157,7 +157,7 @@ class AdminExtensionApiControllerTest extends TestCase
             $this->executor->expects($this->never())->method('execute');
             $this->expectExceptionObject(AppException::hostNotAllowed($targetUrl, $appName));
         } else {
-            $this->executor->expects($this->once())->method('execute')->with(static::callback(static fn (AppAction $action) => $action->getTargetUrl() === $targetUrl))->willReturn(new Response());
+            $this->executor->expects($this->once())->method('execute')->with(static::callback(static fn (AppAction $action): bool => $action->getTargetUrl() === $targetUrl))->willReturn(new Response());
         }
 
         $response = $this->adminExtensionApiController->runAction($requestDataBag, $this->context);

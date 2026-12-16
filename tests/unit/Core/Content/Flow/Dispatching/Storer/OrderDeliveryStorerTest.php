@@ -16,6 +16,7 @@ use Shopware\Core\Content\Flow\Dispatching\Storer\OrderDeliveryStorer;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\OrderDeliveryProvider;
 use Shopware\Core\Content\Shared\MailFlow\Event\MailFlowDataCriteriaEvent;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\DependencyInjection\Container;
@@ -76,7 +77,7 @@ class OrderDeliveryStorerTest extends TestCase
 
         $this->dispatcher->addListener(
             'mail-flow.data.order_delivery.criteria.event',
-            static fn (MailFlowDataCriteriaEvent $event) => $event->criteria->addAssociation('order')
+            static fn (MailFlowDataCriteriaEvent $event): Criteria => $event->criteria->addAssociation('order')
         );
 
         $storable = new StorableFlow('state_enter.order_delivery.state.shipped', Context::createDefaultContext(), [

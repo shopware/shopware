@@ -173,6 +173,7 @@ class ServiceDefinitionRule implements Rule
         return $this->getFiles(fn (string $path): bool => $this->isXmlServiceDefinitionFile($path) || $this->isPhpServiceDefinitionFile($path));
     }
 
+    // @deprecated tag:v6.8.0 - XML service definitions are deprecated, remove together with the XmlFileLoader
     private function isXmlServiceDefinitionFile(string $path): bool
     {
         return str_ends_with($path, '.xml')
@@ -252,17 +253,19 @@ class ServiceDefinitionRule implements Rule
         $container->registerExtension(new MonologExtension());
 
         $locator = new FileLocator(\dirname($file));
-        $xmlLoader = new XmlFileLoader($container, $locator, 'phpstan_dev');
+        // @deprecated tag:v6.8.0 - XML service definitions are deprecated, remove the XmlFileLoader together with the deprecation
+        // Symfony 8 does not ship the XmlFileLoader
+        $xmlLoader = class_exists(XmlFileLoader::class) ? new XmlFileLoader($container, $locator, 'phpstan_dev') : null;
         $phpLoader = new PhpFileLoader($container, $locator, 'phpstan_dev');
-        $resolver = new LoaderResolver([$xmlLoader, $phpLoader]);
+        $resolver = new LoaderResolver(array_filter([$xmlLoader, $phpLoader]));
 
-        $xmlLoader->setResolver($resolver);
+        $xmlLoader?->setResolver($resolver);
         $phpLoader->setResolver($resolver);
 
         if (str_ends_with($file, '.php')) {
             $phpLoader->load($file);
         } else {
-            $xmlLoader->load($file);
+            $xmlLoader?->load($file);
         }
 
         $serviceIds = array_keys($container->getDefinitions());

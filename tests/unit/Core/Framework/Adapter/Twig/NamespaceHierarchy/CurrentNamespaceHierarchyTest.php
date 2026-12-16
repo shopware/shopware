@@ -2,9 +2,11 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Adapter\Twig\NamespaceHierarchy;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\Twig\EntityTemplateLoader;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
@@ -78,6 +80,51 @@ class CurrentNamespaceHierarchyTest extends TestCase
         static::assertSame($expectSameKey, $firstKey === $this->currentNamespaceHierarchy->getCompileKey());
     }
 
+    public function testCacheKeyChangesWhenAnActiveAppTemplateDisappears(): void
+    {
+        $this->hierarchy = ['FirstApp' => 1, 'SecondApp' => 2, 'Storefront' => 0];
+
+        $keyWithBothTemplates = $this->createCurrentNamespaceHierarchyWithTemplates([
+            ['path' => 'storefront/base.html.twig', 'namespace' => 'FirstApp', 'hash' => 'first'],
+            ['path' => 'storefront/base.html.twig', 'namespace' => 'SecondApp', 'hash' => 'second'],
+        ])->getCacheKey();
+        $keyAfterAppTemplateDisappeared = $this->createCurrentNamespaceHierarchyWithTemplates([
+            ['path' => 'storefront/base.html.twig', 'namespace' => 'FirstApp', 'hash' => 'first'],
+        ])->getCacheKey();
+
+        static::assertNotSame($keyWithBothTemplates, $keyAfterAppTemplateDisappeared, 'The compiled templates resolved against the removed template must not be reused');
+    }
+
+    public function testCacheKeyStaysTheSameWhenOnlyTheContentOfAnAppTemplateChanges(): void
+    {
+        $this->hierarchy = ['FirstApp' => 1, 'Storefront' => 0];
+
+        $keyBeforeContentChange = $this->createCurrentNamespaceHierarchyWithTemplates([
+            ['path' => 'storefront/base.html.twig', 'namespace' => 'FirstApp', 'hash' => 'before'],
+        ])->getCacheKey();
+        $keyAfterContentChange = $this->createCurrentNamespaceHierarchyWithTemplates([
+            ['path' => 'storefront/base.html.twig', 'namespace' => 'FirstApp', 'hash' => 'after'],
+        ])->getCacheKey();
+
+        static::assertSame($keyBeforeContentChange, $keyAfterContentChange, 'The content of a template is covered by its own cache key');
+    }
+
+    public function testCacheKeyDoesNotDependOnTheOrderOfTheLoadedAppTemplates(): void
+    {
+        $this->hierarchy = ['FirstApp' => 1, 'SecondApp' => 2, 'Storefront' => 0];
+
+        $keyInInsertionOrder = $this->createCurrentNamespaceHierarchyWithTemplates([
+            ['path' => 'storefront/base.html.twig', 'namespace' => 'FirstApp', 'hash' => 'first'],
+            ['path' => 'storefront/base.html.twig', 'namespace' => 'SecondApp', 'hash' => 'second'],
+        ])->getCacheKey();
+        $keyInReversedOrder = $this->createCurrentNamespaceHierarchyWithTemplates([
+            ['path' => 'storefront/base.html.twig', 'namespace' => 'SecondApp', 'hash' => 'second'],
+            ['path' => 'storefront/base.html.twig', 'namespace' => 'FirstApp', 'hash' => 'first'],
+        ])->getCacheKey();
+
+        static::assertSame($keyInInsertionOrder, $keyInReversedOrder, 'The query has no ORDER BY');
+    }
+
     public function testReadsTheTemplateScopesForEveryCompileKey(): void
     {
         $this->hierarchy = ['Storefront' => 0];
@@ -110,5 +157,26 @@ class CurrentNamespaceHierarchyTest extends TestCase
         yield 'a scope containing a comma differs from two scopes' => [$hierarchy, ['a,b'], $hierarchy, ['a', 'b'], false];
 
         yield 'another app version gets another key' => [['App' => '1.0.0', 'Storefront' => 0], ['default'], ['App' => '1.0.1', 'Storefront' => 0], ['default'], false];
+    }
+
+    /**
+     * @param list<array{path: string, namespace: string, hash: string}> $templates
+     */
+    private function createCurrentNamespaceHierarchyWithTemplates(array $templates): CurrentNamespaceHierarchy
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn(array_map(
+            static fn (array $template): array => $template + ['template' => '', 'updatedAt' => null],
+            $templates,
+        ));
+
+        $hierarchyBuilder = static::createStub(NamespaceHierarchyBuilder::class);
+        $hierarchyBuilder->method('buildHierarchy')->willReturn($this->hierarchy);
+
+        return new CurrentNamespaceHierarchy(
+            $hierarchyBuilder,
+            new TemplateScopeDetector($this->requestStack),
+            entityTemplateLoader: new EntityTemplateLoader($connection, 'prod'),
+        );
     }
 }

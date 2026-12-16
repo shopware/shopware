@@ -27,6 +27,7 @@ use Shopware\Core\Content\Media\Infrastructure\Path\SqlMediaLocationBuilder;
 use Shopware\Core\Content\Media\Infrastructure\Path\SqlMediaPathStorage;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -51,6 +52,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service('shopware.filesystem.public'),
             service(ExtensionDispatcher::class),
+            service(SystemConfigService::class),
             param('shopware.media.remote_thumbnails.pattern'),
             param('shopware.media.remote_thumbnails.fallback_sizes'),
         ])

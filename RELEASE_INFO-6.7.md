@@ -24,6 +24,13 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Stored thumbnails can take precedence over remote thumbnails
+
+With `shopware.media.remote_thumbnails.enable`, thumbnails saved through `POST /api/_action/media/external-link` or `POST /api/_action/media/{mediaId}/external-thumbnails` were ignored when media was read.
+Enable the new system config `core.media.preferStoredThumbnails` under Settings › Media to deliver a media item's stored thumbnails instead of the generated remote thumbnail URLs.
+Media without stored thumbnails keep their generated remote thumbnail URLs.
+The setting is disabled by default, so the existing behaviour does not change.
+
 ### `SalesChannelApiTestBehaviour` creates its customers without running flows
 
 Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.

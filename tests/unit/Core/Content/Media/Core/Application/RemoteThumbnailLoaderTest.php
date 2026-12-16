@@ -20,6 +20,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\PartialEntity;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
@@ -59,6 +60,7 @@ class RemoteThumbnailLoaderTest extends TestCase
             $connection,
             $prefixFilesystem,
             $extensionDispatcher,
+            new StaticSystemConfigService(),
             '{mediaUrl}/{mediaPath}?width={width}&ts={mediaUpdatedAt}'
         );
 
@@ -198,6 +200,7 @@ class RemoteThumbnailLoaderTest extends TestCase
             $connection,
             $prefixFilesystem,
             new ExtensionDispatcher(new EventDispatcher()),
+            new StaticSystemConfigService(),
             '{mediaUrl}/{mediaPath}?width={width}'
         );
 
@@ -279,6 +282,7 @@ class RemoteThumbnailLoaderTest extends TestCase
             $connection,
             $prefixFilesystem,
             new ExtensionDispatcher(new EventDispatcher()),
+            new StaticSystemConfigService(),
             '{mediaUrl}/{mediaPath}?width={width}&height={height}',
             $fallbackSizes
         );
@@ -405,6 +409,7 @@ class RemoteThumbnailLoaderTest extends TestCase
             $connection,
             $prefixFilesystem,
             new ExtensionDispatcher(new EventDispatcher()),
+            new StaticSystemConfigService(),
             '{mediaUrl}/{mediaPath}?width={width}&height={height}',
             [['width' => 320, 'height' => 180]]
         );
@@ -472,6 +477,7 @@ class RemoteThumbnailLoaderTest extends TestCase
             $connection,
             static::createStub(PrefixFilesystem::class),
             $extensionDispatcher,
+            new StaticSystemConfigService(),
             '{mediaUrl}/{mediaPath}?width={width}&ts={mediaUpdatedAt}'
         );
 
@@ -516,6 +522,7 @@ class RemoteThumbnailLoaderTest extends TestCase
             $connection,
             $prefixFilesystem,
             $extensionDispatcher,
+            new StaticSystemConfigService(),
             '{mediaUrl}/{mediaPath}?width={width}&ts={mediaUpdatedAt}',
             [
                 ['width' => 200, 'height' => 200],
@@ -542,5 +549,152 @@ class RemoteThumbnailLoaderTest extends TestCase
         $thumbnail = $thumbnails->first();
         static::assertInstanceOf(MediaThumbnailEntity::class, $thumbnail);
         static::assertSame('http://localhost:8000/foo/bar.png?width=200&ts=', $thumbnail->getUrl());
+    }
+
+    public function testLoadPrefersStoredThumbnailsWhenEnabled(): void
+    {
+        $ids = new IdsCollection();
+
+        $loader = $this->createLoaderWithStoredThumbnails(
+            $ids,
+            [
+                [
+                    'id' => $ids->get('externalThumbnail'),
+                    'media_id' => $ids->get('mediaWithExternalThumbnails'),
+                    'media_thumbnail_size_id' => null,
+                    'width' => '400',
+                    'height' => '300',
+                    'path' => 'https://images.example.com/product_400.jpg',
+                    'created_at' => '2000-01-01 00:00:00.000',
+                    'updated_at' => null,
+                ],
+                [
+                    'id' => $ids->get('localThumbnail'),
+                    'media_id' => $ids->get('mediaWithLocalThumbnails'),
+                    'media_thumbnail_size_id' => $ids->get('mediaThumbnailSizeId'),
+                    'width' => '800',
+                    'height' => '600',
+                    'path' => 'thumbnail/foo/bar_800x600.png',
+                    'created_at' => '2000-01-01 00:00:00.000',
+                    'updated_at' => '2000-01-02 00:00:00.000',
+                ],
+            ],
+            preferStoredThumbnails: true
+        );
+
+        $mediaWithExternalThumbnails = $this->createMedia($ids->get('mediaWithExternalThumbnails'), 'https://images.example.com/product.jpg', $ids->get('mediaFolderId'));
+        $mediaWithLocalThumbnails = $this->createMedia($ids->get('mediaWithLocalThumbnails'), 'foo/bar.png', $ids->get('mediaFolderId'));
+        $mediaWithoutStoredThumbnails = $this->createMedia($ids->get('mediaWithoutStoredThumbnails'), 'foo/baz.png', $ids->get('mediaFolderId'));
+        $mediaWithoutFolder = $this->createMedia($ids->get('mediaWithoutFolder'), 'foo/qux.png', null);
+
+        $loader->load([$mediaWithExternalThumbnails, $mediaWithLocalThumbnails, $mediaWithoutStoredThumbnails, $mediaWithoutFolder]);
+
+        $externalThumbnail = $this->getThumbnails($mediaWithExternalThumbnails)->first();
+        static::assertInstanceOf(MediaThumbnailEntity::class, $externalThumbnail);
+        static::assertCount(1, $this->getThumbnails($mediaWithExternalThumbnails));
+        static::assertSame($ids->get('externalThumbnail'), $externalThumbnail->getId());
+        static::assertSame($ids->get('mediaWithExternalThumbnails'), $externalThumbnail->getMediaId());
+        static::assertSame('https://images.example.com/product_400.jpg?ts=946684800', $externalThumbnail->getUrl());
+        static::assertSame(400, $externalThumbnail->getWidth());
+        static::assertSame(300, $externalThumbnail->getHeight());
+
+        $localThumbnail = $this->getThumbnails($mediaWithLocalThumbnails)->first();
+        static::assertInstanceOf(MediaThumbnailEntity::class, $localThumbnail);
+        static::assertCount(1, $this->getThumbnails($mediaWithLocalThumbnails));
+        static::assertSame('http://localhost:8000/thumbnail/foo/bar_800x600.png?ts=946771200', $localThumbnail->getUrl());
+        static::assertSame($ids->get('mediaThumbnailSizeId'), $localThumbnail->getMediaThumbnailSizeId());
+
+        static::assertSame(
+            ['http://localhost:8000/foo/baz.png?width=200'],
+            array_values($this->getThumbnails($mediaWithoutStoredThumbnails)->map(static fn (MediaThumbnailEntity $thumbnail): string => $thumbnail->getUrl()))
+        );
+
+        static::assertCount(0, $this->getThumbnails($mediaWithoutFolder));
+    }
+
+    public function testLoadIgnoresStoredThumbnailsWhenDisabled(): void
+    {
+        $ids = new IdsCollection();
+
+        $loader = $this->createLoaderWithStoredThumbnails(
+            $ids,
+            [[
+                'id' => $ids->get('externalThumbnail'),
+                'media_id' => $ids->get('media'),
+                'media_thumbnail_size_id' => null,
+                'width' => '400',
+                'height' => '300',
+                'path' => 'https://images.example.com/product_400.jpg',
+                'created_at' => '2000-01-01 00:00:00.000',
+                'updated_at' => null,
+            ]],
+            preferStoredThumbnails: false
+        );
+
+        $media = $this->createMedia($ids->get('media'), 'foo/bar.png', $ids->get('mediaFolderId'));
+
+        $loader->load([$media]);
+
+        static::assertSame(
+            ['http://localhost:8000/foo/bar.png?width=200'],
+            array_values($this->getThumbnails($media)->map(static fn (MediaThumbnailEntity $thumbnail): string => $thumbnail->getUrl()))
+        );
+    }
+
+    /**
+     * @param list<array<string, string|null>> $storedThumbnails
+     */
+    private function createLoaderWithStoredThumbnails(IdsCollection $ids, array $storedThumbnails, bool $preferStoredThumbnails): RemoteThumbnailLoader
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($preferStoredThumbnails ? $this->exactly(3) : $this->exactly(2))
+            ->method('fetchAllAssociative')
+            ->willReturnCallback(static function (string $sql) use ($ids, $storedThumbnails): array {
+                if (preg_match('/FROM media_thumbnail\s/', $sql) === 1) {
+                    return $storedThumbnails;
+                }
+
+                if (str_contains($sql, 'FROM media_folder_configuration_media_thumbnail_size')) {
+                    return [
+                        ['configuration_id' => $ids->get('mediaFolderConfigurationId'), 'media_thumbnail_size_id' => $ids->get('mediaThumbnailSizeId'), 'width' => '200', 'height' => '200'],
+                    ];
+                }
+
+                return [[
+                    'folder_id' => $ids->get('mediaFolderId'),
+                    'configuration_id' => $ids->get('mediaFolderConfigurationId'),
+                    'create_thumbnails' => '1',
+                ]];
+            });
+
+        $prefixFilesystem = static::createStub(PrefixFilesystem::class);
+        $prefixFilesystem->method('publicUrl')->willReturn('http://localhost:8000');
+
+        return new RemoteThumbnailLoader(
+            new MediaUrlGenerator(new Filesystem(new InMemoryFilesystemAdapter(), ['public_url' => 'http://localhost:8000'])),
+            $connection,
+            $prefixFilesystem,
+            new ExtensionDispatcher(new EventDispatcher()),
+            new StaticSystemConfigService([RemoteThumbnailLoader::CONFIG_PREFER_STORED_THUMBNAILS => $preferStoredThumbnails]),
+            '{mediaUrl}/{mediaPath}?width={width}'
+        );
+    }
+
+    private function createMedia(string $id, string $path, ?string $mediaFolderId): PartialEntity
+    {
+        return (new PartialEntity())->assign([
+            'id' => $id,
+            'path' => $path,
+            'mediaFolderId' => $mediaFolderId,
+            'private' => false,
+        ]);
+    }
+
+    private function getThumbnails(PartialEntity $media): MediaThumbnailCollection
+    {
+        $thumbnails = $media->get('thumbnails');
+        static::assertInstanceOf(MediaThumbnailCollection::class, $thumbnails);
+
+        return $thumbnails;
     }
 }

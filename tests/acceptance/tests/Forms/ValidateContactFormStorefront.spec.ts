@@ -97,7 +97,7 @@ test(
             '@Storefront',
         ],
     },
-    async ({ ShopCustomer, StorefrontHome, StorefrontContactForm, InstanceMeta }) => {
+    async ({ ShopCustomer, StorefrontHome, StorefrontContactForm }) => {
         await test.step('Open the contact form modal on home page.', async () => {
             await ShopCustomer.goesTo(StorefrontHome.url());
             await ShopCustomer.presses(StorefrontHome.contactFormLink);
@@ -118,10 +118,7 @@ test(
             await ShopCustomer.expects(StorefrontContactForm.subjectInput).toHaveCSS('border-color', 'rgb(194, 0, 23)');
             await ShopCustomer.expects(StorefrontContactForm.commentInput).toHaveCSS('border-color', 'rgb(194, 0, 23)');
 
-            // eslint-disable-next-line playwright/no-conditional-in-test
-            if (InstanceMeta.features.ACCESSIBILITY_TWEAKS) {
-                await ShopCustomer.expects(StorefrontContactForm.formFieldFeedback).toHaveCount(7);
-            }
+            await ShopCustomer.expects(StorefrontContactForm.formFieldFeedback).toHaveCount(7);
 
             await ShopCustomer.expects(StorefrontContactForm.contactSuccessMessage).not.toBeVisible();
         });

@@ -17,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\TreeUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\Event\NestedEventCollection;
@@ -59,7 +60,8 @@ class CategoryIndexerQueryAmplificationTest extends TestCase
             static::getContainer()->get(CategoryBreadcrumbUpdater::class),
             static::getContainer()->get('event_dispatcher'),
             static::getContainer()->get(MessageBusInterface::class),
-            static::getContainer()->get(ProductIndexer::class)
+            static::getContainer()->get(ProductIndexer::class),
+            static::getContainer()->get(EntityIndexerRegistry::class),
         );
     }
 

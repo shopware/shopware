@@ -419,8 +419,8 @@ class EntityUpsertToolTest extends TestCase
         static::assertTrue($result->isError());
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
         static::assertSame([
-            ['recordIndex' => 1, 'primaryKey' => ['categoryId' => $category, 'tagId' => $existingTag], 'problem' => 'already exists, mode "create" would overwrite it'],
-            ['recordIndex' => 2, 'primaryKey' => ['categoryId' => $category, 'tagId' => $newTag], 'problem' => 'repeats the primary key of record 0, mode "create" would overwrite it'],
+            ['recordIndex' => 1, 'primaryKey' => ['categoryId' => $category, 'categoryVersionId' => Defaults::LIVE_VERSION, 'tagId' => $existingTag], 'problem' => 'already exists, mode "create" would overwrite it'],
+            ['recordIndex' => 2, 'primaryKey' => ['categoryId' => $category, 'categoryVersionId' => Defaults::LIVE_VERSION, 'tagId' => $newTag], 'problem' => 'repeats the primary key of record 0, mode "create" would overwrite it'],
         ], $result->error->details['records']);
     }
 

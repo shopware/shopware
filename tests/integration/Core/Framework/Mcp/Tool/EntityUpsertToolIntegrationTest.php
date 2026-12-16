@@ -211,7 +211,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
             static::assertTrue($result->isError());
             static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
             static::assertSame([
-                ['recordIndex' => 1, 'primaryKey' => ['productId' => $missingProductId, 'languageId' => Defaults::LANGUAGE_SYSTEM], 'problem' => 'does not exist, mode "update" would create it'],
+                ['recordIndex' => 1, 'primaryKey' => ['productId' => $missingProductId, 'languageId' => Defaults::LANGUAGE_SYSTEM, 'productVersionId' => Defaults::LIVE_VERSION], 'problem' => 'does not exist, mode "update" would create it'],
                 ['recordIndex' => 2, 'problem' => 'has no complete primary key (productId, languageId), mode "update" needs an existing record'],
             ], $result->error->details['records']);
         }
@@ -232,7 +232,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
             static::assertTrue($result->isError());
             static::assertSame([[
                 'recordIndex' => 0,
-                'primaryKey' => ['productId' => $productId, 'languageId' => Defaults::LANGUAGE_SYSTEM],
+                'primaryKey' => ['productId' => $productId, 'languageId' => Defaults::LANGUAGE_SYSTEM, 'productVersionId' => Defaults::LIVE_VERSION],
                 'problem' => 'already exists, mode "create" would overwrite it',
             ]], $result->error->details['records']);
         }

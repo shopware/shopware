@@ -152,7 +152,7 @@ class McpOpenApiEntityResourceTest extends TestCase
 
     public function testTheStoreResourceHoldsNothingForAnEntityTheStoreApiDocumentLacks(): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
         $sessionId = $this->initialize($browser, '/store-api/_mcp');
 
         // Every entity exposes `id`, `createdAt` and `updatedAt` to the Store API, but its document holds neither of these.

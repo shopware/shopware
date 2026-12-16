@@ -34,11 +34,11 @@ data
   activeFilter: any
   filterOptions: any
   filterWindowOpen: any
+  hasDeferredRefetch: any  [private]
   includeOptions: any
   modalLoading: any
   priceEdit: any
   productDownloadFolderId: any
-  refetchAfterInlineEdit: any  [private]
   refetchOnChangeOf: any
   showBulkEditModal: any
   showDeleteModal: any

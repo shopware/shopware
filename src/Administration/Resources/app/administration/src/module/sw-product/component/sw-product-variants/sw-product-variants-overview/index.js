@@ -73,7 +73,7 @@ export default {
             /** @private Counts the variants searches; only the latest one writes its rows. */
             variantsSearchCount: 0,
             /** @private Whether a silent refetch waits for the open inline edit. */
-            refetchAfterInlineEdit: false,
+            hasDeferredRefetch: false,
         };
     },
 
@@ -326,11 +326,11 @@ export default {
 
             // A silent refetch would replace the row in inline edit, so it waits until the edit is saved or cancelled.
             if (options.silent && this.showsInlineEdit()) {
-                this.refetchAfterInlineEdit = true;
+                this.hasDeferredRefetch = true;
                 return;
             }
 
-            this.refetchAfterInlineEdit = false;
+            this.hasDeferredRefetch = false;
 
             if (!options.silent) {
                 Shopware.Store.get('swProductDetail').setLoading(['variants', true]);
@@ -691,7 +691,7 @@ export default {
             // check for changes
             if (!this.productRepository.hasChanges(variation)) {
                 // The grid still shows the edit, so a silent refetch would wait again.
-                if (this.refetchAfterInlineEdit) {
+                if (this.hasDeferredRefetch) {
                     this.getList();
                 }
 

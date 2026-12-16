@@ -1,5 +1,4 @@
 import { test } from '@fixtures/AcceptanceTest';
-import { satisfies } from 'compare-versions';
 
 test(
     'As a customer, I expect to see and use a basic captcha function on the contact form.',
@@ -37,10 +36,6 @@ test(
                 'Test: Hello, I have a question about your products.',
             );
             await ShopCustomer.fillsIn(StorefrontContactForm.basicCaptchaInput, '1234');
-            // eslint-disable-next-line playwright/no-conditional-in-test
-            if (!InstanceMeta.features['ACCESSIBILITY_TWEAKS'] && satisfies(InstanceMeta.version, '<6.7')) {
-                await ShopCustomer.presses(StorefrontContactForm.privacyPolicyCheckbox);
-            }
         });
 
         await test.step('Validate the basic captcha is available.', async () => {
@@ -51,11 +46,7 @@ test(
 
         await ShopCustomer.expects(async () => {
             await test.step('Send and validate the unaccomplished contact form.', async () => {
-                const formRoute = InstanceMeta.features['ACCESSIBILITY_TWEAKS']
-                    ? '**/basic-captcha-validate'
-                    : '**/form/contact';
-
-                const formSubmitPromise = StorefrontContactForm.page.waitForResponse(formRoute);
+                const formSubmitPromise = StorefrontContactForm.page.waitForResponse('**/basic-captcha-validate');
                 await ShopCustomer.presses(StorefrontContactForm.submitButton);
                 await formSubmitPromise;
 
@@ -64,17 +55,9 @@ test(
                     'rgb(194, 0, 23)',
                 );
 
-                // eslint-disable-next-line playwright/no-conditional-in-test
-                if (!InstanceMeta.features['ACCESSIBILITY_TWEAKS'] && satisfies(InstanceMeta.version, '<6.7')) {
-                    await ShopCustomer.expects(StorefrontContactForm.formAlert.last()).toBeVisible();
-                    await ShopCustomer.expects(StorefrontContactForm.formAlert.last()).toContainText(
-                        'Incorrect input. Please try again.',
-                    );
-                } else {
-                    await ShopCustomer.expects(StorefrontContactForm.basicCaptchaInput).toHaveAccessibleDescription(
-                        'Incorrect input. Please try again.',
-                    );
-                }
+                await ShopCustomer.expects(StorefrontContactForm.basicCaptchaInput).toHaveAccessibleDescription(
+                    'Incorrect input. Please try again.',
+                );
             });
         }).toPass({
             intervals: [

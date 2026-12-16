@@ -33552,6 +33552,18 @@
         "sw-manufacturer.list.textTotalManufacturer": [
             "sw-manufacturer"
         ],
+        "sw-media.aiOrigin.ai_generated": [
+            "sw-media"
+        ],
+        "sw-media.aiOrigin.ai_modified": [
+            "sw-media"
+        ],
+        "sw-media.aiOrigin.label": [
+            "sw-media"
+        ],
+        "sw-media.aiOrigin.placeholder": [
+            "sw-media"
+        ],
         "sw-media.captions.addModal.buttonAdd": [
             "sw-media"
         ],

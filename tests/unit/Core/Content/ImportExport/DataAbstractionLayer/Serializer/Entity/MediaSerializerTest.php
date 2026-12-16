@@ -11,6 +11,7 @@ use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Serialize
 use Shopware\Core\Content\ImportExport\Struct\Config;
 use Shopware\Core\Content\Media\File\FileSaver;
 use Shopware\Core\Content\Media\File\MediaFile;
+use Shopware\Core\Content\Media\MediaAiOrigin;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Content\Media\MediaEntity;
@@ -151,5 +152,43 @@ class MediaSerializerTest extends TestCase
         $writtenResult = new EntityWriteResult($existingMediaId, $result, MediaDefinition::ENTITY_NAME, 'update');
         $writtenEvent = new EntityWrittenEvent(MediaDefinition::ENTITY_NAME, [$writtenResult], $context);
         $eventDispatcher->dispatch($writtenEvent, 'media.written');
+    }
+
+    public function testImportedMediaFileKeepsTheAiOrigin(): void
+    {
+        $context = Context::createDefaultContext();
+        $mediaDefinition = new MediaDefinition();
+        $mediaDefinition->compile(static::createStub(DefinitionInstanceRegistry::class));
+
+        $mediaService = static::createStub(MediaService::class);
+        $fileSaver = $this->createMock(FileSaver::class);
+        $mediaRepository = static::createStub(EntityRepository::class);
+
+        $mediaSerializer = new MediaSerializer($mediaService, $fileSaver, static::createStub(EntityRepository::class), $mediaRepository);
+        $mediaSerializer->setRegistry(new SerializerRegistry([], [new FieldSerializer()]));
+
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addSubscriber(new MediaSerializerSubscriber($mediaSerializer));
+
+        $mediaService->method('fetchFile')->willReturn(new MediaFile('/tmp/foo/bar/baz', 'image/png', 'png', 1337, 'new-file-hash'));
+        $mediaRepository->method('searchIds')->willReturnCallback(
+            static fn (Criteria $criteria): IdSearchResult => IdSearchResult::fromIds([], $criteria, $context)
+        );
+
+        $fileSaver->expects($this->once())
+            ->method('persistFileToMedia')
+            ->willReturnCallback(static function (MediaFile $mediaFile): void {
+                static::assertSame(MediaAiOrigin::Generated, $mediaFile->getAiOrigin());
+            });
+
+        $result = $mediaSerializer->deserialize(new Config([], [], []), $mediaDefinition, [
+            'url' => 'http://172.16.11.80/shopware-logo.png',
+            'mediaFolderId' => Uuid::randomHex(),
+            'aiOrigin' => 'ai_generated',
+        ]);
+        $result = \is_array($result) ? $result : iterator_to_array($result);
+
+        $writtenResult = new EntityWriteResult($result['id'], $result, MediaDefinition::ENTITY_NAME, 'insert');
+        $eventDispatcher->dispatch(new EntityWrittenEvent(MediaDefinition::ENTITY_NAME, [$writtenResult], $context), 'media.written');
     }
 }

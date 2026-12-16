@@ -55,9 +55,12 @@ Before an image is uploaded, the Administration reads its markings and sends the
 
 Only these two standards are read.
 All manifests of the C2PA manifest store count, including those of the image's ingredients.
-A remote C2PA manifest is not fetched, because its URL comes from the file and would make the browser request any host during the upload.
+A remote C2PA manifest is not fetched and identity assertions are not decoded,
+because their URL or `did:web` issuer comes from the file and would make the browser request any host during the upload.
 If both an AI-generated and an AI-modified marking occur, the image is AI-generated.
 A failing detection never stops an upload; the image then has no AI origin.
+An image waits at most 10 seconds for the SDK to start and is otherwise read without C2PA;
+the start itself is not limited, because the first download of the WebAssembly binary can take longer.
 
 The C2PA signature is not validated, because the value serves disclosure, not trust.
 

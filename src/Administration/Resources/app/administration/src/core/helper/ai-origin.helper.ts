@@ -15,6 +15,22 @@ export type AiOrigin = 'ai_generated' | 'ai_modified';
 const AI_DIGITAL_SOURCE_TYPES =
     /digitalsourcetype\/(compositeWithTrainedAlgorithmicMedia|compositeSynthetic|trainedAlgorithmicMedia)/gi;
 
+/**
+ * Nothing in the image may make the browser request a host: remote manifests are not fetched,
+ * and identity assertions are not decoded, because they resolve the DID of their issuer, for example a `did:web` URL.
+ * `core` is a setting of the core SDK that the settings type of the web SDK does not list, and that it passes on as is.
+ */
+const C2PA_SETTINGS = {
+    verify: { remoteManifestFetch: false },
+    core: { decodeIdentityAssertions: false },
+};
+
+/**
+ * How long an image waits for the SDK to start, before it is read without C2PA.
+ * The start itself is not limited, because the first download of the WebAssembly binary can take longer.
+ */
+const C2PA_WAIT_TIMEOUT_MS = 10_000;
+
 let c2pa: Promise<C2pa | null> | null = null;
 
 /**
@@ -47,16 +63,27 @@ export function startC2pa(): Promise<C2pa | null> {
 }
 
 /**
- * The C2PA manifest store embedded in the image.
- * A remote manifest is not fetched, because its URL comes from the file and would make the browser request any host.
+ * The started SDK, or `null` when it has not started in time for the image waiting for it.
+ */
+function waitForC2pa(): Promise<C2pa | null> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), C2PA_WAIT_TIMEOUT_MS);
+    });
+
+    return Promise.race([startC2pa(), timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * The C2PA manifest store embedded in the image, read without network requests, see `C2PA_SETTINGS`.
  */
 async function readC2paManifestStore(file: Blob): Promise<string> {
-    const [{ Reader, Context }, sdk] = await Promise.all([import('@contentauth/c2pa-web'), startC2pa()]);
+    const [{ Reader, Context }, sdk] = await Promise.all([import('@contentauth/c2pa-web'), waitForC2pa()]);
     if (sdk === null) {
         return '';
     }
 
-    const reader = await Reader.fromBlob(sdk, file.type, file, new Context({ verify: { remoteManifestFetch: false } }));
+    const reader = await Reader.fromBlob(sdk, file.type, file, new Context(C2PA_SETTINGS));
     if (reader === null) {
         return '';
     }

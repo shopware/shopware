@@ -6,6 +6,7 @@ import type * as FileSystem from 'fs';
 import { join } from 'path';
 import type * as Util from 'util';
 import type * as C2paWasm from '@contentauth/c2pa-wasm';
+import type { C2pa } from '@contentauth/c2pa-web';
 import detectAiOrigin from './ai-origin.helper';
 
 /**
@@ -50,12 +51,6 @@ jest.mock('@contentauth/c2pa-web', () => {
     };
 });
 
-jest.mock(
-    '@contentauth/c2pa-web/resources/c2pa.wasm?url',
-    () => ({ __esModule: true, default: '/bundles/administration/administration/assets/c2pa_bg-hash.wasm' }),
-    { virtual: true },
-);
-
 const AI_GENERATED = 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia';
 
 describe('src/core/helper/ai-origin.helper', () => {
@@ -95,7 +90,7 @@ describe('src/core/helper/ai-origin.helper', () => {
     });
 
     /** @characterization */
-    it('does not fetch a remote C2PA manifest', async () => {
+    it('reads the C2PA manifest store without fetching a remote manifest or resolving an identity', async () => {
         const { Reader } = await import('@contentauth/c2pa-web');
         const fileName = 'ai_origin_c2pa_generated.jpg';
         const file = new File([readFileSync(join(__dirname, '_fixtures/ai-origin', fileName))], fileName, {
@@ -106,7 +101,7 @@ describe('src/core/helper/ai-origin.helper', () => {
 
         // eslint-disable-next-line @typescript-eslint/unbound-method -- the mocked static method is only inspected, not called
         expect(Reader.fromBlob).toHaveBeenLastCalledWith({}, 'image/jpeg', file, {
-            settings: { verify: { remoteManifestFetch: false } },
+            settings: { verify: { remoteManifestFetch: false }, core: { decodeIdentityAssertions: false } },
         });
     });
 
@@ -136,6 +131,43 @@ describe('src/core/helper/ai-origin.helper', () => {
             expect(await startC2pa()).toEqual({});
             expect(createC2pa).toHaveBeenCalledTimes(2);
         });
+    });
+
+    /** @characterization */
+    it('reads the image without C2PA when the C2PA SDK has not started in time, and uses the SDK once it has', async () => {
+        jest.useFakeTimers();
+
+        try {
+            await jest.isolateModulesAsync(async () => {
+                const { default: detect } = await import('./ai-origin.helper');
+                const { createC2pa } = await import('@contentauth/c2pa-web');
+                let started: (sdk: C2pa) => void = () => {};
+                jest.mocked(createC2pa)
+                    .mockClear()
+                    .mockReturnValueOnce(
+                        new Promise((resolve) => {
+                            started = resolve;
+                        }),
+                    );
+                const fileName = 'ai_origin_c2pa_generated.jpg';
+                const file = new File([readFileSync(join(__dirname, '_fixtures/ai-origin', fileName))], fileName, {
+                    type: 'image/jpeg',
+                });
+
+                const waiting = detect(file);
+                await jest.advanceTimersByTimeAsync(10_000);
+
+                expect(await waiting).toBeNull();
+
+                started({} as C2pa);
+                jest.useRealTimers();
+
+                expect(await detect(file)).toBe('ai_generated');
+                expect(createC2pa).toHaveBeenCalledTimes(1);
+            });
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     /** @characterization */

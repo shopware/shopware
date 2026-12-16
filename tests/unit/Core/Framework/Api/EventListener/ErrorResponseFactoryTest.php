@@ -364,7 +364,7 @@ class ErrorResponseFactoryTest extends TestCase
             'ATTENTION: Converted binary string by the "' . ErrorResponseFactory::class . '": 019a4e2b1c97138866a442b059876510',
         ];
 
-        yield 'a binary id containing valid UTF-8 sequences is replaced by its hex form' => [
+        yield 'a binary id whose bytes make mb_strlen undercount is replaced by its hex form' => [
             "\x01\x9a\x4e\x2b\x1c\x97\xd3\xf8\xe6\xa4\xc2\xb0\xd9\xf7\xe5\x10",
             'ATTENTION: Converted binary string by the "' . ErrorResponseFactory::class . '": 019a4e2b1c97d3f8e6a4c2b0d9f7e510',
         ];

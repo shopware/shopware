@@ -146,6 +146,6 @@ class MediaEntityTest extends TestCase
         $media = $this->repository->search($criteria, $this->context)->getEntities()->get($mediaId);
         static::assertInstanceOf(MediaEntity::class, $media);
 
-        return array_values($media->getThumbnails()?->map(static fn (MediaThumbnailEntity $thumbnail) => $thumbnail->getAiOrigin()) ?? []);
+        return array_values($media->getThumbnails()?->map(static fn (MediaThumbnailEntity $thumbnail): ?MediaAiOrigin => $thumbnail->getAiOrigin()) ?? []);
     }
 }

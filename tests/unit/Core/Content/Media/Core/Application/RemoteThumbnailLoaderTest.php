@@ -578,6 +578,6 @@ class RemoteThumbnailLoaderTest extends TestCase
 
         $thumbnails = $entity->get('thumbnails');
         static::assertInstanceOf(MediaThumbnailCollection::class, $thumbnails);
-        static::assertSame([MediaAiOrigin::Modified], array_values($thumbnails->map(static fn (MediaThumbnailEntity $thumbnail) => $thumbnail->getAiOrigin())));
+        static::assertSame([MediaAiOrigin::Modified], array_values($thumbnails->map(static fn (MediaThumbnailEntity $thumbnail): ?MediaAiOrigin => $thumbnail->getAiOrigin())));
     }
 }

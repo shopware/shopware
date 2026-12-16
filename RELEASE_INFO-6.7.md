@@ -591,6 +591,10 @@ Adjust clients that match this error by the old code or pointer.
 Guest order lookup and document downloads now accept the original Unicode-domain email address used at checkout, alongside its ASCII domain form.
 This applies to `GET /store-api/order`, the Storefront order page, and guest downloads through `/store-api/document/download/{documentId}/{deepLinkCode}`.
 
+### Sync API indexing restrictions across batches
+
+The Sync API now applies `indexing-only` to every product and category batch, including variants and products affected by category moves.
+
 ### Newsletter unsubscribe accepts internationalized domains
 
 `POST /store-api/newsletter/unsubscribe` now accepts the original Unicode-domain email address used to subscribe, so these recipients can unsubscribe through the Store API and Storefront form.

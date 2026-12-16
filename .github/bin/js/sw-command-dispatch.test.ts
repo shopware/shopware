@@ -42,23 +42,29 @@ test('parseCommand accepts a known command at the start of the comment only', ()
     assert.equal(parseCommand('/sw-nightly please\nmore text'), 'sw-nightly');
     assert.equal(parseCommand('/sw-triagefoo'), null);
     assert.equal(parseCommand('please /sw-triage'), null);
-    assert.equal(parseCommand('/sw-review'), null);
+    assert.equal(parseCommand('/sw-review'), 'sw-review');
+    assert.equal(parseCommand('/sw-bugfixer'), null);
     assert.equal(parseCommand('/constructor'), null);
     assert.equal(parseCommand(null), null);
 });
 
-test('decide dispatches for an author with write access on an issue', () => {
+test('decide dispatches for an author with write access where the command is accepted', () => {
     assert.deepEqual(decide({ body: '/sw-triage', isPullRequest: false, permission: 'write' }), {
-        workflow: 'sw-triage.lock.yml',
+        command: COMMANDS['sw-triage'],
     });
     assert.deepEqual(decide({ body: '/sw-nightly', isPullRequest: false, permission: 'admin' }), {
-        workflow: 'sw-nightly.lock.yml',
+        command: COMMANDS['sw-nightly'],
+    });
+    assert.deepEqual(decide({ body: '/sw-review', isPullRequest: true, permission: 'write' }), {
+        command: COMMANDS['sw-review'],
     });
 });
 
-test('decide skips pull requests, authors without write access and other comments', () => {
+test('decide skips the wrong kind of item, authors without write access and other comments', () => {
     for (const input of [
         { body: '/sw-triage', isPullRequest: true, permission: 'admin' },
+        { body: '/sw-review', isPullRequest: false, permission: 'admin' },
+        { body: '/sw-review', isPullRequest: true, permission: 'read' },
         { body: '/sw-triage', isPullRequest: false, permission: 'read' },
         { body: '/sw-triage', isPullRequest: false, permission: 'triage' },
         { body: '/sw-triage', isPullRequest: false, permission: 'none' },
@@ -89,6 +95,18 @@ test('dispatchCommand starts the workflow with the issue number and reacts to th
         inputs: { issue_number: '42' },
     });
     assert.equal(calls[2].params.comment_id, 7);
+});
+
+test('dispatchCommand starts the review with the pull request number', async () => {
+    const calls: Call[] = [];
+    await dispatchCommand({
+        github: fakeGitHub('write', calls),
+        context: commentEvent('/sw-review', { pull_request: {} }),
+        core: fakeCore([]),
+    });
+
+    assert.equal(calls[1].params.workflow_id, 'sw-review.lock.yml');
+    assert.deepEqual(calls[1].params.inputs, { pr_number: '42' });
 });
 
 test('dispatchCommand dispatches nothing for an author without write access', async () => {
@@ -129,17 +147,24 @@ test('dispatchCommand fails on an event without a comment', async () => {
     );
 });
 
-test('every command is in the job condition and starts a workflow that takes an issue number', () => {
+test('every command is in the job condition and starts a workflow that takes its number input', () => {
     const workflows = new URL('../../workflows/', import.meta.url);
     const dispatcher = parse(readFileSync(new URL('sw-command-dispatch.yml', workflows), 'utf8'));
 
     assert.deepEqual(dispatcher.on, { issue_comment: { types: ['created'] } });
 
-    for (const [command, workflow] of Object.entries(COMMANDS)) {
-        assert.ok(dispatcher.jobs.dispatch.if.includes(`'/${command}'`), command);
+    // the condition has one group per kind of item, each listing its commands
+    const [issueGroup, pullRequestGroup] = dispatcher.jobs.dispatch.if.split('pull_request != null');
+    assert.ok(pullRequestGroup, 'the job condition has a pull request group');
+
+    for (const [command, { workflow, on, input }] of Object.entries(COMMANDS)) {
+        const group = on === 'issue' ? issueGroup : pullRequestGroup;
+        const otherGroup = on === 'issue' ? pullRequestGroup : issueGroup;
+        assert.ok(group.includes(`'/${command}'`), command);
+        assert.ok(!otherGroup.includes(`'/${command}'`), command);
 
         const target = parse(readFileSync(new URL(workflow, workflows), 'utf8'));
-        assert.ok(target.on.workflow_dispatch.inputs.issue_number, workflow);
+        assert.ok(target.on.workflow_dispatch.inputs[input], workflow);
         // the dispatcher is the only comment listener of the workflow
         assert.equal(target.on.issue_comment, undefined, workflow);
     }

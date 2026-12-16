@@ -1,6 +1,6 @@
 name: Shopware command dispatch
 
-# One listener for the issue comment commands of the agentic workflows.
+# One listener for the comment commands of the agentic workflows.
 # New comments only: bots edit their comments on every update, and an edit must not start a run.
 on:
   issue_comment:
@@ -12,9 +12,14 @@ jobs:
   dispatch:
     # every command of COMMANDS in .github/bin/js/sw-command-dispatch.ts, the test keeps both in step
     if: >-
-      github.event.issue.pull_request == null && (
-        startsWith(github.event.comment.body, '/sw-triage') ||
-        startsWith(github.event.comment.body, '/sw-nightly')
+      (
+        github.event.issue.pull_request == null && (
+          startsWith(github.event.comment.body, '/sw-triage') ||
+          startsWith(github.event.comment.body, '/sw-nightly')
+        )
+      ) || (
+        github.event.issue.pull_request != null &&
+        startsWith(github.event.comment.body, '/sw-review')
       )
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -22,6 +27,7 @@ jobs:
       actions: write # start the workflow of the command
       contents: read
       issues: write # react to the comment
+      pull-requests: write # react to a comment on a pull request
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

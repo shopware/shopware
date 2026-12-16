@@ -41,7 +41,6 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail opening a
             previewSalesChannelId: null as string | null,
             getLayoutRootSource: methods.getLayoutRootSource,
             getFirstAssociationEntry: methods.getFirstAssociationEntry,
-            resolveAssignedPreviewContext: methods.resolveAssignedPreviewContext,
             resolvePreviewContext: methods.resolvePreviewContext,
         };
         vm.activateLayout.mockImplementation(() => {

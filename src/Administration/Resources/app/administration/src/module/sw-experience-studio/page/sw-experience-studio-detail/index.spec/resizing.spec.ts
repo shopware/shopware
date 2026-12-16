@@ -267,6 +267,9 @@ describe('Experience Studio settings panel resizing', () => {
                         stubs: {
                             'sw-page': { template: '<div><slot name="content" /></div>' },
                             'sw-experience-studio-canvas': canvasComponent,
+                            'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
+                                sync: true,
+                            }),
                             'sw-experience-studio-toolbar': true,
                             'sw-experience-studio-layout-tree': true,
                             'sw-experience-studio-sidebar-tree': true,
@@ -380,6 +383,9 @@ describe('Experience Studio settings panel resizing', () => {
                     stubs: {
                         'sw-page': { template: '<div><slot name="content" /></div>' },
                         'sw-experience-studio-canvas': canvasComponent,
+                        'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
+                            sync: true,
+                        }),
                         'sw-experience-studio-toolbar': true,
                         'sw-experience-studio-sidebar-tree': true,
                         'sw-experience-studio-preview': true,

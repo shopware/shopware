@@ -1,0 +1,124 @@
+{% block sw_experience_studio_preview_tab %}
+<div class="sw-experience-studio-preview-tab">
+    {% block sw_experience_studio_preview_tab_toolbar %}
+    <div
+        v-if="layout"
+        class="sw-experience-studio-preview-tab__toolbar"
+        role="toolbar"
+        :aria-label="$t('sw-experience-studio.previewTab.toolbarLabel')"
+    >
+        <span
+            class="sw-experience-studio-preview-tab__layout-name"
+            :title="layout.name"
+        >{{ layout.name }}</span>
+
+        {% block sw_experience_studio_preview_tab_viewport %}
+        <sw-experience-studio-viewport-switch
+            :viewport="viewport"
+            :disabled="isLoading"
+            @change="onViewportChange"
+        />
+        {% endblock %}
+
+        {% block sw_experience_studio_preview_tab_settings %}
+        <div class="sw-experience-studio-preview-tab__settings">
+            <sw-entity-single-select
+                v-if="previewEntityType"
+                :key="`${previewEntityType}-${languageId}`"
+                class="sw-experience-studio-preview-tab__entity"
+                :entity="previewEntityType"
+                size="small"
+                :value="entityId"
+                :context="entityContext"
+                :label="$t('sw-experience-studio.detail.toolbar.previewEntity')"
+                :placeholder="$t('sw-experience-studio.detail.toolbar.previewEntityPlaceholder')"
+                :show-clearable-button="false"
+                :disabled="isLoading || undefined"
+                @update:value="onEntityChange"
+            />
+
+            <mt-select
+                :key="`${salesChannelId}-language`"
+                class="sw-experience-studio-preview-tab__language"
+                :model-value="languageId"
+                :options="languageOptions"
+                :label="$t('sw-experience-studio.detail.toolbar.previewLanguage')"
+                :disabled="isLoading || !languageContext"
+                small
+                hide-clearable-button
+                @update:model-value="onLanguageChange"
+            />
+
+            <sw-entity-single-select
+                class="sw-experience-studio-preview-tab__sales-channel"
+                entity="sales_channel"
+                size="small"
+                :value="salesChannelId"
+                :criteria="salesChannelCriteria"
+                :label="$t('sw-experience-studio.detail.toolbar.previewSalesChannel')"
+                :placeholder="$t('sw-experience-studio.detail.toolbar.previewSalesChannelPlaceholder')"
+                :show-clearable-button="false"
+                :disabled="isLoading || undefined"
+                @update:value="onSalesChannelChange"
+            />
+        </div>
+        {% endblock %}
+    </div>
+    {% endblock %}
+
+    {% block sw_experience_studio_preview_tab_stage %}
+    <div class="sw-experience-studio-preview-tab__stage">
+        <mt-loader v-if="isLoading" />
+
+        <mt-empty-state
+            v-else-if="hasLoadError"
+            class="sw-experience-studio-preview-tab__load-error"
+            icon="regular-exclamation-triangle"
+            :headline="$t('sw-experience-studio.previewTab.loadError')"
+            :description="$t('sw-experience-studio.previewTab.loadErrorDescription')"
+        >
+            <template #button>
+                <mt-button
+                    variant="secondary"
+                    @click="loadPreview()"
+                >
+                    {{ $t('sw-experience-studio.previewTab.loadErrorRetry') }}
+                </mt-button>
+            </template>
+        </mt-empty-state>
+
+        <mt-empty-state
+            v-else-if="!layout"
+            class="sw-experience-studio-preview-tab__not-found"
+            icon="regular-search"
+            :headline="$t('sw-experience-studio.previewTab.layoutNotFound')"
+            :description="$t('sw-experience-studio.previewTab.layoutNotFoundDescription')"
+        />
+
+        <mt-empty-state
+            v-else-if="!salesChannelId"
+            class="sw-experience-studio-preview-tab__no-sales-channel"
+            icon="regular-storefront"
+            :headline="$t('sw-experience-studio.previewTab.noSalesChannel')"
+            :description="$t('sw-experience-studio.previewTab.noSalesChannelDescription')"
+        />
+
+        <div
+            v-else
+            class="sw-experience-studio-preview-tab__viewport-frame"
+            :style="viewportStyle"
+        >
+            <sw-experience-studio-preview
+                :layout="layout"
+                :viewport="viewport"
+                :sales-channel-id="salesChannelId"
+                :entity-type="previewEntityType"
+                :entity-id="entityId"
+                :language-id="languageId"
+                interaction-mode="view"
+            />
+        </div>
+    </div>
+    {% endblock %}
+</div>
+{% endblock %}

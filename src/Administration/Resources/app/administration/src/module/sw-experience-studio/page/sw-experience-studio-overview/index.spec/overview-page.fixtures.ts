@@ -124,6 +124,9 @@ function createRoute(query: LocationQuery) {
     const router = {
         push: jest.fn((location: RouteLocation) => navigate(location, true)),
         replace: jest.fn((location: RouteLocation) => navigate(location, false)),
+        resolve: jest.fn((location: RouteLocation) => ({
+            href: `#/${[location.name, ...Object.values(location.params ?? {})].join('/')}`,
+        })),
         back: () => {
             const previous = history.pop();
 

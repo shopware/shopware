@@ -79,6 +79,22 @@
             </template>
             {{ $t('sw-experience-studio.overview.details.editDesign') }}
         </mt-button>
+
+        <mt-button
+            class="sw-experience-studio-overview-details__preview"
+            variant="secondary"
+            size="small"
+            @click="$emit('preview', item)"
+        >
+            <template #iconFront>
+                <mt-icon
+                    name="regular-eye"
+                    size="14"
+                    aria-hidden="true"
+                />
+            </template>
+            {{ $t('sw-experience-studio.overview.details.preview') }}
+        </mt-button>
     </div>
 
     <dl class="sw-experience-studio-overview-details__list">

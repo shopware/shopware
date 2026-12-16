@@ -94,6 +94,12 @@ async function createWrapper(role: 'viewer' | 'editor' = 'editor') {
                 stubs: {
                     'sw-page': { template: '<div><slot name="content" /></div>' },
                     'sw-experience-studio-canvas': canvas,
+                    'sw-experience-studio-viewport-switch': await wrapTestComponent('sw-experience-studio-viewport-switch', {
+                        sync: true,
+                    }),
+                    'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
+                        sync: true,
+                    }),
                     'sw-experience-studio-frame-menu': frameMenu,
                     'sw-experience-studio-layout-tree': layoutTree,
                     'sw-experience-studio-preview-list': previewList,
@@ -313,7 +319,7 @@ describe('multiple previews of one layout', () => {
             '.sw-experience-studio-canvas__frame-history button, .sw-experience-studio-frame-menu button, .sw-experience-studio-canvas__close-frame',
         );
 
-        expect(buttons).toHaveLength(5);
+        expect(buttons).toHaveLength(6);
         for (const button of buttons) {
             expect(button.classes()).toEqual(
                 expect.arrayContaining([

@@ -52,6 +52,8 @@ keys
   sw-experience-studio.detail.canvas.fit
   sw-experience-studio.detail.canvas.moveFrame
   sw-experience-studio.detail.canvas.openAnotherPreview
+  sw-experience-studio.detail.canvas.openPreviewInNewTab
+  sw-experience-studio.detail.canvas.openPreviewInNewTabUnsaved
   sw-experience-studio.detail.canvas.panelsToolbar
   sw-experience-studio.detail.canvas.previewActions  {name}
   sw-experience-studio.detail.canvas.previewLabel  {name, number, viewport}
@@ -612,6 +614,7 @@ keys
   sw-experience-studio.overview.details.created
   sw-experience-studio.overview.details.editDesign
   sw-experience-studio.overview.details.label  {name}
+  sw-experience-studio.overview.details.preview
   sw-experience-studio.overview.displayMode.grid
   sw-experience-studio.overview.displayMode.label
   sw-experience-studio.overview.displayMode.table
@@ -762,6 +765,14 @@ keys
   sw-experience-studio.presets.product-reviews.name
   sw-experience-studio.presets.tab-panel.description
   sw-experience-studio.presets.tab-panel.name
+  sw-experience-studio.previewTab.layoutNotFound
+  sw-experience-studio.previewTab.layoutNotFoundDescription
+  sw-experience-studio.previewTab.loadError
+  sw-experience-studio.previewTab.loadErrorDescription
+  sw-experience-studio.previewTab.loadErrorRetry
+  sw-experience-studio.previewTab.noSalesChannel
+  sw-experience-studio.previewTab.noSalesChannelDescription
+  sw-experience-studio.previewTab.toolbarLabel
   sw-experience-studio.shell.editor
   sw-experience-studio.shell.overview
   sw-experience-studio.shell.toolbarLabel

@@ -1008,6 +1008,16 @@
         "landing_page": "Landing page"
       }
     },
+    "previewTab": {
+      "toolbarLabel": "Preview settings",
+      "layoutNotFound": "Layout not found",
+      "layoutNotFoundDescription": "This layout was deleted or has not been saved yet.",
+      "noSalesChannel": "No sales channel with a Storefront",
+      "noSalesChannelDescription": "Add a sales channel with a Storefront to preview this layout.",
+      "loadError": "Unable to load the preview",
+      "loadErrorDescription": "Try again. If the problem continues, check the system log.",
+      "loadErrorRetry": "Try again"
+    },
     "detail": {
       "toolbar": {
         "reviewChanges": "Review changes",
@@ -1030,6 +1040,8 @@
         "previewLabel": "{name} · {viewport} · Preview {number}",
         "previewActions": "Actions for {name}",
         "openAnotherPreview": "Open another preview",
+        "openPreviewInNewTab": "Open preview in new tab",
+        "openPreviewInNewTabUnsaved": "Save the layout to open its preview in a new tab",
         "customViewport": "Custom",
         "viewportToolbar": "Preview viewport",
         "moveFrame": "Move preview frame. Use arrow keys to reposition.",
@@ -1371,6 +1383,7 @@
         "label": "Details of {name}",
         "close": "Close details",
         "editDesign": "Edit layout",
+        "preview": "Preview",
         "created": "Created",
         "activity": "Activity"
       },

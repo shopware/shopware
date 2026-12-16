@@ -21,13 +21,14 @@ export interface UseLayoutOverviewRouteReturn {
     updateQuery: (changes: LocationQueryRaw, addHistoryStep: boolean) => Promise<unknown>;
     openList: (query: LocationQueryRaw) => Promise<unknown>;
     openLayout: (layoutId: string) => Promise<unknown>;
+    openPreview: (layoutId: string) => void;
     openWorkspace: (workspaceId: string) => Promise<unknown>;
 }
 
 /**
  * The state of the Overview lives in the query of its route, so the back button and a reload show the same list
  * again: the view, the search, the filters, the sort order, the columns, the page and the selected item. This is how
- * the Overview reads and changes it, and how it leaves for the editor. The main toolbar keeps the query, so the way
+ * the Overview reads and changes it, and how it leaves for the editor and the preview. The main toolbar keeps the query, so the way
  * back from the editor shows the same list.
  *
  * After the merchant left the Overview, for example while a request still ran, the route stays.
@@ -95,6 +96,16 @@ export default function useLayoutOverviewRoute(): UseLayoutOverviewRouteReturn {
 
         openLayout(layoutId: string): Promise<unknown> {
             return router.push({ name: 'sw.experience.studio.detail', params: { id: layoutId } });
+        },
+
+        /**
+         * The preview opens in its own browser tab, which chooses the sales channel, the entity and the language, so
+         * the Overview stays as it is.
+         */
+        openPreview(layoutId: string): void {
+            const { href } = router.resolve({ name: 'sw.experience.studio.preview', params: { layoutId } });
+
+            window.open(href, '_blank', 'noopener');
         },
 
         openWorkspace(workspaceId: string): Promise<unknown> {

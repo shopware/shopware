@@ -1,0 +1,33 @@
+.sw-experience-studio-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--color-icon-secondary-default);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background: var(--color-background-tertiary-default);
+        color: var(--color-text-primary-default);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-border-brand-default);
+        outline-offset: 1px;
+    }
+
+    &:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    &[aria-pressed="true"] {
+        background: var(--color-background-brand-default);
+        color: var(--color-text-brand-default);
+    }
+}

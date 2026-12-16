@@ -35,6 +35,8 @@ export type CanvasFrame = {
     previewEntityId: string | null;
     languageId?: string;
     isActive: boolean;
+    /** The layout was never saved, so it has no saved state that a preview tab could show. */
+    isNew?: boolean;
 };
 
 /** @private @sw-package discovery */
@@ -42,6 +44,20 @@ export const VIEWPORT_WIDTHS: Record<ViewportPreset, number> = {
     mobile: 375,
     'tablet-landscape': 768,
     desktop: 1480,
+};
+
+/** The viewports a merchant can switch a preview to, from the smallest to the largest. @private @sw-package discovery */
+export const VIEWPORT_PRESETS: ViewportPreset[] = [
+    'mobile',
+    'tablet-landscape',
+    'desktop',
+];
+
+/** @private @sw-package discovery */
+export const VIEWPORT_LABELS: Record<ViewportPreset, string> = {
+    mobile: 'sw-experience-studio.detail.toolbar.viewportMobile',
+    'tablet-landscape': 'sw-experience-studio.detail.toolbar.viewportTablet',
+    desktop: 'sw-experience-studio.detail.toolbar.viewportDesktop',
 };
 
 /** @private @sw-package discovery */

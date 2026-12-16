@@ -183,7 +183,6 @@ describe('Experience Studio workspace transitions', () => {
             restoreWorkspaceLayouts: methods.restoreWorkspaceLayouts,
             restoreFramePreviewEntity: methods.restoreFramePreviewEntity,
             restoreWorkspacePreviewContext: methods.restoreWorkspacePreviewContext,
-            restoreWorkspaceSalesChannel: methods.restoreWorkspaceSalesChannel,
             loadPreviewLanguageContext: methods.loadPreviewLanguageContext,
             applyPreviewLanguageContext: methods.applyPreviewLanguageContext,
             ensureLayoutTypesLoaded: () => Promise.resolve(),

@@ -17,6 +17,7 @@ routes
   sw.experience.studio.detail  /sw/experience/studio/detail/:id  -> sw-experience-studio-detail  privilege=experience_studio.viewer  parentPath=sw.experience.studio.index  [public]
   sw.experience.studio.editor  /sw/experience/studio/editor  -> sw-experience-studio-detail  privilege=experience_studio.viewer  [public]
   sw.experience.studio.index  /sw/experience/studio/index  -> sw-experience-studio-overview  privilege=experience_studio.viewer  [public]
+  sw.experience.studio.preview  /sw/experience/studio/preview/:layoutId  -> sw-experience-studio-preview-tab  privilege=experience_studio.viewer  propsMapper  [public]
   sw.experience.studio.workspace  /sw/experience/studio/workspace/:workspaceId  -> sw-experience-studio-detail  privilege=experience_studio.viewer  [public]
 
 navigation

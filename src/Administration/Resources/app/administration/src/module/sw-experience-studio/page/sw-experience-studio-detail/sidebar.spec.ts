@@ -47,6 +47,9 @@ async function createWrapper(renderMenus = false, role: 'viewer' | 'editor' | 'c
                 stubs: {
                     'sw-page': { template: '<div><slot name="content" /></div>' },
                     'sw-experience-studio-canvas': canvasComponent,
+                    'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
+                        sync: true,
+                    }),
                     'sw-experience-studio-layout-tree': layoutTreeComponent,
                     'sw-experience-studio-preview-list': previewListComponent,
                     'sw-experience-studio-frame-menu': true,

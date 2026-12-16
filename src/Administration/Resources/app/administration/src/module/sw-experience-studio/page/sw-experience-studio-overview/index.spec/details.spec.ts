@@ -171,4 +171,34 @@ describe('module/sw-experience-studio/page/sw-experience-studio-overview details
             selected: 'summer-sale',
         });
     });
+
+    /** @behavior */
+    it('opens the preview of the selected item in a new browser tab and keeps the Overview @spec:ES-PREVIEW-TAB-027', async () => {
+        const openWindow = jest.spyOn(window, 'open').mockReturnValue(null);
+        view = await mountOverview({ items: [summerSale, inspiration] });
+
+        await view.selectItem('summer-sale');
+        view.router.push.mockClear();
+        await view.wrapper.get('.sw-experience-studio-overview-details__preview').trigger('click');
+
+        expect(view.router.resolve).toHaveBeenCalledWith({
+            name: 'sw.experience.studio.preview',
+            params: { layoutId: 'summer-sale' },
+        });
+        expect(openWindow).toHaveBeenCalledWith('#/sw.experience.studio.preview/summer-sale', '_blank', 'noopener');
+        expect(view.router.push).not.toHaveBeenCalled();
+        expect(view.wrapper.get('.sw-experience-studio-overview-details__name-text').text()).toBe('Summer sale');
+    });
+
+    /**
+     * The viewer role of specs/content/experience-studio/layout-management.md allows the preview.
+     * @behavior
+     */
+    it('offers the preview to a user who may only view the Experience Studio', async () => {
+        view = await mountOverview({ items: [summerSale], privileges: ['experience_studio.viewer'] });
+
+        await view.selectItem('summer-sale');
+
+        expect(view.wrapper.find('.sw-experience-studio-overview-details__preview').exists()).toBe(true);
+    });
 });

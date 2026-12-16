@@ -115,56 +115,19 @@
                         ></slot>
                     </div>
 
-                    <div
+                    <sw-experience-studio-viewport-switch
                         class="sw-experience-studio-canvas__viewport-controls"
-                        role="group"
-                        :aria-label="$t('sw-experience-studio.detail.canvas.viewportToolbar')"
-                    >
-                        <span
-                            v-if="frame.viewport === 'custom'"
-                            class="sw-experience-studio-canvas__custom-viewport"
-                        >
-                            {{ $t('sw-experience-studio.detail.canvas.customViewport') }}
-                        </span>
-                        <button
-                            class="sw-experience-studio-canvas__viewport-button"
-                            type="button"
-                            :aria-label="$t('sw-experience-studio.detail.toolbar.viewportMobile')"
-                            :aria-pressed="frame.viewport === 'mobile'"
-                            :title="$t('sw-experience-studio.detail.toolbar.viewportMobile')"
-                            @pointerdown.stop
-                            @click="onViewportChange('mobile', frame.id)"
-                        >
-                            <mt-icon name="regular-mobile" />
-                        </button>
-                        <button
-                            class="sw-experience-studio-canvas__viewport-button"
-                            type="button"
-                            :aria-label="$t('sw-experience-studio.detail.toolbar.viewportTablet')"
-                            :aria-pressed="frame.viewport === 'tablet-landscape'"
-                            :title="$t('sw-experience-studio.detail.toolbar.viewportTablet')"
-                            @pointerdown.stop
-                            @click="onViewportChange('tablet-landscape', frame.id)"
-                        >
-                            <mt-icon name="regular-tablet" />
-                        </button>
-                        <button
-                            class="sw-experience-studio-canvas__viewport-button"
-                            type="button"
-                            :aria-label="$t('sw-experience-studio.detail.toolbar.viewportDesktop')"
-                            :aria-pressed="frame.viewport === 'desktop'"
-                            :title="$t('sw-experience-studio.detail.toolbar.viewportDesktop')"
-                            @pointerdown.stop
-                            @click="onViewportChange('desktop', frame.id)"
-                        >
-                            <mt-icon name="regular-desktop" />
-                        </button>
-                    </div>
+                        :viewport="frame.viewport"
+                        @pointerdown.stop
+                        @change="onViewportChange($event, frame.id)"
+                    />
 
                     <div class="sw-experience-studio-canvas__frame-actions">
                         <sw-experience-studio-frame-menu
                             :label="$t('sw-experience-studio.detail.canvas.previewActions', { name: frame.ariaLabel ?? frame.label ?? frame.layout.name })"
+                            :can-open-preview="!frame.isNew"
                             @open-another="$emit('frame-open-another', frame.id)"
+                            @open-preview="$emit('frame-open-preview', frame.id)"
                             @translate="$emit('frame-translate', frame.id)"
                         >
                             <template
@@ -228,14 +191,12 @@
             ></div>
             <header class="sw-experience-studio-canvas__panel-header">
                 <h2>{{ settingsTitle || $t('sw-experience-studio.detail.canvas.settings') }}</h2>
-                <button
+                <sw-experience-studio-icon-button
                     class="sw-experience-studio-canvas__close-panel"
-                    type="button"
-                    :aria-label="$t('sw-experience-studio.detail.canvas.closePanel')"
+                    icon="regular-times"
+                    :label="$t('sw-experience-studio.detail.canvas.closePanel')"
                     @click="closeSettingsPanel"
-                >
-                    <mt-icon name="regular-times" />
-                </button>
+                />
             </header>
             <slot name="settings-toolbar"></slot>
             <div class="sw-experience-studio-canvas__panel-content">
@@ -248,60 +209,44 @@
             role="toolbar"
             :aria-label="$t('sw-experience-studio.detail.canvas.zoomToolbar')"
         >
-            <button
-                type="button"
-                :aria-label="$t('sw-experience-studio.detail.canvas.zoomOut')"
-                :title="$t('sw-experience-studio.detail.canvas.zoomOut')"
+            <sw-experience-studio-icon-button
+                icon="regular-minus"
+                :label="$t('sw-experience-studio.detail.canvas.zoomOut')"
                 :disabled="!canZoomOut"
                 @pointerdown.stop
                 @click="changeCanvasZoom(-0.1)"
-            >
-                <mt-icon name="regular-minus" />
-            </button>
+            />
             <span>{{ Math.round(canvasZoom * 100) }}%</span>
-            <button
-                type="button"
-                :aria-label="$t('sw-experience-studio.detail.canvas.zoomIn')"
-                :title="$t('sw-experience-studio.detail.canvas.zoomIn')"
+            <sw-experience-studio-icon-button
+                icon="regular-plus"
+                :label="$t('sw-experience-studio.detail.canvas.zoomIn')"
                 :disabled="canvasZoom >= 1.5"
                 @pointerdown.stop
                 @click="changeCanvasZoom(0.1)"
-            >
-                <mt-icon name="regular-plus" />
-            </button>
+            />
             <div
                 class="sw-experience-studio-canvas__zoom-divider"
                 aria-hidden="true"
             ></div>
-            <button
-                v-tooltip="{ message: $t('sw-experience-studio.detail.canvas.resetZoom'), width: 'auto' }"
-                type="button"
-                :aria-label="$t('sw-experience-studio.detail.canvas.resetZoom')"
+            <sw-experience-studio-icon-button
+                icon="regular-compress-arrows"
+                icon-size="var(--scale-size-18)"
+                :label="$t('sw-experience-studio.detail.canvas.resetZoom')"
                 @pointerdown.stop
                 @click="resetCanvasZoom"
-            >
-                <mt-icon
-                    name="regular-compress-arrows"
-                    size="var(--scale-size-18)"
-                />
-            </button>
+            />
             <div
                 class="sw-experience-studio-canvas__zoom-divider"
                 aria-hidden="true"
             ></div>
-            <button
-                v-tooltip="{ message: $t('sw-experience-studio.detail.canvas.fit'), width: 'auto' }"
-                type="button"
-                :aria-label="$t('sw-experience-studio.detail.canvas.fit')"
+            <sw-experience-studio-icon-button
+                icon="regular-expand-arrows"
+                icon-size="var(--scale-size-18)"
+                :label="$t('sw-experience-studio.detail.canvas.fit')"
                 :disabled="frames.length === 0"
                 @pointerdown.stop
                 @click="fitCanvasToFrames"
-            >
-                <mt-icon
-                    name="regular-expand-arrows"
-                    size="var(--scale-size-18)"
-                />
-            </button>
+            />
         </div>
 
         <mt-dropdown-menu-root

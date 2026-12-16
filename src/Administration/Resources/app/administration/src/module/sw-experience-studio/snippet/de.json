@@ -1008,6 +1008,16 @@
         "landing_page": "Landingpage"
       }
     },
+    "previewTab": {
+      "toolbarLabel": "Vorschaueinstellungen",
+      "layoutNotFound": "Layout nicht gefunden",
+      "layoutNotFoundDescription": "Dieses Layout wurde gelöscht oder noch nicht gespeichert.",
+      "noSalesChannel": "Kein Verkaufskanal mit Storefront",
+      "noSalesChannelDescription": "Füge einen Verkaufskanal mit Storefront hinzu, um dieses Layout in der Vorschau anzusehen.",
+      "loadError": "Vorschau konnte nicht geladen werden",
+      "loadErrorDescription": "Versuche es erneut. Wenn das Problem weiterhin besteht, prüfe das Systemprotokoll.",
+      "loadErrorRetry": "Erneut versuchen"
+    },
     "detail": {
       "toolbar": {
         "reviewChanges": "Änderungen prüfen",
@@ -1030,6 +1040,8 @@
         "previewLabel": "{name} · {viewport} · Vorschau {number}",
         "previewActions": "Aktionen für {name}",
         "openAnotherPreview": "Weitere Vorschau öffnen",
+        "openPreviewInNewTab": "Vorschau in neuem Tab öffnen",
+        "openPreviewInNewTabUnsaved": "Speichere das Layout, um seine Vorschau in einem neuen Tab zu öffnen",
         "customViewport": "Benutzerdefiniert",
         "viewportToolbar": "Vorschau-Viewport",
         "moveFrame": "Vorschau verschieben. Mit den Pfeiltasten positionieren.",
@@ -1371,6 +1383,7 @@
         "label": "Details zu {name}",
         "close": "Details schließen",
         "editDesign": "Layout bearbeiten",
+        "preview": "Vorschau",
         "created": "Erstellt",
         "activity": "Aktivität"
       },

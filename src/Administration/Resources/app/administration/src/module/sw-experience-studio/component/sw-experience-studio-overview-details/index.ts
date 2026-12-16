@@ -12,8 +12,8 @@ type Item = ContentSystemLayoutOverviewItem;
 const DOUBLE_CLICK_TIME = 500;
 
 /**
- * The details of the selected item of the Overview, next to the list: its name, kind and status, the button that
- * opens it in the editor, what uses it, whether it is a default, its labels and workspaces, and when it was edited and
+ * The details of the selected item of the Overview, next to the list: its name, kind and status, the buttons that
+ * open it in the editor and in the preview, what uses it, whether it is a default, its labels and workspaces, and when it was edited and
  * created. A template gets the rows to change its default and its assignments, and the merchant with the editor role
  * changes its labels here. The details name the assigned products or categories only with `allowAssign`; without it,
  * they show only their number.
@@ -73,6 +73,7 @@ export default Shopware.Component.wrapComponentConfig({
     emits: {
         close: () => true,
         open: (item: Item) => typeof item === 'object',
+        preview: (item: Item) => typeof item === 'object',
         /** The default or the assignments of the item changed. */
         changed: () => true,
         'item-labels-changed': (change: LayoutItemLabelChange) => typeof change === 'object',

@@ -27,6 +27,7 @@ emits
   frame-activate(...args: any[])  [private]
   frame-close(...args: any[])  [private]
   frame-open-another(...args: any[])  [private]
+  frame-open-preview(...args: any[])  [private]
   frame-translate(...args: any[])  [private]
   frame-viewport-change(...args: any[])  [private]
   open-layout(...args: any[])  [private]

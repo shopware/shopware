@@ -25,7 +25,11 @@ function mountRoute(query: LocationQuery = {}) {
 
         return Promise.resolve();
     };
-    const router = { push: jest.fn(navigate), replace: jest.fn(navigate) };
+    const router = {
+        push: jest.fn(navigate),
+        replace: jest.fn(navigate),
+        resolve: jest.fn((location: RouteLocation) => ({ href: `#/${location.name}/${location.params?.layoutId ?? ''}` })),
+    };
 
     let overviewRoute!: UseLayoutOverviewRouteReturn;
     const wrapper = mount(
@@ -176,6 +180,30 @@ describe('module/sw-experience-studio/composables/use-layout-overview-route', ()
             name: 'sw.experience.studio.workspace',
             params: { workspaceId: 'spring' },
         });
+    });
+
+    /**
+     * The behaviour is agreed in specs/content/experience-studio/preview-tab.md.
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the agreed spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('opens the preview of a layout in a new browser tab and stays on the Overview @spec:ES-PREVIEW-TAB-027', () => {
+        const open = jest.spyOn(window, 'open').mockImplementation(() => null);
+        const { route, router, overviewRoute } = mountRoute({ view: 'product', selected: 'summer-sale' });
+
+        overviewRoute.openPreview('summer-sale');
+
+        expect(router.resolve).toHaveBeenCalledWith({
+            name: 'sw.experience.studio.preview',
+            params: { layoutId: 'summer-sale' },
+        });
+        expect(open).toHaveBeenCalledWith('#/sw.experience.studio.preview/summer-sale', '_blank', 'noopener');
+        expect(router.push).not.toHaveBeenCalled();
+        expect(route).toEqual(
+            expect.objectContaining({ name: OVERVIEW, query: { view: 'product', selected: 'summer-sale' } }),
+        );
+        open.mockRestore();
     });
 
     /**

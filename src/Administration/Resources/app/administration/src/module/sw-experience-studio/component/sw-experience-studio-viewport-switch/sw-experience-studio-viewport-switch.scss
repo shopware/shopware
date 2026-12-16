@@ -1,0 +1,14 @@
+.sw-experience-studio-viewport-switch {
+    display: flex;
+    align-items: center;
+    gap: var(--scale-size-4);
+
+    &__custom {
+        padding: 4px 8px;
+        border-radius: 4px;
+        background: var(--color-background-tertiary-default);
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-xs);
+        white-space: nowrap;
+    }
+}

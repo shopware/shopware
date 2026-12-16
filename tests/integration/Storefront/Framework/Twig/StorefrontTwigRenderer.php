@@ -26,7 +26,7 @@ final class StorefrontTwigRenderer
     /**
      * @param array<string, mixed> $parameters
      */
-    public static function render(ContainerInterface $container, string $template, array $parameters, SalesChannelContext $context): string
+    public static function render(ContainerInterface $container, string $template, array $parameters, SalesChannelContext $context, ?string $locale = null): string
     {
         $twig = $container->get('twig');
         Assert::assertInstanceOf(Environment::class, $twig);
@@ -35,6 +35,11 @@ final class StorefrontTwigRenderer
 
         $request = new Request();
         $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, $context);
+        if ($locale !== null) {
+            $phpLocale = \Locale::getDefault();
+            $request->setLocale($locale);
+            \Locale::setDefault($phpLocale);
+        }
         // drop globals an earlier test may have resolved without a request, otherwise Twig hands back that cached set
         $twig->resetGlobals();
         $requestStack->push($request);

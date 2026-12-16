@@ -10,6 +10,8 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWriteEvent;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
@@ -19,7 +21,9 @@ use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\Mcp\Write\McpRecordKey;
+use Shopware\Core\Framework\Mcp\Write\McpWriteInspection;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
  * @experimental stableVersion:v6.8.0
@@ -29,7 +33,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
     name: 'shopware-entity-upsert',
     title: 'Entity Upsert',
     annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false),
-    description: 'Create or update Shopware entity data. Always use dryRun=true (default) first to validate, then set dryRun=false to persist. If you don\'t already know the required fields, shopware-entity-schema will tell you. Returns, in dryRun mode and on commit alike, each written record with its real operation: insert, update or delete. A dry run therefore shows whether a record would be created or updated. Pass mode=\'create\' or mode=\'update\' to fail instead of silently doing the other. Many-to-many links (e.g. product categories) can only be added here. To remove one, use shopware-entity-delete on the mapping entity; a "remove" flag inside "categories" would be written to the category itself.'
+    description: 'Create or update Shopware entity data. Always use dryRun=true (default) first to validate, then set dryRun=false to persist. If you don\'t already know the required fields, shopware-entity-schema will tell you. Returns, in dryRun mode and on commit alike, each written record with its real operation: insert, update or delete. A dry run therefore shows whether a record would be created or updated, a many-to-many link that already exists included. Pass mode=\'create\' or mode=\'update\' to fail instead of silently doing the other. Many-to-many links (e.g. product categories) can only be added here. To remove one, use shopware-entity-delete on the mapping entity; a "remove" flag inside "categories" would be written to the category itself.'
 )]
 #[McpToolDependsOn('shopware-entity-schema')]
 #[McpToolGroup('entity')]
@@ -50,6 +54,7 @@ class EntityUpsertTool extends McpToolResponse
         private readonly McpContextProvider $contextProvider,
         private readonly Connection $connection,
         private readonly McpRecordExistence $recordExistence,
+        private readonly EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -105,13 +110,60 @@ class EntityUpsertTool extends McpToolResponse
 
         // The DAL checks the write type of every record again while it writes, and a create runs a plain INSERT.
         // So a record another call creates after the check above fails the create instead of being overwritten.
-        $events = match ($mode) {
-            self::MODE_CREATE => $repository->create($data, $context),
-            self::MODE_UPDATE => $repository->update($data, $context),
-            default => $repository->upsert($data, $context),
-        };
+        $inspection = new McpWriteInspection($this->registry, $this->recordExistence, $context);
+        $this->eventDispatcher->addListener(EntityWriteEvent::class, $inspection, \PHP_INT_MAX);
 
-        return $this->successResult($this->formatWriteResults($events), ['dryRun' => $dryRun]);
+        try {
+            $events = match ($mode) {
+                self::MODE_CREATE => $repository->create($data, $context),
+                self::MODE_UPDATE => $repository->update($data, $context),
+                default => $repository->upsert($data, $context),
+            };
+        } finally {
+            $this->eventDispatcher->removeListener(EntityWriteEvent::class, $inspection);
+        }
+
+        return $this->successResult($this->reportStoredLinksAsUpdates($this->formatWriteResults($events), $inspection), ['dryRun' => $dryRun]);
+    }
+
+    /**
+     * The DAL writes a link of a mapping entity with ON DUPLICATE KEY UPDATE and reports it as an insert, even when it is
+     * already stored. Such a link is reported as an update, so a dry run does not look like it adds links that exist.
+     *
+     * @param list<array{entity: string, ids: list<string|array<string, string>>, operation: string}> $results
+     *
+     * @return list<array{entity: string, ids: list<string|array<string, string>>, operation: string}>
+     */
+    private function reportStoredLinksAsUpdates(array $results, McpWriteInspection $inspection): array
+    {
+        $reported = [];
+        foreach ($results as $result) {
+            if ($result['operation'] !== EntityWriteResult::OPERATION_INSERT) {
+                $reported[] = $result;
+
+                continue;
+            }
+
+            $inserted = [];
+            $updated = [];
+            foreach ($result['ids'] as $id) {
+                if ($inspection->isStoredLink($result['entity'], $id)) {
+                    $updated[] = $id;
+                } else {
+                    $inserted[] = $id;
+                }
+            }
+
+            if ($inserted !== []) {
+                $reported[] = ['entity' => $result['entity'], 'ids' => $inserted, 'operation' => EntityWriteResult::OPERATION_INSERT];
+            }
+
+            if ($updated !== []) {
+                $reported[] = ['entity' => $result['entity'], 'ids' => $updated, 'operation' => EntityWriteResult::OPERATION_UPDATE];
+            }
+        }
+
+        return $reported;
     }
 
     /**

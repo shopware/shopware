@@ -37,7 +37,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
 
-        $this->tool = new EntityUpsertTool($registry, $contextProvider, $this->connection, static::getContainer()->get(McpRecordExistence::class));
+        $this->tool = new EntityUpsertTool($registry, $contextProvider, $this->connection, static::getContainer()->get(McpRecordExistence::class), static::getContainer()->get('event_dispatcher'));
     }
 
     public function testDryRunAndRealUpsertReportInsertForANewRecordAndUpdateForAnExistingOne(): void
@@ -270,6 +270,51 @@ class EntityUpsertToolIntegrationTest extends TestCase
             'primaryKey' => ['productId' => $productId, 'languageId' => $missingLanguageId, 'productVersionId' => Defaults::LIVE_VERSION],
             'problem' => 'does not exist, mode "update" would create it',
         ]], $result->error->details['records']);
+    }
+
+    public function testReportsAnExistingLinkOfANestedManyToManyAssociationAsUpdate(): void
+    {
+        $productId = Uuid::randomHex();
+        $linkedId = Uuid::randomHex();
+        $newLinkId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+        static::getContainer()->get('category.repository')->create([
+            ['id' => $linkedId, 'name' => 'linked'],
+            ['id' => $newLinkId, 'name' => 'not linked yet'],
+        ], $context);
+        static::getContainer()->get('product.repository')->create([['id' => $productId, 'categories' => [['id' => $linkedId]]] + $this->productData()], $context);
+
+        $payload = json_encode(['id' => $productId, 'categories' => [['id' => $linkedId], ['id' => $newLinkId]]], \JSON_THROW_ON_ERROR);
+
+        foreach ([true, false] as $dryRun) {
+            $result = ($this->tool)('product', $payload, $dryRun);
+
+            static::assertFalse($result->isError());
+            static::assertEquals(
+                ['insert' => [$newLinkId], 'update' => [$linkedId]],
+                $this->categoryIdsByOperation($result->data),
+                \sprintf('dryRun=%s', $dryRun ? 'true' : 'false'),
+            );
+        }
+    }
+
+    /**
+     * @param array<mixed> $data
+     *
+     * @return array<string, list<string>>
+     */
+    private function categoryIdsByOperation(array $data): array
+    {
+        $result = [];
+        foreach ($data as $row) {
+            if ($row['entity'] === 'product_category') {
+                $ids = array_map(static fn (array $key): string => $key['categoryId'], $row['ids']);
+                sort($ids);
+                $result[$row['operation']] = $ids;
+            }
+        }
+
+        return $result;
     }
 
     /**

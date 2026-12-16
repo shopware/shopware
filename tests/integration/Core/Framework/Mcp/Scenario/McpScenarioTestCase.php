@@ -78,7 +78,7 @@ abstract class McpScenarioTestCase extends TestCase
 
         $connection = $container->get(Connection::class);
         \assert($connection instanceof Connection);
-        $this->entityUpsertTool = new EntityUpsertTool($registry, $contextProvider, $connection, $container->get(McpRecordExistence::class));
+        $this->entityUpsertTool = new EntityUpsertTool($registry, $contextProvider, $connection, $container->get(McpRecordExistence::class), $container->get('event_dispatcher'));
 
         $systemConfigService = $container->get(SystemConfigService::class);
         \assert($systemConfigService instanceof SystemConfigService);

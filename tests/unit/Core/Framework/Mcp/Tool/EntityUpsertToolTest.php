@@ -34,6 +34,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Tag\TagDefinition;
 use Shopware\Core\System\Tax\TaxDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -62,7 +63,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($context);
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)));
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)), new EventDispatcher());
         // Payload without id — only create privilege needed
         $result = ($tool)('product', '{"name": "Test"}', false);
 
@@ -88,7 +89,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($context);
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)));
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)), new EventDispatcher());
         // Payload with id — only update privilege needed
         $result = ($tool)('product', '{"id": "' . Defaults::CURRENCY . '", "name": "Test"}', false);
 
@@ -185,7 +186,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)));
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)), new EventDispatcher());
         $result = ($tool)('unknown_entity', '{"name": "Test"}');
 
         static::assertTrue($result->isError());
@@ -372,7 +373,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($context);
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)));
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)), new EventDispatcher());
         $result = ($tool)('tax', '[{"id": "' . $id . '"}, {"name": "x"}]', false, 'update');
 
         static::assertTrue($result->isError());
@@ -503,7 +504,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
 
-        return new EntityUpsertTool($registry, $contextProvider, $connection, new McpRecordExistence($registry, $connection));
+        return new EntityUpsertTool($registry, $contextProvider, $connection, new McpRecordExistence($registry, $connection), new EventDispatcher());
     }
 
     private function taxDefinition(): TaxDefinition

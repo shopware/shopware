@@ -311,6 +311,16 @@ class McpFeedbackScrubber
         $text = (string) preg_replace('~\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*~', self::PLACEHOLDER_TOKEN, $text);
         // A Shopware access key (see AccessKeyHelper) can be all letters, which the general token rule below keeps.
         $text = (string) preg_replace('~\bSW(?:IA|UA|SC|PE)[A-Z0-9_-]{16,}~', self::PLACEHOLDER_TOKEN, $text);
+        // The value of a header that carries credentials. It has any scheme and can hold spaces, and the text
+        // has no line breaks any more, so the rest of the text goes.
+        $text = $this->redactCredentialValues($text, '(?:proxy-)?authorization|(?:set-)?cookie', '.+');
+        // `key=value` and `key: value` pairs whose key names a secret, such as `password=...`, `client_secret=...`
+        // or `"api_key": "..."`, as an app writes them into an error message.
+        $text = $this->redactCredentialValues(
+            $text,
+            '[\w-]*?(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|signature|credentials?)',
+            '[^\s"\',;&)\]}]+',
+        );
         $text = (string) preg_replace('~\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b~i', self::PLACEHOLDER_ID, $text);
         $text = (string) preg_replace('~\b[0-9a-f]{16,}\b~i', self::PLACEHOLDER_ID, $text);
         $text = $this->replaceIpv6($text);
@@ -320,6 +330,36 @@ class McpFeedbackScrubber
         $text = $this->replaceNumbers($text);
 
         return (string) preg_replace('~(?<![\w@])@[\p{L}\p{N}][\p{L}\p{N}\p{M}-]*~u', self::PLACEHOLDER_MENTION, $text);
+    }
+
+    /**
+     * Replaces the value after `key: ` or `key=` for every key that matches $keyPattern. A quoted value is replaced up
+     * to its closing quote, so spaces and commas inside it cannot leave a part of it behind; a quote that is never
+     * closed, for example because the text was cut, takes the rest of the text. A value that an earlier rule already
+     * replaced by a placeholder is kept, so `Authorization: [token]` stays readable. The whitespace around the
+     * separator is matched possessively, so giving back the space cannot turn ` [token]` into a value.
+     */
+    private function redactCredentialValues(string $text, string $keyPattern, string $unquotedValuePattern): string
+    {
+        $placeholders = implode('|', array_map(static fn (string $placeholder): string => preg_quote($placeholder, '~'), [
+            self::PLACEHOLDER_URL,
+            self::PLACEHOLDER_EMAIL,
+            self::PLACEHOLDER_ID,
+            self::PLACEHOLDER_IP,
+            self::PLACEHOLDER_HOST,
+            self::PLACEHOLDER_NUMBER,
+            self::PLACEHOLDER_TOKEN,
+            self::PLACEHOLDER_MENTION,
+            self::PLACEHOLDER_REDACTED,
+            self::PLACEHOLDER_VALUE,
+        ]));
+
+        return (string) preg_replace_callback(
+            '~\\b(' . $keyPattern . ')(["\']?\\s*+[:=]\\s*+)(?!(?:' . $placeholders . ')(?![^\\s"\',;&)\\]}]))(?:(["\'])(?:\\\\.|(?!\\3).)*(?:\\3|\\z)|' . $unquotedValuePattern . ')~isu',
+            static fn (array $match): string => $match[1] . $match[2]
+                . (($match[3] ?? '') !== '' ? $match[3] . self::PLACEHOLDER_REDACTED . $match[3] : self::PLACEHOLDER_REDACTED),
+            $text,
+        );
     }
 
     private function replaceIpv6(string $text): string

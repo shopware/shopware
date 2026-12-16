@@ -381,6 +381,10 @@ Add a test case there for every rule you add or change.
   - bearer tokens, JWTs, Shopware access keys (`SWIA...`, `SWUA...`, `SWSC...`, `SWPE...`) and words of 20 or more characters that mix letters and digits: `[token]`
   - numbers of 6 or more digits, and digit groups of 9 or more digits such as phone numbers or an IBAN: `[number]`
   - `@name` mentions, also with letters outside ASCII (`@jörg`): `[mention]`
+  - the value after `key=` or `key: ` when the key names a secret (`password`, `passwd`, `secret`, `token`, `api_key`, `access_key`, `private_key`, `signature`, `credentials`, also with a prefix such as `client_secret` or `x-api-key`): `[redacted]`.
+    A quoted value goes up to its closing quote, and a quote that is never closed takes the rest of the text.
+    The value of an `Authorization`, `Proxy-Authorization`, `Cookie` or `Set-Cookie` header takes the rest of the text, since the text has no line breaks any more.
+    A value that an earlier rule already replaced stays as it is, so `Authorization: [token]` keeps its placeholder.
   - the shop hosts, the names of custom plugins and apps with their tools and toolsets, and the values of the errors' parameters, also nested ones, in every field: `[redacted]`.
     Parameters given as a list of names have no values, so nothing is removed for them.
     These literals are normalised like the text and matched before the cut and before the rules above, so a value with a line break, compatibility characters or an email address inside is still removed as a whole.

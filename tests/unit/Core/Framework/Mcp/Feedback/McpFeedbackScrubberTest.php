@@ -191,6 +191,47 @@ class McpFeedbackScrubberTest extends TestCase
         ];
     }
 
+    #[DataProvider('credentialValuesProvider')]
+    public function testReplacesTheValuesOfKeysThatNameASecret(string $input, string $expected): void
+    {
+        static::assertSame($expected, $this->scrubber->scrub($input, 500));
+    }
+
+    /**
+     * @return \Generator<string, array{string, string}>
+     */
+    public static function credentialValuesProvider(): \Generator
+    {
+        yield 'key=value pairs' => [
+            'Login failed: password=hunter2, client_secret=abc123 & passwd=x rejected',
+            'Login failed: password=[redacted], client_secret=[redacted] & passwd=[redacted] rejected',
+        ];
+        yield 'quoted value with spaces' => [
+            'App said api_key: "my key, part two" is invalid',
+            'App said api_key: "[redacted]" is invalid',
+        ];
+        yield 'json object' => [
+            'Body {"x-api-key": "abc def", "private_key":\'k1\', "count": 3}',
+            'Body {"x-api-key": "[redacted]", "private_key":\'[redacted]\', "count": 3}',
+        ];
+        yield 'quote that is never closed takes the rest' => [
+            'Got access_key="abc def ghi',
+            'Got access_key="[redacted]"',
+        ];
+        yield 'header with a scheme no other rule knows takes the rest' => [
+            'Sent Authorization: Digest username=jane, nonce=abc and failed',
+            'Sent Authorization: [redacted]',
+        ];
+        yield 'cookie header' => [
+            'Sent Cookie: sid=abc; theme=dark',
+            'Sent Cookie: [redacted]',
+        ];
+        yield 'value another rule already replaced stays readable' => [
+            'Sent token=Bearer abc.def-ghi_123 and Authorization: Bearer abc and failed',
+            'Sent token=[token] and Authorization: [token] and failed',
+        ];
+    }
+
     #[DataProvider('technicalContextProvider')]
     public function testKeepsTechnicalContext(string $input): void
     {
@@ -211,6 +252,7 @@ class McpFeedbackScrubberTest extends TestCase
         yield 'date' => ['Created on 2026-12-03'];
         yield 'time' => ['Failed at 12:30:45 sharp'];
         yield 'long tool name without digits' => ['Used shopware-entity-upsert-and-delete-everything first'];
+        yield 'field named like a secret without a value' => ['Field customer.password is required, passwordRecoveryEnabled=true'];
     }
 
     public function testReplacesTheShopHostGivenAsLiteralEvenWhenNoRuleMatchesIt(): void

@@ -457,7 +457,7 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
             expect(search).not.toHaveBeenCalled();
         });
 
-        describe('while the tree waits to save the positions after a drop', () => {
+        describe('after a drop', () => {
             /** Drags a category onto another one, which moves it in front, and drops it there. */
             async function dragAndDrop(wrapper: Wrapper, id: string, targetId: string): Promise<void> {
                 await getTreeItem(wrapper, id).get('.sw-tree-item__element').trigger('mousedown', { buttons: 1 });
@@ -485,6 +485,26 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
                 await flushPromises();
 
                 expect(getChildIds(wrapper, 'root')).toEqual(['shoes', 'clothing', 'shirts']);
+            });
+
+            /** @characterization */
+            it('should keep the subcategories of the parent while it reloads them after saving the positions', async () => {
+                serverCategories.sale = { ...createCategory('sale', 'root'), afterCategoryId: 'shoes' };
+                const wrapper = await createWrapperWithSelectedCategory();
+                jest.useFakeTimers();
+                await dragAndDrop(wrapper, 'sale', 'shoes');
+                holdNextSearch();
+                jest.advanceTimersByTime(400);
+                await flushPromises();
+
+                await report('upsert', 'sneakers');
+
+                expect(getChildIds(wrapper, 'root')).toEqual([
+                    'clothing',
+                    'shirts',
+                    'sale',
+                    'shoes',
+                ]);
             });
         });
     });

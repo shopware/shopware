@@ -81,7 +81,7 @@ class NotificationControllerTest extends TestCase
         }
 
         // An updated shop already has notifications, a migration adds one for example
-        $existingIds = $this->notificationRepository->searchIds(new Criteria(), $this->context)->getIds();
+        $existingIds = array_values($this->notificationRepository->search(new Criteria(), $this->context)->getEntities()->getIds());
         $criteria = new Criteria();
         if ($existingIds !== []) {
             $criteria->addFilter(new NotFilter(MultiFilter::CONNECTION_AND, [new EqualsAnyFilter('id', $existingIds)]));

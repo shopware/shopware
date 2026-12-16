@@ -24,6 +24,7 @@ describe('src/module/sw-category/page/sw-category-detail', () => {
                         <slot name="smart-bar-actions"></slot>
                         <slot></slot>
                         <slot name="side-content"></slot>
+                        <slot name="content"></slot>
                     </div>`,
                     },
                     'sw-category-tree': {
@@ -328,6 +329,7 @@ describe('src/module/sw-category/page/sw-category-detail', () => {
             const wrapper = await openCategory(() => Promise.reject(new Error('Network Error')));
 
             expect(wrapper.find('sw-skeleton-stub').exists()).toBe(false);
+            expect(wrapper.find('.sw-category__content').exists()).toBe(true);
         });
     });
 

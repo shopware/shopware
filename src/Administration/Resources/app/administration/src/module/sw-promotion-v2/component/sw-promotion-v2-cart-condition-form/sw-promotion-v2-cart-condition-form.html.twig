@@ -34,6 +34,7 @@
             v-for="(group, index) in promotion.setgroups"
             :id="`sw-promotion-v2-cart-condition-form__setgroup-card-${index + 1}`"
             :key="group.id"
+            :title="`${$t('sw-promotion-v2.detail.conditions.setgroups.titleName')} ${index + 1}`"
             position-identifier="sw-promotion-cart-condition-setgroup"
             class="sw-promotion-v2-cart-condition-form__setgroup-card"
         >
@@ -68,11 +69,8 @@
             </template>
             {% endblock %}
 
-            {% block sw_promotion_v2_cart_condition_setgroup_card_title %}
-            <div class="sw-promotion-v2-cart-condition-form__setgroup-card-title">
-                {{ $t('sw-promotion-v2.detail.conditions.setgroups.titleName') }} {{ index + 1 }}
-            </div>
-            {% endblock %}
+            {# @deprecated tag:v6.8.0 - Will be removed, the title is passed as the card's title property. #}
+            {% block sw_promotion_v2_cart_condition_setgroup_card_title %}{% endblock %}
 
             <sw-container
                 columns="1fr 1fr"

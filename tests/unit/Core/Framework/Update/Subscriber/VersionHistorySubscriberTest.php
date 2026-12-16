@@ -7,6 +7,11 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Event\SystemInstallCompletedEvent;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Migration\MigrationCollection;
+use Shopware\Core\Framework\Plugin;
+use Shopware\Core\Framework\Plugin\Context\UpdateContext;
+use Shopware\Core\Framework\Plugin\Event\PluginPostUpdateEvent;
+use Shopware\Core\Framework\Plugin\PluginEntity;
 use Shopware\Core\Framework\Update\Event\UpdatePostFinishEvent;
 use Shopware\Core\Framework\Update\Services\VersionHistory;
 use Shopware\Core\Framework\Update\Subscriber\VersionHistorySubscriber;
@@ -36,7 +41,30 @@ class VersionHistorySubscriberTest extends TestCase
 
         static::assertSame(
             [['6.7.16.0', 'install'], ['6.7.17.0', 'update']],
-            array_map(static fn (array $entry): array => [$entry['version'], $entry['type']], $updatedVersionHistory->all()),
+            array_map(static fn (array $entry): array => [$entry['version'], $entry['type']], $updatedVersionHistory->shopwareVersions()),
         );
+    }
+
+    public function testRecordsPluginUpdates(): void
+    {
+        $versionHistory = new VersionHistory(new ArrayKeyValueStorage(), new MockClock('2026-11-04T10:00:00+00:00'), '6.7.17.0');
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new VersionHistorySubscriber($versionHistory));
+
+        $plugin = new PluginEntity();
+        $plugin->setName('SwagCommercial');
+        $updateContext = new UpdateContext(
+            static::createStub(Plugin::class),
+            Context::createDefaultContext(),
+            '6.7.17.0',
+            '7.17.0',
+            static::createStub(MigrationCollection::class),
+            '7.18.0',
+        );
+        $dispatcher->dispatch(new PluginPostUpdateEvent($plugin, $updateContext));
+
+        static::assertSame([
+            ['plugin' => 'SwagCommercial', 'from' => '7.17.0', 'to' => '7.18.0', 'recordedAt' => '2026-11-04T10:00:00+00:00'],
+        ], $versionHistory->pluginUpdates());
     }
 }

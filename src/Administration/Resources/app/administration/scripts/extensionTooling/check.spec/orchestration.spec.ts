@@ -61,6 +61,7 @@ describe('scripts/extensionTooling/check orchestration', () => {
             const answer = (result: { status: number; output: string; stderr?: string }) => ({
                 durationMs: 60000,
                 timedOut: false,
+                exited: true,
                 status: result.status,
                 stdout: result.output,
                 stderr: result.stderr ?? '',

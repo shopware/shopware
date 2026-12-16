@@ -1,33 +1,54 @@
 /**
  * @sw-package framework
  *
- * Shared execution primitives the check runner builds on: bounded concurrency
- * (pool + semaphore), the reproduction-command formatter, target→config
- * grouping, and the generic baseline verdict. Tool-specific runners and the
- * orchestrator compose these; nothing here knows about a specific tool.
+ * Shared execution primitives the check and upgrade runners build on: bounded
+ * concurrency (pool + semaphore), the reproduction-command formatter,
+ * target→config grouping, and the generic baseline verdict. Tool-specific
+ * runners and the orchestrators compose these; nothing here knows about a
+ * specific tool.
  */
 
+import os from 'os';
 import path from 'path';
 import { canonicalizePath } from './shared';
 import type { AdministrationTarget } from './shared';
 import type { BaselineSplit } from './baseline';
 import type { Limiter, ToolRunResult, ToolStatus } from './check-types';
 
-/** Minimal bounded-parallelism pool: runs all jobs with at most `limit` in flight. */
+export function defaultWorkerCount(): number {
+    return Math.max(1, Math.min(4, os.cpus().length - 1));
+}
+
+/**
+ * Runs all jobs with at most `limit` in flight; results keep the job order.
+ * After the first rejection no further job starts, the running ones finish,
+ * and then the first error is rethrown: a job that writes files is never left
+ * running after the caller has already failed.
+ */
 export async function runPool<T>(jobs: Array<() => Promise<T>>, limit: number): Promise<T[]> {
     const results: T[] = new Array<T>(jobs.length);
+    const errors: unknown[] = [];
     let nextIndex = 0;
 
     async function worker(): Promise<void> {
-        while (nextIndex < jobs.length) {
+        while (errors.length === 0 && nextIndex < jobs.length) {
             const jobIndex = nextIndex;
 
             nextIndex += 1;
-            results[jobIndex] = await jobs[jobIndex]();
+
+            try {
+                results[jobIndex] = await jobs[jobIndex]();
+            } catch (error) {
+                errors.push(error);
+            }
         }
     }
 
     await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, jobs.length)) }, () => worker()));
+
+    if (errors.length > 0) {
+        throw errors[0];
+    }
 
     return results;
 }

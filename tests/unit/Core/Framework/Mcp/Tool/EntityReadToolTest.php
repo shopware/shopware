@@ -165,7 +165,7 @@ class EntityReadToolTest extends TestCase
         $criteriaValidator = $this->createMock(AclCriteriaValidator::class);
         $criteriaValidator->expects($this->once())
             ->method('validate')
-            ->with('order', static::identicalTo($criteria), static::callback(static fn (Context $validated): bool => $validated->considerInheritance()))
+            ->with('order', static::identicalTo($criteria), static::callback(static fn (Context $validated): bool => $validated->considerInheritance() && static::equalTo($context->getSource())->evaluate($validated->getSource(), '', true) === true))
             ->willReturn(['order_customer:read']);
 
         $contextProvider = static::createStub(McpContextProvider::class);

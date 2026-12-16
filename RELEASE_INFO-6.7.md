@@ -633,6 +633,8 @@ Like every MCP tool, it is only callable after it was added to the MCP allowlist
 A dry-run therefore does not match the real write in every detail.
 Success callbacks that only write to the database and the indexers, which keep the tree path, the child count and inherited values up to date, do not run either.
 A failure in one of them is not reported by the dry-run, and later records of a batch dry-run see this derived data as it was before the write.
+Read tools of plugins and apps keep the context without inheritance.
+A plugin tool that extends `McpToolResponse` can read with inheritance by passing its context through `$this->withInheritance()`.
 
 ### Duplicate input field names inside configuration tabs are deprecated
 

@@ -357,7 +357,10 @@ export default {
             const load = this.listingLoads.start({ silent });
             const { criteria, variantCriteria, activeFilterNumber } = await load.endOnFailure(this.buildListCriteria());
             if (!this.entitySearchable) {
-                await load.end(() => Object.assign(this, { total: 0, activeFilterNumber }));
+                await load.end(() => {
+                    this.total = 0;
+                    this.activeFilterNumber = activeFilterNumber;
+                });
                 return;
             }
 
@@ -373,9 +376,12 @@ export default {
                         ttl: 5 * 60 * 1000,
                     }),
                 ]);
-                await load.end(() =>
-                    Object.assign(this, { total: products.total, products, currencies, activeFilterNumber }),
-                );
+                await load.end(() => {
+                    this.total = products.total;
+                    this.products = products;
+                    this.currencies = currencies;
+                    this.activeFilterNumber = activeFilterNumber;
+                });
                 if (!silent) this.selection = {};
             } catch {
                 load.fail();

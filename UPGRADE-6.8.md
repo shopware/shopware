@@ -1861,7 +1861,7 @@ The tool declares `<entity>:read` and, outside a dry run, `<entity>:update` for 
 
 `shopware-order-state` is deprecated and its description says so.
 `shopware-tool-search` no longer returns it, so a search for an order state finds `shopware-state-transition`; the tool stays callable by name.
-It will be removed together with the catalogue cleanup of the MCP tools, as MCP is experimental until 6.8, without a deprecation cycle.
+The class `Shopware\Core\Framework\Mcp\Tool\OrderStateTool` is deprecated as well and is removed with 6.8.0.0; with the `v6.8.0.0` feature flag active, the tool is no longer registered.
 Switch agents, prompts and integration allowlists that use it to `shopware-state-transition`:
 
 ```json

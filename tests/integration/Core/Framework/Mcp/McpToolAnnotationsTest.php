@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\McpToolsetSessionStorage;
@@ -38,6 +39,11 @@ class McpToolAnnotationsTest extends TestCase
     #[DataProvider('adminTools')]
     public function testAdminToolsListReturnsTheAnnotations(string $protocolVersion, string $toolName, array $expected): void
     {
+        if ($toolName === 'shopware-order-state') {
+            // The deprecated tool is removed with the major flag.
+            Feature::skipTestIfActive('v6.8.0.0', $this);
+        }
+
         $browser = $this->getBrowser();
         $sessionId = $this->initialize($browser, '/api/_mcp', $protocolVersion);
 

@@ -21,12 +21,15 @@ use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
+use Shopware\Core\Framework\Feature;
+use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
+use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateCollection;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
@@ -34,6 +37,7 @@ use Shopware\Core\System\StateMachine\Aggregation\StateMachineTransition\StateMa
 use Shopware\Core\System\StateMachine\StateMachineException;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
 use Shopware\Core\System\StateMachine\Transition;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 
 /**
  * @internal
@@ -42,6 +46,18 @@ use Shopware\Core\System\StateMachine\Transition;
 #[CoversClass(OrderStateTool::class)]
 class OrderStateToolTest extends TestCase
 {
+    public function testThrowsWithTheMajorFlag(): void
+    {
+        $tool = $this->createTool($this->buildOrder('open', 'open', 'open'), availableActions: ['process']);
+
+        $this->expectExceptionObject(FeatureException::error(
+            'Tried to access deprecated functionality: ' . Feature::deprecatedClassMessage(OrderStateTool::class, 'v6.8.0.0', StateTransitionTool::class)
+        ));
+
+        ($tool)(orderNumber: '10001', orderAction: 'process');
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testDryRunWithCancelAction(): void
     {
         $order = $this->buildOrder('open', 'open', 'open');
@@ -57,6 +73,7 @@ class OrderStateToolTest extends TestCase
         static::assertCount(1, $output->data['deliveries']);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testCommitWithProcessAndShip(): void
     {
         $order = $this->buildOrder('open', 'open', 'open');
@@ -71,6 +88,7 @@ class OrderStateToolTest extends TestCase
         static::assertTrue($output->data['deliveries'][0]['executed']);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testOnlyTransactionAction(): void
     {
         $order = $this->buildOrder('open', 'open', 'open');
@@ -84,6 +102,7 @@ class OrderStateToolTest extends TestCase
         static::assertArrayNotHasKey('deliveries', $output->data);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testTransitionNotAvailableReturnsNote(): void
     {
         $order = $this->buildOrder('in_progress', 'open', 'open');
@@ -96,6 +115,7 @@ class OrderStateToolTest extends TestCase
         static::assertStringContainsString('not available', $output->data['order']['note']);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testDryRunShowsAvailableTransitions(): void
     {
         $order = $this->buildOrder('open', 'open', 'open');
@@ -107,6 +127,7 @@ class OrderStateToolTest extends TestCase
         static::assertCount(2, $output->data['order']['availableTransitions']);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testOnlyTransactionWritePrivilegeCheckedWhenOnlyTransactionAction(): void
     {
         $source = new AdminApiSource(null, null);
@@ -122,6 +143,7 @@ class OrderStateToolTest extends TestCase
         static::assertTrue($output->data['transactions'][0]['executed']);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testOrderNotFoundReturnsError(): void
     {
         $tool = $this->createTool(null, availableActions: []);
@@ -133,6 +155,7 @@ class OrderStateToolTest extends TestCase
         static::assertSame(McpToolError::NOT_FOUND, $output->error->code);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testLookupByOrderId(): void
     {
         $order = $this->buildOrder('open', 'open', 'open');
@@ -144,6 +167,7 @@ class OrderStateToolTest extends TestCase
         static::assertSame('cancel', $output->data['order']['action']);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testNoIdentifierReturnsError(): void
     {
         $tool = $this->createTool(null, availableActions: []);
@@ -154,6 +178,7 @@ class OrderStateToolTest extends TestCase
         static::assertStringContainsString('orderNumber or orderId', $output->error->message);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testNoActionReturnsError(): void
     {
         $tool = $this->createTool(null, availableActions: []);
@@ -164,6 +189,7 @@ class OrderStateToolTest extends TestCase
         static::assertStringContainsString('orderAction, transactionAction, or deliveryAction', $output->error->message);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testGetAvailableTransitionsExceptionTreatsAsEmpty(): void
     {
         $order = $this->buildOrder('open', 'open', 'open');
@@ -176,6 +202,7 @@ class OrderStateToolTest extends TestCase
         static::assertSame([], $output->data['order']['availableTransitions']);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testCommitStopsAtTheFirstFailingTransitionAndReportsEachTransition(): void
     {
         $order = $this->buildOrder('open', 'open', 'open');
@@ -213,6 +240,7 @@ class OrderStateToolTest extends TestCase
         static::assertFalse($details['deliveries'][0]['executed']);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testCommitReportsATransitionWhoseEventSubscriberFailsAsApplied(): void
     {
         // StateMachineRegistry::transition() commits the new state before it dispatches the transition events,
@@ -246,6 +274,7 @@ class OrderStateToolTest extends TestCase
         static::assertSame('notAttempted', $details['deliveries'][0]['status']);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testCommitDoesNotReportAConcurrentStateChangeAsApplied(): void
     {
         // The transition fails without writing anything while another request moves the order to a state that
@@ -275,6 +304,7 @@ class OrderStateToolTest extends TestCase
         static::assertArrayNotHasKey('to', $output->error->details['order']);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testCommitReportsATransitionAsIndeterminateWhenTheRecordCannotBeReadAgain(): void
     {
         $order = $this->buildOrder('open', 'open', 'open');
@@ -298,6 +328,7 @@ class OrderStateToolTest extends TestCase
         static::assertSame('notAttempted', $details['deliveries'][0]['status']);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testCommitSkipsARecordWithoutTheActionAndAppliesTheRest(): void
     {
         $order = $this->buildOrder('open', 'paid', 'open');
@@ -329,6 +360,7 @@ class OrderStateToolTest extends TestCase
         static::assertTrue($output->data['transactions'][1]['executed']);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testDryRunAppliesNothing(): void
     {
         $order = $this->buildOrder('open', 'open', 'open');

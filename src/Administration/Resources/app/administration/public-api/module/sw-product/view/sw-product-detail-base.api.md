@@ -86,6 +86,35 @@ blocks
     sw_product_detail_deliverability_info_card
       sw_product_detail_deliverability_info_form
 
+position-ids
+  sw-product-detail-base-deliverability  card  host=mt-card  block=sw_product_detail_deliverability_info_card
+  sw-product-detail-base-deliverability-downloadable  card  host=mt-card  block=sw_product_detail_deliverability_downloadable_info_card
+  sw-product-detail-base-deliverability-downloadable__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_deliverability_downloadable_info_card
+  sw-product-detail-base-deliverability-downloadable__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_deliverability_downloadable_info_card
+  sw-product-detail-base-deliverability__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_deliverability_info_card
+  sw-product-detail-base-deliverability__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_deliverability_info_card
+  sw-product-detail-base-downloads  card  host=mt-card  block=sw_product_detail_base
+  sw-product-detail-base-downloads__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base
+  sw-product-detail-base-downloads__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base
+  sw-product-detail-base-guarantee  card  host=mt-card  block=sw_product_detail_base_guarantee_card
+  sw-product-detail-base-guarantee__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_guarantee_card
+  sw-product-detail-base-guarantee__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_guarantee_card
+  sw-product-detail-base-info  card  host=mt-card  block=sw_product_detail_base_basic_info_card
+  sw-product-detail-base-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_basic_info_card
+  sw-product-detail-base-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_basic_info_card
+  sw-product-detail-base-labelling  card  host=mt-card  block=sw_product_detail_base_settings_card
+  sw-product-detail-base-labelling__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_settings_card
+  sw-product-detail-base-labelling__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_settings_card
+  sw-product-detail-base-media  card  host=mt-card  block=sw_product_detail_base_media_card
+  sw-product-detail-base-media__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_media_card
+  sw-product-detail-base-media__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_media_card
+  sw-product-detail-base-prices  card  host=mt-card  block=sw_product_detail_base_price_card
+  sw-product-detail-base-prices__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_price_card
+  sw-product-detail-base-prices__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_price_card
+  sw-product-detail-base-visibility-structure  card  host=mt-card  block=sw_product_detail_base_category_card
+  sw-product-detail-base-visibility-structure__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_category_card
+  sw-product-detail-base-visibility-structure__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_base_category_card
+
 refs
   productMediaInheritance  -> sw-inherit-wrapper  block=sw_product_detail_base_media
 ```

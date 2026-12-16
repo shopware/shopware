@@ -16,6 +16,7 @@ class IncrementException extends HttpException
     public const WRONG_GATEWAY_TYPE = 'FRAMEWORK__INCREMENT_WRONG_GATEWAY_TYPE';
     public const GATEWAY_SERVICE_NOT_FOUND = 'FRAMEWORK__INCREMENT_GATEWAY_SERVICE_NOT_FOUND';
     public const WRONG_GATEWAY_CLASS = 'FRAMEWORK__INCREMENT_WRONG_GATEWAY_CLASS';
+    public const REDIS_CONNECTION_NOT_CONFIGURED = 'FRAMEWORK__INCREMENT_REDIS_CONNECTION_NOT_CONFIGURED';
 
     public const KEYS_PARAMETER_IS_INVALID = 'FRAMEWORK__INCREMENT_KEYS_PARAMETER_IS_INVALID';
 
@@ -86,6 +87,18 @@ class IncrementException extends HttpException
             [
                 'serviceId' => $serviceId,
                 'requiredClass' => $requiredClass,
+            ]
+        );
+    }
+
+    public static function redisConnectionNotConfigured(string $pool): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::REDIS_CONNECTION_NOT_CONFIGURED,
+            'Parameter "shopware.increment.{{ pool }}.config.connection" is required for redis increment storage. Set it to the name of a connection defined under "shopware.redis.connections".',
+            [
+                'pool' => $pool,
             ]
         );
     }

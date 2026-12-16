@@ -28,7 +28,9 @@ import MtProgressBar from '@shopware-ag/meteor-component-library/dist/esm/MtProg
 import MtButton from '@shopware-ag/meteor-component-library/dist/esm/MtButton';
 import MtCheckbox from '@shopware-ag/meteor-component-library/dist/esm/MtCheckbox';
 import MtRadioGroupRoot from '@shopware-ag/meteor-component-library/dist/esm/MtRadioGroupRoot';
+import MtRadioGroupList from '@shopware-ag/meteor-component-library/dist/esm/MtRadioGroupList';
 import MtRadioGroupItem from '@shopware-ag/meteor-component-library/dist/esm/MtRadioGroupItem';
+import MtRadioGroupCardItem from '@shopware-ag/meteor-component-library/dist/esm/MtRadioGroupCardItem';
 import MtRadioGroupCustomItem from '@shopware-ag/meteor-component-library/dist/esm/MtRadioGroupCustomItem';
 import MtRadioGroupIndicator from '@shopware-ag/meteor-component-library/dist/esm/MtRadioGroupIndicator';
 import MtEmailField from '@shopware-ag/meteor-component-library/dist/esm/MtEmailField';
@@ -437,7 +439,9 @@ export default class VueAdapter extends ViewAdapter {
             MtButton,
             MtCheckbox,
             MtRadioGroupRoot,
+            MtRadioGroupList,
             MtRadioGroupItem,
+            MtRadioGroupCardItem,
             MtRadioGroupCustomItem,
             MtRadioGroupIndicator,
             MtEmailField,

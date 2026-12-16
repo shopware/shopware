@@ -110,6 +110,68 @@
     },
     "sw-media-save-modal": {
       "titleModal": "In Medien speichern"
+    },
+    "captions": {
+      "sectionTitle": "Untertitel",
+      "buttonAdd": "Untertitel hinzufügen",
+      "labelDefault": "Standard",
+      "labelLanguage": "Sprache",
+      "tooltipUnlink": "Verknüpfung mit {name} aufheben",
+      "notificationAdded": "Untertitel hinzugefügt: {languages}. | {count} Untertitel hinzugefügt: {languages}.",
+      "notificationSaved": "Untertitel gespeichert.",
+      "notificationLinked": "Untertitel ({language}) mit {video} verknüpft.",
+      "notificationUnlinked": "Verknüpfung der Untertitel ({language}) aufgehoben.",
+      "notificationUnlinkedFromVideo": "Verknüpfung der Untertitel ({language}) mit {video} aufgehoben.",
+      "notificationSaveError": "Untertitel konnten nicht gespeichert werden.",
+      "notificationLoadError": "Untertitel konnten nicht geladen werden.",
+      "convert": {
+        "title": "In WebVTT umwandeln?",
+        "text": "Videoplayer zeigen nur WebVTT-Untertitel an. „{names}“ ist eine SubRip-Datei. Soll eine WebVTT-Kopie angelegt und verknüpft werden? Die SubRip-Datei bleibt unverändert. | Videoplayer zeigen nur WebVTT-Untertitel an. Das sind SubRip-Dateien: {names}. Sollen WebVTT-Kopien angelegt und verknüpft werden? Die SubRip-Dateien bleiben unverändert.",
+        "error": "Die SubRip-Datei konnte nicht in WebVTT umgewandelt werden."
+      },
+      "addModal": {
+        "titleFiles": "Untertitel hinzufügen",
+        "titleLanguages": "Sprachen auswählen",
+        "placeholderSearch": "Untertiteldateien durchsuchen ...",
+        "labelSelect": "{name} auswählen",
+        "labelLanguageOf": "Sprache von {name}",
+        "buttonUpload": "Dateien hochladen",
+        "buttonNext": "Weiter",
+        "buttonAdd": "Untertitel hinzufügen | {count} Untertitel hinzufügen",
+        "missingLanguages": "Wähle eine Sprache für {count} Datei aus. | Wähle eine Sprache für {count} Dateien aus.",
+        "emptyTitle": "Alle Untertiteldateien sind verknüpft",
+        "emptyDescription": "Lade eine Untertiteldatei hoch, um sie hier hinzuzufügen.",
+        "emptySearchTitle": "Keine Ergebnisse für „{term}“",
+        "emptySearchDescription": "Versuche es mit einem anderen Suchbegriff.",
+        "emptySearchLinked": "Untertiteldateien, die mit einem Video verknüpft sind, werden nicht angezeigt.",
+        "unsupportedFormat": "Die ausgewählte Datei „{name}“ hat ein nicht unterstütztes Format. Bitte verwende einen der folgenden Typen: VTT, SRT.",
+        "uploadError": "„{name}“ konnte nicht hochgeladen werden.",
+        "uploadFailed": "Untertiteldateien konnten nicht hochgeladen werden."
+      },
+      "detailsModal": {
+        "title": "Untertitel ({language})",
+        "labelLabel": "Bezeichnung",
+        "helpTextLabel": "Name, den Kunden im Untertitelmenü des Videoplayers sehen. Lass das Feld leer, um die Sprache anzuzeigen.",
+        "checkboxDefault": "Als Standarduntertitel verwenden",
+        "errorLanguageTaken": "Dieses Video hat bereits Untertitel in dieser Sprache ({language})."
+      },
+      "linkedTo": {
+        "sectionTitle": "Verknüpft mit",
+        "buttonSelectVideo": "Video auswählen"
+      },
+      "linkModal": {
+        "title": "Mit Video verknüpfen",
+        "placeholderSearch": "Videos durchsuchen ...",
+        "labelLanguage": "Sprache der Untertitel",
+        "placeholderLanguage": "Sprache auswählen",
+        "buttonLink": "Mit Video verknüpfen",
+        "empty": "Keine Videos gefunden"
+      },
+      "preview": {
+        "summary": "{count} Untertitel · Endet bei {time}",
+        "empty": "Diese Datei enthält keine Untertitel.",
+        "unreadable": "Diese Datei kann nicht gelesen werden."
+      }
     }
   },
   "sw-privileges": {

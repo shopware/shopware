@@ -395,7 +395,7 @@ class ServiceControllerTest extends TestCase
         $checkedServices = [];
         $serviceLifecycle = static::createStub(ServiceLifecycle::class);
         $serviceLifecycle->method('fetchInstallableAppInfo')->willReturnCallback(
-            static function (ServiceEntry $entry) use (&$checkedServices) {
+            static function (ServiceEntry $entry) use (&$checkedServices): ?AppInfo {
                 $checkedServices[] = $entry->name;
 
                 return $entry->name === 'IncompatibleService' ? null : self::appInfo($entry->name);
@@ -427,6 +427,26 @@ class ServiceControllerTest extends TestCase
 
         static::assertSame([
             ['name' => 'MyCoolService'],
+        ], json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR));
+    }
+
+    public function testAvailableListsAnInstalledAppOnlyWhenTheInstallWouldConvertIt(): void
+    {
+        $serviceLifecycle = static::createStub(ServiceLifecycle::class);
+        $serviceLifecycle->method('fetchInstallableAppInfo')->willReturnCallback(static fn (ServiceEntry $entry): AppInfo => self::appInfo($entry->name));
+        $serviceLifecycle->method('getAppIdForAppWithSameNameAsService')->willReturnCallback(
+            static fn (ServiceEntry $entry): ?string => $entry->name === 'FreshService' ? null : Uuid::randomHex()
+        );
+        $serviceLifecycle->method('convertsAppOnInstall')->willReturnCallback(static fn (ServiceEntry $entry): bool => $entry->name === 'ConvertibleApp');
+
+        $response = $this->createController(
+            serviceLifecycle: $serviceLifecycle,
+            serviceRegistryClient: $this->registryClientListing('ConvertibleApp', 'BlockedApp', 'FreshService'),
+        )->available(Context::createDefaultContext());
+
+        static::assertSame([
+            ['name' => 'ConvertibleApp'],
+            ['name' => 'FreshService'],
         ], json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR));
     }
 
@@ -512,7 +532,7 @@ class ServiceControllerTest extends TestCase
 
     private function registryClientListing(string ...$activeServices): Client
     {
-        $services = array_map(static fn (string $name) => [
+        $services = array_map(static fn (string $name): array => [
             'name' => $name,
             'label' => $name,
             'host' => 'https://' . strtolower($name) . '.example.com',

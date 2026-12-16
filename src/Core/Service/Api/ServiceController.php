@@ -197,16 +197,16 @@ class ServiceController
         }
 
         $installedNames = array_map(
-            static fn (Service $service) => $service->name,
+            static fn (Service $service): string => $service->name,
             $this->serviceStorage->findAll($context),
         );
 
         $availableServices = array_filter(
             $this->serviceRegistryClient->getActive(),
-            fn (ServiceEntry $entry) => \in_array($entry->name, $installedNames, true) || $this->isInstallable($entry),
+            fn (ServiceEntry $entry): bool => \in_array($entry->name, $installedNames, true) || $this->isInstallable($entry, $context),
         );
 
-        return new JsonResponse(array_map(static fn (ServiceEntry $entry) => [
+        return new JsonResponse(array_map(static fn (ServiceEntry $entry): array => [
             'name' => $entry->name,
         ], array_values($availableServices)));
     }
@@ -233,9 +233,13 @@ class ServiceController
         ]);
     }
 
-    private function isInstallable(ServiceEntry $entry): bool
+    private function isInstallable(ServiceEntry $entry, Context $context): bool
     {
         try {
+            if ($this->serviceLifecycle->getAppIdForAppWithSameNameAsService($entry, $context) !== null) {
+                return $this->serviceLifecycle->convertsAppOnInstall($entry);
+            }
+
             return $this->serviceLifecycle->fetchInstallableAppInfo($entry) !== null;
         } catch (HttpClientException) {
             return false;

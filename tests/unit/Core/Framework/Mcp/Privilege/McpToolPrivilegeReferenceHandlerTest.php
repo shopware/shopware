@@ -129,7 +129,7 @@ class McpToolPrivilegeReferenceHandlerTest extends TestCase
                 $this->rule('order:read'),
                 $this->rule('order:update', whenArgument: 'orderAction', exceptDryRun: true),
             ],
-        ], ['shopware-order-state', 'shopware-closure-tool'], $appPrivileges, static::createStub(DefinitionInstanceRegistry::class), new McpRecordExistence(static::createStub(Connection::class)));
+        ], ['shopware-order-state', 'shopware-closure-tool'], $appPrivileges, static::createStub(DefinitionInstanceRegistry::class), new McpRecordExistence(static::createStub(DefinitionInstanceRegistry::class), static::createStub(Connection::class)));
 
         return new McpToolPrivilegeReferenceHandler($inner, $enforcer, $contextProvider);
     }

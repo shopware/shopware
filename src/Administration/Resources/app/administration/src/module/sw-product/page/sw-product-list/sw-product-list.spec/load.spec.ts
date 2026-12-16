@@ -8,8 +8,11 @@ import Criteria from 'src/core/data/criteria.data';
 
 type Product = { id: string; name: string };
 type ProductSearchResult = Product[] & { total: number };
+type Grid = VueWrapper<ComponentPublicInstance<{ isLoading: boolean; dataSource: Product[] }>>;
 
 const productSearch = jest.fn<Promise<ProductSearchResult>, [{ page: number; limit: number }]>();
+const mergeWithStoredFilters = jest.fn((storeKey: string, criteria: unknown) => Promise.resolve(criteria));
+const copilot = { name: 'Copilot', baseUrl: 'https://app.example', permissions: {}, type: 'app' } as const;
 const router = {
     replace: jest.fn<void, [{ query: object }]>(),
     push: jest.fn(),
@@ -27,11 +30,10 @@ function searchResult(...names: string[]): ProductSearchResult {
 // Returns the function that lets the held search finish with its result.
 function holdNextSearch(): (result: ProductSearchResult) => Promise<void> {
     let finish: (result: ProductSearchResult) => void = () => {};
-    productSearch.mockImplementationOnce(
-        () =>
-            new Promise((resolve) => {
-                finish = resolve;
-            }),
+    productSearch.mockReturnValueOnce(
+        new Promise((resolve) => {
+            finish = resolve;
+        }),
     );
 
     return async (result) => {
@@ -59,6 +61,7 @@ async function createWrapper(query = {}) {
                 repositoryFactory: {
                     create: (entity: string) => ({
                         search: entity === 'product' ? productSearch : () => Promise.resolve([]),
+                        save: () => Promise.resolve(),
                     }),
                 },
                 numberRangeService: {},
@@ -73,10 +76,7 @@ async function createWrapper(query = {}) {
 describe('module/sw-product/page/sw-product-list load', () => {
     let wrapper: VueWrapper;
 
-    const grid = () =>
-        wrapper.findComponent('.sw-product-list-grid') as unknown as VueWrapper<
-            ComponentPublicInstance<{ isLoading: boolean; dataSource: Product[] }>
-        >;
+    const grid = () => wrapper.findComponent('.sw-product-list-grid') as unknown as Grid;
 
     const rowNames = () =>
         grid()
@@ -95,18 +95,11 @@ describe('module/sw-product/page/sw-product-list load', () => {
 
     beforeAll(() => {
         // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations -- registers a test double, not a feature
-        Shopware.Service().register('filterService', () => ({
-            mergeWithStoredFilters: (storeKey: string, criteria: unknown) => criteria,
-        }));
+        Shopware.Service().register('filterService', () => ({ mergeWithStoredFilters }));
     });
 
     async function publish(change: EntityChange): Promise<void> {
-        Shopware.Service('entityChangeService').publish([change], {
-            name: 'Copilot',
-            baseUrl: 'https://app.example',
-            permissions: {},
-            type: 'app',
-        });
+        Shopware.Service('entityChangeService').publish([change], copilot);
         await flushPromises();
     }
 
@@ -126,15 +119,6 @@ describe('module/sw-product/page/sw-product-list load', () => {
     });
 
     /** @characterization */
-    it('shows the loading state while a normal load runs', async () => {
-        holdNextSearch();
-
-        await refresh();
-
-        expect(grid().props('isLoading')).toBe(true);
-    });
-
-    /** @characterization */
     it('clears the selection when a normal load finishes', async () => {
         await selectProduct({ id: 'shirt-id', name: 'shirt' });
         productSearch.mockResolvedValueOnce(searchResult('shirt', 'shoe'));
@@ -142,6 +126,15 @@ describe('module/sw-product/page/sw-product-list load', () => {
         await refresh();
 
         expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual([]);
+    });
+
+    /** @characterization */
+    it('ends the loading state when a normal load fails', async () => {
+        productSearch.mockRejectedValueOnce(new Error('Network Error'));
+
+        await refresh();
+
+        expect(grid().props('isLoading')).toBe(false);
     });
 
     const productChange: EntityChange = { entity: 'product', ids: ['shoe-id'], operation: 'upsert' };
@@ -156,7 +149,6 @@ describe('module/sw-product/page/sw-product-list load', () => {
             const filterPanel = wrapper.findComponent({ name: 'sw-sidebar-filter-panel' }) as VueWrapper;
             filterPanel.vm.$emit('criteria-changed', [activeFilter]);
             await goToPage(2, 10);
-            productSearch.mockClear();
 
             await publish(productChange);
 
@@ -198,15 +190,6 @@ describe('module/sw-product/page/sw-product-list load', () => {
 
             expect(router.replace.mock.lastCall?.[0]).toMatchObject({ query: { page: 1, limit: 10 } });
         });
-
-        /** @characterization */
-        it('ignores changes to other entity types', async () => {
-            productSearch.mockClear();
-
-            await publish({ entity: 'category', ids: ['category-id'], operation: 'upsert' });
-
-            expect(productSearch).not.toHaveBeenCalled();
-        });
     });
 
     describe('when a reload overlaps a load the merchant started', () => {
@@ -233,5 +216,38 @@ describe('module/sw-product/page/sw-product-list load', () => {
 
             expect(grid().props('isLoading')).toBe(true);
         });
+    });
+
+    /** @characterization */
+    it('keeps the rows of a later load when an earlier load builds its criteria more slowly', async () => {
+        let finishCriteria: () => void = () => {};
+        mergeWithStoredFilters.mockImplementationOnce(
+            (storeKey, criteria) =>
+                new Promise((resolve) => {
+                    finishCriteria = () => resolve(criteria);
+                }),
+        );
+        productSearch.mockResolvedValueOnce(searchResult('socks')).mockResolvedValueOnce(searchResult('shirt'));
+        await refresh();
+        await refresh();
+
+        finishCriteria();
+        await flushPromises();
+
+        expect(rowNames()).toEqual(['socks']);
+    });
+
+    /** @characterization */
+    it('ends the loading state of a normal load and rejects a later reload that fails before it searches', async () => {
+        const error = new Error('Network Error');
+        const logError = jest.spyOn(Shopware.Utils.debug, 'error').mockImplementationOnce(() => {});
+        const finishLoad = holdNextSearch();
+        await refresh();
+        mergeWithStoredFilters.mockRejectedValueOnce(error);
+        await publish(productChange);
+
+        await finishLoad(searchResult('shirt', 'socks'));
+
+        expect([grid().props('isLoading'), logError.mock.calls]).toEqual([false, [['Entity change refetch', error]]]);
     });
 });

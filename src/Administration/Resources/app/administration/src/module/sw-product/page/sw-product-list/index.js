@@ -321,12 +321,11 @@ export default {
         },
 
         /**
-         * A silent load leaves the loading state and the selection as they are,
-         * so the grid keeps its rows and swaps them in place.
+         * The criteria of the product search, and of the search for the variants that match the search term.
+         *
+         * @private
          */
-        async getList({ silent = false } = {}) {
-            const load = this.listingLoads.start({ silent });
-
+        async buildListCriteria() {
             let criteria = await Shopware.Service('filterService').mergeWithStoredFilters(
                 this.storeKey,
                 this.productCriteria,
@@ -354,16 +353,21 @@ export default {
             variantCriteria.addFilter(Criteria.not('AND', [Criteria.equals('product.parentId', null)]));
 
             this.activeFilterNumber = criteria.filters.length - 1;
+            if (this.freshSearchTerm) criteria.resetSorting();
 
+            return { criteria, variantCriteria };
+        },
+
+        /**
+         * A silent load leaves the loading state and the selection as they are,
+         * so the grid keeps its rows and swaps them in place.
+         */
+        async getList({ silent = false } = {}) {
+            const load = this.listingLoads.start({ silent });
+            const { criteria, variantCriteria } = await load.endOnFailure(this.buildListCriteria());
             if (!this.entitySearchable) {
-                load.end();
-                this.total = 0;
-
+                await load.end(() => (this.total = 0));
                 return;
-            }
-
-            if (this.freshSearchTerm) {
-                criteria.resetSorting();
             }
 
             try {
@@ -388,14 +392,12 @@ export default {
                         ttl: 5 * 60 * 1000,
                     }),
                 ]);
-                if (!load.end()) return;
-
-                this.total = products.total;
-                this.products = products;
-                this.currencies = currencies;
-                if (!silent) this.selection = {};
+                await load.end(() => {
+                    Object.assign(this, { total: products.total, products, currencies });
+                    if (!silent) this.selection = {};
+                });
             } catch {
-                load.end();
+                await load.end();
             }
         },
 

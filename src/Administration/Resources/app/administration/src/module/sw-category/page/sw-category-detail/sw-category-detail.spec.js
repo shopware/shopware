@@ -331,6 +331,24 @@ describe('src/module/sw-category/page/sw-category-detail', () => {
             expect(wrapper.find('sw-skeleton-stub').exists()).toBe(false);
             expect(wrapper.find('.sw-category__content').exists()).toBe(true);
         });
+
+        /** @characterization */
+        it('should stay on the page when a category it no longer shows turns out missing', async () => {
+            const resolveLoads = {};
+            const wrapper = await openCategory(
+                (id) =>
+                    new Promise((resolve) => {
+                        resolveLoads[id] = resolve;
+                    }),
+            );
+
+            await wrapper.setProps({ categoryId: 'other-category-id' });
+            resolveLoads['category-id'](null);
+            await flushPromises();
+
+            expect(routerPushMock).not.toHaveBeenCalled();
+            expect(getGrowlMessages()).toEqual([]);
+        });
     });
 
     it('should load landing page translations for CMS inheritance handling', async () => {

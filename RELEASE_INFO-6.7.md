@@ -859,6 +859,15 @@ bin/console system:config:set --json --salesChannelId=<id> core.mcp.storeApiEnab
 `.well-known/ai-catalog.json` lists the Store API MCP server only for sales channels that have it switched on.
 
 Errors of `/api/_mcp` and `/store-api/_mcp` now carry the Shopware error code in `error.data.errorCode`, for example `MCP__THROTTLED`.
+### MCP entity tools narrow `translated` to the caller's `includes`
+
+When an MCP client passes `includes` to `shopware-entity-search` or `shopware-entity-read`, the `translated` block of each entity now holds only the translated fields listed for that entity.
+Before, the tools added the whole `translated` block on top of the caller's `includes`.
+List the field name, for example `name`, to keep its translated value.
+A `translated` block without any listed field is dropped, and listing `translated` itself still returns the whole block.
+
+MCP tools in extensions that use the experimental `McpEntityIncludes` trait get the same behaviour by passing the return value of `applyDefaultIncludes()` and each encoded entity to `narrowTranslated()`.
+A tool that only calls `applyDefaultIncludes()` keeps returning the whole `translated` block.
 
 ## App System
 

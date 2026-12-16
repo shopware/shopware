@@ -205,6 +205,8 @@ keys
   sw-sales-channel.detail.productComparison.fileFormatLabels.xml
   sw-sales-channel.detail.productComparison.fileName
   sw-sales-channel.detail.productComparison.generateByCronjob
+  sw-sales-channel.detail.productComparison.includeInactiveProducts
+  sw-sales-channel.detail.productComparison.includeInactiveProductsHelpText
   sw-sales-channel.detail.productComparison.includeVariants
   sw-sales-channel.detail.productComparison.inputBodyLabel
   sw-sales-channel.detail.productComparison.inputFooterLabel

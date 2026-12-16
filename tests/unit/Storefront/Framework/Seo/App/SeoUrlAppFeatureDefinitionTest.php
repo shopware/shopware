@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Storefront\Framework\Seo\App;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Seo\SeoException;
 use Shopware\Core\Framework\App\Lifecycle\Context\AppPersistContext;
@@ -276,11 +277,10 @@ class SeoUrlAppFeatureDefinitionTest extends TestCase
      * @param array<string, string> $hooksOfOtherApps hook => app name
      */
     #[DataProvider('acceptedDeclarations')]
+    #[DoesNotPerformAssertions]
     public function testValidateAcceptsTheDeclaration(array $configs, array $pathsOfOtherApps = [], array $hooksOfOtherApps = []): void
     {
         $definition = $this->buildDefinition($pathsOfOtherApps, $hooksOfOtherApps);
-
-        $this->expectNotToPerformAssertions();
 
         $definition->validate($configs, $this->persistContext());
     }

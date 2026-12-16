@@ -4,6 +4,7 @@ namespace Shopware\Tests\Migration\Core\V6_7;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
@@ -112,10 +113,9 @@ class Migration1775570251AddWebhookTransportTablesTest extends TestCase
         static::assertTrue(TableHelper::columnExists($this->connection, 'webhook_event_log', 'sequence'));
     }
 
+    #[DoesNotPerformAssertions]
     public function testUpdateDestructiveDoesNothing(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $migration = new Migration1775570251AddWebhookTransportTables();
         $migration->updateDestructive($this->connection);
     }

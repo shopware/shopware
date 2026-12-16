@@ -3,6 +3,7 @@
 namespace Shopware\Core\Checkout\Order\Aggregate\OrderLineItem;
 
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
+use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\PriceCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
@@ -20,17 +21,17 @@ class OrderLineItemCollection extends EntityCollection
      */
     public function getOrderIds(): array
     {
-        return $this->fmap(static fn (OrderLineItemEntity $orderLineItem) => $orderLineItem->getOrderId());
+        return $this->fmap(static fn (OrderLineItemEntity $orderLineItem): string => $orderLineItem->getOrderId());
     }
 
     public function filterByOrderId(string $id): self
     {
-        return $this->filter(static fn (OrderLineItemEntity $orderLineItem) => $orderLineItem->getOrderId() === $id);
+        return $this->filter(static fn (OrderLineItemEntity $orderLineItem): bool => $orderLineItem->getOrderId() === $id);
     }
 
     public function sortByCreationDate(string $sortDirection = FieldSorting::ASCENDING): void
     {
-        $this->sort(static function (OrderLineItemEntity $a, OrderLineItemEntity $b) use ($sortDirection) {
+        $this->sort(static function (OrderLineItemEntity $a, OrderLineItemEntity $b) use ($sortDirection): int {
             if ($sortDirection === FieldSorting::ASCENDING) {
                 return $a->getCreatedAt() <=> $b->getCreatedAt();
             }
@@ -58,7 +59,7 @@ class OrderLineItemCollection extends EntityCollection
 
     public function filterByType(string $type): self
     {
-        return $this->filter(static fn (OrderLineItemEntity $lineItem) => $lineItem->getType() === $type);
+        return $this->filter(static fn (OrderLineItemEntity $lineItem): bool => $lineItem->getType() === $type);
     }
 
     /**
@@ -116,7 +117,7 @@ class OrderLineItemCollection extends EntityCollection
     public function getPrices(): PriceCollection
     {
         return new PriceCollection(
-            $this->fmap(static fn (OrderLineItemEntity $orderLineItem) => $orderLineItem->getPrice())
+            $this->fmap(static fn (OrderLineItemEntity $orderLineItem): ?CalculatedPrice => $orderLineItem->getPrice())
         );
     }
 

@@ -76,7 +76,7 @@ class ShippingCostRoute extends AbstractShippingCostRoute
      */
     private function _shippingCostsCart(Cart $cart, SalesChannelContext $salesChannelContext, ?array $availableShippingMethodIds): ShippingCostRouteResponse
     {
-        return Profiler::trace('shipping-cost-calculator::cart', function () use ($cart, $salesChannelContext, $availableShippingMethodIds) {
+        return Profiler::trace('shipping-cost-calculator::cart', function () use ($cart, $salesChannelContext, $availableShippingMethodIds): ShippingCostRouteResponse {
             $shippingCosts = new ShippingCostCollection();
 
             if ($availableShippingMethodIds === null) {

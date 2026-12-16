@@ -123,7 +123,7 @@ class EntityDeleteEventTest extends TestCase
 
         $event = EntityDeleteEvent::create($writeContext, []);
 
-        $callbackFactory = static fn () => new class {
+        $callbackFactory = static fn (): object => new class {
             public int $counter = 0;
 
             public function __invoke(): void

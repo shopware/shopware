@@ -72,7 +72,8 @@ class ProductIndexer extends EntityIndexer
         private readonly AbstractProductStreamUpdater $streamUpdater,
         private readonly MessageBusInterface $messageBus,
         private readonly ?StatesUpdater $statesUpdater,
-        private readonly ClockInterface $clock
+        private readonly ClockInterface $clock,
+        private readonly EntityIndexerRegistry $indexerRegistry,
     ) {
     }
 
@@ -137,7 +138,7 @@ class ProductIndexer extends EntityIndexer
         foreach (\array_chunk($parentAndChildIdsToBeChunked, self::UPDATE_IDS_CHUNK_SIZE) as $chunk) {
             $child = new ProductIndexingMessage($chunk, null, $event->getContext());
             $child->setIndexer($this->getName());
-            EntityIndexerRegistry::addSkips($child, $event->getContext());
+            $this->indexerRegistry->applyIndexingRestrictions($child, $event->getContext());
 
             $this->messageBus->dispatch($child);
         }
@@ -149,12 +150,12 @@ class ProductIndexer extends EntityIndexer
             $message = new ProductIndexingMessage($chunk, null, $event->getContext());
             $message->setIndexer($this->getName());
             $message->addSkip(self::INHERITANCE_UPDATER, self::STOCK_UPDATER);
-            EntityIndexerRegistry::addSkips($message, $event->getContext());
 
             if ($event->isCloned()) {
                 $message->addSkip(self::CHILD_COUNT_UPDATER);
             }
 
+            $this->indexerRegistry->applyIndexingRestrictions($message, $event->getContext());
             $this->messageBus->dispatch($message);
         }
 

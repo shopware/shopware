@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\BundleSchemaPathCollection;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApiFileLoader;
+use Shopware\Core\Framework\Api\ApiDefinition\Generator\StoreApiGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\Log\Package;
@@ -20,6 +21,9 @@ use Symfony\Contracts\Cache\CacheInterface;
  * files takes a few hundred milliseconds for the Store API, so the parsed schemas are cached. They only change
  * with a deployment or a plugin lifecycle change, both of which clear the cache.
  *
+ * The Store API document holds an entity only when a hand-written schema owns it or its paths reference it,
+ * so the Store API side serves only those entities. Their names are cached the same way.
+ *
  * @phpstan-import-type Api from DefinitionService
  */
 #[Package('framework')]
@@ -27,10 +31,17 @@ class OpenApiEntitySchemaProvider
 {
     final public const OVERLAY_CACHE_KEY_PREFIX = 'core_framework_api_openapi_overlays_';
 
+    final public const STORE_API_SCHEMA_NAMES_CACHE_KEY = 'core_framework_api_openapi_store_api_schema_names';
+
     /**
      * @var array<string, array<string, array<string, mixed>>>
      */
     private array $overlays = [];
+
+    /**
+     * @var array<string, int>|null
+     */
+    private ?array $storeApiSchemaNames = null;
 
     /**
      * @param array{Framework: array{path: string}} $bundles
@@ -42,6 +53,7 @@ class OpenApiEntitySchemaProvider
         private readonly BundleSchemaPathCollection $bundleSchemaPathCollection,
         private readonly array $bundles,
         private readonly CacheInterface $cache,
+        private readonly StoreApiGenerator $storeApiGenerator,
     ) {
     }
 
@@ -59,7 +71,7 @@ class OpenApiEntitySchemaProvider
 
         $names = [];
         foreach ($registry->getDefinitions() as $definition) {
-            if ($this->isDocumented($definition) && $this->schemaBuilder->hasApiFields($definition, $forSalesChannel)) {
+            if ($this->isDocumented($definition, $forSalesChannel)) {
                 $names[] = $definition->getEntityName();
             }
         }
@@ -87,7 +99,7 @@ class OpenApiEntitySchemaProvider
         }
 
         $definition = $registry->getByEntityName($entityName);
-        if (!$this->isDocumented($definition) || !$this->schemaBuilder->hasApiFields($definition, $forSalesChannel)) {
+        if (!$this->isDocumented($definition, $forSalesChannel)) {
             return null;
         }
 
@@ -122,11 +134,32 @@ class OpenApiEntitySchemaProvider
         return [$schemaName => $schema];
     }
 
-    private function isDocumented(EntityDefinition $definition): bool
+    private function isDocumented(EntityDefinition $definition, bool $forSalesChannel): bool
     {
         $name = $definition->getEntityName();
 
-        return !str_ends_with($name, '_translation') && !str_starts_with($name, 'version');
+        if (str_ends_with($name, '_translation') || str_starts_with($name, 'version')) {
+            return false;
+        }
+
+        if (!$this->schemaBuilder->hasApiFields($definition, $forSalesChannel)) {
+            return false;
+        }
+
+        // Every entity exposes `id`, `createdAt` and `updatedAt` to the Store API, but its document holds only the
+        // entities a hand-written schema owns or a path references.
+        return !$forSalesChannel || isset($this->getStoreApiSchemaNames()[$this->schemaBuilder->getSchemaName($definition)]);
+    }
+
+    /**
+     * @return array<string, int> the schema names as keys
+     */
+    private function getStoreApiSchemaNames(): array
+    {
+        return $this->storeApiSchemaNames ??= $this->cache->get(
+            self::STORE_API_SCHEMA_NAMES_CACHE_KEY,
+            fn (): array => array_flip($this->storeApiGenerator->getDocumentedEntitySchemaNames($this->salesChannelDefinitionRegistry->getDefinitions())),
+        );
     }
 
     private function getResourceUri(EntityDefinition $definition): string

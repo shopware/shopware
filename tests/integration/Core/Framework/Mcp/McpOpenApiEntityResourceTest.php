@@ -113,6 +113,8 @@ class McpOpenApiEntityResourceTest extends TestCase
         $templates = array_column($result['resourceTemplates'], 'uriTemplate');
         static::assertContains(self::STORE_TEMPLATE, $templates);
         static::assertNotContains(self::ADMIN_TEMPLATE, $templates);
+        // The Store API tool result resource carries the same Store-only tag, so oversized Store tool results stay readable.
+        static::assertContains('shopware://tool-result/{id}', $templates);
     }
 
     public function testTheStoreResourceReturnsTheStoreApiViewOfAProduct(): void
@@ -145,6 +147,21 @@ class McpOpenApiEntityResourceTest extends TestCase
         static::assertContains('product', $completion['completion']['values']);
         static::assertNotContains('product_category', $completion['completion']['values']);
         static::assertNotContains('product_translation', $completion['completion']['values']);
+    }
+
+    public function testTheStoreResourceHoldsNothingForAnEntityTheStoreApiDocumentLacks(): void
+    {
+        $browser = $this->createSalesChannelBrowser();
+        $sessionId = $this->initialize($browser, '/store-api/_mcp');
+
+        // Every entity exposes `id`, `createdAt` and `updatedAt` to the Store API, but its document holds neither of these.
+        foreach (['integration', 'user'] as $entity) {
+            $response = $this->rpcResponse($browser, '/store-api/_mcp', $sessionId, 'resources/read', ['uri' => 'shopware://openapi/store/entity/' . $entity]);
+            static::assertArrayHasKey('error', $response, $entity);
+
+            $completion = $this->completeEntity($browser, '/store-api/_mcp', $sessionId, 'shopware://openapi/store/entity/{entity}', $entity);
+            static::assertNotContains($entity, $completion['completion']['values']);
+        }
     }
 
     public function testTheStoreInstructionsNameTheResource(): void

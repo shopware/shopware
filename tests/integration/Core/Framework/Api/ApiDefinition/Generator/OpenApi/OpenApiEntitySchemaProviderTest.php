@@ -23,28 +23,50 @@ class OpenApiEntitySchemaProviderTest extends TestCase
     /**
      * @param 'api'|'store-api' $api
      */
-    #[DataProvider('documentedEntities')]
-    public function testTheSchemaEqualsTheComponentOfTheFullDocument(string $api, string $entity, string $schemaName): void
+    #[DataProvider('apis')]
+    public function testEverySchemaEqualsTheComponentOfTheFullDocument(string $api): void
     {
         $provider = static::getContainer()->get(OpenApiEntitySchemaProvider::class);
 
-        $document = static::getContainer()->get(DefinitionService::class)->generate('openapi-3', $api, DefinitionService::TYPE_JSON);
+        $components = static::getContainer()->get(DefinitionService::class)->generate('openapi-3', $api, DefinitionService::TYPE_JSON)['components']['schemas'];
 
-        $schemas = $provider->getSchema($api, $entity);
-        static::assertIsArray($schemas);
-        static::assertSame([$schemaName], array_keys($schemas));
-        static::assertEquals($document['components']['schemas'][$schemaName], $schemas[$schemaName]);
+        $names = $provider->getEntityNames($api);
+        static::assertNotSame([], $names);
+
+        foreach ($names as $entity) {
+            $schemas = $provider->getSchema($api, $entity);
+            static::assertIsArray($schemas, $entity);
+            static::assertCount(1, $schemas, $entity);
+
+            $schemaName = array_key_first($schemas);
+            static::assertArrayHasKey($schemaName, $components, \sprintf('The %s document has no schema of "%s".', $api, $entity));
+            static::assertEquals($components[$schemaName], $schemas[$schemaName], $entity);
+        }
     }
 
     /**
-     * @return iterable<string, array{'api'|'store-api', string, string}>
+     * @return iterable<string, array{'api'|'store-api'}>
      */
-    public static function documentedEntities(): iterable
+    public static function apis(): iterable
     {
-        yield 'admin category' => [DefinitionService::API, 'category', 'Category'];
-        yield 'admin order line item' => [DefinitionService::API, 'order_line_item', 'OrderLineItem'];
-        yield 'store product (hand-written schema)' => [DefinitionService::STORE_API, 'product', 'Product'];
-        yield 'store category (hand-written schema)' => [DefinitionService::STORE_API, 'category', 'Category'];
+        yield 'admin api' => [DefinitionService::API];
+        yield 'store api' => [DefinitionService::STORE_API];
+    }
+
+    public function testTheStoreApiOffersNoEntityItsDocumentLacks(): void
+    {
+        $provider = static::getContainer()->get(OpenApiEntitySchemaProvider::class);
+
+        $store = $provider->getEntityNames(DefinitionService::STORE_API);
+
+        foreach (['user', 'integration', 'promotion', 'acl_role', 'app'] as $entity) {
+            static::assertNotContains($entity, $store);
+            static::assertNull($provider->getSchema(DefinitionService::STORE_API, $entity), $entity);
+            static::assertNotNull($provider->getSchema(DefinitionService::API, $entity), $entity);
+        }
+
+        static::assertContains('product', $store);
+        static::assertContains('category', $store);
     }
 
     public function testEntitiesWithoutASchemaAreNotFound(): void

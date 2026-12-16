@@ -205,7 +205,8 @@ class McpAllowlistProvider
 
     /**
      * A resource template in one list covers the concrete URIs of the other, so the intersection keeps
-     * every entry that the other list allows, not only the identical strings.
+     * every entry that the other list allows, not only the identical strings. A template entry stays only when
+     * a template of the other list covers all of its URIs, never because it reads like a URI of that template.
      *
      * @param list<string>|null $a
      * @param list<string>|null $b
@@ -219,9 +220,25 @@ class McpAllowlistProvider
         }
 
         return array_values(array_unique(array_merge(
-            array_filter($a, static fn (string $uri): bool => McpResourceUriMatcher::isAllowed($uri, $b)),
-            array_filter($b, static fn (string $uri): bool => McpResourceUriMatcher::isAllowed($uri, $a)),
+            $this->resourcesAllowedBy($a, $b),
+            $this->resourcesAllowedBy($b, $a),
         )));
+    }
+
+    /**
+     * @param list<string> $entries
+     * @param list<string> $other
+     *
+     * @return list<string>
+     */
+    private function resourcesAllowedBy(array $entries, array $other): array
+    {
+        return array_values(array_filter(
+            $entries,
+            static fn (string $entry): bool => McpResourceUriMatcher::isTemplate($entry)
+                ? McpResourceUriMatcher::isTemplateCovered($entry, $other)
+                : McpResourceUriMatcher::isAllowed($entry, $other),
+        ));
     }
 
     /**

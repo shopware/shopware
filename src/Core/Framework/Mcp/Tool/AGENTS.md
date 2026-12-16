@@ -120,6 +120,7 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-toolset-enable` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 
 A dynamic write privilege of a translation entity names its parent, like `AclWriteValidator` checks it: creating or updating `currency_translation` needs `currency:update`, deleting it `currency:delete`.
+A write to a mapping entity such as `product_category` needs only `create` of the mapping, even for a row that exists: the DAL writes every mapping row as an insert (`REPLACE INTO`), so `AclWriteValidator` never checks `update` there, and the enforcer does not look the row up.
 Reading it needs `currency_translation:read`.
 
 ## Response format convention

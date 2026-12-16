@@ -33,6 +33,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\Test\TestDefaults;
 use Shopware\Storefront\Mcp\Tool\ThemeConfigTool;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -73,6 +74,12 @@ class McpToolDeclaredPrivilegesTest extends TestCase
             'position' => 1,
             'created_at' => '2026-01-01 00:00:00.000',
         ]);
+
+        // An existing mapping row, which the DAL writes again as an insert that needs only `create`.
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'INSERT IGNORE INTO sales_channel_currency (sales_channel_id, currency_id) VALUES (:salesChannelId, :currencyId)',
+            ['salesChannelId' => Uuid::fromHexToBytes(TestDefaults::SALES_CHANNEL), 'currencyId' => Uuid::fromHexToBytes(Defaults::CURRENCY)],
+        );
     }
 
     /**
@@ -148,6 +155,7 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'entity upsert creates and updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '[{"name":"MCP","taxRate":5},{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}]'], ['tax:create', 'tax:update']];
         yield 'entity upsert commits an update' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}', 'dryRun' => false], ['tax:update'], ['tax:update' => ['tax:create', 'tax:update']]];
         yield 'entity upsert commits a translation by its composite key' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'currency_translation', 'payload' => '{"currencyId":"' . Defaults::CURRENCY . '","languageId":"' . Defaults::LANGUAGE_SYSTEM . '","shortName":"MCP"}', 'dryRun' => false], ['currency:update']];
+        yield 'entity upsert commits an existing mapping row' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'sales_channel_currency', 'payload' => '{"salesChannelId":"' . TestDefaults::SALES_CHANNEL . '","currencyId":"' . Defaults::CURRENCY . '"}', 'dryRun' => false], ['sales_channel_currency:create']];
         yield 'system config read' => ['shopware-system-config-read', SystemConfigReadTool::class, ['key' => 'core.listing.defaultSorting'], ['system_config:read']];
         yield 'system config write' => ['shopware-system-config-write', SystemConfigWriteTool::class, ['key' => 'core.mcp.privileges', 'value' => '"x"'], ['system_config:update']];
         yield 'order state preview' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'deliveryAction' => 'ship'], ['order:read']];

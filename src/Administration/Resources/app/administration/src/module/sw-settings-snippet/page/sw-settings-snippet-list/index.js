@@ -153,6 +153,9 @@ export default {
             if (this.filterSettings.emptySnippets) {
                 filter = { ...filter, empty: true };
             }
+            if (this.term) {
+                filter = { ...filter, term: this.term };
+            }
 
             filter = { ...filter, author: [] };
             this.authorFilters.forEach((item) => {

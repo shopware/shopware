@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\App\Mcp\Feature;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\Feature\TranslatedString;
@@ -88,10 +89,9 @@ class McpToolFeatureDefinitionTest extends TestCase
         static::assertSame('Importiert neue Bestellungen aus dem ERP', $configs[0]->description->forLocale('de-AT'));
     }
 
+    #[DoesNotPerformAssertions]
     public function testAToolMayRequirePrivilegesTheAppIsGranted(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $manifest = AppFixture::createManifest();
         $manifest->addPermissions(['order' => ['read', 'update']]);
 
@@ -117,10 +117,9 @@ class McpToolFeatureDefinitionTest extends TestCase
         $this->definition->validate($this->declaredTools(), AppFixture::createInstallContext(AppFixture::createAppEntity(), AppFixture::createManifest()));
     }
 
+    #[DoesNotPerformAssertions]
     public function testAToolWithoutRequiredPrivilegesIsAcceptedWhenTheAppDeclaresNoPermissions(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $tool = new McpToolConfig('stock-check', 'https://app.example.com/mcp/stock-check', [], null, new TranslatedString(['en-GB' => 'Stock Check']), new TranslatedString([]));
 
         $this->definition->validate([$tool], AppFixture::createInstallContext(AppFixture::createAppEntity(), AppFixture::createManifest()));

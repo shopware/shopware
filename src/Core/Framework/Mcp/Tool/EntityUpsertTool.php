@@ -40,7 +40,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 )]
 #[McpToolDependsOn('shopware-entity-schema')]
 #[McpToolGroup('entity')]
-#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'])]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
 class EntityUpsertTool extends McpToolResponse
 {
     public const MODE_UPSERT = 'upsert';
@@ -86,35 +86,6 @@ class EntityUpsertTool extends McpToolResponse
 
         if (!\array_is_list($data)) {
             $data = [$data];
-        }
-
-        $needsCreate = false;
-        $needsUpdate = false;
-        foreach ($data as $item) {
-            if (isset($item['id'])) {
-                $needsUpdate = true;
-            } else {
-                $needsCreate = true;
-            }
-        }
-
-        $privileges = [];
-        if ($mode === self::MODE_CREATE) {
-            $privileges[] = $entity . ':create';
-        } elseif ($mode === self::MODE_UPDATE) {
-            $privileges[] = $entity . ':update';
-        } elseif ($needsCreate) {
-            $privileges[] = $entity . ':create';
-        }
-        if ($mode === self::MODE_UPSERT && $needsUpdate) {
-            $privileges[] = $entity . ':update';
-        }
-        if ($privileges === []) {
-            $privileges[] = $entity . ':create';
-        }
-
-        if ($error = $this->requirePrivilegeResult($context, ...$privileges)) {
-            return $error;
         }
 
         $repository = $this->registry->getRepository($entity);

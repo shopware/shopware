@@ -279,26 +279,6 @@ class EntityAggregateToolTest extends TestCase
         static::assertStringContainsString('aggregations', $output->error->message);
     }
 
-    public function testDeniesAccessWithoutReadPermission(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions([]);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $registry = $this->createMock(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturn(true);
-        $registry->expects($this->never())->method('getRepository');
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn($context);
-
-        $tool = new EntityAggregateTool($registry, static::createStub(RequestCriteriaBuilder::class), $contextProvider, static::createStub(AclCriteriaValidator::class));
-        $output = ($tool)('order', '[{"type":"count","name":"total","field":"id"}]');
-
-        static::assertTrue($output->isError());
-        static::assertStringContainsString('order:read', $output->error->message);
-    }
-
     public function testDeniesAccessWhenCriteriaRequiresMissingAssociationPrivilege(): void
     {
         $source = new AdminApiSource(null, null);

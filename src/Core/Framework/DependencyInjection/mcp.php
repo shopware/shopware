@@ -51,6 +51,7 @@ use Shopware\Core\Framework\Mcp\Notification\McpAllowlistChangeSubscriber;
 use Shopware\Core\Framework\Mcp\Notification\McpHandshakeListChangedSubscriber;
 use Shopware\Core\Framework\Mcp\Notification\McpListChangedNotifier;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersions;
+use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Shopware\Core\Framework\Mcp\Prompt\ShopwareContextPrompt;
 use Shopware\Core\Framework\Mcp\RateLimit\McpRateLimiter;
 use Shopware\Core\Framework\Mcp\Resource\BusinessEventsResource;
@@ -87,6 +88,7 @@ use Shopware\Core\Framework\Mcp\Tool\ToolSearchTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolsetEnableTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolsetsListTool;
 use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
+use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
 use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiToolResultResource;
@@ -305,6 +307,22 @@ return static function (ContainerConfigurator $container): void {
     $services->set(AppMcpPrivilegeProvider::class)
         ->args([service(AppFeatureStorage::class)]);
 
+    $services->set(McpToolPrivilegeEnforcer::class)
+        ->args([
+            param('shopware.mcp.tool_privilege_rules'),
+            param('shopware.mcp.tool_names'),
+            service(AppMcpPrivilegeProvider::class),
+            service(DefinitionInstanceRegistry::class),
+            service(McpRecordExistence::class),
+            param('shopware.mcp.tool_argument_defaults'),
+        ]);
+
+    $services->set(McpRecordExistence::class)
+        ->args([
+            service(DefinitionInstanceRegistry::class),
+            service(Connection::class),
+        ]);
+
     $services->set(McpCapabilityCatalog::class)
         ->args([
             service('mcp.server.admin.registry')->nullOnInvalid(),
@@ -460,7 +478,6 @@ return static function (ContainerConfigurator $container): void {
     $services->set(SystemConfigReadTool::class)
         ->args([
             service(SystemConfigService::class),
-            service(McpContextProvider::class),
         ])
         ->tag('mcp.tool');
 
@@ -483,7 +500,6 @@ return static function (ContainerConfigurator $container): void {
     $services->set(SystemConfigWriteTool::class)
         ->args([
             service(SystemConfigService::class),
-            service(McpContextProvider::class),
         ])
         ->tag('mcp.tool');
 

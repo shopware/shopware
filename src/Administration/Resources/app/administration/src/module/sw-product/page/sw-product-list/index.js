@@ -409,6 +409,21 @@ export default {
             product.discardChanges();
         },
 
+        /**
+         * Handles a save of the grid's inline edit with `onInlineEditSave`,
+         * then reloads the rows if an app changed products during the edit.
+         */
+        onGridInlineEditSave(promise, product) {
+            return this.listingLoads.afterInlineEdit(this.onInlineEditSave(promise, product));
+        },
+
+        /**
+         * Reloads the rows once the grid's inline edit is cancelled, if an app changed products during the edit.
+         */
+        onGridInlineEditCancel(promise) {
+            return this.listingLoads.afterInlineEdit(promise);
+        },
+
         updateTotal({ total }) {
             this.total = total;
         },

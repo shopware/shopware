@@ -24,6 +24,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\Terms
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\CustomField\CustomFieldService;
@@ -46,40 +47,41 @@ class ElasticsearchHelperTest extends TestCase
 {
     public function testOnlyUnrestrictedProductBucketsUseFlatIds(): void
     {
-        $registry = new StaticDefinitionInstanceRegistry(
-            [ProductDefinition::class, ProductPropertyDefinition::class, PropertyGroupOptionDefinition::class],
-            static::createStub(ValidatorInterface::class),
-            static::createStub(EntityWriteGatewayInterface::class)
-        );
-        $helper = new ElasticsearchHelper(
-            'test',
-            true,
-            true,
-            'prefix',
-            true,
-            static::createStub(Client::class),
-            static::createStub(ElasticsearchRegistry::class),
-            new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage()),
-            static::createStub(LoggerInterface::class),
-            static::createStub(SystemConfigService::class),
-            10,
-            new ElasticsearchTokenizer(),
-        );
-        $criteria = new Criteria();
-        $properties = new TermsAggregation('properties', 'product.properties.id', 25);
-        $criteria->addAggregation($properties);
-        $criteria->addAggregation(new TermsAggregation('options', 'product.options.id'));
-        $criteria->addAggregation(new FilterAggregation('restricted', $properties, [new EqualsFilter('product.properties.groupId', 'group')]));
-        $search = new Search();
+        $buckets = $this->buildBuckets(['propertyIds', 'optionIds', 'tagIds'], [
+            new TermsAggregation('properties', 'product.properties.id', 25),
+            new TermsAggregation('options', 'product.options.id'),
+            new TermsAggregation('tags', 'tags.id'),
+        ]);
 
-        $helper->addAggregations($registry->getByEntityName('product'), $criteria, $search, Context::createDefaultContext());
-
-        $buckets = $search->toArray()['aggregations'];
         static::assertSame('propertyIds', $buckets['properties']['terms']['field']);
         static::assertSame('25', $buckets['properties']['terms']['size']);
         static::assertSame('optionIds', $buckets['options']['terms']['field']);
-        static::assertSame('properties', $buckets['restricted']['nested']['path']);
+        static::assertSame('tagIds', $buckets['tags']['terms']['field']);
+    }
+
+    public function testAssociationRequiresExplicitOptIn(): void
+    {
+        $buckets = $this->buildBuckets(['optionIds', 'name', 'unknown'], [new TermsAggregation('properties', 'product.properties.id')]);
+
+        static::assertSame('properties', $buckets['properties']['nested']['path']);
+    }
+
+    public function testRestrictedAndComplexBucketsKeepTheirNestedScope(): void
+    {
+        $properties = new TermsAggregation('properties', 'product.properties.id');
+        $buckets = $this->buildBuckets(['propertyIds'], [
+            $properties,
+            new FilterAggregation('restricted', $properties, [new EqualsFilter('product.properties.groupId', 'group')]),
+            new TermsAggregation('sorted', 'product.properties.id', sorting: new FieldSorting('product.properties.id')),
+            new TermsAggregation('withChild', 'product.properties.id', aggregation: new TermsAggregation('groups', 'product.properties.groupId')),
+            new TermsAggregation('groupIds', 'product.properties.groupId'),
+        ]);
+
+        static::assertSame('propertyIds', $buckets['properties']['terms']['field']);
         static::assertSame('product.properties.id', $properties->getField());
+        foreach (['restricted', 'sorted', 'withChild', 'groupIds'] as $name) {
+            static::assertSame('properties', $buckets[$name]['nested']['path']);
+        }
     }
 
     public function testLogAndThrowException(): void
@@ -407,5 +409,46 @@ class ElasticsearchHelperTest extends TestCase
             2,
             'Red red shirt',
         ];
+    }
+
+    /**
+     * @param list<string> $flatFields
+     * @param list<TermsAggregation|FilterAggregation> $aggregations
+     *
+     * @return array<string, mixed>
+     */
+    private function buildBuckets(array $flatFields, array $aggregations): array
+    {
+        $registry = new StaticDefinitionInstanceRegistry(
+            [ProductDefinition::class, ProductPropertyDefinition::class, PropertyGroupOptionDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class)
+        );
+        $index = static::createStub(AbstractElasticsearchDefinition::class);
+        $index->method('getFlatAggregationFields')->willReturn($flatFields);
+        $index->method('getEntityDefinition')->willReturn($registry->getByEntityName('product'));
+        $helper = new ElasticsearchHelper(
+            'test',
+            true,
+            true,
+            'prefix',
+            true,
+            static::createStub(Client::class),
+            new ElasticsearchRegistry([$index]),
+            new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage()),
+            static::createStub(LoggerInterface::class),
+            static::createStub(SystemConfigService::class),
+            10,
+            new ElasticsearchTokenizer(),
+        );
+        $criteria = new Criteria();
+        foreach ($aggregations as $aggregation) {
+            $criteria->addAggregation($aggregation);
+        }
+        $search = new Search();
+
+        $helper->addAggregations($registry->getByEntityName('product'), $criteria, $search, Context::createDefaultContext());
+
+        return $search->toArray()['aggregations'];
     }
 }

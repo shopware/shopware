@@ -36,6 +36,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyIdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\PriceField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
@@ -153,6 +154,35 @@ class CriteriaParser
         }
 
         return $fieldSort;
+    }
+
+    /**
+     * @internal
+     *
+     * @param list<string> $flatFields
+     */
+    public function parseRootAggregation(Aggregation $aggregation, EntityDefinition $definition, Context $context, array $flatFields): ?AbstractAggregation
+    {
+        // Filter aggregations must keep the ID and its restrictions on the same nested document.
+        if (!$aggregation instanceof TermsAggregation || $aggregation->getSorting() !== null || $aggregation->getAggregation() !== null) {
+            return $this->parseAggregation($aggregation, $definition, $context);
+        }
+
+        foreach ($flatFields as $name) {
+            $field = $definition->getField($name);
+            if (!$field instanceof ManyToManyIdField) {
+                continue;
+            }
+
+            $path = $field->getAssociationName() . '.id';
+            if ($aggregation->getField() === $path || $aggregation->getField() === $definition->getEntityName() . '.' . $path) {
+                $aggregation = new TermsAggregation($aggregation->getName(), $name, $aggregation->getLimit());
+
+                break;
+            }
+        }
+
+        return $this->parseAggregation($aggregation, $definition, $context);
     }
 
     public function parseAggregation(Aggregation $aggregation, EntityDefinition $definition, Context $context): ?AbstractAggregation

@@ -48,6 +48,11 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
         return $this->definition;
     }
 
+    public function getFlatAggregationFields(): array
+    {
+        return ['propertyIds', 'optionIds', 'tagIds'];
+    }
+
     /**
      * {@inheritdoc}
      */

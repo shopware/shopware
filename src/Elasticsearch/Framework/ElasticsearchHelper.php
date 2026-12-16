@@ -7,11 +7,9 @@ use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\FullText\MatchQuery;
 use OpenSearchDSL\Search;
 use Psr\Log\LoggerInterface;
-use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
@@ -234,22 +232,9 @@ class ElasticsearchHelper
             return;
         }
 
+        $flatFields = $this->registry->get($definition->getEntityName())?->getFlatAggregationFields() ?? [];
         foreach ($aggregations as $aggregation) {
-            // Only top-level ID buckets can skip nested documents. Group filters need the ID and group on the same child.
-            if ($definition instanceof ProductDefinition && $aggregation instanceof TermsAggregation
-                && $aggregation->getSorting() === null && $aggregation->getAggregation() === null) {
-                $field = match ($aggregation->getField()) {
-                    'product.properties.id' => 'product.propertyIds',
-                    'product.options.id' => 'product.optionIds',
-                    default => null,
-                };
-
-                if ($field !== null) {
-                    $aggregation = new TermsAggregation($aggregation->getName(), $field, $aggregation->getLimit());
-                }
-            }
-
-            $agg = $this->parser->parseAggregation($aggregation, $definition, $context);
+            $agg = $this->parser->parseRootAggregation($aggregation, $definition, $context, $flatFields);
 
             if (!$agg) {
                 continue;

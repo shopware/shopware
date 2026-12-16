@@ -576,6 +576,7 @@ class ElasticsearchProductDefinitionTest extends TestCase
         }
 
         static::assertEquals($expectedMapping, $definition->getMapping(Context::createDefaultContext()));
+        static::assertEqualsCanonicalizing(['propertyIds', 'optionIds', 'tagIds'], $definition->getFlatAggregationFields());
     }
 
     public function testVisibilityOfSalesChannelMissingInMappingIsMappedAsIntegerByDynamicTemplate(): void

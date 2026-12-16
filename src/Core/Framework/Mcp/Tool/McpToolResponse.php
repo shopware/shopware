@@ -187,8 +187,9 @@ abstract class McpToolResponse
      * still enqueue invalidations that are not reverted by the DB rollback.
      *
      * A failed rollback throws {@see McpException::dryRunRollbackFailed()} with the rollback exception as its
-     * previous one. A throwable of the operation is rethrown after the rollback. McpToolResultReferenceHandler turns
-     * both into the same coded failure as a write without a dry run, and McpToolErrorMapper logs the cause.
+     * previous one and the throwable of the operation, if it failed too, next to it. A throwable of the operation is
+     * rethrown after a successful rollback. McpToolResultReferenceHandler turns both into the same coded failure as a
+     * write without a dry run, and McpToolErrorMapper logs the causes.
      *
      * @param callable(): McpToolResult $operation
      */
@@ -331,8 +332,8 @@ abstract class McpToolResponse
             $connection->rollBack();
         } catch (\Throwable $rollbackException) {
             // The rollback message can carry SQL, so it is not part of the message for the client. The cause is
-            // the previous exception, which McpToolErrorMapper logs.
-            throw McpException::dryRunRollbackFailed($rollbackException);
+            // the previous exception, which McpToolErrorMapper logs together with the failure of the operation.
+            throw McpException::dryRunRollbackFailed($rollbackException, $outcome instanceof \Throwable ? $outcome : null);
         }
 
         // After the rollback, so the failure of the operation reaches the client the same way as without a

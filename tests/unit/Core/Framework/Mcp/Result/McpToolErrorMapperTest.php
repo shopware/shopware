@@ -525,12 +525,35 @@ class McpToolErrorMapperTest extends TestCase
     public function testAFailedDryRunRollbackKeepsItsMessageAndLogsTheCause(): void
     {
         $cause = new \RuntimeException('SQLSTATE[HY000]: rollback failed on secret_table');
-        $exception = McpException::dryRunRollbackFailed($cause);
+        $exception = McpException::dryRunRollbackFailed($cause, null);
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('error')->with(static::anything(), ['exception' => $exception]);
 
         $error = $this->mapper($logger)->map($exception);
 
+        static::assertSame(McpToolError::INTERNAL_ERROR, $error->code);
+        static::assertSame('Dry-run rollback failed: data may have been persisted.', $error->message);
+        static::assertStringNotContainsString('secret_table', $error->message);
+    }
+
+    public function testAFailedDryRunRollbackAfterAFailedOperationLogsBothExceptions(): void
+    {
+        $operationException = new \RuntimeException('SQLSTATE[23000]: operation failed on secret_table');
+        $exception = McpException::dryRunRollbackFailed(new \RuntimeException('SQLSTATE[HY000]: rollback failed'), $operationException);
+        $logged = [];
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->exactly(2))->method('error')->willReturnCallback(
+            static function (string $message, array $context) use (&$logged): void {
+                $logged[] = $context;
+            }
+        );
+
+        $error = $this->mapper($logger)->map($exception, 'shopware-entity-upsert');
+
+        static::assertSame([
+            ['name' => 'shopware-entity-upsert', 'exception' => $exception],
+            ['name' => 'shopware-entity-upsert', 'exception' => $operationException],
+        ], $logged);
         static::assertSame(McpToolError::INTERNAL_ERROR, $error->code);
         static::assertSame('Dry-run rollback failed: data may have been persisted.', $error->message);
         static::assertStringNotContainsString('secret_table', $error->message);

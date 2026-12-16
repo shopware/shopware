@@ -1,5 +1,4 @@
 import { test } from '@fixtures/AcceptanceTest';
-import { satisfies } from 'compare-versions';
 
 test(
     'As a merchant, I would be able to adjust storefront rounding for defined country',
@@ -16,7 +15,6 @@ test(
         HomeProduct,
         StorefrontCheckoutConfirm,
         StorefrontCheckoutFinish,
-        StorefrontHeader,
         StorefrontHome,
         StorefrontProductDetail,
         AddProductToCart,
@@ -27,7 +25,6 @@ test(
         SelectPaymentMethod,
         SelectShippingMethod,
         SubmitOrder,
-        InstanceMeta,
     }) => {
         const product = HomeProduct;
         const currency = await TestDataService.createCurrency({ factor: 2.25555 });
@@ -61,13 +58,7 @@ test(
         await ShopCustomer.attemptsTo(Login(customer));
         await ShopCustomer.goesTo(StorefrontHome.url());
 
-        // eslint-disable-next-line playwright/no-conditional-in-test
-        if (satisfies(InstanceMeta.version, '<6.7') && !InstanceMeta.features['ACCESSIBILITY_TWEAKS']) {
-            await StorefrontHeader.currenciesDropdown.click();
-            await StorefrontHeader.currenciesMenuOptions.getByText(currency.symbol).click();
-        } else {
-            await ShopCustomer.attemptsTo(ChangeStorefrontCurrency(currency.name));
-        }
+        await ShopCustomer.attemptsTo(ChangeStorefrontCurrency(currency.name));
 
         const productListingLocatorsByProductId = await StorefrontHome.getListingItemByProductName(product.name);
         await ShopCustomer.expects(productListingLocatorsByProductId.productPrice).toContainText(

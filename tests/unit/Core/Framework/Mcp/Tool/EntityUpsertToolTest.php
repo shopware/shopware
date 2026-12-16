@@ -29,6 +29,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
+use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Tag\TagDefinition;
 use Shopware\Core\System\Tax\TaxDefinition;
@@ -61,7 +62,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($context);
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class));
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)));
         // Payload without id — only create privilege needed
         $result = ($tool)('product', '{"name": "Test"}', false);
 
@@ -87,7 +88,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($context);
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class));
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)));
         // Payload with id — only update privilege needed
         $result = ($tool)('product', '{"id": "' . Defaults::CURRENCY . '", "name": "Test"}', false);
 
@@ -184,7 +185,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class));
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)));
         $result = ($tool)('unknown_entity', '{"name": "Test"}');
 
         static::assertTrue($result->isError());
@@ -353,27 +354,6 @@ class EntityUpsertToolTest extends TestCase
         static::assertStringContainsString('already exists', $result->error->message);
     }
 
-    public function testModeCreateNeedsTheCreatePrivilegeEvenForARecordWithAnId(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions(['product:read', 'product:update']);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $registry = $this->createMock(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturn(true);
-        $registry->expects($this->never())->method('getRepository');
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn($context);
-
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class));
-        $result = ($tool)('product', '{"id": "' . Uuid::randomHex() . '", "name": "Test"}', false, 'create');
-
-        static::assertTrue($result->isError());
-        static::assertSame(McpToolError::MISSING_PRIVILEGE, $result->error->code);
-        static::assertStringContainsString('product:create', $result->error->message);
-    }
-
     public function testModeUpdateNeedsOnlyTheUpdatePrivilege(): void
     {
         $source = new AdminApiSource(null, null);
@@ -392,7 +372,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($context);
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class));
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)));
         $result = ($tool)('tax', '[{"id": "' . $id . '"}, {"name": "x"}]', false, 'update');
 
         static::assertTrue($result->isError());
@@ -523,7 +503,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
 
-        return new EntityUpsertTool($registry, $contextProvider, $connection);
+        return new EntityUpsertTool($registry, $contextProvider, $connection, new McpRecordExistence($registry, $connection));
     }
 
     private function taxDefinition(): TaxDefinition

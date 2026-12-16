@@ -6,19 +6,10 @@ use Doctrine\DBAL\Connection;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\ToolAnnotations;
-use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
@@ -26,6 +17,8 @@ use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
+use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
+use Shopware\Core\Framework\Mcp\Write\McpRecordKey;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -56,6 +49,7 @@ class EntityUpsertTool extends McpToolResponse
         private readonly DefinitionInstanceRegistry $registry,
         private readonly McpContextProvider $contextProvider,
         private readonly Connection $connection,
+        private readonly McpRecordExistence $recordExistence,
     ) {
     }
 
@@ -124,57 +118,88 @@ class EntityUpsertTool extends McpToolResponse
      * Checks every record against what is stored, so `create` never overwrites and `update` never creates.
      * The DAL upsert decides by itself and would silently do the other.
      *
+     * A record is matched by its full primary key, as the DAL writes it, see {@see McpRecordExistence}: the `id` and
+     * the version of a versioned entity, or the key fields of an entity without an `id`, such as `productId` and
+     * `languageId` of a translation or the two foreign keys of a mapping. The DAL writes a mapping with ON DUPLICATE
+     * KEY UPDATE even on create, so `create` has to look those keys up as well.
+     *
      * @param EntityRepository<*> $repository
      * @param list<mixed> $data
      */
     private function modeMismatch(EntityRepository $repository, array $data, Context $context, string $mode): ?McpToolResult
     {
-        if ($this->hasCompositePrimaryKey($repository)) {
-            return $this->mismatchResult($mode, $this->existingKeys($repository, $data, $context, $mode));
-        }
+        $definition = $repository->getDefinition();
+        $hasId = $definition->getPrimaryKeys()->get('id') !== null;
+        $keys = $this->recordExistence->keys($definition, $data, $context->getVersionId());
 
-        /** @var array<string, array<string, int>> $idsByVersion */
-        $idsByVersion = [];
+        /** @var array<string, int> $firstIndex */
+        $firstIndex = [];
+        $lookup = [];
         $problems = [];
         foreach ($data as $index => $record) {
             if (!\is_array($record)) {
                 continue;
             }
 
-            $id = $record['id'] ?? null;
-            if ($id === null) {
+            $key = $keys[$index];
+
+            if ($hasId) {
+                $id = $record['id'] ?? null;
+                if ($id === null) {
+                    if ($mode === self::MODE_UPDATE) {
+                        $problems[] = ['recordIndex' => $index, 'problem' => 'has no id, mode "update" needs the id of an existing record'];
+                    }
+
+                    continue;
+                }
+
+                if (!\is_string($id) || !Uuid::isValid($id)) {
+                    $problems[] = ['recordIndex' => $index, 'problem' => 'has an id that is not a UUID'];
+
+                    continue;
+                }
+            } elseif ($key === null) {
+                // In mode "create" the DAL reports a missing or invalid key when it writes.
                 if ($mode === self::MODE_UPDATE) {
-                    $problems[] = ['recordIndex' => $index, 'problem' => 'has no id, mode "update" needs the id of an existing record'];
+                    $problems[] = ['recordIndex' => $index, 'problem' => \sprintf(
+                        'has no valid %s, mode "update" needs the primary key of an existing record',
+                        implode(', ', $this->recordExistence->identityFields($definition)),
+                    )];
                 }
 
                 continue;
             }
 
-            if (!\is_string($id) || !Uuid::isValid($id)) {
-                $problems[] = ['recordIndex' => $index, 'problem' => 'has an id that is not a UUID'];
+            if ($key === null) {
+                continue;
+            }
+
+            $identifier = $hasId ? ['id' => $key->identity['id']] : ['primaryKey' => $this->primaryKey($definition, $key)];
+
+            // A key exists only in its own version, so the same key in another version is no repeat.
+            if (isset($firstIndex[$key->toString()])) {
+                if ($mode === self::MODE_CREATE) {
+                    $problems[] = ['recordIndex' => $index, ...$identifier, 'problem' => \sprintf(
+                        'repeats the %s of record %d, mode "create" would overwrite it',
+                        $hasId ? 'id' : 'primary key',
+                        $firstIndex[$key->toString()],
+                    )];
+                }
 
                 continue;
             }
 
-            // The DAL writes a record to the version in its payload, not to the version of the context.
-            $versionId = $this->versionOf($repository, $record, $context);
-            if (isset($idsByVersion[$versionId][$id]) && $mode === self::MODE_CREATE) {
-                $problems[] = ['recordIndex' => $index, 'id' => $id, 'problem' => \sprintf('repeats the id of record %d, mode "create" would overwrite it', $idsByVersion[$versionId][$id])];
-
-                continue;
-            }
-
-            $idsByVersion[$versionId][$id] ??= $index;
+            $firstIndex[$key->toString()] = $index;
+            $lookup[$index] = $key;
         }
 
-        foreach ($idsByVersion as $versionId => $ids) {
-            $existing = array_flip($this->existingIds($repository, array_keys($ids), $versionId, $context));
-            foreach ($ids as $id => $index) {
-                if ($mode === self::MODE_CREATE && isset($existing[$id])) {
-                    $problems[] = ['recordIndex' => $index, 'id' => $id, 'problem' => 'already exists, mode "create" would overwrite it'];
-                } elseif ($mode === self::MODE_UPDATE && !isset($existing[$id])) {
-                    $problems[] = ['recordIndex' => $index, 'id' => $id, 'problem' => 'does not exist, mode "update" would create it'];
-                }
+        foreach ($this->recordExistence->exist($definition, $lookup, $context) as $index => $stored) {
+            $identifier = $hasId ? ['id' => $lookup[$index]->identity['id']] : ['primaryKey' => $this->primaryKey($definition, $lookup[$index])];
+
+            if ($mode === self::MODE_CREATE && $stored) {
+                $problems[] = ['recordIndex' => $index, ...$identifier, 'problem' => 'already exists, mode "create" would overwrite it'];
+            } elseif ($mode === self::MODE_UPDATE && !$stored) {
+                $problems[] = ['recordIndex' => $index, ...$identifier, 'problem' => 'does not exist, mode "update" would create it'];
             }
         }
 
@@ -204,270 +229,22 @@ class EntityUpsertTool extends McpToolResponse
     }
 
     /**
-     * Returns the ids that are stored in exactly the given version, as the DAL decides between insert and update by the full primary key.
-     * A DAL search in a draft version also finds the records that exist only live, so the search filters on the version as well.
+     * The full primary key of a record as the DAL writes it, versions included, in the order of the definition.
      *
-     * @param EntityRepository<*> $repository
-     * @param list<string> $ids
-     *
-     * @return list<string>
+     * @return array<string, string>
      */
-    private function existingIds(EntityRepository $repository, array $ids, string $versionId, Context $context): array
+    private function primaryKey(EntityDefinition $definition, McpRecordKey $key): array
     {
-        $criteria = new Criteria($ids);
-        if ($repository->getDefinition()->isVersionAware()) {
-            $criteria->addFilter(new EqualsFilter('versionId', $versionId));
-            $context = $context->createWithVersionId($versionId);
-        }
+        $parts = [...$key->identity, ...$key->version];
+        $primaryKey = [];
 
-        return array_values(array_map(
-            static fn (mixed $found): string => \is_string($found) ? $found : '',
-            $repository->searchIds($criteria, $context)->getIds(),
-        ));
-    }
-
-    /**
-     * The version a record is written to: its own `versionId` on a version-aware entity, else the version of the context.
-     *
-     * @param EntityRepository<*> $repository
-     * @param array<array-key, mixed> $record
-     */
-    private function versionOf(EntityRepository $repository, array $record, Context $context): string
-    {
-        $versionId = $record['versionId'] ?? null;
-        if (!$repository->getDefinition()->isVersionAware() || !\is_string($versionId) || !Uuid::isValid($versionId)) {
-            return $context->getVersionId();
-        }
-
-        return $versionId;
-    }
-
-    /**
-     * @param EntityRepository<*> $repository
-     */
-    private function hasCompositePrimaryKey(EntityRepository $repository): bool
-    {
-        return \count($this->keyFields($repository)) > 1;
-    }
-
-    /**
-     * The primary key fields without the version fields, which the DAL fills in when a record omits them.
-     *
-     * @param EntityRepository<*> $repository
-     *
-     * @return list<string>
-     */
-    private function keyFields(EntityRepository $repository): array
-    {
-        $keyFields = [];
-        foreach ($repository->getDefinition()->getPrimaryKeys() as $field) {
-            if (!$field instanceof VersionField && !$field instanceof ReferenceVersionField) {
-                $keyFields[] = $field->getPropertyName();
-            }
-        }
-
-        return $keyFields;
-    }
-
-    /**
-     * A mapping entity such as `product_category` or a translation such as `product_translation` has no `id`,
-     * its primary key is the pair of foreign keys plus the version of a versioned reference.
-     * The DAL writes such a record with ON DUPLICATE KEY UPDATE even on create, so the mode looks the full key up itself.
-     *
-     * @param EntityRepository<*> $repository
-     * @param list<mixed> $data
-     *
-     * @return list<array{recordIndex: int, problem: string, primaryKey?: array<string, string>}>
-     */
-    private function existingKeys(EntityRepository $repository, array $data, Context $context, string $mode): array
-    {
-        $keyFields = $this->keyFields($repository);
-        $columns = [];
-        foreach ($repository->getDefinition()->getPrimaryKeys() as $field) {
-            if ($field instanceof StorageAware) {
-                $columns[$field->getPropertyName()] = $field;
-            }
-        }
-
-        $records = [];
-        $problems = [];
-        foreach ($data as $index => $record) {
-            $primaryKey = [];
-            foreach ($columns as $property => $field) {
-                $value = \is_array($record) ? ($record[$property] ?? null) : null;
-                if (\is_string($value) && Uuid::isValid($value)) {
-                    $primaryKey[$property] = strtolower($value);
-
-                    continue;
-                }
-
-                if ($field instanceof VersionField) {
-                    $primaryKey[$property] = $context->getVersionId();
-
-                    continue;
-                }
-
-                if ($field instanceof ReferenceVersionField) {
-                    // A record without its reference version is written to the live version, also in a draft context:
-                    // the DAL only takes another version from a referenced record written in the same call.
-                    $primaryKey[$property] = Defaults::LIVE_VERSION;
-
-                    continue;
-                }
-
-                // In mode "create" the DAL reports a missing or invalid key when it writes.
-                if ($mode === self::MODE_UPDATE) {
-                    $problems[] = ['recordIndex' => $index, 'problem' => \sprintf('has no valid %s, mode "update" needs the primary key of an existing record', implode(', ', $keyFields))];
-                }
-
-                continue 2;
-            }
-
-            $key = implode('-', $primaryKey);
-            if (isset($records[$key])) {
-                if ($mode === self::MODE_CREATE) {
-                    $problems[] = ['recordIndex' => $index, 'primaryKey' => $primaryKey, 'problem' => \sprintf('repeats the primary key of record %d, mode "create" would overwrite it', $records[$key]['index'])];
-                }
-
-                continue;
-            }
-
-            $records[$key] = ['index' => $index, 'primaryKey' => $primaryKey];
-        }
-
-        if ($records === []) {
-            return $problems;
-        }
-
-        // A key exists only in its own version, so every version is looked up on its own.
-        $recordsByVersion = [];
-        foreach ($records as $key => $record) {
-            $versions = array_diff_key($record['primaryKey'], array_flip($keyFields));
-            $recordsByVersion[implode('-', $versions)][$key] = $record;
-        }
-
-        $existing = [];
-        foreach ($recordsByVersion as $versionRecords) {
-            $existing += array_flip($this->storedKeys($repository, $keyFields, $versionRecords, $context));
-        }
-
-        foreach ($records as $key => $record) {
-            if ($mode === self::MODE_CREATE && isset($existing[$key])) {
-                $problems[] = ['recordIndex' => $record['index'], 'primaryKey' => $record['primaryKey'], 'problem' => 'already exists, mode "create" would overwrite it'];
-            } elseif ($mode === self::MODE_UPDATE && !isset($existing[$key])) {
-                $problems[] = ['recordIndex' => $record['index'], 'primaryKey' => $record['primaryKey'], 'problem' => 'does not exist, mode "update" would create it'];
-            }
-        }
-
-        return $problems;
-    }
-
-    /**
-     * Looks up records that all share the same version values, and returns the keys of those that are stored in exactly that version.
-     * A DAL search returns the keys without their version fields, and only a translation reads its reference version from the context,
-     * so the search runs in that version and filters on every version field of the primary key.
-     *
-     * @param EntityRepository<*> $repository
-     * @param list<string> $keyFields
-     * @param non-empty-array<string, array{index: int, primaryKey: array<string, string>}> $records
-     *
-     * @return list<string> the keys of the stored records, as used in $records
-     */
-    private function storedKeys(EntityRepository $repository, array $keyFields, array $records, Context $context): array
-    {
-        $template = reset($records)['primaryKey'];
-        $versions = array_diff_key($template, array_flip($keyFields));
-
-        $definition = $repository->getDefinition();
-        $contextVersionId = $versions === [] ? null : (string) reset($versions);
-        if ($contextVersionId !== null && $contextVersionId !== Defaults::LIVE_VERSION && $this->isVersionedMappingEntity($definition)) {
-            return $this->storedDraftKeys($definition, $records);
-        }
-
-        $criteria = new Criteria();
-        foreach ($versions as $field => $versionId) {
-            $criteria->addFilter(new EqualsFilter($field, $versionId));
-        }
-        $criteria->addFilter(new OrFilter(array_map(
-            static fn (array $record): AndFilter => new AndFilter(array_map(
-                static fn (string $field): EqualsFilter => new EqualsFilter($field, $record['primaryKey'][$field]),
-                $keyFields,
-            )),
-            array_values($records),
-        )));
-
-        if ($contextVersionId !== null) {
-            $context = $context->createWithVersionId($contextVersionId);
-        }
-
-        $keys = [];
-        foreach ($repository->searchIds($criteria, $context)->getIds() as $found) {
-            if (!\is_array($found)) {
-                continue;
-            }
-
-            $primaryKey = $template;
-            foreach ($keyFields as $field) {
-                $primaryKey[$field] = $found[$field];
-            }
-            $keys[] = implode('-', $primaryKey);
-        }
-
-        return $keys;
-    }
-
-    /**
-     * A mapping entity such as `product_category` is version aware, but has no `version_id` column of its own.
-     */
-    private function isVersionedMappingEntity(EntityDefinition $definition): bool
-    {
-        return $definition->isVersionAware()
-            && !$definition->getFields()->has('versionId')
-            && $definition->getParentDefinition() === null;
-    }
-
-    /**
-     * Reads the keys of mapping records in a draft version straight from the table.
-     * The DAL cannot search such an entity in a draft version: EntityDefinitionQueryHelper::getBaseQuery() then joins on
-     * the `version_id` and `id` columns, which a mapping table lacks, and in the live context it only finds live rows.
-     * Replace this with the DAL once it can search version-aware mapping entities in a draft version.
-     *
-     * @see https://github.com/shopware/shopware/issues/24329
-     *
-     * @param non-empty-array<string, array{index: int, primaryKey: array<string, string>}> $records
-     *
-     * @return list<string> the keys of the stored records, as used in $records
-     */
-    private function storedDraftKeys(EntityDefinition $definition, array $records): array
-    {
-        $columns = [];
         foreach ($definition->getPrimaryKeys() as $field) {
-            if ($field instanceof StorageAware) {
-                $columns[$field->getPropertyName()] = $field->getStorageName();
+            $name = $field->getPropertyName();
+            if (isset($parts[$name])) {
+                $primaryKey[$name] = $parts[$name];
             }
         }
 
-        $conditions = [];
-        $parameters = [];
-        foreach ($records as $record) {
-            $parts = [];
-            foreach ($columns as $property => $column) {
-                $parts[] = EntityDefinitionQueryHelper::escape($column) . ' = ?';
-                $parameters[] = Uuid::fromHexToBytes($record['primaryKey'][$property]);
-            }
-            $conditions[] = '(' . implode(' AND ', $parts) . ')';
-        }
-
-        $select = array_map(
-            static fn (string $column): string => 'LOWER(HEX(' . EntityDefinitionQueryHelper::escape($column) . '))',
-            array_values($columns),
-        );
-
-        $rows = $this->connection->fetchAllNumeric(
-            \sprintf('SELECT %s FROM %s WHERE %s', implode(', ', $select), EntityDefinitionQueryHelper::escape($definition->getEntityName()), implode(' OR ', $conditions)),
-            $parameters,
-        );
-
-        return array_map(static fn (array $row): string => implode('-', $row), $rows);
+        return $primaryKey;
     }
 }

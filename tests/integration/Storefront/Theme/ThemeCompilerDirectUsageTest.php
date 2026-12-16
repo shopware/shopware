@@ -159,7 +159,7 @@ class ThemeCompilerDirectUsageTest extends TestCase
         // Inject $sw-features variable (normally done by ThemeCompiler)
         $allFeatures = Feature::getAll();
         $featuresScss = implode(',', array_map(
-            fn ($value, $key) => \sprintf('"%s": %s', $key, json_encode($value, \JSON_THROW_ON_ERROR)),
+            fn ($value, $key): string => \sprintf('"%s": %s', $key, json_encode($value, \JSON_THROW_ON_ERROR)),
             $allFeatures,
             array_keys($allFeatures)
         ));
@@ -249,7 +249,7 @@ SCSS;
         $result = static::getContainer()->get(ScssPhpCompiler::class)->compileString(
             new CompilerConfiguration([
                 'importPaths' => [
-                    function (string $path) use ($vendorPath) {
+                    function (string $path) use ($vendorPath): ?string {
                         if (str_starts_with($path, '~vendor/')) {
                             $relativePath = substr($path, 8); // Remove '~vendor/'
                             $fullPath = $vendorPath . '/' . $relativePath;

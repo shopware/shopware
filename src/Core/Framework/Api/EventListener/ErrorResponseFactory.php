@@ -15,6 +15,13 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 #[Package('framework')]
 class ErrorResponseFactory
 {
+    /**
+     * @internal
+     */
+    public function __construct(private readonly bool $redactInputValues = false)
+    {
+    }
+
     public function getResponseFromException(\Throwable $exception, bool $debug = false): Response
     {
         $response = new JsonResponse(
@@ -44,6 +51,10 @@ class ErrorResponseFactory
         if ($exception instanceof ShopwareHttpException) {
             $errors = [];
             foreach ($exception->getErrors($debug) as $error) {
+                if ($this->redactInputValues) {
+                    unset($error['meta']['parameters']['{{ value }}']);
+                }
+
                 $errors[] = $error;
             }
 
@@ -120,7 +131,6 @@ class ErrorResponseFactory
                 $array[$key] = $this->convert($value);
             }
 
-            // @codeCoverageIgnoreStart - This is covered randomly
             if (\is_string($value)) {
                 $encodings = mb_detect_order();
                 if (!ctype_print($value) && mb_strlen($value) === 16) {
@@ -129,7 +139,6 @@ class ErrorResponseFactory
                     $array[$key] = mb_convert_encoding($value, 'UTF-8', 'ISO-8859-1');
                 }
             }
-            // @codeCoverageIgnoreEnd
 
             // fix for passing resources to json encode, see https://www.php.net/manual/en/function.is-resource.php
             // the exception and consequently trace may contain arguments that are resources, like file handles

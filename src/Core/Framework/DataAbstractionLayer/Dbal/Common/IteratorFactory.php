@@ -61,7 +61,7 @@ class IteratorFactory
             if ($definition instanceof EntityTranslationDefinition) {
                 $parent = $definition->getParentDefinition()->getClass();
                 $referenceVersion = $definition->getPrimaryKeys()->filter(
-                    static fn (Field $field) => $field instanceof ReferenceVersionField && $field->getVersionReferenceClass() === $parent
+                    static fn (Field $field): bool => $field instanceof ReferenceVersionField && $field->getVersionReferenceClass() === $parent
                 )->first();
 
                 if (!$referenceVersion instanceof ReferenceVersionField) {

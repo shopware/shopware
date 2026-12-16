@@ -63,7 +63,7 @@ class DocumentGenerationResult extends Struct
         }
 
         return [
-            'data' => $this->success->map(static fn (DocumentIdStruct $documentIdStruct) => [
+            'data' => $this->success->map(static fn (DocumentIdStruct $documentIdStruct): array => [
                 'documentId' => $documentIdStruct->getId(),
                 'documentMediaId' => $documentIdStruct->getMediaId(),
                 'documentDeepLink' => $documentIdStruct->getDeepLinkCode(),

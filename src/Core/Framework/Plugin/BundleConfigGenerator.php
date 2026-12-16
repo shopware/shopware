@@ -214,7 +214,7 @@ class BundleConfigGenerator implements BundleConfigGeneratorInterface
     {
         $activePlugins = $this->kernel->getPluginLoader()->getPluginInstances()->getActives();
 
-        return array_map(static fn (Plugin $plugin) => $plugin->getName(), $activePlugins);
+        return array_map(static fn (Plugin $plugin): string => $plugin->getName(), $activePlugins);
     }
 
     private function stripProjectDir(string $path): string

@@ -287,7 +287,7 @@ class McpToolPrivilegeEnforcer
 
         $distinct = array_unique(array_map(static fn (McpRecordKey $key): string => $key->toString(), $keys));
         $needsUpdate = \count($distinct) < \count($keys);
-        foreach ($this->recordExistence->exist($definition, $keys) as $stored) {
+        foreach ($this->recordExistence->exist($definition, $keys, $context ?? Context::createCLIContext()) as $stored) {
             if ($stored) {
                 $needsUpdate = true;
             } else {

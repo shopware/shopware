@@ -525,6 +525,7 @@ Its description tells the model to use it instead of `shopware-entity-upsert` an
   The summary counts only the records of the entities the operations name and gives the side writes to other entities as one number.
 - **`indexingBehavior` and `skipTriggerFlow`** work like the `indexing-behavior` and `sw-skip-trigger-flow` headers and are independent of `dryRun`.
   `use-queue-indexing` is accepted; `disable-indexing` and any other value are rejected, because the written data would stay unindexed until a full reindex.
+  The `indexing-behavior` and `sw-skip-trigger-flow` headers on the MCP request itself are ignored, the arguments alone decide, so `_meta` always matches what was done.
 
 ### Removing many-to-many links
 

@@ -198,18 +198,16 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
     });
 
     /** @characterization */
-    it('should keep the edits of the next category when the merchant reloads through a notification about the previous one', async () => {
+    it('should close the notification about a category once the merchant opens another one', async () => {
         const { router } = await openCategory();
         shownCategory()!.name = 'Shirts for summer';
         await publish([upsert]);
         categoryOnServer('category-2', 'Hats');
+
         await router.push({ name: 'sw.category.detail', params: { id: 'category-2' } });
         await flushPromises();
-        shownCategory()!.name = 'Summer hats';
 
-        await reloadThroughNotification();
-
-        expect(shownCategory()?.name).toBe('Summer hats');
+        expect(growlTitles()).toEqual([]);
     });
 
     /** @characterization */

@@ -68,18 +68,19 @@ class RatingFilterHandlerTest extends TestCase
     }
 
     #[DataProvider('maximumProvider')]
-    public function testOnlyNonNegativeRatingsContributeToMaximum(?float $maximum, ?float $expected): void
+    public function testRatingMaximum(?float $maximum, ?float $expected, bool $enabled = true, string $field = 'product.ratingAverage'): void
     {
         $result = new ProductListingResult(
             'product',
             0,
             new ProductCollection(),
             new AggregationResultCollection([new MaxResult('rating', $maximum)]),
-            new Criteria(),
+            (new Criteria())->addAggregation(new MaxAggregation('rating', $field)),
             Context::createDefaultContext()
         );
 
-        (new RatingListingFilterHandler())->process(new Request(), $result, static::createStub(SalesChannelContext::class));
+        $request = new Request([], ['rating-filter' => $enabled]);
+        (new RatingListingFilterHandler())->process($request, $result, static::createStub(SalesChannelContext::class));
 
         $rating = $result->getAggregations()->get('rating');
         static::assertInstanceOf(MaxResult::class, $rating);
@@ -92,5 +93,7 @@ class RatingFilterHandlerTest extends TestCase
         yield 'unrated products' => [0.0, 0.0];
         yield 'positive rating' => [4.5, 4.5];
         yield 'empty listing' => [null, null];
+        yield 'disabled filter leaves a custom maximum intact' => [-1.0, -1.0, false];
+        yield 'extension replaced the rating field' => [-1.0, -1.0, true, 'product.customFields.score'];
     }
 }

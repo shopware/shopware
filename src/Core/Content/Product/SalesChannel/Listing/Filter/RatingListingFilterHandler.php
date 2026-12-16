@@ -46,8 +46,12 @@ class RatingListingFilterHandler extends AbstractListingFilterHandler
     {
         $rating = $result->getAggregations()->get('rating');
 
-        // Legacy reviews can have negative scores. A negative maximum means no rating passed the previous lower bound.
-        if ($rating instanceof MaxResult && $rating->getMax() < 0) {
+        // Legacy reviews can have negative scores. If the maximum is negative, no rating qualifies.
+        if ($rating instanceof MaxResult
+            && $rating->getMax() < 0
+            && $request->request->get(self::FILTER_ENABLED_REQUEST_PARAM, true)
+            && $result->getCriteria()->getAggregation('rating')?->getField() === 'product.ratingAverage'
+        ) {
             $result->getAggregations()->add(new MaxResult('rating', null));
         }
     }

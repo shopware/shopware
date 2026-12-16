@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
@@ -24,6 +25,8 @@ use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachine
 
 /**
  * @experimental stableVersion:v6.8.0
+ *
+ * @deprecated tag:v6.8.0 - Will be removed, use the MCP tool `shopware-state-transition` ({@see StateTransitionTool}) instead
  */
 #[Package('framework')]
 #[McpTool(
@@ -73,6 +76,8 @@ class OrderStateTool extends McpToolResponse
         string $deliveryAction = '',
         bool $dryRun = true,
     ): McpToolResult {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedClassMessage(self::class, 'v6.8.0.0', StateTransitionTool::class));
+
         if ($orderNumber === '' && $orderId === '') {
             return $this->errorResult('Provide either orderNumber or orderId.');
         }

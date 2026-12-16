@@ -682,6 +682,11 @@ It used to count every value, so the result can be smaller than before when valu
 The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
 Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
 
+The deprecated tool `shopware-order-state` no longer wraps its transitions in one database transaction, because the flows, mails and webhooks of a transition cannot be rolled back.
+It applies the transitions one by one and still skips a record that does not offer the action.
+It stops at the first transition that fails and returns an error whose `details` lists every transition.
+Each transition carries a `status` of `applied`, `skipped`, `failed`, `notAttempted` or `indeterminate`, and the transitions applied before the failure are kept.
+
 ## API
 
 ### App template priority requires a value when set explicitly

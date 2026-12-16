@@ -7,6 +7,7 @@ use Mcp\Schema\Tool;
 use Mcp\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Tool\FeedbackTool;
@@ -124,6 +125,11 @@ class McpToolRegistrationTest extends TestCase
     #[DataProvider('stateTools')]
     public function testStateToolsDescribeEveryTransitionStatusAndTheRetryRule(string $toolName): void
     {
+        if ($toolName === 'shopware-order-state') {
+            // The deprecated tool is removed with the major flag.
+            Feature::skipTestIfActive('v6.8.0.0', $this);
+        }
+
         $description = $this->registry(self::ADMIN)->getTool($toolName)->tool->description;
         static::assertIsString($description);
 

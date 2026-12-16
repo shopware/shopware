@@ -562,7 +562,8 @@ return static function (ContainerConfigurator $container): void {
             service(McpStateTransitionService::class),
             service(McpToolErrorMapper::class),
         ])
-        ->tag('mcp.tool');
+        ->tag('mcp.tool')
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 
     $services->set(StateTransitionTool::class)
         ->args([

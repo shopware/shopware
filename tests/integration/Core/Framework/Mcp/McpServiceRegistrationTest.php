@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Command\DebugMcpCommand;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
@@ -91,6 +92,11 @@ class McpServiceRegistrationTest extends TestCase
     #[DataProvider('mcpServiceProvider')]
     public function testMcpServiceIsRegistered(string $serviceClass): void
     {
+        if ($serviceClass === OrderStateTool::class) {
+            // The deprecated tool is removed with the major flag.
+            Feature::skipTestIfActive('v6.8.0.0', $this);
+        }
+
         static::assertTrue(
             static::getContainer()->has($serviceClass),
             \sprintf('Service "%s" should be registered.', $serviceClass),

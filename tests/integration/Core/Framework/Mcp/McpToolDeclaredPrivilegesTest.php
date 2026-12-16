@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
@@ -95,6 +96,11 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     #[DataProvider('callProvider')]
     public function testACallNeedsExactlyTheDeclaredPrivileges(string $toolName, string $toolClass, array $arguments, array $privileges, array $reported = []): void
     {
+        if ($toolName === 'shopware-order-state') {
+            // The deprecated tool is removed with the major flag.
+            Feature::skipTestIfActive('v6.8.0.0', $this);
+        }
+
         $this->useContext($this->contextWith($privileges));
 
         static::assertSame($privileges, $this->enforcer()->requiredPrivileges($toolName, $arguments), 'The declaration of the tool differs from what the call needs.');
@@ -116,6 +122,11 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     #[DataProvider('callProvider')]
     public function testACallWithoutADeclaredPrivilegeNeverReachesTheTool(string $toolName, string $toolClass, array $arguments, array $privileges, array $reported = []): void
     {
+        if ($toolName === 'shopware-order-state') {
+            // The deprecated tool is removed with the major flag.
+            Feature::skipTestIfActive('v6.8.0.0', $this);
+        }
+
         $before = $this->writableState();
 
         foreach ($privileges as $missing) {
@@ -141,6 +152,10 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     {
         $declared = array_keys(static::getContainer()->getParameter('shopware.mcp.tool_privilege_rules'));
         $covered = array_unique(array_column(iterator_to_array(self::callProvider(), false), 0));
+        if (Feature::isActive('v6.8.0.0')) {
+            // The deprecated tool is removed with the major flag.
+            $covered = array_diff($covered, ['shopware-order-state']);
+        }
 
         sort($declared);
         sort($covered);

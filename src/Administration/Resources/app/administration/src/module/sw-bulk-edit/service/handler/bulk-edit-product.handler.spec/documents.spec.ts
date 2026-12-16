@@ -150,6 +150,28 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler document
         expect(payload).toEqual({});
     });
 
+    /**
+     * The API returns at most its max limit per search, even without a limit in the criteria.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24275
+     */
+    it('clears the documents of every page of the current language', async () => {
+        Shopware.Store.get('context').api.languageId = germanId;
+        const page = (id: string) => Object.assign([{ id, translations: [germanTranslations.manual_1] }], { total: 2 });
+        const search = jest.fn().mockResolvedValueOnce(page('manual_1')).mockResolvedValueOnce(page('manual_2'));
+        const handler = createHandler();
+        jest.spyOn(handler.repositoryFactory, 'create').mockReturnValue({ search });
+
+        const payload = await handler.buildBulkSyncPayload([
+            { type: 'clear', field: 'documents', mappingReferenceField: 'mediaId', value: null, onlyCurrentLanguage: true },
+        ]);
+
+        expect(payload['upsert-product_document'].payload).toEqual([
+            { id: 'manual_1', title: null, mediaId: null },
+            { id: 'manual_2', title: null, mediaId: null },
+        ]);
+    });
+
     /** @characterization */
     it('adds documents after the documents each product already has, unless it has the file already', async () => {
         const payload = await createHandler().buildBulkSyncPayload([

@@ -5,7 +5,12 @@ import { mount } from '@vue/test-utils';
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
 
-async function createWrapper({ mocks = {}, stubs = {}, search = () => Promise.resolve([]) } = {}) {
+async function createWrapper({
+    mocks = {},
+    stubs = {},
+    search = () => Promise.resolve([]),
+    buildSearchQueriesForEntity = (searchFields, term, criteria) => criteria,
+} = {}) {
     const repositoryClone = jest.fn(() => Promise.resolve({ id: 'new-promotion-id' }));
 
     return mount(await wrapTestComponent('sw-promotion-v2-list', { sync: true }), {
@@ -48,9 +53,7 @@ async function createWrapper({ mocks = {}, stubs = {}, search = () => Promise.re
                             name: searchRankingPoint.HIGH_SEARCH_RANKING,
                         });
                     },
-                    buildSearchQueriesForEntity: (searchFields, term, criteria) => {
-                        return criteria;
-                    },
+                    buildSearchQueriesForEntity,
                     isValidTerm: (term) => {
                         return term && term.trim().length >= 1;
                     },
@@ -147,19 +150,22 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list', () => {
 
     /** @characterization */
     it.activeFeatureFlags(['ENABLE_OPENSEARCH_FOR_ADMIN_API'])(
-        'should search promotions by the term when the Admin search uses Elasticsearch',
+        'should search promotions by the term without search ranking queries when the Admin search uses Elasticsearch',
         async () => {
             Shopware.Context.app.adminEsEnable = true;
             const search = jest.fn(() => Promise.resolve([]));
+            const buildSearchQueriesForEntity = jest.fn((searchFields, term, criteria) => criteria);
 
             await createWrapper({
                 search,
+                buildSearchQueriesForEntity,
                 mocks: { $route: { query: { term: 'summer' }, meta: { $module: { icon: 'regular-content' } } } },
             });
             await flushPromises();
             Shopware.Context.app.adminEsEnable = false;
 
             expect(search).toHaveBeenCalledWith(expect.objectContaining({ term: 'summer' }));
+            expect(buildSearchQueriesForEntity).not.toHaveBeenCalled();
         },
     );
 

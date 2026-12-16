@@ -1,0 +1,81 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Tests\Migration\Core\V6_7;
+
+use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
+use Shopware\Core\Migration\V6_7\Migration1796982643FixVietnamAndCambodiaPostalCodePatterns;
+use Shopware\Tests\Migration\MigrationTestTrait;
+
+/**
+ * @internal
+ */
+#[Package('fundamentals@discovery')]
+#[CoversClass(Migration1796982643FixVietnamAndCambodiaPostalCodePatterns::class)]
+class Migration1796982643FixVietnamAndCambodiaPostalCodePatternsTest extends TestCase
+{
+    use MigrationTestTrait;
+
+    private Connection $connection;
+
+    protected function setUp(): void
+    {
+        $this->connection = KernelLifecycleManager::getConnection();
+    }
+
+    public function testGetCreationTimestamp(): void
+    {
+        static::assertSame(1796982643, (new Migration1796982643FixVietnamAndCambodiaPostalCodePatterns())->getCreationTimestamp());
+    }
+
+    public function testUpdateReplacesTheOutdatedPatterns(): void
+    {
+        $this->setPattern('VN', '\d{6}');
+        $this->setPattern('KH', '\d{5}');
+
+        $migration = new Migration1796982643FixVietnamAndCambodiaPostalCodePatterns();
+        $migration->update($this->connection);
+        $migration->update($this->connection);
+
+        static::assertSame('\d{5,6}', $this->getPattern('VN'));
+        static::assertSame('\d{5,6}', $this->getPattern('KH'));
+    }
+
+    public function testUpdateKeepsCustomizedPatterns(): void
+    {
+        $this->setPattern('VN', 'CUSTOM-\d{3}');
+        $this->setPattern('KH', '\d{6}');
+
+        (new Migration1796982643FixVietnamAndCambodiaPostalCodePatterns())->update($this->connection);
+
+        static::assertSame('CUSTOM-\d{3}', $this->getPattern('VN'));
+        static::assertSame('\d{6}', $this->getPattern('KH'));
+    }
+
+    public function testUpdateLeavesOtherCountriesWithTheSamePatternAlone(): void
+    {
+        $this->setPattern('RU', '\d{6}');
+
+        (new Migration1796982643FixVietnamAndCambodiaPostalCodePatterns())->update($this->connection);
+
+        static::assertSame('\d{6}', $this->getPattern('RU'));
+    }
+
+    private function getPattern(string $iso): ?string
+    {
+        $pattern = $this->connection->fetchOne('SELECT `default_postal_code_pattern` FROM `country` WHERE `iso` = :iso', ['iso' => $iso]);
+
+        return $pattern === false ? null : $pattern;
+    }
+
+    private function setPattern(string $iso, string $pattern): void
+    {
+        $this->connection->executeStatement(
+            'UPDATE `country` SET `default_postal_code_pattern` = :pattern WHERE `iso` = :iso',
+            ['pattern' => $pattern, 'iso' => $iso]
+        );
+    }
+}

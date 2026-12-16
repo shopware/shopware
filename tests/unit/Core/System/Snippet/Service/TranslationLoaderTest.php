@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\System\Snippet\Service;
 
 use GuzzleHttp\Client;
+use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Promise\Create;
@@ -31,12 +32,15 @@ use Shopware\Core\System\Snippet\DataTransfer\PluginMapping\PluginMapping;
 use Shopware\Core\System\Snippet\DataTransfer\PluginMapping\PluginMappingCollection;
 use Shopware\Core\System\Snippet\Event\TranslationLoadedEvent;
 use Shopware\Core\System\Snippet\Service\TranslationLoader;
+use Shopware\Core\System\Snippet\Service\TranslationSourceResolver;
 use Shopware\Core\System\Snippet\SnippetException;
 use Shopware\Core\System\Snippet\Struct\TranslationConfig;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Tests\Unit\Core\System\Snippet\Mock\TestPlugin;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Filesystem\Path;
 
@@ -81,6 +85,8 @@ class TranslationLoaderTest extends TestCase
     private TranslationConfig $config;
 
     private EventDispatcher $eventDispatcher;
+
+    private string $shopwareVersion = '6.7.9999999.9999999-dev';
 
     protected function setUp(): void
     {
@@ -184,6 +190,32 @@ class TranslationLoaderTest extends TestCase
         sort($expectedFiles);
 
         static::assertSame($expectedFiles, $writtenFiles);
+    }
+
+    public function testDownloadRequestsTheFilesOfThePackageTheInstallationReadsFrom(): void
+    {
+        $this->shopwareVersion = '6.7.16.2';
+        $this->config = new TranslationConfig(
+            new Uri('http://localhost:8000'),
+            ['es-ES'],
+            [],
+            new LanguageDtoCollection([new Language('es-ES', 'Español')]),
+            new PluginMappingCollection(),
+            new Uri('http://localhost:8000/metadata.json'),
+            [],
+            packageFilesUrl: new Uri('http://localhost:8000/packages'),
+        );
+
+        $this->getTranslationLoader()->download('es-ES');
+
+        $requestedUrls = $this->requestedUrls;
+        sort($requestedUrls);
+
+        static::assertSame([
+            'http://localhost:8000/packages/v6.7.16.2/translations/es-ES/Platform/Administration/administration.json',
+            'http://localhost:8000/packages/v6.7.16.2/translations/es-ES/Platform/Core/messages.json',
+            'http://localhost:8000/packages/v6.7.16.2/translations/es-ES/Platform/Storefront/storefront.json',
+        ], $requestedUrls);
     }
 
     public function testDownloadRequestsEachFileFromItsPathInTheRepository(): void
@@ -669,6 +701,14 @@ class TranslationLoaderTest extends TestCase
             })]),
             config: $this->config,
             eventDispatcher: $this->eventDispatcher,
+            sourceResolver: new TranslationSourceResolver(
+                $this->config,
+                static::createStub(ClientInterface::class),
+                new ArrayAdapter(),
+                shopwareVersion: $this->shopwareVersion,
+                releasePackageEnforced: true,
+                systemConfigService: new StaticSystemConfigService(),
+            ),
         );
     }
 

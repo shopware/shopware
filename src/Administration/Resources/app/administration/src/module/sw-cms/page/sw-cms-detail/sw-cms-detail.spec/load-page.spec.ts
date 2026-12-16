@@ -26,12 +26,18 @@ describe('module/sw-cms/page/sw-cms-detail/load-page', () => {
         it.each([
             ['without a response', {}],
             ['with an empty status text, as over HTTP/2', { response: { statusText: '' } }],
-        ])('shows the error when the request fails %s', async (_, failure) => {
+        ])('says that the layout could not be loaded when the request fails %s', async (_, failure) => {
             // The editor logs every load error as a warning.
             jest.spyOn(console, 'warn').mockImplementation(() => {});
             await openLayoutEditor(() => Promise.reject(Object.assign(new Error('Network Error'), failure)));
 
-            expect(notifications()).toEqual([expect.objectContaining({ variant: 'error', message: 'Network Error' })]);
+            expect(notifications()).toEqual([
+                expect.objectContaining({
+                    variant: 'error',
+                    title: 'Network Error',
+                    message: 'sw-cms.detail.notification.messageLayoutNotLoaded',
+                }),
+            ]);
         });
 
         /** @characterization */

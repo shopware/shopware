@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Hydration\DataLoader;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\AbstractContentDataLoaderConfig;
@@ -29,7 +30,7 @@ class DataLoaderConfigSerializerProviderTest extends TestCase
         $serializer->method('decode')
             ->willReturn($config);
 
-        $locator = new ServiceLocator(['entity' => fn () => $serializer]);
+        $locator = new ServiceLocator(['entity' => fn (): Stub => $serializer]);
         $provider = new DataLoaderConfigSerializerProvider($locator);
 
         $result = $provider->decode('entity', ['key' => 'value']);
@@ -47,7 +48,7 @@ class DataLoaderConfigSerializerProviderTest extends TestCase
         $serializer->method('encode')
             ->willReturn($encoded);
 
-        $locator = new ServiceLocator(['entity' => fn () => $serializer]);
+        $locator = new ServiceLocator(['entity' => fn (): Stub => $serializer]);
         $provider = new DataLoaderConfigSerializerProvider($locator);
 
         $result = $provider->encode('entity', $config);
@@ -88,7 +89,7 @@ class DataLoaderConfigSerializerProviderTest extends TestCase
         $serializer->method('decode')
             ->willThrowException($domainException);
 
-        $locator = new ServiceLocator(['navigation' => fn () => $serializer]);
+        $locator = new ServiceLocator(['navigation' => fn (): Stub => $serializer]);
         $provider = new DataLoaderConfigSerializerProvider($locator);
 
         try {
@@ -109,7 +110,7 @@ class DataLoaderConfigSerializerProviderTest extends TestCase
         $serializer->method('decode')
             ->willThrowException($original);
 
-        $locator = new ServiceLocator(['entity' => fn () => $serializer]);
+        $locator = new ServiceLocator(['entity' => fn (): Stub => $serializer]);
         $provider = new DataLoaderConfigSerializerProvider($locator);
 
         try {
@@ -127,7 +128,7 @@ class DataLoaderConfigSerializerProviderTest extends TestCase
         $original = ContentSystemException::invalidFieldValueType('config', 'array', 'string');
         $serializer->method('encode')->willThrowException($original);
 
-        $provider = new DataLoaderConfigSerializerProvider(new ServiceLocator(['entity' => static fn () => $serializer]));
+        $provider = new DataLoaderConfigSerializerProvider(new ServiceLocator(['entity' => static fn (): Stub => $serializer]));
 
         try {
             $provider->encode('entity', static::createStub(AbstractContentDataLoaderConfig::class));
@@ -144,7 +145,7 @@ class DataLoaderConfigSerializerProviderTest extends TestCase
         $serializer = static::createStub(AbstractContentDataLoaderConfigSerializer::class);
         $serializer->method('encode')->willThrowException($domainException);
 
-        $provider = new DataLoaderConfigSerializerProvider(new ServiceLocator(['entity' => static fn () => $serializer]));
+        $provider = new DataLoaderConfigSerializerProvider(new ServiceLocator(['entity' => static fn (): Stub => $serializer]));
 
         try {
             $provider->encode('entity', static::createStub(AbstractContentDataLoaderConfig::class));
@@ -161,7 +162,7 @@ class DataLoaderConfigSerializerProviderTest extends TestCase
         $serializer = static::createStub(AbstractContentDataLoaderConfigSerializer::class);
         $serializer->method('encode')->willThrowException(new \RuntimeException('boom'));
 
-        $provider = new DataLoaderConfigSerializerProvider(new ServiceLocator(['entity' => static fn () => $serializer]));
+        $provider = new DataLoaderConfigSerializerProvider(new ServiceLocator(['entity' => static fn (): Stub => $serializer]));
 
         $this->expectException(\RuntimeException::class);
         $provider->encode('entity', static::createStub(AbstractContentDataLoaderConfig::class));

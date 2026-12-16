@@ -1,0 +1,5 @@
+meta:
+  label: Image
+properties:
+  mediaId:
+    type: string

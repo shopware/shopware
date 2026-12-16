@@ -1,0 +1,2 @@
+properties:
+  areas: { type: array, items: { type: array, items: string } }

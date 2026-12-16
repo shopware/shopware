@@ -157,7 +157,7 @@ class PersistedLayoutMutatorTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, bool}>
+     * @return iterable<string, array{non-empty-string, bool}>
      */
     public static function guardedWriteProvider(): iterable
     {
@@ -165,6 +165,9 @@ class PersistedLayoutMutatorTest extends TestCase
         yield 'a draft mutation' => ['appendRevision', true];
     }
 
+    /**
+     * @param non-empty-string $writeMethod
+     */
     #[DataProvider('guardedWriteProvider')]
     #[TestDox('rejects $_dataName by a caller lacking the declared write privilege with a 403 before anything is read or written')]
     public function testRejectsACallerLackingTheWritePrivilegeFirst(string $writeMethod, bool $draft): void

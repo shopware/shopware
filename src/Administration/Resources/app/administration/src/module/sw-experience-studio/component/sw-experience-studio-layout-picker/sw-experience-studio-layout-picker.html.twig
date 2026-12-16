@@ -90,7 +90,10 @@
                 </sw-modal>
             </template>
         </sw-data-grid>
-        <sw-loader v-else-if="isLoading" />
+        <mt-loader
+            v-else-if="isLoading"
+            :backdrop="false"
+        />
         <mt-empty-state
             v-else-if="!isLoading"
             icon="regular-palette"

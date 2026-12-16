@@ -92,7 +92,7 @@ class DatabaseBindingSpecificationLoader extends AbstractContentSystemBindingSpe
         }
 
         return array_map(
-            static fn (ResolvedBindingSpecificationDto $resolvedDto) => $resolvedDto->toSpecification(),
+            static fn (ResolvedBindingSpecificationDto $resolvedDto): BindingSpecification => $resolvedDto->toSpecification(),
             $resolved,
         );
     }

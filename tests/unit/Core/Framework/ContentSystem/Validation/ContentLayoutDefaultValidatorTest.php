@@ -146,7 +146,7 @@ class ContentLayoutDefaultValidatorTest extends TestCase
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchFirstColumn')->willReturn(array_map(
-            static fn (string $layoutId) => json_encode(['_value' => $layoutId], \JSON_THROW_ON_ERROR),
+            static fn (string $layoutId): string => json_encode(['_value' => $layoutId], \JSON_THROW_ON_ERROR),
             $configuredDefaults,
         ));
 

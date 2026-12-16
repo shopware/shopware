@@ -11,6 +11,7 @@ use Shopware\Core\Framework\ContentSystem\Binding\DefaultBindingSpecificationSyn
 use Shopware\Core\Framework\ContentSystem\Binding\Loader\YamlBindingSpecificationLoader;
 use Shopware\Core\Framework\ContentSystem\Binding\Serialization\BindingSpecificationCanonicalizer;
 use Shopware\Core\Framework\ContentSystem\Binding\Serialization\BindingSpecificationSerializer;
+use Shopware\Core\Framework\ContentSystem\Binding\Specification\BindingSpecification;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\ElementTypeNameResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\ElementTypeSourceDirectory;
@@ -25,7 +26,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
-use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -37,28 +37,14 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 #[CoversClass(YamlBindingSpecificationLoader::class)]
 class YamlBindingSpecificationLoaderTest extends TestCase
 {
-    private string $tempDir = '';
-
-    protected function setUp(): void
-    {
-        $this->tempDir = sys_get_temp_dir() . '/yaml-binding-specification-loader-test-' . getmypid();
-        mkdir($this->tempDir, 0777, true);
-    }
-
-    protected function tearDown(): void
-    {
-        (new Filesystem())->remove($this->tempDir);
-    }
+    private const FIXTURES_DIR = __DIR__ . '/_fixtures';
 
     #[TestDox('loads an inline binding whose implicit type is resolved from the file path and directory prefix')]
     public function testLoadsInlineBindingWithImplicitTypeFromPathAndPrefix(): void
     {
         // A file media/image.yaml under prefix "Sw" yields type "Sw:Media:Image" (ElementTypeNameResolver's
         // kebab-to-PascalCase, colon-joined, prefixed rule).
-        mkdir($this->tempDir . '/media', 0777, true);
-        file_put_contents($this->tempDir . '/media/image.yaml', "meta:\n  label: Image\nbindings:\n  image-binding:\n    label: \"Image binding\"\n");
-
-        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $this->tempDir, 'Sw')]);
+        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', self::FIXTURES_DIR . '/implicit-type-from-path', 'Sw')]);
 
         $specifications = $loader->load();
 
@@ -71,31 +57,21 @@ class YamlBindingSpecificationLoaderTest extends TestCase
     #[TestDox('allows two different sources to each ship the same bare id without throwing')]
     public function testAllowsSameBareIdAcrossDifferentSources(): void
     {
-        $dirA = $this->tempDir . '/a';
-        $dirB = $this->tempDir . '/b';
-        mkdir($dirA . '/media', 0777, true);
-        mkdir($dirB . '/media', 0777, true);
-        file_put_contents($dirA . '/media/image.yaml', "bindings:\n  shared:\n    label: a\n");
-        file_put_contents($dirB . '/media/image.yaml', "bindings:\n  shared:\n    label: b\n");
-
         $loader = $this->createLoader([
-            new ElementTypeSourceDirectory('source-a', $dirA, 'Sw'),
-            new ElementTypeSourceDirectory('source-b', $dirB, 'Sw'),
+            new ElementTypeSourceDirectory('source-a', self::FIXTURES_DIR . '/same-id-across-sources/a', 'Sw'),
+            new ElementTypeSourceDirectory('source-b', self::FIXTURES_DIR . '/same-id-across-sources/b', 'Sw'),
         ]);
 
         $specifications = $loader->load();
 
         static::assertCount(2, $specifications);
-        static::assertSame(['source-a', 'source-b'], array_map(static fn ($specification) => $specification->source(), $specifications));
+        static::assertSame(['source-a', 'source-b'], array_map(static fn (BindingSpecification $specification): string => $specification->source(), $specifications));
     }
 
     #[TestDox('skips an element-type file that carries no bindings section')]
     public function testSkipsTypeFileWithoutBindingsSection(): void
     {
-        mkdir($this->tempDir . '/media', 0777, true);
-        file_put_contents($this->tempDir . '/media/image.yaml', "meta:\n  label: Image\nproperties:\n  mediaId:\n    type: string\n");
-
-        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $this->tempDir, 'Sw')]);
+        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', self::FIXTURES_DIR . '/without-bindings-section', 'Sw')]);
 
         static::assertSame([], $loader->load());
     }
@@ -111,9 +87,7 @@ class YamlBindingSpecificationLoaderTest extends TestCase
     #[TestDox('returns an empty array for a directory that exists but holds no YAML files')]
     public function testReturnsEmptyForDirectoryWithoutYaml(): void
     {
-        file_put_contents($this->tempDir . '/notes.txt', 'not a yaml file');
-
-        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $this->tempDir, 'Sw')]);
+        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', self::FIXTURES_DIR . '/without-yaml', 'Sw')]);
 
         static::assertSame([], $loader->load());
     }
@@ -122,10 +96,8 @@ class YamlBindingSpecificationLoaderTest extends TestCase
     public function testLoadsIdAtExactlyMaxLength(): void
     {
         $id = str_repeat('a', 255);
-        mkdir($this->tempDir . '/media', 0777, true);
-        file_put_contents($this->tempDir . '/media/image.yaml', "bindings:\n  {$id}:\n    label: x\n");
 
-        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $this->tempDir, 'Sw')]);
+        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', self::FIXTURES_DIR . '/id-at-max-length', 'Sw')]);
 
         $specifications = $loader->load();
 
@@ -136,14 +108,8 @@ class YamlBindingSpecificationLoaderTest extends TestCase
     #[TestDox('round-trips a synthesized default specification through load preserving source-qualified id, type, label, canonicalized resolves, and isDefault()')]
     public function testSynthesizedDefaultRoundTripsLoad(): void
     {
-        mkdir($this->tempDir . '/media', 0777, true);
-        file_put_contents(
-            $this->tempDir . '/media/image.yaml',
-            "meta:\n  label: Image\nproperties:\n  media:\n    type: Shopware\\Core\\Content\\Media\\MediaEntity\n    resolvedBy: mediaId\n",
-        );
-
         $loader = new YamlBindingSpecificationLoader(
-            [new ElementTypeSourceDirectory('core', $this->tempDir, 'Sw')],
+            [new ElementTypeSourceDirectory('core', self::FIXTURES_DIR . '/synthesized-default', 'Sw')],
             new ElementTypeNameResolver(),
             new DefaultBindingSpecificationSynthesizer(),
             new BindingSpecificationSerializer(),
@@ -169,13 +135,12 @@ class YamlBindingSpecificationLoaderTest extends TestCase
 
     #[DataProvider('throwsOnLoadFailureProvider')]
     #[TestDox('throws bindingSpecificationLoadFailed for $_dataName')]
-    public function testThrowsOnLoadFailure(string $relativePath, string $body, string $reason): void
+    public function testThrowsOnLoadFailure(string $fixture, string $relativePath, string $reason): void
     {
-        $fullPath = $this->tempDir . '/' . $relativePath;
-        mkdir(\dirname($fullPath), 0777, true);
-        file_put_contents($fullPath, $body);
+        $directory = self::FIXTURES_DIR . '/' . $fixture;
+        $fullPath = $directory . '/' . $relativePath;
 
-        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $this->tempDir, 'Sw')]);
+        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $directory, 'Sw')]);
 
         $this->expectExceptionObject(
             ContentSystemException::bindingSpecificationLoadFailed($fullPath, $reason)
@@ -190,11 +155,7 @@ class YamlBindingSpecificationLoaderTest extends TestCase
         // *.yaml files are collected before *.yml files (two findFiles passes), so image.yaml deterministically
         // registers "shared" first; banner.yml's duplicate must surface as the duplicate error, not as the
         // shape error its non-map entry would otherwise produce.
-        mkdir($this->tempDir . '/media', 0777, true);
-        file_put_contents($this->tempDir . '/media/image.yaml', "bindings:\n  shared:\n    label: a\n");
-        file_put_contents($this->tempDir . '/media/banner.yml', "bindings:\n  shared: not-a-map\n");
-
-        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $this->tempDir, 'Sw')]);
+        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', self::FIXTURES_DIR . '/duplicate-id-before-shape-validation', 'Sw')]);
 
         $this->expectExceptionObject(ContentSystemException::bindingSpecificationDuplicate('shared', 'image.yaml', 'banner.yml'));
 
@@ -204,16 +165,9 @@ class YamlBindingSpecificationLoaderTest extends TestCase
     #[TestDox('throws when the same source ships the same id across two directories')]
     public function testThrowsOnSameSourceAcrossDifferentDirectories(): void
     {
-        $dirA = $this->tempDir . '/a';
-        $dirB = $this->tempDir . '/b';
-        mkdir($dirA . '/media', 0777, true);
-        mkdir($dirB . '/hero', 0777, true);
-        file_put_contents($dirA . '/media/image.yaml', "bindings:\n  shared:\n    label: a\n");
-        file_put_contents($dirB . '/hero/banner.yaml', "bindings:\n  shared:\n    label: b\n");
-
         $loader = $this->createLoader([
-            new ElementTypeSourceDirectory('source-a', $dirA, 'Sw'),
-            new ElementTypeSourceDirectory('source-a', $dirB, 'Sw'),
+            new ElementTypeSourceDirectory('source-a', self::FIXTURES_DIR . '/same-source-across-directories/a', 'Sw'),
+            new ElementTypeSourceDirectory('source-a', self::FIXTURES_DIR . '/same-source-across-directories/b', 'Sw'),
         ]);
 
         $this->expectExceptionObject(
@@ -225,12 +179,9 @@ class YamlBindingSpecificationLoaderTest extends TestCase
 
     #[DataProvider('rejectsInlineEntryWithForbiddenKeyProvider')]
     #[TestDox('rejects an inline entry that declares $_dataName')]
-    public function testRejectsInlineEntryWithForbiddenKey(string $forbiddenKey, string $yamlValue, string $expectedMessage): void
+    public function testRejectsInlineEntryWithForbiddenKey(string $fixture, string $expectedMessage): void
     {
-        mkdir($this->tempDir . '/media', 0777, true);
-        file_put_contents($this->tempDir . '/media/image.yaml', "bindings:\n  image-binding:\n    {$forbiddenKey}: {$yamlValue}\n    label: x\n");
-
-        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $this->tempDir, 'Sw')]);
+        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', self::FIXTURES_DIR . '/' . $fixture, 'Sw')]);
 
         $this->expectExceptionObject(ContentSystemException::bindingSpecificationCanonicalizationFailed('image-binding', $expectedMessage));
 
@@ -240,14 +191,13 @@ class YamlBindingSpecificationLoaderTest extends TestCase
     #[TestDox('fails hard on unparsable YAML, surfacing the file path')]
     public function testFailsOnUnparsableYaml(): void
     {
-        mkdir($this->tempDir . '/media', 0777, true);
-        file_put_contents($this->tempDir . '/media/broken.yaml', "id: \"unterminated\n  bad: [");
+        $directory = self::FIXTURES_DIR . '/unparsable-yaml';
 
-        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $this->tempDir, 'Sw')]);
+        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $directory, 'Sw')]);
 
         $this->expectException(ContentSystemException::class);
         $this->expectExceptionMessageMatches('/Invalid YAML syntax/');
-        $this->expectExceptionMessageMatches('/' . preg_quote($this->tempDir . '/media/broken.yaml', '/') . '/');
+        $this->expectExceptionMessageMatches('/' . preg_quote($directory . '/media/broken.yaml', '/') . '/');
 
         $loader->load();
     }
@@ -257,8 +207,7 @@ class YamlBindingSpecificationLoaderTest extends TestCase
     {
         // The implicit type is registered (stub) and the entry carries no sugared resolves, so canonicalization
         // is a no-op.
-        mkdir($this->tempDir . '/media', 0777, true);
-        file_put_contents($this->tempDir . '/media/image.yaml', "bindings:\n  broken:\n    label: x\n");
+        $directory = self::FIXTURES_DIR . '/malformed-specification';
 
         // Stub the validator to report one violation: this tests the loader's throw-on-violations wiring
         // (it surfaces the violation path via the load failure). The real constraint that would
@@ -268,9 +217,9 @@ class YamlBindingSpecificationLoaderTest extends TestCase
         ]);
         $failing = static::createStub(ValidatorInterface::class);
         $failing->method('validate')->willReturn($violations);
-        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $this->tempDir, 'Sw')], $failing);
+        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $directory, 'Sw')], $failing);
 
-        $this->expectExceptionObject(ContentSystemException::bindingSpecificationLoadFailed($this->tempDir, ContentSystemException::violationMessages($violations)));
+        $this->expectExceptionObject(ContentSystemException::bindingSpecificationLoadFailed($directory, ContentSystemException::violationMessages($violations)));
 
         $loader->load();
     }
@@ -281,12 +230,11 @@ class YamlBindingSpecificationLoaderTest extends TestCase
         // The type name is reserved unconditionally, independent of whether the file synthesizes a default:
         // this fixture declares no properties at all, so it synthesizes nothing, yet the reserved-id guard
         // still fires.
-        mkdir($this->tempDir . '/media', 0777, true);
-        file_put_contents($this->tempDir . '/media/image.yaml', "bindings:\n  \"Sw:Media:Image\":\n    label: x\n");
+        $directory = self::FIXTURES_DIR . '/reserved-implicit-type-id';
 
-        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $this->tempDir, 'Sw')]);
+        $loader = $this->createLoader([new ElementTypeSourceDirectory('core', $directory, 'Sw')]);
 
-        $path = $this->tempDir . '/media/image.yaml';
+        $path = $directory . '/media/image.yaml';
         $this->expectExceptionObject(ContentSystemException::bindingSpecificationReservedId('Sw:Media:Image', 'Sw:Media:Image', $path));
 
         $loader->load();
@@ -299,16 +247,8 @@ class YamlBindingSpecificationLoaderTest extends TestCase
         // synthesized "Sw:Media:Image" default first; the authored entry in the .yml file then collides in the
         // bindings loop (the $seenIds[$id] duplicate check). The authored file's own implicit type is "Sw:Hero:Banner",
         // so the reserved-id check ($id === implicitType) passes and the duplicate check is what fires.
-        mkdir($this->tempDir . '/media', 0777, true);
-        mkdir($this->tempDir . '/hero', 0777, true);
-        file_put_contents(
-            $this->tempDir . '/media/image.yaml',
-            "properties:\n  media:\n    type: Shopware\\Core\\Content\\Media\\MediaEntity\n    resolvedBy: mediaId\n",
-        );
-        file_put_contents($this->tempDir . '/hero/banner.yml', "bindings:\n  \"Sw:Media:Image\":\n    label: x\n");
-
         $loader = new YamlBindingSpecificationLoader(
-            [new ElementTypeSourceDirectory('core', $this->tempDir, 'Sw')],
+            [new ElementTypeSourceDirectory('core', self::FIXTURES_DIR . '/synthesized-default-then-authored-collision', 'Sw')],
             new ElementTypeNameResolver(),
             new DefaultBindingSpecificationSynthesizer(),
             new BindingSpecificationSerializer(),
@@ -327,16 +267,8 @@ class YamlBindingSpecificationLoaderTest extends TestCase
         // The authored file is *.yaml, so it registers "Sw:Media:Image" first (its own implicit type "Sw:Hero:Banner"
         // clears the reserved-id check); the resolvedBy file is *.yml, processed second, and its synthesized default
         // collides in the synthesized branch (the $seenIds[$implicitType] check) before that entry is canonicalized.
-        mkdir($this->tempDir . '/media', 0777, true);
-        mkdir($this->tempDir . '/hero', 0777, true);
-        file_put_contents($this->tempDir . '/hero/banner.yaml', "bindings:\n  \"Sw:Media:Image\":\n    label: x\n");
-        file_put_contents(
-            $this->tempDir . '/media/image.yml',
-            "properties:\n  media:\n    type: Shopware\\Core\\Content\\Media\\MediaEntity\n    resolvedBy: mediaId\n",
-        );
-
         $loader = new YamlBindingSpecificationLoader(
-            [new ElementTypeSourceDirectory('core', $this->tempDir, 'Sw')],
+            [new ElementTypeSourceDirectory('core', self::FIXTURES_DIR . '/authored-id-then-synthesized-default-collision', 'Sw')],
             new ElementTypeNameResolver(),
             new DefaultBindingSpecificationSynthesizer(),
             new BindingSpecificationSerializer(),
@@ -354,22 +286,23 @@ class YamlBindingSpecificationLoaderTest extends TestCase
      */
     public static function throwsOnLoadFailureProvider(): iterable
     {
-        yield 'blank id' => ['media/image.yaml', "bindings:\n  \"\":\n    label: x\n", 'missing or empty "id"'];
+        yield 'blank id' => ['blank-id', 'media/image.yaml', 'missing or empty "id"'];
         // A numeric YAML key decodes to a PHP int map key, so assertValidId sees a non-string id.
-        yield 'non-string id' => ['media/image.yaml', "bindings:\n  123:\n    label: x\n", 'missing or empty "id"'];
-        yield 'id exceeds max length' => ['media/image.yaml', "bindings:\n  " . str_repeat('a', 256) . ":\n    label: x\n", 'id exceeds the maximum length of 255 characters'];
-        yield 'scalar body' => ['media/scalar.yaml', 'just a string', 'YAML file must contain an array/map, got string'];
-        yield 'bindings section is not a map' => ['media/image.yaml', "bindings: not-a-map\n", 'the "bindings" section must be a map of specification id to entry, got string'];
-        yield 'bindings entry is not a map' => ['media/image.yaml', "bindings:\n  image-binding: not-a-map\n", 'the "bindings" entry "image-binding" must be a map, got string'];
+        yield 'non-string id' => ['non-string-id', 'media/image.yaml', 'missing or empty "id"'];
+        // The fixture's id is 256 characters long, one over the maximum.
+        yield 'id exceeds max length' => ['id-exceeds-max-length', 'media/image.yaml', 'id exceeds the maximum length of 255 characters'];
+        yield 'scalar body' => ['scalar-body', 'media/scalar.yaml', 'YAML file must contain an array/map, got string'];
+        yield 'bindings section is not a map' => ['bindings-not-a-map', 'media/image.yaml', 'the "bindings" section must be a map of specification id to entry, got string'];
+        yield 'bindings entry is not a map' => ['bindings-entry-not-a-map', 'media/image.yaml', 'the "bindings" entry "image-binding" must be a map, got string'];
     }
 
     /**
-     * @return iterable<string, array{string, string, string}>
+     * @return iterable<string, array{string, string}>
      */
     public static function rejectsInlineEntryWithForbiddenKeyProvider(): iterable
     {
-        yield 'explicit type' => ['type', 'Sw:Media:Image', 'an inline binding entry must not declare "type"; the type is implicit from the containing element-type file.'];
-        yield 'explicit id' => ['id', 'something-else', 'an inline binding entry must not declare "id"; the map key is the id.'];
+        yield 'explicit type' => ['explicit-type', 'an inline binding entry must not declare "type"; the type is implicit from the containing element-type file.'];
+        yield 'explicit id' => ['explicit-id', 'an inline binding entry must not declare "id"; the map key is the id.'];
     }
 
     /**

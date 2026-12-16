@@ -12,7 +12,6 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\ElementTypeSourceDi
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\YamlTypeLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Serialization\ElementTypeSpecificationSerializer;
 use Shopware\Core\Framework\Log\Package;
-use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Validation;
 
@@ -27,20 +26,7 @@ class YamlTypeLoaderTest extends TestCase
 
     private const PLUGIN_TYPES_DIR = __DIR__ . '/fixtures/test-plugin/Resources/content-system/types';
 
-    private const MINIMAL_VALID_YAML = "meta:\n  label: \"Test\"\n  description: \"Test.\"\n";
-
-    private string $tempDir = '';
-
-    protected function setUp(): void
-    {
-        $this->tempDir = sys_get_temp_dir() . '/yaml-type-loader-test-' . getmypid();
-        mkdir($this->tempDir, 0777, true);
-    }
-
-    protected function tearDown(): void
-    {
-        (new Filesystem())->remove($this->tempDir);
-    }
+    private const FIXTURES_DIR = __DIR__ . '/fixtures';
 
     #[TestDox('returns specifications from all configured directories with their source labels')]
     public function testLoadsSpecificationsFromInjectedDirectories(): void
@@ -208,10 +194,7 @@ class YamlTypeLoaderTest extends TestCase
     #[TestDox('returns the directory\'s specifications keyed by their resolved type name, the overlay shape')]
     public function testLoadsOverlayKeyedByResolvedTypeName(): void
     {
-        file_put_contents($this->tempDir . '/button.yaml', self::MINIMAL_VALID_YAML);
-        file_put_contents($this->tempDir . '/card.yaml', self::MINIMAL_VALID_YAML);
-
-        $overlay = $this->createLoader([])->loadOverlayFromDirectory($this->tempDir, 'test-source', 'Sw');
+        $overlay = $this->createLoader([])->loadOverlayFromDirectory(self::FIXTURES_DIR . '/overlay', 'test-source', 'Sw');
 
         static::assertCount(2, $overlay);
         static::assertArrayHasKey('Sw:Button', $overlay);
@@ -242,7 +225,7 @@ class YamlTypeLoaderTest extends TestCase
     public function testReturnsEmptyArrayForDirectoryWithoutYamlFiles(): void
     {
         $loader = $this->createLoader([
-            new ElementTypeSourceDirectory('empty', $this->tempDir, 'X'),
+            new ElementTypeSourceDirectory('empty', self::FIXTURES_DIR . '/empty', 'X'),
         ]);
 
         static::assertSame([], $loader->load());
@@ -251,13 +234,8 @@ class YamlTypeLoaderTest extends TestCase
     #[TestDox('throws duplicate exception when the same type name exists in two different directories')]
     public function testThrowsForCrossDirectoryDuplicateTypeName(): void
     {
-        $dirA = $this->tempDir . '/dir-a';
-        $dirB = $this->tempDir . '/dir-b';
-        mkdir($dirA, 0777, true);
-        mkdir($dirB, 0777, true);
-
-        file_put_contents($dirA . '/dup.yaml', self::MINIMAL_VALID_YAML);
-        file_put_contents($dirB . '/dup.yaml', self::MINIMAL_VALID_YAML);
+        $dirA = self::FIXTURES_DIR . '/cross-directory-duplicate/dir-a';
+        $dirB = self::FIXTURES_DIR . '/cross-directory-duplicate/dir-b';
 
         $loader = $this->createLoader([
             new ElementTypeSourceDirectory('source-a', $dirA, 'Sw'),
@@ -273,11 +251,8 @@ class YamlTypeLoaderTest extends TestCase
     #[TestDox('throws duplicate exception when yaml and yml files resolve to the same type name')]
     public function testThrowsForDuplicateTypeNamesInSameDirectory(): void
     {
-        file_put_contents($this->tempDir . '/button.yaml', self::MINIMAL_VALID_YAML);
-        file_put_contents($this->tempDir . '/button.yml', self::MINIMAL_VALID_YAML);
-
         $loader = $this->createLoader([
-            new ElementTypeSourceDirectory('source', $this->tempDir, 'Sw'),
+            new ElementTypeSourceDirectory('source', self::FIXTURES_DIR . '/same-directory-duplicate', 'Sw'),
         ]);
 
         $this->expectExceptionObject(
@@ -289,30 +264,30 @@ class YamlTypeLoaderTest extends TestCase
     #[TestDox('throws when file contains unparsable content')]
     public function testThrowsForUnparsableFileContent(): void
     {
-        file_put_contents($this->tempDir . '/bad.yaml', "meta:\n  label: \"Bad\n  broken: [");
+        $directory = self::FIXTURES_DIR . '/unparsable';
 
         $loader = $this->createLoader([
-            new ElementTypeSourceDirectory('source', $this->tempDir, 'Sw'),
+            new ElementTypeSourceDirectory('source', $directory, 'Sw'),
         ]);
 
         // Parse message varies by Symfony version, so assert file path + error prefix
         $this->expectException(ContentSystemException::class);
-        $this->expectExceptionMessageMatches('/' . preg_quote($this->tempDir . '/bad.yaml', '/') . '/');
+        $this->expectExceptionMessageMatches('/' . preg_quote($directory . '/bad.yaml', '/') . '/');
         $loader->load();
     }
 
     #[TestDox('throws when file content is scalar instead of a map')]
     public function testThrowsWhenFileContentIsScalar(): void
     {
-        file_put_contents($this->tempDir . '/scalar.yaml', 'just a string');
+        $directory = self::FIXTURES_DIR . '/scalar';
 
         $loader = $this->createLoader([
-            new ElementTypeSourceDirectory('source', $this->tempDir, 'Sw'),
+            new ElementTypeSourceDirectory('source', $directory, 'Sw'),
         ]);
 
         $this->expectExceptionObject(
             ContentSystemException::elementTypeLoadFailed(
-                $this->tempDir . '/scalar.yaml',
+                $directory . '/scalar.yaml',
                 'YAML file must contain an array/map, got string'
             )
         );
@@ -320,15 +295,13 @@ class YamlTypeLoaderTest extends TestCase
     }
 
     #[DataProvider('malformedSchemaProvider')]
-    public function testWrapsDeserializationFailuresWithFileContext(string $schema): void
+    public function testWrapsDeserializationFailuresWithFileContext(string $fixture): void
     {
-        $filesystem = new Filesystem();
-        $filesystem->mkdir($this->tempDir . '/nested');
-        $file = $this->tempDir . '/nested/invalid.yaml';
-        $filesystem->dumpFile($file, $schema);
+        $directory = self::FIXTURES_DIR . '/malformed-schema/' . $fixture;
+        $file = $directory . '/nested/invalid.yaml';
 
         try {
-            $this->createLoader([new ElementTypeSourceDirectory('source', $this->tempDir, 'Sw')])->load();
+            $this->createLoader([new ElementTypeSourceDirectory('source', $directory, 'Sw')])->load();
             static::fail('Expected the invalid schema to abort the load.');
         } catch (ContentSystemException $exception) {
             static::assertSame(ContentSystemException::ELEMENT_TYPE_LOAD_FAILED, $exception->getErrorCode());
@@ -340,23 +313,22 @@ class YamlTypeLoaderTest extends TestCase
     }
 
     /**
+     * Each case names a fixture directory under fixtures/malformed-schema holding nested/invalid.yaml.
+     *
      * @return iterable<string, array{string}>
      */
     public static function malformedSchemaProvider(): iterable
     {
-        yield 'string items' => ["properties:\n  areas: { type: array, items: string }"];
-        yield 'integer items' => ["properties:\n  areas: { type: array, items: 7 }"];
-        yield 'nested items' => ["properties:\n  areas: { type: array, items: { type: array, items: string } }"];
-        yield 'typed DTO field' => ["meta:\n  label: [invalid]"];
+        yield 'string items' => ['string-items'];
+        yield 'integer items' => ['integer-items'];
+        yield 'nested items' => ['nested-items'];
+        yield 'typed DTO field' => ['typed-dto-field'];
     }
 
     public function testNullItemsStillFailsSemanticValidation(): void
     {
-        $yaml = self::MINIMAL_VALID_YAML . "properties:\n  areas:\n    type: array\n    title: Areas\n    description: Areas.\n    items: null\n";
-        (new Filesystem())->dumpFile($this->tempDir . '/invalid.yaml', $yaml);
-
         try {
-            $this->createLoader([new ElementTypeSourceDirectory('source', $this->tempDir, 'Sw')])->load();
+            $this->createLoader([new ElementTypeSourceDirectory('source', self::FIXTURES_DIR . '/null-items', 'Sw')])->load();
             static::fail('Expected the invalid type definition to abort the load.');
         } catch (ContentSystemException $exception) {
             static::assertSame(ContentSystemException::ELEMENT_TYPE_LOAD_FAILED, $exception->getErrorCode());
@@ -368,11 +340,8 @@ class YamlTypeLoaderTest extends TestCase
     #[TestDox('throws batch validation exception when files have violations')]
     public function testThrowsForValidationViolations(): void
     {
-        $yaml = "meta:\n  label: \"\"\n  description: \"\"";
-        file_put_contents($this->tempDir . '/invalid.yaml', $yaml);
-
         $loader = $this->createLoader([
-            new ElementTypeSourceDirectory('source', $this->tempDir, 'Sw'),
+            new ElementTypeSourceDirectory('source', self::FIXTURES_DIR . '/validation-violations', 'Sw'),
         ]);
 
         try {
@@ -388,14 +357,8 @@ class YamlTypeLoaderTest extends TestCase
     #[TestDox('batch validation reports violations from multiple invalid files')]
     public function testBatchValidationReportsMultipleFiles(): void
     {
-        $yaml = "meta:\n  label: \"\"\n  description: \"\"";
-        mkdir($this->tempDir . '/a', 0777, true);
-        mkdir($this->tempDir . '/b', 0777, true);
-        file_put_contents($this->tempDir . '/a/invalid-a.yaml', $yaml);
-        file_put_contents($this->tempDir . '/b/invalid-b.yaml', $yaml);
-
         $loader = $this->createLoader([
-            new ElementTypeSourceDirectory('source', $this->tempDir, 'Sw'),
+            new ElementTypeSourceDirectory('source', self::FIXTURES_DIR . '/batch-validation', 'Sw'),
         ]);
 
         $this->expectException(ContentSystemException::class);

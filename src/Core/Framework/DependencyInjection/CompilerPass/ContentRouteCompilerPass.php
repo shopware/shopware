@@ -72,7 +72,7 @@ class ContentRouteCompilerPass implements CompilerPassInterface
         }
 
         $container->getDefinition(ContentRouteLoader::class)->setArgument(0, array_map(
-            static fn (ContentRouteDefinition $d) => $d->toDefinition(),
+            static fn (ContentRouteDefinition $d): Definition => $d->toDefinition(),
             $routeDefinitions,
         ));
 

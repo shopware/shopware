@@ -45,7 +45,7 @@ class ProductConfiguratorDataLoaderTest extends TestCase
     {
         /** @var StaticSalesChannelRepository<SalesChannelProductCollection> $productRepository */
         $productRepository = new StaticSalesChannelRepository([
-            static fn () => static::fail('The product search must not run for an invalid product id'),
+            static fn (): never => static::fail('The product search must not run for an invalid product id'),
         ]);
         $loader = new ProductConfiguratorDataLoader(
             new PartialProductConfiguratorLoader(static::createStub(ProductConfiguratorLoader::class)),
@@ -60,7 +60,7 @@ class ProductConfiguratorDataLoaderTest extends TestCase
     {
         /** @var StaticSalesChannelRepository<SalesChannelProductCollection> $productRepository */
         $productRepository = new StaticSalesChannelRepository([
-            static fn () => throw new InvalidUuidException('product-id'),
+            static fn (): never => throw new InvalidUuidException('product-id'),
         ]);
         $loader = new ProductConfiguratorDataLoader(
             new PartialProductConfiguratorLoader(static::createStub(ProductConfiguratorLoader::class)),

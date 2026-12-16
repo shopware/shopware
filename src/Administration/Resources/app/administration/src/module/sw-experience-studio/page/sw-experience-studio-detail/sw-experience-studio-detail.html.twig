@@ -473,7 +473,10 @@
                     </mt-button>
                 </template>
             </sw-modal>
-            <sw-loader v-if="isLoading" />
+            <mt-loader
+                v-if="isLoading"
+                :backdrop="false"
+            />
         </div>
     </template>
     {% endblock %}

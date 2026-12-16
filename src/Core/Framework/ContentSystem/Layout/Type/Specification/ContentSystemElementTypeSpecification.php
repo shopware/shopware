@@ -92,11 +92,11 @@ final readonly class ContentSystemElementTypeSpecification
             'priority' => $this->priority,
             'copilot' => $this->copilot->toSchema(),
             'properties' => array_map(
-                static fn (PropertySpecification $prop) => $prop->toSchema(),
+                static fn (PropertySpecification $prop): array => $prop->toSchema(),
                 $this->properties
             ),
             'slots' => array_map(
-                static fn (SlotSpecification $slot) => $slot->toSchema(),
+                static fn (SlotSpecification $slot): array => $slot->toSchema(),
                 $this->slots
             ),
         ];

@@ -70,7 +70,7 @@ class YamlTypeLoader extends AbstractContentSystemElementTypeLoader
     public function loadFromDirectory(string $directory, string $source, string $prefix): array
     {
         return array_map(
-            static fn (ResolvedElementTypeSpecificationDto $resolvedSpecificationDto) => $resolvedSpecificationDto->toSpecification(),
+            static fn (ResolvedElementTypeSpecificationDto $resolvedSpecificationDto): ContentSystemElementTypeSpecification => $resolvedSpecificationDto->toSpecification(),
             $this->loadDtosFromDirectory($directory, $source, $prefix),
         );
     }

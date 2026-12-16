@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Adapter\NoneSpecificationSource;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\SpecificationData;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -57,9 +58,9 @@ class NoneSpecificationSourceTest extends TestCase
      */
     public static function resolutionMethodsFailHardProvider(): iterable
     {
-        yield 'resolveLayoutId' => [static fn (NoneSpecificationSource $s, Request $r, SalesChannelContext $c) => $s->resolveLayoutId('/path', $r, $c)];
-        yield 'resolveSpecificationData' => [static fn (NoneSpecificationSource $s, Request $r, SalesChannelContext $c) => $s->resolveSpecificationData('/path', $r, $c)];
-        yield 'resolveTargetElementId' => [static fn (NoneSpecificationSource $s, Request $r, SalesChannelContext $c) => $s->resolveTargetElementId('/path', $r, $c)];
-        yield 'resolveCacheTags' => [static fn (NoneSpecificationSource $s, Request $r, SalesChannelContext $c) => $s->resolveCacheTags('/path', $r, $c)];
+        yield 'resolveLayoutId' => [static fn (NoneSpecificationSource $s, Request $r, SalesChannelContext $c): string => $s->resolveLayoutId('/path', $r, $c)];
+        yield 'resolveSpecificationData' => [static fn (NoneSpecificationSource $s, Request $r, SalesChannelContext $c): SpecificationData => $s->resolveSpecificationData('/path', $r, $c)];
+        yield 'resolveTargetElementId' => [static fn (NoneSpecificationSource $s, Request $r, SalesChannelContext $c): ?string => $s->resolveTargetElementId('/path', $r, $c)];
+        yield 'resolveCacheTags' => [static fn (NoneSpecificationSource $s, Request $r, SalesChannelContext $c): array => $s->resolveCacheTags('/path', $r, $c)];
     }
 }

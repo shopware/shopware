@@ -61,31 +61,49 @@ abstract class AbstractLayoutMutation implements LayoutMutation
      */
     protected array $droppedProperties = [];
 
+    /**
+     * @return list<string>
+     */
     public function affected(): array
     {
         return $this->affected;
     }
 
+    /**
+     * @return list<string>
+     */
     public function created(): array
     {
         return $this->created;
     }
 
+    /**
+     * @return list<string>
+     */
     public function freshlyScaffolded(): array
     {
         return $this->freshlyScaffolded;
     }
 
+    /**
+     * @return list<StoredElement>
+     */
     public function orphaned(): array
     {
         return $this->orphaned;
     }
 
+    /**
+     * @return list<string>
+     */
     public function droppedWiring(): array
     {
         return $this->droppedWiring;
     }
 
+    /**
+     * @return array<string, StoredValue>
+     */
     public function droppedProperties(): array
     {
         return $this->droppedProperties;

@@ -29,10 +29,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Util\Filesystem;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Shopware\Core\Test\Stub\Framework\Util\StaticFilesystem;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\SharedLockInterface;
 use Symfony\Component\Lock\Store\InMemoryStore;
@@ -436,7 +436,7 @@ class ContentSystemLayoutPresetPersisterTest extends TestCase
             manifest: static::createStub(Manifest::class),
             app: $app,
             context: Context::createDefaultContext(),
-            appFilesystem: new Filesystem(sys_get_temp_dir()),
+            appFilesystem: new StaticFilesystem(),
             defaultLocale: 'en-GB',
         );
     }

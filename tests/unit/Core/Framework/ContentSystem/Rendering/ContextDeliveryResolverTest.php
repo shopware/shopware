@@ -21,6 +21,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\Br
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\IndexedDistributionConfig;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\KeyedDistributionConfig;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
@@ -303,7 +304,7 @@ class ContextDeliveryResolverTest extends TestCase
 
         static::assertSame([], $child->properties());
         static::assertSame(['product' => 'product-data'], array_map(
-            static fn ($value): mixed => $value->jsonSerialize(),
+            static fn (StoredValue $value): mixed => $value->jsonSerialize(),
             $root->properties()
         ));
     }

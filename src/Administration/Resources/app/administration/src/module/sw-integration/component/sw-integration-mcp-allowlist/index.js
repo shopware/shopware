@@ -451,8 +451,8 @@ export default {
         },
 
         /**
-         * Static privileges the role lacks, plus `<entity>:<operation>` for every operation the role
-         * grants on no entity at all: such a tool cannot succeed whatever entity it is called with.
+         * Static privileges the role lacks, plus `<entity>:<operation>` for every operation of the tool when the role
+         * grants none of them on any entity: such a tool cannot succeed whatever entity it is called with.
          */
         missingPrivilegesForTool(toolName) {
             const tool = this.availableTools.find((t) => t.name === toolName);

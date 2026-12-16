@@ -111,8 +111,12 @@ export function computePrivilegeChips(requiredPrivileges: RequiredPrivileges | n
 }
 
 /**
- * Returns an entity chip for every operation the privilege list grants on no entity at all:
- * a tool with such a requirement cannot succeed whatever entity it is called with.
+ * Returns an entity chip for every operation of the tool when the privilege list grants none of them on any entity:
+ * only then the tool cannot succeed whatever entity it is called with.
+ *
+ * Several operations are read as "any of": Entity Upsert declares create and update, but needs create only for
+ * new records and update only for records with an id, so a role with only "product:update" can still use it.
+ * The chip of each operation keeps its own colour, see privilegeChipClass of the MCP allowlist.
  *
  * @private
  */
@@ -121,11 +125,10 @@ export function missingEntityPrivilegeChips(
     grantedPrivileges: string[],
 ): string[] {
     const entityParam = requiredPrivileges?.entityParam;
-    if (!entityParam) {
+    const operations = requiredPrivileges?.operations ?? [];
+    if (!entityParam || operations.some((operation) => isOperationGrantedForAnyEntity(operation, grantedPrivileges))) {
         return [];
     }
 
-    return (requiredPrivileges.operations ?? [])
-        .filter((operation) => !isOperationGrantedForAnyEntity(operation, grantedPrivileges))
-        .map((operation) => entityPrivilegeChip(entityParam, operation));
+    return operations.map((operation) => entityPrivilegeChip(entityParam, operation));
 }

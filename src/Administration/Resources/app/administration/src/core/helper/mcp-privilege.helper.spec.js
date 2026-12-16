@@ -194,10 +194,22 @@ describe('entity privilege chips', () => {
 describe('missingEntityPrivilegeChips', () => {
     const requiredPrivileges = { static: ['system_config:read'], entityParam: 'entity', operations: ['create', 'update'] };
 
-    it('returns a chip for every operation granted on no entity', () => {
-        expect(missingEntityPrivilegeChips(requiredPrivileges, ['product:read', 'product:create'])).toStrictEqual([
+    it('returns a chip for every operation when no entity grants any of them', () => {
+        expect(missingEntityPrivilegeChips(requiredPrivileges, ['product:read', 'log_entry:create'])).toStrictEqual([
+            '<entity>:create',
             '<entity>:update',
         ]);
+    });
+
+    /**
+     * Entity Upsert needs create only for new records and update only for records with an id.
+     * A role with only `product:update` can update, but got a warning for the missing create privilege.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24091
+     */
+    it('returns nothing when some entity grants one of several operations', () => {
+        expect(missingEntityPrivilegeChips(requiredPrivileges, ['product:read', 'product:update'])).toStrictEqual([]);
+        expect(missingEntityPrivilegeChips(requiredPrivileges, ['product:read', 'product:create'])).toStrictEqual([]);
     });
 
     it('returns nothing when some entity grants every operation', () => {

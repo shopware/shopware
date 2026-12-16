@@ -260,7 +260,7 @@ describe('sw-integration-mcp-allowlist readability', () => {
     });
 
     /** @behavior */
-    it('warns about a per-entity tool when the role grants an operation on no entity at all', async () => {
+    it('warns about a per-entity tool when the role grants none of its operations on any entity', async () => {
         const wrapper = await createWrapper({
             // the unselected second tool keeps the selection partial, so the tool list is shown
             tools: [entityUpsert, entityDelete],
@@ -268,7 +268,8 @@ describe('sw-integration-mcp-allowlist readability', () => {
                 allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
                 grantedPrivileges: [
                     'product:read',
-                    'product:create',
+                    'log_entry:create',
+                    'user_config:update',
                 ],
             },
         });
@@ -278,10 +279,35 @@ describe('sw-integration-mcp-allowlist readability', () => {
             'sw-integration.mcp.coverageWarning {"count":1}',
         );
         expect(wrapper.find('.sw-integration-mcp-allowlist__missing-privileges-list').text()).toBe(
-            'sw-integration.mcp.missingPrivilegesList {"privileges":"<entity>:update"}',
+            'sw-integration.mcp.missingPrivilegesList {"privileges":"<entity>:create, <entity>:update"}',
         );
+        expect(privilegeChip(wrapper, '<entity>:create').attributes('data-variant')).toBe('critical');
         expect(privilegeChip(wrapper, '<entity>:update').attributes('data-variant')).toBe('critical');
-        expect(privilegeChip(wrapper, '<entity>:create').attributes('data-variant')).toBe('neutral');
+    });
+
+    /**
+     * Entity Upsert needs create only for new records and update only for records with an id.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24091
+     */
+    it('does not warn about a per-entity tool when the role grants one of its operations', async () => {
+        const wrapper = await createWrapper({
+            // the unselected second tool keeps the selection partial, so the tool list is shown
+            tools: [entityUpsert, entityDelete],
+            props: {
+                allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
+                grantedPrivileges: [
+                    'product:read',
+                    'product:update',
+                ],
+            },
+        });
+        await expandTools(wrapper);
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__coverage-banner').exists()).toBe(false);
+        // Each chip keeps its own colour: new records still need a create privilege.
+        expect(privilegeChip(wrapper, '<entity>:create').attributes('data-variant')).toBe('critical');
+        expect(privilegeChip(wrapper, '<entity>:update').attributes('data-variant')).toBe('neutral');
     });
 
     /** @behavior */

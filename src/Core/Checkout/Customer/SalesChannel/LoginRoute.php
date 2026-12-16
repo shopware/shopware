@@ -62,7 +62,7 @@ class LoginRoute extends AbstractLoginRoute
 
         if ($this->requestStack->getMainRequest() !== null) {
             $clientIpKey = RateLimitKey::network($this->requestStack->getMainRequest()->getClientIp());
-            $accountKey = $this->accounts->findId($email, $context) ?? 'email-' . RateLimitKey::identifier($email);
+            $accountKey = $this->accounts->findId(mb_trim($email), $context) ?? 'email-' . RateLimitKey::identifier($email);
             $combinedKey = $accountKey . '-' . $clientIpKey;
 
             try {

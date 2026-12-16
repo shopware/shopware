@@ -255,6 +255,24 @@ class RateLimiterTest extends TestCase
         }
     }
 
+    public function testLoginLimitIgnoresSurroundingWhitespace(): void
+    {
+        $email = Uuid::randomHex() . '@example.com';
+        $this->createCustomer($email);
+
+        $this->browser->request('POST', '/store-api/account/login', [
+            'email' => $email,
+            'password' => 'wrongPassword',
+        ], server: ['REMOTE_ADDR' => '10.0.0.1']);
+        static::assertSame(401, $this->browser->getResponse()->getStatusCode());
+
+        $this->browser->request('POST', '/store-api/account/login', [
+            'email' => ' ' . $email,
+            'password' => 'wrongPassword',
+        ], server: ['REMOTE_ADDR' => '10.0.0.2']);
+        static::assertSame(429, $this->browser->getResponse()->getStatusCode());
+    }
+
     public function testRateLimitLoginRouteByClientWithRotatingEmails(): void
     {
         for ($i = 0; $i <= self::TEST_THROTTLE_LIMIT; ++$i) {

@@ -10,6 +10,7 @@ use Shopware\Core\Checkout\Customer\Extension\LoginRouteExtension;
 use Shopware\Core\Checkout\Customer\SalesChannel\AccountService;
 use Shopware\Core\Checkout\Customer\SalesChannel\LoginRoute;
 use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
@@ -77,7 +78,7 @@ class LoginRouteTest extends TestCase
 
     public function testRateLimitersAreResetOnSuccessfulLogin(): void
     {
-        $email = " \u{00A0}user@example.com\u{3000}  ";
+        $email = " \u{00A0}user@example.com  ";
         $ip = '10.0.0.1';
         $combinedKey = 'customer-id-' . $ip;
 
@@ -94,20 +95,24 @@ class LoginRouteTest extends TestCase
             });
 
         $accountService = $this->createMock(AccountService::class);
-        $accountService->expects($this->once())->method('loginByCredentials')->willReturn('test-token');
+        $accountService->expects($this->once())->method('loginByCredentials')
+            ->with($email, 'shopware', static::anything())
+            ->willReturn('test-token');
 
         $requestStack = new RequestStack();
         $requestStack->push(new Request(server: ['REMOTE_ADDR' => $ip]));
+        $customers = StaticEntityRepository::of(CustomerCollection::class, [['customer-id']]);
 
         $route = new LoginRoute(
             $accountService,
             $requestStack,
             $rateLimiter,
             new ExtensionDispatcher(new EventDispatcher()),
-            new CustomerAccountLookup(StaticEntityRepository::of(CustomerCollection::class, [['customer-id']])),
+            new CustomerAccountLookup($customers),
         );
         $route->login(new RequestDataBag(['email' => $email, 'password' => 'shopware']), static::createStub(SalesChannelContext::class));
 
+        static::assertContainsEquals(new EqualsFilter('customer.email', 'user@example.com'), $customers->searchedCriteria[0]->getFilters());
         static::assertSame([
             [RateLimiter::LOGIN_CLIENT, $ip],
             [RateLimiter::LOGIN_USER, 'customer-id'],

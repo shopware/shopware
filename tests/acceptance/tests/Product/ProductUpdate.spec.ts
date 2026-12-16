@@ -32,12 +32,7 @@ test(
 
         await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
 
-        await test.step('Update description, price and stock', async () => {
-            // The editor sets its content once the product is loaded, which would overwrite earlier input.
-            await ShopAdmin.expects(AdminProductDetail.descriptionEditor).toHaveText(initialDescription);
-            // Filled directly: the Meteor text editor has no visible focus indicator, which fails the a11y check of fillsIn.
-            await AdminProductDetail.descriptionEditor.fill(updatedDescription);
-            await ShopAdmin.expects(AdminProductDetail.descriptionEditor).toHaveText(updatedDescription);
+        await test.step('Update price and stock', async () => {
             await ShopAdmin.fillsIn(AdminProductDetail.priceGrossInput, updatedGrossPrice);
             await ShopAdmin.fillsIn(AdminProductDetail.stockInput, updatedStock);
         });
@@ -54,6 +49,15 @@ test(
 
         await test.step('Upload a product image', async () => {
             await ShopAdmin.attemptsTo(UploadImage(imageName));
+        });
+
+        // Last before saving: the Meteor text editor drops input made while it is still initialising.
+        await test.step('Update description', async () => {
+            // The editor sets its content once the product is loaded, which would overwrite earlier input.
+            await ShopAdmin.expects(AdminProductDetail.descriptionEditor).toHaveText(initialDescription);
+            // Filled directly: the Meteor text editor has no visible focus indicator, which fails the a11y check of fillsIn.
+            await AdminProductDetail.descriptionEditor.fill(updatedDescription);
+            await ShopAdmin.expects(AdminProductDetail.descriptionEditor).toHaveText(updatedDescription);
         });
 
         await test.step('Save the product', async () => {

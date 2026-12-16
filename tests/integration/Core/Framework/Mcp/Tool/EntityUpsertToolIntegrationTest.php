@@ -149,6 +149,23 @@ class EntityUpsertToolIntegrationTest extends TestCase
         ]], $repeated->error->details['records']);
     }
 
+    public function testModeUpdateAcceptsAnExistingLinkOfAMappingEntityAndReportsItAsUpdate(): void
+    {
+        $categoryId = Uuid::randomHex();
+        $tagId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+        static::getContainer()->get('category.repository')->create([['id' => $categoryId, 'name' => 'MCP category', 'tags' => [['id' => $tagId, 'name' => 'MCP tag']]]], $context);
+
+        $payload = json_encode(['categoryId' => $categoryId, 'tagId' => $tagId], \JSON_THROW_ON_ERROR);
+
+        foreach ([true, false] as $dryRun) {
+            $result = ($this->tool)('category_tag', $payload, $dryRun, 'update');
+
+            static::assertFalse($result->isError(), $result->error->message ?? '');
+            static::assertEquals(['update' => [['categoryId' => $categoryId, 'tagId' => $tagId]]], $this->idsByOperation($result->data, 'category_tag'));
+        }
+    }
+
     public function testModeCreateChecksTheVersionOfTheRecordInsteadOfTheLiveVersion(): void
     {
         $productId = Uuid::randomHex();
@@ -298,6 +315,47 @@ class EntityUpsertToolIntegrationTest extends TestCase
         }
     }
 
+    public function testModeCreateNamesANestedRecordOfTheSameEntityThatExists(): void
+    {
+        $parentId = Uuid::randomHex();
+        $variantId = Uuid::randomHex();
+        $this->createProduct($parentId);
+
+        $payload = json_encode(['id' => $variantId, 'productNumber' => Uuid::randomHex(), 'stock' => 1, 'parent' => ['id' => $parentId]], \JSON_THROW_ON_ERROR);
+
+        foreach ([true, false] as $dryRun) {
+            $result = ($this->tool)('product', $payload, $dryRun, 'create');
+
+            static::assertTrue($result->isError());
+            static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+            static::assertStringContainsString('Nothing was written, mode "create" does not match the stored data', $result->error->message);
+            static::assertStringContainsString(\sprintf('the nested product %s at /0/parent already exists', $parentId), $result->error->message);
+            static::assertSame([['path' => '/0/parent', 'entity' => 'product', 'id' => $parentId, 'problem' => 'already exists, mode "create" would overwrite it']], $result->error->details['records']);
+        }
+
+        static::assertFalse($this->productExists($variantId));
+    }
+
+    public function testModeUpdateNamesANestedRecordOfTheSameEntityThatDoesNotExist(): void
+    {
+        $parentId = Uuid::randomHex();
+        $variantId = Uuid::randomHex();
+        $this->createProduct($parentId);
+
+        $payload = json_encode(['id' => $parentId, 'children' => [['id' => $variantId, 'productNumber' => Uuid::randomHex(), 'stock' => 1]]], \JSON_THROW_ON_ERROR);
+
+        foreach ([true, false] as $dryRun) {
+            $result = ($this->tool)('product', $payload, $dryRun, 'update');
+
+            static::assertTrue($result->isError());
+            static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+            static::assertStringContainsString(\sprintf('the nested product %s at /0/children/0 does not exist', $variantId), $result->error->message);
+            static::assertSame([['path' => '/0/children/0', 'entity' => 'product', 'id' => $variantId, 'problem' => 'does not exist, mode "update" would create it']], $result->error->details['records']);
+        }
+
+        static::assertFalse($this->productExists($variantId));
+    }
+
     /**
      * @param array<mixed> $data
      *
@@ -315,6 +373,11 @@ class EntityUpsertToolIntegrationTest extends TestCase
         }
 
         return $result;
+    }
+
+    private function productExists(string $id): bool
+    {
+        return $this->connection->fetchOne('SELECT 1 FROM `product` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($id)]) !== false;
     }
 
     /**

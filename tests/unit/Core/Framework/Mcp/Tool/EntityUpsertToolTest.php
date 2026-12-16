@@ -236,7 +236,7 @@ class EntityUpsertToolTest extends TestCase
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('searchIds')->willReturn($this->idSearchResult([$id]));
-        $repository->expects($this->never())->method('create');
+        $repository->expects($this->never())->method('upsert');
 
         $result = ($this->createTool($repository))('product', json_encode([['id' => $id, 'name' => 'Test']], \JSON_THROW_ON_ERROR), false, 'create');
 
@@ -252,7 +252,7 @@ class EntityUpsertToolTest extends TestCase
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('searchIds')->willReturn($this->idSearchResult([]));
-        $repository->expects($this->never())->method('create');
+        $repository->expects($this->never())->method('upsert');
 
         $payload = json_encode([['id' => $id, 'name' => 'A'], ['id' => $id, 'name' => 'B']], \JSON_THROW_ON_ERROR);
         $result = ($this->createTool($repository))('product', $payload, false, 'create');
@@ -265,8 +265,7 @@ class EntityUpsertToolTest extends TestCase
     {
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('searchIds')->willReturn($this->idSearchResult([]));
-        $repository->expects($this->never())->method('upsert');
-        $repository->expects($this->once())->method('create')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
+        $repository->expects($this->once())->method('upsert')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
 
         $payload = json_encode([['name' => 'A'], ['id' => Uuid::randomHex(), 'name' => 'B']], \JSON_THROW_ON_ERROR);
         $result = ($this->createTool($repository))('product', $payload, false, 'create');
@@ -281,7 +280,7 @@ class EntityUpsertToolTest extends TestCase
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('searchIds')->willReturn($this->idSearchResult([$existing]));
-        $repository->expects($this->never())->method('update');
+        $repository->expects($this->never())->method('upsert');
 
         $payload = json_encode([['id' => $existing, 'name' => 'A'], ['name' => 'B'], ['id' => $missing, 'name' => 'C']], \JSON_THROW_ON_ERROR);
         $result = ($this->createTool($repository))('product', $payload, false, 'update');
@@ -297,7 +296,7 @@ class EntityUpsertToolTest extends TestCase
     {
         $repository = $this->createMock(EntityRepository::class);
         $repository->expects($this->never())->method('searchIds');
-        $repository->expects($this->never())->method('create');
+        $repository->expects($this->never())->method('upsert');
 
         $result = ($this->createTool($repository))('product', json_encode([['id' => strtoupper(Uuid::randomHex()), 'name' => 'A']], \JSON_THROW_ON_ERROR), false, 'create');
 
@@ -309,7 +308,7 @@ class EntityUpsertToolTest extends TestCase
     {
         $repository = $this->createMock(EntityRepository::class);
         $repository->expects($this->never())->method('searchIds');
-        $repository->expects($this->never())->method('update');
+        $repository->expects($this->never())->method('upsert');
 
         $result = ($this->createTool($repository))('product', '{"id": "nope"}', false, 'update');
 
@@ -328,8 +327,7 @@ class EntityUpsertToolTest extends TestCase
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('searchIds')->willReturn($this->idSearchResult([$id]));
-        $repository->expects($this->never())->method('upsert');
-        $repository->expects($this->once())->method('update')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
+        $repository->expects($this->once())->method('upsert')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
 
         $result = ($this->createTool($repository, $connection))('product', json_encode(['id' => $id, 'name' => 'A'], \JSON_THROW_ON_ERROR), false, 'update');
 
@@ -347,7 +345,7 @@ class EntityUpsertToolTest extends TestCase
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('searchIds')->willReturn($this->idSearchResult([$id]));
-        $repository->expects($this->never())->method('create');
+        $repository->expects($this->never())->method('upsert');
 
         $result = ($this->createTool($repository, $connection))('product', json_encode(['id' => $id, 'name' => 'A'], \JSON_THROW_ON_ERROR), true, 'create');
 
@@ -397,7 +395,7 @@ class EntityUpsertToolTest extends TestCase
                 static::callback(static fn (Context $context): bool => $context->getVersionId() === Defaults::LIVE_VERSION),
             )
             ->willReturn($this->linkSearchResult([['categoryId' => $category, 'tagId' => $existingTag]]));
-        $repository->expects($this->never())->method('create');
+        $repository->expects($this->never())->method('upsert');
 
         $payload = json_encode([
             ['categoryId' => $category, 'tagId' => $newTag],
@@ -418,7 +416,7 @@ class EntityUpsertToolTest extends TestCase
     {
         $repository = $this->createMock(EntityRepository::class);
         $repository->expects($this->never())->method('searchIds');
-        $repository->expects($this->once())->method('create')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
+        $repository->expects($this->once())->method('upsert')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
 
         $payload = json_encode([['categoryId' => Uuid::randomHex()], ['categoryId' => Uuid::randomHex(), 'tagId' => 'abc'], 'no record'], \JSON_THROW_ON_ERROR);
         $result = ($this->createTool($repository, definition: $this->categoryTagDefinition()))('category_tag', $payload, false, 'create');
@@ -434,7 +432,7 @@ class EntityUpsertToolTest extends TestCase
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->expects($this->once())->method('searchIds')->willReturn($this->linkSearchResult([['categoryId' => $category, 'tagId' => $existingTag]]));
-        $repository->expects($this->never())->method('update');
+        $repository->expects($this->never())->method('upsert');
 
         $payload = json_encode([
             ['categoryId' => $category, 'tagId' => $existingTag],

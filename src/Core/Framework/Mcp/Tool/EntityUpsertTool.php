@@ -12,11 +12,14 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWriteEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\InsertCommand;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
@@ -65,7 +68,7 @@ class EntityUpsertTool extends McpToolResponse
         string $payload,
         #[Schema(description: 'Validate without writing. Leave true first, then call again with false to persist.')]
         bool $dryRun = true,
-        #[Schema(description: 'upsert (default) creates or updates each record, depending on whether it exists. create fails if a record with the given id already exists, update fails if a record does not exist (or has no id, or no primary key for an entity without id). Only the top-level records are checked: nested records, e.g. the tax of a new product, are still created or updated depending on whether they exist. On a mismatch nothing is written.', enum: [self::MODE_UPSERT, self::MODE_CREATE, self::MODE_UPDATE])]
+        #[Schema(description: 'upsert (default) creates or updates each record, depending on whether it exists. create fails if a record with the given id already exists, update fails if a record does not exist (or has no id, or no primary key for an entity without id). The mode applies to every record of the entity, nested ones included: mode create fails for a new variant with an existing parent, mode update for an existing product with a new child. Nested records of other entities, e.g. the tax of a new product, are still created or updated depending on whether they exist. On a mismatch nothing is written, and the error names each record that does not match.', enum: [self::MODE_UPSERT, self::MODE_CREATE, self::MODE_UPDATE])]
         string $mode = self::MODE_UPSERT,
     ): McpToolResult {
         $context = $this->contextProvider->getContext();
@@ -108,17 +111,32 @@ class EntityUpsertTool extends McpToolResponse
             return $mismatch;
         }
 
-        // The DAL checks the write type of every record again while it writes, and a create runs a plain INSERT.
+        // The inspection checks the write type of every record of the entity again on the commands the DAL built,
+        // nested ones included, as a DAL create or update would, but names the records that do not match.
         // So a record another call creates after the check above fails the create instead of being overwritten.
-        $inspection = new McpWriteInspection($this->registry, $this->recordExistence, $context);
+        $inspection = new McpWriteInspection(
+            $this->registry,
+            $this->recordExistence,
+            $repository->getDefinition(),
+            $context,
+            match ($mode) {
+                self::MODE_CREATE => InsertCommand::class,
+                self::MODE_UPDATE => UpdateCommand::class,
+                default => null,
+            },
+        );
+
         $this->eventDispatcher->addListener(EntityWriteEvent::class, $inspection, \PHP_INT_MAX);
 
         try {
-            $events = match ($mode) {
-                self::MODE_CREATE => $repository->create($data, $context),
-                self::MODE_UPDATE => $repository->update($data, $context),
-                default => $repository->upsert($data, $context),
-            };
+            $events = $repository->upsert($data, $context);
+        } catch (McpException $e) {
+            $mismatches = $inspection->mismatches();
+            if ($mismatches === []) {
+                throw $e;
+            }
+
+            return $this->commandMismatchResult($mode, $mismatches);
         } finally {
             $this->eventDispatcher->removeListener(EntityWriteEvent::class, $inspection);
         }
@@ -164,6 +182,30 @@ class EntityUpsertTool extends McpToolResponse
         }
 
         return $reported;
+    }
+
+    /**
+     * @param non-empty-list<array{path: string, entity: string, id?: string, primaryKey?: array<string, string>, problem: string}> $records
+     */
+    private function commandMismatchResult(string $mode, array $records): McpToolResult
+    {
+        return $this->errorResult(
+            \sprintf(
+                'Nothing was written, mode "%s" does not match the stored data: %s. The mode applies to every %s in the payload, nested ones included. Use mode "upsert" to accept either.',
+                $mode,
+                implode('; ', array_map(static fn (array $record): string => \sprintf(
+                    'the %s%s%s at %s %s',
+                    substr_count($record['path'], '/') > 1 ? 'nested ' : '',
+                    $record['entity'],
+                    isset($record['id']) ? ' ' . $record['id'] : '',
+                    $record['path'],
+                    $record['problem'],
+                ), $records)),
+                $records[0]['entity'],
+            ),
+            McpToolError::INVALID_ARGUMENTS,
+            ['records' => $records],
+        );
     }
 
     /**

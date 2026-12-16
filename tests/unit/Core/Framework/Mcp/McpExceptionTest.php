@@ -35,6 +35,15 @@ class McpExceptionTest extends TestCase
         static::assertSame('MCP__MISSING_AUTHENTICATION_CONTEXT', $e->getErrorCode());
     }
 
+    public function testWriteCommandMismatchNamesTheEntityAndTheMode(): void
+    {
+        $e = McpException::writeCommandMismatch('product', 'create');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $e->getStatusCode());
+        static::assertSame('MCP__WRITE_COMMAND_MISMATCH', $e->getErrorCode());
+        static::assertSame('Nothing was written, mode "create" does not match a record of "product" in the payload.', $e->getMessage());
+    }
+
     public function testOAuthProtectedResourceMetadataUnavailableIsNotFoundWithTheReason(): void
     {
         $previous = new \InvalidArgumentException('must use https');

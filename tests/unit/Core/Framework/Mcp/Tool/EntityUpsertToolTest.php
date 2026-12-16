@@ -30,6 +30,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Log\Package;
@@ -72,7 +79,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($context);
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence(static::createStub(Connection::class)));
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence($registry, static::createStub(Connection::class)));
         // Payload without id — only create privilege needed
         $result = ($tool)('product', '{"name": "Test"}', false);
 
@@ -99,7 +106,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($context);
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence(static::createStub(Connection::class)));
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence($registry, static::createStub(Connection::class)));
         // Payload with id — only update privilege needed
         $result = ($tool)('product', '{"id": "' . Defaults::CURRENCY . '", "name": "Test"}', false);
 
@@ -239,7 +246,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence(static::createStub(Connection::class)));
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence($registry, static::createStub(Connection::class)));
         $result = ($tool)('unknown_entity', '{"name": "Test"}');
 
         static::assertTrue($result->isError());
@@ -537,19 +544,30 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
 
         if ($stored === null) {
-            $lookup = $this->createMock(Connection::class);
-            $lookup->expects($this->never())->method('fetchFirstColumn');
+            $lookup = $this->createMock(EntityRepository::class);
+            $lookup->expects($this->never())->method('searchIds');
         } else {
-            $lookup = static::createStub(Connection::class);
-            $lookup->method('fetchFirstColumn')->willReturn($stored);
+            $lookup = static::createStub(EntityRepository::class);
+            $lookup->method('searchIds')->willReturnCallback(static function (Criteria $criteria, Context $context) use ($stored): IdSearchResult {
+                $fields = self::searchedFields($criteria);
+                $data = [];
+                foreach ($stored as $key) {
+                    $data[$key] = ['primaryKey' => \count($fields) === 1 ? $key : array_combine($fields, explode('|', $key)), 'data' => []];
+                }
+
+                return new IdSearchResult(\count($data), $data, $criteria, $context);
+            });
         }
 
-        return new EntityUpsertTool($registry, $contextProvider, $connection, $this->validator(), new McpRecordExistence($lookup));
+        $lookupRegistry = static::createStub(DefinitionInstanceRegistry::class);
+        $lookupRegistry->method('getRepository')->willReturn($lookup);
+
+        return new EntityUpsertTool($registry, $contextProvider, $connection, $this->validator(), new McpRecordExistence($lookupRegistry, static::createStub(Connection::class)));
     }
 
     private function validator(): McpWritePayloadValidator
     {
-        return new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), static::createStub(DefinitionInstanceRegistry::class)), new McpRecordExistence(static::createStub(Connection::class)));
+        return new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), static::createStub(DefinitionInstanceRegistry::class)), new McpRecordExistence(static::createStub(DefinitionInstanceRegistry::class), static::createStub(Connection::class)));
     }
 
     private function definition(): EntityDefinition
@@ -573,6 +591,27 @@ class EntityUpsertToolTest extends TestCase
         $definition->compile(static::createStub(DefinitionInstanceRegistry::class));
 
         return $definition;
+    }
+
+    /**
+     * @return list<string> the key fields a lookup searches for, in the order of the definition
+     */
+    private static function searchedFields(Criteria $criteria): array
+    {
+        foreach ($criteria->getFilters() as $filter) {
+            if ($filter instanceof EqualsAnyFilter) {
+                return [$filter->getField()];
+            }
+
+            if ($filter instanceof OrFilter) {
+                $first = $filter->getQueries()[0];
+                static::assertInstanceOf(AndFilter::class, $first);
+
+                return array_values(array_map(static fn (Filter $part): string => $part instanceof EqualsFilter ? $part->getField() : '', $first->getQueries()));
+            }
+        }
+
+        return [];
     }
 
     private function taxDefinition(): TaxDefinition

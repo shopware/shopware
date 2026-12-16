@@ -77,7 +77,16 @@
         },
         {
             "paths": [
-                ".github/**",
+                ".github/**"
+            ],
+            "label": "domain/product-ops",
+            "weight": 1,
+            "overridesPackages": [
+                "*"
+            ]
+        },
+        {
+            "paths": [
                 "bin/**"
             ],
             "label": "domain/dx-tools",

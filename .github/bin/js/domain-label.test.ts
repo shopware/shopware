@@ -204,7 +204,12 @@ test('tests and tooling weigh less than product code', () => {
     assert.equal(voteOf({ path: `${ADMIN}/module/sw-product/a.spec.js`, packageKey: 'inventory' }, config)?.weight, 1);
     assert.equal(voteOf({ path: '.github/workflows/php.yml', packageKey: null }, config)?.weight, 1);
     // Tooling and acceptance tests may quote markers as strings; the path decides.
-    assert.equal(voteOf({ path: '.github/bin/js/a.test.ts', packageKey: 'after-sales' }, config)?.label, 'domain/dx-tools');
+    // Product Operations owns .github/ (see .codeowners); bin/ stays developer tooling.
+    assert.equal(
+        voteOf({ path: '.github/bin/js/a.test.ts', packageKey: 'after-sales' }, config)?.label,
+        'domain/product-ops',
+    );
+    assert.equal(voteOf({ path: 'bin/console', packageKey: null }, config)?.label, 'domain/dx-tools');
     assert.equal(voteOf({ path: 'src/Core/Content/Test/Product/A.php', packageKey: 'inventory' }, config)?.weight, 1);
     assert.equal(voteOf({ path: `${STOREFRONT}/app/storefront/build/a.test.ts`, packageKey: null }, config)?.weight, 1);
     assert.equal(

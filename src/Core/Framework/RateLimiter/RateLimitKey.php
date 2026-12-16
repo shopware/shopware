@@ -23,8 +23,13 @@ final class RateLimitKey
         $collator = new \Collator('root');
         $collator->setStrength(\Collator::PRIMARY);
         $value = mb_trim($value);
-        $key = $collator->getSortKey($value);
 
-        return bin2hex($key === false ? mb_strtolower($value) : $key);
+        // getSortKey() encodes the collation weights as bytes, giving equivalent spellings the same binary key.
+        $key = $collator->getSortKey($value);
+        if ($key === false) {
+            return bin2hex(mb_strtolower($value));
+        }
+
+        return bin2hex($key);
     }
 }

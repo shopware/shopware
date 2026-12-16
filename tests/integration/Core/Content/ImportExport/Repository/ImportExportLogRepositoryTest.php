@@ -11,16 +11,17 @@ use Shopware\Core\Content\ImportExport\ImportExportProfileEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\User\UserCollection;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * @internal
@@ -111,14 +112,8 @@ class ImportExportLogRepositoryTest extends TestCase
             $entry = array_shift($data);
             unset($entry[$property]);
 
-            try {
-                static::assertNotNull($entry);
-                $this->logRepository->create([$entry], $this->context);
-                static::fail(\sprintf('Create without required property \'%s\'', $property));
-            } catch (\Exception $e) {
-                static::assertInstanceOf(WriteException::class, $e);
-                static::assertInstanceOf(WriteConstraintViolationException::class, $e->getExceptions()[0]);
-            }
+            static::assertNotNull($entry);
+            WriteViolations::assertRejectedAt(['/0/' . $property => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->logRepository->create([$entry], $this->context));
         }
     }
 
@@ -160,24 +155,7 @@ class ImportExportLogRepositoryTest extends TestCase
             $data[] = $entry;
         }
 
-        try {
-            $this->logRepository->create(array_values($data), $this->context);
-            static::fail('Create without required properties');
-        } catch (WriteException $e) {
-            static::assertCount(\count($requiredProperties), $e->getExceptions());
-            $foundViolations = [];
-
-            foreach ($e->getExceptions() as $violations) {
-                static::assertInstanceOf(WriteConstraintViolationException::class, $violations);
-                foreach ($violations->getViolations() as $violation) {
-                    $foundViolations[] = $violation->getPropertyPath();
-                }
-            }
-
-            $missingPropertyPaths = array_map(static fn ($property) => '/' . $property, $requiredProperties);
-
-            static::assertSame($missingPropertyPaths, $foundViolations);
-        }
+        WriteViolations::assertRejectedAt(['/2/activity' => NotBlank::IS_BLANK_ERROR, '/3/state' => NotBlank::IS_BLANK_ERROR, '/4/records' => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->logRepository->create(array_values($data), $this->context));
     }
 
     public function testImportExportLogReadSuccess(): void

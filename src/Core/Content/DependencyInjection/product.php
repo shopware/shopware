@@ -71,6 +71,7 @@ use Shopware\Core\Content\Product\Cms\ProductSlider\StaticProductProcessor;
 use Shopware\Core\Content\Product\Cms\ProductSliderCmsElementResolver;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceAccessorBuilder;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceQuantitySelector;
+use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceReadProjection;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductCategoryDenormalizer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductDescriptionTeaserBuilder;
@@ -157,6 +158,7 @@ use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\InheritanceUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ManyToManyIdFieldUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\CompressedCriteriaDecoder;
@@ -698,6 +700,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('messenger.default_bus'),
             service(StatesUpdater::class)->nullOnInvalid(),
             service(ClockInterface::class),
+            service(EntityIndexerRegistry::class),
         ])
         ->tag('shopware.entity_indexer', ['priority' => 100]);
 
@@ -710,6 +713,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ManyToManyIdFieldUpdater::class),
             service('language.repository'),
             param('shopware.product_stream.indexing'),
+            service('parameter_bag'),
         ])
         ->tag('shopware.entity_indexer');
 
@@ -736,6 +740,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(Connection::class),
         ]);
+
+    // @deprecated tag:v6.9.0 - Remove with the legacy cheapest-price read fallback.
+    $services->set(CheapestPriceReadProjection::class)
+        ->tag('shopware.dal.projection')
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.9.0.0']);
 
     $services->set(CheapestPriceUpdater::class)
         ->args([

@@ -550,7 +550,7 @@ class InfoControllerTest extends TestCase
         ];
 
         foreach ($expected as $event) {
-            $actualEvents = array_values(array_filter($response, static fn ($x) => $x['name'] === $event['name']));
+            $actualEvents = array_values(array_filter($response, static fn (array $x): bool => $x['name'] === $event['name']));
             static::assertNotCount(0, $actualEvents, 'Event with name "' . $event['name'] . '" not found');
             sort($event['aware']);
             sort($actualEvents[0]['aware']);
@@ -585,7 +585,7 @@ class InfoControllerTest extends TestCase
         ];
 
         foreach ($expected as $action) {
-            $actualActions = array_values(array_filter($response, static fn ($x) => $x['name'] === $action['name']));
+            $actualActions = array_values(array_filter($response, static fn (array $x): bool => $x['name'] === $action['name']));
             static::assertNotCount(0, $actualActions, 'Event with name "' . $action['name'] . '" not found');
             static::assertCount(1, $actualActions);
             static::assertSame($action, $actualActions[0]);
@@ -625,7 +625,7 @@ class InfoControllerTest extends TestCase
         ];
 
         foreach ($expected as $action) {
-            $actualActions = array_values(array_filter($response, static fn ($x) => $x['name'] === $action['name']));
+            $actualActions = array_values(array_filter($response, static fn (array $x): bool => $x['name'] === $action['name']));
             static::assertNotCount(0, $actualActions, 'Event with name "' . $action['name'] . '" not found');
             static::assertCount(1, $actualActions);
             static::assertSame($action, $actualActions[0]);
@@ -692,7 +692,7 @@ class InfoControllerTest extends TestCase
         ];
 
         foreach ($expected as $event) {
-            $actualEvent = array_values(array_filter($response, static function ($x) use ($event) {
+            $actualEvent = array_values(array_filter($response, static function (array $x) use ($event): bool {
                 return $x['name'] === $event['name'];
             }));
 

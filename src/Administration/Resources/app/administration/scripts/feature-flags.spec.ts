@@ -57,6 +57,26 @@ describe('scripts/feature-flags', () => {
             ]);
         });
 
+        /**
+         * The break check reads `feature.yaml` of the head commit, and commits before #20863 mark a flag of the
+         * next major with `major: true`.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/23495
+         */
+        it('takes the flags that say major: true in the older format', () => {
+            const older = [
+                { name: 'v6.7.0.0', default: true, major: true },
+                { name: 'v6.8.0.0', default: false, major: true },
+                { name: 'EXAMPLE_REWORK', default: false, major: true },
+                { name: 'EXPERIMENT', default: false, major: false },
+            ];
+
+            expect(majorFlagsOf({ shopware: { feature: { flags: older } } })).toEqual([
+                'v6.8.0.0',
+                'EXAMPLE_REWORK',
+            ]);
+        });
+
         it('fails when every version flag is on already', () => {
             expect(() => majorFlagsOf({ shopware: { feature: { flags: [{ name: 'v6.7.0.0', default: true }] } } })).toThrow(
                 'feature.yaml has no version flag that is still off',

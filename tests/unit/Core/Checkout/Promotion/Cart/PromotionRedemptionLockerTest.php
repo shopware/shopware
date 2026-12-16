@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Checkout\Promotion\Cart;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\Extension\CheckoutPlaceOrderExtension;
@@ -265,6 +266,7 @@ class PromotionRedemptionLockerTest extends TestCase
         static::assertNull($lockExtension);
     }
 
+    #[DoesNotPerformAssertions]
     public function testReleaseLocksWithoutExtension(): void
     {
         $lockFactory = static::createStub(LockFactory::class);
@@ -273,7 +275,6 @@ class PromotionRedemptionLockerTest extends TestCase
         $extension = new CheckoutPlaceOrderExtension(new Cart('test'), Generator::generateSalesChannelContext(), new RequestDataBag());
 
         $locker->releaseLocks($extension);
-        static::expectNotToPerformAssertions();
     }
 
     public function testGetLockKey(): void

@@ -8,6 +8,8 @@ use Shopware\Core\Framework\App\Aggregate\FlowEvent\AppFlowEventEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Log\Package;
 
 #[Package('after-sales')]
@@ -20,7 +22,7 @@ class FlowEntity extends Entity
 
     protected string $eventName;
 
-    protected string $description;
+    protected ?string $description = null;
 
     protected bool $active;
 
@@ -59,11 +61,14 @@ class FlowEntity extends Entity
         $this->eventName = $eventName;
     }
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?string')]
     public function getDescription(): string
     {
-        return $this->description;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->description ?? '';
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'description', newType: '?string')]
     public function setDescription(string $description): void
     {
         $this->description = $description;
@@ -91,10 +96,8 @@ class FlowEntity extends Entity
 
     /**
      * @internal
-     *
-     * @return string|Flow|null
      */
-    public function getPayload()
+    public function getPayload(): string|Flow|null
     {
         $this->checkIfPropertyAccessIsAllowed('payload');
 
@@ -103,10 +106,8 @@ class FlowEntity extends Entity
 
     /**
      * @internal
-     *
-     * @param string|Flow|null $payload
      */
-    public function setPayload($payload): void
+    public function setPayload(string|Flow|null $payload): void
     {
         $this->payload = $payload;
     }

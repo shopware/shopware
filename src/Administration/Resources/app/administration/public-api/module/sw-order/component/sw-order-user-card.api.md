@@ -115,4 +115,9 @@ blocks
               sw_order_detail_base_secondary_info_tracking_codes_input
                 sw_order_detail_base_secondary_info_tracking_codes_input_content
                 sw_order_detail_base_secondary_info_tracking_codes_input_label
+
+position-ids
+  sw-order-user-card  card  host=mt-card  block=sw_order_detail_base_order_overview
+  sw-order-user-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_base_order_overview
+  sw-order-user-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_base_order_overview
 ```

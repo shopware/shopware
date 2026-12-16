@@ -32,6 +32,7 @@ class WebhookCleanupTest extends TestCase
 
         $streamLockService = $this->createMock(StreamLockService::class);
         $streamLockService->expects($this->never())->method('deleteOrphanedStreams');
+        $streamLockService->expects($this->never())->method('restoreMissingStreams');
 
         $cleaner = new WebhookCleanup($config, $conn, $streamLockService, new MockClock());
         $cleaner->removeOldLogs();
@@ -72,6 +73,7 @@ class WebhookCleanupTest extends TestCase
         $streamLockService->expects($this->exactly(3))
             ->method('deleteOrphanedStreams')
             ->willReturnOnConsecutiveCalls(500, 500, 42);
+        $streamLockService->expects($this->once())->method('restoreMissingStreams');
 
         $cleaner = new WebhookCleanup($config, $conn, $streamLockService, new MockClock(new \DateTimeImmutable('2 January 2023 13:04')));
         $cleaner->removeOldLogs();

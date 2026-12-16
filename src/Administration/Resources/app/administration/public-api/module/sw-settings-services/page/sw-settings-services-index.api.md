@@ -53,4 +53,9 @@ methods
   scheduleInstallationPoll(): any  [private]
   startInstallationPolling(): any  [private]
   stopInstallationPolling(): any  [private]
+
+position-ids
+  sw-settings-services-content__before  componentSection  host=sw-extension-component-section  block=(root)  [public]
+  sw-settings-services-footer  componentSection  host=sw-extension-component-section  block=(root)  [public]
+  sw-settings-services-header  componentSection  host=sw-extension-component-section  block=(root)  [public]
 ```

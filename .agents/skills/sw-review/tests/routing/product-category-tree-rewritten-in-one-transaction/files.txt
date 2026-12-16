@@ -1,0 +1,2 @@
+src/Core/Content/Product/DataAbstractionLayer/ProductCategoryDenormalizer.php
+tests/unit/Core/Content/Product/DataAbstractionLayer/ProductCategoryDenormalizerTest.php

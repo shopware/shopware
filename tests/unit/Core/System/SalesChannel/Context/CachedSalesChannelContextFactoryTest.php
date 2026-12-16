@@ -11,6 +11,7 @@ use Shopware\Core\System\SalesChannel\Context\CachedSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\InvalidationRaceAwareCache;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
@@ -129,7 +130,7 @@ class CachedSalesChannelContextFactoryTest extends TestCase
         $inner = $this->createMock(SalesChannelContextFactory::class);
         $inner->expects($this->exactly(2))
             ->method('create')
-            ->willReturnCallback(function () use ($firstContext, $secondContext, $cache, &$calls) {
+            ->willReturnCallback(function () use ($firstContext, $secondContext, $cache, &$calls): SalesChannelContext {
                 if ($calls++ === 0) {
                     $cache->invalidateTags([CachedSalesChannelContextFactory::ALL_TAG]);
 

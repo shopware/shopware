@@ -6,7 +6,7 @@ import { mount } from '@vue/test-utils';
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
 
-async function createWrapper(privileges = [], customers = null) {
+async function createWrapper(privileges = [], customers = null, stubs = {}) {
     return mount(await wrapTestComponent('sw-customer-list', { sync: true }), {
         global: {
             mocks: {
@@ -78,7 +78,7 @@ async function createWrapper(privileges = [], customers = null) {
                         return privileges.includes(identifier);
                     },
                 },
-                filterFactory: {},
+                filterFactory: { create: () => [] },
                 searchRankingService: {
                     getSearchFieldsByEntity: () => {
                         return Promise.resolve({
@@ -132,10 +132,40 @@ async function createWrapper(privileges = [], customers = null) {
                 'sw-sidebar-filter-panel': true,
                 'sw-sidebar': true,
                 'sw-time-ago': true,
+                ...stubs,
             },
         },
     });
 }
+
+const sidebarFilter = Criteria.equals('foo', 'bar');
+
+/**
+ * Stubs that render the sidebar filter panel and the language switch as buttons,
+ * which emit `criteria-changed` with `sidebarFilter` and `on-change` when clicked.
+ */
+const interactiveStubs = {
+    'sw-page': {
+        template: `
+            <div class="sw-page">
+                <slot name="language-switch"></slot>
+                <slot name="content">CONTENT</slot>
+                <slot name="sidebar"></slot>
+            </div>`,
+    },
+    'sw-sidebar': { template: '<div><slot></slot></div>' },
+    'sw-sidebar-filter-panel': {
+        template: '<button class="sw-sidebar-filter-panel-test" @click="$emit(\'criteria-changed\', [filter])"></button>',
+        emits: ['criteria-changed'],
+        data() {
+            return { filter: sidebarFilter };
+        },
+    },
+    'sw-language-switch': {
+        template: '<button class="sw-language-switch-test" @click="$emit(\'on-change\', \'language-id\')"></button>',
+        emits: ['on-change'],
+    },
+};
 
 Shopware.Service().register('filterService', () => {
     return {
@@ -367,5 +397,63 @@ describe('module/sw-customer/page/sw-customer-list', () => {
         const customerGroupColumn = wrapper.vm.customerColumns.find((column) => column.property === 'group');
 
         expect(customerGroupColumn.dataIndex).toBe('group.name');
+    });
+
+    describe('updateCriteria() override', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-customer-list');
+        });
+
+        /** @characterization */
+        it('passes the criteria of the sidebar filter panel to an override of updateCriteria()', async () => {
+            const updateCriteria = jest.fn();
+            Shopware.Component.override('sw-customer-list', {
+                methods: {
+                    updateCriteria(criteria) {
+                        updateCriteria(criteria);
+                        return this.$super('updateCriteria', criteria);
+                    },
+                },
+            });
+
+            const wrapper = await createWrapper([], null, interactiveStubs);
+            await flushPromises();
+
+            await wrapper.find('.sw-sidebar-filter-panel-test').trigger('click');
+
+            expect(updateCriteria).toHaveBeenCalledWith([sidebarFilter]);
+        });
+    });
+
+    describe('createdComponent() hook', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-customer-list');
+        });
+
+        /**
+         * Overrides hook into the creation of the list through `createdComponent()`, since they cannot replace `created()`.
+         * @characterization
+         */
+        it('runs an override of createdComponent() on creation and after the language changed', async () => {
+            const createdComponent = jest.fn();
+            Shopware.Component.override('sw-customer-list', {
+                methods: {
+                    createdComponent() {
+                        createdComponent();
+                        return this.$super('createdComponent');
+                    },
+                },
+            });
+
+            const wrapper = await createWrapper([], null, interactiveStubs);
+            await flushPromises();
+
+            expect(createdComponent).toHaveBeenCalledTimes(1);
+
+            await wrapper.find('.sw-language-switch-test').trigger('click');
+            await flushPromises();
+
+            expect(createdComponent).toHaveBeenCalledTimes(2);
+        });
     });
 });

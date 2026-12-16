@@ -366,4 +366,9 @@ class McpFeedbackScrubberTest extends TestCase
             $this->scrubber->parameterValues(['a' => 'abc', 'b' => 5, 'c' => 1.5, 'd' => ['nested'], 'e' => null, 'f' => true, 'g' => ['payload' => ['name' => 'Alice Smith', 'qty' => 7]]]),
         );
     }
+
+    public function testParameterNamesGivenAsAListAreNoValues(): void
+    {
+        static::assertSame([], $this->scrubber->parameterValues(['filters', 'limit']));
+    }
 }

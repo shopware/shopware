@@ -658,6 +658,7 @@ return static function (ContainerConfigurator $container): void {
             service(McpRequestedToolsetResolver::class),
             service(McpToolsetSessionStorage::class),
             service('request_stack'),
+            service(McpAllowedHostsProvider::class),
         ]);
 
     $services->set(FeedbackTool::class)

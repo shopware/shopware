@@ -141,7 +141,8 @@ class McpFeedbackScrubber
 
     /**
      * Scalar values of an error's parameters, also those nested in arrays, as literals for {@see self::scrub()}.
-     * They are what the error message most likely repeats.
+     * They are what the error message most likely repeats. A top-level entry without a name is a parameter name
+     * (see {@see self::parameterNames()}), not a value, so it is left out.
      *
      * @param array<array-key, mixed> $parameters
      *
@@ -150,6 +151,7 @@ class McpFeedbackScrubber
     public function parameterValues(array $parameters): array
     {
         $values = [];
+        $parameters = array_filter($parameters, static fn (int|string $key): bool => \is_string($key), \ARRAY_FILTER_USE_KEY);
 
         array_walk_recursive($parameters, static function (mixed $value) use (&$values): void {
             if (\is_string($value) || \is_int($value) || \is_float($value)) {

@@ -28,7 +28,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
     name: McpToolsetRegistry::FEEDBACK_TOOL,
     title: 'Send MCP Feedback',
     annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: true),
-    description: 'Report a problem with the Shopware MCP server to the Shopware MCP team. Call this when you are stuck: a tool returned an error you could not resolve, you called the same tools in a loop without progress, no tool or toolset fits the task, a tool description or parameter was unclear and led to a wrong call, or the user asks to send feedback. This tool sends nothing: it removes ids, emails, URLs, hosts, IP addresses and long numbers from your report and returns it with a link to a Google Form. The link carries the report, so Google receives it as soon as the link is opened, before the form is submitted. Show the report to the user and tell them this; only the user opens the link, reviews the form and submits it. Never open the link yourself. No account is needed. Never put customer, order or shop data into the fields.',
+    description: 'Report a problem with the Shopware MCP server to the Shopware MCP team. Call this when you are stuck: a tool returned an error you could not resolve, you called the same tools in a loop without progress, no tool or toolset fits the task, a tool description or parameter was unclear and led to a wrong call, or the user asks to send feedback. This tool sends nothing: it removes ids, emails, URLs, hosts, IP addresses, long numbers and the names of custom plugins and apps from your report and returns it with a link to a Google Form. The link carries the report, so Google receives it as soon as the link is opened, before the form is submitted. Show the report to the user and tell them this; only the user opens the link, reviews the form and submits it. Never open the link yourself. No account is needed. Never put customer, order or shop data into the fields.',
 )]
 #[McpToolGroup(McpToolsetRegistry::DISCOVERY_GROUP)]
 #[McpToolRequiresNoPrivilege(reason: 'Reads no shop data. It only reshapes what the caller passes in and returns it, nothing is stored or sent.')]
@@ -97,7 +97,9 @@ class FeedbackTool extends McpToolResponse
                     'code' => ['type' => 'string', 'description' => 'The error code, for example invalid_arguments.'],
                     'message' => ['type' => 'string', 'description' => 'The error message as received.'],
                     'tool' => ['type' => 'string', 'description' => 'The tool that returned the error.'],
-                    'parameters' => ['type' => 'object', 'description' => 'The parameters the error reported, as name to value.'],
+                    // A list as well, because the SDK decodes an empty object `{}` into an empty PHP array, which
+                    // the schema check then takes for a list.
+                    'parameters' => ['type' => ['object', 'array'], 'description' => 'The parameters the error reported, as name to value.'],
                 ],
                 'required' => ['code', 'message'],
             ],
@@ -136,7 +138,9 @@ class FeedbackTool extends McpToolResponse
             );
         }
 
-        $literals = $this->environment->shopLiterals();
+        // An error message usually repeats the values of the parameters it names, and the agent may repeat them
+        // anywhere else, so they are removed from every field on top of the pattern rules.
+        $literals = [...$this->environment->shopLiterals(), ...$this->parameterValues($parsedErrors)];
 
         $goalText = $this->scrubber->scrub($goal, self::MAX_GOAL_LENGTH, $literals);
         if ($goalText === '') {
@@ -147,7 +151,7 @@ class FeedbackTool extends McpToolResponse
             'category' => $category,
             'goal' => $goalText,
             'steps' => array_map(fn (array $step): array => [
-                'tool' => $step['tool'],
+                'tool' => $this->environment->reportedToolName($step['tool']),
                 'outcome' => $this->scrubber->scrub($step['outcome'], self::MAX_STEP_OUTCOME_LENGTH, $literals),
             ], $parsedSteps),
             'errors' => array_map(fn (array $error): array => $this->scrubError($error, $literals), $parsedErrors),
@@ -212,6 +216,21 @@ class FeedbackTool extends McpToolResponse
     }
 
     /**
+     * @param list<array{code: string, message: string, tool: ?string, parameters: array<array-key, mixed>}> $errors
+     *
+     * @return list<string>
+     */
+    private function parameterValues(array $errors): array
+    {
+        $values = [];
+        foreach ($errors as $error) {
+            $values = [...$values, ...$this->scrubber->parameterValues($error['parameters'])];
+        }
+
+        return array_values(array_unique($values));
+    }
+
+    /**
      * @param array{code: string, message: string, tool: ?string, parameters: array<array-key, mixed>} $error
      * @param list<string> $literals
      *
@@ -219,18 +238,14 @@ class FeedbackTool extends McpToolResponse
      */
     private function scrubError(array $error, array $literals): array
     {
-        // The message of an error usually repeats the values of the parameters it names, so they are removed
-        // from it literally on top of the pattern rules.
-        $messageLiterals = [...$literals, ...$this->scrubber->parameterValues($error['parameters'])];
-
         $scrubbed = [
             'code' => $this->scrubber->scrub($error['code'], self::MAX_ERROR_CODE_LENGTH, $literals),
-            'message' => $this->scrubber->scrub($error['message'], self::MAX_ERROR_MESSAGE_LENGTH, $messageLiterals),
+            'message' => $this->scrubber->scrub($error['message'], self::MAX_ERROR_MESSAGE_LENGTH, $literals),
             'parameters' => $this->scrubber->parameterNames($error['parameters'], self::MAX_ERROR_PARAMETERS, self::MAX_PARAMETER_NAME_LENGTH),
         ];
 
         if ($error['tool'] !== null) {
-            $scrubbed['tool'] = $error['tool'];
+            $scrubbed['tool'] = $this->environment->reportedToolName($error['tool']);
         }
 
         return $scrubbed;

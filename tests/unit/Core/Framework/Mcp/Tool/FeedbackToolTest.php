@@ -28,9 +28,12 @@ class FeedbackToolTest extends TestCase
     {
         $this->environment = static::createStub(McpFeedbackEnvironment::class);
         $this->environment->method('unknownTools')->willReturnCallback(
-            static fn (array $names): array => array_values(array_diff($names, ['shopware-entity-search', 'shopware-entity-upsert'])),
+            static fn (array $names): array => array_values(array_diff($names, ['shopware-entity-search', 'shopware-entity-upsert', 'acmeshop-lookup'])),
         );
-        $this->environment->method('shopLiterals')->willReturn(['customer-shop.example']);
+        $this->environment->method('reportedToolName')->willReturnCallback(
+            static fn (string $name): string => $name === 'acmeshop-lookup' ? McpFeedbackEnvironment::CUSTOM_APP_TOOL : $name,
+        );
+        $this->environment->method('shopLiterals')->willReturn(['customer-shop.example', 'acmeshop-lookup', 'AcmeShop']);
         $this->environment->method('describe')->willReturn([
             'shopwareVersion' => '6.7.11.1',
             'protocolVersion' => '2025-06-18',
@@ -63,7 +66,7 @@ class FeedbackToolTest extends TestCase
         static::assertIsArray($result->data);
         static::assertSame([
             'category' => 'error',
-            'goal' => 'Rename the product [id] of [email]',
+            'goal' => 'Rename the product [redacted] of [email]',
             'steps' => [
                 ['tool' => 'shopware-entity-search', 'outcome' => 'found 1 record on [url]'],
                 ['tool' => 'shopware-entity-upsert', 'outcome' => 'error invalid_arguments'],
@@ -191,10 +194,53 @@ class FeedbackToolTest extends TestCase
 
     public function testAcceptsErrorParametersAsAListOfNames(): void
     {
-        $result = $this->tool()(category: 'error', goal: 'g', errors: [['code' => 'invalid_arguments', 'message' => 'm', 'parameters' => ['filters', 'limit']]]);
+        $result = $this->tool()(category: 'error', goal: 'Set the limit and the filters', errors: [['code' => 'invalid_arguments', 'message' => 'm', 'parameters' => ['filters', 'limit']]]);
 
         static::assertIsArray($result->data);
         static::assertSame(['filters', 'limit'], $result->data['report']['errors'][0]['parameters']);
+        static::assertSame('Set the limit and the filters', $result->data['report']['goal'], 'names are no values, so they stay');
+    }
+
+    public function testReplacesTheToolsOfCustomExtensionsByAMarker(): void
+    {
+        $result = $this->tool()(
+            category: 'error',
+            goal: 'Look up stock with acmeshop-lookup of AcmeShop',
+            steps: [['tool' => 'acmeshop-lookup', 'outcome' => 'error']],
+            errors: [['code' => 'tool_error', 'message' => 'AcmeShop failed', 'tool' => 'acmeshop-lookup']],
+        );
+
+        static::assertIsArray($result->data);
+        $report = $result->data['report'];
+        static::assertSame('Look up stock with [redacted] of [redacted]', $report['goal']);
+        static::assertSame(McpFeedbackEnvironment::CUSTOM_APP_TOOL, $report['steps'][0]['tool']);
+        static::assertSame(McpFeedbackEnvironment::CUSTOM_APP_TOOL, $report['errors'][0]['tool']);
+        static::assertSame('[redacted] failed', $report['errors'][0]['message']);
+        static::assertStringNotContainsStringIgnoringCase('acmeshop', rawurldecode($result->data['feedbackUrl']));
+    }
+
+    public function testRemovesTheValuesOfErrorParametersFromEveryField(): void
+    {
+        $result = $this->tool()(
+            category: 'error',
+            goal: 'Rename the product of Jane Roe',
+            steps: [['tool' => 'shopware-entity-search', 'outcome' => 'found Jane Roe']],
+            errors: [
+                ['code' => 'not_found', 'message' => 'Nothing found', 'parameters' => ['customer' => 'Jane Roe']],
+                ['code' => 'invalid_arguments', 'message' => 'Jane Roe is no product name'],
+            ],
+            expected: 'A product for Jane Roe',
+            actual: 'jane roe was not found',
+        );
+
+        static::assertIsArray($result->data);
+        $report = $result->data['report'];
+        static::assertSame('Rename the product of [redacted]', $report['goal']);
+        static::assertSame('found [redacted]', $report['steps'][0]['outcome']);
+        static::assertSame('[redacted] is no product name', $report['errors'][1]['message']);
+        static::assertSame('A product for [redacted]', $report['expected']);
+        static::assertSame('[redacted] was not found', $report['actual']);
+        static::assertStringNotContainsStringIgnoringCase('Jane Roe', rawurldecode($result->data['feedbackUrl']));
     }
 
     public function testRejectsAnUnknownCategory(): void
@@ -259,6 +305,7 @@ class FeedbackToolTest extends TestCase
     {
         $environment = static::createStub(McpFeedbackEnvironment::class);
         $environment->method('unknownTools')->willReturn([]);
+        $environment->method('reportedToolName')->willReturnArgument(0);
         $environment->method('shopLiterals')->willReturn([]);
         $environment->method('describe')->willReturn([
             'shopwareVersion' => '6.7.11.1',

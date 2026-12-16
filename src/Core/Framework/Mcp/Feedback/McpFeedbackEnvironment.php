@@ -9,6 +9,7 @@ use Mcp\Server\Stateless\RequestMeta;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistProvider;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
+use Shopware\Core\Framework\Mcp\McpAllowedHostsProvider;
 use Shopware\Core\Framework\Mcp\McpProtocolEra;
 use Shopware\Core\Framework\Mcp\McpRequestedToolsetResolver;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
@@ -19,7 +20,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
 /**
  * What the server adds to a feedback report: Shopware version, protocol revision, client, enabled toolsets and
  * the extensions that own the tools involved. It never adds the shop URL, the principal or an id, because the
- * report leaves the shop; the report does not need them to be reproduced.
+ * report leaves the shop; the report does not need them to be reproduced. A custom plugin or app is reported
+ * by a marker instead of its name, see {@see self::KNOWN_VENDOR_PREFIX}.
  *
  * It also answers which tool names an agent may refer to in a report: those of the catalogue the caller can use.
  *
@@ -30,6 +32,15 @@ use Symfony\Component\HttpFoundation\RequestStack;
 #[Package('framework')]
 class McpFeedbackEnvironment
 {
+    public const CUSTOM_PLUGIN = '[custom plugin]';
+
+    public const CUSTOM_APP = '[custom app]';
+
+    public const CUSTOM_PLUGIN_TOOL = '[custom plugin tool]';
+
+    public const CUSTOM_APP_TOOL = '[custom app tool]';
+
+    public const CUSTOM_TOOLSET = '[custom toolset]';
     private const CORE_NAMESPACES = [
         'Shopware\\Core\\',
         'Shopware\\Administration\\',
@@ -46,6 +57,19 @@ class McpFeedbackEnvironment
         McpToolsetRegistry::ENABLE_TOOLSET_TOOL,
     ];
 
+    /**
+     * Hosts every installation has. They identify no shop, and the pattern rules of the scrubber replace them.
+     */
+    private const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+    /**
+     * Extensions of shopware AG carry this prefix in their technical name (`SwagCommercial`, `SwagPayPal`).
+     * Their names are kept in a report. A shop has no local marker for an extension from the Store (the Store
+     * source of an extension is only known from a Store API response), so every other extension counts as
+     * custom: its name often carries the name of the shop or its agency.
+     */
+    private const KNOWN_VENDOR_PREFIX = 'Swag';
+
     public function __construct(
         private readonly string $shopwareVersion,
         private readonly ?RegistryInterface $registry,
@@ -56,6 +80,7 @@ class McpFeedbackEnvironment
         private readonly McpRequestedToolsetResolver $requestedToolsetResolver,
         private readonly McpToolsetSessionStorage $sessionStorage,
         private readonly RequestStack $requestStack,
+        private readonly McpAllowedHostsProvider $allowedHostsProvider,
     ) {
     }
 
@@ -69,6 +94,20 @@ class McpFeedbackEnvironment
         $known = $this->knownToolNames();
 
         return array_values(array_unique(array_filter($toolNames, static fn (string $name): bool => !isset($known[$name]))));
+    }
+
+    /**
+     * The name of a tool as a report shows it: a tool of a custom plugin or app is replaced by a marker,
+     * see {@see self::KNOWN_VENDOR_PREFIX}.
+     */
+    public function reportedToolName(string $toolName): string
+    {
+        $owner = $this->owner($toolName, $this->appPrivilegeProvider->getAppToolGroups());
+        if ($owner === null || $this->isKnownVendor($owner['name'])) {
+            return $toolName;
+        }
+
+        return $owner['type'] === 'app' ? self::CUSTOM_APP_TOOL : self::CUSTOM_PLUGIN_TOOL;
     }
 
     /**
@@ -100,18 +139,60 @@ class McpFeedbackEnvironment
 
     /**
      * Strings that identify this shop, to be removed from every free-text field even when the generic rules
-     * of the scrubber would not recognise them.
+     * of the scrubber would not recognise them: the host of the request, of APP_URL and of every sales channel
+     * domain, and the names of the custom plugins and apps with their tools and toolsets. A domain such as
+     * `meinshop.at` ends in a top-level domain the host rule leaves alone on purpose.
      *
      * @return list<string>
      */
     public function shopLiterals(): array
     {
+        $literals = [...array_diff($this->allowedHostsProvider->getAllowedHosts(), self::LOCAL_HOSTS), ...$this->customNames()];
+
         $request = $this->requestStack->getMainRequest();
-        if ($request === null) {
-            return [];
+        if ($request !== null) {
+            $literals = [$request->getHost(), $request->getHttpHost(), $request->getSchemeAndHttpHost() . $request->getBaseUrl(), ...$literals];
         }
 
-        return array_values(array_unique(array_filter([$request->getHost(), $request->getHttpHost(), $request->getSchemeAndHttpHost() . $request->getBaseUrl()])));
+        return array_values(array_unique(array_filter($literals)));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function customNames(): array
+    {
+        $names = [];
+        foreach ($this->plugins->getActives() as $plugin) {
+            if (!$this->isKnownVendor($plugin->getName())) {
+                $names[] = $plugin->getName();
+            }
+        }
+
+        $appToolGroups = $this->appPrivilegeProvider->getAppToolGroups();
+        foreach (array_unique($appToolGroups) as $appName) {
+            if (!$this->isKnownVendor($appName)) {
+                $names[] = $appName;
+            }
+        }
+
+        if ($this->registry !== null) {
+            foreach ($this->registry->getTools()->references as $tool) {
+                \assert($tool instanceof Tool);
+                $owner = $this->owner($tool->name, $appToolGroups);
+                if ($owner !== null && !$this->isKnownVendor($owner['name'])) {
+                    $names[] = $tool->name;
+                }
+            }
+        }
+
+        foreach ($this->toolsetRegistry->toolsets() as $toolset) {
+            if ($this->isCustomToolset($toolset['tools'], $appToolGroups)) {
+                $names[] = $toolset['name'];
+            }
+        }
+
+        return $names;
     }
 
     /**
@@ -172,9 +253,45 @@ class McpFeedbackEnvironment
         }
 
         // The connect URL is free text of the client, so only names of toolsets that exist are reported.
-        $existing = [McpToolsetRegistry::ALL_TOOLSETS, ...array_column($this->toolsetRegistry->toolsets(), 'name')];
+        $existing = [McpToolsetRegistry::ALL_TOOLSETS => []];
+        foreach ($this->toolsetRegistry->toolsets() as $toolset) {
+            $existing[$toolset['name']] = $toolset['tools'];
+        }
 
-        return array_values(array_intersect(array_unique($toolsets), $existing));
+        $appToolGroups = $this->appPrivilegeProvider->getAppToolGroups();
+        $reported = [];
+        foreach (array_unique($toolsets) as $toolset) {
+            if (!isset($existing[$toolset])) {
+                continue;
+            }
+
+            $reported[] = $this->isCustomToolset($existing[$toolset], $appToolGroups) ? self::CUSTOM_TOOLSET : $toolset;
+        }
+
+        return array_values(array_unique($reported));
+    }
+
+    /**
+     * A toolset is custom when all of its tools belong to custom plugins or apps. A custom tool in a toolset
+     * of Core, such as `order`, does not make the name of that toolset custom.
+     *
+     * @param list<string> $tools
+     * @param array<string, string> $appToolGroups
+     */
+    private function isCustomToolset(array $tools, array $appToolGroups): bool
+    {
+        if ($tools === []) {
+            return false;
+        }
+
+        foreach ($tools as $tool) {
+            $owner = $this->owner($tool, $appToolGroups);
+            if ($owner === null || $this->isKnownVendor($owner['name'])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -192,29 +309,57 @@ class McpFeedbackEnvironment
         $extensions = [];
 
         foreach (array_unique($toolNames) as $toolName) {
-            if (isset($appToolGroups[$toolName])) {
-                $extensions['app:' . $appToolGroups[$toolName]] = ['type' => 'app', 'name' => $appToolGroups[$toolName]];
-
+            $owner = $this->owner($toolName, $appToolGroups);
+            if ($owner === null) {
                 continue;
             }
 
-            $class = $this->handlerClass($toolName);
-            if ($class === null) {
-                continue;
+            if (!$this->isKnownVendor($owner['name'])) {
+                $owner['name'] = $owner['type'] === 'app' ? self::CUSTOM_APP : self::CUSTOM_PLUGIN;
             }
 
-            foreach ($this->plugins->getActives() as $plugin) {
-                if (str_starts_with($class, $plugin->getNamespace() . '\\')) {
-                    $extensions['plugin:' . $plugin->getName()] = ['type' => 'plugin', 'name' => $plugin->getName()];
-
-                    break;
-                }
-            }
+            $extensions[$owner['type'] . ':' . $owner['name']] = $owner;
         }
 
         ksort($extensions);
 
         return array_values($extensions);
+    }
+
+    /**
+     * The plugin or app a tool belongs to, null for a tool of Core.
+     *
+     * @param array<string, string> $appToolGroups
+     *
+     * @return array{type: string, name: string}|null
+     */
+    private function owner(string $toolName, array $appToolGroups): ?array
+    {
+        if (isset($appToolGroups[$toolName])) {
+            return ['type' => 'app', 'name' => $appToolGroups[$toolName]];
+        }
+
+        if ($this->registry === null) {
+            return null;
+        }
+
+        $class = $this->handlerClass($toolName);
+        if ($class === null) {
+            return null;
+        }
+
+        foreach ($this->plugins->getActives() as $plugin) {
+            if (str_starts_with($class, $plugin->getNamespace() . '\\')) {
+                return ['type' => 'plugin', 'name' => $plugin->getName()];
+            }
+        }
+
+        return null;
+    }
+
+    private function isKnownVendor(string $name): bool
+    {
+        return str_starts_with($name, self::KNOWN_VENDOR_PREFIX);
     }
 
     private function handlerClass(string $toolName): ?string

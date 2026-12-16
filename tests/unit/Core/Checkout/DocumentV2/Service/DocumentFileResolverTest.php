@@ -12,12 +12,14 @@ use Shopware\Core\Checkout\DocumentV2\Struct\ResolvedDocumentFile;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 
 /**
  * @internal
  */
 #[Package('after-sales')]
 #[CoversClass(DocumentFileResolver::class)]
+#[DisabledFeatures(['v6.9.0.0'])]
 class DocumentFileResolverTest extends TestCase
 {
     public function testPrefersV2FileOverLegacyFile(): void

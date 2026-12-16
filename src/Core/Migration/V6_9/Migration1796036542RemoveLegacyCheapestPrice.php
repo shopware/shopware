@@ -13,6 +13,8 @@ use Shopware\Core\Framework\Migration\MigrationStep;
  * The migration runtime requires the normal copy to succeed before scheduling destructive removal.
  *
  * @internal
+ *
+ * @no-indexer-required: the value moves unchanged from cheapest_price to cheapest_price_blob, and CheapestPriceReadProjection reads COALESCE(cheapest_price, cheapest_price_blob), so 'product.indexer' would compute the same output.
  */
 #[Package('framework')]
 class Migration1796036542RemoveLegacyCheapestPrice extends MigrationStep

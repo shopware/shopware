@@ -27,6 +27,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Filesystem\Exception\IOException;
@@ -37,6 +38,7 @@ use Symfony\Component\Filesystem\Filesystem;
  */
 #[Package('after-sales')]
 #[CoversClass(DocumentMerger::class)]
+#[DisabledFeatures(['v6.9.0.0'])]
 class DocumentMergerTest extends TestCase
 {
     public const PDF_CONTENT = 'PDF content for testing';

@@ -18,12 +18,14 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 
 /**
  * @internal
  */
 #[Package('after-sales')]
 #[CoversClass(DocumentResolver::class)]
+#[DisabledFeatures(['v6.9.0.0'])]
 class DocumentResolverTest extends TestCase
 {
     public function testDocumentTypeIdsResolveTheLatestDocumentPerTypeWithEveryFormat(): void

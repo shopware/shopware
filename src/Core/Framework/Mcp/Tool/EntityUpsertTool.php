@@ -2,7 +2,6 @@
 
 namespace Shopware\Core\Framework\Mcp\Tool;
 
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
@@ -11,12 +10,15 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
@@ -232,7 +234,7 @@ class EntityUpsertTool extends McpToolResponse
 
     /**
      * Returns the ids that are stored in exactly the given version, as the DAL decides between insert and update by the full primary key.
-     * A DAL search in a draft version also finds the records that exist only live, so it cannot tell a draft record from a live one.
+     * A DAL search in a draft version also finds the records that exist only live, so the search filters on the version as well.
      *
      * @param EntityRepository<*> $repository
      * @param list<string> $ids
@@ -241,30 +243,16 @@ class EntityUpsertTool extends McpToolResponse
      */
     private function existingIds(EntityRepository $repository, array $ids, string $versionId, Context $context): array
     {
-        $definition = $repository->getDefinition();
-        $idField = $definition->getFields()->get('id');
-        $versionField = $definition->getFields()->filterInstance(VersionField::class)->first();
-
-        if (!$definition->isVersionAware() || !$idField instanceof StorageAware || !$versionField instanceof StorageAware) {
-            return array_values(array_map(
-                static fn (mixed $found): string => \is_string($found) ? $found : '',
-                $repository->searchIds(new Criteria($ids), $context)->getIds(),
-            ));
+        $criteria = new Criteria($ids);
+        if ($repository->getDefinition()->isVersionAware()) {
+            $criteria->addFilter(new EqualsFilter('versionId', $versionId));
+            $context = $context->createWithVersionId($versionId);
         }
 
-        /** @var list<string> $found */
-        $found = $this->connection->fetchFirstColumn(
-            \sprintf(
-                'SELECT LOWER(HEX(%1$s)) FROM %2$s WHERE %1$s IN (:ids) AND %3$s = :versionId',
-                EntityDefinitionQueryHelper::escape($idField->getStorageName()),
-                EntityDefinitionQueryHelper::escape($definition->getEntityName()),
-                EntityDefinitionQueryHelper::escape($versionField->getStorageName()),
-            ),
-            ['ids' => Uuid::fromHexToBytesList($ids), 'versionId' => Uuid::fromHexToBytes($versionId)],
-            ['ids' => ArrayParameterType::BINARY],
-        );
-
-        return $found;
+        return array_values(array_map(
+            static fn (mixed $found): string => \is_string($found) ? $found : '',
+            $repository->searchIds($criteria, $context)->getIds(),
+        ));
     }
 
     /**
@@ -380,7 +368,18 @@ class EntityUpsertTool extends McpToolResponse
             return $problems;
         }
 
-        $existing = array_flip($this->storedKeys($repository->getDefinition()->getEntityName(), $columns, array_column($records, 'primaryKey')));
+        // A key exists only in its own version, so every version is looked up on its own.
+        $recordsByVersion = [];
+        foreach ($records as $key => $record) {
+            $versions = array_diff_key($record['primaryKey'], array_flip($keyFields));
+            $recordsByVersion[implode('-', $versions)][$key] = $record;
+        }
+
+        $existing = [];
+        foreach ($recordsByVersion as $versionRecords) {
+            $existing += array_flip($this->storedKeys($repository, $keyFields, $versionRecords, $context));
+        }
+
         foreach ($records as $key => $record) {
             if ($mode === self::MODE_CREATE && isset($existing[$key])) {
                 $problems[] = ['recordIndex' => $record['index'], 'primaryKey' => $record['primaryKey'], 'problem' => 'already exists, mode "create" would overwrite it'];
@@ -393,33 +392,108 @@ class EntityUpsertTool extends McpToolResponse
     }
 
     /**
-     * Reads the given primary keys straight from the table: a DAL search ignores the version of a reference.
+     * Looks up records that all share the same version values, and returns the keys of those that are stored in exactly that version.
+     * A DAL search returns the keys without their version fields, and only a translation reads its reference version from the context,
+     * so the search runs in that version and filters on every version field of the primary key.
      *
-     * @param array<string, Field&StorageAware> $columns
-     * @param list<array<string, string>> $primaryKeys
+     * @param EntityRepository<*> $repository
+     * @param list<string> $keyFields
+     * @param non-empty-array<string, array{index: int, primaryKey: array<string, string>}> $records
      *
-     * @return list<string> each stored key, its values joined with "-" in the order of $columns
+     * @return list<string> the keys of the stored records, as used in $records
      */
-    private function storedKeys(string $entityName, array $columns, array $primaryKeys): array
+    private function storedKeys(EntityRepository $repository, array $keyFields, array $records, Context $context): array
     {
+        $template = reset($records)['primaryKey'];
+        $versions = array_diff_key($template, array_flip($keyFields));
+
+        $definition = $repository->getDefinition();
+        $contextVersionId = $versions === [] ? null : (string) reset($versions);
+        if ($contextVersionId !== null && $contextVersionId !== Defaults::LIVE_VERSION && $this->isVersionedMappingEntity($definition)) {
+            return $this->storedDraftKeys($definition, $records);
+        }
+
+        $criteria = new Criteria();
+        foreach ($versions as $field => $versionId) {
+            $criteria->addFilter(new EqualsFilter($field, $versionId));
+        }
+        $criteria->addFilter(new OrFilter(array_map(
+            static fn (array $record): AndFilter => new AndFilter(array_map(
+                static fn (string $field): EqualsFilter => new EqualsFilter($field, $record['primaryKey'][$field]),
+                $keyFields,
+            )),
+            array_values($records),
+        )));
+
+        if ($contextVersionId !== null) {
+            $context = $context->createWithVersionId($contextVersionId);
+        }
+
+        $keys = [];
+        foreach ($repository->searchIds($criteria, $context)->getIds() as $found) {
+            if (!\is_array($found)) {
+                continue;
+            }
+
+            $primaryKey = $template;
+            foreach ($keyFields as $field) {
+                $primaryKey[$field] = $found[$field];
+            }
+            $keys[] = implode('-', $primaryKey);
+        }
+
+        return $keys;
+    }
+
+    /**
+     * A mapping entity such as `product_category` is version aware, but has no `version_id` column of its own.
+     */
+    private function isVersionedMappingEntity(EntityDefinition $definition): bool
+    {
+        return $definition->isVersionAware()
+            && !$definition->getFields()->has('versionId')
+            && $definition->getParentDefinition() === null;
+    }
+
+    /**
+     * Reads the keys of mapping records in a draft version straight from the table.
+     * The DAL cannot search such an entity in a draft version: EntityDefinitionQueryHelper::getBaseQuery() then joins on
+     * the `version_id` and `id` columns, which a mapping table lacks, and in the live context it only finds live rows.
+     * Replace this with the DAL once it can search version-aware mapping entities in a draft version.
+     *
+     * @see https://github.com/shopware/shopware/issues/24329
+     *
+     * @param non-empty-array<string, array{index: int, primaryKey: array<string, string>}> $records
+     *
+     * @return list<string> the keys of the stored records, as used in $records
+     */
+    private function storedDraftKeys(EntityDefinition $definition, array $records): array
+    {
+        $columns = [];
+        foreach ($definition->getPrimaryKeys() as $field) {
+            if ($field instanceof StorageAware) {
+                $columns[$field->getPropertyName()] = $field->getStorageName();
+            }
+        }
+
         $conditions = [];
         $parameters = [];
-        foreach ($primaryKeys as $primaryKey) {
+        foreach ($records as $record) {
             $parts = [];
-            foreach ($columns as $property => $field) {
-                $parts[] = EntityDefinitionQueryHelper::escape($field->getStorageName()) . ' = ?';
-                $parameters[] = Uuid::fromHexToBytes($primaryKey[$property]);
+            foreach ($columns as $property => $column) {
+                $parts[] = EntityDefinitionQueryHelper::escape($column) . ' = ?';
+                $parameters[] = Uuid::fromHexToBytes($record['primaryKey'][$property]);
             }
             $conditions[] = '(' . implode(' AND ', $parts) . ')';
         }
 
         $select = array_map(
-            static fn (StorageAware $field): string => 'LOWER(HEX(' . EntityDefinitionQueryHelper::escape($field->getStorageName()) . '))',
-            $columns,
+            static fn (string $column): string => 'LOWER(HEX(' . EntityDefinitionQueryHelper::escape($column) . '))',
+            array_values($columns),
         );
 
         $rows = $this->connection->fetchAllNumeric(
-            \sprintf('SELECT %s FROM %s WHERE %s', implode(', ', $select), EntityDefinitionQueryHelper::escape($entityName), implode(' OR ', $conditions)),
+            \sprintf('SELECT %s FROM %s WHERE %s', implode(', ', $select), EntityDefinitionQueryHelper::escape($definition->getEntityName()), implode(' OR ', $conditions)),
             $parameters,
         );
 

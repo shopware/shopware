@@ -21,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Event\NestedEventCollection;
@@ -466,18 +467,23 @@ class EntityUpsertToolTest extends TestCase
         $newTag = Uuid::randomHex();
 
         $repository = $this->createMock(EntityRepository::class);
-        $repository->expects($this->never())->method('searchIds');
+        $repository->expects($this->once())
+            ->method('searchIds')
+            ->with(
+                static::callback(static fn (Criteria $criteria): bool => $criteria->getFilters()[0] instanceof EqualsFilter
+                    && $criteria->getFilters()[0]->getField() === 'categoryVersionId'
+                    && $criteria->getFilters()[0]->getValue() === Defaults::LIVE_VERSION),
+                static::callback(static fn (Context $context): bool => $context->getVersionId() === Defaults::LIVE_VERSION),
+            )
+            ->willReturn($this->linkSearchResult([['categoryId' => $category, 'tagId' => $existingTag]]));
         $repository->expects($this->never())->method('create');
-
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('fetchAllNumeric')->willReturn([[$category, Defaults::LIVE_VERSION, $existingTag]]);
 
         $payload = json_encode([
             ['categoryId' => $category, 'tagId' => $newTag],
             ['categoryId' => $category, 'tagId' => $existingTag],
             ['categoryId' => $category, 'tagId' => $newTag],
         ], \JSON_THROW_ON_ERROR);
-        $result = ($this->createTool($repository, $connection, $this->categoryTagDefinition()))('category_tag', $payload, false, 'create');
+        $result = ($this->createTool($repository, definition: $this->categoryTagDefinition()))('category_tag', $payload, false, 'create');
 
         static::assertTrue($result->isError());
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
@@ -490,13 +496,11 @@ class EntityUpsertToolTest extends TestCase
     public function testModeCreateLeavesAnIncompleteLinkOfAMappingEntityToTheDal(): void
     {
         $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->never())->method('searchIds');
         $repository->expects($this->once())->method('create')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
 
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('fetchAllNumeric');
-
         $payload = json_encode([['categoryId' => Uuid::randomHex()], ['categoryId' => Uuid::randomHex(), 'tagId' => 'abc'], 'no record'], \JSON_THROW_ON_ERROR);
-        $result = ($this->createTool($repository, $connection, $this->categoryTagDefinition()))('category_tag', $payload, false, 'create');
+        $result = ($this->createTool($repository, definition: $this->categoryTagDefinition()))('category_tag', $payload, false, 'create');
 
         static::assertFalse($result->isError());
     }
@@ -508,17 +512,15 @@ class EntityUpsertToolTest extends TestCase
         $missingTag = Uuid::randomHex();
 
         $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->once())->method('searchIds')->willReturn($this->linkSearchResult([['categoryId' => $category, 'tagId' => $existingTag]]));
         $repository->expects($this->never())->method('update');
-
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('fetchAllNumeric')->willReturn([[$category, Defaults::LIVE_VERSION, $existingTag]]);
 
         $payload = json_encode([
             ['categoryId' => $category, 'tagId' => $existingTag],
             ['categoryId' => $category, 'tagId' => $missingTag],
             ['categoryId' => $category],
         ], \JSON_THROW_ON_ERROR);
-        $result = ($this->createTool($repository, $connection, $this->categoryTagDefinition()))('category_tag', $payload, false, 'update');
+        $result = ($this->createTool($repository, definition: $this->categoryTagDefinition()))('category_tag', $payload, false, 'update');
 
         static::assertTrue($result->isError());
         static::assertSame([
@@ -538,6 +540,19 @@ class EntityUpsertToolTest extends TestCase
         }
 
         return new IdSearchResult(\count($ids), $data, new Criteria(), Context::createDefaultContext());
+    }
+
+    /**
+     * @param list<array<string, string>> $primaryKeys
+     */
+    private function linkSearchResult(array $primaryKeys): IdSearchResult
+    {
+        $data = [];
+        foreach ($primaryKeys as $primaryKey) {
+            $data[implode('-', $primaryKey)] = ['primaryKey' => $primaryKey, 'data' => []];
+        }
+
+        return new IdSearchResult(\count($primaryKeys), $data, new Criteria(), Context::createDefaultContext());
     }
 
     /**

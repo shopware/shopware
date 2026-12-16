@@ -24,6 +24,11 @@ class ActiveAppsLoader implements ResetInterface
      */
     private ?array $activeApps = null;
 
+    /**
+     * @var array<string, list<string>>|null
+     */
+    private ?array $templatePathsByAppName = null;
+
     public function __construct(
         private readonly Connection $connection,
         private readonly AppLoader $appLoader,
@@ -43,9 +48,43 @@ class ActiveAppsLoader implements ResetInterface
         return $this->activeApps;
     }
 
+    /**
+     * @return array<string, list<string>>
+     */
+    public function getTemplatePathsByAppName(): array
+    {
+        if ($this->templatePathsByAppName !== null) {
+            return $this->templatePathsByAppName;
+        }
+
+        /** @var list<array{name: string, template_path: string}> $templateRows */
+        $templateRows = $this->connection->fetchAllAssociative('
+            SELECT `app`.`name`, `app_template`.`path` AS `template_path`
+            FROM `app`
+            INNER JOIN `app_template` ON `app_template`.`app_id` = `app`.`id` AND `app_template`.`active` = 1
+            WHERE `app`.`active` = 1
+        ');
+
+        $templatePathsByAppName = [];
+        foreach ($templateRows as $templateRow) {
+            $templatePath = $templateRow['template_path'];
+            $templatePathsByAppName[$templateRow['name']][$templatePath] = $templatePath;
+        }
+
+        $sortedTemplatePathsByAppName = [];
+        foreach ($templatePathsByAppName as $appName => $templatePaths) {
+            $templatePaths = array_values($templatePaths);
+            sort($templatePaths);
+            $sortedTemplatePathsByAppName[$appName] = $templatePaths;
+        }
+
+        return $this->templatePathsByAppName = $sortedTemplatePathsByAppName;
+    }
+
     public function reset(): void
     {
         $this->activeApps = null;
+        $this->templatePathsByAppName = null;
     }
 
     public function hasRegisteredApps(): bool

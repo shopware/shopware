@@ -114,6 +114,7 @@ class HttpCacheIntegrationTest extends TestCase
         // cache miss as request hash differs, no store as it also differs from hash calculated from context
         $response = $kernel->handle($request);
         $this->assertCacheHeader('GET /: miss', $response);
+        static::assertStringStartsNotWith('GET /: miss, store', (string) $response->headers->get('x-symfony-cache'));
     }
 
     public function testMaintenancePageIsRenderedAfterMaintenanceGotEnabledAgain(): void

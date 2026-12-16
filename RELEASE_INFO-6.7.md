@@ -1129,6 +1129,12 @@ An ancestor is now always merged before its descendant, even if the `configInher
 
 ## Hosting & Configuration
 
+### Responses with a mismatching `sw-cache-hash` are no longer cacheable
+
+With `CACHE_REWORK` disabled, responses for a client hash that differs from the resolved context now carry `Cache-Control: no-store` and the `sw-dynamic-cache-bypass: 1` header.
+This applies even when an extension has already set a shared max age.
+A missing client hash also triggers the bypass when the context requires a hash, for example on a domain with a non-default currency.
+
 ### `translation:download` can load a specific translation package
 
 `bin/console translation:download` got three options to load a specific state of the translations instead of the newest one.

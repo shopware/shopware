@@ -187,18 +187,21 @@ class CacheResponseSubscriber implements EventSubscriberInterface
         }
 
         $cacheHash = $cacheHashEvent?->getHash();
-        // No cache when client cache hash does not match the expected one. This protects from cache poisoning
-        if (Feature::isActive('CACHE_REWORK')) {
-            $clientHash = $request->headers->get(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE) ??
-                $request->cookies->get(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, '');
-            $expectedHash = $cacheHash ?? '';
+        // No cache when client cache hash does not match the expected one. This protects from cache poisoning,
+        // e.g. a client with an expired session still sending the hash of a logged-in context
+        $clientHash = $request->headers->get(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE) ??
+            $request->cookies->get(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, '');
+        $expectedHash = $cacheHash ?? '';
 
-            if ($clientHash !== $expectedHash) {
-                $response->headers->set(HttpCacheKeyGenerator::HEADER_DYNAMIC_CACHE_BYPASS, '1');
-                $this->noCache($request, $response, $area);
-
-                return;
+        if ($clientHash !== $expectedHash) {
+            $response->headers->set(HttpCacheKeyGenerator::HEADER_DYNAMIC_CACHE_BYPASS, '1');
+            $this->noCache($request, $response, $area);
+            if (!Feature::isActive('CACHE_REWORK')) {
+                $response->headers->removeCacheControlDirective('s-maxage');
+                $response->headers->addCacheControlDirective('no-store');
             }
+
+            return;
         }
 
         /** @deprecated tag:v6.8.0 - can be removed when cache states are always empty */

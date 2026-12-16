@@ -414,7 +414,7 @@
             "productStreamSorting": "Select a sorting..."
           },
           "helpText": {
-            "minWidth": "Enter the minimum width with your desired unit. For example: 200px",
+            "minWidth": "Enter the minimum width in pixels. For example: 200px",
             "displayMode": "<ul><li><strong>Original:</strong> The content is scaled to the height or width of the product box, so that they always fit into their designated area. The content is never scaled up.</li><li><strong>Fixed height:</strong> The content is scaled to the height or width of the product box, so that they always fit into their designated area. The content can be scaled up.</li><li><strong>Cropped:</strong> The content is scaled to the height or width of the product box. Any overflow is cropped.</li></ul>"
           },
           "productAssignmentTypeOptions": {

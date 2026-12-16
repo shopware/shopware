@@ -521,15 +521,21 @@ export default {
                 return Promise.resolve();
             }
 
-            return this.getChildrenFromParent(parentId);
+            return this.reloadChildren(parentId);
+        },
+
+        getChildrenFromParent(parentId) {
+            return this.onGetTreeItems(parentId);
         },
 
         /**
-         * Loads the children of a category, also if it loaded them before. Those stay in the tree meanwhile.
+         * Loads the children of a category, also if it loaded them before. Those stay in the tree meanwhile,
+         * and the category keeps counting as one whose children are loaded.
+         *
+         * @private
          */
-        getChildrenFromParent(parentId) {
-            const criteria = Criteria.fromCriteria(this.criteria);
-            criteria.addFilter(Criteria.equals('parentId', parentId));
+        reloadChildren(parentId) {
+            const criteria = Criteria.fromCriteria(this.criteria).addFilter(Criteria.equals('parentId', parentId));
             // in case the criteria has been altered to search specific ids e.g. by dragndrop position change
             // reset all ids so categories can be found solely by parentId
             criteria.setIds([]);
@@ -581,13 +587,11 @@ export default {
         },
 
         syncSiblings({ parentId }) {
-            const siblings = this.categories.filter((category) => {
-                return category.parentId === parentId;
-            });
+            const siblings = this.categories.filter((category) => category.parentId === parentId);
 
             return this.categoryRepository
                 .sync(siblings)
-                .then(() => this.getChildrenFromParent(parentId))
+                .then(() => this.reloadChildren(parentId))
                 .then(() => {
                     this.categoryRepository.get(parentId, Shopware.Context.api, this.criteria).then((parent) => {
                         this.addCategory(parent);

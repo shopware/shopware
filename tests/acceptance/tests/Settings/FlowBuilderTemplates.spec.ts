@@ -17,9 +17,20 @@ test('As an admin, I want to create new flows from templates, so that I can easi
     const uniqueId = IdProvider.getIdPair().uuid;
     const flowName = 'Test flow - ' + uniqueId;
 
+    // Wait for the template listing to load, so the search bar belongs to the flow module and not the dashboard.
+    const waitForTemplateListing = () =>
+        AdminFlowBuilderTemplates.page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/search/flow-template') &&
+                response.request().method() === 'POST' &&
+                response.ok(),
+        );
+
     await test.step('Go to flow template detail page and retrieve template UUID', async () => {
     // todo: add search term to url() method as soon as NEXT-40094 is resolved
+        const templateListingLoaded = waitForTemplateListing();
         await ShopAdmin.goesTo(AdminFlowBuilderTemplates.url());
+        await templateListingLoaded;
         await ShopAdmin.expects(AdminFlowBuilderTemplates.searchBar).toBeVisible();
         await AdminFlowBuilderTemplates.searchBar.fill(flowTemplateSearchTerm);
         const adminFlowBuilderTemplatesRow = await AdminFlowBuilderTemplates.getLineItemByFlowName(flowTemplateName);
@@ -32,7 +43,9 @@ test('As an admin, I want to create new flows from templates, so that I can easi
     await test.step('Create flow from template and compare it with template', async () => {
         const flowTemplateUrl = AdminFlowBuilderDetail.page.url().split('/');
         const flowTemplateId = flowTemplateUrl[flowTemplateUrl.length - 2];
+        const templateListingLoaded = waitForTemplateListing();
         await ShopAdmin.goesTo(AdminFlowBuilderTemplates.url());
+        await templateListingLoaded;
         await ShopAdmin.expects(AdminFlowBuilderTemplates.searchBar).toBeVisible();
         await AdminFlowBuilderTemplates.searchBar.fill(flowTemplateSearchTerm);
         const adminFlowBuilderTemplatesRow = await AdminFlowBuilderTemplates.getLineItemByFlowName(flowTemplateName);

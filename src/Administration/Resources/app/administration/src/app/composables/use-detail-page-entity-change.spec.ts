@@ -120,10 +120,11 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
     });
 
     /** @characterization */
-    it('should offer a reload instead of reloading when the merchant has unsaved edits', async () => {
+    it('should offer a reload in one notification instead of reloading when the merchant has unsaved edits', async () => {
         const { page, reload } = await openDetailPage();
         page.hasUnsavedChanges = true;
 
+        await publish([upsert]);
         await publish([upsert]);
         expect(reload).not.toHaveBeenCalled();
         expect(growlNotifications()).toEqual([

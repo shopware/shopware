@@ -107,7 +107,7 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-system-config-read` | `system_config:read` |
 | `shopware-system-config-write` | `system_config:update` |
 | `shopware-order-state` | `order:read`, `order:update`, `order_transaction:update`, `order_delivery:update` |
-| `shopware-media-upload` | `media:create`, `product:update` |
+| `shopware-media-upload` | `media:create`, `product:update`, `product_media:create` |
 | `shopware-entity-read` | `<entity>:read` (dynamic) |
 | `shopware-entity-search` | `<entity>:read` (dynamic) |
 | `shopware-entity-aggregate` | `<entity>:read` (dynamic) |

@@ -1,0 +1,1 @@
+return getPrice(doc, params);

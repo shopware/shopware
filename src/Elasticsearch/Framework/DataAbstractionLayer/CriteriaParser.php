@@ -457,7 +457,9 @@ class CriteriaParser
             ];
         }
 
-        $source .= $filter === null ? 'return getPrice(doc, params);' : $this->loadScriptContent('cheapest_price_filter.groovy');
+        $source .= $filter === null
+            ? rtrim($this->loadScriptContent('cheapest_price_value.groovy'), "\r\n")
+            : $this->loadScriptContent('cheapest_price_filter.groovy');
 
         return ['source' => $source, 'lang' => 'painless', 'params' => array_merge($filter ?? [], $params)];
     }

@@ -71,7 +71,7 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
         $this->validateRecoverEmail($data, $context, $validateStorefrontUrl);
 
         $request = $this->requestStack->getMainRequest();
-        $clientIp = RateLimitKey::getNetwork($request?->getClientIp());
+        $clientIp = RateLimitKey::getNetworkKey($request?->getClientIp());
         // One admin sends mails for many customers from one IP, e.g. when converting guests.
         if ($request !== null && !$context->getContext()->getSource() instanceof AdminSalesChannelApiSource) {
             $this->rateLimiter->ensureAccepted(RateLimiter::RESET_PASSWORD_CLIENT, $clientIp);
@@ -80,7 +80,7 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
         $email = (string) $data->get('email');
         $customerId = $this->accounts->findId($email, $context);
         if ($request !== null) {
-            $accountKey = $customerId ?? 'email-' . RateLimitKey::getIdentifier($email);
+            $accountKey = $customerId ?? 'email-' . RateLimitKey::getIdentifierKey($email);
             $this->rateLimiter->ensureAccepted(RateLimiter::RESET_PASSWORD, $accountKey . '-' . $clientIp);
             // last, so a request blocked by an IP limit does not use up the limit of the email owner
             $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::RESET_PASSWORD_USER, $accountKey);

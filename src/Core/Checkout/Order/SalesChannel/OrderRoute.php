@@ -121,7 +121,7 @@ class OrderRoute extends AbstractOrderRoute
         // Handle guest authentication if deeplink is set
         if ($deepLinkFilter !== null && !$context->getCustomer()) {
             try {
-                $cacheKey = RateLimitKey::getIdentifier((string) $deepLinkFilter->getValue()) . '-' . RateLimitKey::getNetwork($request->getClientIp());
+                $cacheKey = RateLimitKey::getIdentifierKey((string) $deepLinkFilter->getValue()) . '-' . RateLimitKey::getNetworkKey($request->getClientIp());
 
                 $this->rateLimiter->ensureAccepted(RateLimiter::GUEST_LOGIN, $cacheKey);
             } catch (RateLimitExceededException $exception) {

@@ -29,8 +29,8 @@ class UserRecoveryControllerTest extends TestCase
         $username = " \u{00A0}Admin\u{3000}  ";
         $email = " \u{00A0}Admin@Example.com\u{3000}  ";
         $ip = '10.0.0.1';
-        $expectedUsernameKey = RateLimitKey::getIdentifier('admin');
-        $expectedEmailKey = RateLimitKey::getIdentifier('admin@example.com');
+        $expectedUsernameKey = RateLimitKey::getIdentifierKey('admin');
+        $expectedEmailKey = RateLimitKey::getIdentifierKey('admin@example.com');
 
         $user = self::recovery($username, $email);
 
@@ -104,8 +104,8 @@ class UserRecoveryControllerTest extends TestCase
 
         static::assertSame([
             [RateLimiter::USER_RECOVERY_CLIENT, $expectedClientKey],
-            [RateLimiter::USER_RECOVERY, RateLimitKey::getIdentifier('admin@example.com') . '-' . $expectedClientKey],
-            [RateLimiter::USER_RECOVERY_USER, RateLimitKey::getIdentifier('admin@example.com')],
+            [RateLimiter::USER_RECOVERY, RateLimitKey::getIdentifierKey('admin@example.com') . '-' . $expectedClientKey],
+            [RateLimiter::USER_RECOVERY_USER, RateLimitKey::getIdentifierKey('admin@example.com')],
         ], $calls);
     }
 

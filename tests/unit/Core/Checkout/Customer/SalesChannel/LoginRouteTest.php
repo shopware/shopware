@@ -36,7 +36,7 @@ class LoginRouteTest extends TestCase
     {
         $email = " \u{00A0}Test@Example.COM\u{3000}  ";
         $ip = '192.168.0.1';
-        $expectedEmailKey = 'email-' . RateLimitKey::getIdentifier('test@example.com');
+        $expectedEmailKey = 'email-' . RateLimitKey::getIdentifierKey('test@example.com');
         $expectedCombinedKey = $expectedEmailKey . '-' . $ip;
 
         $ensureAcceptedCalls = [];

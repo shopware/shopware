@@ -63,7 +63,7 @@ class CustomerRecoveryIsExpiredRoute extends AbstractCustomerRecoveryIsExpiredRo
         $this->validateHash($data, $context);
 
         if (($request = $this->requestStack->getMainRequest()) !== null) {
-            $this->rateLimiter->ensureAccepted(RateLimiter::CUSTOMER_RECOVERY_TOKEN, RateLimitKey::getNetwork($request->getClientIp()));
+            $this->rateLimiter->ensureAccepted(RateLimiter::CUSTOMER_RECOVERY_TOKEN, RateLimitKey::getNetworkKey($request->getClientIp()));
         }
 
         return new CustomerRecoveryIsExpiredResponse(

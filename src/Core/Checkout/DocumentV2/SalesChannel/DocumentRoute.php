@@ -266,7 +266,7 @@ final class DocumentRoute extends AbstractDocumentRoute
             throw DocumentException::customerNotLoggedIn();
         }
 
-        $cacheKey = strtolower($documentId) . '-' . RateLimitKey::getNetwork($request->getClientIp());
+        $cacheKey = strtolower($documentId) . '-' . RateLimitKey::getNetworkKey($request->getClientIp());
 
         try {
             $this->rateLimiter->ensureAccepted(RateLimiter::GUEST_LOGIN, $cacheKey);

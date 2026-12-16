@@ -18,6 +18,8 @@ class SeoUrlPlaceholderHandler implements SeoUrlPlaceholderHandlerInterface
 {
     final public const DOMAIN_PLACEHOLDER = '124c71d524604ccbad6042edce3ac799';
 
+    private const BATCH_SIZE = 1000;
+
     /**
      * @internal
      */
@@ -132,28 +134,37 @@ class SeoUrlPlaceholderHandler implements SeoUrlPlaceholderHandlerInterface
         $query->andWhere('seo_url.language_id = :languageId');
         $query->andWhere('seo_url.sales_channel_id = :salesChannelId OR seo_url.sales_channel_id IS NULL');
         $query->andWhere('seo_url.is_deleted = 0');
-        $query->setParameter('pathInfo', $mapping, ArrayParameterType::STRING);
         $query->setParameter('languageId', Uuid::fromHexToBytes($context->getLanguageId()));
         $query->setParameter('salesChannelId', Uuid::fromHexToBytes($context->getSalesChannelId()));
 
-        $seoUrls = $query->executeQuery()->fetchAllAssociative();
-
         $mapped = [];
 
-        foreach ($seoUrls as $seoUrl) {
-            $key = self::DOMAIN_PLACEHOLDER . $seoUrl['path_info'] . '#';
+        /**
+         * Keep reads batched even with idx.path_info: large IN lists can exceed MySQL 8's
+         * range_optimizer_max_mem_size (default 8388608 bytes / 8 MiB), causing warning 3170
+         * and a much slower plan that abandons the composite index's range access.
+         * Batches of 1000 unique paths leave headroom for range optimization without requiring server tuning;
+         * the safe size depends on the query and indexes, so larger batches are not necessarily faster.
+         */
+        foreach (array_chunk(array_unique($mapping), self::BATCH_SIZE) as $paths) {
+            $query->setParameter('pathInfo', $paths, ArrayParameterType::STRING);
+            $seoUrls = $query->executeQuery()->fetchAllAssociative();
 
-            // prefer sales channel specific seo urls
-            if ($seoUrl['sales_channel_id'] === null && isset($mapped[$key])) {
-                continue;
-            }
+            foreach ($seoUrls as $seoUrl) {
+                $key = self::DOMAIN_PLACEHOLDER . $seoUrl['path_info'] . '#';
 
-            $seoPathInfo = trim((string) $seoUrl['seo_path_info']);
-            if ($seoPathInfo === '') {
-                continue;
+                // prefer sales channel specific seo urls
+                if ($seoUrl['sales_channel_id'] === null && isset($mapped[$key])) {
+                    continue;
+                }
+
+                $seoPathInfo = trim((string) $seoUrl['seo_path_info']);
+                if ($seoPathInfo === '') {
+                    continue;
+                }
+                $mapping[$key] = $seoPathInfo;
+                $mapped[$key] = true;
             }
-            $mapping[$key] = $seoPathInfo;
-            $mapped[$key] = true;
         }
 
         return $mapping;

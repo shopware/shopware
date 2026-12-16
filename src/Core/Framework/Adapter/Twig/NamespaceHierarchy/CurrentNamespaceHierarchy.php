@@ -57,21 +57,25 @@ class CurrentNamespaceHierarchy implements ResetInterface
         }
 
         $hierarchy = $this->get();
-        $appVersions = [];
+        $templatePathsByAppName = $this->activeAppsLoader?->getTemplatePathsByAppName() ?? [];
+        $appCacheMetadataByName = [];
         foreach ($this->activeAppsLoader?->getActiveApps() ?? [] as $app) {
             if (\array_key_exists($app['name'], $hierarchy)) {
-                $appVersions[$app['name']] = $app['version'];
+                $appCacheMetadataByName[$app['name']] = [
+                    'version' => $app['version'],
+                    'templatePaths' => $templatePathsByAppName[$app['name']] ?? [],
+                ];
             }
         }
-        ksort($appVersions);
+        ksort($appCacheMetadataByName);
 
-        return $this->cacheKey = Hasher::hash([$hierarchy, $appVersions]);
+        return $this->cacheKey = Hasher::hash([$hierarchy, $appCacheMetadataByName]);
     }
 
     /**
      * Identifies everything that templates resolve through {@see TemplateFinder::find()} while they are compiled, such as
-     * `sw_extends` and static `sw_include` targets: the hierarchy, participating app versions, and the template scopes of
-     * the current request.
+     * `sw_extends` and static `sw_include` targets: the hierarchy, participating app versions and active template paths,
+     * and the template scopes of the current request.
      */
     public function getCompileKey(): string
     {

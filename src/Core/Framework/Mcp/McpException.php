@@ -18,6 +18,16 @@ class McpException extends HttpException
     private const MCP_INVALID_SESSION_ID = 'MCP__INVALID_SESSION_ID';
     private const MCP_OAUTH_PROTECTED_RESOURCE_METADATA_UNAVAILABLE = 'MCP__OAUTH_PROTECTED_RESOURCE_METADATA_UNAVAILABLE';
     private const MCP_STORE_API_DISABLED = 'MCP__STORE_API_DISABLED';
+    private const MCP_MISSING_AUTHENTICATION_CONTEXT = 'MCP__MISSING_AUTHENTICATION_CONTEXT';
+
+    public static function missingAuthenticationContext(): self
+    {
+        return new self(
+            Response::HTTP_UNAUTHORIZED,
+            self::MCP_MISSING_AUTHENTICATION_CONTEXT,
+            'The MCP request is not authenticated: no authenticated API context was resolved for the request.',
+        );
+    }
 
     public static function unsupportedKeyType(): self
     {

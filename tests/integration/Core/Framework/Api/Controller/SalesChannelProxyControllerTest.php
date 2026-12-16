@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\CartPersister;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
+use Shopware\Core\Checkout\CheckoutPermissions;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Checkout\Promotion\PromotionCollection;
@@ -93,10 +94,10 @@ class SalesChannelProxyControllerTest extends TestCase
      * @param array<string, mixed> $payload
      */
     #[DataProvider('checkoutProxyRoutesProvider')]
-    public function testCheckoutProxyRoutesRequireOrderUpdatePrivilege(string $path, array $payload): void
+    public function testCheckoutProxyRoutesRequirePrivileges(string $method, string $path, array $payload, string $requiredPrivilege): void
     {
         $browser = $this->getBrowser(true, [], []);
-        $browser->jsonRequest('PATCH', $path, $payload, [
+        $browser->jsonRequest($method, $path, $payload, [
             'HTTP_SW_CONTEXT_TOKEN' => Uuid::randomHex(),
         ]);
 
@@ -105,14 +106,30 @@ class SalesChannelProxyControllerTest extends TestCase
 
         static::assertSame(Response::HTTP_FORBIDDEN, $browser->getResponse()->getStatusCode(), $content);
         static::assertSame(MissingPrivilegeException::MISSING_PRIVILEGE_ERROR, $response['errors'][0]['code'] ?? null, $content);
+        static::assertStringContainsString($requiredPrivilege, $response['errors'][0]['detail'] ?? '', $content);
     }
 
     /**
-     * @return \Generator<string, array{string, array<string, mixed>}>
+     * @return \Generator<string, array{string, string, array<string, mixed>, string}>
      */
     public static function checkoutProxyRoutesProvider(): \Generator
     {
+        yield 'access Store API through proxy' => [
+            'GET',
+            '/api/_proxy/store-api/' . Uuid::randomHex() . '/product',
+            [],
+            'sales_channel:read',
+        ];
+
+        yield 'create order' => [
+            'POST',
+            '/api/_proxy-order/' . Uuid::randomHex(),
+            [],
+            'order:create',
+        ];
+
         yield 'modify shipping costs' => [
+            'PATCH',
             '/api/_proxy/modify-shipping-costs',
             [
                 'salesChannelId' => Uuid::randomHex(),
@@ -121,16 +138,21 @@ class SalesChannelProxyControllerTest extends TestCase
                     'totalPrice' => 1,
                 ],
             ],
+            'order:update',
         ];
 
         yield 'disable automatic promotions' => [
+            'PATCH',
             '/api/_proxy/disable-automatic-promotions',
             ['salesChannelId' => Uuid::randomHex()],
+            'order:update',
         ];
 
         yield 'enable automatic promotions' => [
+            'PATCH',
             '/api/_proxy/enable-automatic-promotions',
             ['salesChannelId' => Uuid::randomHex()],
+            'order:update',
         ];
     }
 
@@ -325,18 +347,29 @@ class SalesChannelProxyControllerTest extends TestCase
     public function testSwitchCustomerWithInvalidCustomerId(): void
     {
         $salesChannel = $this->createSalesChannel();
+        static::assertIsString($salesChannel['id']);
 
-        $this->getBrowser()->request('PATCH', $this->getRootProxyUrl('/switch-customer'), [
+        $contextToken = Uuid::randomHex();
+        $browser = $this->createCart($salesChannel['id'], $contextToken);
+
+        $browser->request('PATCH', $this->getRootProxyUrl('/switch-customer'), [
             'salesChannelId' => $salesChannel['id'],
             'customerId' => Uuid::randomHex(),
+            'permissions' => [CheckoutPermissions::SKIP_PRODUCT_STOCK_VALIDATION],
         ]);
 
-        $response = $this->getBrowser()->getResponse()->getContent();
+        $response = $browser->getResponse()->getContent();
         $response = json_decode($response ?: '', true, 512, \JSON_THROW_ON_ERROR);
 
         static::assertArrayHasKey('errors', $response);
         static::assertCount(1, $response['errors']);
         static::assertSame('/customerId', $response['errors'][0]['source']['pointer']);
+
+        $payload = $this->contextPersister->load($contextToken, $salesChannel['id']);
+        static::assertArrayNotHasKey(
+            CheckoutPermissions::SKIP_PRODUCT_STOCK_VALIDATION,
+            $payload[SalesChannelContextService::PERMISSIONS] ?? []
+        );
     }
 
     public function testSwitchCustomer(): void
@@ -371,7 +404,7 @@ class SalesChannelProxyControllerTest extends TestCase
         static::assertTrue($payload['permissions']['allowProductPriceOverwrites']);
     }
 
-    public function testSwitchCustomerWithPermissions(): void
+    public function testSwitchCustomerOnlyPersistsAllowedPermissions(): void
     {
         $salesChannel = $this->createSalesChannel();
         static::assertIsString($salesChannel['id']);
@@ -381,15 +414,8 @@ class SalesChannelProxyControllerTest extends TestCase
         $customerId = $this->createCustomer($salesChannelContext, 'info@example.com');
 
         $permissions = [
-            'allowProductPriceOverwrites',
-            'allowProductLabelOverwrites',
-            'skipProductRecalculation',
-            'skipDeliveryPriceRecalculation',
-            'skipDeliveryTaxRecalculation',
-            'skipPromotion',
-            'skipAutomaticPromotions',
-            'skipProductStockValidation',
-            'keepInactiveProduct',
+            CheckoutPermissions::ALLOW_PRODUCT_PRICE_OVERWRITES,
+            CheckoutPermissions::SKIP_PRODUCT_STOCK_VALIDATION,
         ];
 
         $browser = $this->createCart($salesChannel['id']);
@@ -405,7 +431,9 @@ class SalesChannelProxyControllerTest extends TestCase
         static::assertIsString($contextToken);
         $payload = $this->contextPersister->load($contextToken, $salesChannel['id']);
         static::assertArrayHasKey('permissions', $payload);
-        static::assertEquals(\array_fill_keys($permissions, true), $payload['permissions']);
+        static::assertSame([
+            CheckoutPermissions::ALLOW_PRODUCT_PRICE_OVERWRITES => true,
+        ], $payload['permissions']);
     }
 
     public function testModifyShippingCostsWithoutChannelId(): void
@@ -1157,7 +1185,11 @@ class SalesChannelProxyControllerTest extends TestCase
             foreach ([true, false] as $testOrderOnly) {
                 TestUser::createNewTestUser(
                     $browser->getContainer()->get(Connection::class),
-                    $testOrderOnly ? $orderPrivileges : ['api_proxy_switch-customer', CreditOrderLineItemListener::ACL_ORDER_CREATE_DISCOUNT_PRIVILEGE],
+                    $testOrderOnly ? $orderPrivileges : [
+                        'api_proxy_switch-customer',
+                        'order:create',
+                        CreditOrderLineItemListener::ACL_ORDER_CREATE_DISCOUNT_PRIVILEGE,
+                    ],
                 )->authorizeBrowser($browser);
                 $browser->request('POST', $this->getCreateOrderApiUrl($salesChannelContext->getSalesChannelId()));
 

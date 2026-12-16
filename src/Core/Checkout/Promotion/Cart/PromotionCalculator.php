@@ -5,6 +5,7 @@ namespace Shopware\Core\Checkout\Promotion\Cart;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartBehavior;
 use Shopware\Core\Checkout\Cart\CartException;
+use Shopware\Core\Checkout\Cart\Error\Error;
 use Shopware\Core\Checkout\Cart\LineItem\Group\LineItemGroupBuilder;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItem\LineItemCollection;
@@ -47,6 +48,7 @@ use Shopware\Core\Framework\Rule\Container\AndRule;
 use Shopware\Core\Framework\Rule\Container\Container;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Rule\UnknownConditionRule;
+use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
 /**
@@ -73,7 +75,8 @@ class PromotionCalculator
         private readonly PercentagePriceCalculator $percentagePriceCalculator,
         private readonly DiscountPackager $cartScopeDiscountPackager,
         private readonly DiscountPackager $setGroupScopeDiscountPackager,
-        private readonly DiscountPackager $setScopeDiscountPackager
+        private readonly DiscountPackager $setScopeDiscountPackager,
+        private readonly HtmlSanitizer $htmlSanitizer
     ) {
     }
 
@@ -95,6 +98,7 @@ class PromotionCalculator
 
         $exclusions = $this->buildExclusions($discountLineItems);
         $eligibility = [];
+        $specificProductsEligibility = [];
 
         foreach ($discountLineItems as $discountItem) {
             // if we dont have a scope
@@ -125,12 +129,14 @@ class PromotionCalculator
                 if (!$isAutomaticDiscount) {
                     $name = $discountItem->getLabel() ?? $discountItem->getId();
                     if ($context->getCustomer() === null && $discountItem->getPayloadValue('hasPersonaRestriction') && $this->isPersonaRuleFailing($discountItem, $calculated, $context)) {
-                        $calculated->addErrors(new PromotionNotEligibleError($name, 'not-logged-in'));
+                        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+                        $calculated->addErrors(new PromotionNotEligibleError($name, 'not-logged-in', promotionId: $discountItem->getPayloadValue('promotionId')));
                     } else {
                         $ruleIds = \is_array($discountItem->getPayloadValue('conditionRuleIds'))
                             ? array_values($discountItem->getPayloadValue('conditionRuleIds'))
                             : [];
-                        $calculated->addErrors(new PromotionNotEligibleError($name, null, $ruleIds));
+                        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+                        $calculated->addErrors(new PromotionNotEligibleError($name, null, $ruleIds, promotionId: $discountItem->getPayloadValue('promotionId')));
                     }
                 }
 
@@ -140,6 +146,8 @@ class PromotionCalculator
             if (!$discountItem->hasPayloadValue('promotionId')) {
                 continue;
             }
+
+            $promotionId = $discountItem->getPayloadValue('promotionId');
 
             // if promotion is on exclusions stack it is ignored
             if ($this->isExcluded($discountItem, $discountLineItems, $exclusions, $eligibility, $calculated, $context)) {
@@ -151,6 +159,10 @@ class PromotionCalculator
             }
 
             $result = $this->calculateDiscount($discountItem, $calculated, $context);
+
+            if (!\array_key_exists($promotionId, $specificProductsEligibility) || !$specificProductsEligibility[$promotionId]) {
+                $specificProductsEligibility[$promotionId] = $result->getCompositionItems() !== [];
+            }
 
             // if our price is 0,00 because of whatever reason, make sure to skip it.
             // this can be if the price-definition filter is none,
@@ -188,6 +200,24 @@ class PromotionCalculator
             // recalculate for every new discount to get the correct
             // prices for any upcoming iterations
             $this->calculateCart($calculated, $context);
+        }
+
+        $specificProductsNotEligibleErrors = $calculated->getErrors()->filter(
+            static fn (Error $error) => $error instanceof PromotionNotEligibleError && $error->getReason() === 'specific-products'
+        );
+
+        foreach ($specificProductsNotEligibleErrors as $error) {
+            if (!$error instanceof PromotionNotEligibleError) {
+                continue;
+            }
+
+            $promotionId = $error->getPromotionId();
+
+            if ($promotionId === null || !\array_key_exists($promotionId, $specificProductsEligibility) || !$specificProductsEligibility[$promotionId]) {
+                continue;
+            }
+
+            $calculated->getErrors()->remove($error->getId());
         }
     }
 
@@ -228,7 +258,10 @@ class PromotionCalculator
         // then this would mean -> no discount
         if ($packages->count() <= 0) {
             if (!$this->isAutomaticDiscount($item) && $this->isRestrictedToMissingProducts($discount, $calculatedCart, $context)) {
-                $calculatedCart->addErrors(new PromotionNotEligibleError($discount->getLabel(), 'specific-products'));
+                $promotionId = \is_string($discount->getPayloadValue('promotionId')) ? $discount->getPayloadValue('promotionId') : '';
+
+                // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+                $calculatedCart->addErrors(new PromotionNotEligibleError($this->htmlSanitizer->sanitize($discount->getCode() ?? '', null, true), 'specific-products', promotionId: $promotionId));
             }
 
             return new DiscountCalculatorResult(
@@ -263,7 +296,10 @@ class PromotionCalculator
             $packages = $this->advancedRules->filter($discount, $packages, $context);
 
             if ($packages->count() === 0 && !$this->isAutomaticDiscount($item) && $this->isRestrictedToMissingProducts($discount, $calculatedCart, $context)) {
-                $calculatedCart->addErrors(new PromotionNotEligibleError($discount->getLabel(), 'specific-products'));
+                $promotionId = \is_string($discount->getPayloadValue('promotionId')) ? $discount->getPayloadValue('promotionId') : '';
+
+                // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+                $calculatedCart->addErrors(new PromotionNotEligibleError($this->htmlSanitizer->sanitize($discount->getCode() ?? '', null, true), 'specific-products', promotionId: $promotionId));
 
                 return new DiscountCalculatorResult(
                     new CalculatedPrice(0, 0, new CalculatedTaxCollection(), new TaxRuleCollection(), 1),
@@ -294,7 +330,10 @@ class PromotionCalculator
         $result = $calculator->calculate($discount, $packages, $context);
 
         if ($discount->getType() === PromotionDiscountEntity::TYPE_FIXED_UNIT && $result->getCompositionItems() === []) {
-            $calculatedCart->addErrors(new PromotionNotEligibleError($discount->getLabel()));
+            $promotionId = \is_string($discount->getPayloadValue('promotionId')) ? $discount->getPayloadValue('promotionId') : '';
+
+            // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+            $calculatedCart->addErrors(new PromotionNotEligibleError($discount->getLabel(), promotionId: $promotionId));
         }
 
         // now aggregate any composition items

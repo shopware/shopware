@@ -6,6 +6,7 @@ use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotEligibleError;
 use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotFoundError;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeNarrowing;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 
@@ -28,31 +29,49 @@ trait PromotionCartInformationTrait
     /**
      * @deprecated tag:v6.8.0 - Use $cart->addErrors(new PromotionNotEligibleError($name)) directly.
      */
-    private function addPromotionNotEligibleError(string $name, Cart $cart): void
+    private function addPromotionNotEligibleError(string $name, Cart $cart, ?string $promotionId = null): void
     {
         Feature::triggerDeprecationOrThrow(
             'v6.8.0.0',
             Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0', '$cart->addErrors(new PromotionNotEligibleError($name))')
         );
 
-        $cart->addErrors(new PromotionNotEligibleError($name));
+        $cart->addErrors(new PromotionNotEligibleError($name, promotionId: $promotionId));
     }
 
     /**
      * Adds a persistent error when a promotion exists but has reached its redemption limit.
      */
-    private function addPromotionAlreadyRedeemedError(string $code, Cart $cart): void
+    #[ParameterTypeNarrowing(version: 'v6.8.0', parameterName: 'promotionId', newType: 'string', description: 'The parameter becomes required and non-nullable.')]
+    private function addPromotionAlreadyRedeemedError(string $code, Cart $cart, ?string $promotionId = null): void
     {
-        $cart->addErrors(new PromotionNotEligibleError($code, 'already-redeemed', [], true));
+        if ($promotionId === null) {
+            Feature::triggerDeprecationOrThrow(
+                'v6.8.0.0',
+                'Passing null for $promotionId is deprecated and will not be allowed in v6.8.0.0. Please provide a valid string value for this parameter.'
+            );
+        }
+
+        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+        $cart->addErrors(new PromotionNotEligibleError($code, 'already-redeemed', [], true, promotionId: $promotionId));
     }
 
     /**
      * Adds a persistent error when a promotion is already present in the cart and the customer
      * tries to add it again through another (individual) code. A promotion applies only once per cart.
      */
-    private function addPromotionAlreadyAddedError(string $code, Cart $cart): void
+    #[ParameterTypeNarrowing(version: 'v6.8.0', parameterName: 'promotionId', newType: 'string', description: 'The parameter becomes required and non-nullable.')]
+    private function addPromotionAlreadyAddedError(string $code, Cart $cart, ?string $promotionId = null): void
     {
-        $cart->addErrors(new PromotionNotEligibleError($code, 'already-added', [], true));
+        if ($promotionId === null) {
+            Feature::triggerDeprecationOrThrow(
+                'v6.8.0.0',
+                'Passing null for $promotionId is deprecated and will not be allowed in v6.8.0.0. Please provide a valid string value for this parameter.'
+            );
+        }
+
+        // @deprecated tag:v6.8.0 - The parameter $promotionId becomes required and non-nullable and moves to position two, after $name.
+        $cart->addErrors(new PromotionNotEligibleError($code, 'already-added', [], true, promotionId: $promotionId));
     }
 
     /**

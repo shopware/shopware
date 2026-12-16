@@ -159,6 +159,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CartScopeDiscountPackager::class),
             service(SetGroupScopeDiscountPackager::class),
             service(SetScopeDiscountPackager::class),
+            service(HtmlSanitizer::class),
         ]);
 
     $services->set(PromotionDeliveryCalculator::class)

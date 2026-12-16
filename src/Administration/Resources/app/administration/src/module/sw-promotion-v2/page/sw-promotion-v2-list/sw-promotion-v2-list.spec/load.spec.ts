@@ -184,6 +184,19 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
 
             expect(showsRows()).toBe(false);
         });
+
+        /** @characterization */
+        it('lets the earlier load write its rows when the later reload fails', async () => {
+            const finishLoad = holdNextSearch();
+            await refresh();
+            jest.spyOn(Shopware.Utils.debug, 'error').mockImplementationOnce(() => {});
+            promotionSearch.mockRejectedValueOnce(new Error('Network Error'));
+            await publish(promotionChange);
+
+            await finishLoad(searchResult('winter'));
+
+            expect(rowNames()).toEqual(['winter']);
+        });
     });
 
     /** @characterization */

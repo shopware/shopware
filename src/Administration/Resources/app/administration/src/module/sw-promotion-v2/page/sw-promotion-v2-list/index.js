@@ -105,7 +105,7 @@ export default {
 
                 return this.promotions;
             } catch (error) {
-                await load.end();
+                load.fail();
                 throw error;
             }
         },

@@ -34,10 +34,16 @@ class ThemeFilesystemResolver
         )));
     }
 
+    public function isApp(StorefrontPluginConfiguration $configuration): bool
+    {
+        // Keep app provenance when an app has the same name as a trusted bundle.
+        // Configurations from older theme dumps fall back to the bundle registry.
+        return $configuration->isApp() || !\in_array($configuration->getTechnicalName(), $this->bundleNames, true);
+    }
+
     public function getFilesystemForStorefrontConfig(StorefrontPluginConfiguration $configuration): Filesystem
     {
-        if (!\in_array($configuration->getTechnicalName(), $this->bundleNames, true)) {
-            // it's an app
+        if ($this->isApp($configuration)) {
             return $this->sourceResolver->filesystemForAppName($configuration->getTechnicalName());
         }
 

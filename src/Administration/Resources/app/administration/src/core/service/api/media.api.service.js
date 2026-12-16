@@ -127,8 +127,14 @@ class MediaApiService extends ApiService {
     }
 
     removeByTag(uploadTag) {
-        array.remove(this.uploads, (upload) => {
+        const removedUploads = array.remove(this.uploads, (upload) => {
             return upload.uploadTag === uploadTag;
+        });
+
+        removedUploads.forEach((task) => {
+            this.getListenerForTag(uploadTag).forEach((listener) => {
+                listener(this._createUploadEvent(UploadEvents.UPLOAD_CANCELED, uploadTag, { data: task }));
+            });
         });
     }
 
@@ -160,6 +166,15 @@ class MediaApiService extends ApiService {
             }
 
             task.running = true;
+            affectedListeners.forEach((listener) => {
+                listener(
+                    this._createUploadEvent(UploadEvents.UPLOAD_PROGRESS, tag, {
+                        targetId: task.targetId,
+                        loaded: 0,
+                        total: task.src?.size ?? 0,
+                    }),
+                );
+            });
 
             return this._startUpload(task, tag)
                 .then(() => {

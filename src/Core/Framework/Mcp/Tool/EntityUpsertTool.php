@@ -199,7 +199,7 @@ class EntityUpsertTool extends McpToolResponse
             $lookup[$index] = $key;
         }
 
-        foreach ($this->recordExistence->exist($definition, $lookup) as $index => $stored) {
+        foreach ($this->recordExistence->exist($definition, $lookup, $context) as $index => $stored) {
             $identifier = $hasId ? ['id' => $lookup[$index]->identity['id']] : ['primaryKey' => $lookup[$index]->identity];
 
             if ($mode === self::MODE_CREATE && $stored) {

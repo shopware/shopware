@@ -142,6 +142,26 @@ describe('GallerySliderPlugin tests', () => {
         expect(gallerySliderPlugin._thumbnailObserver).toBeNull();
     });
 
+    test('reduced motion removes transitions from both gallery sliders', () => {
+        const originalMatchMedia = window.matchMedia;
+        window.matchMedia = jest.fn(() => ({ matches: true }));
+
+        try {
+            const element = document.querySelector('[data-gallery-slider]');
+            gallerySliderPlugin = new GallerySliderPlugin(element, {
+                slider: { speed: 500 },
+                thumbnailSlider: { speed: 300 },
+            });
+
+            gallerySliderPlugin._getSettings('xl');
+
+            expect(gallerySliderPlugin._sliderSettings).toMatchObject({ speed: 0, autoplay: false });
+            expect(gallerySliderPlugin._thumbnailSliderSettings).toMatchObject({ speed: 0, autoplay: false });
+        } finally {
+            window.matchMedia = originalMatchMedia;
+        }
+    });
+
     test('_navigateThumbnailSlider creates and stores an IntersectionObserver', () => {
         const { thumbnailItems } = initPluginWithMockedSliders();
 

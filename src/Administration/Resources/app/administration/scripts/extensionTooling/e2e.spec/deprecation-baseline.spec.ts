@@ -1,9 +1,9 @@
 /**
  * @sw-package framework
  *
- * End-to-end proof that an extension baselines the deprecations it uses through the generated `.shopware/jest.mjs`
- * bridge: in the major run, a deprecated API used while a spec file imports the extension's modules throws until
- * the baseline lists it, an update run writes the baseline, and a run against it passes.
+ * End-to-end proof that an extension on the generated `.shopware/jest.mjs` bridge fails on the deprecations its
+ * specs use until its baseline lists them: an update run writes the baseline, a run against it passes, and a new
+ * deprecation fails again.
  */
 
 import { spawnSync } from 'child_process';
@@ -87,6 +87,19 @@ describe('extension deprecation baseline (e2e)', () => {
         cleanupTempProject(projectRoot);
     });
 
+    /** @behavior */
+    it(
+        'fails on a deprecation a spec uses without asserting it, before the extension has a baseline',
+        () => {
+            const run = runJest({});
+
+            expect(run.stderr).toContain('The test ran into deprecations it did not assert.');
+            expect(run.stderr).toContain('DEPRECATION_BASELINE=update');
+            expect(run.status).not.toBe(0);
+        },
+        JEST_TIMEOUT,
+    );
+
     /** @characterization */
     it(
         'fails while a spec file imports a module that uses a deprecated API in the major run without a baseline',
@@ -122,6 +135,29 @@ describe('extension deprecation baseline (e2e)', () => {
         () => {
             expect(runJest({ V6_8_0_0: '1' }).status).toBe(0);
             expect(runJest({}).status).toBe(0);
+        },
+        JEST_TIMEOUT,
+    );
+
+    /** @behavior */
+    it(
+        'fails on a deprecation the baseline does not list',
+        () => {
+            writeFile(path.join(adminFolder, 'src/new-usage.spec.js'), [
+                "describe('BaselinePlugin new usage', () => {",
+                "    it('reads the legacy state again', () => {",
+                '        expect(Shopware.State).toBeDefined();',
+                '    });',
+                '});',
+            ]);
+
+            const run = runJest({});
+
+            expect(run.stderr).toContain('The test ran into deprecations it did not assert.');
+            expect(run.stderr).toContain(
+                `used in ${path.relative(realAdministrationRoot, adminFolder)}/src/new-usage.spec.js`,
+            );
+            expect(run.status).not.toBe(0);
         },
         JEST_TIMEOUT,
     );

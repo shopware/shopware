@@ -324,28 +324,18 @@ describe('extension-tooling jest factory', () => {
         });
 
         /** @behavior */
-        it('leaves an extension without a baseline as it is, even when the shell names one', () => {
-            const { config, workerBaseline } = buildBaselineRun(
-                { rootDir: extensionRoot },
-                { SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE: baselinePath },
-            );
-
-            expect(workerBaseline).toBeUndefined();
-            expect(config.reporters).toBeUndefined();
-        });
-
-        /** @behavior */
-        it('creates the baseline of an extension without one in an update run', () => {
-            const { workerBaseline } = buildBaselineRun({ rootDir: extensionRoot }, { DEPRECATION_BASELINE: 'update' });
+        it('checks an extension without a baseline file against the file its update run creates', () => {
+            const { config, workerBaseline } = buildBaselineRun({ rootDir: extensionRoot });
 
             expect(workerBaseline).toBe(baselinePath);
+            expect(config.reporters?.[1]).toEqual([reporterPath, expect.objectContaining({ baselinePath })]);
         });
 
         /** @behavior */
         it("keeps the Administration's own run on core's baseline", () => {
             const { config, workerBaseline } = buildBaselineRun(
                 { rootDir: realAdministrationRoot },
-                { DEPRECATION_BASELINE: 'update' },
+                { DEPRECATION_BASELINE: 'update', SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE: baselinePath },
             );
 
             expect(workerBaseline).toBeUndefined();

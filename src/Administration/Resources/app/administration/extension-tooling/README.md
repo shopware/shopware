@@ -313,9 +313,9 @@ When a file is still missing, the factory fails with the command that generates 
 
 ### Deprecation baseline
 
-An unasserted deprecation does not fail an extension spec yet; a later release will make it fail, as it does in the Administration's own run.
-A deprecation baseline records the deprecations your specs run into today, so they keep passing then.
-Already now, the deprecations it lists no longer throw once the major flag is active, also while a spec file imports your modules.
+On this Jest config, a deprecation your specs run into fails the test unless the test asserts it with `expect(deprecations).toHaveTriggered(message)`, as in the Administration's own run.
+A deprecation baseline lists the ones you cannot fix yet, so they pass;
+once the major flag is active, they also no longer throw while a spec file imports your modules.
 Create it with a full run in update mode, once per run, and commit it:
 
 ```bash
@@ -335,6 +335,7 @@ It lists each deprecation message, the usage site, either a component path or a 
 }
 ```
 
+A new usage fails until you fix it, assert it, or run the update again.
 A full run without filters fails on usages the baseline lists that no spec needs anymore;
 fix a usage, then run the update again to drop it.
 Deprecations the Administration's own baseline lists are its own debt: they pass and stay out of yours.

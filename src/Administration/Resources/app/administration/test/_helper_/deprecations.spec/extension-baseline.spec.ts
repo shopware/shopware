@@ -43,14 +43,19 @@ writeFileSync(
 writeFileSync(join(extensionRoot, 'import-time-usage.js'), `require(${JSON.stringify(oldFunctionPath)}).default();\n`);
 
 /**
- * Writes the extension's baseline and makes this run the run of that extension, as `extension-tooling/jest.mjs`
- * does for an extension whose `rootDir` holds a baseline.
+ * Makes this run the run of the extension on `extension-tooling/jest.mjs`, with `baseline` as its baseline file,
+ * or without one before its first update run.
  *
  * @example
  * useExtensionBaseline({ 'oldFunction() is deprecated.': { 'caller.js': ['default', 'major'] } });
  */
-function useExtensionBaseline(baseline: object): void {
-    writeFileSync(baselinePath, JSON.stringify(baseline));
+function useExtensionBaseline(baseline?: object): void {
+    if (baseline === undefined) {
+        rmSync(baselinePath, { force: true });
+    } else {
+        writeFileSync(baselinePath, JSON.stringify(baseline));
+    }
+
     jest.replaceProperty(process, 'env', {
         ...process.env,
         SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE: baselinePath,
@@ -85,7 +90,8 @@ function outsideTest(callback: () => void): string {
 }
 
 /**
- * An extension can baseline the deprecations it uses, ready for its runs failing on unasserted ones.
+ * An extension on the shared Jest config fails on the deprecations it does not assert, unless its own baseline
+ * lists them.
  * @behavior
  * @see adr/2026-12-15-administration-extension-deprecation-baseline.md
  */
@@ -104,12 +110,30 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
 
     describe('in a test', () => {
         /** @behavior */
-        it('does not fail on an unasserted deprecation the baseline does not list', () => {
+        it('fails on an unasserted deprecation the baseline does not list', () => {
             useExtensionBaseline({});
 
             callFromExtension();
 
-            expect(failureOfEndDeprecationLog()).toBe('');
+            expect(failureOfEndDeprecationLog()).toContain(`1. ${oldFunctionMessage}`);
+        });
+
+        /** @behavior */
+        it('fails on an unasserted deprecation before the extension has a baseline file', () => {
+            useExtensionBaseline();
+
+            callFromExtension();
+
+            expect(failureOfEndDeprecationLog()).toContain(`1. ${oldFunctionMessage}`);
+        });
+
+        /** @behavior */
+        it('names the update run in the failure', () => {
+            useExtensionBaseline({});
+
+            callFromExtension();
+
+            expect(failureOfEndDeprecationLog()).toContain('DEPRECATION_BASELINE=update');
         });
 
         /** @behavior */
@@ -135,7 +159,7 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
 
         /** @behavior */
         it('lists every unasserted usage of the extension in an update run', () => {
-            useExtensionBaseline({});
+            useExtensionBaseline();
             useBaselineUpdateRun();
 
             callFromExtension();
@@ -178,7 +202,7 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
         });
 
         /** @characterization */
-        it.activeFeatureFlags(['v7.0.0.0'])('still throws in the run of an extension without a baseline', () => {
+        it.activeFeatureFlags(['v7.0.0.0'])('still throws in the run of an extension outside the shared Jest config', () => {
             expect(outsideTest(() => oldFunction())).toBe(`Tried to access deprecated functionality: ${oldFunctionMessage}`);
         });
     });

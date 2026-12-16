@@ -975,9 +975,10 @@ Core marks a privilege `@private` or `@deprecated` in the comment above its role
 A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
 The format of the files in `public-api/` can still change while the snapshot is being built.
 
-### Extension Jest runs can baseline deprecations (experimental)
+### Extension Jest runs on the shared config fail on unasserted deprecations (experimental)
 
-An extension that runs its specs on the shared Jest config of the extension tooling, `extension-tooling/jest.mjs`, can now keep its own deprecation baseline.
+An extension that runs its specs on the shared Jest config of the extension tooling, `extension-tooling/jest.mjs`, now fails on deprecations its specs run into without asserting them, as the Administration's own run does.
+It keeps the ones it cannot fix yet in its own deprecation baseline.
 Create it with a full run in update mode, once without and once with the major flag, and commit it:
 
 ```bash
@@ -986,9 +987,9 @@ DEPRECATION_BASELINE=update V6_8_0_0=1 composer admin:test-extensions -- --only=
 ```
 
 The run writes `.shopware-admin-deprecation-baseline.json` beside the Jest config.
-A deprecation it lists no longer throws once the major flag is active, also while a spec file imports the extension's modules.
+A deprecation it lists passes, and no longer throws once the major flag is active, also while a spec file imports the extension's modules.
 A full run fails on entries no spec needs anymore.
-Unasserted deprecations still fail only in the platform's own run; the baseline keeps an extension's current ones passing once they fail in extension runs too.
+Extension Jest runs with their own config are unchanged.
 See "Deprecation baseline" in `extension-tooling/README.md`.
 
 ## Storefront

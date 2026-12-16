@@ -69,8 +69,9 @@ function loadedBaseline(): Baseline {
 }
 
 /**
- * Whether the run is an extension's that keeps its own deprecation baseline: the deprecations it lists do not
- * throw outside a test either.
+ * Whether the run is an extension's on `extension-tooling/jest.mjs`, which checks the extension's deprecations
+ * against its own baseline: an unasserted one it does not list fails, and one it lists does not throw outside a
+ * test either.
  *
  * @private
  * @example

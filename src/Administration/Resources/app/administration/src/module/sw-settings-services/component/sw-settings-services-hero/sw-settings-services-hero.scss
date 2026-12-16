@@ -22,10 +22,15 @@
         padding: var(--scale-size-64) var(--scale-size-40);
     }
 
-    .h3,
+    h3,
     p,
     ul {
         margin-bottom: var(--scale-size-24);
+    }
+
+    h3 {
+        font-size: var(--font-size-xl);
+        line-height: var(--font-line-height-xl);
     }
 
     .sw-settings-services-hero__bullet-points {

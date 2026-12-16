@@ -431,10 +431,12 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
      * Clear in another language removes only that language's name and file of the documents,
      * so they show the ones of the language they fall back to. The documents themselves stay.
      * Documents whose name and file in that language are already empty are left out.
+     * The edited ids are one save chunk, so their documents are read in a single request.
      */
-    async _clearDocumentTranslations(languageId, productIds = this.entityIds, page = 1) {
-        const criteria = new Criteria(page, 500);
-        criteria.addFilter(Criteria.equalsAny('productId', productIds));
+    async _clearDocumentTranslations(languageId) {
+        const criteria = new Criteria(1, null);
+        criteria.setTotalCountMode(0);
+        criteria.addFilter(Criteria.equalsAny('productId', this.entityIds));
         criteria.addFilter(Criteria.equals('translations.languageId', languageId));
         criteria.getAssociation('translations').addFilter(Criteria.equals('languageId', languageId));
         criteria.addIncludes({
@@ -451,10 +453,6 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
         if (cleared.length) {
             this.groupedPayload.upsert.product_document ??= {};
             (this.groupedPayload.upsert.product_document.translations ??= []).push(...cleared);
-        }
-
-        if (documents.total > page * 500) {
-            await this._clearDocumentTranslations(languageId, productIds, page + 1);
         }
     }
 

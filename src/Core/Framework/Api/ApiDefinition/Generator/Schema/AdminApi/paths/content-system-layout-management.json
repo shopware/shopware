@@ -72,7 +72,7 @@
                 ],
                 "summary": "Delete a layout of the Layout overview",
                 "operationId": "contentSystemLayoutDelete",
-                "description": "Deletes a `content_layout` with its revisions, drafts and labels, its assignments to products, categories and landing pages, and its frames on the canvas of each workspace. For the root source `landing_page` it also deletes each landing page that shows the layout, with all its assignments. A landing page that has something else to show stays: a landing page that shows a different layout for all sales channels, or that has a Shopping Experiences layout. It loses only its assignments to the deleted layout, so these sales channels then show the layout for all sales channels, or the Shopping Experiences layout. All of it commits in one transaction, so a rejected request deletes nothing. A layout that is the default of its kind, for all sales channels or for one, is not deleted. Requires the `content_layout:delete` privilege, the delete privilege of each assignment entity the layout has rows in. The landing pages are deleted as part of their page and need no landing page privilege.",
+                "description": "Deletes a `content_layout` with its revisions, drafts and labels, its assignments to products, categories and landing pages, and its frames on the canvas of each workspace. For the root source `landing_page` it also deletes each landing page that shows the layout, with all its assignments. A landing page that has something else to show stays: a landing page that shows a different layout for all sales channels, or that has a Shopping Experiences layout. It loses only its assignments to the deleted layout, so these sales channels then show the layout for all sales channels, or the Shopping Experiences layout. All of it commits in one transaction, so a rejected request deletes nothing. A layout that is the default of its kind, for all sales channels or for one, is not deleted. Requires the `content_layout:delete` privilege. The assignments and the landing pages are deleted as part of the layout and need no privilege of their own.",
                 "parameters": [
                     {
                         "name": "layoutId",
@@ -91,7 +91,7 @@
                         "description": "The layout was deleted, and with it its assignments, frames and, for a page, its landing pages."
                     },
                     "403": {
-                        "description": "Missing privileges, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing deleted. The route requires `content_layout:delete`; assignments additionally require `product_content_layout:delete`, `category_content_layout:delete` or `landing_page_content_layout:delete`."
+                        "description": "Missing privileges, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing deleted. The route requires `content_layout:delete`."
                     },
                     "404": {
                         "description": "No layout has this id, for example because a different user deleted it: `CONTENT_SYSTEM__CONTENT_LAYOUT_NOT_FOUND`."

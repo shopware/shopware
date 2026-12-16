@@ -54,15 +54,12 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
             ],
         },
         deleter: {
+            // The server deletes the assignments of a layout and the landing pages of a page with the layout. The role
+            // grants no privilege on assignments or landing pages: it would allow the change of any of them through the
+            // generic API, and only the editor role changes assignments.
             privileges: [
                 'content_layout:delete',
                 'content_workspace:delete',
-                // The delete of a layout deletes its assignments. The server deletes the landing pages of a page with the
-                // page, so the role grants no privilege on landing pages: it would allow any landing page through the
-                // generic API.
-                'product_content_layout:delete',
-                'category_content_layout:delete',
-                'landing_page_content_layout:delete',
             ],
             dependencies: [
                 'experience_studio.viewer',

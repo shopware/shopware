@@ -45,15 +45,16 @@ A landing page without its page has nothing to show, but this landing page still
 The `assignedCount` of the page in the overview counts the landing pages the delete deletes, and `keptLandingPageCount` the ones that stay, see [layout-overview.md](layout-overview.md#fields).
 
 The assignment rows and the landing pages are deleted through the DAL, so the caches of the entities that showed the layout are invalidated.
-The landing pages are deleted in the system scope, after the privilege check below: the roles of the Experience Studio grant no `landing_page:delete`, because it would allow the delete of any landing page through the generic API.
+The assignment rows and the landing pages are deleted in the system scope, after the privilege check below: the roles of the Experience Studio grant no `landing_page:delete`, because it would allow the delete of any landing page through the generic API.
 The delete is narrow on purpose.
 A user who may assign a page to any landing page cannot delete a landing page through it that has a life of its own, because such a landing page has something else to show and stays.
 The frames are removed in the system scope: they belong to the layout, and a user who may delete layouts needs no privilege to change workspaces.
 
 A template that is the default of its kind, for all sales channels or for one, is not deleted, because the products or categories without a layout of their own need it.
 
-The route requires `content_layout:delete`.
-Before it writes, `LayoutDeleter` checks `<entity>:delete` for each assignment entity the layout has rows of, and names each missing one.
+The route requires `content_layout:delete`, and `LayoutDeleter` checks it before it writes.
+The assignments need no privilege of their own: they are deleted in the system scope, as part of the layout.
+The roles of the Experience Studio give the deleter no privilege on assignments, because it would allow the change of any assignment through the generic API, and only the editor role changes assignments.
 
 ## Assignments
 

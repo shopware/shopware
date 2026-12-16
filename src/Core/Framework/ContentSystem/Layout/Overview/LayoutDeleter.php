@@ -32,11 +32,13 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * which the sales channels of these rows then show, or when it has a Shopping Experiences layout, see
  * {@see self::LANDING_PAGE_HAS_OTHER_CONTENT}.
  *
- * The landing pages are deleted in the system scope, after the checks of the caller's privileges: the roles of the
- * Experience Studio allow the delete of the landing pages of a page, but they grant no `landing_page:delete`, which
- * would allow the delete of any landing page through the generic API. The delete is narrow on purpose: a user who may
- * assign a page to any landing page cannot delete a landing page through it that has a life of its own, because such
- * a landing page has a Shopping Experiences layout or a different page for all sales channels, and stays.
+ * The assignments and the landing pages are deleted in the system scope, after the check of the caller's privilege to
+ * delete layouts: they go with the layout. The deleter role of the Experience Studio grants no privilege on assignments
+ * or landing pages, because it would allow the change of any assignment or landing page through the generic API, and
+ * only the editor role changes assignments. The delete is narrow on purpose. It removes only the assignment rows of the
+ * deleted layout and of the landing pages it deletes. A user who may assign a page to any landing page cannot delete a
+ * landing page through it that has a life of its own, because such a landing page has a Shopping Experiences layout
+ * or a different page for all sales channels, and stays.
  *
  * A layout that is the default of its kind, for all sales channels or for one, is not deleted: each product or
  * category without a layout of its own needs the default. The check comes first, so the Overview gets its own error
@@ -113,19 +115,21 @@ readonly class LayoutDeleter
             : [];
         $assignments = $this->fetchAssignments($layoutId, $landingPageIds);
 
-        $this->checkPrivileges($assignments, $context);
+        // The DAL checks the privilege too, but only after the assignments, the landing pages and the frames are gone.
+        if (!$context->isAllowed(ContentLayoutDefinition::ENTITY_NAME . ':delete')) {
+            throw ContentSystemException::missingPrivileges([ContentLayoutDefinition::ENTITY_NAME . ':delete']);
+        }
 
         RetryableWriteTransaction::retryable($this->connection, function () use ($layoutId, $assignments, $landingPageIds, $context): void {
-            foreach ($assignments as $entityName => $ids) {
-                $this->registry->getRepository($entityName)->delete(array_map(static fn (string $id): array => ['id' => $id], $ids), $context);
-            }
+            $context->scope(Context::SYSTEM_SCOPE, function (Context $systemContext) use ($assignments, $landingPageIds): void {
+                foreach ($assignments as $entityName => $ids) {
+                    $this->registry->getRepository($entityName)->delete(array_map(static fn (string $id): array => ['id' => $id], $ids), $systemContext);
+                }
 
-            if ($landingPageIds !== []) {
-                $context->scope(Context::SYSTEM_SCOPE, fn (Context $systemContext): EntityWrittenContainerEvent => $this->landingPageRepository->delete(
-                    array_map(static fn (string $id): array => ['id' => $id], $landingPageIds),
-                    $systemContext,
-                ));
-            }
+                if ($landingPageIds !== []) {
+                    $this->landingPageRepository->delete(array_map(static fn (string $id): array => ['id' => $id], $landingPageIds), $systemContext);
+                }
+            });
 
             $this->removeFrames($layoutId, $context);
 
@@ -180,25 +184,6 @@ readonly class LayoutDeleter
         }
 
         return $assignments;
-    }
-
-    /**
-     * The DAL checks the same privileges, but only one entity at a time, after the first rows are written. The landing
-     * pages need no privilege of their own: they are deleted in the system scope, as part of the delete of their page.
-     *
-     * @param array<string, list<string>> $assignments
-     */
-    private function checkPrivileges(array $assignments, Context $context): void
-    {
-        $required = [
-            ContentLayoutDefinition::ENTITY_NAME . ':delete',
-            ...array_map(static fn (string $entityName): string => $entityName . ':delete', array_keys($assignments)),
-        ];
-        $missing = array_values(array_filter($required, static fn (string $privilege): bool => !$context->isAllowed($privilege)));
-
-        if ($missing !== []) {
-            throw ContentSystemException::missingPrivileges($missing);
-        }
     }
 
     /**

@@ -157,9 +157,11 @@ It also defines the terms that this spec uses.
 
   These roles are enough for the landing pages of a page: a creator creates a page with its landing page, and a deleter deletes a page with its landing pages.
   The roles of the Experience Studio do not allow to create or delete any other landing page.
+  A deleter deletes an item with its assignments, but only an editor changes the assignments of the other items.
   To make a template the default, a user needs the editor role and the permission for the system settings.
   Why: A new default changes each product or category without a template of its own.
   The landing pages of the shop are not part of the Experience Studio, so its roles must not allow to create or delete them.
+  An assignment decides what shoppers see on a product, category or landing page, so only the role that assigns may change it.
 - **R13** A label has a name and a colour.
   All users of the shop share the same labels.
   The labels are only for items of the Overview.
@@ -670,6 +672,16 @@ Rules: R2, R8, R12
 - When Ben deletes the page "Winter sale"
 - Then the landing page "Winter sale" does not exist
 - And Ben cannot create or delete any other landing page
+
+### ES-MANAGE-052: A deleter deletes a template with its products, but changes no other assignment
+
+Rules: R8, R12
+
+- Given Anna has the roles viewer and deleter of the Experience Studio, and not the role editor
+- And the product "Ida Wallpaper" has the template "Product Detail Old", and the product "Pinsel Pro Brush" has the template "Product Detail Wide"
+- When Anna deletes "Product Detail Old"
+- Then the Overview does not list "Product Detail Old", and "Ida Wallpaper" has no template of its own
+- And Anna cannot remove "Product Detail Wide" from "Pinsel Pro Brush"
 
 ### ES-MANAGE-017: The merchant creates a label while adding it to an item
 

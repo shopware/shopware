@@ -114,18 +114,34 @@ class ContentLayoutManagementControllerTest extends TestCase
         static::assertTrue($this->layoutExists($layoutId));
     }
 
-    #[TestDox('names the privilege to delete the assignments of a template and deletes nothing without it')]
-    public function testDeleteNamesTheMissingAssignmentPrivilege(): void
+    /**
+     * The deleter role of the Experience Studio granted the delete privileges of the assignment entities, which the
+     * generic routes of the assignments check, and so allowed the change of any assignment without the editor role.
+     *
+     * @see https://github.com/shopware/shopware/pull/24358#discussion_r4946903288
+     */
+    #[Group('spec:ES-MANAGE-052')]
+    #[TestDox('deletes a template with its assignments with the privileges of the deleter role, which allow no other assignment through the generic API')]
+    public function testTheDeleterRoleDeletesATemplateWithItsAssignmentsButNoOtherAssignment(): void
     {
-        $layoutId = $this->fixtures->createLayout('Product detail', 'product');
-        $this->assignProduct($layoutId);
-        $this->actAs(['content_layout:delete']);
+        $oldId = $this->fixtures->createLayout('Product Detail Old', 'product');
+        $wideId = $this->fixtures->createLayout('Product Detail Wide', 'product');
+        $wallpaperId = $this->createAssignedProduct('Ida Wallpaper', $oldId);
+        $brushId = $this->createAssignedProduct('Pinsel Pro Brush', $wideId);
+        $brushAssignmentId = $this->findAssignmentId($brushId);
+        static::assertNotNull($brushAssignmentId);
+        $this->actAs(['content_layout:read', 'product:read', 'product_content_layout:read', 'content_layout:delete', 'content_workspace:delete']);
 
-        $this->getBrowser()->request('DELETE', $this->deleteUrl($layoutId));
+        $this->getBrowser()->request('DELETE', $this->deleteUrl($oldId));
 
-        $error = $this->getError(Response::HTTP_FORBIDDEN);
-        static::assertSame(['product_content_layout:delete'], json_decode($error['detail'], true, 512, \JSON_THROW_ON_ERROR)['missingPrivileges']);
-        static::assertTrue($this->layoutExists($layoutId));
+        static::assertSame(Response::HTTP_NO_CONTENT, $this->getBrowser()->getResponse()->getStatusCode(), (string) $this->getBrowser()->getResponse()->getContent());
+        static::assertFalse($this->layoutExists($oldId));
+        static::assertNull($this->findAssignmentId($wallpaperId));
+
+        $this->getBrowser()->request('DELETE', '/api/product-content-layout/' . $brushAssignmentId);
+
+        static::assertSame(MissingPrivilegeException::MISSING_PRIVILEGE_ERROR, $this->getError(Response::HTTP_FORBIDDEN)['code']);
+        static::assertSame($brushAssignmentId, $this->findAssignmentId($brushId));
     }
 
     #[TestDox('answers the delete of a default template with a conflict and keeps it')]
@@ -348,11 +364,6 @@ class ContentLayoutManagementControllerTest extends TestCase
         yield 'a new default without the privilege to create system settings' => ['POST', '/default', ['content_layout:update', 'system_config:update'], 'system_config:create'];
     }
 
-    private function assignProduct(string $layoutId): void
-    {
-        $this->createAssignedProduct('Sneaker', $layoutId);
-    }
-
     /**
      * @return string the id of a product that is visible in the default sales channel and, unless `$layoutId` is
      *                `null`, assigned to the layout for all sales channels
@@ -435,6 +446,16 @@ class ContentLayoutManagementControllerTest extends TestCase
     private function countLayouts(): int
     {
         return (int) $this->getConnection()->fetchOne('SELECT COUNT(*) FROM `content_layout`');
+    }
+
+    private function findAssignmentId(string $productId): ?string
+    {
+        $id = $this->getConnection()->fetchOne(
+            'SELECT LOWER(HEX(`id`)) FROM `product_content_layout` WHERE `product_id` = :productId',
+            ['productId' => Uuid::fromHexToBytes($productId)],
+        );
+
+        return \is_string($id) ? $id : null;
     }
 
     private function layoutExists(string $layoutId): bool

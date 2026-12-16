@@ -62,18 +62,33 @@ describe('src/module/sw-experience-studio/acl/index.ts', () => {
      * @see https://github.com/shopware/shopware/issues/23856
      * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
      */
-    it('lets the deleter role delete a layout with its assignments', () => {
+    it('lets the deleter role delete layouts and workspaces', () => {
         const deleter = privileges.getPrivilegeRole('experience_studio.deleter');
 
-        expect(deleter?.privileges).toEqual(
-            expect.arrayContaining([
-                'content_layout:delete',
-                'product_content_layout:delete',
-                'category_content_layout:delete',
-                'landing_page_content_layout:delete',
-            ]),
-        );
+        expect(deleter?.privileges).toEqual([
+            'content_layout:delete',
+            'content_workspace:delete',
+        ]);
         expect(deleter?.dependencies).toEqual(['experience_studio.viewer']);
+    });
+
+    /**
+     * The deleter role granted the delete privileges of the assignment entities, and so allowed the change of any
+     * assignment through the generic API without the editor role. The server now deletes the assignments of a layout
+     * with the layout.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24358#discussion_r4946903288
+     */
+    it('lets only the editor role change assignments @spec:ES-MANAGE-052', () => {
+        const changesAssignments = (role: string) =>
+            (privileges.getPrivilegeRole(`experience_studio.${role}`)?.privileges ?? []).filter(
+                (privilege) => typeof privilege === 'string' && /_content_layout:(create|update|delete)$/.test(privilege),
+            );
+
+        expect(changesAssignments('editor')).toHaveLength(9);
+        expect(changesAssignments('viewer')).toEqual([]);
+        expect(changesAssignments('creator')).toEqual([]);
+        expect(changesAssignments('deleter')).toEqual([]);
     });
 
     /**

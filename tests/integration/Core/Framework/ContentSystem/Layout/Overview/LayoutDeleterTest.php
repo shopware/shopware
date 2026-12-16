@@ -399,7 +399,7 @@ class LayoutDeleterTest extends TestCase
         static::assertSame(1, $this->countRows('product_content_layout', 'product_id', $productId));
     }
 
-    #[TestDox('deletes nothing and names each missing privilege when the user may not delete the assignments, and needs none for the landing pages')]
+    #[TestDox('deletes nothing and names the missing privilege when the user may not delete layouts, also when the user may delete the assignments')]
     public function testDeletesNothingWithoutThePrivileges(): void
     {
         $pageId = $this->fixtures->createLayout('Summer sale', 'landing_page');
@@ -410,11 +410,13 @@ class LayoutDeleterTest extends TestCase
         $this->fixtures->createWorkspace('Campaigns', ['Summer sale']);
 
         try {
-            $this->deleter->delete($pageId, LayoutOverviewFixtures::createRestrictedContext(['content_layout:delete']));
+            $this->deleter->delete($pageId, LayoutOverviewFixtures::createRestrictedContext(['landing_page_content_layout:delete', 'landing_page:delete']));
             static::fail('The page was deleted without the privileges.');
         } catch (MissingPrivilegeException $exception) {
-            static::assertSame(['landing_page_content_layout:delete'], json_decode($exception->getMessage(), true, 512, \JSON_THROW_ON_ERROR)['missingPrivileges']);
+            static::assertSame(['content_layout:delete'], json_decode($exception->getMessage(), true, 512, \JSON_THROW_ON_ERROR)['missingPrivileges']);
         }
+
+        static::assertSame(1, $this->countRows('landing_page_content_layout', 'landing_page_id', $landingPageId));
 
         static::assertSame(1, $this->countRows('content_layout', 'id', $pageId));
         static::assertSame(1, $this->countRows('landing_page', 'id', $landingPageId));
@@ -422,7 +424,8 @@ class LayoutDeleterTest extends TestCase
     }
 
     #[Group('spec:ES-MANAGE-051')]
-    #[TestDox('deletes a page with its landing page and a template with the privileges of the deleter role, which has none for landing pages and workspaces')]
+    #[Group('spec:ES-MANAGE-052')]
+    #[TestDox('deletes a page with its landing page and a template with its assignments with the privileges of the deleter role, which has none for assignments, landing pages and workspaces')]
     public function testDeletesWithThePrivilegesOfTheDeleterRole(): void
     {
         $pageId = $this->fixtures->createLayout('Summer sale', 'landing_page');
@@ -431,22 +434,19 @@ class LayoutDeleterTest extends TestCase
         static::getContainer()->get('landing_page_content_layout.repository')->create([
             ['landingPageId' => $landingPageId, 'salesChannelId' => null, 'contentLayoutId' => $pageId],
         ], $this->context);
+        $productId = $this->createProducts(1)[0];
         static::getContainer()->get('product_content_layout.repository')->create([
-            ['productId' => $this->createProducts(1)[0], 'salesChannelId' => null, 'contentLayoutId' => $templateId],
+            ['productId' => $productId, 'salesChannelId' => null, 'contentLayoutId' => $templateId],
         ], $this->context);
         $this->fixtures->createWorkspace('Campaigns', ['Summer sale', 'Product detail']);
-        $context = LayoutOverviewFixtures::createRestrictedContext([
-            'content_layout:delete',
-            'product_content_layout:delete',
-            'category_content_layout:delete',
-            'landing_page_content_layout:delete',
-        ]);
+        $context = LayoutOverviewFixtures::createRestrictedContext(['content_layout:delete', 'content_workspace:delete']);
 
         $this->deleter->delete($pageId, $context);
         $this->deleter->delete($templateId, $context);
 
         static::assertSame(0, $this->countRows('content_layout', 'id', $pageId, $templateId));
         static::assertSame(0, $this->countRows('landing_page', 'id', $landingPageId));
+        static::assertSame(0, $this->countRows('product_content_layout', 'product_id', $productId));
         static::assertSame([], $this->frameLayoutIds('Campaigns'));
     }
 

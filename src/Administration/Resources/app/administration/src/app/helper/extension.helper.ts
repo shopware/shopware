@@ -25,14 +25,17 @@ export function isOriginOf(baseUrl: string, origin: string): boolean {
 }
 
 /**
- * The active extension whose base URL has exactly the given origin.
+ * The only active extension whose base URL has exactly the given origin. None when several share
+ * the origin: a message from it does not tell which of them sent it.
  *
  * @private
  */
 export function findExtensionByOrigin(origin: string): Extension | undefined {
-    return Object.values(Shopware.Store.get('extensions').extensionsState).find((extension) => {
+    const extensions = Object.values(Shopware.Store.get('extensions').extensionsState).filter((extension) => {
         return extension.active !== false && isOriginOf(extension.baseUrl, origin);
     });
+
+    return extensions.length === 1 ? extensions[0] : undefined;
 }
 
 /**

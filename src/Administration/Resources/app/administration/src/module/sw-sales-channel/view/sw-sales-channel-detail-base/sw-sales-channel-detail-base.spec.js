@@ -1981,7 +1981,7 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
         });
 
         // @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
-        it.deprecated('v6.8.0.0')('applies an override of isAgenticCommerce without reporting it', async () => {
+        it.deprecated('v6.8.0.0')('applies an override of isAgenticCommerce, reporting only the override', async () => {
             Shopware.Component.override('sw-sales-channel-detail-base', {
                 computed: {
                     isAgenticCommerce() {
@@ -2001,7 +2001,8 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
 
             expect(wrapper.find('sw-agentic-commerce-tracking-config-stub').exists()).toBe(true);
             expect(wrapper.find('[position-identifier="sw-sales-channel-detail-base-options-api"]').exists()).toBe(false);
-            expect(deprecations).not.toHaveTriggered('sw-sales-channel-detail-base.isAgenticCommerce is deprecated');
+            expect(deprecations).toHaveTriggered('overrides the deprecated computed "isAgenticCommerce"');
+            expect(deprecations).not.toHaveTriggered(/^sw-sales-channel-detail-base\.isAgenticCommerce is deprecated/);
         });
 
         it.activeFeatureFlags(['v6.8.0.0'])(

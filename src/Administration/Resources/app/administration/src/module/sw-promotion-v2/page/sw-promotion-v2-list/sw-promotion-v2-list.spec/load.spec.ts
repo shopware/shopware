@@ -206,11 +206,12 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
     /** @characterization */
     it('duplicates a promotion only once at a time, even when a reload finishes meanwhile', async () => {
         promotionClone.mockReturnValue(new Promise(() => {}));
-        const duplicate = () =>
-            wrapper
+        const duplicate = async () => {
+            const [duplicateItem] = wrapper
                 .findAll('sw-context-menu-item')
-                .find((item) => item.text() === 'global.default.duplicate')
-                ?.trigger('click');
+                .filter((item) => item.text() === 'global.default.duplicate');
+            await duplicateItem.trigger('click');
+        };
         await duplicate();
         promotionSearch.mockResolvedValueOnce(searchResult('summer', 'winter'));
         await publish(promotionChange);

@@ -118,10 +118,11 @@ class EntitySyncTool extends McpToolResponse
 
         // The tool's context is shared with the rest of the request; the flow state must not leak into it.
         $context = clone $context;
-        // An `indexing-behavior` header of the MCP request is a state of that context. The argument decides, so the
-        // header can neither turn indexing off nor differ from what `_meta.indexingBehavior` reports.
+        // The `indexing-behavior` and `sw-skip-trigger-flow` headers of the MCP request are states of that context.
+        // The arguments decide, so a header can neither change the write nor differ from what `_meta` reports.
         $context->removeState(EntityIndexerRegistry::DISABLE_INDEXING);
         $context->removeState(EntityIndexerRegistry::USE_INDEXING_QUEUE);
+        $context->removeState(Context::SKIP_TRIGGER_FLOW);
         if ($skipTriggerFlow) {
             $context->addState(Context::SKIP_TRIGGER_FLOW);
         }

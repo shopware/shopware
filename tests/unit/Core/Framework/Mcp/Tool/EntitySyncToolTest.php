@@ -265,6 +265,38 @@ class EntitySyncToolTest extends TestCase
         yield 'disable-indexing header, use-queue-indexing argument' => [EntityIndexerRegistry::DISABLE_INDEXING, EntityIndexerRegistry::USE_INDEXING_QUEUE];
     }
 
+    #[DataProvider('skipTriggerFlowArguments')]
+    public function testTheSkipTriggerFlowArgumentWinsOverTheFlowStateOfTheRequest(bool $skipTriggerFlow): void
+    {
+        $context = Context::createDefaultContext();
+        $context->addState(Context::SKIP_TRIGGER_FLOW);
+
+        $syncService = $this->createMock(SyncServiceInterface::class);
+        $syncService->expects($this->once())
+            ->method('sync')
+            ->willReturnCallback(static function (array $operations, Context $context) use ($skipTriggerFlow): SyncResult {
+                static::assertSame($skipTriggerFlow, $context->hasState(Context::SKIP_TRIGGER_FLOW));
+
+                return new SyncResult([]);
+            });
+
+        $result = $this->createTool($syncService, null, $context)($this->twoOperations(), false, '', $skipTriggerFlow);
+
+        static::assertNull($result->error);
+        static::assertIsArray($result->meta);
+        static::assertSame($skipTriggerFlow, $result->meta['skipTriggerFlow']);
+        static::assertTrue($context->hasState(Context::SKIP_TRIGGER_FLOW), 'the context of the request stays untouched');
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function skipTriggerFlowArguments(): iterable
+    {
+        yield 'sw-skip-trigger-flow header, skipTriggerFlow false' => [false];
+        yield 'sw-skip-trigger-flow header, skipTriggerFlow true' => [true];
+    }
+
     public function testInputSchemaRestrictsIndexingBehaviorToTheAcceptedValues(): void
     {
         // Registers the tool the way the MCP SDK does, which generates the advertised input schema from the parameter attributes.

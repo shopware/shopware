@@ -9,6 +9,9 @@ use Shopware\Administration\Notification\NotificationCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\AppSystemTestBehaviour;
@@ -77,13 +80,18 @@ class NotificationControllerTest extends TestCase
             return;
         }
 
+        // An updated shop already has notifications, a migration adds one for example
+        $existingIds = $this->notificationRepository->searchIds(new Criteria(), $this->context)->getIds();
+        $criteria = new Criteria();
+        if ($existingIds !== []) {
+            $criteria->addFilter(new NotFilter(MultiFilter::CONNECTION_AND, [new EqualsAnyFilter('id', $existingIds)]));
+        }
+
         $this->appendNewResponse(new Response(200));
 
         $client->request('POST', $url, [], [], [], $json);
 
         static::assertSame(200, $this->getBrowser()->getResponse()->getStatusCode());
-
-        $criteria = (new Criteria())->setLimit(1);
 
         $notifications = $this->notificationRepository->search($criteria, $this->context)->getEntities();
         static::assertCount(1, $notifications);

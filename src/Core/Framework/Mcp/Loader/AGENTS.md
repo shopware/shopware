@@ -29,7 +29,7 @@ Apps declare tools in `Resources/mcp.xml`:
 ```
 
 ### Pipeline
-1. `McpToolFeatureDefinition` parses the XML against `mcp-1.0.xsd`, stores tools as `app_feature` rows (type `mcp_tool`) during app install/update, and rejects the install when a tool's `<required-privileges>` are missing from the manifest `<permissions>`, or when a `read-only="true"` tool is also `destructive="true"` or requires a non-read privilege
+1. `McpToolFeatureDefinition` parses the XML against `mcp-1.0.xsd`, stores tools as `app_feature` rows (type `mcp_tool`) during app install/update, and rejects the install when a tool's `<required-privileges>` are missing from the manifest `<permissions>`, or when a `read-only="true"` tool is also `destructive="true"` or requires a non-read privilege, or when a `destructive="false"` tool requires a `:delete` privilege
 2. `AppMcpToolLoader` (tagged `mcp.loader`) reads active app tools from app feature storage at server build time
 3. Tool calls are proxied to the app webhook via `AppMcpCapabilityExecutor` with HMAC signing
 

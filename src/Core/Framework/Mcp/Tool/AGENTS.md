@@ -395,6 +395,8 @@ PHPStan (`shopware.mcpToolReadOnlyAnnotation`, `McpToolReadOnlyAnnotationRule`) 
   An explicit `readOnlyHint: false` is accepted, because a tool can change session state or other data no privilege covers, such as a cart, which is not a DAL entity and has no privilege.
 - A tool with `readOnlyHint: true` must not declare a privilege that is not a `:read` privilege, conditional ones included.
   A tool that needs `product:read` and also `product:update` for one action is not read-only.
+- A tool with `destructiveHint: false` must not declare a `:delete` privilege, conditional ones included.
+  A `:delete` privilege only serves to remove records; `:create` and `:update` are not checked, because they also serve additive changes such as assigning a category.
 - A tool without declared privileges (`#[McpToolRequiresNoPrivilege]`) is not checked; the privileges say nothing about what it does.
 - An annotation or privilege that is not a literal, such as a constant, is skipped, and so is a tool that inherits `__invoke()`.
 
@@ -424,6 +426,7 @@ Guessing `read-only="false"` for the tools of existing apps would claim somethin
 `idempotentHint` and `openWorldHint` have no flag yet.
 
 The install or update of an app is rejected when a tool says `read-only="true"` and declares a `<required-privileges>` entry that is not a `:read` privilege, or says `read-only="true"` together with `destructive="true"`.
+It is also rejected when a tool says `destructive="false"` and declares a `:delete` privilege.
 It is rejected instead of only logged because the app developer fixes the manifest once, and a read-only hint that is wrong would silently take away the confirmation that protects the shop.
 
 ## Feedback tool (`shopware-mcp-feedback`)

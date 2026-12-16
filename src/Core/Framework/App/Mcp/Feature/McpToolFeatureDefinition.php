@@ -138,11 +138,11 @@ class McpToolFeatureDefinition extends AppFeatureDefinition
      */
     private static function annotationContradictions(McpToolConfig $config): array
     {
-        if ($config->readOnly !== true) {
-            return [];
-        }
+        $contradictions = $config->destructive === false ? self::deletePrivilegeContradictions($config) : [];
 
-        $contradictions = [];
+        if ($config->readOnly !== true) {
+            return $contradictions;
+        }
 
         if ($config->destructive === true) {
             $contradictions[] = \sprintf('Tool "%s" is marked read-only="true" and destructive="true".', $config->name);
@@ -162,6 +162,30 @@ class McpToolFeatureDefinition extends AppFeatureDefinition
         }
 
         return $contradictions;
+    }
+
+    /**
+     * A `:delete` privilege only serves to remove records, so a tool that needs one cannot be one that only adds data.
+     * Other write privileges are not checked: `:update` or `:create` also serve additive changes, such as assigning a category.
+     *
+     * @return list<string>
+     */
+    private static function deletePrivilegeContradictions(McpToolConfig $config): array
+    {
+        $deletePrivileges = array_values(array_filter(
+            $config->requiredPrivileges,
+            static fn (string $privilege): bool => str_ends_with($privilege, ':delete'),
+        ));
+
+        if ($deletePrivileges === []) {
+            return [];
+        }
+
+        return [\sprintf(
+            'Tool "%s" is marked destructive="false" but requires the delete privilege(s) "%s".',
+            $config->name,
+            implode('", "', $deletePrivileges),
+        )];
     }
 
     private static function parseBooleanAttribute(\DOMElement $tool, string $attribute): ?bool

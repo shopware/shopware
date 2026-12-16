@@ -1881,6 +1881,14 @@ It stops at the first transition that fails and returns an error whose `details`
 Each transition carries a `status` of `applied`, `skipped`, `failed` or `notAttempted`, and the transitions applied before the failure are kept.
 
 The attribute `#[McpToolRequires]` gained the argument `entityKey` for tools whose records name their own entity, see `adr/2026-12-03-mcp-conditional-privileges.md`.
+## MCP tools: PHPStan checks the annotations of extension tools
+
+The PHPStan rule `McpToolReadOnlyAnnotationRule` (identifier `shopware.mcpToolReadOnlyAnnotation`) moves from `core-rules.neon` to `rules.neon`, so it also checks the MCP tools of plugins and bundles.
+It reports a tool whose `#[McpToolRequires]` privileges are all `:read` but whose `#[McpTool]` annotations set no `readOnlyHint`.
+It also reports a `readOnlyHint: true` tool that declares a privilege that is not a `:read` privilege, and a `destructiveHint: false` tool that declares a `:delete` privilege.
+
+Set `annotations: new ToolAnnotations(readOnlyHint: true)` on a tool that changes nothing, or `readOnlyHint: false` explicitly when it changes session state or other data no privilege covers.
+Add the rule to the `rules` of your PHPStan config before 6.8.0 to fix your tools early.
 
 ## `MediaUploadService::validateExternalUrl()` deprecated
 

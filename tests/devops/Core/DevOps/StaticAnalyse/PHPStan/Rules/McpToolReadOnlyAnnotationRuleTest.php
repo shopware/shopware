@@ -93,6 +93,31 @@ class McpToolReadOnlyAnnotationRuleTest extends RuleTestCase
         ]);
     }
 
+    #[DataProvider('notDestructiveToolsWithDeletePrivilege')]
+    public function testToolThatIsNotDestructiveMustNotDeclareADeletePrivilege(string $class, string $privileges): void
+    {
+        $this->analyse([__DIR__ . '/data/McpToolReadOnlyAnnotationRule/' . $class . '.php'], [
+            [
+                \sprintf(
+                    'MCP tool %s%s is annotated destructiveHint: false but declares the delete privilege(s) "%s". A tool that can remove records is destructive, set destructiveHint: true.',
+                    self::FIXTURE_NAMESPACE,
+                    $class,
+                    $privileges,
+                ),
+                9,
+            ],
+        ]);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function notDestructiveToolsWithDeletePrivilege(): iterable
+    {
+        yield 'conditional delete' => ['NotDestructiveWithConditionalDeletePrivilege', 'product:delete'];
+        yield 'entity privilege with delete operation' => ['NotDestructiveWithDynamicDeletePrivilege', '<entity>:delete'];
+    }
+
     #[DataProvider('consistentTools')]
     public function testConsistentToolsPass(string $class): void
     {
@@ -111,6 +136,7 @@ class McpToolReadOnlyAnnotationRuleTest extends RuleTestCase
         yield 'positional annotations, read-only' => ['ReadOnlyWithPositionalAnnotations'];
         yield 'read and write privileges, not read-only' => ['WriteToolNotReadOnly'];
         yield 'write privilege without annotations' => ['WriteToolWithoutAnnotation'];
+        yield 'create and update privileges, not destructive' => ['NotDestructiveWithCreateAndUpdatePrivileges'];
         yield 'no privileges' => ['NoPrivilegeTool'];
         yield 'no privileges, read-only' => ['NoPrivilegeToolMarkedReadOnly'];
         yield 'tool attribute on __invoke, read-only' => ['ReadPrivilegeOnInvokeAnnotatedReadOnly'];

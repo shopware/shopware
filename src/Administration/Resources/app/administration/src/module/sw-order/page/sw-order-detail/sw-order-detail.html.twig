@@ -35,9 +35,15 @@
 
     {% block sw_order_detail_language_switch %}
     <template #language-switch>
-        <sw-language-switch
-            @on-change="onChangeLanguage"
-        />
+        {# @deprecated tag:v6.8.0 - The `v-if` template will be removed and only the content of the `v-else` template stays, `onChangeLanguage()` will be removed without replacement #}
+        <template v-if="!feature.isActive('v6.8.0.0')">
+            <sw-language-switch
+                @on-change="deprecatedOnChangeLanguage"
+            />
+        </template>
+        <template v-else>
+            <sw-language-switch />
+        </template>
     </template>
     {% endblock %}
 
@@ -232,24 +238,41 @@
             </template>
 
             {# v-show is used here as underlying components influence the loading state and v-if would destroy this behaviour #}
-            {# @deprecated tag:v6.8.0 - remove `is-editing`, `@created-by-id-change`, `@loading-change`, `@editing-change` #}
-            <router-view
-                v-if="order"
-                v-show="!loading.order"
-                ref="baseComponent"
-                :order-id="orderId"
-                :is-editing="isEditing"
-                :is-loading="loading.order"
-                @created-by-id-change="updateCreatedById"
-                @loading-change="onUpdateLoading"
-                @editing-change="onUpdateEditing"
-                @save-and-recalculate="onSaveAndRecalculate"
-                @recalculate-and-reload="onRecalculateAndReload"
-                @reload-entity-data="reloadEntityData"
-                @save-and-reload="saveAndReload"
-                @save-edits="onSaveEdits"
-                @error="onError"
-            />
+            {# @deprecated tag:v6.8.0 - The `v-if` template will be removed and only the content of the `v-else` template stays, the order views keep their loading and editing state in the `swOrderDetail` store #}
+            <template v-if="!feature.isActive('v6.8.0.0')">
+                <router-view
+                    v-if="order"
+                    v-show="!loading.order"
+                    ref="baseComponent"
+                    :order-id="orderId"
+                    :is-editing="isEditing"
+                    :is-loading="loading.order"
+                    @created-by-id-change="updateCreatedById"
+                    @loading-change="onUpdateLoading"
+                    @editing-change="onUpdateEditing"
+                    @save-and-recalculate="onSaveAndRecalculate"
+                    @recalculate-and-reload="onRecalculateAndReload"
+                    @reload-entity-data="reloadEntityData"
+                    @save-and-reload="saveAndReload"
+                    @save-edits="onSaveEdits"
+                    @error="onError"
+                />
+            </template>
+            <template v-else>
+                <router-view
+                    v-if="order"
+                    v-show="!loading.order"
+                    ref="baseComponent"
+                    :order-id="orderId"
+                    :is-loading="loading.order"
+                    @save-and-recalculate="onSaveAndRecalculate"
+                    @recalculate-and-reload="onRecalculateAndReload"
+                    @reload-entity-data="reloadEntityData"
+                    @save-and-reload="saveAndReload"
+                    @save-edits="onSaveEdits"
+                    @error="onError"
+                />
+            </template>
             {% endblock %}
         </sw-card-view>
     </template>

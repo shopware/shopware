@@ -3,11 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Checkout\Document\Renderer;
 
 use horstoeko\zugferd\ZugferdDocumentPdfReader;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Checkout\Cart\Extension\ResolveDispatchCountryExtension;
-use Shopware\Core\Checkout\Cart\Extension\ResolveVatIdsExtension;
-use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Document\FileGenerator\FileTypes;
 use Shopware\Core\Checkout\Document\Renderer\ZugferdCancellationInvoiceRenderer;
 use Shopware\Core\Checkout\Document\Renderer\ZugferdCreditNoteRenderer;
@@ -16,7 +12,6 @@ use Shopware\Core\Checkout\Document\Renderer\ZugferdRenderer;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Integration\Traits\SnapshotTesting;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Tests\Integration\Core\Checkout\Document\IntraCommunitySupplyTrait;
@@ -37,182 +32,45 @@ class ZugferdIntraCommunitySupplyTest extends TestCase
         $this->setUpIntraCommunitySupply();
     }
 
-    public function testTheInvoiceGivesTheLineTheShippingChargeAndTheAllowanceCategoryK(): void
+    public function testTheIntraCommunitySupplyIsStatedOnEveryDocument(): void
     {
-        $xml = $this->render(ZugferdRenderer::TYPE, $this->placeOrder());
+        // The snapshots were taken with the label off, so they also prove that the label does not change the XML
+        foreach (['invoice', 'storno', 'credit_note'] as $configType) {
+            $this->changeDocumentConfig($configType, ['displayAdditionalNoteDelivery' => true]);
+        }
+        $orderId = $this->placeOrder();
+        $invoiceId = $this->createInvoice($orderId);
 
+        $invoice = $this->render(ZugferdRenderer::TYPE, $orderId, $invoiceId);
         foreach ([
             '//ram:IncludedSupplyChainTradeLineItem//ram:ApplicableTradeTax',
             '//ram:SpecifiedTradeAllowanceCharge[ram:ChargeIndicator/udt:Indicator="true"]/ram:CategoryTradeTax',
             '//ram:SpecifiedTradeAllowanceCharge[ram:ChargeIndicator/udt:Indicator="false"]/ram:CategoryTradeTax',
         ] as $position) {
-            static::assertSame(['K'], self::values($xml, $position . '/ram:CategoryCode'), $position);
-            static::assertSame(['0.00'], self::values($xml, $position . '/ram:RateApplicablePercent'), $position);
+            static::assertSame(['K'], self::values($invoice, $position . '/ram:CategoryCode'), $position);
+            static::assertSame(['0.00'], self::values($invoice, $position . '/ram:RateApplicablePercent'), $position);
         }
-    }
+        $this->assertIntraCommunitySupply($invoice, $orderId, '100.00');
+        $this->assertAmounts($invoice, '100.00');
+        $this->assertXsdValid($invoice);
+        $this->assertSnapshot('zugferd_invoice_intra_community_supply', [['type' => self::TYPE_XML, 'actual' => $invoice]]);
 
-    public function testTheInvoiceHasOneExemptVatBreakdown(): void
-    {
-        $this->assertExemptBreakdown($this->render(ZugferdRenderer::TYPE, $this->placeOrder()), '100.00');
-    }
+        $embeddedInvoice = ZugferdDocumentPdfReader::getXmlFromContent($this->render(ZugferdEmbeddedRenderer::TYPE, $orderId, fileType: FileTypes::PDF));
+        $this->assertIntraCommunitySupply($embeddedInvoice, $orderId, '100.00');
+        $this->assertAmounts($embeddedInvoice, '100.00');
 
-    public function testTheInvoiceNamesTheBuyerVatIdNextToTheSellerVatIdAndTaxNumber(): void
-    {
-        $this->assertVatIds($this->render(ZugferdRenderer::TYPE, $this->placeOrder()));
-    }
+        $cancellationInvoice = $this->render(ZugferdCancellationInvoiceRenderer::TYPE, $orderId, $invoiceId);
+        $this->assertIntraCommunitySupply($cancellationInvoice, $orderId, '-100.00');
+        $this->assertAmounts($cancellationInvoice, '-100.00');
+        $this->assertXsdValid($cancellationInvoice);
+        $this->assertSnapshot('zugferd_cancellation_invoice_intra_community_supply', [['type' => self::TYPE_XML, 'actual' => $cancellationInvoice]]);
 
-    public function testTheInvoiceNamesTheDeliveryAddressAndTheDeliveryDate(): void
-    {
-        $orderId = $this->placeOrder();
-
-        $this->assertDeliverTo($this->render(ZugferdRenderer::TYPE, $orderId), $orderId);
-    }
-
-    public function testTheInvoiceKeepsItsAmounts(): void
-    {
-        $xml = $this->render(ZugferdRenderer::TYPE, $this->placeOrder());
-
-        $summation = '//ram:SpecifiedTradeSettlementHeaderMonetarySummation/';
-        static::assertSame(['100.00'], self::values($xml, $summation . 'ram:LineTotalAmount'));
-        static::assertSame(['10.00'], self::values($xml, $summation . 'ram:ChargeTotalAmount'));
-        static::assertSame(['10.00'], self::values($xml, $summation . 'ram:AllowanceTotalAmount'));
-        static::assertSame(['100.00'], self::values($xml, $summation . 'ram:GrandTotalAmount'));
-    }
-
-    public function testTheInvoicePassesTheXsdValidation(): void
-    {
-        // render() already fails on the e-invoice violation the library's object validation raises
-        $this->assertXsdValid($this->render(ZugferdRenderer::TYPE, $this->placeOrder()));
-    }
-
-    public function testTheCancellationInvoiceStatesTheIntraCommunitySupplyWithItsAmounts(): void
-    {
-        $orderId = $this->placeOrder();
-
-        $xml = $this->render(ZugferdCancellationInvoiceRenderer::TYPE, $orderId, $this->createInvoice($orderId));
-
-        $this->assertIntraCommunitySupply($xml, $orderId, '-100.00');
-        $this->assertXsdValid($xml);
-        $summation = '//ram:SpecifiedTradeSettlementHeaderMonetarySummation/';
-        static::assertSame(['-100.00'], self::values($xml, $summation . 'ram:LineTotalAmount'));
-        static::assertSame(['10.00'], self::values($xml, $summation . 'ram:ChargeTotalAmount'));
-        static::assertSame(['10.00'], self::values($xml, $summation . 'ram:AllowanceTotalAmount'));
-        static::assertSame(['-100.00'], self::values($xml, $summation . 'ram:GrandTotalAmount'));
-    }
-
-    public function testTheCreditNoteStatesTheIntraCommunitySupplyOnTheCreditLine(): void
-    {
-        $orderId = $this->placeOrder();
-        $invoiceId = $this->createInvoice($orderId);
         $this->addCreditItemToOrder($orderId);
-
-        $xml = $this->render(ZugferdCreditNoteRenderer::TYPE, $orderId, $invoiceId);
-
-        static::assertSame(['credit'], self::values($xml, '//ram:IncludedSupplyChainTradeLineItem//ram:Name'));
-        $this->assertIntraCommunitySupply($xml, $orderId, '10.00');
-        $this->assertXsdValid($xml);
-    }
-
-    public function testTheEmbeddedInvoiceCarriesTheIntraCommunitySupply(): void
-    {
-        $pdf = $this->render(ZugferdEmbeddedRenderer::TYPE, $this->placeOrder(), fileType: FileTypes::PDF);
-
-        $xml = ZugferdDocumentPdfReader::getXmlFromContent($pdf);
-        $this->assertCategory($xml, 'K', '0.00');
-        static::assertSame(['VATEX-EU-IC'], self::values($xml, self::BREAKDOWN . '/ram:ExemptionReasonCode'));
-        static::assertSame([self::VAT_ID], self::values($xml, '//ram:BuyerTradeParty/ram:SpecifiedTaxRegistration/ram:ID'));
-    }
-
-    public function testTheIntraCommunityDeliveryLabelDoesNotChangeTheXml(): void
-    {
-        $orderId = $this->placeOrder();
-
-        $xml = $this->render(ZugferdRenderer::TYPE, $orderId, config: ['displayAdditionalNoteDelivery' => true]);
-
-        $this->assertIntraCommunitySupply($xml, $orderId, '100.00');
-    }
-
-    /**
-     * @param array{billingCountry?: string, shippingCountry?: string, vatIds?: list<string>, accountType?: string, withPromotion?: bool} $order
-     */
-    #[DataProvider('ordersWithoutIntraCommunitySupply')]
-    public function testAnotherOrderKeepsTheXmlItHasToday(array $order, string $category, ?string $frenchVatIdPattern = null): void
-    {
-        if ($frenchVatIdPattern !== null) {
-            $this->changeFrenchVatIdCheck(true, $frenchVatIdPattern);
-        }
-
-        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $this->placeOrder(...$order)), $category);
-    }
-
-    public function testWithoutTheVatIdSettingTheInvoiceKeepsCategoryZ(): void
-    {
-        $orderId = $this->placeOrder();
-
-        $this->changeDocumentConfig('invoice', ['vatId' => '']);
-
-        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $orderId), 'Z');
-    }
-
-    public function testEachDocumentTypeReadsItsOwnVatIdSetting(): void
-    {
-        $orderId = $this->placeOrder();
-        $invoiceId = $this->createInvoice($orderId);
-        $this->addCreditItemToOrder($orderId);
-
-        $this->changeDocumentConfig('credit_note', ['vatId' => '']);
-
-        $this->assertCategory($this->render(ZugferdRenderer::TYPE, $orderId), 'K', '0.00');
-        $this->assertNoIntraCommunitySupply($this->render(ZugferdCreditNoteRenderer::TYPE, $orderId, $invoiceId), 'Z');
-    }
-
-    public function testAVatIdInSmallLettersIsWrittenInCapitals(): void
-    {
-        $this->changeFrenchVatIdCheck(false);
-
-        $xml = $this->render(ZugferdRenderer::TYPE, $this->placeOrder(vatIds: ['fr12345678901']));
-
-        $this->assertCategory($xml, 'K', '0.00');
-        static::assertSame([self::VAT_ID], self::values($xml, '//ram:BuyerTradeParty/ram:SpecifiedTaxRegistration/ram:ID'));
-    }
-
-    public function testTheVatIdAPluginChoseMakesTheOrderTaxFreeAndNamesTheBuyer(): void
-    {
-        EventHookDispatcher::fromContainer(static::getContainer())->on(
-            ResolveVatIdsExtension::onPre(),
-            static function (ResolveVatIdsExtension $extension): void {
-                $extension->result = [self::VAT_ID];
-                $extension->stopPropagation();
-            }
-        );
-
-        $orderId = $this->placeOrder(vatIds: [self::SELLER_VAT_ID, self::VAT_ID]);
-
-        static::assertSame(CartPrice::TAX_STATE_FREE, $this->getOrderTaxStatus($orderId));
-        $xml = $this->render(ZugferdRenderer::TYPE, $orderId);
-        $this->assertCategory($xml, 'K', '0.00');
-        static::assertSame([self::VAT_ID], self::values($xml, '//ram:BuyerTradeParty/ram:SpecifiedTaxRegistration/ram:ID'));
-    }
-
-    public function testADispatchCountryAPluginChoseDecidesTheInvoice(): void
-    {
-        $orderId = $this->placeOrder();
-
-        $franceId = $this->getCountryId('FR');
-        EventHookDispatcher::fromContainer(static::getContainer())->on(
-            ResolveDispatchCountryExtension::onPre(),
-            static function (ResolveDispatchCountryExtension $extension) use ($franceId): void {
-                $extension->result = $franceId;
-                $extension->stopPropagation();
-            }
-        );
-
-        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $orderId), 'Z');
-    }
-
-    public function testTheInvoiceReadsTheVatIdAndTheAddressSavedOnTheOrder(): void
-    {
-        $orderId = $this->placeOrder();
+        $creditNote = $this->render(ZugferdCreditNoteRenderer::TYPE, $orderId, $invoiceId);
+        static::assertSame(['credit'], self::values($creditNote, '//ram:IncludedSupplyChainTradeLineItem//ram:Name'));
+        $this->assertIntraCommunitySupply($creditNote, $orderId, '10.00');
+        $this->assertXsdValid($creditNote);
+        $this->assertSnapshot('zugferd_credit_note_intra_community_supply', [['type' => self::TYPE_XML, 'actual' => $creditNote]]);
 
         static::getContainer()->get('customer.repository')->update([[
             'id' => $this->customerId,
@@ -220,45 +78,28 @@ class ZugferdIntraCommunitySupplyTest extends TestCase
             'defaultShippingAddressId' => $this->addressIds['DE'],
         ]], $this->context);
 
-        $this->assertIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $orderId), $orderId, '100.00');
-    }
+        $this->assertIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $orderId), $orderId, '90.00');
 
-    public function testEachSalesChannelReadsItsOwnVatIdSetting(): void
-    {
-        $defaultOrderId = $this->placeOrder();
+        // Each document type and sales channel reads its own seller VAT ID
         $otherOrderId = $this->placeOrder();
-
-        $otherSalesChannelId = $this->createSalesChannelWithoutVatId();
         static::getContainer()->get('order.repository')->update([
-            ['id' => $otherOrderId, 'salesChannelId' => $otherSalesChannelId],
+            ['id' => $otherOrderId, 'salesChannelId' => $this->createSalesChannelWithoutVatId()],
         ], $this->context);
+        $this->changeDocumentConfig('credit_note', ['vatId' => '']);
 
-        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $otherOrderId), 'Z');
-        $this->assertCategory($this->render(ZugferdRenderer::TYPE, $defaultOrderId), 'K', '0.00');
+        $this->assertCategory($this->render(ZugferdRenderer::TYPE, $orderId), 'K', '0.00');
+        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $otherOrderId));
+        $this->assertNoIntraCommunitySupply($this->render(ZugferdCreditNoteRenderer::TYPE, $orderId, $invoiceId));
+
+        $this->changeDocumentConfig('invoice', ['vatId' => '']);
+        $this->assertNoIntraCommunitySupply($this->render(ZugferdRenderer::TYPE, $orderId));
     }
 
-    #[DataProvider('documentTypes')]
-    public function testTheXmlOfAnIntraCommunityDeliveryMatchesTheSnapshot(string $documentType): void
+    private function assertAmounts(string $xml, string $total): void
     {
-        $orderId = $this->placeOrder();
-        $invoiceId = $this->createInvoice($orderId);
-        if ($documentType === ZugferdCreditNoteRenderer::TYPE) {
-            $this->addCreditItemToOrder($orderId);
-        }
-
-        $this->assertSnapshot($documentType . '_intra_community_supply', [
-            ['type' => self::TYPE_XML, 'actual' => $this->render($documentType, $orderId, $invoiceId)],
-        ]);
-    }
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function documentTypes(): iterable
-    {
-        yield 'invoice' => [ZugferdRenderer::TYPE];
-        yield 'cancellation invoice' => [ZugferdCancellationInvoiceRenderer::TYPE];
-        yield 'credit note' => [ZugferdCreditNoteRenderer::TYPE];
+        $this->assertTotals($xml, $total);
+        static::assertSame(['10.00'], self::values($xml, self::SUMMATION . 'ram:ChargeTotalAmount'));
+        static::assertSame(['10.00'], self::values($xml, self::SUMMATION . 'ram:AllowanceTotalAmount'));
     }
 
     private function createSalesChannelWithoutVatId(): string

@@ -9,6 +9,7 @@ type Promotion = { id: string; name: string };
 type PromotionSearchResult = Promotion[] & { total: number };
 
 const promotionSearch = jest.fn<Promise<PromotionSearchResult>, [{ page: number; limit: number }]>();
+const promotionClone = jest.fn<Promise<{ id: string }>, []>();
 const router = {
     replace: jest.fn<void, [{ query: object }]>(),
     push: jest.fn(),
@@ -53,7 +54,9 @@ async function createWrapper(query = {}) {
                 $route: { name: 'sw.promotion.v2.index', query: { page: 2, limit: 10, ...query }, meta: { $module: {} } },
             },
             provide: {
-                repositoryFactory: { create: () => ({ search: promotionSearch, save: () => Promise.resolve() }) },
+                repositoryFactory: {
+                    create: () => ({ search: promotionSearch, clone: promotionClone, save: () => Promise.resolve() }),
+                },
                 searchRankingService: { isValidTerm: () => false },
                 acl: { can: () => true },
             },
@@ -89,6 +92,7 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
 
     beforeEach(async () => {
         promotionSearch.mockReset();
+        promotionClone.mockReset();
         router.replace.mockReset();
 
         promotionSearch.mockResolvedValueOnce(searchResult('summer'));
@@ -197,6 +201,23 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list load', () => {
 
             expect(rowNames()).toEqual(['winter']);
         });
+    });
+
+    /** @characterization */
+    it('duplicates a promotion only once at a time, even when a reload finishes meanwhile', async () => {
+        promotionClone.mockReturnValue(new Promise(() => {}));
+        const duplicate = () =>
+            wrapper
+                .findAll('sw-context-menu-item')
+                .find((item) => item.text() === 'global.default.duplicate')
+                ?.trigger('click');
+        await duplicate();
+        promotionSearch.mockResolvedValueOnce(searchResult('summer', 'winter'));
+        await publish(promotionChange);
+
+        await duplicate();
+
+        expect(promotionClone).toHaveBeenCalledTimes(1);
     });
 
     /** @characterization */

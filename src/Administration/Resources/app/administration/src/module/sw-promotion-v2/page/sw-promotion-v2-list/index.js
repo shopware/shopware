@@ -28,6 +28,8 @@ export default {
             refetchOnChangeOf: 'promotion',
             /** @private */
             listingLoads: createListingLoads(this, 'listing'),
+            /** @private */
+            isDuplicating: false,
         };
     },
 
@@ -153,7 +155,9 @@ export default {
         },
 
         async onDuplicatePromotion(referencePromotion) {
-            this.isLoading = true;
+            // A reload that finishes meanwhile shows the rows again, but it must not start a second copy.
+            if (this.isDuplicating) return;
+            this.isDuplicating = true;
 
             try {
                 const behavior = {
@@ -182,7 +186,7 @@ export default {
             } catch (error) {
                 throw new Error(error);
             } finally {
-                this.isLoading = false;
+                this.isDuplicating = false;
             }
         },
 

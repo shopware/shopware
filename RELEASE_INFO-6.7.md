@@ -131,7 +131,6 @@ The time is stored as `HH:mm`, the time zone as an identifier such as `Europe/Be
 A cleared field is stored as `null`.
 
 The "Day of the week" condition (`dayOfWeek`) uses the new field and accepts an optional `timezone`.
-Without a time zone it keeps using the time zone of the server.
 
 ### Twig loader cache keys are cached per request
 

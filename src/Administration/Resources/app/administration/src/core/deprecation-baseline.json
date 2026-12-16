@@ -51,36 +51,6 @@
             "major"
         ]
     },
-    "sw-order-detail.isLoading is deprecated. Use loading.order instead.": {
-        "src/module/sw-order/page/sw-order-detail/sw-order-detail.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-detail.onChangeLanguage() is deprecated. Will be removed without replacement.": {
-        "src/module/sw-order/page/sw-order-detail/sw-order-detail.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-detail.onUpdateEditing() is deprecated. Use editing instead.": {
-        "src/module/sw-order/page/sw-order-detail/sw-order-detail.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-detail.onUpdateLoading() is deprecated. Use loading.order instead.": {
-        "src/module/sw-order/page/sw-order-detail/sw-order-detail.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-order-detail.updateCreatedById() is deprecated and createdById will be removed (there is a template usage that needs to be removed as well).": {
-        "src/module/sw-order/page/sw-order-detail/sw-order-detail.spec.js": [
-            "default",
-            "major"
-        ]
-    },
     "sw-order-document-card.documentModal is deprecated. Removed with document generation v1.": {
         "sw-order-document-card": [
             "default",
@@ -131,18 +101,6 @@
     },
     "sw-product-detail.initAdvancedModeSettings() is deprecated. Will be removed without replacement.": {
         "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-settings-storefront-index.loadstorefrontSettings() is deprecated and will be removed.": {
-        "../../../../Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-settings-storefront-index.savestorefrontSettings() is deprecated and will be removed.": {
-        "../../../../Storefront/Resources/app/administration/src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js": [
             "default",
             "major"
         ]

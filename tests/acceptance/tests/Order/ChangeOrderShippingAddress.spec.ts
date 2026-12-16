@@ -60,7 +60,6 @@ test(
                 await AdminOrderDetail.shippingAddressCard.locator('.sw-select__select-indicator-expand').click();
             }
             await ShopAdmin.expects(shippingSelect).toHaveAttribute('aria-expanded', 'true');
-            // The result list is inside an overflow-hidden popover, so these rows stay hidden to Playwright.
             await ShopAdmin.expects(AdminOrderDetail.addNewAddressOption).toBeAttached({ timeout: 15000 });
             await AdminOrderDetail.shippingAddressInput.fill(shippingStreet);
             await ShopAdmin.expects(shippingOption).toBeAttached();

@@ -8,6 +8,7 @@ use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\ToolAnnotations;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
 use Shopware\Core\Framework\Log\Package;
@@ -19,6 +20,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
+use Shopware\Core\Framework\Mcp\Write\McpRecordKey;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -61,7 +63,7 @@ class EntityUpsertTool extends McpToolResponse
         string $payload,
         #[Schema(description: 'Validate without writing. Leave true first, then call again with false to persist.')]
         bool $dryRun = true,
-        #[Schema(description: 'upsert (default) creates or updates each record, depending on whether it exists. create fails if a record with the given id already exists, update fails if a record does not exist (or has no id). An entity without an id, such as a translation or a mapping, is matched by its primary key fields instead, e.g. productId and languageId. On a mismatch nothing is written.', enum: [self::MODE_UPSERT, self::MODE_CREATE, self::MODE_UPDATE])]
+        #[Schema(description: 'upsert (default) creates or updates each record, depending on whether it exists. create fails if a record with the given id already exists, update fails if a record does not exist (or has no id). An entity without an id, such as a translation or a mapping, is matched by its primary key fields instead, e.g. productId and languageId. Only the top-level records are checked: nested records, e.g. the tax of a new product, are still created or updated depending on whether they exist. On a mismatch nothing is written.', enum: [self::MODE_UPSERT, self::MODE_CREATE, self::MODE_UPDATE])]
         string $mode = self::MODE_UPSERT,
     ): McpToolResult {
         $context = $this->contextProvider->getContext();
@@ -189,7 +191,7 @@ class EntityUpsertTool extends McpToolResponse
                 continue;
             }
 
-            $identifier = $hasId ? ['id' => $key->identity['id']] : ['primaryKey' => $key->identity];
+            $identifier = $hasId ? ['id' => $key->identity['id']] : ['primaryKey' => $this->primaryKey($definition, $key)];
 
             if (isset($firstIndex[$key->toString()])) {
                 if ($mode === self::MODE_CREATE) {
@@ -208,7 +210,7 @@ class EntityUpsertTool extends McpToolResponse
         }
 
         foreach ($this->recordExistence->exist($definition, $lookup) as $index => $stored) {
-            $identifier = $hasId ? ['id' => $lookup[$index]->identity['id']] : ['primaryKey' => $lookup[$index]->identity];
+            $identifier = $hasId ? ['id' => $lookup[$index]->identity['id']] : ['primaryKey' => $this->primaryKey($definition, $lookup[$index])];
 
             if ($mode === self::MODE_CREATE && $stored) {
                 $problems[] = ['recordIndex' => $index, ...$identifier, 'problem' => 'already exists, mode "create" would overwrite it'];
@@ -232,5 +234,25 @@ class EntityUpsertTool extends McpToolResponse
             McpToolError::INVALID_ARGUMENTS,
             ['records' => $problems],
         );
+    }
+
+    /**
+     * The full primary key of a record as the DAL writes it, versions included, in the order of the definition.
+     *
+     * @return array<string, string>
+     */
+    private function primaryKey(EntityDefinition $definition, McpRecordKey $key): array
+    {
+        $parts = [...$key->identity, ...$key->version];
+        $primaryKey = [];
+
+        foreach ($definition->getPrimaryKeys() as $field) {
+            $name = $field->getPropertyName();
+            if (isset($parts[$name])) {
+                $primaryKey[$name] = $parts[$name];
+            }
+        }
+
+        return $primaryKey;
     }
 }

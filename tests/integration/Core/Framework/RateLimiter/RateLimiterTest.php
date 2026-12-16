@@ -602,7 +602,7 @@ class RateLimiterTest extends TestCase
         }
     }
 
-    public function testResetRateLimtitUserRecovery(): void
+    public function testUserRecoveryResetsOnlyLoginAndMailLimits(): void
     {
         $recoveryService = static::createStub(UserRecoveryService::class);
         $recoveryService->method('getRecoveryByToken')->willReturn(new UserRecoveryStruct(
@@ -619,7 +619,7 @@ class RateLimiterTest extends TestCase
             $this->mockResetLimiter([
                 RateLimiter::OAUTH => 1,
                 RateLimiter::USER_RECOVERY => 1,
-                RateLimiter::USER_RECOVERY_TOKEN => 1,
+                RateLimiter::USER_RECOVERY_TOKEN => 0,
             ]),
         );
 

@@ -102,8 +102,8 @@ class UserRecoveryController extends AbstractController
             return $this->getErrorResponse();
         }
 
+        // The token check limit belongs to the whole network, even after one user completes recovery.
         $clientIp = RateLimitKey::network($request->getClientIp());
-        $this->rateLimiter->reset(RateLimiter::USER_RECOVERY_TOKEN, $clientIp);
         $usernameKey = RateLimitKey::identifier($recovery->getUsername());
         $this->rateLimiter->reset(RateLimiter::OAUTH, $usernameKey . '-' . $clientIp);
         $this->rateLimiter->resetIfConfigured(RateLimiter::OAUTH_USER, $usernameKey);

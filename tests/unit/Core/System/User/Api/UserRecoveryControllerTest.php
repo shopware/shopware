@@ -24,7 +24,7 @@ use Symfony\Component\HttpFoundation\Response;
 #[CoversClass(UserRecoveryController::class)]
 class UserRecoveryControllerTest extends TestCase
 {
-    public function testUpdateUserPasswordResetsAllRateLimiters(): void
+    public function testPasswordUpdatePreservesTheNetworkTokenLimit(): void
     {
         $username = " \u{00A0}Admin\u{3000}  ";
         $email = " \u{00A0}Admin@Example.com\u{3000}  ";
@@ -45,7 +45,7 @@ class UserRecoveryControllerTest extends TestCase
         $rateLimiter->expects($this->once())
             ->method('ensureAccepted')
             ->with(RateLimiter::USER_RECOVERY_TOKEN, $ip);
-        $rateLimiter->expects($this->exactly(3))
+        $rateLimiter->expects($this->exactly(2))
             ->method('reset')
             ->willReturnCallback(function (string $route, string $key) use (&$resetCalls): void {
                 $resetCalls[] = [$route, $key];
@@ -68,7 +68,6 @@ class UserRecoveryControllerTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
 
         static::assertSame([
-            [RateLimiter::USER_RECOVERY_TOKEN, $ip],
             [RateLimiter::OAUTH, $expectedUsernameKey . '-' . $ip],
             [RateLimiter::USER_RECOVERY, $expectedEmailKey . '-' . $ip],
         ], $resetCalls);

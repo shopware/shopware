@@ -522,7 +522,7 @@
                                 ],
                                 "properties": {
                                     "hash": {
-                                        "description": "Parameter from the link in the confirmation mail sent in Step 1",
+                                        "description": "The exact, case-sensitive token from the password recovery link.",
                                         "type": "string"
                                     }
                                 },
@@ -1481,7 +1481,7 @@
                                 ],
                                 "properties": {
                                     "hash": {
-                                        "description": "Parameter from the link in the confirmation mail sent in Step 1",
+                                        "description": "The exact, case-sensitive token from the password recovery link.",
                                         "type": "string"
                                     },
                                     "newPassword": {
@@ -1522,7 +1522,7 @@
                         "description": "No customer recovery exists for the given `hash`."
                     },
                     "410": {
-                        "description": "The password recovery hash has expired and can no longer be used."
+                        "description": "The recovery token is unknown, expired or already used."
                     },
                     "429": {
                         "$ref": "#/components/responses/429",

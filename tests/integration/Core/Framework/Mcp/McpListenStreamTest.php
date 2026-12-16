@@ -13,14 +13,17 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersions;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersionsNotificationBus;
+use Shopware\Core\Framework\Mcp\RateLimit\McpListenStreamLimiter;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Kernel;
 use Shopware\Core\PlatformRequest;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Process\PhpProcess;
 
@@ -150,6 +153,35 @@ class McpListenStreamTest extends TestCase
         static::assertStringContainsString('"resultType":"complete"', end($frames)[1], 'the stream ends gracefully after its lifetime');
     }
 
+    public function testAStreamOverThePerPrincipalCapIsRefusedUntilAnotherOneEnds(): void
+    {
+        $cap = $this->getListenContainer()->getParameter('shopware.mcp.listen_streams_per_principal');
+        static::assertIsInt($cap);
+        $client = $this->createClient(self::$listenKernel);
+        $listen = fn (): Request => $this->createAdminRequest('subscriptions/listen', ['notifications' => ['toolsListChanged' => true]], $client);
+
+        $open = [];
+        for ($i = 0; $i < $cap; ++$i) {
+            $open[] = $response = $this->getListenKernel()->handle($listen());
+            static::assertInstanceOf(StreamedResponse::class, $response, 'a stream within the cap must open');
+        }
+
+        $refused = $this->getListenKernel()->handle($listen());
+        static::assertNotInstanceOf(StreamedResponse::class, $refused, 'a stream over the cap must not open');
+        static::assertSame(Response::HTTP_TOO_MANY_REQUESTS, $refused->getStatusCode());
+        static::assertSame((string) McpListenStreamLimiter::RETRY_AFTER, $refused->headers->get('Retry-After'));
+        static::assertStringContainsString('"code":-32000', (string) $refused->getContent());
+
+        $closed = array_shift($open);
+        static::assertInstanceOf(StreamedResponse::class, $closed);
+        $frames = $this->sendAndTimeFrames($closed, static function (): void {});
+        static::assertStringContainsString('"resultType":"complete"', end($frames)[1], 'the stream ends after its lifetime');
+
+        $reopened = $this->getListenKernel()->handle($listen());
+        static::assertInstanceOf(StreamedResponse::class, $reopened, 'a closed stream must free its slot');
+        static::assertCount($cap - 1, $open);
+    }
+
     #[Depends('testOnlyTheServerWithTheBusAnnouncesListChangedOnDiscover')]
     public function testTheClassLeavesNoStorefrontSalesChannelBehind(): void
     {
@@ -228,10 +260,11 @@ class McpListenStreamTest extends TestCase
 
     /**
      * @param array<string, mixed> $params
+     * @param KernelBrowser|null $browser the authenticated client, by default a new one with a new user
      */
-    private function createAdminRequest(string $method, array $params = []): Request
+    private function createAdminRequest(string $method, array $params = [], ?KernelBrowser $browser = null): Request
     {
-        $browser = $this->createClient(self::$listenKernel);
+        $browser ??= $this->createClient(self::$listenKernel);
 
         $server = $this->buildStatelessServerParameters($method) + [
             'HTTP_AUTHORIZATION' => (string) $browser->getServerParameter('HTTP_Authorization'),

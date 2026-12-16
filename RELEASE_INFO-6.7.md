@@ -116,6 +116,8 @@ A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartL
 MCP clients that use the handshake keep working without changes, and clients on the stateless revision need no session.
 On `/api/_mcp`, a `subscriptions/listen` stream of a stateless client holds one PHP worker for up to 25 seconds.
 Account for it in `pm.max_children`, and keep `max_execution_time` and the timeouts of proxies in front of PHP above 25 seconds.
+One client, an integration or a user, can keep at most `shopware.mcp.listen_streams_per_principal` streams (default 3) open at the same time; a further one gets HTTP 429 with `Retry-After`.
+The count is per host with the default `LOCK_DSN=flock`, and across hosts with a shared lock store such as Redis.
 `/store-api/_mcp` publishes no notifications and refuses `subscriptions/listen`, so it holds no worker.
 
 A client that speaks both now gets the stateless revision: Claude Code, for example, asks `server/discover` first and stays there.

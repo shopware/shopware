@@ -413,6 +413,12 @@
                     "minimum": 1,
                     "title": "Timeout in seconds for app webhook MCP tool calls."
                 },
+                "listen_streams_per_principal": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 3,
+                    "title": "Open subscriptions/listen streams one Admin API client may hold at the same time on the stateless protocol revision. Each stream holds a PHP worker for up to 25 seconds. The count is per host with the default flock LOCK_DSN and across hosts with a shared lock store like Redis."
+                },
                 "tool_result_cache_ttl": {
                     "type": "integer",
                     "minimum": 60,

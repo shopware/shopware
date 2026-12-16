@@ -329,6 +329,9 @@ class McpAllowlistProviderTest extends TestCase
         yield 'a missing list of the integration allows nothing' => [null, [$template, $product], []];
         yield 'a missing list of the user allows nothing' => [[$product], null, []];
         yield 'an empty list leaves nothing' => [[], [$template], []];
+        yield 'a broader template keeps the narrower template it covers' => [['shopware://openapi/{api}/entity/{entity}'], [$template], [$template]];
+        yield 'a template whose placeholder spans a slash is no URI of a two-segment template' => [['shopware://x/{p/q}'], ['shopware://x/{a}/{b}'], []];
+        yield 'a template is not covered by a narrower template' => [[$template], ['shopware://openapi/admin/entity/p{entity}'], ['shopware://openapi/admin/entity/p{entity}']];
     }
 
     public function testAppUserIdHeaderUuidIsPassedToUserLookup(): void

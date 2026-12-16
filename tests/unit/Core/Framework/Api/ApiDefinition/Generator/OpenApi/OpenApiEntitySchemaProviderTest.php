@@ -10,6 +10,8 @@ use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\BundleSchemaPathCollection;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiEntitySchemaProvider;
+use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiSchemaBuilder;
+use Shopware\Core\Framework\Api\ApiDefinition\Generator\StoreApiGenerator;
 use Shopware\Core\Framework\Bundle;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
@@ -161,6 +163,39 @@ class OpenApiEntitySchemaProviderTest extends TestCase
         static::assertFalse($this->cache->hasItem($cacheKey));
     }
 
+    public function testTheStoreApiOffersOnlyTheEntitiesItsDocumentReferences(): void
+    {
+        $provider = $this->createProvider(
+            [$this->definition(SimpleDefinition::class), $this->definition(SimpleExtendedDefinition::class)],
+            storeApiPaths: 'store-paths-simple-only',
+        );
+
+        static::assertSame(['simple'], $provider->getEntityNames(DefinitionService::STORE_API));
+        static::assertNull($provider->getSchema(DefinitionService::STORE_API, 'simple_extended'));
+        static::assertNotNull($provider->getSchema(DefinitionService::STORE_API, 'simple'));
+        static::assertSame(['simple', 'simple_extended'], $provider->getEntityNames(DefinitionService::API));
+        static::assertNotNull($provider->getSchema(DefinitionService::API, 'simple_extended'));
+    }
+
+    public function testTheStoreApiOffersAnEntityAHandWrittenSchemaOwnsWithoutAPath(): void
+    {
+        $provider = $this->createProvider([$this->definition(SimpleDefinition::class)], overlay: 'store-owned', storeApiPaths: 'store-owned');
+
+        static::assertSame(['simple'], $provider->getEntityNames(DefinitionService::STORE_API));
+    }
+
+    public function testTheStoreApiEntityNamesAreResolvedOnceAndCached(): void
+    {
+        $provider = $this->createProvider([$this->definition(SimpleDefinition::class)]);
+
+        static::assertSame(['simple'], $provider->getEntityNames(DefinitionService::STORE_API));
+        static::assertTrue($this->cache->hasItem(OpenApiEntitySchemaProvider::STORE_API_SCHEMA_NAMES_CACHE_KEY));
+
+        // Another provider takes the cached names and does not read its own Store API document.
+        $other = $this->createProvider([$this->definition(SimpleDefinition::class)], storeApiPaths: 'store-paths-simple-only');
+        static::assertSame(['simple'], $other->getEntityNames(DefinitionService::STORE_API));
+    }
+
     public function testStoreApiSchemaWithoutOverlayIsGenerated(): void
     {
         $provider = $this->createProvider([$this->definition(SimpleDefinition::class)]);
@@ -196,6 +231,7 @@ class OpenApiEntitySchemaProviderTest extends TestCase
      * @param list<EntityDefinition> $definitions
      * @param string $overlay the fixture directory of the hand-written schemas, none if it does not exist
      * @param list<Bundle> $bundles
+     * @param string $storeApiPaths the fixture directory of the Store API document whose paths reference the entity schemas
      */
     private function createProvider(
         array $definitions,
@@ -203,14 +239,24 @@ class OpenApiEntitySchemaProviderTest extends TestCase
         ?SalesChannelDefinitionInstanceRegistry $store = null,
         string $overlay = 'none',
         array $bundles = [],
+        string $storeApiPaths = 'store-paths',
     ): OpenApiEntitySchemaProvider {
+        $schemaBuilder = new OpenApiDefinitionSchemaBuilder();
+        $bundleSchemaPaths = new BundleSchemaPathCollection($bundles);
+
         return new OpenApiEntitySchemaProvider(
             $admin ?? $this->registry($definitions),
             $store ?? $this->salesChannelRegistry($definitions),
-            new OpenApiDefinitionSchemaBuilder(),
-            new BundleSchemaPathCollection($bundles),
+            $schemaBuilder,
+            $bundleSchemaPaths,
             ['Framework' => ['path' => self::OVERLAY_FIXTURES . $overlay]],
             $this->cache,
+            new StoreApiGenerator(
+                new OpenApiSchemaBuilder('6.7.0.0'),
+                $schemaBuilder,
+                ['Framework' => ['path' => self::OVERLAY_FIXTURES . $storeApiPaths]],
+                $bundleSchemaPaths,
+            ),
         );
     }
 

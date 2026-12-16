@@ -278,6 +278,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(BundleSchemaPathCollection::class),
             param('kernel.bundles_metadata'),
             service('cache.object'),
+            service(StoreApiGenerator::class),
         ]);
 
     $services->set(OpenApiPathBuilder::class);

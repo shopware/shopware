@@ -66,10 +66,12 @@ export function humanizeCommonPrefix(names) {
         .join(' ');
 }
 
+const RESOURCE_TEMPLATE_PLACEHOLDER = /\{[^{}]+\}/;
+
 /**
- * Whether a resource allowlist entry still maps to an advertised resource.
- * An entry is available when it is an advertised URI, or a concrete URI of an advertised resource template,
- * where a `{name}` placeholder matches one non-empty path segment without `/` (mirrors the backend URI matcher).
+ * Whether a resource allowlist entry still maps to an advertised resource, that is, it grants at least one
+ * advertised URI or resource template (see `isResourceGranted`).
+ * A `{name}` placeholder matches one non-empty path segment without `/` (mirrors the backend URI matcher).
  *
  * @param {string} entry
  * @param {string[]} availableUris - advertised resource URIs and resource templates
@@ -77,14 +79,14 @@ export function humanizeCommonPrefix(names) {
  */
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations -- internal helper of the allowlist component
 export function isResourceUriAvailable(entry, availableUris) {
-    return availableUris.some((uri) => uri === entry || (isResourceTemplate(uri) && matchesResourceTemplate(entry, uri)));
+    return availableUris.some((uri) => isResourceGranted(uri, [entry]));
 }
 
 /**
  * Whether a resource allowlist grants an advertised resource URI or resource template (mirrors the backend
  * capability catalog). A concrete URI is granted by itself or by a template entry that matches it.
- * A template is granted by itself, regardless of placeholder names, or by a concrete URI of it,
- * because the backend then lists the template as readable.
+ * A template is granted by a template that covers it or that it covers, regardless of placeholder names,
+ * or by a concrete URI of it, because the backend then lists the template as readable.
  *
  * @param {string} advertisedUri
  * @param {string[]} allowlist
@@ -99,26 +101,28 @@ export function isResourceGranted(advertisedUri, allowlist) {
         );
     }
 
-    const normalized = normalizeResourceTemplate(advertisedUri);
-
     return allowlist.some((entry) =>
         isResourceTemplate(entry)
-            ? normalizeResourceTemplate(entry) === normalized
+            ? coversResourceTemplate(entry, advertisedUri) || coversResourceTemplate(advertisedUri, entry)
             : matchesResourceTemplate(entry, advertisedUri),
     );
 }
 
 function isResourceTemplate(uri) {
-    return /\{[^{}]+\}/.test(uri);
+    return RESOURCE_TEMPLATE_PLACEHOLDER.test(uri);
 }
 
-function normalizeResourceTemplate(template) {
-    return template.replace(/\{[^{}]+\}/g, '{}');
+/**
+ * Whether every concrete URI of `template` is a URI of `covering`. Each placeholder of `template` becomes a NUL
+ * character, which no URI holds, so only a placeholder of `covering` can take its place.
+ */
+function coversResourceTemplate(covering, template) {
+    return matchesResourceTemplate(template.replace(new RegExp(RESOURCE_TEMPLATE_PLACEHOLDER, 'g'), '\0'), covering);
 }
 
 function matchesResourceTemplate(uri, template) {
     const pattern = template
-        .split(/\{[^{}]+\}/)
+        .split(RESOURCE_TEMPLATE_PLACEHOLDER)
         .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
         .join('[^/]+');
 

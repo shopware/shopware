@@ -292,6 +292,7 @@ describe('sw-integration-mcp-allowlist', () => {
         expect(wrapper.vm.staleResourceUris).not.toContain('shopware://entities');
     });
 
+    /** @characterization */
     it('shows no stale warning for a concrete uri of an advertised resource template', async () => {
         mcpToolService.getCapabilities.mockResolvedValueOnce({
             ...defaultCapabilities,
@@ -311,6 +312,8 @@ describe('sw-integration-mcp-allowlist', () => {
 
         expect(wrapper.find('.sw-integration-mcp-allowlist__stale-banner').exists()).toBe(false);
     });
+
+    /** @characterization */
 
     it('shows the stale warning for a uri that matches no advertised resource or template', async () => {
         mcpToolService.getCapabilities.mockResolvedValueOnce({
@@ -361,6 +364,8 @@ describe('sw-integration-mcp-allowlist', () => {
                 .find((checkbox) => checkbox.attributes('label') === label);
         }
 
+        /** @characterization */
+
         it('shows the template as selected and counts it', async () => {
             const { resourceSection } = await createResourceWrapper(['shopware://openapi/admin/entity/product']);
 
@@ -368,6 +373,8 @@ describe('sw-integration-mcp-allowlist', () => {
             expect(findResourceCheckbox(resourceSection, 'Entities').attributes('checked')).toBe('false');
             expect(resourceSection.find('.sw-integration-mcp-allowlist__type-count').text()).toBe('1/2');
         });
+
+        /** @characterization */
 
         it('removes the template and its concrete uris when the template is deselected', async () => {
             const { wrapper, resourceSection } = await createResourceWrapper([
@@ -381,6 +388,46 @@ describe('sw-integration-mcp-allowlist', () => {
 
             expect(wrapper.emitted('update:allowlist')).toStrictEqual([
                 [{ tools: [], resources: ['shopware://entities'], prompts: [] }],
+            ]);
+        });
+
+        /** @characterization */
+
+        it('removes the template and its concrete uris when the resource group is deselected', async () => {
+            mcpToolService.getCapabilities.mockResolvedValueOnce({
+                ...defaultCapabilities,
+                resources: [
+                    { uri: 'shopware://entities', name: 'Entities', mimeType: 'application/json' },
+                    { uri: entityTemplate, name: 'Entity schema', mimeType: 'application/json' },
+                    { uri: 'acme://reports', name: 'Reports', mimeType: 'application/json' },
+                    { uri: 'acme://orders', name: 'Orders', mimeType: 'application/json' },
+                ],
+            });
+
+            const wrapper = await createWrapper({
+                allowlist: {
+                    tools: [],
+                    resources: [
+                        'shopware://entities',
+                        entityTemplate,
+                        'shopware://openapi/admin/entity/product',
+                        'acme://reports',
+                    ],
+                    prompts: [],
+                },
+            });
+            await flushPromises();
+
+            const resourceSection = wrapper.findAll('.sw-integration-mcp-allowlist__type-section').at(1);
+            await resourceSection.find('.sw-integration-mcp-allowlist__type-header').trigger('click');
+
+            const shopwareGroup = resourceSection
+                .findAll('.sw-integration-mcp-allowlist__group-header')
+                .find((header) => header.text().includes('Shopware'));
+            shopwareGroup.findComponent('.sw-integration-mcp-allowlist__group-checkbox').vm.$emit('update:checked', false);
+
+            expect(wrapper.emitted('update:allowlist')).toStrictEqual([
+                [{ tools: [], resources: ['acme://reports'], prompts: [] }],
             ]);
         });
     });

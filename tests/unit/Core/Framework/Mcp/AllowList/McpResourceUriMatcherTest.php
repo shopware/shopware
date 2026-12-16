@@ -55,6 +55,36 @@ class McpResourceUriMatcherTest extends TestCase
         yield 'a concrete URI of the template' => [$template, ['shopware://openapi/admin/entity/product'], true];
         yield 'a nested path is no URI of the template' => [$template, ['shopware://openapi/admin/entity/product/x'], false];
         yield 'another scope' => [$template, ['shopware://openapi/store/entity/{entity}', 'shopware://openapi/store/entity/product'], false];
+        yield 'a broader template' => [$template, ['shopware://openapi/{api}/entity/{entity}'], true];
+        yield 'a narrower template' => [$template, ['shopware://openapi/admin/entity/p{entity}'], true];
+        yield 'a template of a deeper path' => [$template, ['shopware://openapi/admin/entity/{entity}/{field}'], false];
+    }
+
+    /**
+     * @param list<string> $allowlist
+     */
+    #[DataProvider('templateCoveredProvider')]
+    public function testIsTemplateCovered(string $template, array $allowlist, bool $expected): void
+    {
+        static::assertSame($expected, McpResourceUriMatcher::isTemplateCovered($template, $allowlist));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>, bool}>
+     */
+    public static function templateCoveredProvider(): iterable
+    {
+        $template = 'shopware://openapi/admin/entity/{entity}';
+
+        yield 'no entry' => [$template, [], false];
+        yield 'the template itself' => [$template, [$template], true];
+        yield 'the template with another placeholder name' => [$template, ['shopware://openapi/admin/entity/{name}'], true];
+        yield 'a broader template' => [$template, ['shopware://openapi/{api}/entity/{entity}'], true];
+        yield 'a concrete URI covers no template' => [$template, ['shopware://openapi/admin/entity/product'], false];
+        yield 'a narrower template' => [$template, ['shopware://openapi/admin/entity/p{entity}'], false];
+        yield 'a placeholder spanning a slash is one segment' => ['shopware://x/{p/q}', ['shopware://x/{a}/{b}'], false];
+        yield 'a placeholder spanning a slash is covered by a one-segment template' => ['shopware://x/{p/q}', ['shopware://x/{a}'], true];
+        yield 'a literal brace does not take a placeholder' => ['shopware://x/{p}', ['shopware://x/{a}}'], false];
     }
 
     /**

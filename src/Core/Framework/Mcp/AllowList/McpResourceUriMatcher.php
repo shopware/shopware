@@ -19,6 +19,10 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 final class McpResourceUriMatcher
 {
+    private const PLACEHOLDER = '/\{[^{}]+\}/';
+
+    private const PLACEHOLDER_SAMPLE = "\0";
+
     /**
      * @param list<string> $allowlist
      */
@@ -34,18 +38,17 @@ final class McpResourceUriMatcher
     }
 
     /**
-     * Whether at least one concrete URI of $template is allowed: the allowlist holds the template itself
-     * (placeholder names do not matter) or a concrete URI that the template matches.
+     * Whether at least one concrete URI of $template is allowed: the allowlist holds a template that covers it,
+     * such as the template itself (placeholder names do not matter), a template it covers, or a concrete URI
+     * that the template matches.
      *
      * @param list<string> $allowlist
      */
     public static function isTemplateReadable(string $template, array $allowlist): bool
     {
-        $normalized = self::normalizeTemplate($template);
-
         foreach ($allowlist as $entry) {
             if (self::isTemplate($entry)) {
-                if (self::normalizeTemplate($entry) === $normalized) {
+                if (self::coversTemplate($entry, $template) || self::coversTemplate($template, $entry)) {
                     return true;
                 }
 
@@ -60,23 +63,47 @@ final class McpResourceUriMatcher
         return false;
     }
 
+    /**
+     * Whether the allowlist holds a template that allows every concrete URI of $template.
+     * Concrete URIs never do, because a template stands for URIs nobody listed.
+     *
+     * @param list<string> $allowlist
+     */
+    public static function isTemplateCovered(string $template, array $allowlist): bool
+    {
+        foreach ($allowlist as $entry) {
+            if (self::isTemplate($entry) && self::coversTemplate($entry, $template)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function isTemplate(string $entry): bool
     {
-        return preg_match('/\{[^{}]+\}/', $entry) === 1;
+        return preg_match(self::PLACEHOLDER, $entry) === 1;
     }
 
     public static function matchesTemplate(string $uri, string $template): bool
     {
         // The pattern is a valid constant, so preg_split() does not fail. The fallback only satisfies its return type.
-        $parts = preg_split('/\{[^{}]+\}/', $template) ?: [$template];
+        $parts = preg_split(self::PLACEHOLDER, $template) ?: [$template];
 
         $pattern = implode('[^/]+', array_map(static fn (string $part): string => preg_quote($part, '#'), $parts));
 
         return preg_match('#^' . $pattern . '$#D', $uri) === 1;
     }
 
-    private static function normalizeTemplate(string $template): string
+    /**
+     * Whether every concrete URI of $template is a URI of $covering. Each placeholder of $template becomes a NUL
+     * character, which no URI holds, so only a placeholder of $covering can take its place, whatever the
+     * placeholder names contain.
+     */
+    private static function coversTemplate(string $covering, string $template): bool
     {
-        return preg_replace('/\{[^{}]+\}/', '{}', $template) ?? $template;
+        $sample = preg_replace(self::PLACEHOLDER, self::PLACEHOLDER_SAMPLE, $template) ?? $template;
+
+        return self::matchesTemplate($sample, $covering);
     }
 }

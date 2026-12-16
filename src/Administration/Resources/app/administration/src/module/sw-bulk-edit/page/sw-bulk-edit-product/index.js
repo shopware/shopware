@@ -1018,11 +1018,12 @@ export default {
 
     watch: {
         async isSystemDefaultLanguage(isSystemDefaultLanguage) {
+            // Reset first, so a save during the reload cannot send the other language's clear.
+            this.setDocumentsChangeTypeByLanguage();
+
             if (isSystemDefaultLanguage) {
                 await this.reloadDocumentsInDefaultLanguage();
             }
-
-            this.setDocumentsChangeTypeByLanguage();
         },
 
         'bulkEditProduct.prices.type'(type) {

@@ -137,6 +137,33 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product documents', () => {
         ]);
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24275
+     */
+    it('unticks the language clear of variants before their parent is reloaded in the default language', async () => {
+        Shopware.Store.get('swBulkEdit').selectedIds = ['variant-1'];
+        const product = { documents: [warranty] };
+        const productRepository = {
+            create: () => ({ isNew: () => true, ...product }),
+            get: jest.fn(() => Promise.resolve(product)),
+            searchIds: () => Promise.resolve({ total: 1, data: ['variant-1'] }),
+        };
+        const wrapper = await createWrapper({ product, productRepository, params: { parentId: 'parent_id' } });
+        await flushPromises();
+
+        Shopware.Store.get('context').api.languageId = germanId;
+        await flushPromises();
+        const checkbox = () => wrapper.find('.sw-bulk-edit-change-field-documents .sw-bulk-edit-change-field__change input');
+        await checkbox().setValue('checked');
+
+        productRepository.get.mockReturnValue(new Promise(() => {}));
+        Shopware.Store.get('context').api.languageId = Shopware.Context.api.systemLanguageId;
+        await flushPromises();
+
+        expect((checkbox().element as HTMLInputElement).checked).toBe(false);
+    });
+
     /** @characterization */
     it('keeps the documents of variants inherited after they are loaded again in the default language', async () => {
         Shopware.Store.get('swBulkEdit').selectedIds = ['variant-1'];

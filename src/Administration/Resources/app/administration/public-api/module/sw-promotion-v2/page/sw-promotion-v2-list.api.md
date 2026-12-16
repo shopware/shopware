@@ -18,6 +18,7 @@ inject
   repositoryFactory
 
 data
+  isDuplicating: any  [private]
   isLoading: any
   listingLoads: any  [private]
   promotions: any

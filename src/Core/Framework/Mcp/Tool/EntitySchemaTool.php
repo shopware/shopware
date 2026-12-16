@@ -33,7 +33,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
     name: 'shopware-entity-schema',
     title: 'Entity Schema',
     annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: false),
-    description: 'Get the field and association schema of a Shopware entity definition: field names, types, and associations for building shopware-entity-search criteria. Many-to-many associations name their mappingEntity (e.g. "product_category"), which shopware-entity-delete uses to remove a link. Fields and associations marked "inheritable": true can hold the parent\'s value on a variant, and reads return that inherited value. Returns {success, data: {fields: [...], associations: [...]}}. See shopware://entities resource for all available entity names.'
+    description: 'Get the field and association schema of a Shopware entity definition: field names, types, and associations for building shopware-entity-search criteria. Many-to-many associations name their mappingEntity (e.g. "product_category"), which shopware-entity-delete uses to remove a link. Fields and associations marked "inheritable": true can hold the parent\'s value on a variant, and reads return that inherited value. A variant can leave out required fields that are inheritable. On a variant, write only the fields you change: writing back an inherited value stops the variant from inheriting it, and deleting records of an inherited association, such as product_media, deletes them from the parent. Returns {success, data: {fields: [...], associations: [...]}}. See shopware://entities resource for all available entity names.'
 )]
 #[McpToolGroup('entity')]
 #[McpToolRequiresNoPrivilege(reason: 'Reads entity definitions only, never a repository.')]

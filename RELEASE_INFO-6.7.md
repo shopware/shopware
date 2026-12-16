@@ -514,6 +514,8 @@ A variant that stores `null` for a field, such as `active`, is returned, filtere
 Before, a search for active products skipped such variants and the variant showed `null`.
 There is no parameter to turn it off, and writes are unchanged.
 `shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
+Read tools of plugins and apps keep the context without inheritance.
+A plugin tool that extends `McpToolResponse` can read with inheritance by passing its context through `$this->withInheritance()`.
 
 ### Duplicate input field names inside configuration tabs are deprecated
 

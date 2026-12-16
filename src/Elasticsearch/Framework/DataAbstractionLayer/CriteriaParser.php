@@ -445,10 +445,10 @@ class CriteriaParser
             && (!$round || $rounding->getInterval() === 0.01)
             && ($context->getCurrencyId() === Defaults::CURRENCY || $context->getCurrencyFactor() === 1.0)
         ) {
-            $source = $this->loadScriptContent('cheapest_price_simple.groovy');
+            $script = $filter === null ? 'cheapest_price_simple.groovy' : 'cheapest_price_simple_filter.groovy';
             $params = ['fields' => array_column($accessors, 'key')];
         } else {
-            $source = $this->loadScriptContent('cheapest_price.groovy');
+            $script = $filter === null ? 'cheapest_price.groovy' : 'cheapest_price_filter.groovy';
             $params = [
                 'accessors' => $accessors,
                 'decimals' => 10 ** $rounding->getDecimals(),
@@ -457,11 +457,11 @@ class CriteriaParser
             ];
         }
 
-        $source .= $filter === null
-            ? rtrim($this->loadScriptContent('cheapest_price_value.groovy'), "\r\n")
-            : $this->loadScriptContent('cheapest_price_filter.groovy');
-
-        return ['source' => $source, 'lang' => 'painless', 'params' => array_merge($filter ?? [], $params)];
+        return [
+            'source' => $this->loadScriptContent($script),
+            'lang' => 'painless',
+            'params' => array_merge($filter ?? [], $params),
+        ];
     }
 
     private function useCashRounding(Context $context): bool

@@ -24,3 +24,4 @@ double getPrice(def doc, def params) {
 
     return 0.0;
 }
+return getPrice(doc, params);

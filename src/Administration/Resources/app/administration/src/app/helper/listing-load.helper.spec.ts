@@ -75,22 +75,22 @@ describe('src/app/helper/listing-load.helper', () => {
     });
 
     /** @characterization */
-    it('settles a held-back load only after a later load has written its rows', async () => {
+    it('resolves a held-back load only after a later load has written its rows', async () => {
         const { loads } = createLoads();
         const steps: string[] = [];
         const heldBackLoad = loads.start({ silent: true }).end();
-        void heldBackLoad.then(() => steps.push('held-back load settled'));
+        void heldBackLoad.then(() => steps.push('held-back load resolved'));
 
         await loads.start({ silent: false }).end(async () => {
             await Promise.resolve();
             steps.push('rows written');
         });
 
-        expect([await heldBackLoad, steps]).toEqual([false, ['rows written', 'held-back load settled']]);
+        expect([await heldBackLoad, steps]).toEqual([false, ['rows written', 'held-back load resolved']]);
     });
 
     /** @characterization */
-    it('settles a held-back load without loading the page once the page unmounts', async () => {
+    it('resolves a held-back load without loading the page once the page unmounts', async () => {
         const { page, loads, unmount } = createLoads();
         const heldBackLoad = loads.start({ silent: true }).end();
 

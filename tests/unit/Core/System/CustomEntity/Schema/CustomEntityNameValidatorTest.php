@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\System\CustomEntity\Schema;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\CustomEntity\CustomEntityException;
@@ -73,10 +74,9 @@ class CustomEntityNameValidatorTest extends TestCase
         ];
     }
 
+    #[DoesNotPerformAssertions]
     public function testValidNamesAreAccepted(): void
     {
-        $this->expectNotToPerformAssertions();
-
         (new CustomEntityNameValidator())->validate(
             'ce_blog',
             ['top_seller_restrict', 'topSeller', '_internal', 'field2', '2fa_counter', 'price$usd']

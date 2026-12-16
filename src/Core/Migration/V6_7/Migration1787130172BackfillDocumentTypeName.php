@@ -36,20 +36,22 @@ class Migration1787130172BackfillDocumentTypeName extends MigrationStep
 
     private function backfillTable(Connection $connection, string $table): void
     {
-        $lastId = '';
+        $lastId = null;
 
         do {
-            $ids = $connection->fetchFirstColumn(
-                \sprintf(
-                    'SELECT `id` FROM `%s`
-                    WHERE `id` > :lastId AND `type_name` IS NULL AND `document_type_id` IS NOT NULL
-                    ORDER BY `id`
-                    LIMIT :limit',
-                    $table
-                ),
-                ['lastId' => $lastId, 'limit' => self::UPDATE_LIMIT],
-                ['lastId' => ParameterType::BINARY, 'limit' => ParameterType::INTEGER]
-            );
+            $query = $connection->createQueryBuilder()
+                ->select('`id`')
+                ->from(\sprintf('`%s`', $table))
+                ->where('`type_name` IS NULL')
+                ->andWhere('`document_type_id` IS NOT NULL')
+                ->orderBy('`id`')
+                ->setMaxResults(self::UPDATE_LIMIT);
+
+            if ($lastId !== null) {
+                $query->andWhere('`id` > :lastId')->setParameter('lastId', $lastId, ParameterType::BINARY);
+            }
+
+            $ids = $query->executeQuery()->fetchFirstColumn();
 
             if ($ids === []) {
                 break;

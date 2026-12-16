@@ -13,6 +13,7 @@ use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
+use Shopware\Core\Framework\Mcp\Write\McpRecordKey;
 
 /**
  * @experimental stableVersion:v6.8.0
@@ -324,7 +325,8 @@ class McpToolPrivilegeEnforcer
 
     /**
      * Whether the records need `create`, because a record has no valid key or its key is not stored yet, and
-     * whether they need `update`, because the key of a record is stored.
+     * whether they need `update`, because the key of a record is stored or an earlier record of the call carries
+     * it already: the DAL writes such a repeat as an update of the record it queued before.
      *
      * Only a caller that holds exactly one of `<entity>:create` and `<entity>:update` gets its keys looked up, as
      * only then the answer decides the call. A caller that holds both needs no lookup, and a caller that holds
@@ -355,7 +357,8 @@ class McpToolPrivilegeEnforcer
             return [true, true];
         }
 
-        $needsUpdate = false;
+        $distinct = array_unique(array_map(static fn (McpRecordKey $key): string => $key->toString(), $keys));
+        $needsUpdate = \count($distinct) < \count($keys);
         foreach ($this->recordExistence->exist($definition, $keys) as $stored) {
             if ($stored) {
                 $needsUpdate = true;

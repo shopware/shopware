@@ -354,6 +354,18 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         static::assertSame([], $missing);
     }
 
+    public function testACreateOnlyPrincipalIsDeniedANewIdItRepeats(): void
+    {
+        $enforcer = $this->enforcer(['tool' => [
+            $this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload'),
+        ]], [self::EXISTING_A]);
+
+        // The DAL writes the second record as an update of the first one it queued.
+        $missing = $enforcer->missingPrivileges($this->context(['product:create']), 'tool', ['entity' => 'product', 'payload' => '[{"id":"' . self::NEW_A . '"},{"id":"' . self::NEW_A . '","stock":1}]']);
+
+        static::assertSame(['product:update'], $missing);
+    }
+
     public function testACreateOnlyPrincipalIsDeniedAnExistingId(): void
     {
         $enforcer = $this->enforcer(['tool' => [

@@ -1,6 +1,5 @@
 $sw-context-menu-color-background-hover: var(--color-interaction-secondary-hover);
 $sw-context-menu-color-text: var(--color-text-primary-default);
-$sw-context-menu-color-active: var(--color-text-brand-default);
 $sw-context-menu-color-danger: var(--color-text-critical-default);
 $sw-context-menu-color-success: var(--color-text-positive-default);
 $sw-context-menu-color-warning: var(--color-text-attention-default);
@@ -36,11 +35,6 @@ $sw-context-menu-color-warning: var(--color-text-attention-default);
     &:hover,
     &:focus-visible {
         background: $sw-context-menu-color-background-hover;
-        color: $sw-context-menu-color-active;
-
-        .mt-icon {
-            color: $sw-context-menu-color-active;
-        }
     }
 
     &.sw-context-menu-item--danger {

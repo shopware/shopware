@@ -89,11 +89,6 @@
 
         &:hover {
             background: var(--color-interaction-secondary-hover);
-
-            .sw-tree-item__icon,
-            .sw-tree-item__content {
-                color: var(--color-text-brand-default);
-            }
         }
     }
 

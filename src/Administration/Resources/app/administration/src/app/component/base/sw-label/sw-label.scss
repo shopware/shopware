@@ -30,16 +30,12 @@ $sw-label-pill-border-radius: 50px;
     }
 
     &.sw-label--dismissable:hover {
-        border-color: var(--color-border-brand-default);
-        background: var(--color-background-brand-default);
-
         .sw-label__caption {
             width: calc(100% - 15px);
         }
 
         .sw-label__dismiss {
             display: inline-block;
-            color: var(--color-icon-brand-default);
             background: transparent;
         }
     }

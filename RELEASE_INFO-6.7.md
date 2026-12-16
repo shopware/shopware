@@ -35,9 +35,11 @@ A dry run returns the same list, so a client sees before it writes whether a rec
 The `shopware-entity-upsert` tool also takes a `mode`.
 `upsert` (the default) keeps creating or updating each record.
 `create` fails when a record already exists, and `update` fails when a record does not exist, without writing anything.
+The mode checks only the records at the top level of the payload, so a nested record, such as the tax of a new product, is still created or updated depending on whether it exists.
 
 `McpToolResponse::formatWriteEvents()` keeps its signature and the `upsert` label, but it is deprecated and triggers a deprecation notice.
 MCP tools that extend `McpToolResponse` call the new `formatWriteResults()` instead, which takes only the written event and reports the operation per record.
+
 ### `SalesChannelApiTestBehaviour` creates its customers without running flows
 
 Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.

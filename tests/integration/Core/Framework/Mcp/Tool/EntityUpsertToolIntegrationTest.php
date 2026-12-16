@@ -143,7 +143,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $repeated->error->code);
         static::assertSame([[
             'recordIndex' => 0,
-            'primaryKey' => ['categoryId' => $categoryId, 'tagId' => $tagId],
+            'primaryKey' => ['categoryId' => $categoryId, 'categoryVersionId' => Defaults::LIVE_VERSION, 'tagId' => $tagId],
             'problem' => 'already exists, mode "create" would overwrite it',
         ]], $repeated->error->details['records']);
     }
@@ -202,6 +202,73 @@ class EntityUpsertToolIntegrationTest extends TestCase
         static::assertTrue($result->isError());
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
         static::assertSame([['recordIndex' => 0, 'id' => $productId, 'problem' => 'does not exist, mode "update" would create it']], $result->error->details['records']);
+    }
+
+    public function testModeCreateChecksTheLinkOfAMappingEntityInTheVersionOfThePayload(): void
+    {
+        $productId = Uuid::randomHex();
+        $categoryId = Uuid::randomHex();
+        $this->createProduct($productId);
+        static::getContainer()->get('category.repository')->create([['id' => $categoryId, 'name' => 'MCP category']], Context::createDefaultContext());
+        $versionId = static::getContainer()->get('product.repository')->createVersion($productId, Context::createDefaultContext());
+
+        $live = json_encode(['productId' => $productId, 'categoryId' => $categoryId], \JSON_THROW_ON_ERROR);
+        $draft = json_encode(['productId' => $productId, 'productVersionId' => $versionId, 'categoryId' => $categoryId], \JSON_THROW_ON_ERROR);
+
+        static::assertFalse(($this->tool)('product_category', $draft, false, 'create')->isError());
+        static::assertFalse(
+            ($this->tool)('product_category', $live, true, 'create')->isError(),
+            'the link exists only in the draft version, so creating the live link must pass',
+        );
+        static::assertFalse(($this->tool)('product_category', $live, false, 'create')->isError());
+
+        $repeated = ($this->tool)('product_category', $draft, true, 'create');
+        static::assertTrue($repeated->isError());
+        static::assertSame([[
+            'recordIndex' => 0,
+            'primaryKey' => ['productId' => $productId, 'productVersionId' => $versionId, 'categoryId' => $categoryId, 'categoryVersionId' => Defaults::LIVE_VERSION],
+            'problem' => 'already exists, mode "create" would overwrite it',
+        ]], $repeated->error->details['records']);
+    }
+
+    public function testModeCreateDoesNotTreatTheSameLinkInAnotherVersionAsARepeat(): void
+    {
+        $productId = Uuid::randomHex();
+        $categoryId = Uuid::randomHex();
+        $this->createProduct($productId);
+        static::getContainer()->get('category.repository')->create([['id' => $categoryId, 'name' => 'MCP category']], Context::createDefaultContext());
+        $versionId = static::getContainer()->get('product.repository')->createVersion($productId, Context::createDefaultContext());
+
+        $payload = json_encode([
+            ['productId' => $productId, 'categoryId' => $categoryId],
+            ['productId' => $productId, 'productVersionId' => $versionId, 'categoryId' => $categoryId],
+        ], \JSON_THROW_ON_ERROR);
+
+        $result = ($this->tool)('product_category', $payload, true, 'create');
+
+        static::assertFalse($result->isError(), 'the two links go to different versions, so neither overwrites the other');
+    }
+
+    public function testModeUpdateChecksTheFullPrimaryKeyOfAnEntityWithoutId(): void
+    {
+        $productId = Uuid::randomHex();
+        $this->createProduct($productId);
+
+        $existing = json_encode(['productId' => $productId, 'languageId' => Defaults::LANGUAGE_SYSTEM, 'name' => 'renamed'], \JSON_THROW_ON_ERROR);
+        $updated = ($this->tool)('product_translation', $existing, true, 'update');
+        static::assertFalse($updated->isError(), 'the translation exists, so updating it must pass');
+
+        $missingLanguageId = $this->connection->fetchOne('SELECT LOWER(HEX(`id`)) FROM `language` WHERE `id` != :id', ['id' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)]);
+        static::assertIsString($missingLanguageId);
+        $missing = json_encode(['productId' => $productId, 'languageId' => $missingLanguageId, 'name' => 'new'], \JSON_THROW_ON_ERROR);
+        $result = ($this->tool)('product_translation', $missing, true, 'update');
+
+        static::assertTrue($result->isError());
+        static::assertSame([[
+            'recordIndex' => 0,
+            'primaryKey' => ['productId' => $productId, 'languageId' => $missingLanguageId, 'productVersionId' => Defaults::LIVE_VERSION],
+            'problem' => 'does not exist, mode "update" would create it',
+        ]], $result->error->details['records']);
     }
 
     /**

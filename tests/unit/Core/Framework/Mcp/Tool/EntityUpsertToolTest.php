@@ -436,21 +436,27 @@ class EntityUpsertToolTest extends TestCase
     public function testModeUpdateNeedsOnlyTheUpdatePrivilege(): void
     {
         $source = new AdminApiSource(null, null);
-        $source->setPermissions(['product:read', 'product:create']);
+        $source->setPermissions(['tax:read', 'tax:update']);
         $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
 
-        $registry = $this->createMock(DefinitionInstanceRegistry::class);
+        $id = Uuid::randomHex();
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('getDefinition')->willReturn($this->taxDefinition());
+        $repository->method('searchIds')->willReturn($this->idSearchResult([$id]));
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('has')->willReturn(true);
-        $registry->expects($this->never())->method('getRepository');
+        $registry->method('getRepository')->willReturn($repository);
 
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($context);
 
         $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class));
-        $result = ($tool)('product', '[{"id": "' . Uuid::randomHex() . '"}, {"name": "x"}]', false, 'update');
+        $result = ($tool)('tax', '[{"id": "' . $id . '"}, {"name": "x"}]', false, 'update');
 
         static::assertTrue($result->isError());
-        static::assertSame('Missing privilege: product:update', $result->error->message);
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code, 'the call must pass the privilege check without tax:create');
+        static::assertSame([['recordIndex' => 1, 'problem' => 'has no id, mode "update" needs the id of an existing record']], $result->error->details['records']);
     }
 
     public function testModeCreateFailsForAnExistingOrRepeatedLinkOfAMappingEntity(): void
@@ -460,36 +466,65 @@ class EntityUpsertToolTest extends TestCase
         $newTag = Uuid::randomHex();
 
         $repository = $this->createMock(EntityRepository::class);
-        $repository->method('searchIds')->willReturn(new IdSearchResult(1, [
-            $category . '-' . $existingTag => ['primaryKey' => ['categoryId' => $category, 'tagId' => $existingTag], 'data' => []],
-        ], new Criteria(), Context::createDefaultContext()));
+        $repository->expects($this->never())->method('searchIds');
         $repository->expects($this->never())->method('create');
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('fetchAllNumeric')->willReturn([[$category, Defaults::LIVE_VERSION, $existingTag]]);
 
         $payload = json_encode([
             ['categoryId' => $category, 'tagId' => $newTag],
             ['categoryId' => $category, 'tagId' => $existingTag],
             ['categoryId' => $category, 'tagId' => $newTag],
         ], \JSON_THROW_ON_ERROR);
-        $result = ($this->createTool($repository, definition: $this->categoryTagDefinition()))('category_tag', $payload, false, 'create');
+        $result = ($this->createTool($repository, $connection, $this->categoryTagDefinition()))('category_tag', $payload, false, 'create');
 
         static::assertTrue($result->isError());
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
         static::assertSame([
-            ['recordIndex' => 1, 'primaryKey' => ['categoryId' => $category, 'tagId' => $existingTag], 'problem' => 'already exists, mode "create" would overwrite it'],
-            ['recordIndex' => 2, 'primaryKey' => ['categoryId' => $category, 'tagId' => $newTag], 'problem' => 'repeats the primary key of record 0, mode "create" would overwrite it'],
+            ['recordIndex' => 1, 'primaryKey' => ['categoryId' => $category, 'categoryVersionId' => Defaults::LIVE_VERSION, 'tagId' => $existingTag], 'problem' => 'already exists, mode "create" would overwrite it'],
+            ['recordIndex' => 2, 'primaryKey' => ['categoryId' => $category, 'categoryVersionId' => Defaults::LIVE_VERSION, 'tagId' => $newTag], 'problem' => 'repeats the primary key of record 0, mode "create" would overwrite it'],
         ], $result->error->details['records']);
     }
 
     public function testModeCreateLeavesAnIncompleteLinkOfAMappingEntityToTheDal(): void
     {
         $repository = $this->createMock(EntityRepository::class);
-        $repository->expects($this->never())->method('searchIds');
         $repository->expects($this->once())->method('create')->willReturn(static::createStub(EntityWrittenContainerEvent::class));
 
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('fetchAllNumeric');
+
         $payload = json_encode([['categoryId' => Uuid::randomHex()], ['categoryId' => Uuid::randomHex(), 'tagId' => 'abc'], 'no record'], \JSON_THROW_ON_ERROR);
-        $result = ($this->createTool($repository, definition: $this->categoryTagDefinition()))('category_tag', $payload, false, 'create');
+        $result = ($this->createTool($repository, $connection, $this->categoryTagDefinition()))('category_tag', $payload, false, 'create');
 
         static::assertFalse($result->isError());
+    }
+
+    public function testModeUpdateFailsForAMissingLinkAndForALinkWithoutItsFullPrimaryKey(): void
+    {
+        $category = Uuid::randomHex();
+        $existingTag = Uuid::randomHex();
+        $missingTag = Uuid::randomHex();
+
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->never())->method('update');
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('fetchAllNumeric')->willReturn([[$category, Defaults::LIVE_VERSION, $existingTag]]);
+
+        $payload = json_encode([
+            ['categoryId' => $category, 'tagId' => $existingTag],
+            ['categoryId' => $category, 'tagId' => $missingTag],
+            ['categoryId' => $category],
+        ], \JSON_THROW_ON_ERROR);
+        $result = ($this->createTool($repository, $connection, $this->categoryTagDefinition()))('category_tag', $payload, false, 'update');
+
+        static::assertTrue($result->isError());
+        static::assertSame([
+            ['recordIndex' => 1, 'primaryKey' => ['categoryId' => $category, 'categoryVersionId' => Defaults::LIVE_VERSION, 'tagId' => $missingTag], 'problem' => 'does not exist, mode "update" would create it'],
+            ['recordIndex' => 2, 'problem' => 'has no valid categoryId, tagId, mode "update" needs the primary key of an existing record'],
+        ], $result->error->details['records']);
     }
 
     /**

@@ -614,6 +614,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(NamespaceHierarchyBuilder::class),
             service(TemplateScopeDetector::class),
+            service(ActiveAppsLoader::class),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
 

@@ -7,7 +7,7 @@
     color: var(--color-text-primary-default);
     border-radius: var(--border-radius-card);
     background: var(--color-elevation-surface-raised);
-    border: 1px solid var(--color-border-secondary-default);
+    box-shadow: var(--shadow-ring), var(--shadow-card);
 
     .sw-meteor-card__header {
         .sw-meteor-card__header-grid {
@@ -41,7 +41,7 @@
 
     &.sw-meteor-card--hero {
         background: none;
-        border: none;
+        box-shadow: none;
 
         .sw-meteor-card__content {
             background: none;

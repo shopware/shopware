@@ -74,7 +74,7 @@
 
     &__card {
         background-color: var(--color-elevation-surface-raised);
-        border: 1px solid var(--color-border-secondary-default);
+        box-shadow: var(--shadow-ring), var(--shadow-card);
         border-radius: var(--border-radius-card);
         padding: var(--scale-size-24);
         overflow-y: auto;

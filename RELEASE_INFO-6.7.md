@@ -871,7 +871,6 @@ so that the page can keep its rows instead of showing its loader.
 If deletions empty the current page, the listing goes back one page.
 
 The product listing follows these changes.
-A load that finishes after a newer one no longer replaces the newer load's rows.
 Plugins that override `getList` of `sw-product-list` should pass its options argument through, for example `this.$super('getList', options)`.
 Otherwise the listing shows its loader and clears its selection on every reload after an app change.
 

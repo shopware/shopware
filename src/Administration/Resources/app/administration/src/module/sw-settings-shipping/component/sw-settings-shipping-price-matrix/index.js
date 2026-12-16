@@ -336,15 +336,15 @@ export default {
         },
 
         onSaveMainRule(ruleId) {
-            // RuleId can not set to null if there is already an unrestricted rule
-            if (!ruleId && this.unrestrictedPriceMatrixExists && this.priceGroup.ruleId !== ruleId) {
-                this.createNotificationError({
-                    message: this.$t('sw-settings-shipping.priceMatrix.unrestrictedRuleAlreadyExistsMessage'),
-                });
-                return;
-            }
-
             if (!ruleId) {
+                // RuleId can not set to null if there is already an unrestricted rule
+                if (this.unrestrictedPriceMatrixExists && this.priceGroup.ruleId !== ruleId) {
+                    this.createNotificationError({
+                        message: this.$t('sw-settings-shipping.priceMatrix.unrestrictedRuleAlreadyExistsMessage'),
+                    });
+                    return;
+                }
+
                 this.priceGroup.prices.forEach((shippingPrice) => {
                     shippingPrice.ruleId = null;
                     shippingPrice.rule = null;

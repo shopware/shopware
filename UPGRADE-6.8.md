@@ -2216,8 +2216,8 @@ Overrides must no longer hide content based on it.
 
 ## Legacy rule condition components are removed
 
-The rule builder condition components `sw-condition-line-item-in-category`, `sw-condition-line-item-purchase-price` and `sw-condition-is-net-select` were removed.
-The core renders `cartLineItemInCategory` and `cartLineItemPurchasePrice` with `sw-condition-generic-line-item`, configured by `Rule::getConfig()` of the PHP rule.
+The rule builder condition components `sw-condition-line-item-in-category`, `sw-condition-line-item-purchase-price`, `sw-condition-time-range` and `sw-condition-is-net-select` were removed.
+The core renders `cartLineItemInCategory` and `cartLineItemPurchasePrice` with `sw-condition-generic-line-item` and `timeRange` with `sw-condition-generic`, configured by `Rule::getConfig()` of the PHP rule.
 Since 6.7.13.0 `cartLineItemPurchasePrice` stores `type` (`gross` or `net`) instead of `isNet`.
 
 Extensions that extend or override these components, render `<sw-condition-is-net-select>` or register them with `ruleConditionDataProviderService.addCondition(type, { component })` must use `sw-condition-generic-line-item` for line item conditions and `sw-condition-generic` otherwise, and describe their fields in `Rule::getConfig()`.

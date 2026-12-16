@@ -24337,6 +24337,9 @@
         "global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.individual": [
             "app"
         ],
+        "global.sw-condition-generic.timezone.placeholder": [
+            "app"
+        ],
         "global.sw-condition-generic.units.age": [
             "app"
         ],

@@ -488,6 +488,7 @@ shopware:
 
     translation:
         use_local_filesystem: false
+        enforce_release_package: false
         scheduled_task:
             enabled: true
 

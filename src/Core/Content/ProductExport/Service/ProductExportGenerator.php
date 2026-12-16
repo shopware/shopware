@@ -162,7 +162,8 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
                 $context,
                 $criteria,
                 $offset,
-                (int) $this->connection->fetchOne('SELECT MAX(`auto_increment`) FROM `product`')
+                (int) $this->connection->fetchOne('SELECT MAX(`auto_increment`) FROM `product`'),
+                withoutUpperBound: $exportBehavior->sparse()
             )
             : new SalesChannelRepositoryIterator(
                 $this->productRepository,
@@ -284,7 +285,8 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
             $encodingEvent->getEncodedContent(),
             $errors,
             offset: $iterator->getOffset(),
-            hasNextBatch: $exportBehavior->batchMode() && $result !== null
+            hasNextBatch: $exportBehavior->batchMode() && $result !== null,
+            sparse: $iterator instanceof ProductExportWindowIterator && $iterator->isSparse()
         );
     }
 

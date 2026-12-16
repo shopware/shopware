@@ -13,6 +13,7 @@ use Shopware\Core\Content\ProductExport\ScheduledTask\ProductExportPartialGenera
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandlerInterface;
 use Shopware\Core\Content\ProductExport\Service\ProductExportGeneratorInterface;
 use Shopware\Core\Content\ProductExport\Service\ProductExportRendererInterface;
+use Shopware\Core\Content\ProductExport\Struct\ExportBehavior;
 use Shopware\Core\Content\ProductExport\Struct\ProductExportResult;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Translation\AbstractTranslator;
@@ -184,7 +185,8 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         $generator
             ->expects($this->once())
             ->method('generate')
-            ->willReturn(new ProductExportResult('chunk', [], offset: 250, hasNextBatch: true));
+            ->with($this->productExport, static::callback(static fn (ExportBehavior $behavior): bool => $behavior->offset() === 50 && $behavior->sparse()))
+            ->willReturn(new ProductExportResult('chunk', [], offset: 250, hasNextBatch: true, sparse: true));
 
         $fileHandler = $this->createMock(ProductExportFileHandlerInterface::class);
         $fileHandler
@@ -208,7 +210,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
             static::createStub(SalesChannelContextServiceInterface::class),
             static::createStub(SalesChannelContextPersister::class),
             static::createStub(Connection::class),
-        )->__invoke(new ProductExportPartialGeneration($this->productExport->getId(), $this->productExport->getSalesChannelId(), 50));
+        )->__invoke(new ProductExportPartialGeneration($this->productExport->getId(), $this->productExport->getSalesChannelId(), 50, true));
 
         // The next batch is dispatched with the keyset cursor carried by the batch result.
         $messages = $messageBus->getMessages();
@@ -216,6 +218,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         $next = $messages[0]->getMessage();
         static::assertInstanceOf(ProductExportPartialGeneration::class, $next);
         static::assertSame(250, $next->getOffset());
+        static::assertTrue($next->isSparse());
         static::assertSame($this->productExport->getId(), $next->getProductExportId());
         static::assertSame($this->productExport->getSalesChannelId(), $next->getSalesChannelId());
     }

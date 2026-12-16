@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Content\ProductExport\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
@@ -91,6 +92,44 @@ class ProductExportWindowIteratorTest extends TestCase
         static::assertSame([[0, 1000], [1000, null], [2500, null]], $this->windows);
     }
 
+    public function testFetchSearchesWithoutUpperBoundFromTheStartForASparseStream(): void
+    {
+        $criteria = new Criteria();
+        $criteria->setLimit(10);
+
+        $iterator = $this->createIterator($criteria, [
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, [$this->createProduct(50)]),
+        ], offset: 41, lastAutoIncrement: 100000, withoutUpperBound: true);
+
+        static::assertNotNull($iterator->fetch());
+        static::assertSame([[41, null]], $this->windows);
+    }
+
+    #[DataProvider('productsWithoutUpperBoundProvider')]
+    public function testIsSparseWhenTheProductsWithoutUpperBoundSpreadFurtherThanAFullWindow(int $first, int $second, bool $sparse): void
+    {
+        $criteria = new Criteria();
+        $criteria->setLimit(2);
+
+        $iterator = $this->createIterator($criteria, [
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, []),
+            fn (Criteria $criteria): SalesChannelProductCollection => $this->recordWindow($criteria, [$this->createProduct($first), $this->createProduct($second)]),
+        ], offset: 0, lastAutoIncrement: 100000);
+
+        static::assertFalse($iterator->isSparse());
+        static::assertCount(2, $iterator->fetch()?->getEntities() ?? []);
+        static::assertSame($sparse, $iterator->isSparse());
+    }
+
+    /**
+     * @return iterable<string, array{int, int, bool}>
+     */
+    public static function productsWithoutUpperBoundProvider(): iterable
+    {
+        yield 'spread over more than a window' => [1500, 2600, true];
+        yield 'close together after a gap' => [8000, 8900, false];
+    }
+
     public function testFetchContinuesInsideTheWindowWhenTheLimitIsReached(): void
     {
         $criteria = new Criteria();
@@ -172,7 +211,7 @@ class ProductExportWindowIteratorTest extends TestCase
     /**
      * @param list<callable(Criteria): SalesChannelProductCollection> $searches
      */
-    private function createIterator(Criteria $criteria, array $searches, int $offset, int $lastAutoIncrement, int $windowSize = 1000): ProductExportWindowIterator
+    private function createIterator(Criteria $criteria, array $searches, int $offset, int $lastAutoIncrement, int $windowSize = 1000, bool $withoutUpperBound = false): ProductExportWindowIterator
     {
         return new ProductExportWindowIterator(
             StaticSalesChannelRepository::of(SalesChannelProductCollection::class, $searches),
@@ -181,6 +220,7 @@ class ProductExportWindowIteratorTest extends TestCase
             $offset,
             $lastAutoIncrement,
             $windowSize,
+            $withoutUpperBound,
         );
     }
 

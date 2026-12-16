@@ -19,7 +19,9 @@ final class ProductExportWindowIterator
 {
     public const WINDOW_SIZE = 5000;
 
-    private bool $withoutUpperBound = false;
+    private readonly int $batchSize;
+
+    private bool $sparse = false;
 
     /**
      * @param SalesChannelRepository<SalesChannelProductCollection> $repository
@@ -31,10 +33,12 @@ final class ProductExportWindowIterator
         private int $offset,
         private readonly int $lastAutoIncrement,
         private readonly int $windowSize = self::WINDOW_SIZE,
+        private bool $withoutUpperBound = false,
     ) {
         $this->criteria->addSorting(new FieldSorting('autoIncrement', FieldSorting::ASCENDING));
         $this->criteria->setOffset(0);
         $this->criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_NONE);
+        $this->batchSize = (int) $this->criteria->getLimit();
     }
 
     /**
@@ -83,17 +87,26 @@ final class ProductExportWindowIterator
         return $this->offset;
     }
 
+    public function isSparse(): bool
+    {
+        return $this->sparse;
+    }
+
     /**
      * @return EntitySearchResult<SalesChannelProductCollection>|null
      */
     private function searchFrom(int $cursor): ?EntitySearchResult
     {
         $result = $this->search([RangeFilter::GT => $cursor]);
-        $last = $result->getEntities()->last();
+        $products = $result->getEntities();
+        $first = $products->first();
+        $last = $products->last();
 
-        if ($last === null) {
+        if ($first === null || $last === null) {
             return null;
         }
+
+        $this->sparse = ($last->getAutoIncrement() - $first->getAutoIncrement()) * $this->batchSize > $products->count() * $this->windowSize;
 
         $this->offset = $this->isFull($result)
             ? $last->getAutoIncrement()

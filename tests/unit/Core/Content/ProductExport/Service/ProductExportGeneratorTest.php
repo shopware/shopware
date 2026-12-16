@@ -898,6 +898,53 @@ class ProductExportGeneratorTest extends TestCase
         static::assertSame([[0, 5000, 2], [5000, null, 1]], $windows);
         static::assertTrue($result->hasNextBatch());
         static::assertSame(7500, $result->getOffset());
+        static::assertFalse($result->isSparse());
+    }
+
+    public function testGenerateBatchModeSearchesWithoutUpperBoundForASparseStreamAndKeepsItSparse(): void
+    {
+        $productExport = $this->getProductExportEntity();
+        $productExport->setEncoding(ProductExportEntity::ENCODING_UTF8);
+        $productExport->setFileFormat(ProductExportEntity::FILE_FORMAT_CSV);
+        $productExport->setBodyTemplate('{{ product.id }}');
+
+        $context = $this->createSalesChannelContext();
+
+        $this->prepareGeneratorDependencies($context, '{{ product.id }}');
+
+        $this->lastAutoIncrement = '50000';
+        $this->connection->expects($this->once())->method('delete');
+
+        $windows = [];
+        $this->productRepository->expects($this->once())
+            ->method('search')
+            ->willReturnCallback(function (Criteria $criteria) use (&$windows, $context): EntitySearchResult {
+                $range = $criteria->getFilters()['increment'] ?? null;
+                static::assertInstanceOf(RangeFilter::class, $range);
+                $windows[] = [$range->getParameter(RangeFilter::GT), $range->getParameter(RangeFilter::LTE), $criteria->getLimit()];
+
+                return $this->createProductSearchResultCollection([
+                    $this->createProduct('product-a', autoIncrement: 1000),
+                    $this->createProduct('product-b', autoIncrement: 12000),
+                ], $context);
+            });
+
+        $this->productExportRender->expects($this->exactly(2))->method('renderBody')->willReturnOnConsecutiveCalls('a', 'b');
+        $this->seoUrlPlaceholderHandler->expects($this->once())->method('replace')->willReturnArgument(0);
+        $this->productExportValidator->expects($this->never())->method('validate');
+        $this->breadcrumbBuilder->expects($this->never())->method('getProductSeoCategory');
+
+        $result = $this->createGenerator(readBufferSize: 2)->generate(
+            $productExport,
+            new ExportBehavior(batchMode: true, generateHeader: false, generateFooter: false, offset: 41, sparse: true)
+        );
+
+        static::assertNotNull($result);
+        static::assertSame('ab', $result->getContent());
+        static::assertSame([[41, null, 2]], $windows);
+        static::assertTrue($result->hasNextBatch());
+        static::assertSame(12000, $result->getOffset());
+        static::assertTrue($result->isSparse());
     }
 
     public function testGenerateUsesOffsetPaginationWhenTheCriteriaIsSorted(): void

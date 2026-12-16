@@ -22,7 +22,7 @@ type InlineEditGrid = {
  *   If the latest load fails, the newest load that is still running becomes the latest, unless rows were written since.
  * - A silent load doesn't replace the rows while a row is in inline edit, so the merchant's edit stays.
  *   Pass the result of the edit's save or cancel handler to `afterInlineEdit`: once it settles, the page loads silently.
- *   The held-back load settles after that load, so the entity change refetch that awaits it goes on with the new rows.
+ *   The held-back load resolves after that load, so the entity change refetch that awaits it goes on with the new rows.
  *
  * `start()` shows the loading state of a normal load. If that load may write its rows, the `end(writeRows)` of the load
  * it returns calls `writeRows` and ends the loading state. It resolves whether it did. A load that fails calls its
@@ -37,7 +37,7 @@ export function createListingLoads(page: LoadingListPage, gridRef: string) {
     let running: number[] = [];
     // Set while silent loads are held back during an inline edit.
     let heldBack: Promise<false> | null = null;
-    let settleHeldBack = () => {};
+    let resolveHeldBack = () => {};
 
     function isInlineEditing(): boolean {
         const grid = page.$refs[gridRef] as InlineEditGrid | undefined;
@@ -48,17 +48,17 @@ export function createListingLoads(page: LoadingListPage, gridRef: string) {
         return !!grid.records?.some((record) => record[grid.itemIdentifierProperty] === grid.currentInlineEditId);
     }
 
-    function settleHeldBackLoads(): void {
-        settleHeldBack();
+    function resolveHeldBackLoads(): void {
+        resolveHeldBack();
         heldBack = null;
     }
 
     async function loadHeldBackRows(): Promise<void> {
         if (!heldBack) return;
 
-        // They settle once this load has written its rows. Loads held back from now on wait for the next edit.
-        const settle = settleHeldBack;
-        settleHeldBack = () => {};
+        // They resolve once this load has written its rows. Loads held back from now on wait for the next edit.
+        const resolveLoads = resolveHeldBack;
+        resolveHeldBack = () => {};
         heldBack = null;
         try {
             await page.getList({ silent: true });
@@ -66,12 +66,12 @@ export function createListingLoads(page: LoadingListPage, gridRef: string) {
             // Missed rows only stay stale until the next load.
             Shopware.Utils.debug.error('Listing load', error);
         } finally {
-            settle();
+            resolveLoads();
         }
     }
 
     // Outside a component, as when a test calls `data()`, nothing unmounts.
-    onScopeDispose(settleHeldBackLoads, true);
+    onScopeDispose(resolveHeldBackLoads, true);
 
     return Object.freeze({
         start({ silent }: { silent: boolean }) {
@@ -91,7 +91,7 @@ export function createListingLoads(page: LoadingListPage, gridRef: string) {
                 if (!stop()) return false;
                 if (silent && isInlineEditing()) {
                     heldBack ??= new Promise((resolve) => {
-                        settleHeldBack = () => resolve(false);
+                        resolveHeldBack = () => resolve(false);
                     });
                     return heldBack;
                 }
@@ -101,7 +101,7 @@ export function createListingLoads(page: LoadingListPage, gridRef: string) {
                 page.isLoading = false;
                 // Held-back loads go on with the rows this load wrote.
                 await rowsWritten;
-                settleHeldBackLoads();
+                resolveHeldBackLoads();
                 return true;
             }
 

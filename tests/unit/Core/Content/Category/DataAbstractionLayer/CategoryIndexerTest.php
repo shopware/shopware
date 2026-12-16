@@ -181,6 +181,10 @@ class CategoryIndexerTest extends TestCase
     {
         $children = array_map(static fn (): string => Uuid::randomHex(), range(1, 50));
         $this->connectionMock->method('fetchFirstColumn')->willReturn([Uuid::randomHex()], $children);
+        $decorator = static::createStub(CategoryIndexer::class);
+        $decorator->method('getOptions')->willReturn([...$this->indexer->getOptions(), 'category.plugin']);
+        $registry = $this->createMock(EntityIndexerRegistry::class);
+        $registry->expects($this->once())->method('getIndexer')->with('category.indexer')->willReturn($decorator);
         $this->connectionMock->method('transactional')->willReturnCallback(fn (\Closure $closure) => $closure($this->connectionMock));
         $productIndexer = static::createStub(ProductIndexer::class);
         $productIndexer->method('getOptions')->willReturn([ProductIndexer::STOCK_UPDATER, ProductIndexer::STREAM_UPDATER, ProductIndexer::CATEGORY_DENORMALIZER_UPDATER]);
@@ -201,6 +205,7 @@ class CategoryIndexerTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             $bus,
             $productIndexer,
+            $registry,
         );
         $event = $this->createCategoryWrittenEvent(['parentId' => Uuid::randomHex()], EntityWriteResult::OPERATION_UPDATE);
         $event->getContext()->addExtension(EntityIndexerRegistry::EXTENSION_INDEXER_ONLY, new ArrayEntity([
@@ -211,7 +216,7 @@ class CategoryIndexerTest extends TestCase
         $category = $messages[CategoryIndexingMessage::class] ?? null;
         static::assertInstanceOf(CategoryIndexingMessage::class, $category);
         static::assertEqualsCanonicalizing(
-            [CategoryIndexer::BREADCRUMB_UPDATER, CategoryIndexer::CHILD_COUNT_UPDATER],
+            [CategoryIndexer::BREADCRUMB_UPDATER, CategoryIndexer::CHILD_COUNT_UPDATER, 'category.plugin'],
             array_values($category->getSkip())
         );
 

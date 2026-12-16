@@ -12,6 +12,7 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingMessage;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Controller\SyncController;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
@@ -496,7 +497,14 @@ class SyncControllerTest extends TestCase
         static::assertSame(0, $count, 'Search keywords should be empty as we skipped it');
     }
 
-    public function testIndexingOnlyAppliesToEveryProductBatch(): void
+    public static function productBatchProvider(): \Generator
+    {
+        yield 'insert with an explicit skip' => [ProductIndexer::RATING_AVERAGE_UPDATER, false];
+        yield 'change only product numbers and request stock' => [ProductIndexer::STOCK_UPDATER, true];
+    }
+
+    #[DataProvider('productBatchProvider')]
+    public function testIndexingOnlyAppliesToEveryProductBatch(string $updater, bool $update): void
     {
         $products = [];
         $taxId = Uuid::randomHex();
@@ -511,8 +519,19 @@ class SyncControllerTest extends TestCase
             ];
         }
 
+        if ($update) {
+            $context = Context::createDefaultContext();
+            $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+            static::getContainer()->get('product.repository')->create($products, $context);
+            $this->clearQueue();
+            $products = array_map(static fn (array $product): array => [
+                'id' => $product['id'],
+                'productNumber' => Uuid::randomHex(),
+            ], $products);
+        }
+
         $headers = [
-            'HTTP_' . PlatformRequest::HEADER_INDEXING_ONLY => ProductIndexer::RATING_AVERAGE_UPDATER . ',' . ProductIndexer::STREAM_UPDATER,
+            'HTTP_' . PlatformRequest::HEADER_INDEXING_ONLY => $updater . ',' . ProductIndexer::STREAM_UPDATER,
             'HTTP_' . PlatformRequest::HEADER_INDEXING_SKIP => ProductIndexer::STREAM_UPDATER,
             'HTTP_' . PlatformRequest::HEADER_INDEXING_BEHAVIOR => EntityIndexerRegistry::USE_INDEXING_QUEUE,
         ];
@@ -529,7 +548,7 @@ class SyncControllerTest extends TestCase
                 continue;
             }
 
-            static::assertTrue($message->allow(ProductIndexer::RATING_AVERAGE_UPDATER));
+            static::assertTrue($message->allow($updater));
             static::assertFalse($message->allow(ProductIndexer::STREAM_UPDATER));
             static::assertFalse($message->allow(ProductIndexer::SEARCH_KEYWORD_UPDATER));
             $batch = $message->getData();

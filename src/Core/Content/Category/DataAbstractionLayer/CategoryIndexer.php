@@ -58,6 +58,7 @@ class CategoryIndexer extends EntityIndexer
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly MessageBusInterface $messageBus,
         private readonly EntityIndexer $productIndexer,
+        private readonly ?EntityIndexerRegistry $indexerRegistry = null,
     ) {
     }
 
@@ -169,14 +170,18 @@ class CategoryIndexer extends EntityIndexer
         $idsForReturnedMessage = array_shift($chunks);
 
         $updatersSkips = $this->getSkipUpdaters($runAllUpdaters, $parentIdChanged, $nameChanged);
+        $options = [];
+        if ($chunks !== [] && $event->getContext()->hasExtension(EntityIndexerRegistry::EXTENSION_INDEXER_ONLY)) {
+            $options = ($this->indexerRegistry?->getIndexer($this->getName()) ?? $this)->getOptions();
+        }
 
         foreach ($chunks as $chunk) {
             $childrenIndexingMessage = new CategoryIndexingMessage($chunk, null, $event->getContext());
             $childrenIndexingMessage->setIndexer($this->getName());
-            EntityIndexerRegistry::applyIndexingRestrictions($childrenIndexingMessage, $this->getOptions(), $event->getContext());
             $childrenIndexingMessage->addSkip(...$updatersSkips);
             $childrenIndexingMessage->setChildCountOnlyIds($childCountOnlyIds);
 
+            EntityIndexerRegistry::applyIndexingRestrictions($childrenIndexingMessage, $options, $event->getContext());
             $this->messageBus->dispatch($childrenIndexingMessage);
         }
 

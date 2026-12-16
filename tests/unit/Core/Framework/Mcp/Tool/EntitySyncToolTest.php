@@ -30,6 +30,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
@@ -225,6 +226,43 @@ class EntitySyncToolTest extends TestCase
             });
 
         $this->createTool($syncService)($this->twoOperations(), false);
+    }
+
+    /**
+     * The `indexing-behavior` header of the MCP request ends up as a state of the request context.
+     */
+    #[DataProvider('indexingStatesOfTheRequest')]
+    public function testTheIndexingBehaviorArgumentWinsOverTheIndexingStateOfTheRequest(string $requestState, string $indexingBehavior): void
+    {
+        $context = Context::createDefaultContext();
+        $context->addState($requestState);
+
+        $syncService = $this->createMock(SyncServiceInterface::class);
+        $syncService->expects($this->once())
+            ->method('sync')
+            ->willReturnCallback(static function (array $operations, Context $context, SyncBehavior $behavior) use ($indexingBehavior): SyncResult {
+                static::assertFalse($context->hasState(EntityIndexerRegistry::DISABLE_INDEXING, EntityIndexerRegistry::USE_INDEXING_QUEUE));
+                static::assertSame($indexingBehavior !== '' ? $indexingBehavior : null, $behavior->getIndexingBehavior());
+
+                return new SyncResult([]);
+            });
+
+        $result = $this->createTool($syncService, null, $context)($this->twoOperations(), false, $indexingBehavior);
+
+        static::assertNull($result->error);
+        static::assertIsArray($result->meta);
+        static::assertSame($indexingBehavior !== '' ? $indexingBehavior : 'default', $result->meta['indexingBehavior']);
+        static::assertTrue($context->hasState($requestState), 'the context of the request stays untouched');
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function indexingStatesOfTheRequest(): iterable
+    {
+        yield 'disable-indexing header, default argument' => [EntityIndexerRegistry::DISABLE_INDEXING, ''];
+        yield 'use-queue-indexing header, default argument' => [EntityIndexerRegistry::USE_INDEXING_QUEUE, ''];
+        yield 'disable-indexing header, use-queue-indexing argument' => [EntityIndexerRegistry::DISABLE_INDEXING, EntityIndexerRegistry::USE_INDEXING_QUEUE];
     }
 
     public function testInputSchemaRestrictsIndexingBehaviorToTheAcceptedValues(): void

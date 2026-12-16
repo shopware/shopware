@@ -70,6 +70,8 @@ export default {
             productDownloadFolderId: null,
             // Variants are products, so any product change refetches the list.
             refetchOnChangeOf: 'product',
+            /** @private Counts the variants searches; only the latest one writes its rows. */
+            variantsSearchCount: 0,
         };
     },
 
@@ -373,7 +375,14 @@ export default {
                 }
 
                 // Start search
+                this.variantsSearchCount += 1;
+                const search = this.variantsSearchCount;
                 const res = await this.productRepository.search(searchCriteria);
+                // An earlier search that ends later must not replace the rows of a newer one.
+                if (search !== this.variantsSearchCount) {
+                    return;
+                }
+
                 this.total = res.total;
                 Shopware.Store.get('swProductDetail').variants = res;
                 this.$emit('variants-finish-update', this.variants);

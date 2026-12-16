@@ -6,6 +6,10 @@ use League\Flysystem\FilesystemException;
 use League\Flysystem\UnableToCheckExistence;
 use League\Flysystem\UnableToCreateDirectory;
 use League\Flysystem\UnableToDeleteDirectory;
+use Shopware\Core\Framework\Adapter\AdapterException;
+use Shopware\Core\Framework\Adapter\Asset\Exception\AssetDirectoryInUseException;
+use Shopware\Core\Framework\Adapter\Asset\Exception\InvalidAssetDirectoryException;
+use Shopware\Core\Framework\Adapter\Asset\Exception\InvalidAssetPathException;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Installer\Installer;
@@ -46,6 +50,7 @@ class AssetInstallCommand extends Command
      * @throws UnableToCreateDirectory
      * @throws UnableToCheckExistence
      * @throws FilesystemException
+     * @throws AdapterException if a bundle resolves to no asset directory of its own or one of its asset file paths escapes it
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
@@ -59,7 +64,12 @@ class AssetInstallCommand extends Command
 
         foreach ($this->activeAppsLoader->getActiveApps() as $app) {
             $io->writeln(\sprintf('Copying files for app: %s', $app['name']));
-            $this->assetService->copyAssetsFromApp($app['name'], $app['path'], $input->getOption('force'));
+
+            try {
+                $this->assetService->copyAssetsFromApp($app['name'], $app['path'], $input->getOption('force'));
+            } catch (InvalidAssetDirectoryException|AssetDirectoryInUseException|InvalidAssetPathException $e) {
+                $io->warning(\sprintf('Skipped the files of app %s: %s', $app['name'], $e->getMessage()));
+            }
         }
 
         $io->writeln('Copying files for bundle: Installer');

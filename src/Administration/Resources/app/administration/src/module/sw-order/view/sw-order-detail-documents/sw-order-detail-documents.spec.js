@@ -11,8 +11,17 @@ const orderMock = {
     documents: [],
 };
 
-async function createWrapper() {
-    return mount(await wrapTestComponent('sw-order-detail-documents', { sync: true }), {
+/**
+ * Renders the documents view the way an extension override does that wires the
+ * loading of the document card to `onUpdateLoading`.
+ */
+const templateWiringCardLoading =
+    '<sw-order-document-card :order="order" @document-save="saveAndReload" @update-loading="onUpdateLoading" />';
+
+async function createWrapper({ provide = {}, template = null } = {}) {
+    const component = await wrapTestComponent('sw-order-detail-documents', { sync: true });
+
+    return mount(template ? { ...component, template } : component, {
         global: {
             stubs: {
                 'mt-banner': {
@@ -22,10 +31,11 @@ async function createWrapper() {
                 },
                 'sw-order-document-card': {
                     props: ['order'],
-                    emits: ['document-save'],
-                    template: '<div class="sw-order-document-card"></div>',
+                    emits: ['document-save', 'update-loading'],
+                    template: '<button class="sw-order-document-card" @click="$emit(\'update-loading\', true)"></button>',
                 },
             },
+            provide,
             mocks: {
                 $t: (key) => key,
             },
@@ -101,5 +111,43 @@ describe('src/module/sw-order/view/sw-order-detail-documents', () => {
             expect(wrapper.find('.sw-order-detail-documents__save-warning').exists()).toBe(true);
             expect(deprecations).not.toHaveTriggered('sw-order-detail-documents.');
         });
+    });
+
+    describe('use of the deprecated loading callback of sw-order-detail', () => {
+        /**
+         * An extension that wires `onUpdateLoading` to the document card got the deprecation of
+         * `sw-order-detail.onUpdateLoading()`, although it uses no deprecated API itself.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/23086
+         * @deprecated tag:v6.8.0 - Test will be removed together with the `swOrderDetailOnLoadingChange` provide of `sw-order-detail`.
+         */
+        it.deprecated('v6.8.0.0')('reports its loading to the order page without reporting the deprecation', async () => {
+            const onUpdateLoading = jest.fn(() => {
+                Shopware.Feature.triggerDeprecationOrThrow(
+                    'V6_8_0_0',
+                    'sw-order-detail.onUpdateLoading() is deprecated. Use loading.order instead.',
+                );
+            });
+            const wrapper = await createWrapper({
+                provide: { swOrderDetailOnLoadingChange: onUpdateLoading },
+                template: templateWiringCardLoading,
+            });
+
+            await wrapper.get('.sw-order-document-card').trigger('click');
+
+            expect(onUpdateLoading.mock.calls).toEqual([[true]]);
+            expect(deprecations).not.toHaveTriggered('sw-order-detail.onUpdateLoading() is deprecated');
+        });
+    });
+
+    /**
+     * @characterization
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])('puts the order into loading on a loading update', async () => {
+        const wrapper = await createWrapper({ template: templateWiringCardLoading });
+
+        await wrapper.get('.sw-order-document-card').trigger('click');
+
+        expect(Shopware.Store.get('swOrderDetail').loading.order).toBe(true);
     });
 });

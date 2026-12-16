@@ -52,7 +52,7 @@ class ProductSearchListingAggregationTest extends TestCase
         $this->ids = new IdsCollection();
 
         $products = [];
-        foreach (['ranked', 'mixed', 'zero-ranked', 'negative-ranked', 'collation-matched', 'unmatched'] as $key) {
+        foreach (['ranked', 'mixed', 'zero-ranked', 'negative-ranked', 'collation-matched', 'fractional-ranked', 'unmatched'] as $key) {
             $products[] = (new ProductBuilder($this->ids, $key))
                 ->price(10)
                 ->visibility()
@@ -133,6 +133,34 @@ class ProductSearchListingAggregationTest extends TestCase
         static::assertSame($this->bucketKeys($unoptimized, 'manufacturer'), $this->bucketKeys($optimized, 'manufacturer'));
     }
 
+    /**
+     * @return iterable<string, array{float}>
+     */
+    public static function fractionalRankingProvider(): iterable
+    {
+        yield 'score below the cutoff' => [0.01];
+        yield 'score above the cutoff' => [0.5];
+    }
+
+    #[DataProvider('fractionalRankingProvider')]
+    public function testKeywordSearchIgnoresKeywordsRankedBelowOne(float $ranking): void
+    {
+        $this->insertKeyword('fractional-ranked', 'zorbex', $ranking);
+
+        $result = $this->search(trunkKeywordFilter: false);
+
+        static::assertTrue($this->hasMarkedKeywordFilter($result));
+        static::assertSame(array_values($this->ids->getList(['ranked', 'mixed'])), array_values($result->getEntities()->getIds()));
+        static::assertEqualsCanonicalizing(
+            array_values($this->ids->getList(['ranked-manufacturer', 'mixed-manufacturer'])),
+            $this->bucketKeys($result, 'manufacturer'),
+        );
+        static::assertEqualsCanonicalizing(
+            array_values($this->ids->getList(['ranked-color', 'mixed-color'])),
+            $this->bucketKeys($result, 'properties'),
+        );
+    }
+
     public function testKeywordSearchEvaluatesTheScoreOnlyForTheIds(): void
     {
         $counter = new class {
@@ -200,7 +228,7 @@ class ProductSearchListingAggregationTest extends TestCase
         return static::getContainer()->get(ProductListingLoader::class)->load($criteria, $context);
     }
 
-    private function insertKeyword(string $productKey, string $keyword, int $ranking): void
+    private function insertKeyword(string $productKey, string $keyword, float $ranking): void
     {
         static::getContainer()->get(Connection::class)->insert('product_search_keyword', [
             'id' => Uuid::randomBytes(),

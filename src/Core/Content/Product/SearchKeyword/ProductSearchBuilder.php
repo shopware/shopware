@@ -86,7 +86,7 @@ class ProductSearchBuilder implements ProductSearchBuilderInterface
             $keywordFilter = new AndFilter([
                 new EqualsAnyFilter('product.searchKeywords.keyword', array_values($pattern->getAllTerms())),
                 new EqualsFilter('product.searchKeywords.languageId', $context->getLanguageId()),
-                new RangeFilter('product.searchKeywords.ranking', [RangeFilter::GT => 0]),
+                new RangeFilter('product.searchKeywords.ranking', [RangeFilter::GTE => 1]),
             ]);
             $this->markScoredMatches($keywordFilter, $queries);
 

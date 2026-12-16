@@ -534,7 +534,7 @@ class ProductListingLoaderTest extends TestCase
 
         $keywordFilter = new AndFilter([
             new EqualsAnyFilter('product.searchKeywords.keyword', ['saphir', 'saphir ring']),
-            new RangeFilter('product.searchKeywords.ranking', [RangeFilter::GT => 0]),
+            new RangeFilter('product.searchKeywords.ranking', [RangeFilter::GTE => 1]),
         ]);
         $keywordFilter->addExtension(ScoredMatchesMarker::EXTENSION_NAME, $marker);
 

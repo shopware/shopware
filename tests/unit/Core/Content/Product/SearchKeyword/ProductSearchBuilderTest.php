@@ -91,14 +91,14 @@ class ProductSearchBuilderTest extends TestCase
         $searchBuilder->build($request, $criteria, $mockSalesChannelContext);
     }
 
-    public function testOrLogicRestrictsKeywordFilterToPositiveRankings(): void
+    public function testOrLogicRestrictsKeywordFilterToRankingsOfAtLeastOne(): void
     {
         $criteria = $this->build(new SearchPattern(new SearchTerm('saphir')));
 
         $expectedFilter = new AndFilter([
             new EqualsAnyFilter('product.searchKeywords.keyword', ['saphir', 'saphir ring']),
             new EqualsFilter('product.searchKeywords.languageId', self::LANGUAGE_ID),
-            new RangeFilter('product.searchKeywords.ranking', [RangeFilter::GT => 0]),
+            new RangeFilter('product.searchKeywords.ranking', [RangeFilter::GTE => 1]),
         ]);
         $expectedFilter->addExtension(ScoredMatchesMarker::EXTENSION_NAME, new ScoredMatchesMarker(2));
         static::assertEquals([$expectedFilter], $criteria->getFilters());

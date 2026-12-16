@@ -78,12 +78,13 @@ Migrations are executed in following order.
 
 Use the existing helpers instead of writing your own existence checks or inserts.
 `\Shopware\Core\Framework\Util\Database\TableHelper` is `@internal`, so only core migrations use it.
-Plugin migrations use the helpers of `\Shopware\Core\Framework\Migration\MigrationStep` and its traits.
+Plugin migrations use the helpers of `\Shopware\Core\Framework\Migration\MigrationStep`, its traits and the traits listed below.
 
 ### Structure helpers
 
 - `TableHelper` checks for tables, columns, indexes and foreign keys: `tableExists()`, `columnExists()`, `indexExists()`, `foreignKeyExists()` and `foreignKeyExistsByColumns()`.
   Plugin migrations use `MigrationStep::indexExists()` and `\Shopware\Core\Framework\Migration\ColumnExistsTrait::columnExists()` instead.
+  There is no public helper that checks for a foreign key, so a plugin migration that adds a foreign key queries `information_schema.TABLE_CONSTRAINTS` itself.
 - `\Shopware\Core\Framework\Migration\AddColumnTrait::addColumn()` adds a column only if it does not exist yet.
 - `MigrationStep::dropTableIfExists()`, `dropColumnIfExists()`, `dropIndexIfExists()` and `dropForeignKeyIfExists()` drop a structure only if it exists.
 - `MigrationStep::executeDdlStatement()` runs any other DDL statement, e.g. `ADD INDEX` after an `indexExists()` check.
@@ -120,6 +121,7 @@ You can easily achieve this by adding the `IF [NOT] EXISTS` condition to command
 For everything else, use the structure helpers listed in [Migration helpers](#migration-helpers) instead of writing your own existence checks.
 
 > **NOTE:** `ALTER TABLE` has no `IF [NOT] EXISTS` condition for columns, indexes or foreign keys. Use the structure helpers instead of querying the table manually.
+> Only plugin migrations that add a foreign key still query `information_schema` themselves, see [Migration helpers](#migration-helpers).
 
 ### 3. Do not trust any identifier
 

@@ -218,6 +218,19 @@ describe('module/sw-product/page/sw-product-list load', () => {
         });
 
         /** @characterization */
+        it('clears the selection when a normal load finishes after a later reload', async () => {
+            await selectProduct({ id: 'shirt-id', name: 'shirt' });
+            const finishLoad = holdNextSearch();
+            await refresh();
+            productSearch.mockResolvedValueOnce(searchResult('shirt', 'socks'));
+            await publish(productChange);
+
+            await finishLoad(searchResult('shirt', 'shoe'));
+
+            expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual([]);
+        });
+
+        /** @characterization */
         it('lets a normal load write its rows when a later reload fails in its search', async () => {
             const finishLoad = holdNextSearch();
             await refresh();

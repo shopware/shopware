@@ -392,10 +392,8 @@ export default {
                         ttl: 5 * 60 * 1000,
                     }),
                 ]);
-                await load.end(() => {
-                    Object.assign(this, { total: products.total, products, currencies });
-                    if (!silent) this.selection = {};
-                });
+                await load.end(() => Object.assign(this, { total: products.total, products, currencies }));
+                if (!silent) this.selection = {};
             } catch {
                 load.fail();
             }

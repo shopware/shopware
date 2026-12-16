@@ -301,7 +301,6 @@ describe('components/rule/condition-type/sw-condition-generic', () => {
 
         const [fromTime, toTime] = wrapper.findAll('.mt-datepicker__wrapper input');
 
-        expect(wrapper.get('.sw-condition-generic').classes()).toContain('sw-condition__condition-value');
         expect(fromTime.element.value).toBe('08:15');
         expect(toTime.element.value).toBe('20:45');
         expect(JSON.stringify(condition.value)).toBe(JSON.stringify(value));
@@ -327,6 +326,21 @@ describe('components/rule/condition-type/sw-condition-generic', () => {
         await flushPromises();
 
         expect(condition.value).toEqual({ fromTime: '09:15', toTime: '20:45', timezone: 'Europe/Berlin' });
+    });
+
+    /**
+     * @behavior
+     * @see adr/2022-05-23-rule-condition-field-abstraction.md
+     */
+    it.each([
+        { type: 'dayOfWeek', reason: 'has operators', isRow: true },
+        { type: 'timeRange', reason: 'has several fields', isRow: true },
+        { type: 'cartTaxDisplay', reason: 'has a single field without operators', isRow: false },
+    ])('should render $type as a row: $isRow, because it $reason', async ({ type, isRow }) => {
+        const wrapper = await createWrapper({ type });
+        await flushPromises();
+
+        expect(wrapper.get('.sw-condition-generic').classes('sw-condition__condition-value')).toBe(isRow);
     });
 
     /**

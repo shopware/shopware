@@ -104,4 +104,13 @@ class WeekdayRuleTest extends TestCase
 
         static::assertCount(1, $violations);
     }
+
+    public function testConfigDescribesExactlyTheValidatedFields(): void
+    {
+        $rule = new WeekdayRule();
+        $config = $rule->getConfig()->getData();
+
+        static::assertNotNull($config['operatorSet']);
+        static::assertEqualsCanonicalizing(array_keys($rule->getConstraints()), ['operator', ...array_keys($config['fields'])]);
+    }
 }

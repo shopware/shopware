@@ -988,9 +988,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
 
                 expect(repository.search).toHaveBeenCalledTimes(1);
                 expect(repository.create).toHaveBeenCalled();
-                expect(deprecations).toHaveTriggered(
-                    'overrides the deprecated computed "documentBaseConfigSalesChannelRepository"',
-                );
+                expect(deprecations).toHaveTriggered('deprecated computed "documentBaseConfigSalesChannelRepository"');
                 expect(deprecations).not.toHaveTriggered(
                     /^sw-settings-document-detail\.documentBaseConfigSalesChannelRepository is deprecated/,
                 );

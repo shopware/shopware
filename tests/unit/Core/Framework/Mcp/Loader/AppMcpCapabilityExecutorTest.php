@@ -455,7 +455,7 @@ class AppMcpCapabilityExecutorTest extends TestCase
 
         $result = $executor->execute('my-tool', 'my-app', '/api/script/empty', []);
 
-        self::assertAppError('App capability "my-tool" returned an empty response.', $result);
+        self::assertAppError('App capability "my-tool" returned an empty response with HTTP status 200.', $result);
     }
 
     public function testSubrequestErrorStatusReturnsAppError(): void
@@ -554,12 +554,17 @@ class AppMcpCapabilityExecutorTest extends TestCase
 
         yield 'a whitespace-only success response is a failure, not a result' => [
             new Response(200, [], " \n "),
-            'App capability "sync-orders" returned an empty response.',
+            'App capability "sync-orders" returned an empty response with HTTP status 200.',
         ];
 
         yield 'an empty success response is a failure, not an empty result' => [
             new Response(200, [], ''),
-            'App capability "sync-orders" returned an empty response.',
+            'App capability "sync-orders" returned an empty response with HTTP status 200.',
+        ];
+
+        yield 'a 204 response is a failure that names its status' => [
+            new Response(204),
+            'App capability "sync-orders" returned an empty response with HTTP status 204.',
         ];
     }
 

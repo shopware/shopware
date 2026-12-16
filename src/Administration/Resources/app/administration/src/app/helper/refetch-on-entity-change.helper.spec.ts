@@ -61,9 +61,9 @@ describe('src/app/helper/refetch-on-entity-change.helper', () => {
         await flushPromises();
     }
 
-    function holdSearches(): () => void {
+    function holdSearches(total = 100): () => void {
         const finishers: Array<() => void> = [];
-        search.mockImplementation(() => new Promise((resolve) => finishers.push(() => resolve(100))));
+        search.mockImplementation(() => new Promise((resolve) => finishers.push(() => resolve(total))));
 
         return () => finishers.shift()?.();
     }
@@ -109,9 +109,10 @@ describe('src/app/helper/refetch-on-entity-change.helper', () => {
     });
 
     /** @characterization */
-    it('should stop listening and drop a queued refetch when the page unmounts', async () => {
+    it('should stop listening, drop a queued refetch and not go back one page when the page unmounts', async () => {
         const page = await openListPage();
-        const finishSearch = holdSearches();
+        // The running refetch empties the page.
+        const finishSearch = holdSearches(25);
 
         await publish([productChange]);
         await publish([productChange]);

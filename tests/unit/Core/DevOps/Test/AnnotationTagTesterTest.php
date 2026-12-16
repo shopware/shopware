@@ -235,11 +235,11 @@ class AnnotationTagTesterTest extends TestCase
         $this->annotationTagTester->validateDeprecatedAnnotations($deprecatedContent);
     }
 
+    #[DoesNotPerformAssertions]
     public function testCorrectDeprecationTagDoesNotThrowException(): void
     {
         $deprecatedContent = '@deprecated tag:v6.5.0';
 
-        static::expectNotToPerformAssertions();
         $this->annotationTagTester->validateDeprecatedAnnotations($deprecatedContent);
     }
 

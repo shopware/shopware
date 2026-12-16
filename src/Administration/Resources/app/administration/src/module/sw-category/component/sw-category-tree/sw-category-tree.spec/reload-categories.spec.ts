@@ -2,6 +2,7 @@
  * @sw-package discovery
  */
 import { mount } from '@vue/test-utils';
+import { toRaw } from 'vue';
 import type Criteria from '@shopware-ag/meteor-admin-sdk/es/data/Criteria';
 import type { EntityChange } from 'src/app/service/entity-change.service';
 import type { Extension } from 'src/app/store/extensions.store';
@@ -24,6 +25,16 @@ function createCategory(id: string, parentId: string | null, childCount = 0) {
     };
 }
 
+// The tree saves the positions 400 ms after a drop. The global mock of debounce would save them right away.
+Shopware.Utils.debounce = function debounce(callback: (...args: unknown[]) => void, delay: number) {
+    let timeout: ReturnType<typeof setTimeout>;
+
+    return function debounced(this: unknown, ...args: unknown[]) {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => callback.apply(this, args), delay);
+    };
+} as unknown as typeof Shopware.Utils.debounce;
+
 /** What the API returns. Tests change it to simulate writes on the server. */
 let serverCategories: Record<string, Category>;
 
@@ -31,14 +42,28 @@ function changeOnServer(id: string, changes: Partial<Category>): void {
     serverCategories[id] = { ...serverCategories[id], ...changes };
 }
 
+/** What the API returned, to tell the categories that the tree changed since. */
+const fetchedCategories = new WeakMap<Category, string>();
+
+function fetchCategory<T extends Category>(category: T): T {
+    const copy = { ...category };
+    fetchedCategories.set(copy, JSON.stringify(copy));
+
+    return copy;
+}
+
+const hasChanges = (category: Category) => fetchedCategories.get(toRaw(category)) !== JSON.stringify(category);
+
 const search = jest.fn((criteria: Criteria) => {
     const parentFilter = criteria.filters.find((filter) => 'field' in filter && filter.field === 'parentId');
     const parentId = parentFilter && 'value' in parentFilter ? parentFilter.value : null;
 
     return Promise.resolve(
-        Object.values(serverCategories).filter((category) => {
-            return criteria.ids.length > 0 ? criteria.ids.includes(category.id) : category.parentId === parentId;
-        }),
+        Object.values(serverCategories)
+            .filter((category) => {
+                return criteria.ids.length > 0 ? criteria.ids.includes(category.id) : category.parentId === parentId;
+            })
+            .map(fetchCategory),
     );
 });
 
@@ -72,11 +97,21 @@ async function createWrapper() {
                         create: () => createCategory('boots' in serverCategories ? 'sandals' : 'boots', null),
                         save: (category: Category) => Promise.resolve(changeOnServer(category.id, category)),
                         saveAll: () => Promise.resolve(),
+                        hasChanges,
+                        // Sends only the categories that have changes, as the repository does.
+                        sync: (categories: Category[]) =>
+                            Promise.resolve(
+                                categories.filter(hasChanges).forEach((category) => changeOnServer(category.id, category)),
+                            ),
                         get: (id: string) =>
-                            Promise.resolve({
-                                ...serverCategories[id],
-                                children: Object.values(serverCategories).filter(({ parentId }) => parentId === id),
-                            }),
+                            Promise.resolve(
+                                fetchCategory({
+                                    ...serverCategories[id],
+                                    children: Object.values(serverCategories)
+                                        .filter(({ parentId }) => parentId === id)
+                                        .map(fetchCategory),
+                                }),
+                            ),
                     }),
                 },
             },
@@ -420,6 +455,37 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
             await report('upsert', 'shoes');
 
             expect(search).not.toHaveBeenCalled();
+        });
+
+        describe('while the tree waits to save the positions after a drop', () => {
+            /** Drags a category onto another one, which moves it in front, and drops it there. */
+            async function dragAndDrop(wrapper: Wrapper, id: string, targetId: string): Promise<void> {
+                await getTreeItem(wrapper, id).get('.sw-tree-item__element').trigger('mousedown', { buttons: 1 });
+                jest.advanceTimersByTime(300);
+                await getTreeItem(wrapper, targetId).get('.sw-tree-item__element').trigger('mouseenter');
+                document.dispatchEvent(new MouseEvent('mouseup'));
+            }
+
+            beforeEach(() => {
+                changeOnServer('shoes', { afterCategoryId: 'clothing' });
+            });
+
+            afterEach(() => {
+                jest.useRealTimers();
+            });
+
+            /** @characterization */
+            it('should keep the dropped category in its new place', async () => {
+                const wrapper = await createWrapperWithSelectedCategory();
+                jest.useFakeTimers();
+                await dragAndDrop(wrapper, 'shoes', 'clothing');
+
+                await report('upsert', 'sneakers');
+                jest.advanceTimersByTime(400);
+                await flushPromises();
+
+                expect(getChildIds(wrapper, 'root')).toEqual(['shoes', 'clothing', 'shirts']);
+            });
         });
     });
 });

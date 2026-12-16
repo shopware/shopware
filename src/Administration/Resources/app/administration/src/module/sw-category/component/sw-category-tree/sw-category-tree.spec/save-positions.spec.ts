@@ -57,6 +57,23 @@ describe('src/module/sw-category/component/sw-category-tree saving positions aft
     });
 
     /** @characterization */
+    it('should keep the dropped category in its new place when the merchant adds a subcategory to its parent', async () => {
+        const wrapper = await createWrapperWithSelectedCategory();
+        jest.useFakeTimers();
+        await dragAndDrop(wrapper, 'shoes', 'clothing');
+
+        await getTreeItem(wrapper, 'root').get('.sw-tree-item__sub-action').trigger('click');
+        await flushPromises();
+
+        expect(getChildIds(wrapper, 'root')).toEqual([
+            'shoes',
+            'clothing',
+            'shirts',
+            'boots',
+        ]);
+    });
+
+    /** @characterization */
     it('should keep the subcategories of the parent while it reloads them after saving the positions', async () => {
         serverCategories.sale = { ...createCategory('sale', 'root'), afterCategoryId: 'shoes' };
         const wrapper = await createWrapperWithSelectedCategory();

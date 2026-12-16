@@ -105,11 +105,17 @@ export function useListingRefetch(entity: string, listing: RefetchedListing, rou
         await listing.getList({ silent: true });
     }
 
+    // Once unmounted, the current route can belong to another page: a running refetch must not change it.
+    let unmounted = false;
+    onBeforeUnmount(() => {
+        unmounted = true;
+    });
+
     const requestRefetch = useLatestWinsRunner(async () => {
         await listing.getList({ silent: true });
 
         // Deletions can empty the current page.
-        if (listing.page > 1 && listing.page > listing.maxPage) {
+        if (!unmounted && listing.page > 1 && listing.page > listing.maxPage) {
             await goBackOnePage();
         }
     });

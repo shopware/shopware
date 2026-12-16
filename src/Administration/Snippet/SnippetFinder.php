@@ -407,12 +407,12 @@ class SnippetFinder implements SnippetFinderInterface
         $files = [];
         foreach ($paths as $path) {
             $snippetPaths = \array_map(
-                static fn (string $name) => Path::join($path->location, $name),
+                static fn (string $name): string => Path::join($path->location, $name),
                 $snippetNames
             );
             $existingSnippetNames = \array_filter(
                 $snippetPaths,
-                fn (string $snippetPath) => $this->translationReader->fileExists($snippetPath)
+                fn (string $snippetPath): bool => $this->translationReader->fileExists($snippetPath)
             );
             $files = \array_merge($files, $existingSnippetNames);
         }

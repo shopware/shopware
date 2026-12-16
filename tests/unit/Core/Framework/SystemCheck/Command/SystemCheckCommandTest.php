@@ -62,6 +62,28 @@ class SystemCheckCommandTest extends TestCase
         static::assertSame(Command::FAILURE, $tester->execute([]));
     }
 
+    #[TestDox('an skipped check with healthy flag returns SUCCESS')]
+    public function testSkippedTaskWithHealthyFlagRunSucceeds(): void
+    {
+        $tester = $this->createTester($this->checker(
+            new Result('cache', Status::OK, 'fine', true),
+            new Result('skip', Status::SKIPPED, 'skipped', true),
+        ));
+
+        static::assertSame(Command::SUCCESS, $tester->execute([]));
+    }
+
+    #[TestDox('an skipped check without healthy flag returns SUCCESS')]
+    public function testSkippedTaskWithoutHealthyFlagRunSucceeds(): void
+    {
+        $tester = $this->createTester($this->checker(
+            new Result('cache', Status::OK, 'fine', true),
+            new Result('skip', Status::SKIPPED, 'skipped'),
+        ));
+
+        static::assertSame(Command::SUCCESS, $tester->execute([]));
+    }
+
     #[TestDox('the json format emits a checks payload')]
     public function testJsonFormat(): void
     {

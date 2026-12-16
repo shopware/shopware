@@ -41,6 +41,7 @@ use Shopware\Core\Framework\Adapter\Twig\Extension\InstanceOfExtension;
 use Shopware\Core\Framework\Adapter\Twig\Extension\NodeExtension;
 use Shopware\Core\Framework\Adapter\Twig\Extension\PcreExtension;
 use Shopware\Core\Framework\Adapter\Twig\Extension\PhpSyntaxExtension;
+use Shopware\Core\Framework\Adapter\Twig\Extension\TwigControllerExtension;
 use Shopware\Core\Framework\Adapter\Twig\Filter\CurrencyFilter;
 use Shopware\Core\Framework\Adapter\Twig\Filter\EmailIdnTwigFilter;
 use Shopware\Core\Framework\Adapter\Twig\Filter\LeadingSpacesFilter;
@@ -54,6 +55,9 @@ use Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateIterator;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
+use Shopware\Core\Framework\Adapter\Twig\TwigControllerAllowlist;
+use Shopware\Core\Framework\Adapter\Twig\TwigFragmentAllowlistListener;
+use Shopware\Core\Framework\Adapter\Twig\TwigFragmentRuntime;
 use Shopware\Core\Framework\Adapter\Twig\TwigVariableParserFactory;
 use Shopware\Core\Framework\Api\Controller\SalesChannelProxyController;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
@@ -75,6 +79,7 @@ use Shopware\Core\Framework\Log\Monolog\DoctrineSQLHandler;
 use Shopware\Core\Framework\Log\Monolog\ErrorCodeLogLevelHandler;
 use Shopware\Core\Framework\Log\Monolog\ExcludeExceptionHandler;
 use Shopware\Core\Framework\Log\Monolog\ExcludeFlowEventHandler;
+use Shopware\Core\Framework\Log\Monolog\SensitiveRequestProcessor;
 use Shopware\Core\Framework\Log\ScheduledTask\LogCleanupTask;
 use Shopware\Core\Framework\Log\ScheduledTask\LogCleanupTaskHandler;
 use Shopware\Core\Framework\Log\SystemActivitySubscriber;
@@ -291,6 +296,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(MigrationSource::class . '.core.V6_8', MigrationSource::class)
         ->args([
             'core.V6_8',
+        ])
+        ->tag('shopware.migration_source');
+
+    $services->set(MigrationSource::class . '.core.V6_9', MigrationSource::class)
+        ->args([
+            'core.V6_9',
         ])
         ->tag('shopware.migration_source');
 
@@ -717,6 +728,32 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('shopware.seo_url.twig.extension')
         ->tag('shopware.app_script.twig.extension');
 
+    $services->set(TwigControllerAllowlist::class)
+        ->args([
+            [],
+        ]);
+
+    $services->set(TwigControllerExtension::class)
+        ->args([
+            service(TwigControllerAllowlist::class),
+        ])
+        ->tag('twig.extension');
+
+    $services->set(TwigFragmentRuntime::class)
+        ->args([
+            service('twig.runtime.httpkernel'),
+            service(TwigControllerAllowlist::class),
+            param('fragment.path'),
+        ])
+        ->tag('twig.runtime');
+
+    $services->set(TwigFragmentAllowlistListener::class)
+        ->args([
+            service(TwigControllerAllowlist::class),
+            param('fragment.path'),
+        ])
+        ->tag('kernel.event_subscriber');
+
     $services->set(InAppPurchaseExtension::class)
         ->args([
             service(InAppPurchase::class),
@@ -927,6 +964,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(HtmlSanitizer::class),
         ])
         ->tag('validator.constraint_validator');
+
+    $services->set(SensitiveRequestProcessor::class)
+        ->tag('monolog.processor', ['channel' => 'request']);
 
     $services->set(ExcludeExceptionHandler::class)
         ->decorate('monolog.handler.main', null, 0, ContainerInterface::IGNORE_ON_INVALID_REFERENCE)

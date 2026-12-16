@@ -350,7 +350,8 @@
                                 v-model:apply-to-variant-copies="applyDocumentsToVariantCopies"
                                 :change-type="bulkEditProduct.documents.type"
                                 :disabled="isDocumentsListDisabled"
-                                :has-variant-copies="hasVariantDocumentCopies"
+                                :has-variant-copies="canReachVariantDocumentCopies"
+                                :is-inherited="!!bulkEditProduct.documents.isInherited"
                                 :is-variant="isChild"
                                 :products-with-documents-count="productsWithDocumentsCount"
                             />

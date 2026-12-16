@@ -68,6 +68,12 @@ export default Shopware.Component.wrapComponentConfig({
             default: false,
         },
 
+        isInherited: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
+
         hasVariantCopies: {
             type: Boolean,
             required: false,
@@ -128,6 +134,10 @@ export default Shopware.Component.wrapComponentConfig({
 
         bannerText(): string {
             if (this.isClear) {
+                if (!this.isSystemDefaultLanguage && !this.isInherited) {
+                    return this.$t('sw-bulk-edit.product.documents.bannerClearLanguage');
+                }
+
                 return this.isVariant
                     ? this.$t('sw-bulk-edit.product.documents.bannerClearVariants')
                     : this.$t('sw-bulk-edit.product.documents.bannerClear');

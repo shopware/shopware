@@ -624,12 +624,13 @@ export default {
                     name: 'documents',
                     canInherit: this.isChild,
                     config: {
-                        allowOverwrite: true,
+                        allowOverwrite: this.isSystemDefaultLanguage,
                         allowClear: true,
-                        allowAdd: true,
+                        allowAdd: this.isSystemDefaultLanguage,
                         changeLabel: this.$t('sw-bulk-edit.product.documents.changeLabel'),
+                        // The count is about documents, not about the names and files of other languages.
                         changeSubLabel:
-                            this.productsWithDocumentsCount === null
+                            this.productsWithDocumentsCount === null || !this.isSystemDefaultLanguage
                                 ? ''
                                 : this.$t(
                                       'sw-bulk-edit.product.documents.changeSubLabel',
@@ -644,6 +645,15 @@ export default {
         /** @private */
         isSystemDefaultLanguage() {
             return Shopware.Store.get('context').isSystemDefaultLanguage;
+        },
+
+        /**
+         * @private
+         *
+         * Copies are matched by their default language name, so only a default language change can reach them.
+         */
+        canReachVariantDocumentCopies() {
+            return this.hasVariantDocumentCopies && this.isSystemDefaultLanguage;
         },
 
         /**
@@ -1012,7 +1022,7 @@ export default {
                 await this.reloadDocumentsInDefaultLanguage();
             }
 
-            this.setDocumentsDisabledByLanguage();
+            this.setDocumentsChangeTypeByLanguage();
         },
 
         'bulkEditProduct.prices.type'(type) {
@@ -1119,7 +1129,7 @@ export default {
                 Shopware.Store.get('swProductDetail').product = product;
 
                 this.loadBulkEditData();
-                this.setDocumentsDisabledByLanguage();
+                this.setDocumentsChangeTypeByLanguage();
                 this.setDefaultBooleanProductValues();
                 this.definePricesBulkEdit();
 
@@ -1242,18 +1252,17 @@ export default {
         /**
          * @private
          *
-         * Documents are only bulk edited in the default language, so the other languages keep their own versions.
+         * Documents are overwritten or added in the default language only. Another language can only clear
+         * its own names and files, so switching the language starts the card over with the language's type.
          */
-        setDocumentsDisabledByLanguage() {
+        setDocumentsChangeTypeByLanguage() {
             const documents = this.bulkEditProduct.documents;
             if (!documents) {
                 return;
             }
 
-            documents.disabled = !this.isSystemDefaultLanguage;
-            if (documents.disabled) {
-                documents.isChanged = false;
-            }
+            documents.isChanged = false;
+            documents.type = this.isSystemDefaultLanguage ? 'overwrite' : 'clear';
         },
 
         loadBulkEditData() {
@@ -1545,7 +1554,9 @@ export default {
          */
         transformDocumentsChange(change) {
             change.mappingReferenceField = 'mediaId';
-            change.includeVariantCopies = this.hasVariantDocumentCopies && this.applyDocumentsToVariantCopies;
+            change.includeVariantCopies = this.canReachVariantDocumentCopies && this.applyDocumentsToVariantCopies;
+            // Restoring the inheritance removes the variants' own documents in every language.
+            change.onlyCurrentLanguage = !this.isSystemDefaultLanguage && !this.bulkEditProduct.documents.isInherited;
             change.selectedIds = this.selectedIds;
             change.value = change.value?.map(({ mediaId, title, position }) => ({ mediaId, title, position })) ?? null;
         },

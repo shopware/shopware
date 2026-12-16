@@ -37,6 +37,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product documents', () => {
                 value: [{ mediaId: 'warranty', title: 'Warranty', position: 0 }],
                 mappingReferenceField: 'mediaId',
                 includeVariantCopies: true,
+                onlyCurrentLanguage: false,
                 selectedIds: ['product-1', 'product-2'],
             },
         ]);
@@ -68,25 +69,72 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product documents', () => {
     });
 
     /** @characterization */
-    it('locks the documents while another language is edited and offers them again in the default language', async () => {
+    it('only clears the current language while another language is edited, without the variant copies', async () => {
         Shopware.Store.get('swBulkEdit').selectedIds = ['product-1'];
         const wrapper = await createWrapper({ product: { documents: [warranty] } });
         await flushPromises();
 
-        const checkbox = () => wrapper.find('.sw-bulk-edit-change-field-documents .sw-bulk-edit-change-field__change input');
-        await checkbox().setValue('checked');
-        expect((checkbox().element as HTMLInputElement).checked).toBe(true);
+        const documentsField = () => wrapper.find('.sw-bulk-edit-change-field-documents');
+        const changeType = () => documentsField().find('.sw-bulk-edit-change-type__selection').attributes('value');
+        await documentsField().find('.sw-bulk-edit-change-field__change input').setValue('checked');
+
+        Shopware.Store.get('context').api.languageId = germanId;
+        await flushPromises();
+        expect(changeType()).toBe('clear');
+        expect(documentsField().text()).not.toContain('sw-bulk-edit.product.documents.changeSubLabel');
+
+        Shopware.Store.get('context').api.languageId = Shopware.Context.api.systemLanguageId;
+        await flushPromises();
+        expect(changeType()).toBe('overwrite');
 
         Shopware.Store.get('context').api.languageId = germanId;
         await flushPromises();
 
-        expect(checkbox().attributes('disabled')).toBeDefined();
-        expect((checkbox().element as HTMLInputElement).checked).toBe(false);
-
-        Shopware.Store.get('context').api.languageId = Shopware.Context.api.systemLanguageId;
+        const checkbox = documentsField().find('.sw-bulk-edit-change-field__change input');
+        expect((checkbox.element as HTMLInputElement).checked).toBe(false);
+        await checkbox.setValue('checked');
+        await wrapper.find('.sw-bulk-edit-product__save-action').trigger('click');
+        await flushPromises();
+        await wrapper.find('.footer-right button').trigger('click');
         await flushPromises();
 
-        expect(checkbox().attributes('disabled')).toBeUndefined();
+        expect(sent.changes).toEqual([
+            expect.objectContaining({
+                field: 'documents',
+                type: 'clear',
+                includeVariantCopies: false,
+                onlyCurrentLanguage: true,
+            }),
+        ]);
+    });
+
+    /** @characterization */
+    it('restores the inheritance of variants in another language instead of clearing only that language', async () => {
+        Shopware.Store.get('swBulkEdit').selectedIds = ['variant-1'];
+        const wrapper = await createWrapper({
+            product: {
+                documents: new EntityCollection('/product-document', 'product_document', Shopware.Context.api, null, [
+                    warranty as unknown as Entity<'product_document'>,
+                ]),
+            },
+            params: { parentId: 'parent_id', includesDigital: '0' },
+        });
+        await flushPromises();
+
+        Shopware.Store.get('context').api.languageId = germanId;
+        await flushPromises();
+
+        await wrapper
+            .find('.sw-bulk-edit-change-field-documents .sw-bulk-edit-change-field__change input')
+            .setValue('checked');
+        await wrapper.find('.sw-bulk-edit-product__save-action').trigger('click');
+        await flushPromises();
+        await wrapper.find('.footer-right button').trigger('click');
+        await flushPromises();
+
+        expect(sent.changes).toEqual([
+            expect.objectContaining({ field: 'documents', type: 'clear', value: null, onlyCurrentLanguage: false }),
+        ]);
     });
 
     /** @characterization */

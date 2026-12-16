@@ -84,19 +84,20 @@ describe('sw-bulk-edit-product-documents', () => {
     });
 
     /** @characterization */
-    it('only explains the language lock while another language is edited', async () => {
+    it('explains in another language that clearing only removes its names and files', async () => {
         Shopware.Store.get('context').api.languageId = 'de-DE-id' as typeof Shopware.Context.api.languageId;
-        const wrapper = await createWrapper({ changeType: 'overwrite', productsWithDocumentsCount: 2 });
+        const wrapper = await createWrapper({ changeType: 'clear', isVariant: true });
 
-        expect(wrapper.text()).toBe('sw-bulk-edit.product.documents.hintDefaultLanguage');
-        expect(wrapper.find('.mt-banner').exists()).toBe(false);
-        expect(wrapper.find('.sw-bulk-edit-product-documents__add').exists()).toBe(false);
+        expect(wrapper.get('.mt-banner').text()).toBe('sw-bulk-edit.product.documents.bannerClearLanguage');
 
+        await wrapper.setProps({ isInherited: true });
+        expect(wrapper.get('.mt-banner').text()).toBe('sw-bulk-edit.product.documents.bannerClearVariants');
+
+        await wrapper.setProps({ isInherited: false });
         Shopware.Store.get('context').api.languageId = Shopware.Context.api.systemLanguageId;
         await flushPromises();
 
-        expect(wrapper.find('.sw-bulk-edit-product-documents__language-hint').exists()).toBe(false);
-        expect(wrapper.find('.sw-bulk-edit-product-documents__add').exists()).toBe(true);
+        expect(wrapper.get('.mt-banner').text()).toBe('sw-bulk-edit.product.documents.bannerClearVariants');
     });
 
     /** @characterization */

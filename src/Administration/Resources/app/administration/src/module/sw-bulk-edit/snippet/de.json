@@ -150,7 +150,7 @@
         "changeSubLabel": "{withDocuments} von {total} ausgewähltem Produkt hat Dokumente. | {withDocuments} von {total} ausgewählten Produkten haben Dokumente.",
         "hintAdd": "Die Dateien werden nach den Dokumenten eingefügt, die jedes Produkt bereits hat.",
         "hintOverwrite": "Die Dateien ersetzen alle Dokumente der ausgewählten Produkte.",
-        "hintDefaultLanguage": "Dokumente werden nur in der Standardsprache massenbearbeitet. Wechsle zur Standardsprache, um sie zu ändern.",
+        "bannerClearLanguage": "Entfernt die Dokumentnamen und Dateien, die die ausgewählten Produkte in dieser Sprache haben, sodass sie die der Sprache zeigen, auf die sie zurückfallen. Wechsle zur Standardsprache, um Dokumente hinzuzufügen oder zu ersetzen.",
         "bannerOverwrite": "{count} Produkt verliert seine aktuellen Dokumente. Die Dateien bleiben im Medien-Modul. | {count} Produkte verlieren ihre aktuellen Dokumente. Die Dateien bleiben im Medien-Modul.",
         "bannerClear": "Entfernt alle Dokumente der ausgewählten Produkte. Die Dateien bleiben im Medien-Modul.",
         "bannerClearVariants": "Entfernt die eigenen Dokumente der Varianten, sodass sie wieder die Dokumente des Hauptprodukts zeigen. Die Dateien bleiben im Medien-Modul."

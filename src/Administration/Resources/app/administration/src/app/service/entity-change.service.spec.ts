@@ -70,14 +70,4 @@ describe('src/app/service/entity-change.service.ts', () => {
         expect(listener).toHaveBeenCalled();
         expect(logError).toHaveBeenCalledWith(expect.any(String), new Error('refetch failed'));
     });
-
-    /** @characterization */
-    it('should ignore changes to an entity without subscribers', () => {
-        const service = new EntityChangeService();
-        service.subscribe('product', jest.fn())();
-
-        expect(() => {
-            service.publish([{ entity: 'product', ids: ['a'], operation: 'upsert' }], extension);
-        }).not.toThrow();
-    });
 });

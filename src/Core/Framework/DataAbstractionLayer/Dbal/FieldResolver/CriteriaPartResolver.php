@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldResolver;
 
 use Doctrine\DBAL\Connection;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
@@ -176,7 +177,11 @@ class CriteriaPartResolver
                 $aliasVersionId = $this->getVersionIdFieldForManyToOneRelation($reference, $definition);
                 $rootVersionId = $this->getVersionIdFieldForManyToOneRelation($definition, $reference, $field->getStorageName());
 
-                $versionWhere = ' AND #root#.`' . $rootVersionId . '` = #alias#.`' . $aliasVersionId . '`';
+                if ($definition->getFields()->getByStorageName($rootVersionId)) {
+                    $versionWhere = ' AND #root#.`' . $rootVersionId . '` = #alias#.`' . $aliasVersionId . '`';
+                } else {
+                    $versionWhere = ' AND #alias#.`' . $aliasVersionId . '` = UNHEX("' . Defaults::LIVE_VERSION . '")';
+                }
             }
 
             $parameters = [

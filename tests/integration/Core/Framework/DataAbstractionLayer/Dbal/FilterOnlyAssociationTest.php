@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
@@ -12,6 +13,13 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\CriteriaQueryBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\TermsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -28,6 +36,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\DataAbstractionLayerFieldTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -40,6 +49,9 @@ use Shopware\Core\Test\TestDefaults;
 #[Package('framework')]
 class FilterOnlyAssociationTest extends TestCase
 {
+    use DataAbstractionLayerFieldTestBehaviour {
+        tearDown as private tearDownDefinitions;
+    }
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
 
@@ -48,6 +60,12 @@ class FilterOnlyAssociationTest extends TestCase
     protected function setUp(): void
     {
         $this->ids = new IdsCollection();
+    }
+
+    protected function tearDown(): void
+    {
+        static::getContainer()->get(Connection::class)->executeStatement('DROP TEMPORARY TABLE IF EXISTS `_test_unversioned_product_reference`');
+        $this->tearDownDefinitions();
     }
 
     public function testExportEligibilityUsesExistsAndNotExistsAcrossKeysetPages(): void
@@ -404,7 +422,47 @@ class FilterOnlyAssociationTest extends TestCase
         $criteria = new Criteria([$this->ids->get('manufacturer')]);
         $criteria->addFilter(new EqualsFilter('products.id', $this->ids->get('child')));
 
+        $query = $this->buildQuery(clone $criteria, $context, static::getContainer()->get(ProductManufacturerDefinition::class));
+        static::assertStringContainsString('EXISTS (', $query->getSQL());
+        static::assertFalse($query->hasState(EntityDefinitionQueryHelper::HAS_TO_MANY_JOIN));
         static::assertSame([$this->ids->get('manufacturer')], array_values(static::getContainer()->get('product_manufacturer.repository')->searchIds($criteria, $context)->getIds()));
+    }
+
+    public function testUnversionedProductReferencesOnlyMatchLiveAssociations(): void
+    {
+        $context = Context::createDefaultContext();
+        $repository = static::getContainer()->get('product.repository');
+        $repository->create([
+            (new ProductBuilder($this->ids, 'live'))->price(10)->category('live-category')->build(),
+            (new ProductBuilder($this->ids, 'draft-only'))->price(10)->category('draft-category')->build(),
+        ], $context);
+        $repository->createVersion($this->ids->get('draft-only'), $context);
+        static::getContainer()->get('product_category.repository')->delete([[
+            'productId' => $this->ids->get('draft-only'),
+            'productVersionId' => Defaults::LIVE_VERSION,
+            'categoryId' => $this->ids->get('draft-category'),
+        ]], $context);
+
+        $definition = $this->registerDefinition(UnversionedProductReferenceDefinition::class);
+        $connection = static::getContainer()->get(Connection::class);
+        $connection->executeStatement('CREATE TEMPORARY TABLE `_test_unversioned_product_reference` (
+            `id` BINARY(16) NOT NULL PRIMARY KEY,
+            `product_id` BINARY(16) NOT NULL
+        )');
+        foreach (['live', 'draft-only'] as $product) {
+            $connection->insert($definition->getEntityName(), [
+                'id' => Uuid::fromHexToBytes($this->ids->get($product . '-reference')),
+                'product_id' => Uuid::fromHexToBytes($this->ids->get($product)),
+            ]);
+        }
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsAnyFilter('product.categories.id', $this->ids->getList(['live-category', 'draft-category'])));
+        $query = $this->buildQuery($criteria, $context, $definition);
+
+        static::assertStringContainsString('EXISTS (', $query->getSQL());
+        static::assertFalse($query->hasState(EntityDefinitionQueryHelper::HAS_TO_MANY_JOIN));
+        static::assertSame([Uuid::fromHexToBytes($this->ids->get('live-reference'))], $query->executeQuery()->fetchFirstColumn());
     }
 
     public function testAssociationSortingGroupingAndScoringKeepTheirJoin(): void
@@ -454,15 +512,36 @@ class FilterOnlyAssociationTest extends TestCase
         static::assertSame([$this->ids->get('both')], array_values(static::getContainer()->get('product.repository')->searchIds($criteria, $context)->getIds()));
     }
 
-    private function buildQuery(Criteria $criteria, Context $context): QueryBuilder
+    private function buildQuery(Criteria $criteria, Context $context, ?EntityDefinition $definition = null): QueryBuilder
     {
-        $definition = static::getContainer()->get(ProductDefinition::class);
+        $definition ??= static::getContainer()->get(ProductDefinition::class);
+        $root = $definition->getEntityName();
         $query = new QueryBuilder(static::getContainer()->get(Connection::class));
-        $query->addSelect('`product`.`id`', '`product`.`auto_increment`');
+        $query->addSelect('`' . $root . '`.`id`');
         static::getContainer()->get(CriteriaQueryBuilder::class)->build($query, $definition, $criteria, $context);
-        static::getContainer()->get(EntityDefinitionQueryHelper::class)->addGroupBy($definition, $criteria, $context, $query, 'product');
+        static::getContainer()->get(EntityDefinitionQueryHelper::class)->addGroupBy($definition, $criteria, $context, $query, $root);
 
         return $query;
+    }
+}
+
+/**
+ * @internal
+ */
+class UnversionedProductReferenceDefinition extends EntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return '_test_unversioned_product_reference';
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+            (new FkField('product_id', 'productId', ProductDefinition::class))->addFlags(new Required()),
+            new ManyToOneAssociationField('product', 'product_id', ProductDefinition::class),
+        ]);
     }
 }
 

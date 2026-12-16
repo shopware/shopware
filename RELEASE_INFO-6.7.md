@@ -561,7 +561,9 @@ Code that reacts to a write in another way than through these paths, for example
 The Admin API MCP server (`/api/_mcp`) has a new tool `shopware-entity-sync` in the `entity` toolset.
 It takes the operations of the Admin API sync endpoint (`POST /api/_action/sync`), so a client can write and delete many records, also on several entities, in one call.
 `dryRun` defaults to `true`: the whole batch runs in one transaction that is rolled back, so references between its operations are checked and nothing leaves the transaction.
-The result lists, for every record, whether it was inserted, updated or deleted, and an error names the operation, the record and the field.
+The result lists, for every record, whether it was inserted, updated or deleted.
+An error in a record, such as an unknown or read-only field or a value the DAL rejects, names the operation, the record and the field.
+An error the database reports for the whole write, such as a duplicate product number, names none of them.
 `indexingBehavior` accepts `use-queue-indexing`; `disable-indexing` is rejected.
 `skipTriggerFlow` works like the `sw-skip-trigger-flow` header.
 

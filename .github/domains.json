@@ -113,7 +113,10 @@
                 "src/Storefront/Resources/views/storefront/page/account/**",
                 "src/Storefront/Resources/views/storefront/component/account/**",
                 "src/Storefront/Resources/views/storefront/page/checkout/**",
-                "src/Storefront/Resources/views/storefront/component/{checkout,line-item,address,payment,shipping}/**"
+                "src/Storefront/Resources/views/storefront/component/{checkout,line-item,address,payment,shipping}/**",
+                "src/Storefront/Resources/app/storefront/src/plugin/{checkout,offcanvas-cart,address-manager,address-search}/**",
+                "src/Storefront/Resources/app/storefront/src/scss/page/{account,checkout}/**",
+                "src/Storefront/Resources/app/storefront/src/scss/component/_{line-item,payment-method,shipping-method,address-manager}.scss"
             ],
             "label": "domain/checkout",
             "overridesPackages": [
@@ -431,6 +434,7 @@
                 ".shopware-project.yml",
                 "src/Core/Framework/Plugin/Command/**",
                 "src/Administration/Resources/app/administration/extension-tooling/**",
+                "src/Administration/Resources/app/administration/scripts/extensionTooling/**",
                 "src/**/*.xsd",
                 "src/Core/Framework/App/Validation/**",
                 "src/Storefront/Resources/Schema/AdminApi/theme.json"

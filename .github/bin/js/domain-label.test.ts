@@ -86,6 +86,16 @@ test('the marker decides, unless a path rule overrides it', () => {
         `${STOREFRONT}/views/storefront/component/address/address-form.html.twig`,
         `${STOREFRONT}/views/storefront/component/payment/payment-method.html.twig`,
         `${STOREFRONT}/views/storefront/component/shipping/shipping-method.html.twig`,
+        `${STOREFRONT}/app/storefront/src/plugin/checkout/checkout-customer-storage.plugin.js`,
+        `${STOREFRONT}/app/storefront/src/plugin/offcanvas-cart/offcanvas-cart.plugin.js`,
+        `${STOREFRONT}/app/storefront/src/plugin/address-manager/address-manager.plugin.js`,
+        `${STOREFRONT}/app/storefront/src/plugin/address-search/address-search.plugin.js`,
+        `${STOREFRONT}/app/storefront/src/scss/page/account/_order-detail.scss`,
+        `${STOREFRONT}/app/storefront/src/scss/page/checkout/_cart.scss`,
+        `${STOREFRONT}/app/storefront/src/scss/component/_line-item.scss`,
+        `${STOREFRONT}/app/storefront/src/scss/component/_payment-method.scss`,
+        `${STOREFRONT}/app/storefront/src/scss/component/_shipping-method.scss`,
+        `${STOREFRONT}/app/storefront/src/scss/component/_address-manager.scss`,
     ]) {
         assert.equal(voteOf({ path, packageKey: null }, config)?.label, 'domain/checkout', path);
     }
@@ -129,6 +139,7 @@ test('a change to setup or validate/fix tooling touchpoints adds dx-tooling-impa
         'src/Storefront/Theme/Command/ThemeCompileCommand.php',
         'bin/console',
         'src/Administration/Resources/app/administration/extension-tooling/eslint.mjs',
+        'src/Administration/Resources/app/administration/scripts/extensionTooling/check.ts',
         'src/Core/Framework/App/Manifest/Schema/manifest-3.0.xsd',
         'src/Core/Framework/App/Validation/AppValidator.php',
         'src/Storefront/Resources/Schema/AdminApi/theme.json',

@@ -70,7 +70,7 @@ class Uuid
      */
     public static function fromBytesToHexList(array $bytesList): array
     {
-        return array_map(static function (string $bytes) {
+        return array_map(static function (string $bytes): string {
             return self::fromBytesToHex($bytes);
         }, $bytesList);
     }
@@ -84,7 +84,7 @@ class Uuid
      */
     public static function fromHexToBytesList(array $uuids): array
     {
-        return array_map(static function (string $uuid) {
+        return array_map(static function (string $uuid): string {
             return self::fromHexToBytes($uuid);
         }, $uuids);
     }

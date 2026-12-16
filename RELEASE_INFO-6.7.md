@@ -1005,6 +1005,7 @@ Plugins that need further elements skipped can extend it per slider, for example
     {{ parent() }}
 {% endblock %}
 ```
+
 ### Packaging unit next to the line item unit price
 
 Product line items now store the translated packaging unit of the product in the payload key `packUnit`.

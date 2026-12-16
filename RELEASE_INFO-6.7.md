@@ -1199,7 +1199,7 @@ The product bulk edit got a `Documents` card to add files to the selected produc
 The files are matched by their media, so a product that already has a file does not get it twice, and added files go after the documents each product already has.
 Replacing or removing can also reach the variants that removed the document inheritance, as long as their copy of a document still has the same name and file.
 Adding and replacing documents works in the default language only.
-In another language, clearing removes only the names and files the documents have in that language, so they show the ones of the language they fall back to.
+In another language, clearing removes only the version of the documents in that language, so the name and file of the fallback language are used instead.
 `sw-bulk-edit-product` got the Twig blocks `sw_bulk_edit_product_content_documents_card` and `sw_bulk_edit_product_content_documents`, rendered by the new private component `sw-bulk-edit-product-documents`.
 
 ### Captions for videos in the Media module

@@ -3,6 +3,7 @@
 namespace Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateMedia;
 
 use Shopware\Core\Content\Media\MediaCollection;
+use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
 
@@ -19,12 +20,12 @@ class MailTemplateMediaCollection extends EntityCollection
      */
     public function getMailTemplateIds(): array
     {
-        return $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateAttachment) => $mailTemplateAttachment->getMailTemplateId());
+        return $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateAttachment): string => $mailTemplateAttachment->getMailTemplateId());
     }
 
     public function filterByMailTemplateId(string $id): self
     {
-        return $this->filter(static fn (MailTemplateMediaEntity $mailTemplateMedia) => $mailTemplateMedia->getMailTemplateId() === $id);
+        return $this->filter(static fn (MailTemplateMediaEntity $mailTemplateMedia): bool => $mailTemplateMedia->getMailTemplateId() === $id);
     }
 
     /**
@@ -32,18 +33,18 @@ class MailTemplateMediaCollection extends EntityCollection
      */
     public function getMediaIds(): array
     {
-        return $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateMedia) => $mailTemplateMedia->getMediaId());
+        return $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateMedia): string => $mailTemplateMedia->getMediaId());
     }
 
     public function filterByMediaId(string $id): self
     {
-        return $this->filter(static fn (MailTemplateMediaEntity $mailTemplateMedia) => $mailTemplateMedia->getMediaId() === $id);
+        return $this->filter(static fn (MailTemplateMediaEntity $mailTemplateMedia): bool => $mailTemplateMedia->getMediaId() === $id);
     }
 
     public function getMedia(): MediaCollection
     {
         return new MediaCollection(
-            $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateMedia) => $mailTemplateMedia->getMedia())
+            $this->fmap(static fn (MailTemplateMediaEntity $mailTemplateMedia): ?MediaEntity => $mailTemplateMedia->getMedia())
         );
     }
 

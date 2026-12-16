@@ -52,7 +52,7 @@ class ResolveListingIdsExtensionTest extends TestCase
         $result = (new ExtensionDispatcher($dispatcher))->publish(
             name: ResolveListingIdsExtension::NAME,
             extension: $extension,
-            function: static function () {
+            function: static function (): IdSearchResult {
                 return IdSearchResult::fromIds(['core-id'], new Criteria(), Context::createDefaultContext());
             }
         );

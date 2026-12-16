@@ -12,6 +12,9 @@ use Shopware\Core\Checkout\Customer\Rule\DaysSinceFirstLoginRule;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 
 /**
  * @internal
@@ -31,6 +34,16 @@ class DaysSinceFirstLoginRuleTest extends TestCase
     public function testGetName(): void
     {
         static::assertSame('customerDaysSinceFirstLogin', $this->rule->getName());
+    }
+
+    public function testGetDaysPassedConstraints(): void
+    {
+        $constraints = $this->rule->getConstraints();
+
+        static::assertEquals([
+            new NotBlank(),
+            new AtLeastOneOf([new Type('float'), new Type('int')]),
+        ], $constraints['daysPassed']);
     }
 
     #[DataProvider('getCaseTestMatchValues')]

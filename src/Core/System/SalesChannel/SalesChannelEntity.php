@@ -6,7 +6,7 @@ use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupCollect
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerGroup\CustomerGroupEntity;
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerWishlist\CustomerWishlistCollection;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
-use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfig\DocumentBaseConfigDefinition;
+use Shopware\Core\Checkout\DocumentV2\Aggregate\DocumentBaseConfigSalesChannel\DocumentBaseConfigSalesChannelCollection;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Payment\PaymentMethodCollection;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
@@ -28,6 +28,8 @@ use Shopware\Core\Content\Seo\SeoUrlTemplate\SeoUrlTemplateCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Country\CountryCollection;
@@ -67,7 +69,7 @@ class SalesChannelEntity extends Entity
 
     protected string $navigationCategoryVersionId;
 
-    protected int $navigationCategoryDepth;
+    protected int $navigationCategoryDepth = 2;
 
     /**
      * @var array<string, mixed>|null
@@ -80,7 +82,7 @@ class SalesChannelEntity extends Entity
 
     protected ?CmsPageEntity $homeCmsPage = null;
 
-    protected bool $homeEnabled;
+    protected ?bool $homeEnabled = true;
 
     protected ?string $homeName = null;
 
@@ -113,9 +115,9 @@ class SalesChannelEntity extends Entity
      */
     protected ?array $configuration = null;
 
-    protected bool $active;
+    protected bool $active = true;
 
-    protected bool $maintenance;
+    protected bool $maintenance = false;
 
     /**
      * @var list<string>|null
@@ -129,7 +131,7 @@ class SalesChannelEntity extends Entity
      */
     protected ?array $maintenanceIpWhitelist = null;
 
-    protected string $taxCalculationType;
+    protected string $taxCalculationType = SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL;
 
     protected ?SalesChannelTypeEntity $type = null;
 
@@ -181,7 +183,7 @@ class SalesChannelEntity extends Entity
 
     protected ?PromotionSalesChannelCollection $promotionSalesChannels = null;
 
-    protected ?DocumentBaseConfigDefinition $documentBaseConfigSalesChannels = null;
+    protected ?DocumentBaseConfigSalesChannelCollection $documentBaseConfigSalesChannels = null;
 
     protected ?ProductReviewCollection $productReviews = null;
 
@@ -200,7 +202,7 @@ class SalesChannelEntity extends Entity
 
     protected ?SalesChannelFileCollection $salesChannelFiles = null;
 
-    protected bool $hreflangActive;
+    protected ?bool $hreflangActive = null;
 
     protected ?string $hreflangDefaultDomainId = null;
 
@@ -218,7 +220,7 @@ class SalesChannelEntity extends Entity
 
     protected ?LandingPageCollection $landingPages = null;
 
-    protected MeasurementUnits $measurementUnits;
+    protected ?MeasurementUnits $measurementUnits = null;
 
     protected ?string $businessTimeZone = null;
 
@@ -237,6 +239,7 @@ class SalesChannelEntity extends Entity
         return $this->mailHeaderFooterId;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'mailHeaderFooterId', newType: '?string')]
     public function setMailHeaderFooterId(string $mailHeaderFooterId): void
     {
         $this->mailHeaderFooterId = $mailHeaderFooterId;
@@ -353,6 +356,7 @@ class SalesChannelEntity extends Entity
     /**
      * @param array<mixed> $configuration
      */
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'configuration', newType: '?array')]
     public function setConfiguration(array $configuration): void
     {
         $this->configuration = $configuration;
@@ -430,6 +434,7 @@ class SalesChannelEntity extends Entity
         return $this->currency;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'currency', newType: '?' . CurrencyEntity::class)]
     public function setCurrency(CurrencyEntity $currency): void
     {
         $this->currency = $currency;
@@ -440,6 +445,7 @@ class SalesChannelEntity extends Entity
         return $this->language;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'language', newType: '?' . LanguageEntity::class)]
     public function setLanguage(LanguageEntity $language): void
     {
         $this->language = $language;
@@ -450,6 +456,7 @@ class SalesChannelEntity extends Entity
         return $this->paymentMethod;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'paymentMethod', newType: '?' . PaymentMethodEntity::class)]
     public function setPaymentMethod(PaymentMethodEntity $paymentMethod): void
     {
         $this->paymentMethod = $paymentMethod;
@@ -460,6 +467,7 @@ class SalesChannelEntity extends Entity
         return $this->shippingMethod;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'shippingMethod', newType: '?' . ShippingMethodEntity::class)]
     public function setShippingMethod(ShippingMethodEntity $shippingMethod): void
     {
         $this->shippingMethod = $shippingMethod;
@@ -470,6 +478,7 @@ class SalesChannelEntity extends Entity
         return $this->country;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'country', newType: '?' . CountryEntity::class)]
     public function setCountry(CountryEntity $country): void
     {
         $this->country = $country;
@@ -510,6 +519,7 @@ class SalesChannelEntity extends Entity
         return $this->type;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'type', newType: '?' . SalesChannelTypeEntity::class)]
     public function setType(SalesChannelTypeEntity $type): void
     {
         $this->type = $type;
@@ -590,6 +600,7 @@ class SalesChannelEntity extends Entity
         return $this->navigationCategory;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'navigationCategory', newType: '?' . CategoryEntity::class)]
     public function setNavigationCategory(CategoryEntity $navigationCategory): void
     {
         $this->navigationCategory = $navigationCategory;
@@ -631,11 +642,14 @@ class SalesChannelEntity extends Entity
         $this->homeCmsPage = $homeCmsPage;
     }
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?bool')]
     public function getHomeEnabled(): bool
     {
-        return $this->homeEnabled;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->homeEnabled ?? true;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'homeEnabled', newType: '?bool')]
     public function setHomeEnabled(bool $homeEnabled): void
     {
         $this->homeEnabled = $homeEnabled;
@@ -706,6 +720,7 @@ class SalesChannelEntity extends Entity
         return $this->customerGroup;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'customerGroup', newType: '?' . CustomerGroupEntity::class)]
     public function setCustomerGroup(CustomerGroupEntity $customerGroup): void
     {
         $this->customerGroup = $customerGroup;
@@ -746,6 +761,7 @@ class SalesChannelEntity extends Entity
         return $this->footerCategoryId;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'footerCategoryId', newType: '?string')]
     public function setFooterCategoryId(string $footerCategoryId): void
     {
         $this->footerCategoryId = $footerCategoryId;
@@ -756,6 +772,7 @@ class SalesChannelEntity extends Entity
         return $this->serviceCategoryId;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'serviceCategoryId', newType: '?string')]
     public function setServiceCategoryId(string $serviceCategoryId): void
     {
         $this->serviceCategoryId = $serviceCategoryId;
@@ -766,6 +783,7 @@ class SalesChannelEntity extends Entity
         return $this->footerCategory;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'footerCategory', newType: '?' . CategoryEntity::class)]
     public function setFooterCategory(CategoryEntity $footerCategory): void
     {
         $this->footerCategory = $footerCategory;
@@ -776,17 +794,18 @@ class SalesChannelEntity extends Entity
         return $this->serviceCategory;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'serviceCategory', newType: '?' . CategoryEntity::class)]
     public function setServiceCategory(CategoryEntity $serviceCategory): void
     {
         $this->serviceCategory = $serviceCategory;
     }
 
-    public function getDocumentBaseConfigSalesChannels(): ?DocumentBaseConfigDefinition
+    public function getDocumentBaseConfigSalesChannels(): ?DocumentBaseConfigSalesChannelCollection
     {
         return $this->documentBaseConfigSalesChannels;
     }
 
-    public function setDocumentBaseConfigSalesChannels(DocumentBaseConfigDefinition $documentBaseConfigSalesChannels): void
+    public function setDocumentBaseConfigSalesChannels(DocumentBaseConfigSalesChannelCollection $documentBaseConfigSalesChannels): void
     {
         $this->documentBaseConfigSalesChannels = $documentBaseConfigSalesChannels;
     }
@@ -842,6 +861,7 @@ class SalesChannelEntity extends Entity
     /**
      * @param list<string> $paymentMethodIds
      */
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'paymentMethodIds', newType: '?array')]
     public function setPaymentMethodIds(array $paymentMethodIds): void
     {
         $this->paymentMethodIds = $paymentMethodIds;
@@ -877,11 +897,14 @@ class SalesChannelEntity extends Entity
         $this->navigationCategoryDepth = $navigationCategoryDepth;
     }
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?bool')]
     public function isHreflangActive(): bool
     {
-        return $this->hreflangActive;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->hreflangActive ?? false;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'hreflangActive', newType: '?bool')]
     public function setHreflangActive(bool $hreflangActive): void
     {
         $this->hreflangActive = $hreflangActive;
@@ -962,6 +985,7 @@ class SalesChannelEntity extends Entity
         return $this->wishlists;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'wishlists', newType: '?' . CustomerWishlistCollection::class)]
     public function setWishlists(CustomerWishlistCollection $wishlists): void
     {
         $this->wishlists = $wishlists;
@@ -1017,11 +1041,14 @@ class SalesChannelEntity extends Entity
         $this->serviceCategoryVersionId = $serviceCategoryVersionId;
     }
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?' . MeasurementUnits::class)]
     public function getMeasurementUnits(): MeasurementUnits
     {
-        return $this->measurementUnits;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->measurementUnits ?? MeasurementUnits::createDefaultUnits();
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'measurementUnits', newType: '?' . MeasurementUnits::class)]
     public function setMeasurementUnits(MeasurementUnits $measurementUnits): void
     {
         $this->measurementUnits = $measurementUnits;

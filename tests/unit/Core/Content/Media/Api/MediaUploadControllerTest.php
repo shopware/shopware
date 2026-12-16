@@ -31,7 +31,12 @@ class MediaUploadControllerTest extends TestCase
     /**
      * @var list<string>
      */
-    public static array $createdTempFiles = [];
+    public static array $requestedTempFiles = [];
+
+    /**
+     * @var list<string>
+     */
+    public static array $unlinkedTempFiles = [];
 
     private FileSaver&Stub $fileSaver;
 
@@ -52,14 +57,8 @@ class MediaUploadControllerTest extends TestCase
     protected function tearDown(): void
     {
         self::$simulateFailedTempnam = false;
-
-        foreach (self::$createdTempFiles as $tempFile) {
-            if (is_file($tempFile)) {
-                unlink($tempFile);
-            }
-        }
-
-        self::$createdTempFiles = [];
+        self::$requestedTempFiles = [];
+        self::$unlinkedTempFiles = [];
     }
 
     public function testRemoveNonPrintingCharactersInFileNameBeforeUpload(): void
@@ -97,6 +96,9 @@ class MediaUploadControllerTest extends TestCase
         );
 
         $mediaUploadController->upload($request, $mediaId, $context, $this->responseFactory);
+
+        static::assertCount(1, self::$requestedTempFiles);
+        static::assertSame(self::$requestedTempFiles, self::$unlinkedTempFiles);
     }
 
     public function testRemoveNonPrintingCharactersInFileNameBeforeRename(): void
@@ -255,7 +257,7 @@ class MediaUploadControllerTest extends TestCase
             static::assertSame(MediaException::illegalFileName("\xFF\xFE", 'Path encoding is invalid')->getMessage(), $e->getMessage());
         }
 
-        static::assertSame([], self::$createdTempFiles);
+        static::assertSame([], self::$requestedTempFiles);
     }
 
     public function testRenameThrowsOnIllegalFileName(): void
@@ -299,11 +301,16 @@ function tempnam(string $dir, string $prefix): string|false
         return false;
     }
 
-    $tempFile = \tempnam($dir, $prefix);
-
-    if (\is_string($tempFile)) {
-        MediaUploadControllerTest::$createdTempFiles[] = $tempFile;
-    }
+    // a path that is never created, the controller only hands it on and removes it
+    $tempFile = $dir . '/' . $prefix . uniqid('media-upload-controller-test-', true);
+    MediaUploadControllerTest::$requestedTempFiles[] = $tempFile;
 
     return $tempFile;
+}
+
+function unlink(string $filename): bool
+{
+    MediaUploadControllerTest::$unlinkedTempFiles[] = $filename;
+
+    return true;
 }

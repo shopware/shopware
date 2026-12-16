@@ -44,7 +44,7 @@ class PriceCollectionFacade implements \IteratorAggregate, \Countable
     /**
      * The `change()` function allows a complete overwrite of the product quantity prices
      *
-     * @param list<array{to: int|'', price: PriceCollection}> $changes
+     * @param list<array{to: int|''|null, price: PriceCollection}> $changes
      *
      * @example pricing-cases/product-pricing.twig 40 5 Overwrite the product prices with a new quantity price graduation
      */
@@ -52,10 +52,9 @@ class PriceCollectionFacade implements \IteratorAggregate, \Countable
     {
         $mapped = [];
         foreach ($changes as $change) {
-            $mapped[$change['to']] = $change['price'];
+            $mapped[$change['to'] ?? ''] = $change['price'];
         }
 
-        // check for "null" value
         if (!\array_key_exists('', $mapped)) {
             throw ProductException::invalidPriceDefinition();
         }
@@ -92,7 +91,7 @@ class PriceCollectionFacade implements \IteratorAggregate, \Countable
     public function getIterator(): \Traversable
     {
         return new \ArrayIterator(
-            $this->prices->map(function (CalculatedPrice $price) {
+            $this->prices->map(function (CalculatedPrice $price): PriceFacade {
                 return new PriceFacade($this->product, $price, $this->priceStubs, $this->context);
             })
         );

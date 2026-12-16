@@ -6,23 +6,29 @@
  */
 import type { FlagContext } from '../model/flag-states';
 import { KINDS } from '../model/members';
-import type { GlobalUnit, Model, RegisteredUnit, ServiceUnit, StoreUnit } from '../model/model';
+import type { GlobalUnit, Model, ModuleUnit, RegisteredUnit, ServiceUnit, StoreUnit } from '../model/model';
 import { memberSections } from './print-members';
 import { flagStateMarker, line, markerLabels, notesSection, printOutline, printReportFile } from './report-outline';
 import type { Line } from './report-outline';
 
 /**
  * How the reports name a kind of unit. `facets` is what the header line says about a unit besides its name,
- * its visibility and the language of its source.
+ * its visibility and the language of its source, and `details` are the lines of the header that only this kind
+ * has.
  */
 interface ReportKind<Unit extends RegisteredUnit> {
     word: string;
     plural: string;
     units: (model: Model) => Unit[];
     facets: (unit: Unit) => string[];
+    details?: (unit: Unit) => string[];
 }
 
-function header<Unit extends RegisteredUnit>({ word, facets }: ReportKind<Unit>, unit: Unit, flags: FlagContext): Line[] {
+function header<Unit extends RegisteredUnit>(
+    { word, facets, details = () => [] }: ReportKind<Unit>,
+    unit: Unit,
+    flags: FlagContext,
+): Line[] {
     return [
         line(
             [
@@ -37,6 +43,7 @@ function header<Unit extends RegisteredUnit>({ word, facets }: ReportKind<Unit>,
         line(`  registered ${unit.registeredIn}`),
         line(`  source ${unit.source}`),
         ...(unit.visibility === 'private' ? [line(`  visibility-source ${unit.visibilitySource}`)] : []),
+        ...details(unit).map((detail) => line(`  ${detail}`)),
     ];
 }
 
@@ -102,6 +109,17 @@ const REPORTED: readonly Reported[] = [
         units: ({ globals }) => globals,
         facets: ({ shape }) => [shape],
     }),
+    reported<ModuleUnit>({
+        word: 'module',
+        plural: 'modules',
+        units: ({ modules }) => modules,
+        facets: ({ type }) => (type === null ? [] : [type]),
+        details: ({ entity, title, routePrefix }) => [
+            ...(entity === null ? [] : [`entity ${entity}`]),
+            ...(title === null ? [] : [`title ${title}`]),
+            `routes ${routePrefix.name}.* -> /${routePrefix.path}/*`,
+        ],
+    }),
 ];
 
 /**
@@ -111,6 +129,15 @@ const REPORTED: readonly Reported[] = [
  */
 export function printRegisteredReports(model: Model): [string, string][] {
     return REPORTED.flatMap(({ reports }) => reports(model));
+}
+
+/**
+ * @private
+ *
+ * Every registered unit of the model, whatever its kind.
+ */
+export function registeredUnits(model: Model): RegisteredUnit[] {
+    return REPORTED.flatMap(({ units }) => units(model));
 }
 
 /**

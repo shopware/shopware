@@ -46,6 +46,27 @@ class HasherTest extends TestCase
         static::assertSame($expectedHash, bin2hex($result));
     }
 
+    public function testHashSecretBinaryProducesASha256Digest(): void
+    {
+        $digest = Hasher::hashSecretBinary('foobar');
+
+        static::assertSame(32, \strlen($digest));
+        static::assertSame(hash('sha256', 'foobar', true), $digest);
+        static::assertSame(
+            'c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2',
+            bin2hex($digest)
+        );
+    }
+
+    public function testHashSecretBinaryIgnoresTheWeakDefaultAlgorithm(): void
+    {
+        $weak = Hasher::hashBinary('foobar');
+        $secret = Hasher::hashSecretBinary('foobar');
+
+        static::assertNotSame($weak, $secret);
+        static::assertNotSame(\strlen($weak), \strlen($secret));
+    }
+
     public static function hashProvider(): \Generator
     {
         yield 'default algo' => ['data' => 'foobar', 'algo' => null, 'expectedHash' => '3c9e102628997f44ac87b0b131c6992d'];

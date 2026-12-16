@@ -187,6 +187,16 @@ blocks
     sw_product_detail_language_switch
     sw_product_detail_sidebar
 
+position-ids
+  sw-product-detail  tabs  host=sw-tabs>mt-tabs  block=sw_product_detail_content_tabs  [until v6.8.0]
+  sw-product-detail  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_product_detail_content_tabs  [until v6.8.0]
+  sw-product-detail  tabs  host=mt-tabs  block=sw_product_detail_content_mt_tabs  [from v6.8.0]
+  sw-product-detail__before-content  componentSection  host=sw-extension-component-section  block=sw_product_detail_content
+
+data-sets
+  sw-product-detail__cmsPage  path=currentPage
+  sw-product-detail__product  path=product
+
 notes
   unresolved computed ...mapPageErrors(errorConfiguration)
 ```

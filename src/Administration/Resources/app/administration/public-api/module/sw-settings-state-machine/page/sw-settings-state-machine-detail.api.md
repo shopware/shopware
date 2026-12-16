@@ -56,6 +56,11 @@ blocks
 crossings
   v-if  sw_settings_state_machine_detail_content_card -> sw_settings_state_machine_detail_content
 
+position-ids
+  sw-settings-state-machine-detail-content  card  host=mt-card  block=sw_settings_state_machine_detail_content_card
+  sw-settings-state-machine-detail-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_state_machine_detail_content_card
+  sw-settings-state-machine-detail-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_state_machine_detail_content_card
+
 refs
   stateMachineStateList  -> sw-settings-state-machine-state-list  block=sw_settings_state_machine_detail_content_list
 ```

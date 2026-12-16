@@ -12,7 +12,6 @@ use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityD
 use Shopware\Core\Content\Product\SalesChannel\Review\ProductReviewSaveRoute;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RoutingException;
@@ -20,8 +19,8 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -191,15 +190,7 @@ class ProductReviewSaveRouteTest extends TestCase
     {
         Feature::skipTestIfInActive('v6.8.0.0', $this);
 
-        try {
-            $this->createReviewThroughRepository($points);
-            static::fail('Points outside 1 to 5 have to be rejected');
-        } catch (WriteException $exception) {
-            $violation = $exception->getExceptions()[0] ?? null;
-
-            static::assertInstanceOf(WriteConstraintViolationException::class, $violation);
-            static::assertSame(Range::NOT_IN_RANGE_ERROR, $violation->getViolations()->get(0)->getCode());
-        }
+        WriteViolations::assertRejectedAt(['/0/points' => Range::NOT_IN_RANGE_ERROR], fn () => $this->createReviewThroughRepository($points));
 
         $this->assertReviewCount(0);
     }

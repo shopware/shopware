@@ -69,6 +69,7 @@ jobs:
           install: true
           install-admin: true
           install-storefront: true
+          php-version: "8.5"
 
       - name: Install Playwright dependencies
         working-directory: tests/acceptance

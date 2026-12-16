@@ -245,6 +245,47 @@ class McpToolFeatureDefinitionTest extends TestCase
         );
     }
 
+    public function testAToolThatOnlyAddsDataMayRequireCreateAndUpdatePrivileges(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        $manifest = AppFixture::createManifest();
+        $manifest->addPermissions(['product' => ['read', 'create', 'update']]);
+
+        $this->definition->validate(
+            [$this->tool(['product:read', 'product:create', 'product:update'], readOnly: false, destructive: false)],
+            AppFixture::createInstallContext(AppFixture::createAppEntity(), $manifest),
+        );
+    }
+
+    public function testAToolThatOnlyAddsDataMayNotRequireADeletePrivilege(): void
+    {
+        $this->expectException(AppException::class);
+        $this->expectExceptionMessageMatches('/Tool "annotated" is marked destructive="false" but requires the delete privilege\(s\) "product:delete"/');
+
+        $manifest = AppFixture::createManifest();
+        $manifest->addPermissions(['product' => ['read', 'delete']]);
+
+        $this->definition->validate(
+            [$this->tool(['product:read', 'product:delete'], destructive: false)],
+            AppFixture::createInstallContext(AppFixture::createAppEntity(), $manifest),
+        );
+    }
+
+    public function testAReadOnlyToolThatOnlyAddsDataMayNotRequireAWritePrivilege(): void
+    {
+        $this->expectException(AppException::class);
+        $this->expectExceptionMessageMatches('/requires the delete privilege\(s\) "product:delete".* is marked read-only="true" but requires the non-read privilege\(s\) "product:delete"/');
+
+        $manifest = AppFixture::createManifest();
+        $manifest->addPermissions(['product' => ['read', 'delete']]);
+
+        $this->definition->validate(
+            [$this->tool(['product:delete'], readOnly: true, destructive: false)],
+            AppFixture::createInstallContext(AppFixture::createAppEntity(), $manifest),
+        );
+    }
+
     /**
      * @param list<string> $requiredPrivileges
      */

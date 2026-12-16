@@ -29,6 +29,8 @@ use Shopware\Core\Framework\Log\Package;
  *   session state or other data no privilege covers, such as a cart, which is not a DAL entity and has no privilege.
  * - A tool with `readOnlyHint: true` must not declare a privilege that is not a `:read` privilege.
  *   Clients skip the confirmation for a read-only tool, so the hint must not promise more than the privileges allow.
+ * - A tool with `destructiveHint: false` must not declare a `:delete` privilege, conditional ones included.
+ *   Other write privileges are not checked, because `:create` and `:update` also serve additive changes.
  *
  * A tool without declared privileges (`#[McpToolRequiresNoPrivilege]`) says nothing about reading or writing, so
  * only the second check applies to it, and it has nothing to check. A declaration or an annotation the rule cannot
@@ -95,7 +97,26 @@ class McpToolReadOnlyAnnotationRule implements Rule
         }
 
         $privileges = $this->declaredPrivileges($class);
-        if ($privileges === null || $privileges === [] || $readOnly === self::UNREADABLE) {
+        if ($privileges === null || $privileges === []) {
+            return [];
+        }
+
+        $deletePrivileges = array_values(array_filter($privileges, static fn (string $privilege): bool => str_ends_with($privilege, ':delete')));
+
+        if ($deletePrivileges !== [] && $this->hint($annotations, 'destructiveHint') === self::NOT_READ_ONLY) {
+            return [
+                RuleErrorBuilder::message(\sprintf(
+                    'MCP tool %s is annotated destructiveHint: false but declares the delete privilege(s) "%s". A tool that can remove records is destructive, set destructiveHint: true.',
+                    $className,
+                    implode('", "', $deletePrivileges),
+                ))
+                    ->identifier(self::IDENTIFIER)
+                    ->line($tool->getStartLine())
+                    ->build(),
+            ];
+        }
+
+        if ($readOnly === self::UNREADABLE) {
             return [];
         }
 

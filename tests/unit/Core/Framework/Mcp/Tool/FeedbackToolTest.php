@@ -28,12 +28,9 @@ class FeedbackToolTest extends TestCase
     {
         $this->environment = static::createStub(McpFeedbackEnvironment::class);
         $this->environment->method('unknownTools')->willReturnCallback(
-            static fn (array $names): array => array_values(array_diff($names, ['shopware-entity-search', 'shopware-entity-upsert', 'acmeshop-lookup'])),
+            static fn (array $names): array => array_values(array_diff($names, ['shopware-entity-search', 'shopware-entity-upsert', 'acme-report-revenue'])),
         );
-        $this->environment->method('reportedToolName')->willReturnCallback(
-            static fn (string $name): string => $name === 'acmeshop-lookup' ? McpFeedbackEnvironment::CUSTOM_APP_TOOL : $name,
-        );
-        $this->environment->method('shopLiterals')->willReturn(['customer-shop.example', 'acmeshop-lookup', 'AcmeShop']);
+        $this->environment->method('shopLiterals')->willReturn(['customer-shop.example']);
         $this->environment->method('describe')->willReturn([
             'shopwareVersion' => '6.7.11.1',
             'protocolVersion' => '2025-06-18',
@@ -201,22 +198,26 @@ class FeedbackToolTest extends TestCase
         static::assertSame('Set the limit and the filters', $result->data['report']['goal'], 'names are no values, so they stay');
     }
 
-    public function testReplacesTheToolsOfCustomExtensionsByAMarker(): void
+    public function testKeepsTheNamesOfCustomPluginToolsAndTheirPlugin(): void
     {
         $result = $this->tool()(
             category: 'error',
-            goal: 'Look up stock with acmeshop-lookup of AcmeShop',
-            steps: [['tool' => 'acmeshop-lookup', 'outcome' => 'error']],
-            errors: [['code' => 'tool_error', 'message' => 'AcmeShop failed', 'tool' => 'acmeshop-lookup']],
+            goal: 'Get the revenue with acme-report-revenue of AcmeMcpPlugin',
+            steps: [['tool' => 'acme-report-revenue', 'outcome' => 'error']],
+            errors: [['code' => 'tool_error', 'message' => 'AcmeMcpPlugin failed', 'tool' => 'acme-report-revenue']],
         );
 
         static::assertIsArray($result->data);
         $report = $result->data['report'];
-        static::assertSame('Look up stock with [redacted] of [redacted]', $report['goal']);
-        static::assertSame(McpFeedbackEnvironment::CUSTOM_APP_TOOL, $report['steps'][0]['tool']);
-        static::assertSame(McpFeedbackEnvironment::CUSTOM_APP_TOOL, $report['errors'][0]['tool']);
-        static::assertSame('[redacted] failed', $report['errors'][0]['message']);
-        static::assertStringNotContainsStringIgnoringCase('acmeshop', rawurldecode($result->data['feedbackUrl']));
+        static::assertSame('Get the revenue with acme-report-revenue of AcmeMcpPlugin', $report['goal']);
+        static::assertSame('acme-report-revenue', $report['steps'][0]['tool']);
+        static::assertSame('acme-report-revenue', $report['errors'][0]['tool']);
+        static::assertSame('AcmeMcpPlugin failed', $report['errors'][0]['message']);
+        static::assertSame([['type' => 'plugin', 'name' => 'AcmeMcpPlugin']], $report['environment']['extensions']);
+
+        $link = rawurldecode($result->data['feedbackUrl']);
+        static::assertStringContainsString('acme-report-revenue', $link);
+        static::assertStringContainsString('plugin AcmeMcpPlugin', $link);
     }
 
     public function testRemovesTheValuesOfErrorParametersFromEveryField(): void
@@ -305,7 +306,6 @@ class FeedbackToolTest extends TestCase
     {
         $environment = static::createStub(McpFeedbackEnvironment::class);
         $environment->method('unknownTools')->willReturn([]);
-        $environment->method('reportedToolName')->willReturnArgument(0);
         $environment->method('shopLiterals')->willReturn([]);
         $environment->method('describe')->willReturn([
             'shopwareVersion' => '6.7.11.1',

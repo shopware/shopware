@@ -151,7 +151,7 @@ class FeedbackTool extends McpToolResponse
             'category' => $category,
             'goal' => $goalText,
             'steps' => array_map(fn (array $step): array => [
-                'tool' => $this->environment->reportedToolName($step['tool']),
+                'tool' => $step['tool'],
                 'outcome' => $this->scrubber->scrub($step['outcome'], self::MAX_STEP_OUTCOME_LENGTH, $literals),
             ], $parsedSteps),
             'errors' => array_map(fn (array $error): array => $this->scrubError($error, $literals), $parsedErrors),
@@ -245,7 +245,7 @@ class FeedbackTool extends McpToolResponse
         ];
 
         if ($error['tool'] !== null) {
-            $scrubbed['tool'] = $this->environment->reportedToolName($error['tool']);
+            $scrubbed['tool'] = $error['tool'];
         }
 
         return $scrubbed;

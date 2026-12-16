@@ -20,6 +20,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestExceptio
 use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\FrameworkException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Exception\McpDryRunRollbackFailedException;
 use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
@@ -176,6 +177,24 @@ class McpToolResponseTest extends TestCase
             static::assertSame(McpException::DRY_RUN_ROLLBACK_FAILED, $thrown->getErrorCode());
             static::assertSame('Dry-run rollback failed: data may have been persisted.', $thrown->getMessage());
             static::assertSame($cause, $thrown->getPrevious());
+            static::assertInstanceOf(McpDryRunRollbackFailedException::class, $thrown);
+            static::assertNull($thrown->getOperationException());
+        }
+    }
+
+    public function testDryRunKeepsTheFailureOfTheOperationWhenTheRollbackFailsToo(): void
+    {
+        $rollbackException = new \RuntimeException('SQLSTATE[HY000]: rollback failed');
+        $operationException = new \RuntimeException('boom inside operation');
+        $connection = static::createStub(Connection::class);
+        $connection->method('rollBack')->willThrowException($rollbackException);
+
+        try {
+            (new TestTool())->callDryRun($connection, $this->createContext(), static fn (): McpToolResult => throw $operationException);
+            static::fail('A failed rollback must reach McpToolResultReferenceHandler.');
+        } catch (McpDryRunRollbackFailedException $thrown) {
+            static::assertSame($rollbackException, $thrown->getPrevious());
+            static::assertSame($operationException, $thrown->getOperationException());
         }
     }
 

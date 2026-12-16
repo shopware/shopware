@@ -89,6 +89,7 @@ A tool that wants its own message sends it with a `ToolCallException` or returns
 
 A dry run fails with the same error as the write, because the operation is rolled back and the exception is rethrown to the same handler.
 A failed rollback is reported as `internal_error` with the message "Dry-run rollback failed: data may have been persisted."
+The rollback exception goes to the `mcp` log, and so does the exception of the operation when it failed too, as it is often the cause.
 
 ## Reporting an error
 

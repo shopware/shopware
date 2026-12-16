@@ -632,6 +632,9 @@
                 "user_recovery_client": {
                     "$ref": "#/definitions/rate_limiter_config"
                 },
+                "user_recovery_token": {
+                    "$ref": "#/definitions/rate_limiter_config"
+                },
                 "contact_form": {
                     "$ref": "#/definitions/rate_limiter_config"
                 },

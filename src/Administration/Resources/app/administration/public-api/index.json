@@ -4497,6 +4497,7 @@
                 "sw_customer_card_slot_actions",
                 "sw_customer_card_slot_default",
                 "sw_customer_card_slot_metadata_additional",
+                "sw_customer_card_vat_id_warning",
                 "sw_customer_card_vat_ids",
                 "sw_custsomer_card_metadata_customer_name_label"
             ]
@@ -12498,6 +12499,7 @@
                 "sw_sales_channel_detail_base_general_input_product_comparison_file_format",
                 "sw_sales_channel_detail_base_general_input_product_comparison_filename",
                 "sw_sales_channel_detail_base_general_input_product_comparison_generate_by_cronjob",
+                "sw_sales_channel_detail_base_general_input_product_comparison_include_inactive_products",
                 "sw_sales_channel_detail_base_general_input_product_comparison_include_variants",
                 "sw_sales_channel_detail_base_general_input_product_comparison_interval",
                 "sw_sales_channel_detail_base_general_input_product_comparison_last_generation",
@@ -12644,6 +12646,7 @@
                 "sw_sales_channel_detail_base_general_input_product_comparison_file_format",
                 "sw_sales_channel_detail_base_general_input_product_comparison_filename",
                 "sw_sales_channel_detail_base_general_input_product_comparison_generate_by_cronjob",
+                "sw_sales_channel_detail_base_general_input_product_comparison_include_inactive_products",
                 "sw_sales_channel_detail_base_general_input_product_comparison_include_variants",
                 "sw_sales_channel_detail_base_general_input_product_comparison_interval",
                 "sw_sales_channel_detail_base_general_input_product_comparison_last_generation",
@@ -14006,6 +14009,7 @@
                 "sw_settings_language_list_search_bar",
                 "sw_settings_language_list_smart_bar_actions",
                 "sw_settings_language_list_smart_bar_actions_add",
+                "sw_settings_language_list_smart_bar_actions_translation_source",
                 "sw_settings_language_list_smart_bar_actions_update_snippets",
                 "sw_settings_language_list_smart_bar_header",
                 "sw_settings_language_list_smart_bar_header_amount",
@@ -17236,6 +17240,10 @@
         "customerValidationService": {
             "file": "core/service/api/customer-validation.api.service",
             "visibility": "public"
+        },
+        "customerVatIdService": {
+            "file": "app/service/customer-vat-id.service",
+            "visibility": "private"
         },
         "documentService": {
             "file": "core/service/api/document.api.service",
@@ -24251,6 +24259,9 @@
         "global.entity-components.productStreamPreview.emptyMessageNoStream": [
             "app"
         ],
+        "global.error-codes.463d3548-1caf-11eb-adc1-0242ac120002": [
+            "app"
+        ],
         "global.error-codes.CONTENT__INVALID_CATEGORY_TYPE_AS_ENTRY_POINT": [
             "app"
         ],
@@ -29731,6 +29742,15 @@
             "sw-customer"
         ],
         "sw-customer.card.tooltipImitateCustomerNoStorefront": [
+            "sw-customer"
+        ],
+        "sw-customer.card.warningVatIdFormatNotCorrect": [
+            "sw-customer"
+        ],
+        "sw-customer.card.warningVatIdFormatUnusual": [
+            "sw-customer"
+        ],
+        "sw-customer.card.warningVatIdRequired": [
             "sw-customer"
         ],
         "sw-customer.convertGuest.mail.button": [
@@ -42066,6 +42086,12 @@
         "sw-sales-channel.detail.productComparison.generateByCronjob": [
             "sw-sales-channel"
         ],
+        "sw-sales-channel.detail.productComparison.includeInactiveProducts": [
+            "sw-sales-channel"
+        ],
+        "sw-sales-channel.detail.productComparison.includeInactiveProductsHelpText": [
+            "sw-sales-channel"
+        ],
         "sw-sales-channel.detail.productComparison.includeVariants": [
             "sw-sales-channel"
         ],
@@ -42670,6 +42696,9 @@
             "sw-settings-basic-information"
         ],
         "sw-settings-basic-information.general.textHeadline": [
+            "sw-settings-basic-information"
+        ],
+        "sw-settings-basic-information.sellerCountryNotification.message": [
             "sw-settings-basic-information"
         ],
         "sw-settings-cache.general.mainMenuItemGeneral": [
@@ -44311,6 +44340,24 @@
             "sw-settings-language"
         ],
         "sw-settings-language.list.titleSidebarItemRefresh": [
+            "sw-settings-language"
+        ],
+        "sw-settings-language.list.translationSource.buttonLabel": [
+            "sw-settings-language"
+        ],
+        "sw-settings-language.list.translationSource.loadError": [
+            "sw-settings-language"
+        ],
+        "sw-settings-language.list.translationSource.loadNewest": [
+            "sw-settings-language"
+        ],
+        "sw-settings-language.list.translationSource.loadNewestSuccess": [
+            "sw-settings-language"
+        ],
+        "sw-settings-language.list.translationSource.loadRelease": [
+            "sw-settings-language"
+        ],
+        "sw-settings-language.list.translationSource.loadReleaseSuccess": [
             "sw-settings-language"
         ],
         "sw-settings-language.list.updateSnippetsError": [

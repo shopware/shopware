@@ -275,7 +275,7 @@ class CategoryBreadcrumbBuilderTest extends TestCase
         $builder = new CategoryBreadcrumbBuilder(
             $categoryRepository,
             StaticSalesChannelRepository::of(SalesChannelProductCollection::class, [
-                static fn () => static::fail('The preloaded main category must not be queried again.'),
+                static fn (): never => static::fail('The preloaded main category must not be queried again.'),
             ]),
             $this->getConnectionMock(),
             $this->entityRouteResolver,
@@ -330,7 +330,7 @@ class CategoryBreadcrumbBuilderTest extends TestCase
         $builder = new CategoryBreadcrumbBuilder(
             $categoryRepository,
             StaticSalesChannelRepository::of(SalesChannelProductCollection::class, [
-                static fn () => static::fail('The inherited main category must not be queried again.'),
+                static fn (): never => static::fail('The inherited main category must not be queried again.'),
             ]),
             $this->getConnectionMock(),
             $this->entityRouteResolver,

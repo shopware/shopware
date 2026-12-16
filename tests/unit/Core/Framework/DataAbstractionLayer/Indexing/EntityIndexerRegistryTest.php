@@ -92,7 +92,7 @@ class EntityIndexerRegistryTest extends TestCase
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
         $dispatcher->expects($this->exactly(4))
             ->method('dispatch')
-            ->willReturnCallback(static function ($event) {
+            ->willReturnCallback(static function ($event): ProgressStartedEvent|ProgressFinishedEvent|null {
                 if ($event instanceof ProgressStartedEvent || $event instanceof ProgressFinishedEvent) {
                     return $event;
                 }
@@ -269,6 +269,39 @@ class EntityIndexerRegistryTest extends TestCase
         // the second refresh must reach the indexer again - the working flag was reset despite the exception,
         // otherwise all indexing stays silently disabled for the rest of the process
         $registry->refresh($event);
+    }
+
+    public function testExplicitSkipsDoNotRequireAnIndexerLookup(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->addExtension(EntityIndexerRegistry::EXTENSION_INDEXER_SKIP, new ArrayEntity(['skips' => ['excluded']]));
+        $message = new EntityIndexingMessage(['id-1'], null, $context);
+        $message->addSkip('default');
+        $registry = new EntityIndexerRegistry([], $this->messageBusMock, $this->dispatcherMock, $this->instrumentorStub);
+
+        $registry->applyIndexingRestrictions($message, $context);
+
+        static::assertFalse($message->allow('default'));
+        static::assertFalse($message->allow('excluded'));
+    }
+
+    public function testExplicitSkipsTakePrecedenceOverTheAllowlist(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->addExtension(EntityIndexerRegistry::EXTENSION_INDEXER_ONLY, new ArrayEntity(['onlies' => ['selected', 'excluded']]));
+        $context->addExtension(EntityIndexerRegistry::EXTENSION_INDEXER_SKIP, new ArrayEntity(['skips' => ['excluded']]));
+        $message = new EntityIndexingMessage(['id-1'], null, $context);
+        $message->addSkip('selected');
+
+        $message->setIndexer('test.indexer');
+        $this->indexerMock1->method('getName')->willReturn('test.indexer');
+        $this->indexerMock1->method('getOptions')->willReturn(['selected', 'excluded', 'other']);
+        $registry = new EntityIndexerRegistry([$this->indexerMock1], $this->messageBusMock, $this->dispatcherMock, $this->instrumentorStub);
+        $registry->applyIndexingRestrictions($message, $context);
+
+        static::assertTrue($message->allow('selected'));
+        static::assertFalse($message->allow('excluded'));
+        static::assertFalse($message->allow('other'));
     }
 
     public function testAddOnliesAddsCorrectSkips(): void

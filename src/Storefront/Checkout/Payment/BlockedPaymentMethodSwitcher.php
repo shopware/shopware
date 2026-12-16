@@ -90,7 +90,7 @@ class BlockedPaymentMethodSwitcher
     private function getBlockedPaymentMethodLookup(ErrorCollection $errors): array
     {
         // @deprecated tag:v6.8.0 - remove the name fallback, the error always carries the id
-        return \array_flip($errors->fmap(static fn (Error $error) => $error instanceof PaymentMethodBlockedError ? ($error->getPaymentMethodId() ?? $error->getName()) : null));
+        return \array_flip($errors->fmap(static fn (Error $error): ?string => $error instanceof PaymentMethodBlockedError ? ($error->getPaymentMethodId() ?? $error->getName()) : null));
     }
 
     /**

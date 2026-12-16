@@ -384,7 +384,8 @@ Add a test case there for every rule you add or change.
   - the shop hosts, the names of custom plugins and apps with their tools and toolsets, and the values of the errors' parameters, also nested ones, in every field: `[redacted]`.
     Parameters given as a list of names have no values, so nothing is removed for them.
     These literals are normalised like the text and matched before the cut and before the rules above, so a value with a line break, compatibility characters or an email address inside is still removed as a whole.
-    They match case-insensitively with Unicode case folding, so `JÖRG MÜLLER` matches the literal `Jörg Müller`.
+    They match case-insensitively with full Unicode case folding, so `JÖRG MÜLLER` matches the literal `Jörg Müller` and `STRASSE` matches `Straße`.
+    A match that starts or ends inside a character that folds into several (`ß` into `ss`) takes that whole character.
   - Error parameters keep their names and lose their values.
 - **What it leaves alone.** Dotted field paths (`product.manufacturer.name`), file names, short numbers, dates and times.
   Top-level domains that are also common field endings (`id`, `to`, `in`, `is`, `it`, `no`, `at`, `me`) are not treated as hosts.

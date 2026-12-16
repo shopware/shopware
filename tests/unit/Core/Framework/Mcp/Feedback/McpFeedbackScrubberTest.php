@@ -245,6 +245,9 @@ class McpFeedbackScrubberTest extends TestCase
         yield 'literal with other whitespace than the text' => ["Customer Jane \t Doe not found", ['Jane Doe'], 'Customer [redacted] not found'];
         yield 'literal with compatibility characters' => ['Customer Ｊａｎｅ Ｄｏｅ not found', ['Ｊａｎｅ Ｄｏｅ'], 'Customer [redacted] not found'];
         yield 'literal in another case outside ascii' => ['Customer JÖRG MÜLLER and élodie complained', ['Jörg Müller', 'ÉLODIE'], 'Customer [redacted] and [redacted] complained'];
+        yield 'literal whose case folding is longer than the text' => ['Customer STRASSE and STRAẞE complained', ['Straße'], 'Customer [redacted] and [redacted] complained'];
+        yield 'text whose case folding is longer than the literal' => ['Customer Straße complained', ['STRASSE'], 'Customer [redacted] complained'];
+        yield 'match that starts inside the case folding of one character takes the whole character' => ['Customer Maßstab complained', ['SSTAB'], 'Customer Ma[redacted] complained'];
         yield 'literal with an invisible character' => ['Customer Jane Doe not found', ["Ja\u{200B}ne Doe"], 'Customer [redacted] not found'];
         yield 'literal that contains text a rule matches' => ['Customer Alice alice@example.com not found', ['Alice alice@example.com'], 'Customer [redacted] not found'];
         yield 'literal that a rule only matches together with the text around it' => ['Call Jane 0151 2345678 now', ['Jane 0151'], 'Call [redacted] [number] now'];

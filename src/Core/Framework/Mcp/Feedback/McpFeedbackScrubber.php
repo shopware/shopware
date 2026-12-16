@@ -211,20 +211,94 @@ class McpFeedbackScrubber
      * The literals are normalised like the text, so a value with a line break, other whitespace or
      * compatibility characters still matches the form it has in the normalised text.
      *
+     * Both are compared with full Unicode case folding, so "JÖRG MÜLLER" in the text matches the literal
+     * "Jörg Müller" and "STRASSE" matches "Straße". A character can fold into more than one ("ß" into "ss"), so
+     * the text is folded character by character and every match is mapped back to the characters it came from.
+     * A match that starts or ends inside the folding of one character takes that whole character. Matches that
+     * overlap become one, so a shorter literal cannot leave part of a longer one behind.
+     *
      * @param list<string> $literals
      */
     private function markLiterals(string $text, array $literals): string
     {
         $literals = array_map(fn (string $literal): string => trim($this->normalize($literal)), $literals);
         $literals = array_filter($literals, static fn (string $literal): bool => mb_strlen($literal) >= self::MIN_LITERAL_LENGTH);
-        usort($literals, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
-
-        // Unicode case folding, so "JÖRG MÜLLER" in the text still matches the literal "Jörg Müller".
-        foreach ($literals as $literal) {
-            $text = (string) preg_replace('~' . preg_quote($literal, '~') . '~iu', self::LITERAL_MARKER, $text);
+        $literals = array_unique(array_map($this->caseFold(...), $literals));
+        if ($literals === []) {
+            return $text;
         }
 
-        return $text;
+        $characters = mb_str_split($text);
+        $folded = '';
+        $foldStarts = [];
+        foreach ($characters as $index => $character) {
+            $foldStarts[$index] = \strlen($folded);
+            $folded .= $this->caseFold($character);
+        }
+
+        $ranges = [];
+        foreach ($literals as $literal) {
+            $offset = 0;
+            while (($position = strpos($folded, $literal, $offset)) !== false) {
+                $ranges[] = [
+                    $this->characterAt($foldStarts, $position),
+                    $this->characterAt($foldStarts, $position + \strlen($literal) - 1),
+                ];
+                $offset = $position + 1;
+            }
+        }
+
+        if ($ranges === []) {
+            return $text;
+        }
+
+        usort($ranges, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $merged = [];
+        foreach ($ranges as [$first, $last]) {
+            $previous = array_key_last($merged);
+            if ($previous !== null && $first <= $merged[$previous][1]) {
+                $merged[$previous][1] = max($merged[$previous][1], $last);
+
+                continue;
+            }
+
+            $merged[] = [$first, $last];
+        }
+
+        $marked = '';
+        $next = 0;
+        foreach ($merged as [$first, $last]) {
+            $marked .= implode('', \array_slice($characters, $next, $first - $next)) . self::LITERAL_MARKER;
+            $next = $last + 1;
+        }
+
+        return $marked . implode('', \array_slice($characters, $next));
+    }
+
+    private function caseFold(string $text): string
+    {
+        return \strlen($text) === 1 ? strtolower($text) : mb_convert_case($text, \MB_CASE_FOLD, 'UTF-8');
+    }
+
+    /**
+     * The index of the character whose folding holds the byte at $offset of the folded text.
+     *
+     * @param array<int, int> $foldStarts byte offset in the folded text at which the folding of each character starts
+     */
+    private function characterAt(array $foldStarts, int $offset): int
+    {
+        $low = 0;
+        $high = \count($foldStarts) - 1;
+        while ($low < $high) {
+            $middle = intdiv($low + $high + 1, 2);
+            if ($foldStarts[$middle] <= $offset) {
+                $low = $middle;
+            } else {
+                $high = $middle - 1;
+            }
+        }
+
+        return $low;
     }
 
     private function replacePatterns(string $text): string

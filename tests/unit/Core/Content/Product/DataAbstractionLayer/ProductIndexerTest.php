@@ -29,6 +29,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\InheritanceUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ManyToManyIdFieldUpdater;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\Telemetry\IndexerMetricsInstrumentor;
 use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
@@ -171,8 +172,13 @@ class ProductIndexerTest extends TestCase
 
         $decorator = static::createStub(ProductIndexer::class);
         $decorator->method('getOptions')->willReturn([ProductIndexer::RATING_AVERAGE_UPDATER, ProductIndexer::STREAM_UPDATER, 'product.plugin']);
-        $registry = $this->createMock(EntityIndexerRegistry::class);
-        $registry->expects($this->once())->method('getIndexer')->with('product.indexer')->willReturn($decorator);
+        $decorator->method('getName')->willReturn('product.indexer');
+        $registry = new EntityIndexerRegistry(
+            [$decorator],
+            static::createStub(MessageBusInterface::class),
+            static::createStub(EventDispatcher::class),
+            static::createStub(IndexerMetricsInstrumentor::class),
+        );
         $writes = array_map(static fn (): EntityWriteResult => new EntityWriteResult(Uuid::randomHex(), [], ProductDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_UPDATE), range(1, 51));
         $event = new EntityWrittenContainerEvent($context, new NestedEventCollection([
             new EntityWrittenEvent(ProductDefinition::ENTITY_NAME, $writes, $context),
@@ -214,7 +220,7 @@ class ProductIndexerTest extends TestCase
             $messageBus ?? static::createStub(MessageBusInterface::class),
             Feature::isActive('v6.8.0.0') ? null : static::createStub(StatesUpdater::class),
             new NativeClock(),
-            $registry,
+            $registry ?? static::createStub(EntityIndexerRegistry::class),
         );
     }
 

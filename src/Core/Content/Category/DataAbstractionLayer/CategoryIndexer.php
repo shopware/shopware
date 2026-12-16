@@ -58,7 +58,7 @@ class CategoryIndexer extends EntityIndexer
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly MessageBusInterface $messageBus,
         private readonly EntityIndexer $productIndexer,
-        private readonly ?EntityIndexerRegistry $indexerRegistry = null,
+        private readonly EntityIndexerRegistry $indexerRegistry,
     ) {
     }
 
@@ -170,10 +170,6 @@ class CategoryIndexer extends EntityIndexer
         $idsForReturnedMessage = array_shift($chunks);
 
         $updatersSkips = $this->getSkipUpdaters($runAllUpdaters, $parentIdChanged, $nameChanged);
-        $options = [];
-        if ($chunks !== [] && $event->getContext()->hasExtension(EntityIndexerRegistry::EXTENSION_INDEXER_ONLY)) {
-            $options = ($this->indexerRegistry?->getIndexer($this->getName()) ?? $this)->getOptions();
-        }
 
         foreach ($chunks as $chunk) {
             $childrenIndexingMessage = new CategoryIndexingMessage($chunk, null, $event->getContext());
@@ -181,7 +177,7 @@ class CategoryIndexer extends EntityIndexer
             $childrenIndexingMessage->addSkip(...$updatersSkips);
             $childrenIndexingMessage->setChildCountOnlyIds($childCountOnlyIds);
 
-            EntityIndexerRegistry::applyIndexingRestrictions($childrenIndexingMessage, $options, $event->getContext());
+            $this->indexerRegistry->applyIndexingRestrictions($childrenIndexingMessage, $event->getContext());
             $this->messageBus->dispatch($childrenIndexingMessage);
         }
 
@@ -302,7 +298,7 @@ SQL;
         foreach (\array_chunk($this->fetchProductIds($movedCategoryIds), self::UPDATE_IDS_CHUNK_SIZE) as $chunk) {
             $message = new ProductIndexingMessage($chunk, null, $context);
             $message->setIndexer('product.indexer');
-            EntityIndexerRegistry::applyIndexingRestrictions($message, $options, $context);
+            $this->indexerRegistry->applyIndexingRestrictions($message, $context, $this->productIndexer);
             $message->addSkip(...$skips);
 
             $this->messageBus->dispatch($message);

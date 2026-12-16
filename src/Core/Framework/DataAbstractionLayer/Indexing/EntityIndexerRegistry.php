@@ -152,7 +152,7 @@ class EntityIndexerRegistry
                 $message->setIndexer($indexer->getName());
                 $message->isFullIndexing = false;
 
-                self::applyIndexingRestrictions($message, $indexer->getOptions(), $context);
+                $this->applyIndexingRestrictions($message, $context, $indexer);
 
                 $this->sendOrHandle($message, $useQueue);
             }
@@ -163,13 +163,16 @@ class EntityIndexerRegistry
 
     /**
      * @internal
-     *
-     * @param array<string> $options
      */
-    public static function applyIndexingRestrictions(EntityIndexingMessage $message, array $options, Context $context): void
+    public function applyIndexingRestrictions(EntityIndexingMessage $message, Context $context, ?EntityIndexer $indexer = null): void
     {
+        if ($context->hasExtension(self::EXTENSION_INDEXER_ONLY)) {
+            $indexer ??= $this->getIndexer($message->getIndexer())
+                ?? throw DataAbstractionLayerException::entityIndexerNotFound($message->getIndexer());
+            self::addOnlyAllowedIndexers($message, $indexer->getOptions(), $context);
+        }
+
         // The allowlist replaces the skip list, so explicit skips must be applied last.
-        self::addOnlyAllowedIndexers($message, $options, $context);
         self::addSkips($message, $context);
     }
 

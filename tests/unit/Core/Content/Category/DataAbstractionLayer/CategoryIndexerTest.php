@@ -22,6 +22,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEve
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\Telemetry\IndexerMetricsInstrumentor;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\TreeUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\Event\NestedEventCollection;
@@ -60,6 +61,7 @@ class CategoryIndexerTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             static::createStub(MessageBusInterface::class),
             static::createStub(ProductIndexer::class),
+            static::createStub(EntityIndexerRegistry::class),
         );
     }
 
@@ -163,6 +165,7 @@ class CategoryIndexerTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             static::createStub(MessageBusInterface::class),
             static::createStub(ProductIndexer::class),
+            static::createStub(EntityIndexerRegistry::class),
         );
 
         $parentId = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4';
@@ -183,8 +186,13 @@ class CategoryIndexerTest extends TestCase
         $this->connectionMock->method('fetchFirstColumn')->willReturn([Uuid::randomHex()], $children);
         $decorator = static::createStub(CategoryIndexer::class);
         $decorator->method('getOptions')->willReturn([...$this->indexer->getOptions(), 'category.plugin']);
-        $registry = $this->createMock(EntityIndexerRegistry::class);
-        $registry->expects($this->once())->method('getIndexer')->with('category.indexer')->willReturn($decorator);
+        $decorator->method('getName')->willReturn('category.indexer');
+        $registry = new EntityIndexerRegistry(
+            [$decorator],
+            static::createStub(MessageBusInterface::class),
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(IndexerMetricsInstrumentor::class),
+        );
         $this->connectionMock->method('transactional')->willReturnCallback(fn (\Closure $closure) => $closure($this->connectionMock));
         $productIndexer = static::createStub(ProductIndexer::class);
         $productIndexer->method('getOptions')->willReturn([ProductIndexer::STOCK_UPDATER, ProductIndexer::STREAM_UPDATER, ProductIndexer::CATEGORY_DENORMALIZER_UPDATER]);
@@ -266,6 +274,7 @@ class CategoryIndexerTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             $messageBus,
             $productIndexer,
+            static::createStub(EntityIndexerRegistry::class),
         );
 
         $indexer->update($this->createCategoryWrittenEvent(

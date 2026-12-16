@@ -73,7 +73,7 @@ class ProductIndexer extends EntityIndexer
         private readonly MessageBusInterface $messageBus,
         private readonly ?StatesUpdater $statesUpdater,
         private readonly ClockInterface $clock,
-        private readonly ?EntityIndexerRegistry $indexerRegistry = null,
+        private readonly EntityIndexerRegistry $indexerRegistry,
     ) {
     }
 
@@ -135,22 +135,16 @@ class ProductIndexer extends EntityIndexer
             $this->stockStorage->index(array_values($stocks), $event->getContext());
         });
 
-        $idsToBeChunked = \array_chunk($ids, self::UPDATE_IDS_CHUNK_SIZE);
-        $idsForReturnedMessage = \array_shift($idsToBeChunked);
-
-        // The registered indexer can expose additional updaters through decorators.
-        $options = [];
-        if (($parentAndChildIdsToBeChunked !== [] || $idsToBeChunked !== []) && $event->getContext()->hasExtension(EntityIndexerRegistry::EXTENSION_INDEXER_ONLY)) {
-            $options = ($this->indexerRegistry?->getIndexer($this->getName()) ?? $this)->getOptions();
-        }
-
         foreach (\array_chunk($parentAndChildIdsToBeChunked, self::UPDATE_IDS_CHUNK_SIZE) as $chunk) {
             $child = new ProductIndexingMessage($chunk, null, $event->getContext());
             $child->setIndexer($this->getName());
-            EntityIndexerRegistry::applyIndexingRestrictions($child, $options, $event->getContext());
+            $this->indexerRegistry->applyIndexingRestrictions($child, $event->getContext());
 
             $this->messageBus->dispatch($child);
         }
+
+        $idsToBeChunked = \array_chunk($ids, self::UPDATE_IDS_CHUNK_SIZE);
+        $idsForReturnedMessage = \array_shift($idsToBeChunked);
 
         foreach ($idsToBeChunked as $chunk) {
             $message = new ProductIndexingMessage($chunk, null, $event->getContext());
@@ -161,7 +155,7 @@ class ProductIndexer extends EntityIndexer
                 $message->addSkip(self::CHILD_COUNT_UPDATER);
             }
 
-            EntityIndexerRegistry::applyIndexingRestrictions($message, $options, $event->getContext());
+            $this->indexerRegistry->applyIndexingRestrictions($message, $event->getContext());
             $this->messageBus->dispatch($message);
         }
 

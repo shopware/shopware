@@ -81,7 +81,9 @@ export default {
     },
 
     methods: {
-        // A silent load leaves the loading state alone, so the grid keeps its rows and swaps them in place.
+        /**
+         * A silent load leaves the loading state alone, so the grid keeps its rows and swaps them in place.
+         */
         async getList({ silent = false } = {}) {
             const load = this.listingLoads.start({ silent });
 

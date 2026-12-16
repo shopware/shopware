@@ -1169,6 +1169,9 @@ Successful responses are unchanged.
 When a shop copy takes over production's app registrations, for example after "Move shop permanently", production can now take them back with `app:secret:recover`.
 Before a shop gets a new ShopId or removes its apps, it keeps its app secrets for 72 hours, so the copy can hand them to production.
 See [Recovering production after a shop copy took over](https://developer.shopware.com/docs/guides/plugins/apps/lifecycle/app-secret-recovery.html#recovering-production-after-a-shop-copy-took-over).
+### A shop without registered apps gets a new shop ID when it moves
+
+When the shop ID fingerprints of a shop without registered apps no longer match, it now gets a new shop ID instead of keeping the old one.
 
 ## Administration
 

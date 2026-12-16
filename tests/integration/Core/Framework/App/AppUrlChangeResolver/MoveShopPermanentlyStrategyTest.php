@@ -82,12 +82,12 @@ class MoveShopPermanentlyStrategyTest extends TestCase
         static::assertSame($shopId, $this->shopIdProvider->getShopId()->id);
     }
 
-    public function testItIgnoresAppsWithoutSetup(): void
+    public function testFailsWhenOnlyAppsWithoutSetupAreInstalled(): void
     {
         $appDir = __DIR__ . '/../Lifecycle/Registration/_fixtures/no-setup';
         $this->loadAppsFromDir($appDir);
 
-        $shopId = $this->changeAppUrl(false);
+        $this->changeAppUrl(false);
 
         $appManager = $this->createMock(AppManager::class);
         $appManager->expects($this->never())
@@ -101,9 +101,9 @@ class MoveShopPermanentlyStrategyTest extends TestCase
             new PassingAppUrlVerifier(),
         );
 
-        $moveShopPermanentlyResolver->resolve($this->context);
+        $this->expectExceptionObject(AppException::shopIdChangeNotSuggested());
 
-        static::assertSame($shopId, $this->shopIdProvider->getShopId()->id);
+        $moveShopPermanentlyResolver->resolve($this->context);
     }
 
     public function testItContinuesWithOtherAppsWhenOneReregisterFails(): void

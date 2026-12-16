@@ -28,6 +28,7 @@ class CheckShopIdCommand extends Command
     public function __construct(
         private readonly SystemConfigService $systemConfigService,
         private readonly FingerprintGenerator $fingerprintGenerator,
+        private readonly ShopIdProvider $shopIdProvider,
     ) {
         parent::__construct();
     }
@@ -53,9 +54,11 @@ class CheckShopIdCommand extends Command
 
         $this->renderShopIdTable($io, $shopId);
         $this->renderFingerprintsTable($io, $result);
-        $this->renderResult($io, $result);
 
-        return $result->isMatching() ? self::SUCCESS : self::FAILURE;
+        $requiresResolution = $this->shopIdProvider->requiresResolution($shopId);
+        $this->renderResult($io, $result, $requiresResolution);
+
+        return $requiresResolution ? self::FAILURE : self::SUCCESS;
     }
 
     private function renderShopIdTable(SymfonyStyle $io, ShopId $shopId): void
@@ -87,9 +90,9 @@ class CheckShopIdCommand extends Command
         $io->writeln('');
     }
 
-    private function renderResult(SymfonyStyle $io, FingerprintComparisonResult $result): void
+    private function renderResult(SymfonyStyle $io, FingerprintComparisonResult $result, bool $requiresResolution): void
     {
-        if ($result->isMatching()) {
+        if (!$requiresResolution) {
             $io->success('Shop ID change not suggested.');
         } else {
             $io->warning(\sprintf('Shop ID change suggested (Score: %s/%s). Run "bin/console app:shop-id:change" to change the shop ID.', $result->score, $result->threshold));

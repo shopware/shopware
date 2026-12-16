@@ -31,17 +31,31 @@ export function isPrivilegeGranted(chip: string, grantedPrivileges: string[]): b
 }
 
 /**
+ * Entities whose privileges the role editor stores on roles that do not manage them:
+ * "log_entry" is in the default privileges of every new role, "user_config" in most viewer roles (list settings).
+ * Granting an operation on them says nothing about the entities a merchant manages.
+ */
+const helperPrivilegeEntities = new Set(['log_entry', 'user_config']);
+
+/**
  * Returns true when the privilege list grants the operation (e.g. "update") on at least one entity ("product:update").
  *
  * Dot-format roles such as "product.editor" are not read: the role editor stores the privileges they stand for
  * next to them, and a name like "integration_mcp.editor" says nothing about an entity (it only grants an API action).
+ * Helper privileges such as "log_entry:create" and non-entity privileges such as "system:core:update" are not read either.
  *
  * @private
  */
 export function isOperationGrantedForAnyEntity(operation: string, grantedPrivileges: string[]): boolean {
     if (typeof operation !== 'string' || operation === '') return false;
 
-    return grantedPrivileges.some((granted) => typeof granted === 'string' && granted.endsWith(`:${operation}`));
+    return grantedPrivileges.some((granted) => {
+        if (typeof granted !== 'string') return false;
+
+        const parts = granted.split(':');
+
+        return parts.length === 2 && parts[1] === operation && !helperPrivilegeEntities.has(parts[0]);
+    });
 }
 
 /**
@@ -97,8 +111,12 @@ export function computePrivilegeChips(requiredPrivileges: RequiredPrivileges | n
 }
 
 /**
- * Returns an entity chip for every operation the privilege list grants on no entity at all:
- * a tool with such a requirement cannot succeed whatever entity it is called with.
+ * Returns an entity chip for every operation of the tool when the privilege list grants none of them on any entity:
+ * only then the tool cannot succeed whatever entity it is called with.
+ *
+ * Several operations are read as "any of": Entity Upsert declares create and update, but needs create only for
+ * new records and update only for records with an id, so a role with only "product:update" can still use it.
+ * The chip of each operation keeps its own colour, see privilegeChipClass of the MCP allowlist.
  *
  * @private
  */
@@ -107,11 +125,10 @@ export function missingEntityPrivilegeChips(
     grantedPrivileges: string[],
 ): string[] {
     const entityParam = requiredPrivileges?.entityParam;
-    if (!entityParam) {
+    const operations = requiredPrivileges?.operations ?? [];
+    if (!entityParam || operations.some((operation) => isOperationGrantedForAnyEntity(operation, grantedPrivileges))) {
         return [];
     }
 
-    return (requiredPrivileges.operations ?? [])
-        .filter((operation) => !isOperationGrantedForAnyEntity(operation, grantedPrivileges))
-        .map((operation) => entityPrivilegeChip(entityParam, operation));
+    return operations.map((operation) => entityPrivilegeChip(entityParam, operation));
 }

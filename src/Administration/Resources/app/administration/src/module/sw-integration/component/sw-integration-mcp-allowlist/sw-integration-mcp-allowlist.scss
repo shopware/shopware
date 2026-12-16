@@ -83,10 +83,16 @@
     }
 
     &__group-label {
+        font-family: inherit;
         font-size: var(--font-size-xs);
         line-height: var(--font-line-height-xs);
         color: var(--color-text-primary-default);
         flex: 1;
+        padding: 0;
+        border: 0;
+        background: none;
+        text-align: left;
+        cursor: pointer;
     }
 
     &__toggle-all {

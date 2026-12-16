@@ -106,6 +106,30 @@ describe('isOperationGrantedForAnyEntity', () => {
         expect(isOperationGrantedForAnyEntity('update', ['integration_mcp.editor'])).toBe(false);
         expect(isOperationGrantedForAnyEntity('update', ['integration_mcp.editor', 'integration:update'])).toBe(true);
     });
+
+    /**
+     * Every role from the role editor has `log_entry:create`, most viewer roles `user_config:create` and `user_config:update`.
+     * They suppressed the `<entity>:create` and `<entity>:update` warnings for a viewer role.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24091
+     */
+    it('does not read helper or non-entity privileges as an entity privilege', () => {
+        expect(
+            isOperationGrantedForAnyEntity('create', [
+                'product:read',
+                'log_entry:create',
+                'user_config:create',
+            ]),
+        ).toBe(false);
+        expect(
+            isOperationGrantedForAnyEntity('update', [
+                'product:read',
+                'user_config:update',
+                'system:core:update',
+            ]),
+        ).toBe(false);
+        expect(isOperationGrantedForAnyEntity('update', ['user_config:update', 'product:update'])).toBe(true);
+    });
 });
 
 describe('computePrivilegeChips', () => {
@@ -170,10 +194,22 @@ describe('entity privilege chips', () => {
 describe('missingEntityPrivilegeChips', () => {
     const requiredPrivileges = { static: ['system_config:read'], entityParam: 'entity', operations: ['create', 'update'] };
 
-    it('returns a chip for every operation granted on no entity', () => {
-        expect(missingEntityPrivilegeChips(requiredPrivileges, ['product:read', 'product:create'])).toStrictEqual([
+    it('returns a chip for every operation when no entity grants any of them', () => {
+        expect(missingEntityPrivilegeChips(requiredPrivileges, ['product:read', 'log_entry:create'])).toStrictEqual([
+            '<entity>:create',
             '<entity>:update',
         ]);
+    });
+
+    /**
+     * Entity Upsert needs create only for new records and update only for records with an id.
+     * A role with only `product:update` can update, but got a warning for the missing create privilege.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24091
+     */
+    it('returns nothing when some entity grants one of several operations', () => {
+        expect(missingEntityPrivilegeChips(requiredPrivileges, ['product:read', 'product:update'])).toStrictEqual([]);
+        expect(missingEntityPrivilegeChips(requiredPrivileges, ['product:read', 'product:create'])).toStrictEqual([]);
     });
 
     it('returns nothing when some entity grants every operation', () => {

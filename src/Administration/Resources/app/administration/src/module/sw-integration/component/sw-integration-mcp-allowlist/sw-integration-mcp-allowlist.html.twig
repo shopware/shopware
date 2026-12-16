@@ -166,12 +166,7 @@
                         <div
                             v-if="Object.keys(typeConfig.groups).length > 1"
                             class="sw-integration-mcp-allowlist__group-header"
-                            role="button"
-                            tabindex="0"
-                            :aria-expanded="isGroupExpanded(typeConfig.key, group)"
                             @click="toggleGroup(typeConfig.key, group)"
-                            @keydown.enter.self="toggleGroup(typeConfig.key, group)"
-                            @keydown.space.self.prevent="toggleGroup(typeConfig.key, group)"
                         >
                             <mt-checkbox
                                 :checked="isGroupAllSelected(typeConfig.key, group)"
@@ -182,7 +177,14 @@
                                 @click.stop
                             />
 
-                            <span class="sw-integration-mcp-allowlist__group-label">{{ groupLabel(typeConfig.key, group) }}</span>
+                            <button
+                                type="button"
+                                class="sw-integration-mcp-allowlist__group-label"
+                                :aria-expanded="isGroupExpanded(typeConfig.key, group)"
+                                @click.stop="toggleGroup(typeConfig.key, group)"
+                            >
+                                {{ groupLabel(typeConfig.key, group) }}
+                            </button>
 
                             <mt-link
                                 v-if="isGroupExpanded(typeConfig.key, group) && getGroupItems(typeConfig.key, group).filter((i) => !!i.description).length > 1"

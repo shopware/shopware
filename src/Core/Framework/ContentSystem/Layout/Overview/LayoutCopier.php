@@ -50,7 +50,7 @@ readonly class LayoutCopier
      */
     public function copy(string $layoutId, Context $context): array
     {
-        $original = $this->layoutRepository->search(new Criteria([$layoutId]), $context)->get($layoutId);
+        $original = $this->layoutRepository->search(new Criteria([$layoutId]), $context)->getEntities()->get($layoutId);
 
         if (!$original instanceof ContentLayoutEntity) {
             throw ContentSystemException::contentLayoutNotFound($layoutId);

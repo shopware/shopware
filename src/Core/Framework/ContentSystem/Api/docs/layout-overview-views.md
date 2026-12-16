@@ -50,7 +50,8 @@ See the [wire schema](../../../Api/ApiDefinition/Generator/Schema/AdminApi/paths
   `true` on a create, or on an update of a personal view, requires `content_layout:update`, see [Privileges](#privileges).
 - `isOwner` is `true` when the user of the request created the view.
   The server computes it from the user of the request, and no request can set the owner.
-- `state` is stored as sent and replaced as a whole by an update.
+- `state` is stored with the values as sent and replaced as a whole by an update.
+  The keys of its objects can come back in a different order, because a JSON column of MySQL stores them in an order of its own.
   The server checks its shape and does not know the views, kinds, statuses, sort fields and columns of the Overview.
   `baseView` and each entry of `kinds`, `statuses` and `columns` is a text of 1 to 64 characters.
   `filter` carries `kinds`, `statuses`, `recent` and `unused`, and may carry more filters, which are stored as sent.

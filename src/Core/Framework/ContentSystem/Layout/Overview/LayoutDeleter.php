@@ -17,6 +17,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableWriteTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -120,7 +121,7 @@ readonly class LayoutDeleter
             }
 
             if ($landingPageIds !== []) {
-                $context->scope(Context::SYSTEM_SCOPE, fn (Context $systemContext) => $this->landingPageRepository->delete(
+                $context->scope(Context::SYSTEM_SCOPE, fn (Context $systemContext): EntityWrittenContainerEvent => $this->landingPageRepository->delete(
                     array_map(static fn (string $id): array => ['id' => $id], $landingPageIds),
                     $systemContext,
                 ));
@@ -222,7 +223,7 @@ readonly class LayoutDeleter
         }
 
         if ($updates !== []) {
-            $context->scope(Context::SYSTEM_SCOPE, fn (Context $systemContext) => $this->workspaceRepository->update($updates, $systemContext));
+            $context->scope(Context::SYSTEM_SCOPE, fn (Context $systemContext): EntityWrittenContainerEvent => $this->workspaceRepository->update($updates, $systemContext));
         }
     }
 }

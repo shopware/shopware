@@ -43,6 +43,25 @@ final readonly class LayoutOverviewFixtures
     }
 
     /**
+     * `$value` with the keys of each object sorted, and each list in its order. A JSON column of MySQL stores the keys
+     * of an object in an order of its own, which MariaDB does not, so a test compares a stored state by this.
+     *
+     * @param array<array-key, mixed> $value
+     *
+     * @return array<array-key, mixed>
+     */
+    public static function withSortedKeys(array $value): array
+    {
+        $value = array_map(static fn (mixed $item): mixed => \is_array($item) ? self::withSortedKeys($item) : $item, $value);
+
+        if (!array_is_list($value)) {
+            ksort($value);
+        }
+
+        return $value;
+    }
+
+    /**
      * Creates a layout of the resolvable elements `first`, `second` and `third`. When `$createdAt` is given, the layout
      * is created then and last edited then: a layout without a revision dates from its row.
      *

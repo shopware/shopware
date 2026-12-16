@@ -63,7 +63,7 @@ class LayoutOverviewViewStoreTest extends TestCase
         static::assertSame('Offline pages', $created['name']);
         static::assertFalse($created['shared']);
         static::assertTrue($created['isOwner']);
-        static::assertSame(self::OFFLINE_PAGES, $created['state']);
+        static::assertSame(LayoutOverviewFixtures::withSortedKeys(self::OFFLINE_PAGES), LayoutOverviewFixtures::withSortedKeys($created['state']));
         static::assertNull($created['updatedAt']);
 
         static::assertSame([$created], $this->store->list($this->annaId));
@@ -76,8 +76,8 @@ class LayoutOverviewViewStoreTest extends TestCase
     {
         $created = $this->store->create('Everything', shared: false, state: self::ALL_ITEMS, userId: $this->annaId);
 
-        static::assertSame(self::ALL_ITEMS, $this->store->list($this->annaId)[0]['state']);
-        static::assertSame(self::ALL_ITEMS, $created['state']);
+        static::assertSame(LayoutOverviewFixtures::withSortedKeys(self::ALL_ITEMS), LayoutOverviewFixtures::withSortedKeys($this->store->list($this->annaId)[0]['state']));
+        static::assertSame(LayoutOverviewFixtures::withSortedKeys(self::ALL_ITEMS), LayoutOverviewFixtures::withSortedKeys($created['state']));
     }
 
     #[TestDox('keeps a filter the store does not know')]
@@ -88,7 +88,7 @@ class LayoutOverviewViewStoreTest extends TestCase
 
         $created = $this->store->create('Legal', shared: false, state: $state, userId: $this->annaId);
 
-        static::assertSame($state, $created['state']);
+        static::assertSame(LayoutOverviewFixtures::withSortedKeys($state), LayoutOverviewFixtures::withSortedKeys($created['state']));
     }
 
     #[Group('spec:ES-OVERVIEW-019')]
@@ -122,14 +122,14 @@ class LayoutOverviewViewStoreTest extends TestCase
 
         static::assertSame('Autumn campaign', $renamed['name']);
         static::assertFalse($renamed['shared']);
-        static::assertSame(self::OFFLINE_PAGES, $renamed['state']);
+        static::assertSame(LayoutOverviewFixtures::withSortedKeys(self::OFFLINE_PAGES), LayoutOverviewFixtures::withSortedKeys($renamed['state']));
         static::assertNotNull($renamed['updatedAt']);
 
         $shared = $this->store->update($viewId, $this->annaId, name: null, shared: true, state: self::ALL_ITEMS, mayShare: true);
 
         static::assertSame('Autumn campaign', $shared['name']);
         static::assertTrue($shared['shared']);
-        static::assertSame(self::ALL_ITEMS, $shared['state']);
+        static::assertSame(LayoutOverviewFixtures::withSortedKeys(self::ALL_ITEMS), LayoutOverviewFixtures::withSortedKeys($shared['state']));
         static::assertSame(['Autumn campaign'], array_column($this->store->list($this->benId), 'name'));
 
         $this->store->update($viewId, $this->annaId, name: null, shared: false, state: null);

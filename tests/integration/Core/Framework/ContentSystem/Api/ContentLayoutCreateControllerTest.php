@@ -253,7 +253,7 @@ class ContentLayoutCreateControllerTest extends TestCase
 
         $this->getBrowser()->request('DELETE', '/api/landing-page/' . $imprintId);
         static::assertSame(MissingPrivilegeException::MISSING_PRIVILEGE_ERROR, $this->getError(Response::HTTP_FORBIDDEN)['code']);
-        static::assertNotNull(static::getContainer()->get('landing_page.repository')->search(new Criteria([$imprintId]), Context::createDefaultContext())->first());
+        static::assertNotNull(static::getContainer()->get('landing_page.repository')->search(new Criteria([$imprintId]), Context::createDefaultContext())->getEntities()->first());
     }
 
     /**

@@ -15,6 +15,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableWriteTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -103,7 +104,7 @@ readonly class LayoutCreator
             $layoutId = $this->createLayout($name, LayoutOverviewKind::Page->value, $context);
             $landingPageId = Uuid::randomHex();
 
-            $context->scope(Context::SYSTEM_SCOPE, fn (Context $systemContext) => $this->landingPageRepository->create([[
+            $context->scope(Context::SYSTEM_SCOPE, fn (Context $systemContext): EntityWrittenContainerEvent => $this->landingPageRepository->create([[
                 'id' => $landingPageId,
                 'active' => false,
                 'translations' => [Defaults::LANGUAGE_SYSTEM => ['name' => $name, 'url' => $url]],

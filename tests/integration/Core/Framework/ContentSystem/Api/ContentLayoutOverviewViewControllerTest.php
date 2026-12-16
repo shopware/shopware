@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestBrowser;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Tests\Integration\Core\Framework\ContentSystem\Layout\Overview\LayoutOverviewFixtures;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -61,7 +62,7 @@ class ContentLayoutOverviewViewControllerTest extends TestCase
         static::assertSame('Offline pages', $created['name']);
         static::assertFalse($created['shared']);
         static::assertTrue($created['isOwner']);
-        static::assertSame(self::OFFLINE_PAGES, $created['state']);
+        static::assertSame(LayoutOverviewFixtures::withSortedKeys(self::OFFLINE_PAGES), LayoutOverviewFixtures::withSortedKeys($created['state']));
         static::assertIsString($created['createdAt']);
         static::assertNull($created['updatedAt']);
 
@@ -91,8 +92,8 @@ class ContentLayoutOverviewViewControllerTest extends TestCase
     {
         $created = $this->send($this->anna, 'POST', self::URL, ['name' => 'Everything', 'state' => self::ALL_ITEMS]);
 
-        static::assertSame(self::ALL_ITEMS, $created['state']);
-        static::assertSame(self::ALL_ITEMS, $this->send($this->anna, 'GET', self::URL)['views'][0]['state']);
+        static::assertSame(LayoutOverviewFixtures::withSortedKeys(self::ALL_ITEMS), LayoutOverviewFixtures::withSortedKeys($created['state']));
+        static::assertSame(LayoutOverviewFixtures::withSortedKeys(self::ALL_ITEMS), LayoutOverviewFixtures::withSortedKeys($this->send($this->anna, 'GET', self::URL)['views'][0]['state']));
     }
 
     #[TestDox('keeps a filter the server does not know as sent')]
@@ -101,7 +102,7 @@ class ContentLayoutOverviewViewControllerTest extends TestCase
         $state = self::ALL_ITEMS;
         $state['filter']['labels'] = ['0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b'];
 
-        static::assertSame($state, $this->send($this->anna, 'POST', self::URL, ['name' => 'Legal', 'state' => $state])['state']);
+        static::assertSame(LayoutOverviewFixtures::withSortedKeys($state), LayoutOverviewFixtures::withSortedKeys($this->send($this->anna, 'POST', self::URL, ['name' => 'Legal', 'state' => $state])['state']));
     }
 
     #[Group('spec:ES-OVERVIEW-019')]
@@ -122,7 +123,7 @@ class ContentLayoutOverviewViewControllerTest extends TestCase
         $renamed = $this->send($this->anna, 'PATCH', $url, ['name' => 'Autumn 2026']);
         static::assertSame('Autumn 2026', $renamed['name']);
         static::assertTrue($renamed['shared']);
-        static::assertSame(self::OFFLINE_PAGES, $renamed['state']);
+        static::assertSame(LayoutOverviewFixtures::withSortedKeys(self::OFFLINE_PAGES), LayoutOverviewFixtures::withSortedKeys($renamed['state']));
         static::assertIsString($renamed['updatedAt']);
 
         static::assertFalse($this->send($this->anna, 'PATCH', $url, ['shared' => false])['shared']);
@@ -161,7 +162,7 @@ class ContentLayoutOverviewViewControllerTest extends TestCase
         $updated = $this->send($this->anna, 'PATCH', self::URL . '/' . $created['id'], ['state' => self::ALL_ITEMS]);
 
         static::assertSame('Offline pages', $updated['name']);
-        static::assertSame(self::ALL_ITEMS, $updated['state']);
+        static::assertSame(LayoutOverviewFixtures::withSortedKeys(self::ALL_ITEMS), LayoutOverviewFixtures::withSortedKeys($updated['state']));
     }
 
     /**

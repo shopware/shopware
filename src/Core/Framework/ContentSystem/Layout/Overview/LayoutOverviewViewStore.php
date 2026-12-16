@@ -23,8 +23,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * The table is no entity on purpose: the generic entity routes know no owner, so they would list the personal views
  * of every user and let every user change them. Each statement that changes a view names the owner in its condition.
  *
- * The state is stored as the client sent it. The store does not know the filters, sort fields and columns of the
- * Overview, so a new filter needs no change here.
+ * The state is stored with the values the client sent. The store does not know the filters, sort fields and columns
+ * of the Overview, so a new filter needs no change here. The keys of its objects can come back in a different order:
+ * a JSON column of MySQL stores them in an order of its own.
  *
  * A user saves at most {@see self::MAX_VIEWS_PER_USER} views, personal and shared ones together. The list is not
  * paged, and it has the own views of the user and the shared views of all users, so the limit bounds only the own

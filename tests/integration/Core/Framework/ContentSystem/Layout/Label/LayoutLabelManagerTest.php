@@ -136,10 +136,10 @@ class LayoutLabelManagerTest extends TestCase
         $labelId = Uuid::randomHex();
 
         foreach ([
-            fn () => $this->labelManager->updateLabel($labelId, 'Legal', 'grey'),
+            fn (): array => $this->labelManager->updateLabel($labelId, 'Legal', 'grey'),
             fn () => $this->labelManager->deleteLabel($labelId),
-            fn () => $this->labelManager->assignLabel($labelId, [$layoutId]),
-            fn () => $this->labelManager->unassignLabel($labelId, [$layoutId]),
+            fn (): array => $this->labelManager->assignLabel($labelId, [$layoutId]),
+            fn (): array => $this->labelManager->unassignLabel($labelId, [$layoutId]),
         ] as $action) {
             try {
                 $action();

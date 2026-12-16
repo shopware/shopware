@@ -694,6 +694,10 @@ Apps that need such a section should require that version in `<compatibility>`.
 The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
 It replaces the deprecated `subscriptionId` field.
 
+### A shop without registered apps gets a new shop ID when it moves
+
+When the shop ID fingerprints of a shop without registered apps no longer match, it now gets a new shop ID instead of keeping the old one.
+
 ## Administration
 
 ### "Update all snippets" in the language settings can be a split button

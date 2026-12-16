@@ -82,6 +82,7 @@ class AppException extends HttpException
     final public const APP_URL_NOT_CONFIGURED = 'FRAMEWORK__APP_URL_NOT_CONFIGURED';
     final public const INVALID_SHOP_ID_CONFIGURATION = 'FRAMEWORK__APP_INVALID_SHOP_ID_CONFIGURATION';
     final public const SHOP_ID_CHANGE_STRATEGY_NOT_FOUND = 'FRAMEWORK__APP_SHOP_ID_CHANGE_STRATEGY_NOT_FOUND';
+    final public const SHOP_ID_CHANGE_NOT_SUGGESTED = 'FRAMEWORK__APP_SHOP_ID_CHANGE_NOT_SUGGESTED';
     final public const APP_URL_INVALID = 'FRAMEWORK__APP_URL_INVALID';
     final public const APP_URL_FAILED_VERIFICATION = 'FRAMEWORK__APP_URL_FAILED_VERIFICATION';
     final public const APP_URL_VERIFICATION_UNAVAILABLE = 'FRAMEWORK__APP_URL_VERIFICATION_UNAVAILABLE';
@@ -762,6 +763,15 @@ class AppException extends HttpException
             'Failed to re-register {{ count }} app(s): {{ apps }}. After resolving the issue, '
             . 'run the shop ID change strategy "reinstall-apps" again.',
             ['count' => (string) \count($failedAppNames), 'apps' => implode(', ', $failedAppNames)]
+        );
+    }
+
+    public static function shopIdChangeNotSuggested(): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::SHOP_ID_CHANGE_NOT_SUGGESTED,
+            'No shop ID change is suggested, so there is nothing to resolve.',
         );
     }
 }

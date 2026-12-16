@@ -4,6 +4,7 @@ namespace Shopware\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearch\Client;
 use OpenSearchDSL\Search;
+use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingLoader;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
@@ -15,6 +16,7 @@ use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEnt
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEntityAggregatorSearchEvent;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\Exception\EmptyQueryException;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface as ListenerProvider;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('framework')]
@@ -61,12 +63,21 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
             $searchArray = $search->toArray();
             $searchArray['timeout'] = $this->timeout;
 
-            $request = [
+            $header = [
                 'index' => $this->helper->getIndexName($definition),
-                'body' => $searchArray,
                 'search_type' => $this->searchType,
             ];
-            $result = $prefetched?->forRequest($request) ?? $this->client->search($request);
+            $request = $header + ['body' => $searchArray];
+            $result = $prefetched?->forRequest($request);
+            if ($result === null && $criteria->getLimit() === 0
+                && $criteria->hasState(ProductListingLoader::LISTING_AGGREGATIONS)
+                && $definition instanceof ProductDefinition
+                && $this->eventDispatcher instanceof ListenerProvider
+                && !$this->eventDispatcher->hasListeners(ElasticsearchEntityAggregatorSearchEvent::class)
+            ) {
+                $result = ListingMultiSearch::execute($this->client, $header, $criteria, $searchArray)['filters'] ?? null;
+            }
+            $result ??= $this->client->search($request);
 
             $result = $this->hydrator->hydrate($definition, $criteria, $context, $result);
 

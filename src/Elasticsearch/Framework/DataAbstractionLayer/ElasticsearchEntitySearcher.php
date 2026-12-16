@@ -3,7 +3,6 @@
 namespace Shopware\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearch\Client;
-use OpenSearch\Exception\HttpExceptionInterface;
 use OpenSearchDSL\Aggregation\AbstractAggregation;
 use OpenSearchDSL\Aggregation\Bucketing\FilterAggregation;
 use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
@@ -154,53 +153,28 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
         $page['track_total_hits'] = false;
         // Keep concurrent segment search in OpenSearch's auto mode for scripted price sorts.
         $page['aggregations'] = ['parallel_search_trigger' => ['filter' => ['match_none' => new \stdClass()]]];
-        $body = [$header + ['request_cache' => false], $page, $header + ['request_cache' => true], $count];
-
+        $filters = null;
         if ($criteria->getAggregations() !== []) {
             $filters = ElasticsearchEntityAggregator::createSearch($this->helper, $definition, clone $criteria, $context)->toArray();
             $filters['timeout'] = $this->timeout;
-            $body[] = $header + ['request_cache' => true];
-            $body[] = $filters;
         }
 
-        try {
-            $responses = $this->client->msearch(['body' => $body, 'max_concurrent_searches' => isset($filters) ? 3 : 2])['responses'] ?? [];
-        } catch (HttpExceptionInterface $exception) {
-            // Proxies may allow indexed searches but reject the multi-search endpoint.
-            if (!\in_array($exception->getStatusCode(), [403, 404, 405, 501], true)) {
-                throw $exception;
-            }
-
-            return [$this->client->search($params), null];
-        }
-
+        $responses = ListingMultiSearch::execute($this->client, $header, $criteria, $filters, ['page' => $page, 'count' => $count]);
         $total = $criteria->getPostFilters()
-            ? $responses[1]['aggregations']['total-filtered-count']['total-count']['value'] ?? null
-            : $responses[1]['aggregations']['total-count']['value'] ?? null;
-        if (!isset($responses[0]['hits']['hits'], $total) || !$this->isComplete($responses[0]) || !$this->isComplete($responses[1])) {
+            ? $responses['count']['aggregations']['total-filtered-count']['total-count']['value'] ?? null
+            : $responses['count']['aggregations']['total-count']['value'] ?? null;
+        if (!isset($responses['page']['hits']['hits'], $responses['count']['aggregations'], $total)) {
             return [$this->client->search($params), null];
         }
 
-        $result = $responses[0];
-        $result['aggregations'] = $responses[1]['aggregations'];
+        $result = $responses['page'];
+        $result['aggregations'] = $responses['count']['aggregations'];
         $prefetched = null;
-        if (isset($filters, $responses[2]['aggregations']) && $this->isComplete($responses[2])) {
-            $prefetched = new ListingAggregations([
-                'index' => $params['index'],
-                'body' => $filters,
-                'search_type' => $this->searchType,
-            ], $responses[2]);
+        if (isset($filters, $responses['filters']['aggregations'])) {
+            $prefetched = new ListingAggregations($header + ['body' => $filters], $responses['filters']);
         }
 
         return [$result, $prefetched];
-    }
-
-    /**
-     * @param array<string, mixed> $response
-     */
-    private function isComplete(array $response): bool
-    {
-        return !isset($response['error']) && !($response['timed_out'] ?? false) && ($response['_shards']['failed'] ?? 0) === 0;
     }
 
     private function createSearch(Criteria $criteria, EntityDefinition $definition, Context $context): Search

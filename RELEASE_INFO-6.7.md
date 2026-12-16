@@ -36,9 +36,10 @@ This also applies when the association is read through a to-one association, for
 
 ### OpenSearch multi-search for grouped product listings
 
-Grouped product listings can now send page, count and filter searches together through `_msearch`.
+Grouped product listings can now send up to four searches through `_msearch` in one request.
 Allow this endpoint in OpenSearch proxies and access policies.
-The count and filter searches use independent request cache entries.
+The grouped count, product properties and remaining filters use independent request cache entries.
+Filter-only refreshes can reuse both filter searches.
 
 ### New company address blocks in letter header document template
 

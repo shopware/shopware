@@ -179,7 +179,12 @@ class ProductListingLoader
             $clone->addExtension(self::LISTING_AGGREGATIONS, $prefetched);
         }
 
+        if ($clone->getLimit() === 0) {
+            $clone->addState(self::LISTING_AGGREGATIONS);
+        }
+
         $aggregations = $this->productRepository->aggregate($clone, $context);
+        $clone->removeState(self::LISTING_AGGREGATIONS);
         if ($prefetched !== null) {
             $clone->removeExtension(self::LISTING_AGGREGATIONS);
         }

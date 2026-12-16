@@ -63,7 +63,7 @@ class RevocationRequestRoute extends AbstractRevocationRequestRoute
     private function _request(RequestDataBag $dataBag, SalesChannelContext $context): RevocationRequestRouteResponse
     {
         if (($request = $this->requestStack->getMainRequest()) !== null && $request->getClientIp() !== null) {
-            $this->rateLimiter->ensureAccepted(RateLimiter::REVOCATION_REQUEST_FORM, RateLimitKey::network($request->getClientIp()));
+            $this->rateLimiter->ensureAccepted(RateLimiter::REVOCATION_REQUEST_FORM, RateLimitKey::getNetwork($request->getClientIp()));
         }
 
         EmailIdnConverter::encodeDataBag($dataBag);

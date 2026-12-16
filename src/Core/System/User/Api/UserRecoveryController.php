@@ -38,8 +38,8 @@ class UserRecoveryController extends AbstractController
         }
 
         $email = (string) $request->request->get('email');
-        $emailKey = RateLimitKey::identifier($email);
-        $clientIp = RateLimitKey::network($request->getClientIp());
+        $emailKey = RateLimitKey::getIdentifier($email);
+        $clientIp = RateLimitKey::getNetwork($request->getClientIp());
 
         $this->rateLimiter->ensureAccepted(RateLimiter::USER_RECOVERY_CLIENT, $clientIp);
         $this->rateLimiter->ensureAccepted(RateLimiter::USER_RECOVERY, $emailKey . '-' . $clientIp);
@@ -103,12 +103,12 @@ class UserRecoveryController extends AbstractController
         }
 
         // The token check limit belongs to the whole network, even after one user completes recovery.
-        $clientIp = RateLimitKey::network($request->getClientIp());
-        $usernameKey = RateLimitKey::identifier($recovery->getUsername());
+        $clientIp = RateLimitKey::getNetwork($request->getClientIp());
+        $usernameKey = RateLimitKey::getIdentifier($recovery->getUsername());
         $this->rateLimiter->reset(RateLimiter::OAUTH, $usernameKey . '-' . $clientIp);
         $this->rateLimiter->resetIfConfigured(RateLimiter::OAUTH_USER, $usernameKey);
         $this->rateLimiter->resetIfConfigured(RateLimiter::OAUTH_CLIENT, $clientIp);
-        $emailKey = RateLimitKey::identifier($recovery->getUser()->getEmail());
+        $emailKey = RateLimitKey::getIdentifier($recovery->getUser()->getEmail());
         $this->rateLimiter->reset(RateLimiter::USER_RECOVERY, $emailKey . '-' . $clientIp);
         $this->rateLimiter->resetIfConfigured(RateLimiter::USER_RECOVERY_USER, $emailKey);
 
@@ -117,7 +117,7 @@ class UserRecoveryController extends AbstractController
 
     private function ensureTokenGuessingIsLimited(Request $request): void
     {
-        $this->rateLimiter->ensureAccepted(RateLimiter::USER_RECOVERY_TOKEN, RateLimitKey::network($request->getClientIp()));
+        $this->rateLimiter->ensureAccepted(RateLimiter::USER_RECOVERY_TOKEN, RateLimitKey::getNetwork($request->getClientIp()));
     }
 
     private function readToken(#[\SensitiveParameter] Request $request): string

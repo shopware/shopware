@@ -82,7 +82,7 @@ class OAuthAuthorizeController extends AbstractController
     public function authorize(Request $request): Response
     {
         try {
-            $this->rateLimiter->ensureAccepted(RateLimiter::OAUTH, RateLimitKey::network($request->getClientIp()));
+            $this->rateLimiter->ensureAccepted(RateLimiter::OAUTH, RateLimitKey::getNetwork($request->getClientIp()));
         } catch (RateLimitExceededException $exception) {
             throw ApiException::notificationThrottled($exception->getWaitTime(), $exception);
         }
@@ -94,7 +94,7 @@ class OAuthAuthorizeController extends AbstractController
             return $this->createErrorRedirect($request, $exception);
         }
 
-        $this->rateLimiter->reset(RateLimiter::OAUTH, RateLimitKey::network($request->getClientIp()));
+        $this->rateLimiter->reset(RateLimiter::OAUTH, RateLimitKey::getNetwork($request->getClientIp()));
 
         return new RedirectResponse($this->getAdminUrl() . self::ADMIN_CONSENT_ROUTE . '?' . $request->getQueryString());
     }

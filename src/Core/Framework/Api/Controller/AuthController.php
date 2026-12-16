@@ -46,9 +46,9 @@ class AuthController extends AbstractController
         $grantType = $body['grant_type'] ?? null;
         $username = $body['username'] ?? null;
         $usernameKey = $grantType === 'password' && \is_scalar($username)
-            ? RateLimitKey::identifier(trim((string) $username))
+            ? RateLimitKey::getIdentifier(trim((string) $username))
             : null;
-        $clientIpKey = RateLimitKey::network($request->getClientIp());
+        $clientIpKey = RateLimitKey::getNetwork($request->getClientIp());
         $combinedKey = ($usernameKey ?? 'client') . '-' . $clientIpKey;
         $clientKey = $usernameKey === null ? $combinedKey : $clientIpKey;
 

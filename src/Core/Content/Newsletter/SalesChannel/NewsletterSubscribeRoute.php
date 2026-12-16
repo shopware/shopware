@@ -146,7 +146,7 @@ class NewsletterSubscribeRoute extends AbstractNewsletterSubscribeRoute
     private function _subscribeWithResponse(RequestDataBag $dataBag, SalesChannelContext $context, bool $validateStorefrontUrl): NewsletterSubscribeRouteResponse
     {
         if (($request = $this->requestStack->getMainRequest()) !== null && $request->getClientIp() !== null) {
-            $this->rateLimiter->ensureAccepted(RateLimiter::NEWSLETTER_FORM, RateLimitKey::network($request->getClientIp()));
+            $this->rateLimiter->ensureAccepted(RateLimiter::NEWSLETTER_FORM, RateLimitKey::getNetwork($request->getClientIp()));
         }
 
         $doubleOptInDomain = $this->systemConfigService->getString(

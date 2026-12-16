@@ -70,7 +70,7 @@ class ContactFormRoute extends AbstractContactFormRoute
         $this->validateContactForm($data, $context);
 
         if (($request = $this->requestStack->getMainRequest()) !== null && $request->getClientIp() !== null) {
-            $this->rateLimiter->ensureAccepted(RateLimiter::CONTACT_FORM, RateLimitKey::network($request->getClientIp()));
+            $this->rateLimiter->ensureAccepted(RateLimiter::CONTACT_FORM, RateLimitKey::getNetwork($request->getClientIp()));
         }
 
         $mailConfigs = $this->cmsFormSlotConfigResolver->resolve($context, $data->get('slotId'), $data->get('navigationId'), $data->get('entityName'));

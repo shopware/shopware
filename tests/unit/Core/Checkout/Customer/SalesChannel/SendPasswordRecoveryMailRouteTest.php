@@ -148,8 +148,8 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
 
         static::assertSame([
             [RateLimiter::RESET_PASSWORD_CLIENT, $expectedClientKey],
-            [RateLimiter::RESET_PASSWORD, 'email-' . RateLimitKey::identifier('test@test.dev') . '-' . $expectedClientKey],
-            [RateLimiter::RESET_PASSWORD_USER, 'email-' . RateLimitKey::identifier('test@test.dev')],
+            [RateLimiter::RESET_PASSWORD, 'email-' . RateLimitKey::getIdentifier('test@test.dev') . '-' . $expectedClientKey],
+            [RateLimiter::RESET_PASSWORD_USER, 'email-' . RateLimitKey::getIdentifier('test@test.dev')],
         ], $calls);
     }
 
@@ -193,8 +193,8 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
         $route->sendRecoveryMail(new RequestDataBag(['email' => 'guest@example.com']), $adminContext, false);
 
         static::assertSame([
-            [RateLimiter::RESET_PASSWORD, 'email-' . RateLimitKey::identifier('guest@example.com') . '-' . $ip],
-            [RateLimiter::RESET_PASSWORD_USER, 'email-' . RateLimitKey::identifier('guest@example.com')],
+            [RateLimiter::RESET_PASSWORD, 'email-' . RateLimitKey::getIdentifier('guest@example.com') . '-' . $ip],
+            [RateLimiter::RESET_PASSWORD_USER, 'email-' . RateLimitKey::getIdentifier('guest@example.com')],
         ], $calls);
     }
 

@@ -11,12 +11,12 @@ use Symfony\Component\HttpFoundation\IpUtils;
 #[Package('framework')]
 final class RateLimitKey
 {
-    public static function network(?string $ip): string
+    public static function getNetwork(?string $ip): string
     {
         return $ip === null || $ip === '' ? '' : IpUtils::anonymize($ip, 0, 8);
     }
 
-    public static function identifier(string $value): string
+    public static function getIdentifier(string $value): string
     {
         // Compare primary weights independently of the server locale. Only the limiter
         // groups equivalent spellings; authentication still receives the original input.

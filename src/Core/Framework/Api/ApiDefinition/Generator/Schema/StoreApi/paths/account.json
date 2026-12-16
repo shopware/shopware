@@ -1519,7 +1519,7 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/404",
-                        "description": "No customer recovery exists for the given `hash`."
+                        "description": "The customer associated with the recovery token no longer exists."
                     },
                     "410": {
                         "description": "The recovery token is unknown, expired or already used."
@@ -1575,7 +1575,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "If email corresponds to an existing customer, a mail will be sent out to that customer containing a link assembled using the following schema:\n\nReturns a success indicating a successful initialisation of the reset flow.",
+                        "description": "The request was accepted. A recovery email is sent only if a matching customer account exists in this sales channel.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1590,7 +1590,11 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/401",
-                        "description": "The `sw-access-key` header is missing. The response also uses this status when no customer exists for the given email address in this sales channel."
+                        "description": "The `sw-access-key` header is missing."
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/429",
+                        "description": "Too many recovery email requests for this account or from this client network."
                     }
                 },
                 "security": [

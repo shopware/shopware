@@ -15,12 +15,17 @@ Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
 Login and recovery limits now group equivalent identifier spellings and respect sales channel binding for customer accounts.
 OAuth password attempts are counted separately from other grants.
 Authentication and form limits group IPv6 clients by /64 network.
+If a reverse proxy or headless frontend sends requests on behalf of customers, forward the client IP and configure trusted proxies in Shopware.
+Otherwise, all customers behind that server share its network limits.
 Shops with many users on one network may need to adjust their limits.
 
-Under `shopware.api.rate_limiter`, use `customer_password` for current-password checks and `customer_recovery_token` for customer recovery token checks and redemption.
-API clients should handle HTTP 429 on these operations.
+Under `shopware.api.rate_limiter`, `customer_password` uses the same default backoff as `login` for current-password checks.
+The `customer_recovery_token` and `user_recovery_token` limits each allow 20 requests per client network in a sliding 10-minute window.
+Checking and redeeming a token both count towards the respective limit.
+If you customized `user_recovery_token`, review your settings for the change from `time_backoff` to `sliding_window`.
+API clients should handle HTTP 429 when requesting recovery emails, checking or redeeming tokens, and changing email addresses or passwords.
 Preserve the exact spelling of customer recovery tokens when checking or redeeming them.
-Completing an Administration password reset leaves the network's token check limit in effect.
+Completing a password reset leaves the network's token check limit in effect.
 
 ### Escaped `<` and `>` stay text in sanitized HTML again
 

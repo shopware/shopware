@@ -559,9 +559,9 @@ class OrderRouteTest extends TestCase
 
         $rateLimiter = $this->createMock(RateLimiter::class);
         $rateLimiter->expects($this->once())->method('ensureAccepted')
-            ->with(RateLimiter::GUEST_LOGIN, RateLimitKey::identifier('deeplinkcode') . '-127.0.0.1');
+            ->with(RateLimiter::GUEST_LOGIN, RateLimitKey::getIdentifier('deeplinkcode') . '-127.0.0.1');
         $rateLimiter->expects($exception === null ? $this->once() : $this->never())->method('reset')
-            ->with(RateLimiter::GUEST_LOGIN, RateLimitKey::identifier('deeplinkcode') . '-127.0.0.1');
+            ->with(RateLimiter::GUEST_LOGIN, RateLimitKey::getIdentifier('deeplinkcode') . '-127.0.0.1');
 
         $route = new OrderRoute(
             $orderRepository,

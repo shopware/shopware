@@ -65,7 +65,7 @@ class ResetPasswordRoute extends AbstractResetPasswordRoute
         $this->validateResetPassword($data, $context);
 
         $request = $this->requestStack->getMainRequest();
-        $clientIp = RateLimitKey::network($request?->getClientIp());
+        $clientIp = RateLimitKey::getNetwork($request?->getClientIp());
         if ($request !== null) {
             $this->rateLimiter->ensureAccepted(RateLimiter::CUSTOMER_RECOVERY_TOKEN, $clientIp);
         }

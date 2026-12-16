@@ -30,7 +30,7 @@ class AuthControllerTest extends TestCase
     {
         $username = " \u{00A0}Admin\u{3000}  ";
         $ip = '10.0.0.1';
-        $expectedUsernameKey = RateLimitKey::identifier('admin');
+        $expectedUsernameKey = RateLimitKey::getIdentifier('admin');
         $expectedCombinedKey = $expectedUsernameKey . '-' . $ip;
 
         $ensureAcceptedCalls = [];
@@ -71,7 +71,7 @@ class AuthControllerTest extends TestCase
     {
         $username = " \u{00A0}admin\u{3000}  ";
         $ip = '10.0.0.1';
-        $combinedKey = RateLimitKey::identifier('admin') . '-' . $ip;
+        $combinedKey = RateLimitKey::getIdentifier('admin') . '-' . $ip;
 
         $resetCalls = [];
         $resetIfConfiguredCalls = [];
@@ -102,7 +102,7 @@ class AuthControllerTest extends TestCase
 
         static::assertSame([[RateLimiter::OAUTH, $combinedKey]], $resetCalls);
         static::assertSame([
-            [RateLimiter::OAUTH_USER, RateLimitKey::identifier('admin')],
+            [RateLimiter::OAUTH_USER, RateLimitKey::getIdentifier('admin')],
             [RateLimiter::OAUTH_CLIENT, $ip],
         ], $resetIfConfiguredCalls);
     }

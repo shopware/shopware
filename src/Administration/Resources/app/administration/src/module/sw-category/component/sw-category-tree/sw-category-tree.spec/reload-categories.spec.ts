@@ -1,170 +1,25 @@
 /**
  * @sw-package discovery
  */
-import { mount } from '@vue/test-utils';
-import { toRaw } from 'vue';
-import type Criteria from '@shopware-ag/meteor-admin-sdk/es/data/Criteria';
-import type { EntityChange } from 'src/app/service/entity-change.service';
-import type { Extension } from 'src/app/store/extensions.store';
-
-type SalesChannel = { id: string } & Record<string, string | null>;
-type Category = ReturnType<typeof createCategory>;
-
-function createCategory(id: string, parentId: string | null, childCount = 0) {
-    return {
-        id,
-        name: id,
-        parentId,
-        childCount,
-        afterCategoryId: null as string | null,
-        path: null as string | null,
-        navigationSalesChannels: [] as SalesChannel[],
-        footerSalesChannels: [] as SalesChannel[],
-        serviceSalesChannels: [] as SalesChannel[],
-        isNew: () => false,
-    };
-}
-
-// The tree saves the positions 400 ms after a drop. The global mock of debounce would save them right away.
-Shopware.Utils.debounce = function debounce(callback: (...args: unknown[]) => void, delay: number) {
-    let timeout: ReturnType<typeof setTimeout>;
-
-    return function debounced(this: unknown, ...args: unknown[]) {
-        clearTimeout(timeout);
-        timeout = setTimeout(() => callback.apply(this, args), delay);
-    };
-} as unknown as typeof Shopware.Utils.debounce;
-
-/** What the API returns. Tests change it to simulate writes on the server. */
-let serverCategories: Record<string, Category>;
-
-function changeOnServer(id: string, changes: Partial<Category>): void {
-    serverCategories[id] = { ...serverCategories[id], ...changes };
-}
-
-/** What the API returned, to tell the categories that the tree changed since. */
-const fetchedCategories = new WeakMap<Category, string>();
-
-function fetchCategory<T extends Category>(category: T): T {
-    const copy = { ...category };
-    fetchedCategories.set(copy, JSON.stringify(copy));
-
-    return copy;
-}
-
-const hasChanges = (category: Category) => fetchedCategories.get(toRaw(category)) !== JSON.stringify(category);
-
-const search = jest.fn((criteria: Criteria) => {
-    const parentFilter = criteria.filters.find((filter) => 'field' in filter && filter.field === 'parentId');
-    const parentId = parentFilter && 'value' in parentFilter ? parentFilter.value : null;
-
-    return Promise.resolve(
-        Object.values(serverCategories)
-            .filter((category) => {
-                return criteria.ids.length > 0 ? criteria.ids.includes(category.id) : category.parentId === parentId;
-            })
-            .map(fetchCategory),
-    );
-});
-
-async function createWrapper() {
-    return mount(await wrapTestComponent('sw-category-tree', { sync: true }), {
-        attachTo: document.body,
-        props: { currentLanguageId: Shopware.Context.api.systemLanguageId, categoryId: 'shirts' },
-        global: {
-            mocks: { $route: { params: { id: 'shirts' } } },
-            stubs: {
-                'sw-tree': await wrapTestComponent('sw-tree'),
-                'sw-tree-item': await wrapTestComponent('sw-tree-item'),
-                'sw-vnode-renderer': await wrapTestComponent('sw-vnode-renderer', { sync: true }),
-                'sw-skeleton': true,
-                'sw-context-button': { template: '<div><slot /></div>' },
-                'sw-context-menu-item': { template: '<button><slot /></button>' },
-                'sw-confirm-field': {
-                    emits: ['input'],
-                    template: '<input @input="$emit(\'input\', $event.target.value)" />',
-                },
-                'sw-modal': { template: '<div class="sw-modal"><slot /><slot name="modal-footer" /></div>' },
-            },
-            provide: {
-                syncService: {},
-                validationService: {},
-                repositoryFactory: {
-                    create: () => ({
-                        search,
-                        delete: () => Promise.resolve(),
-                        // After a save, the tree creates the next category right away.
-                        create: () => createCategory('boots' in serverCategories ? 'sandals' : 'boots', null),
-                        save: (category: Category) => Promise.resolve(changeOnServer(category.id, category)),
-                        saveAll: () => Promise.resolve(),
-                        hasChanges,
-                        // Sends only the categories that have changes, as the repository does.
-                        sync: (categories: Category[]) =>
-                            Promise.resolve(
-                                categories.filter(hasChanges).forEach((category) => changeOnServer(category.id, category)),
-                            ),
-                        get: (id: string) =>
-                            Promise.resolve(
-                                fetchCategory({
-                                    ...serverCategories[id],
-                                    children: Object.values(serverCategories)
-                                        .filter(({ parentId }) => parentId === id)
-                                        .map(fetchCategory),
-                                }),
-                            ),
-                    }),
-                },
-            },
-        },
-    });
-}
-
-/** Opens the tree on the selected category "shirts", the way the detail page does on load. */
-async function createWrapperWithSelectedCategory() {
-    const wrapper = await createWrapper();
-    Shopware.Store.get('swCategoryDetail').category = { ...serverCategories.shirts } as never;
-    await flushPromises();
-
-    return wrapper;
-}
-
-type Wrapper = Awaited<ReturnType<typeof createWrapper>>;
-
-/** Holds the next search until the returned function is called. It then returns what the server had when it started. */
-function holdNextSearch(): () => void {
-    const searchOnServer = search.getMockImplementation()!;
-    let finish = () => {};
-    search.mockImplementationOnce((criteria) => {
-        const categories = searchOnServer(criteria);
-        return new Promise((resolve) => (finish = () => resolve(categories)));
-    });
-
-    return () => finish();
-}
-
-/** Saves the selected category: the detail page then puts the saved category into the store. */
-async function saveSelectedCategory(changes: Partial<Category> = {}): Promise<void> {
-    Shopware.Store.get('swCategoryDetail').category = { ...serverCategories.shirts, ...changes } as never;
-    await flushPromises();
-}
+import {
+    changeOnServer,
+    createCategory,
+    createWrapper,
+    createWrapperWithSelectedCategory,
+    getChildIds,
+    getName,
+    getTreeItem,
+    holdNextSearch,
+    report,
+    saveSelectedCategory,
+    search,
+    serverCategories,
+    setUpServer,
+} from './fixtures';
 
 describe('src/module/sw-category/component/sw-category-tree reloading categories', () => {
-    const getTreeItem = (wrapper: Wrapper, id: string) => wrapper.get(`[data-item-id="${id}"]`);
-    const getName = (wrapper: Wrapper, id: string) => getTreeItem(wrapper, id).attributes('aria-label');
-    const getChildIds = (wrapper: Wrapper, id: string) =>
-        getTreeItem(wrapper, id)
-            .findAll('[data-item-id]')
-            .map((item) => item.attributes('data-item-id'));
-
     beforeEach(() => {
-        serverCategories = {
-            root: createCategory('root', null, 2),
-            clothing: createCategory('clothing', 'root', 1),
-            shirts: { ...createCategory('shirts', 'clothing'), path: '|root|clothing|' },
-            shoes: createCategory('shoes', 'root', 1),
-            sneakers: createCategory('sneakers', 'shoes'),
-        };
-        search.mockClear();
+        setUpServer();
         Shopware.Store.get('swCategoryDetail').$reset();
     });
 
@@ -210,11 +65,6 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
     });
 
     describe('when apps report category changes', () => {
-        async function report(operation: EntityChange['operation'], ...ids: string[]): Promise<void> {
-            Shopware.Service('entityChangeService').publish([{ entity: 'category', ids, operation }], {} as Extension);
-            await flushPromises();
-        }
-
         /** @characterization */
         it('should show a new subcategory under an expanded category without collapsing the tree', async () => {
             const wrapper = await createWrapperWithSelectedCategory();
@@ -472,57 +322,6 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
             await report('upsert', 'shoes');
 
             expect(search).not.toHaveBeenCalled();
-        });
-
-        describe('after a drop', () => {
-            /** Drags a category onto another one, which moves it in front, and drops it there. */
-            async function dragAndDrop(wrapper: Wrapper, id: string, targetId: string): Promise<void> {
-                await getTreeItem(wrapper, id).get('.sw-tree-item__element').trigger('mousedown', { buttons: 1 });
-                jest.advanceTimersByTime(300);
-                await getTreeItem(wrapper, targetId).get('.sw-tree-item__element').trigger('mouseenter');
-                document.dispatchEvent(new MouseEvent('mouseup'));
-            }
-
-            beforeEach(() => {
-                changeOnServer('shoes', { afterCategoryId: 'clothing' });
-            });
-
-            afterEach(() => {
-                jest.useRealTimers();
-            });
-
-            /** @characterization */
-            it('should keep the dropped category in its new place', async () => {
-                const wrapper = await createWrapperWithSelectedCategory();
-                jest.useFakeTimers();
-                await dragAndDrop(wrapper, 'shoes', 'clothing');
-
-                await report('upsert', 'sneakers');
-                jest.advanceTimersByTime(400);
-                await flushPromises();
-
-                expect(getChildIds(wrapper, 'root')).toEqual(['shoes', 'clothing', 'shirts']);
-            });
-
-            /** @characterization */
-            it('should keep the subcategories of the parent while it reloads them after saving the positions', async () => {
-                serverCategories.sale = { ...createCategory('sale', 'root'), afterCategoryId: 'shoes' };
-                const wrapper = await createWrapperWithSelectedCategory();
-                jest.useFakeTimers();
-                await dragAndDrop(wrapper, 'sale', 'shoes');
-                holdNextSearch();
-                jest.advanceTimersByTime(400);
-                await flushPromises();
-
-                await report('upsert', 'sneakers');
-
-                expect(getChildIds(wrapper, 'root')).toEqual([
-                    'clothing',
-                    'shirts',
-                    'sale',
-                    'shoes',
-                ]);
-            });
         });
     });
 });

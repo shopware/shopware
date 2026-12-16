@@ -56,6 +56,22 @@ describe('src/app/service/entity-change.service.ts', () => {
     });
 
     /** @characterization */
+    it('should notify the other subscribers and log the error when a subscriber throws', () => {
+        const logError = jest.spyOn(console, 'error').mockImplementation();
+        const service = new EntityChangeService();
+        const listener = jest.fn();
+        service.subscribe('product', () => {
+            throw new Error('refetch failed');
+        });
+        service.subscribe('product', listener);
+
+        service.publish([{ entity: 'product', ids: ['a'], operation: 'upsert' }], extension);
+
+        expect(listener).toHaveBeenCalled();
+        expect(logError).toHaveBeenCalledWith(expect.any(String), new Error('refetch failed'));
+    });
+
+    /** @characterization */
     it('should ignore changes to an entity without subscribers', () => {
         const service = new EntityChangeService();
         service.subscribe('product', jest.fn())();

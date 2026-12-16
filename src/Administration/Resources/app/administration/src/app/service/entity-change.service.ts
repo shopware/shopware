@@ -30,7 +30,7 @@ export type EntityChangeListener = (notification: EntityChangeNotification) => v
 
 /**
  * Hands the entity changes that apps report to the views that show these entities.
- * It does not wait for the views to refetch.
+ * It does not wait for the views to refetch, and a view that throws does not keep the others from refetching.
  *
  * @private
  */
@@ -54,7 +54,13 @@ export default class EntityChangeService {
                 return;
             }
 
-            [...listeners].forEach((listener) => listener({ changes: entityChanges, extension }));
+            [...listeners].forEach((listener) => {
+                try {
+                    listener({ changes: entityChanges, extension });
+                } catch (error) {
+                    console.error(`[Entity change] A subscriber to "${entity}" failed.`, error);
+                }
+            });
         });
     }
 }

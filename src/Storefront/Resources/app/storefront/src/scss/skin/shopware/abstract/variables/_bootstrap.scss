@@ -98,10 +98,12 @@ $btn-white-space: normal !default;
 $btn-padding-y-sm: 2px !default;
 $btn-padding-x-sm: 12px !default;
 $btn-font-size-sm: 14px !default;
+$btn-line-height-sm: 1.875rem !default; // @deprecated tag:v6.8.0 - unused legacy variable will be removed
 
 $btn-padding-y-lg: 2px !default;
 $btn-padding-x-lg: 12px !default;
 $btn-font-size-lg: 16px !default;
+$btn-line-height-lg: 2.375rem !default; // @deprecated tag:v6.8.0 - unused legacy variable will be removed
 
 $btn-font-weight: 600 !default;
 $btn-link-disabled-color: $gray-300 !default;
@@ -116,6 +118,8 @@ $form-check-input-width: 1rem !default;
 $form-check-padding-start: 1.5rem !default;
 $input-focus-border-color: $sw-color-brand-primary !default;
 $form-select-indicator-color: $input-color !default;
+$custom-select-indicator-color: $input-color !default; // @deprecated tag:v6.8.0 - unused legacy variable will be removed
+$custom-control-indicator-active-bg: $sw-color-brand-primary !default; // @deprecated tag:v6.8.0 - unused legacy variable will be removed
 $input-btn-focus-width: $focus-ring-width !default;
 $input-btn-focus-color: $focus-ring-color !default;
 $form-select-focus-border-color: $input-focus-border-color !default;
@@ -133,6 +137,7 @@ $pagination-padding-y: 0.595rem !default;
 $pagination-padding-x: 0.75rem !default;
 $pagination-border-color: $sw-border-color !default;
 $pagination-hover-border-color: $sw-border-color !default;
+$pagination-focus-border-color: $sw-border-color !default; // @deprecated tag:v6.8.0 - unused legacy variable will be removed
 $pagination-disabled-color: $gray-600 !default;
 $pagination-disabled-bg: transparent !default;
 
@@ -164,6 +169,9 @@ $card-spacer-x: 0 !default;
 // Tables
 $table-striped-bg: #f9f9f9 !default;
 $table-color: $sw-text-color !default;
+
+// Switch
+$custom-switch-indicator-border-radius: 0.5rem; // @deprecated tag:v6.8.0 - unused legacy variable will be removed
 
 // OffCanvas
 $offcanvas-padding-y: $grid-gutter-width / 2 !default;

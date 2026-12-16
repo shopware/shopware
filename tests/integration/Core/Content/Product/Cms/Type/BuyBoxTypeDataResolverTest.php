@@ -4,15 +4,20 @@ namespace Shopware\Tests\Integration\Core\Content\Product\Cms\Type;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Cms\Aggregate\CmsSlot\CmsSlotCollection;
 use Shopware\Core\Content\Cms\Aggregate\CmsSlot\CmsSlotEntity;
+use Shopware\Core\Content\Cms\DataResolver\CmsSlotsDataResolver;
 use Shopware\Core\Content\Cms\DataResolver\Element\ElementDataCollection;
 use Shopware\Core\Content\Cms\DataResolver\FieldConfig;
 use Shopware\Core\Content\Cms\DataResolver\FieldConfigCollection;
 use Shopware\Core\Content\Cms\DataResolver\ResolverContext\EntityResolverContext;
 use Shopware\Core\Content\Cms\DataResolver\ResolverContext\ResolverContext;
 use Shopware\Core\Content\Cms\SalesChannel\Struct\BuyBoxStruct;
+use Shopware\Core\Content\Cms\SalesChannel\Struct\ProductDescriptionReviewsStruct;
+use Shopware\Core\Content\Product\Aggregate\ProductReview\ProductReviewDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\Cms\BuyBoxCmsElementResolver;
+use Shopware\Core\Content\Product\Cms\ProductDescriptionReviewsCmsElementResolver;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductConfiguratorLoader;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductDefinition;
@@ -21,6 +26,7 @@ use Shopware\Core\Content\Property\PropertyGroupCollection;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\BeforeEntityAggregationEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldVisibility;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
@@ -31,6 +37,9 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -55,7 +64,11 @@ class BuyBoxTypeDataResolverTest extends TestCase
 
         $repositoryMock = static::createStub(EntityRepository::class);
 
-        $this->buyBoxResolver = new BuyBoxCmsElementResolver($mockConfiguratorLoader, $repositoryMock);
+        $this->buyBoxResolver = new BuyBoxCmsElementResolver(
+            $mockConfiguratorLoader,
+            $repositoryMock,
+            new StaticSystemConfigService(['core.listing.showReview' => true]),
+        );
     }
 
     public function testGetType(): void
@@ -265,6 +278,142 @@ class BuyBoxTypeDataResolverTest extends TestCase
         static::assertInstanceOf(BuyBoxStruct::class, $buyBoxStruct);
 
         static::assertSame($expectedReviews, $buyBoxStruct->getTotalReviews());
+    }
+
+    public function testReviewCountIsZeroAndNotQueriedWhenReviewsDisabled(): void
+    {
+        $productId = Uuid::randomHex();
+        $salesChannelContext = $this->createSalesChannelContext();
+
+        $this->createProduct($productId);
+        $this->createReviews($productId);
+
+        $systemConfig = static::getContainer()->get(SystemConfigService::class);
+        $systemConfig->set('core.listing.showReview', false, $salesChannelContext->getSalesChannelId());
+
+        $counter = new class {
+            public int $reviewCountAggregations = 0;
+        };
+
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            BeforeEntityAggregationEvent::class,
+            static function (BeforeEntityAggregationEvent $event) use ($counter): void {
+                if ($event->getDefinition()->getEntityName() === ProductReviewDefinition::ENTITY_NAME && $event->getCriteria()->getAggregation('review-count') !== null) {
+                    ++$counter->reviewCountAggregations;
+                }
+            },
+        );
+
+        $fieldConfig = new FieldConfigCollection();
+        $fieldConfig->add(new FieldConfig('product', FieldConfig::SOURCE_STATIC, $productId));
+
+        $slot = new CmsSlotEntity();
+        $slot->setUniqueIdentifier('id');
+        $slot->setType('buy-box');
+        $slot->setFieldConfig($fieldConfig);
+
+        $product = new SalesChannelProductEntity();
+        $product->setId($productId);
+        $product->internalSetEntityData('product', new FieldVisibility([]));
+
+        $resolverContext = new ResolverContext($salesChannelContext, new Request());
+
+        $result = new ElementDataCollection();
+        $result->add('product_id', new EntitySearchResult(
+            'product',
+            1,
+            new ProductCollection([$product]),
+            null,
+            new Criteria(),
+            $salesChannelContext->getContext()
+        ));
+
+        $buyBoxResolver = static::getContainer()->get(BuyBoxCmsElementResolver::class);
+        $buyBoxResolver->enrich($slot, $resolverContext, $result);
+
+        $buyBoxStruct = $slot->getData();
+        static::assertInstanceOf(BuyBoxStruct::class, $buyBoxStruct);
+        static::assertSame(0, $buyBoxStruct->getTotalReviews());
+        static::assertSame(0, $counter->reviewCountAggregations);
+    }
+
+    public function testCmsSlotsDataResolverReusesReviewCountFromDescriptionReviewsSlot(): void
+    {
+        $parentId = Uuid::randomHex();
+        $variantId = Uuid::randomHex();
+        $salesChannelContext = $this->createSalesChannelContext();
+
+        $this->createProduct($parentId);
+        $this->createProduct($variantId, ['parentId' => $parentId]);
+        $this->createReviews($parentId, 2);
+        $this->createReviews($variantId, 1);
+
+        $variantProduct = new SalesChannelProductEntity();
+        $variantProduct->setId($variantId);
+        $variantProduct->setParentId($parentId);
+        $variantProduct->setOptionIds([Uuid::randomHex()]);
+
+        $buyBoxSlot = new CmsSlotEntity();
+        $buyBoxSlot->setId('buy-box-slot');
+        $buyBoxSlot->setUniqueIdentifier('buy-box-slot');
+        $buyBoxSlot->setSlot('right');
+        $buyBoxSlot->setType('buy-box');
+        $buyBoxSlot->setFieldConfig(new FieldConfigCollection([
+            new FieldConfig('product', FieldConfig::SOURCE_MAPPED, $variantId),
+        ]));
+
+        $reviewsSlot = new CmsSlotEntity();
+        $reviewsSlot->setId('reviews-slot');
+        $reviewsSlot->setUniqueIdentifier('reviews-slot');
+        $reviewsSlot->setSlot('content');
+        $reviewsSlot->setType(ProductDescriptionReviewsCmsElementResolver::TYPE);
+        $reviewsSlot->setFieldConfig(new FieldConfigCollection([
+            new FieldConfig('product', FieldConfig::SOURCE_MAPPED, $variantId),
+        ]));
+
+        $counter = new class {
+            public int $reviewCountAggregations = 0;
+        };
+
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            BeforeEntityAggregationEvent::class,
+            static function (BeforeEntityAggregationEvent $event) use ($counter): void {
+                if ($event->getDefinition()->getEntityName() === ProductReviewDefinition::ENTITY_NAME && $event->getCriteria()->getAggregation('review-count') !== null) {
+                    ++$counter->reviewCountAggregations;
+                }
+            },
+        );
+
+        $slotsResolver = static::getContainer()->get(CmsSlotsDataResolver::class);
+
+        // Both slots together: review count is reused from ratingMatrix, even with an active points filter
+        $filteredRequest = new Request(['points' => [1]]);
+        $resolverContext = new EntityResolverContext(
+            $salesChannelContext,
+            $filteredRequest,
+            static::createStub(SalesChannelProductDefinition::class),
+            $variantProduct,
+        );
+
+        $resolved = $slotsResolver->resolve(new CmsSlotCollection([$buyBoxSlot, $reviewsSlot]), $resolverContext);
+
+        $buyBoxData = $resolved->get('buy-box-slot')?->getData();
+        $reviewsData = $resolved->get('reviews-slot')?->getData();
+
+        static::assertInstanceOf(BuyBoxStruct::class, $buyBoxData);
+        static::assertInstanceOf(ProductDescriptionReviewsStruct::class, $reviewsData);
+        static::assertSame(2, $reviewsData->getReviews()?->getTotal());
+        static::assertSame(3, $buyBoxData->getTotalReviews());
+        static::assertSame(0, $counter->reviewCountAggregations);
+
+        // Standalone buy-box slot still queries the review count
+        $standaloneBuyBoxSlot = clone $buyBoxSlot;
+        $standaloneResolved = $slotsResolver->resolve(new CmsSlotCollection([$standaloneBuyBoxSlot]), $resolverContext);
+
+        $standaloneBuyBoxData = $standaloneResolved->get('buy-box-slot')?->getData();
+        static::assertInstanceOf(BuyBoxStruct::class, $standaloneBuyBoxData);
+        static::assertSame(3, $standaloneBuyBoxData->getTotalReviews());
+        static::assertSame(1, $counter->reviewCountAggregations);
     }
 
     /**

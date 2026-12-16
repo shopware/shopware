@@ -18,6 +18,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 
 #[Package('discovery')]
 class BuyBoxCmsElementResolver extends AbstractProductDetailCmsElementResolver
@@ -29,7 +30,9 @@ class BuyBoxCmsElementResolver extends AbstractProductDetailCmsElementResolver
      */
     public function __construct(
         private readonly ProductConfiguratorLoader $configuratorLoader,
-        private readonly EntityRepository $repository
+        private readonly EntityRepository $repository,
+        private readonly SystemConfigService $systemConfigService,
+        private readonly ?BuyBoxReviewCountSubscriber $reviewCountSubscriber = null,
     ) {
     }
 
@@ -60,10 +63,24 @@ class BuyBoxCmsElementResolver extends AbstractProductDetailCmsElementResolver
 
         /** @var SalesChannelProductEntity|null $product */
         if ($product !== null) {
+            $salesChannelContext = $resolverContext->getSalesChannelContext();
             $buyBox->setProduct($product);
             $buyBox->setProductId($product->getId());
-            $buyBox->setConfiguratorSettings($this->configuratorLoader->load($product, $resolverContext->getSalesChannelContext()));
-            $buyBox->setTotalReviews($this->getReviewsCount($product, $resolverContext->getSalesChannelContext()));
+            $buyBox->setConfiguratorSettings($this->configuratorLoader->load($product, $salesChannelContext));
+
+            if (!$this->systemConfigService->getBool('core.listing.showReview', $salesChannelContext->getSalesChannelId())) {
+                $buyBox->setTotalReviews(0);
+            } elseif ($this->reviewCountSubscriber?->defer(
+                $resolverContext,
+                $slot,
+                $buyBox,
+                $product->getParentId() ?? $product->getId(),
+                fn (): int => $this->getReviewsCount($product, $salesChannelContext),
+            )) {
+                $buyBox->setTotalReviews(0);
+            } else {
+                $buyBox->setTotalReviews($this->getReviewsCount($product, $salesChannelContext));
+            }
         }
     }
 

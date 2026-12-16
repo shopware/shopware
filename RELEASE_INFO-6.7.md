@@ -30,6 +30,7 @@ When the "Send email" flow action uses "Inquirer" as its sender, the mail was se
 Many mail providers reject such mails, because the shop may not send in the name of another domain.
 The mail is now sent from the shop's sender address, and the inquirer's name and address are set as the `Reply-To` header, so answering the mail still goes to the inquirer.
 A custom sender address configured in the action is still used as the `From` address.
+
 ### Partial reads load inherited to-many associations of variants
 
 A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.

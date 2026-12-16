@@ -48,7 +48,7 @@ class EntityCollection extends Collection
      */
     public function getIds(): array
     {
-        return $this->fmap(static function (Entity $entity) {
+        return $this->fmap(static function (Entity $entity): string {
             return $entity->getUniqueIdentifier();
         });
     }

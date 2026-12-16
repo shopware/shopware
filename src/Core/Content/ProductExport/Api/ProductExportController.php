@@ -62,7 +62,7 @@ class ProductExportController extends AbstractController
             $errors = $result->getErrors();
             $errorMessages = array_merge(
                 ...array_map(
-                    static fn (Error $error) => $error->getErrorMessages(),
+                    static fn (Error $error): array => $error->getErrorMessages(),
                     $errors
                 )
             );
@@ -100,7 +100,7 @@ class ProductExportController extends AbstractController
             $errors = $result->getErrors();
             $errorMessages = array_merge(
                 ...array_map(
-                    static fn (Error $error) => $error->getErrorMessages(),
+                    static fn (Error $error): array => $error->getErrorMessages(),
                     $errors
                 )
             );
@@ -128,6 +128,7 @@ class ProductExportController extends AbstractController
         $entity->setFooterTemplate($dataBag->get('footerTemplate') ?? '');
         $entity->setProductStreamId($dataBag->get('productStreamId'));
         $entity->setIncludeVariants($dataBag->get('includeVariants'));
+        $entity->setIncludeInactiveProducts($dataBag->getBoolean('includeInactiveProducts'));
         $entity->setEncoding($dataBag->get('encoding'));
         $entity->setFileFormat($dataBag->get('fileFormat'));
         $entity->setFileName($dataBag->get('fileName'));

@@ -405,6 +405,11 @@ export default {
 
         /** @private The grid keeps the id of an edit once paging, sorting or filtering removed its row. */
         showsInlineEdit() {
+            // While the grid loads, its rows are unmounted, and the rows it shows next may not have the edit.
+            if (this.isLoading) {
+                return false;
+            }
+
             const editedId = this.$refs.variantGrid?.currentInlineEditId;
 
             return this.variants.some((variant) => variant.id === editedId);

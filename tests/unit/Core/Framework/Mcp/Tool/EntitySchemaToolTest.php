@@ -17,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\CreatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Choice;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Immutable;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
@@ -33,10 +34,16 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldEnumProviderInterface;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\Bucket;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\TermsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
@@ -219,6 +226,22 @@ class EntitySchemaToolTest extends TestCase
         static::assertArrayNotHasKey('readOnly', $fieldMap['linkType']);
     }
 
+    public function testTranslatedFieldIsReadOnlyWhenTheTranslatedFieldItselfIsWriteProtected(): void
+    {
+        $fieldMap = $this->fieldMap(($this->createTool($this->registryFor(new ConstrainedTestEntityDefinition())))('constrained_test'));
+
+        static::assertTrue($fieldMap['headline']['readOnly'], 'the write protection of the parent field is kept, the translation field has none');
+    }
+
+    public function testImmutableFieldIsMarkedAndStaysWritable(): void
+    {
+        $fieldMap = $this->fieldMap(($this->createTool($this->registryFor(new ConstrainedTestEntityDefinition())))('constrained_test'));
+
+        static::assertTrue($fieldMap['origin']['immutable']);
+        static::assertArrayNotHasKey('readOnly', $fieldMap['origin'], 'an immutable field is set on create');
+        static::assertArrayNotHasKey('immutable', $fieldMap['label']);
+    }
+
     public function testAssociationCarriesItsDescription(): void
     {
         $result = ($this->createTool($this->registryFor(new ConstrainedTestEntityDefinition())))('constrained_test');
@@ -248,8 +271,22 @@ class EntitySchemaToolTest extends TestCase
             ->method('aggregate')
             ->with(static::callback(static function (Criteria $criteria): bool {
                 // one terms aggregation per non-strict list, strict lists are skipped
-                return $criteria->getLimit() === 0
-                    && array_keys($criteria->getAggregations()) === ['kind', 'linkType'];
+                if ($criteria->getLimit() !== 0 || array_keys($criteria->getAggregations()) !== ['kind-undeclared', 'linkType-undeclared']) {
+                    return false;
+                }
+
+                // the declared values and empty values are filtered out, so they do not count towards the limit
+                $kind = $criteria->getAggregation('kind-undeclared');
+                static::assertInstanceOf(FilterAggregation::class, $kind);
+                static::assertInstanceOf(TermsAggregation::class, $kind->getAggregation());
+                static::assertSame('kind', $kind->getAggregation()->getName());
+                static::assertSame(50, $kind->getAggregation()->getLimit());
+                static::assertEquals(
+                    [new NotFilter(MultiFilter::CONNECTION_OR, [new EqualsFilter('kind', null), new EqualsAnyFilter('kind', ['page', 'link'])])],
+                    $kind->getFilter()
+                );
+
+                return true;
             }))
             ->willReturn(new AggregationResultCollection([
                 new TermsResult('kind', [new Bucket('page', 3, null), new Bucket('landing', 1, null), new Bucket(null, 1, null)]),
@@ -384,10 +421,12 @@ class ConstrainedTestEntityDefinition extends EntityDefinition
             (new StringField('kind', 'kind'))->addFlags(new Required(), new Choice(['page', 'link'])),
             (new StringField('mode', 'mode'))->addFlags(new Choice(['a', 'b'], strict: true)),
             (new StringField('computed', 'computed'))->addFlags(new WriteProtected()),
+            (new StringField('origin', 'origin'))->addFlags(new Immutable()),
             new CreatedAtField(),
             (new TranslatedField('linkType'))->addFlags(new Required()),
             new TranslatedField('teaser'),
             new TranslatedField('format'),
+            (new TranslatedField('headline'))->addFlags(new WriteProtected()),
             new TranslationsAssociationField(ConstrainedTestTranslationDefinition::class, 'constrained_test_id'),
             new FkField('parent_id', 'parentId', self::class),
             (new ManyToOneAssociationField('parent', 'parent_id', self::class))->setDescription('The parent.'),
@@ -421,6 +460,7 @@ class ConstrainedTestTranslationDefinition extends EntityTranslationDefinition
             (new StringField('link_type', 'linkType', 120))->addFlags(new Required(), new Choice(['external', 'internal']))->setDescription('Link target.'),
             (new StringField('teaser', 'teaser'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE)),
             (new StringField('format', 'format'))->addFlags(new Required()),
+            new StringField('headline', 'headline'),
         ]);
     }
 }

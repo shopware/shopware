@@ -36,6 +36,14 @@ class EntitySchemaDescriptionsTest extends McpScenarioTestCase
         static::assertArrayNotHasKey('storedValues', $fields['type'], 'stored values are only read on request');
     }
 
+    public function testProductTypeIsImmutable(): void
+    {
+        $type = $this->fieldsOf('product')['type'];
+
+        static::assertTrue($type['immutable']);
+        static::assertArrayNotHasKey('readOnly', $type);
+    }
+
     public function testEntitySchemaAndOpenApiAgreeOnCategoryType(): void
     {
         $registry = static::getContainer()->get(DefinitionInstanceRegistry::class);

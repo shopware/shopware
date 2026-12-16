@@ -125,7 +125,7 @@ function createTransactions() {
     return transactions;
 }
 
-async function createWrapper(props = {}) {
+async function createWrapper(props = {}, provide = {}) {
     orderMock.transactions.last = () => ({
         stateMachineState: {
             translated: {
@@ -183,6 +183,7 @@ async function createWrapper(props = {}) {
                         search: () => Promise.resolve([]),
                     }),
                 },
+                ...provide,
             },
         },
         props: {
@@ -370,6 +371,45 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
             expect(onShippingChargeEdited).toHaveBeenCalledWith(20);
             expect(deprecations).not.toHaveTriggered('sw-order-detail-details.');
         });
+    });
+
+    describe('core use of the deprecated loading callback of sw-order-detail', () => {
+        /**
+         * @characterization
+         * @deprecated tag:v6.8.0 - Test will be removed together with the `swOrderDetailOnLoadingChange` provide of `sw-order-detail`.
+         */
+        it.deprecated('v6.8.0.0')('reports its loading to the order page without reporting the deprecation', async () => {
+            const onUpdateLoading = jest.fn(() => {
+                Shopware.Feature.triggerDeprecationOrThrow(
+                    'V6_8_0_0',
+                    'sw-order-detail.onUpdateLoading() is deprecated. Use loading.order instead.',
+                );
+            });
+            wrapper = await createWrapper({}, { swOrderDetailOnLoadingChange: onUpdateLoading });
+            await flushPromises();
+
+            expect(onUpdateLoading.mock.calls).toEqual([[true], [false]]);
+            expect(deprecations).not.toHaveTriggered('sw-order-detail.onUpdateLoading() is deprecated');
+        });
+    });
+
+    /**
+     * @characterization
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])('puts the order into loading while the custom field sets load', async () => {
+        let resolveCustomFieldSets = () => {};
+        const getCustomFieldSets = () =>
+            new Promise((resolve) => {
+                resolveCustomFieldSets = resolve;
+            });
+        wrapper = await createWrapper({}, { customFieldDataProviderService: { getCustomFieldSets } });
+
+        expect(Shopware.Store.get('swOrderDetail').loading.order).toBe(true);
+
+        resolveCustomFieldSets([]);
+        await flushPromises();
+
+        expect(Shopware.Store.get('swOrderDetail').loading.order).toBe(false);
     });
 
     it.activeFeatureFlags(['v6.8.0.0'])('should render the delivery card without a shipping cost field', async () => {

@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
@@ -170,7 +171,7 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
         );
         $enumProvider->method('getChoices')->willReturn(['first', 'second']);
 
-        $schema = (new OpenApiDefinitionSchemaBuilder([$enumProvider]))->getSchemaByDefinition(
+        $schema = (new OpenApiDefinitionSchemaBuilder(new FieldConstraintResolver([$enumProvider])))->getSchemaByDefinition(
             $this->definitionRegistry->get(SimpleDefinition::class),
             '/simple',
             false

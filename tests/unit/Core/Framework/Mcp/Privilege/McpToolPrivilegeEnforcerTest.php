@@ -19,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
@@ -97,6 +98,41 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         yield 'update is an update of the parent' => [['update'], ['currency:update']];
         yield 'create and update need the update of the parent once' => [['create', 'update'], ['currency:update']];
         yield 'delete is a delete of the parent' => [['delete'], ['currency:delete']];
+    }
+
+    /**
+     * The DAL writes a mapping row as an insert whether it exists or not, so AclWriteValidator only checks `create`:
+     * asking for `update` would deny a create-only caller a link the DAL lets it write, and looking the row up is
+     * not needed.
+     */
+    public function testAWriteToAMappingNeedsOnlyCreateWithoutLookingTheRowUp(): void
+    {
+        $mapping = static::createStub(MappingEntityDefinition::class);
+        $mapping->method('getEntityName')->willReturn('product_category');
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getByEntityName')->willReturn($mapping);
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('fetchFirstColumn');
+
+        $enforcer = new McpToolPrivilegeEnforcer(
+            [
+                'upsert' => [$this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')],
+                'delete' => [$this->rule(entityParam: 'entity', operations: ['delete'])],
+            ],
+            ['upsert', 'delete'],
+            static::createStub(AppMcpPrivilegeProvider::class),
+            $registry,
+            new McpRecordExistence($connection),
+        );
+
+        $payload = '{"productId":"' . self::EXISTING_A . '","categoryId":"' . self::EXISTING_B . '"}';
+
+        static::assertSame(['product_category:create'], $enforcer->requiredPrivileges('upsert', ['entity' => 'product_category', 'payload' => $payload]));
+        static::assertSame([], $enforcer->missingPrivileges($this->context(['product_category:create']), 'upsert', ['entity' => 'product_category', 'payload' => $payload]));
+        static::assertSame(['product_category:delete'], $enforcer->requiredPrivileges('delete', ['entity' => 'product_category']));
     }
 
     public function testEntityPrivilegeNeedsAnEntity(): void
@@ -305,6 +341,18 @@ class McpToolPrivilegeEnforcerTest extends TestCase
 
         $missing = $enforcer->missingPrivileges($this->context(['product:update']), 'tool', ['entity' => 'product', 'payload' => '{"id":"' . self::EXISTING_A . '"}']);
         static::assertSame([], $missing);
+    }
+
+    public function testACreateOnlyPrincipalIsDeniedANewIdItRepeats(): void
+    {
+        $enforcer = $this->enforcer(['tool' => [
+            $this->rule(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload'),
+        ]], [self::EXISTING_A]);
+
+        // The DAL writes the second record as an update of the first one it queued.
+        $missing = $enforcer->missingPrivileges($this->context(['product:create']), 'tool', ['entity' => 'product', 'payload' => '[{"id":"' . self::NEW_A . '"},{"id":"' . self::NEW_A . '","stock":1}]']);
+
+        static::assertSame(['product:update'], $missing);
     }
 
     public function testACreateOnlyPrincipalIsDeniedAnExistingId(): void

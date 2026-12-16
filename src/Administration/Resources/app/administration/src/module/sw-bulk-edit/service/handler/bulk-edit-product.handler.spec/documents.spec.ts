@@ -5,10 +5,18 @@
 import BulkEditApiFactory from 'src/module/sw-bulk-edit/service/bulk-edit.api.factory';
 import EntityDefinitionFactory from 'src/core/factory/entity-definition.factory';
 
-type ProductDocument = { id: string; productId?: string; mediaId: string; title: string; position: number };
+type ProductDocument = {
+    id: string;
+    productId?: string;
+    product?: { parentId: string };
+    mediaId: string;
+    title: string;
+    position: number;
+};
 type Variant = { id: string; parentId: string; documents: ProductDocument[] };
 type SearchResult<T> = T[] & { total?: number };
 type FilterQuery = { type: string; field?: string; value?: string | string[]; queries?: FilterQuery[] };
+type Repository = { search: (criteria: { filters: FilterQuery[] }) => Promise<unknown> };
 
 // The German name and file of the edited products' documents: one set, one already cleared.
 const germanId = 'de-DE-id' as typeof Shopware.Context.api.languageId;
@@ -48,13 +56,18 @@ const variants: Variant[] = [
     },
 ];
 
+// The variants' documents the way a product_document search returns them.
+const variantDocuments: ProductDocument[] = variants.flatMap(({ id, parentId, documents }) =>
+    documents.map((document) => ({ ...document, productId: id, product: { parentId } })),
+);
+
 function createHandler(entityIds = ['product_1', 'product_2']) {
     const handler = new BulkEditApiFactory().getHandler('product');
     handler.groupedPayload = { upsert: {}, delete: {} };
     handler.entityIds = entityIds;
 
-    // The mock answers the way the handler's criteria would: variants of the edited products that are
-    // not edited themselves, and the edited products' own documents.
+    // The mock answers the way the handler's criteria would: the documents of variants of the requested
+    // parents that are not edited themselves, and the documents of the requested products.
     jest.spyOn(handler.repositoryFactory, 'create').mockImplementation((entity: string) => ({
         search: (criteria: { filters: FilterQuery[] }) => {
             const edited: string[] = handler.entityIds;
@@ -70,10 +83,14 @@ function createHandler(entityIds = ['product_1', 'product_2']) {
             }
 
             const excluded = toIds(criteria.filters.find(({ type }) => type === 'not')?.queries?.[0]?.value);
-            const result: SearchResult<Variant | ProductDocument> =
-                entity === 'product'
-                    ? variants.filter(({ id, parentId }) => edited.includes(parentId) && !excluded.includes(id))
-                    : parentDocuments.filter(({ productId }) => edited.includes(productId ?? ''));
+            const parentIds = toIds(criteria.filters.find(({ field }) => field === 'product.parentId')?.value);
+            const productIds = toIds(criteria.filters.find(({ field }) => field === 'productId')?.value);
+            const result: SearchResult<ProductDocument> = parentIds.length
+                ? variantDocuments.filter(
+                      ({ productId, product }) =>
+                          parentIds.includes(product?.parentId ?? '') && !excluded.includes(productId ?? ''),
+                  )
+                : parentDocuments.filter(({ productId }) => productIds.includes(productId ?? ''));
             result.total = result.length;
 
             return Promise.resolve(result);
@@ -354,12 +371,42 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler document
      */
     it('stops looking for variant copies at the first page that has one', async () => {
         const handler = createHandler();
-        const firstPage: SearchResult<Variant> = [variants[0]];
+        const firstPage: SearchResult<ProductDocument> = variantDocuments.filter(
+            ({ productId }) => productId === 'variant_1',
+        );
         firstPage.total = 1000;
-        const search = jest.spyOn(handler, '_searchVariantsWithDocuments').mockResolvedValue(firstPage);
+        const search = jest.spyOn(handler, '_searchVariantDocuments').mockResolvedValue(firstPage);
 
         await expect(handler.hasVariantDocumentCopies(['product_1'])).resolves.toBe(true);
         expect(search).toHaveBeenCalledTimes(1);
+    });
+
+    /**
+     * The check loaded the documents of every selected product, even of products without variants that own documents.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24275#discussion_r4943798928
+     */
+    it('loads only the documents of products whose variants own documents when looking for variant copies', async () => {
+        const handler = createHandler();
+        const create = jest.mocked(handler.repositoryFactory.create as (entity: string) => Repository);
+        const answer = create.getMockImplementation() as (entity: string) => Repository;
+        const documentSearch = jest.fn();
+        create.mockImplementation((entity: string) => {
+            const repository = answer(entity);
+
+            return entity === 'product_document'
+                ? { search: documentSearch.mockImplementation(repository.search) }
+                : repository;
+        });
+
+        await expect(handler.hasVariantDocumentCopies(['product_1', 'product_3'])).resolves.toBe(true);
+        await expect(handler.hasVariantDocumentCopies(['product_3'])).resolves.toBe(false);
+
+        const parentDocumentSearches = (documentSearch.mock.calls as Parameters<Repository['search']>[])
+            .map(([{ filters }]) => filters.find(({ field }) => field === 'productId'))
+            .filter(Boolean);
+        expect(parentDocumentSearches).toHaveLength(1);
+        expect(toIds(parentDocumentSearches[0]?.value)).toEqual(['product_1']);
     });
 
     /** @characterization */

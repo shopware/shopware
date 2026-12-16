@@ -29,11 +29,12 @@ export interface UseDetailPageEntityChangeOptions {
 
 /**
  * Keeps a detail page up to date when an app reports changes to its record through `entityChangeService`.
- * Call it in `setup()` or `created()`: it listens while the page is mounted.
+ * Call it in `setup()` or `created()`: it listens while the page is mounted. Its `closeChangedNotification`
+ * closes the page's open notification that offers to reload.
  *
  * @private
  */
-export default function useDetailPageEntityChange(options: UseDetailPageEntityChangeOptions): void {
+export default function useDetailPageEntityChange(options: UseDetailPageEntityChangeOptions) {
     const router = useRouter();
     const i18n = useI18n();
     const { createNotificationInfo } = useNotification();
@@ -71,11 +72,22 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
         };
     }
 
+    // The store does not return the ID of the growl: this one function per page finds the page's notification.
+    const reloadAction = () => requestJob(options.reload);
+
+    function closeChangedNotification(): void {
+        const store = Shopware.Store.get('notification');
+        Object.values(store.growlNotifications)
+            .filter((growl) => growl.actions?.some((action) => action.method === reloadAction))
+            .forEach((growl) => store.removeGrowlNotification(growl));
+    }
+
     async function notifyChanged(extension: Extension): Promise<void> {
+        closeChangedNotification();
         createNotificationInfo({
             ...(await notificationTexts(extension, 'Changed')),
             autoClose: false,
-            actions: [{ label: i18n.t('global.entity-change.buttonReload'), method: () => requestJob(options.reload) }],
+            actions: [{ label: i18n.t('global.entity-change.buttonReload'), method: reloadAction }],
         });
     }
 
@@ -116,4 +128,6 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
 
     useEntityChangeListener(options.entity, onEntityChange);
     onBeforeUnmount(() => scope.stop());
+
+    return { closeChangedNotification };
 }

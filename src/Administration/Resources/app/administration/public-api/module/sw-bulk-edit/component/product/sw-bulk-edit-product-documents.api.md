@@ -21,6 +21,7 @@ props
   changeType?: string  default='overwrite'  [private]
   disabled?: boolean  default=false  [private]
   hasVariantCopies?: boolean  default=false  [private]
+  isInherited?: boolean  default=false  [private]
   isVariant?: boolean  default=false  [private]
   productsWithDocumentsCount?: number | null  default=null  [private]
 
@@ -60,7 +61,6 @@ blocks
     sw_bulk_edit_product_documents_banner  [after v-if] [private]
     sw_bulk_edit_product_documents_files  [private]
     sw_bulk_edit_product_documents_hint  [private]
-    sw_bulk_edit_product_documents_language_hint  [private]
     sw_bulk_edit_product_documents_media_modal  [after v-if] [private]
     sw_bulk_edit_product_documents_upload_listener  [after v-if] [private]
     sw_bulk_edit_product_documents_upload_modal  [private]

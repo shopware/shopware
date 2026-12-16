@@ -45,6 +45,7 @@ data
 computed
   advancedPricesFormFields: any
   assignmentFormFields: any
+  canReachVariantDocumentCopies: any  [private]
   currencyRepository: any
   currentLocale: any  [private]
   customFieldSetCriteria: any  [deprecated tag:v6.8.0]
@@ -123,7 +124,7 @@ methods
   savePreferenceUnits(): any
   setBulkEditProductValue(): any
   setDefaultBooleanProductValues(): any
-  setDocumentsDisabledByLanguage(): any  [private]
+  setDocumentsChangeTypeByLanguage(): any  [private]
   setProductAssociation(entityName: any, parentProduct?: any = null): any
   setProductPrice(price: any): any
   setProductSearchKeywords(): any

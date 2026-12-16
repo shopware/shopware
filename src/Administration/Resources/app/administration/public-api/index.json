@@ -593,7 +593,6 @@
                 "sw_bulk_edit_product_documents_banner",
                 "sw_bulk_edit_product_documents_files",
                 "sw_bulk_edit_product_documents_hint",
-                "sw_bulk_edit_product_documents_language_hint",
                 "sw_bulk_edit_product_documents_media_modal",
                 "sw_bulk_edit_product_documents_upload_listener",
                 "sw_bulk_edit_product_documents_upload_modal",
@@ -26893,6 +26892,9 @@
         "sw-bulk-edit.product.documents.bannerClear": [
             "sw-bulk-edit"
         ],
+        "sw-bulk-edit.product.documents.bannerClearLanguage": [
+            "sw-bulk-edit"
+        ],
         "sw-bulk-edit.product.documents.bannerClearVariants": [
             "sw-bulk-edit"
         ],
@@ -26909,9 +26911,6 @@
             "sw-bulk-edit"
         ],
         "sw-bulk-edit.product.documents.hintAdd": [
-            "sw-bulk-edit"
-        ],
-        "sw-bulk-edit.product.documents.hintDefaultLanguage": [
             "sw-bulk-edit"
         ],
         "sw-bulk-edit.product.documents.hintOverwrite": [

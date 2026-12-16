@@ -8,7 +8,14 @@ import EntityDefinitionFactory from 'src/core/factory/entity-definition.factory'
 type ProductDocument = { id: string; productId?: string; mediaId: string; title: string; position: number };
 type Variant = { id: string; parentId: string; documents: ProductDocument[] };
 type SearchResult<T> = T[] & { total?: number };
-type FilterQuery = { type: string; value?: string | string[]; queries?: FilterQuery[] };
+type FilterQuery = { type: string; field?: string; value?: string | string[]; queries?: FilterQuery[] };
+
+// The German name and file of the edited products' documents: one set, one already cleared.
+const germanId = 'de-DE-id' as typeof Shopware.Context.api.languageId;
+const germanTranslations: Record<string, { title: string | null; mediaId: string | null }> = {
+    manual_1: { title: 'Anleitung', mediaId: 'anleitung' },
+    manual_2: { title: null, mediaId: null },
+};
 
 function toIds(value: string | string[] | undefined): string[] {
     if (!value) {
@@ -51,6 +58,17 @@ function createHandler(entityIds = ['product_1', 'product_2']) {
     jest.spyOn(handler.repositoryFactory, 'create').mockImplementation((entity: string) => ({
         search: (criteria: { filters: FilterQuery[] }) => {
             const edited: string[] = handler.entityIds;
+            if (entity === 'product_document' && criteria.filters.some(({ field }) => field === 'translations.languageId')) {
+                const result: SearchResult<{ id: string; translations: object[] }> = Object.entries(germanTranslations)
+                    .filter(([id]) =>
+                        edited.includes(parentDocuments.find((document) => document.id === id)?.productId ?? ''),
+                    )
+                    .map(([id, translation]) => ({ id, translations: [translation] }));
+                result.total = result.length;
+
+                return Promise.resolve(result);
+            }
+
             const excluded = toIds(criteria.filters.find(({ type }) => type === 'not')?.queries?.[0]?.value);
             const result: SearchResult<Variant | ProductDocument> =
                 entity === 'product'
@@ -94,7 +112,42 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler document
     });
 
     afterEach(() => {
+        Shopware.Store.get('context').api.languageId = Shopware.Context.api.systemLanguageId;
         jest.restoreAllMocks();
+    });
+
+    /** @characterization */
+    it('clears only the names and files of the current language that are not empty yet', async () => {
+        Shopware.Store.get('context').api.languageId = germanId;
+
+        const payload = await createHandler().buildBulkSyncPayload([
+            {
+                type: 'clear',
+                field: 'documents',
+                mappingReferenceField: 'mediaId',
+                value: null,
+                includeVariantCopies: true,
+                onlyCurrentLanguage: true,
+            },
+        ]);
+
+        expect(payload['upsert-product_document'].payload).toEqual([{ id: 'manual_1', title: null, mediaId: null }]);
+        expect(payload['delete-product_document']).toBeUndefined();
+    });
+
+    /**
+     * Clearing a language again sent an empty document list, and the sync API failed the whole bulk edit.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24275
+     */
+    it('sends no document change when the current language has nothing left to clear', async () => {
+        Shopware.Store.get('context').api.languageId = germanId;
+
+        const payload = await createHandler(['product_2']).buildBulkSyncPayload([
+            { type: 'clear', field: 'documents', mappingReferenceField: 'mediaId', value: null, onlyCurrentLanguage: true },
+        ]);
+
+        expect(payload).toEqual({});
     });
 
     /** @characterization */

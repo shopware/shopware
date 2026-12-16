@@ -396,9 +396,15 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
      * The variant data is fetched before the parents' change is built, so a failed fetch drops the whole change
      * instead of applying it to the parents only.
      * Copies are matched by name in the admin's current language, like the sync writes them, so the page only
-     * sends document changes in the default language.
+     * sends overwrite and add in the default language. Clear in another language only touches that language,
+     * unless it restores the inheritance.
      */
     async _handleAssociationChange(fieldDefinition, change, isOneToOne = false) {
+        if (fieldDefinition.entity === 'product_document' && change.type === 'clear' && change.onlyCurrentLanguage) {
+            await this._clearDocumentTranslations(Shopware.Context.api.languageId);
+            return;
+        }
+
         const reachesVariantCopies =
             fieldDefinition.entity === 'product_document' &&
             change.includeVariantCopies &&
@@ -417,6 +423,39 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
         ]);
         await super._handleAssociationChange(fieldDefinition, change, isOneToOne);
         this._handleVariantDocumentCopies(change, parentDocuments, variants);
+    }
+
+    /**
+     * @private
+     *
+     * Clear in another language removes only that language's name and file of the documents,
+     * so they show the ones of the language they fall back to. The documents themselves stay.
+     * Documents whose name and file in that language are already empty are left out.
+     */
+    async _clearDocumentTranslations(languageId, productIds = this.entityIds, page = 1) {
+        const criteria = new Criteria(page, 500);
+        criteria.addFilter(Criteria.equalsAny('productId', productIds));
+        criteria.addFilter(Criteria.equals('translations.languageId', languageId));
+        criteria.getAssociation('translations').addFilter(Criteria.equals('languageId', languageId));
+        criteria.addIncludes({
+            product_document: ['id', 'translations'],
+            product_document_translation: ['title', 'mediaId'],
+        });
+
+        const documents = await this.repositoryFactory.create('product_document').search(criteria);
+        const cleared = documents
+            .filter(({ translations }) => translations.some(({ title, mediaId }) => title !== null || mediaId !== null))
+            .map(({ id }) => ({ id, title: null, mediaId: null }));
+
+        // An empty list would still reach the sync API, which rejects it.
+        if (cleared.length) {
+            this.groupedPayload.upsert.product_document ??= {};
+            (this.groupedPayload.upsert.product_document.translations ??= []).push(...cleared);
+        }
+
+        if (documents.total > page * 500) {
+            await this._clearDocumentTranslations(languageId, productIds, page + 1);
+        }
     }
 
     /**

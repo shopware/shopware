@@ -367,6 +367,7 @@ class McpDryRunSideEffectsTest extends TestCase
             static::assertTrue($result->isError(), 'the invalid last record fails the batch');
             static::assertNotNull($result->error);
             static::assertSame(McpToolError::WRITE_FAILED, $result->error->code);
+            static::assertNotSame([], $result->error->details['violations'] ?? [], 'the error lists the violations it is checked for');
             foreach ($result->error->details['violations'] as $violation) {
                 static::assertSame(2, $violation['recordIndex'], 'the record is counted across the batch');
                 static::assertSame('second', $violation['operation']);

@@ -131,6 +131,29 @@ class EntitySyncToolTest extends TestCase
         static::assertSame('Done: 1 inserted, 1 updated, 0 deleted, 0 not found.', $result->summary);
     }
 
+    public function testTheSummaryCountsSideWritesApartFromTheRecordsOfTheOperations(): void
+    {
+        $syncService = static::createStub(SyncServiceInterface::class);
+        $syncService->method('sync')->willReturnCallback(function (array $operations, Context $context, SyncBehavior $behavior): SyncResult {
+            $this->handOver($behavior, $context, [
+                'tax' => [new EntityWriteResult(self::PRODUCT_ID, [], 'tax', EntityWriteResult::OPERATION_INSERT)],
+                'product_category' => [new EntityWriteResult(['productId' => self::PRODUCT_ID, 'categoryId' => self::CATEGORY_ID], [], 'product_category', EntityWriteResult::OPERATION_DELETE)],
+                // Written by the DAL next to the deleted link, not by an operation of the batch.
+                'product' => [new EntityWriteResult(self::PRODUCT_ID, [], 'product', EntityWriteResult::OPERATION_UPDATE)],
+                'category' => [new EntityWriteResult(self::CATEGORY_ID, [], 'category', EntityWriteResult::OPERATION_UPDATE)],
+            ]);
+
+            return new SyncResult([]);
+        });
+
+        $result = $this->createTool($syncService)($this->twoOperations());
+
+        static::assertNull($result->error);
+        static::assertIsArray($result->data);
+        static::assertCount(4, $result->data['results'], 'the results still list every written record');
+        static::assertSame('Dry run, nothing was changed. Would be: 1 inserted, 0 updated, 1 deleted, 0 not found. Plus 2 side writes to other entities, such as translations, listed in results. Call again with dryRun=false to write.', $result->summary);
+    }
+
     public function testTheContextOfTheRequestStaysUntouched(): void
     {
         $context = Context::createDefaultContext();

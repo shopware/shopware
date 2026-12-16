@@ -170,16 +170,31 @@ class EntitySyncTool extends McpToolResponse
             'notFound' => $result->getNotFound(),
         ];
 
-        return $this->successResult($data, $meta, $this->summary($data, $meta['dryRun'] === true));
+        $entities = array_fill_keys(array_map(static fn (SyncOperation $operation): string => $operation->getEntity(), $operations), true);
+
+        return $this->successResult($data, $meta, $this->summary($data, $entities, $meta['dryRun'] === true));
     }
 
     /**
+     * Counts the records of the entities the operations name. The written event also holds what the DAL writes on
+     * the side, such as the translation of a product or the product and category next to a deleted
+     * `product_category` row; those are counted apart, so the summary does not overstate the batch. A side write
+     * to an entity that an operation names as well is counted with it, the event does not tell them apart.
+     *
      * @param array{results: list<array{entity: string, ids: list<mixed>, operation: string}>, notFound: array<array<mixed>>} $data
+     * @param array<string, true> $entities
      */
-    private function summary(array $data, bool $dryRun): string
+    private function summary(array $data, array $entities, bool $dryRun): string
     {
         $counts = ['insert' => 0, 'update' => 0, 'delete' => 0];
+        $sideWrites = 0;
         foreach ($data['results'] as $result) {
+            if (!isset($entities[$result['entity']])) {
+                $sideWrites += \count($result['ids']);
+
+                continue;
+            }
+
             $counts[$result['operation']] = ($counts[$result['operation']] ?? 0) + \count($result['ids']);
         }
 
@@ -191,6 +206,10 @@ class EntitySyncTool extends McpToolResponse
             $counts['delete'],
             array_sum(array_map('count', $data['notFound'])),
         );
+
+        if ($sideWrites > 0) {
+            $summary .= \sprintf(' Plus %d side writes to other entities, such as translations, listed in results.', $sideWrites);
+        }
 
         return $dryRun ? $summary . ' Call again with dryRun=false to write.' : $summary;
     }

@@ -515,11 +515,14 @@ Its description tells the model to use it instead of `shopware-entity-upsert` an
   A privilege only the DAL can see, such as the `create` of a nested association, is reported as `missing_privilege` by the tool.
 - **Payload keys.** Every upsert record goes through `McpWritePayloadValidator` before anything runs, so an unknown or read-only field fails the call instead of being dropped.
   The primary key of each delete row of a mapping entity is checked like in `shopware-entity-delete`.
-- **Errors.** An error names the record by its position counted across the whole batch (`recordIndex`), the field inside the record (`pointer`) and the operation key in `details.operation`.
+- **Errors.** An error in a record names it by its position counted across the whole batch (`recordIndex`), the field inside the record (`pointer`) and the operation key in `details.operation`.
+  Only an upsert record carries that position: the DAL writes a delete, also one by criteria, with an empty path.
+  An error the database reports for the whole write, such as a duplicate product number, names no operation and no record.
   The failures of all operations are reported together as one `write_failed` error with `details.violations`.
   Operations should have their own `key`, a repeated key is rejected because the DAL names the failing field by it.
 - **Result.** `data.results` lists, per entity and operation, what the DAL did (`insert`, `update`, `delete`), the same shape `shopware-entity-upsert` and `shopware-entity-delete` return; `data.notFound` lists deletes of records that do not exist.
-  A write also reports the entities it touched on the side, see `formatWriteEvents()`.
+  A write also reports the entities it touched on the side, see `formatWriteResults()`.
+  The summary counts only the records of the entities the operations name and gives the side writes to other entities as one number.
 - **`indexingBehavior` and `skipTriggerFlow`** work like the `indexing-behavior` and `sw-skip-trigger-flow` headers and are independent of `dryRun`.
   `use-queue-indexing` is accepted; `disable-indexing` and any other value are rejected, because the written data would stay unindexed until a full reindex.
 

@@ -1739,9 +1739,6 @@
     }
   },
   "src/app/component/rule/condition-type/sw-condition-time-range/index.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "filename-rules/not-match": {
       "count": 1
     }

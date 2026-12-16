@@ -638,15 +638,12 @@ export default {
             try {
                 await this.salesChannelRepository.save(this.salesChannel, Context.api);
 
-                if (!(await this.saveStoreApiMcpEnabled())) {
-                    this.isLoading = false;
-
-                    return false;
-                }
-
                 if (analyticsId && !this.salesChannel?.analytics?.trackingId) {
                     await this.salesChannelAnalyticsRepository.delete(analyticsId, Context.api);
                 }
+
+                // The Sales Channel is saved at this point, so a failed switch save only shows its notification.
+                await this.saveStoreApiMcpEnabled();
 
                 this.isSaveSuccessful = true;
 

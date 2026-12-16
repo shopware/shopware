@@ -182,11 +182,12 @@ class AppMcpCapabilityExecutor
 
             // Shopware's error response puts the exception message into `detail`, which can carry SQL or
             // other internals, so the detail of an error response stays in the log for every status.
+            // A body without that detail (HTML, plain text or the app's own JSON) is logged as it is.
             $this->logger->error('App MCP capability returned an error response', [
                 'capability' => $capabilityName,
                 'url' => $this->loggableUrl($url),
                 'statusCode' => $statusCode,
-                'error' => $this->loggableMessage($this->errorDetail($decoded)),
+                'error' => $this->loggableMessage($this->errorDetail($decoded) ?? $body),
             ]);
 
             return $this->appFailure(\sprintf('App capability "%s" failed with HTTP status %d.', $capabilityName, $statusCode));

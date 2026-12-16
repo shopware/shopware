@@ -599,6 +599,39 @@ class AppMcpCapabilityExecutorTest extends TestCase
         static::assertSame(AppMcpCapabilityExecutor::MAX_LOGGED_ERROR_LENGTH + \strlen(' [truncated]'), mb_strlen($error));
     }
 
+    #[DataProvider('errorBodyWithoutDetailProvider')]
+    public function testTheBodyOfAnErrorResponseWithoutDetailIsLoggedSanitized(string $body, string $expected): void
+    {
+        $this->mockHandler->append(new Response(502, [], $body));
+
+        $logged = $this->loggedErrorContext(fn (AppMcpCapabilityExecutor $executor): string => $executor->execute('sync-orders', 'my-app', 'https://app.example.com/mcp/sync', []));
+
+        static::assertSame($expected, $logged['error']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function errorBodyWithoutDetailProvider(): iterable
+    {
+        yield 'html' => [
+            "<html><body>Bad Gateway\nupstream jane.doe@example.com</body></html>",
+            '<html><body>Bad Gateway upstream [email]</body></html>',
+        ];
+        yield 'plain text' => [
+            'upstream refused: token=t-1',
+            'upstream refused: token=[redacted]',
+        ];
+        yield 'json of the app' => [
+            '{"message":"quota exceeded","password":"p 1"}',
+            '{"message":"quota exceeded","password":"[redacted]"}',
+        ];
+        yield 'errors entry without detail or title' => [
+            '{"errors":[{"status":"500","detail":""}]}',
+            '{"errors":[{"status":"500","detail":""}]}',
+        ];
+    }
+
     public function testTheLoggedMessageOfAFailedConnectionKeepsNoCredentials(): void
     {
         $this->mockHandler->append(new \RuntimeException('cURL error 7: Failed to connect to https://app-user:app-pass@app.example.com/mcp/sync?shop-token=t1 (password=hunter2)'));

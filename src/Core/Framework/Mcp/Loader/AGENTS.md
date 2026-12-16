@@ -81,10 +81,11 @@ The `AppMcpCapabilityExecutor` sends a JSON POST body with this structure:
 App tools whose `url` starts with `/` are dispatched as Symfony subrequests instead of outbound Guzzle calls. This enables apps to serve tool logic via `/api/script/{path}` without an external server.
 
 **How `AppMcpCapabilityExecutor` routes calls:**
-- URL starts with `/` → `executeSubRequest()`: matches the route, creates a POST subrequest, passes `arguments` as a form parameter, inherits auth headers from the parent MCP request, returns the response body (or a failure envelope for an error response, see "Response format").
+- URL starts with `/` → `executeSubRequest()`: matches the route, creates a POST subrequest, sends `{"arguments": ...}` as a JSON body, inherits auth headers from the parent MCP request, returns the response body (or a failure envelope for an error response, see "Response format").
 - URL starts with `http`/`https` → existing HMAC-signed Guzzle POST to external webhook. HMAC signing is skipped when `appSecret` is null (apps without `<setup>` that use internal URLs).
 
-**Why POST form params, not JSON body:** Shopware's `JsonRequestTransformer` middleware only runs on the main request. In a subrequest, a raw JSON body is not parsed into the `request` ParameterBag. Passing `['arguments' => $arguments]` as form data ensures `hook.request.request.all('arguments')` returns the array in Twig scripts.
+**Why a JSON body:** `JsonRequestTransformerListener` also runs for subrequests and parses a body with `Content-Type: application/json` into the `request` ParameterBag, so `hook.request.request.all('arguments')` returns the array in Twig scripts.
+The executor sets that content type on the subrequest itself.
 
 **Secret filter:** each loader skips capabilities of apps without a secret in `registerCapability()`; `AppMcpToolLoader` still includes tools with an internal URL (starts with `/`).
 

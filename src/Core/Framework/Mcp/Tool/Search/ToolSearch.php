@@ -66,6 +66,12 @@ class ToolSearch
     private const IMPLIED_VERB = 'search';
 
     /**
+     * The most words an entity name of a query may have. The longest of Core, `media_folder_configuration_media_thumbnail_size`,
+     * has six. The bound keeps the entity recognition of a long query linear in its length.
+     */
+    private const MAX_ENTITY_NAME_WORDS = 8;
+
+    /**
      * Filler words, and the words of a date range such as "last month" or "today": a tool takes the range as a
      * parameter, but is not described by it.
      */
@@ -117,9 +123,9 @@ class ToolSearch
 
         $maxResults = max(1, $maxResults);
         $queryLower = mb_strtolower($query);
-        [$words, $writtenWords] = $this->queryWords($queryLower);
-        $queryEntities = $entities === null ? [] : $this->recognizeEntities($words, $writtenWords, $entities);
-        $queryFields = $entities === null ? [] : $this->recognizeFields($words, $queryEntities, $entities);
+        [$words, $writtenWords, $runEnds] = $this->queryWords($queryLower);
+        $queryEntities = $entities === null ? [] : $this->recognizeEntities($words, $writtenWords, $runEnds, $entities);
+        $queryFields = $entities === null ? [] : $this->recognizeFields($words, $runEnds, $queryEntities, $entities);
 
         $ranked = [];
         foreach ($tools as $tool) {
@@ -411,21 +417,23 @@ class ToolSearch
 
     /**
      * The longest runs of query words that name an entity, such as "tax rules" for `tax_rule`. Only the last word of
-     * an entity name is singular: "sales channels" names `sales_channel`, not `sale_channel`. A run has no fixed
-     * length: "order line item downloads" names `order_line_item_download`, not `order_line_item`.
+     * an entity name is singular: "sales channels" names `sales_channel`, not `sale_channel`. A run has up to
+     * MAX_ENTITY_NAME_WORDS words: "order line item downloads" names `order_line_item_download`, not `order_line_item`. A run does not
+     * span a filler word: "orders of a customer" names `order` and `customer`, not `order_customer`.
      *
      * @param list<string> $words singular
      * @param list<string> $writtenWords the same words as written in the query
+     * @param list<int> $runEnds word position => the position after the last word of its run, see queryWords()
      *
      * @return array<int, string> word position => entity name
      */
-    private function recognizeEntities(array $words, array $writtenWords, ToolSearchEntities $known): array
+    private function recognizeEntities(array $words, array $writtenWords, array $runEnds, ToolSearchEntities $known): array
     {
         $entities = [];
         $count = \count($words);
 
         for ($start = 0; $start < $count; ++$start) {
-            for ($length = $count - $start; $length > 0; --$length) {
+            for ($length = min(self::MAX_ENTITY_NAME_WORDS, $runEnds[$start] - $start); $length > 0; --$length) {
                 $name = $this->entityName(
                     $known,
                     [...\array_slice($writtenWords, $start, $length - 1), $words[$start + $length - 1]],
@@ -469,11 +477,12 @@ class ToolSearch
      * "product number" for `productNumber`.
      *
      * @param list<string> $words
+     * @param list<int> $runEnds word position => the position after the last word of its run, see queryWords()
      * @param array<int, string> $queryEntities word position => entity name
      *
      * @return array<int, string> word position => name of the entity the word is a field of
      */
-    private function recognizeFields(array $words, array $queryEntities, ToolSearchEntities $known): array
+    private function recognizeFields(array $words, array $runEnds, array $queryEntities, ToolSearchEntities $known): array
     {
         $fieldsByEntity = [];
         foreach (array_unique($queryEntities) as $entity) {
@@ -486,7 +495,7 @@ class ToolSearch
         $count = \count($words);
 
         for ($start = 0; $start < $count; ++$start) {
-            for ($length = min(3, $count - $start); $length > 0; --$length) {
+            for ($length = min(3, $runEnds[$start] - $start); $length > 0; --$length) {
                 $run = \array_slice($words, $start, $length, true);
                 if (array_intersect_key($run, $queryEntities) !== []) {
                     continue;
@@ -525,7 +534,11 @@ class ToolSearch
     }
 
     /**
-     * @return array{list<string>, list<string>} the words, singular, and the same words as written in the query
+     * The words of the query without filler words and numbers. A run of words that were adjacent in the query ends
+     * where such a word was dropped: "orders of a customer" gives the runs "orders" and "customer".
+     *
+     * @return array{list<string>, list<string>, list<int>} the words, singular, the same words as written in the
+     *                                                      query, and for each word the position after the last word of its run
      */
     private function queryWords(string $queryLower): array
     {
@@ -535,18 +548,37 @@ class ToolSearch
 
         $words = [];
         $writtenWords = [];
+        $runStarts = [];
+        $dropped = false;
         foreach ($this->words($queryLower, singular: false) as $writtenWord) {
             $word = $this->singular($writtenWord);
+            // The written word too: the singular of "does" is "doe".
             // A number, such as "100" of "import 100 products", is an amount or an id, not a word a tool is described by.
-            if (\in_array($word, self::STOP_WORDS, true) || ctype_digit($word)) {
+            if (\in_array($writtenWord, self::STOP_WORDS, true) || \in_array($word, self::STOP_WORDS, true) || ctype_digit($word)) {
+                $dropped = true;
+
                 continue;
+            }
+
+            if ($dropped) {
+                $runStarts[\count($words)] = true;
+                $dropped = false;
             }
 
             $words[] = $word;
             $writtenWords[] = $writtenWord;
         }
 
-        return [$words, $writtenWords];
+        $runEnds = [];
+        $end = \count($words);
+        for ($position = $end - 1; $position >= 0; --$position) {
+            $runEnds[] = $end;
+            if (isset($runStarts[$position])) {
+                $end = $position;
+            }
+        }
+
+        return [$words, $writtenWords, array_reverse($runEnds)];
     }
 
     /**

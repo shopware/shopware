@@ -234,6 +234,14 @@ class ToolSearchTest extends TestCase
         static::assertSame(['order-list'], self::names($results));
     }
 
+    public function testIgnoresAFillerWordWhoseSingularIsNoFillerWord(): void
+    {
+        // The singular of "does" is "doe"; a word that matches nothing would leave "import" half of the query.
+        $results = (new ToolSearch())->search([self::tool('acme-import', 'Imports records.')], 'what does import do', 10);
+
+        static::assertSame(['acme-import'], self::names($results));
+    }
+
     public function testAQueryOfFillerWordsOnlyMatchesNothing(): void
     {
         $tools = [
@@ -364,6 +372,47 @@ class ToolSearchTest extends TestCase
         static::assertSame('order_line_item_download', $delete[0]->entity);
         static::assertSame('shopware-entity-aggregate', $count[0]->tool->name);
         static::assertSame('order_line_item_download', $count[0]->entity);
+    }
+
+    /**
+     * @return \Generator<string, array{string, string}>
+     */
+    public static function entityAcrossAFillerWordProvider(): \Generator
+    {
+        yield 'orders of a customer' => ['find orders of a customer', 'order'];
+        yield 'products in a category' => ['find products in a category', 'product'];
+        yield 'orders with tags' => ['find orders with tags', 'order'];
+        yield 'adjacent words still name the entity' => ['find order customers', 'order_customer'];
+    }
+
+    #[DataProvider('entityAcrossAFillerWordProvider')]
+    public function testAnEntityNameDoesNotSpanAFillerWord(string $query, string $expected): void
+    {
+        $results = (new ToolSearch())->search(self::catalogue(), $query, 10, self::entities());
+
+        $search = array_values(array_filter($results, static fn (ToolSearchResult $result): bool => $result->tool->name === 'shopware-entity-search'));
+        static::assertCount(1, $search);
+        static::assertSame($expected, $search[0]->entity);
+    }
+
+    public function testRecognisesTheEntitiesOfALongQueryInLinearTime(): void
+    {
+        $lookups = 0;
+        $entities = new ToolSearchEntities(
+            static function (string $entity) use (&$lookups): bool {
+                ++$lookups;
+
+                return false;
+            },
+            [],
+            static fn (string $privilege): bool => true,
+            static fn (string $entity): array => [],
+        );
+        $query = implode(' ', array_map(static fn (int $i): string => 'word' . str_repeat('x', $i % 7) . 'z' . $i, range(1, 1000)));
+
+        static::assertSame([], (new ToolSearch())->search(self::catalogue(), $query, 10, $entities));
+        // Two spellings for each run of up to eight words from each of the 1000 words
+        static::assertLessThanOrEqual(1000 * 8 * 2, $lookups);
     }
 
     public function testEntityAloneDoesNotRankTheEntityTools(): void
@@ -572,7 +621,7 @@ class ToolSearchTest extends TestCase
     private static function entities(?\Closure $isAllowed = null): ToolSearchEntities
     {
         return new ToolSearchEntities(
-            static fn (string $entity): bool => \in_array($entity, ['customer', 'order', 'order_line_item', 'order_line_item_download', 'product', 'sales_channel', 'shipping_method', 'tax'], true),
+            static fn (string $entity): bool => \in_array($entity, ['category', 'customer', 'order', 'order_customer', 'order_line_item', 'order_line_item_download', 'order_tag', 'product', 'product_category', 'sales_channel', 'shipping_method', 'tag', 'tax'], true),
             [
                 'shopware-entity-aggregate' => ['read'],
                 'shopware-entity-delete' => ['delete'],

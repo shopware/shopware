@@ -367,7 +367,7 @@ export default {
             this.checkViewport();
             this.registerListener();
 
-            useDetailPageEntityChange({
+            const { closeChangedNotification } = useDetailPageEntityChange({
                 entity: 'category',
                 getId: () => this.categoryId,
                 reload: () => {
@@ -385,6 +385,8 @@ export default {
                     this.forceDiscardChanges = true;
                 },
             });
+            // A notification about the category shown before must not offer to reload the next one.
+            this.$watch('categoryId', closeChangedNotification);
 
             if (this.categoryId !== null) {
                 this.setCategory();

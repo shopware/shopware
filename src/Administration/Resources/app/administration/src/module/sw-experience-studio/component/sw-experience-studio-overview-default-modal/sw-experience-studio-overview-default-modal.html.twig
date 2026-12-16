@@ -1,0 +1,76 @@
+{% block sw_experience_studio_overview_default_modal %}
+<div class="sw-experience-studio-overview-default-modal">
+    <mt-modal-root
+        :is-open="true"
+        :closable="!isSaving"
+        @change="onModalRootChange"
+    >
+        <mt-modal
+            :title="$t('sw-experience-studio.overview.defaultModal.title', { name: item.name })"
+            width="s"
+        >
+            {% block sw_experience_studio_overview_default_modal_content %}
+            <div class="sw-experience-studio-overview-default-modal__content">
+                <mt-text class="sw-experience-studio-overview-default-modal__text">
+                    {{ $t(textSnippet, { name: item.name }) }}
+                </mt-text>
+
+                <div
+                    v-if="keptDefaults.length > 0"
+                    class="sw-experience-studio-overview-default-modal__kept-defaults"
+                >
+                    <mt-text>{{ $t('sw-experience-studio.overview.defaultModal.keptDefaults') }}</mt-text>
+                    <ul class="sw-experience-studio-overview-default-modal__kept-list">
+                        <mt-text
+                            v-for="keptDefault in keptDefaults"
+                            :key="keptDefault.salesChannelId"
+                            as="li"
+                            class="sw-experience-studio-overview-default-modal__kept-default"
+                        >
+                            <template v-if="keptDefault.salesChannelName === null">
+                                {{ $t('sw-experience-studio.overview.defaultModal.keptDefaultHidden', { layout: keptDefault.layoutName }) }}
+                            </template>
+                            <template v-else>
+                                {{ $t('sw-experience-studio.overview.defaultModal.keptDefault', { salesChannel: keptDefault.salesChannelName, layout: keptDefault.layoutName }) }}
+                            </template>
+                        </mt-text>
+                    </ul>
+                </div>
+
+                <mt-banner
+                    v-if="errorSnippet"
+                    class="sw-experience-studio-overview-default-modal__banner sw-experience-studio-overview-default-modal__error"
+                    variant="critical"
+                >
+                    {{ $t(errorSnippet, { name: item.name }) }}
+                </mt-banner>
+            </div>
+            {% endblock %}
+
+            <template #footer>
+                {% block sw_experience_studio_overview_default_modal_footer %}
+                <div class="sw-experience-studio-overview-default-modal__footer">
+                    <mt-button
+                        class="sw-experience-studio-overview-default-modal__cancel"
+                        variant="secondary"
+                        :disabled="isSaving"
+                        @click="onClose"
+                    >
+                        {{ $t('global.default.cancel') }}
+                    </mt-button>
+                    <mt-button
+                        class="sw-experience-studio-overview-default-modal__confirm"
+                        variant="primary"
+                        :is-loading="isLoading || isSaving"
+                        :disabled="hasLoadError"
+                        @click="makeDefault"
+                    >
+                        {{ $t('sw-experience-studio.overview.default.makeDefault') }}
+                    </mt-button>
+                </div>
+                {% endblock %}
+            </template>
+        </mt-modal>
+    </mt-modal-root>
+</div>
+{% endblock %}

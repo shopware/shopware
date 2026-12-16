@@ -1,0 +1,40 @@
+.sw-experience-studio-overview-filter-pills {
+    // The pills line up with the other tools of the toolbar, as if each were one of them.
+    display: contents;
+
+    &__pill {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--scale-size-4);
+        height: var(--scale-size-24);
+        padding: 0 var(--scale-size-4) 0 var(--scale-size-8);
+        border-radius: var(--border-radius-round);
+        background: var(--color-background-tertiary-default);
+        color: var(--color-text-primary-default);
+        font-size: var(--font-size-2xs);
+        white-space: nowrap;
+    }
+
+    &__remove {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--scale-size-16);
+        height: var(--scale-size-16);
+        padding: 0;
+        border: 0;
+        border-radius: var(--border-radius-round);
+        background: transparent;
+        color: var(--color-icon-secondary-default);
+        cursor: pointer;
+
+        &:hover {
+            background: var(--color-interaction-secondary-hover);
+            color: var(--color-icon-primary-default);
+        }
+
+        &:focus-visible {
+            outline: var(--scale-size-2) solid var(--color-border-brand-selected);
+        }
+    }
+}

@@ -1,0 +1,10 @@
+.sw-experience-studio-overview-grid {
+    // A width that the scale of Meteor has no token for.
+    --sw-experience-studio-overview-grid-card-min-width: 280px;
+
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--sw-experience-studio-overview-grid-card-min-width), 1fr));
+    gap: var(--scale-size-24);
+    margin: 0;
+    padding: var(--scale-size-24);
+}

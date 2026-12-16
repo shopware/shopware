@@ -1,0 +1,59 @@
+{% block sw_experience_studio_overview_card %}
+<button
+    type="button"
+    class="sw-experience-studio-overview-card"
+    :class="{ 'is--selected': selected }"
+    :aria-pressed="selected"
+    :data-item-id="item.id"
+>
+    {% block sw_experience_studio_overview_card_picture %}
+    <span
+        class="sw-experience-studio-overview-card__picture"
+        aria-hidden="true"
+    >
+        <mt-icon
+            :name="description.kindIcon"
+            size="32"
+        />
+    </span>
+    {% endblock %}
+
+    {% block sw_experience_studio_overview_card_body %}
+    <span class="sw-experience-studio-overview-card__body">
+        <span class="sw-experience-studio-overview-card__name">{{ item.name }}</span>
+        <mt-badge
+            v-if="description.defaultLabel"
+            class="sw-experience-studio-overview-card__default"
+            variant="neutral"
+            size="s"
+        >
+            {{ $t('sw-experience-studio.overview.default.chip') }}
+        </mt-badge>
+
+        <span class="sw-experience-studio-overview-card__facts">
+            <span
+                v-if="description.kindLabel"
+                class="sw-experience-studio-overview-card__kind"
+            >{{ description.kindLabel }}</span>
+            <sw-experience-studio-overview-item-status :status="item.status" />
+            <span
+                class="sw-experience-studio-overview-card__fact"
+                :class="{ 'is--unused': item.usage !== null && item.unused }"
+            >{{ description.factLabel }}</span>
+        </span>
+
+        <span
+            v-if="itemLabels.length > 0"
+            class="sw-experience-studio-overview-card__labels"
+        >
+            <sw-experience-studio-overview-label-chip
+                v-for="label in itemLabels"
+                :key="label.id"
+                :name="label.name"
+                :color="label.color"
+            />
+        </span>
+    </span>
+    {% endblock %}
+</button>
+{% endblock %}

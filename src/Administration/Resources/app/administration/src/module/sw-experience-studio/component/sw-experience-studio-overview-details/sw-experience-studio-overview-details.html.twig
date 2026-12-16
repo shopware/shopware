@@ -1,0 +1,179 @@
+{% block sw_experience_studio_overview_details %}
+<aside
+    class="sw-experience-studio-overview-details"
+    :aria-label="$t('sw-experience-studio.overview.details.label', { name: item.name })"
+    @keydown.esc="$emit('close')"
+>
+    {% block sw_experience_studio_overview_details_header %}
+    <header class="sw-experience-studio-overview-details__header">
+        <div class="sw-experience-studio-overview-details__title">
+            <mt-text
+                class="sw-experience-studio-overview-details__name"
+                as="h2"
+                size="m"
+                weight="semibold"
+                tabindex="-1"
+            >
+                <span class="sw-experience-studio-overview-details__name-text">{{ item.name }}</span>
+                <mt-badge
+                    v-if="description.defaultLabel"
+                    class="sw-experience-studio-overview-details__default"
+                    variant="neutral"
+                    size="s"
+                >
+                    {{ $t('sw-experience-studio.overview.default.chip') }}
+                </mt-badge>
+            </mt-text>
+
+            <span class="sw-experience-studio-overview-details__facts">
+                <span v-if="description.kindLabel">{{ description.kindLabel }}</span>
+                <sw-experience-studio-overview-item-status :status="item.status" />
+            </span>
+        </div>
+
+        <mt-button
+            class="sw-experience-studio-overview-details__close"
+            variant="tertiary"
+            size="small"
+            square
+            :aria-label="$t('sw-experience-studio.overview.details.close')"
+            @click="$emit('close')"
+        >
+            <mt-icon
+                name="regular-times-s"
+                size="16"
+                aria-hidden="true"
+            />
+        </mt-button>
+    </header>
+    {% endblock %}
+
+    {% block sw_experience_studio_overview_details_picture %}
+    <div class="sw-experience-studio-overview-details__picture">
+        <span
+            class="sw-experience-studio-overview-details__picture-frame"
+            aria-hidden="true"
+        >
+            <mt-icon
+                :name="description.kindIcon"
+                size="40"
+            />
+        </span>
+    </div>
+    {% endblock %}
+
+    {% block sw_experience_studio_overview_details_actions %}
+    <div class="sw-experience-studio-overview-details__actions">
+        <mt-button
+            class="sw-experience-studio-overview-details__edit-design"
+            variant="secondary"
+            size="small"
+            @click="$emit('open', item)"
+        >
+            <template #iconFront>
+                <mt-icon
+                    name="regular-pencil-s"
+                    size="14"
+                    aria-hidden="true"
+                />
+            </template>
+            {{ $t('sw-experience-studio.overview.details.editDesign') }}
+        </mt-button>
+    </div>
+    {% endblock %}
+
+    {% block sw_experience_studio_overview_details_facts %}
+    <dl class="sw-experience-studio-overview-details__list">
+        <div v-if="description.kindLabel">
+            <dt>{{ $t('sw-experience-studio.overview.sort.kind') }}</dt>
+            <dd data-detail="kind">
+                {{ description.kindLabel }}
+            </dd>
+        </div>
+        <div>
+            <dt>{{ $t('sw-experience-studio.overview.sort.status') }}</dt>
+            <dd data-detail="status">
+                <sw-experience-studio-overview-item-status :status="item.status" />
+            </dd>
+        </div>
+        <div v-if="description.usageLabel && !description.defaultLabel">
+            <dt>{{ $t('sw-experience-studio.overview.sort.usage') }}</dt>
+            <dd data-detail="usage">
+                {{ description.usageLabel }}
+            </dd>
+        </div>
+        <sw-experience-studio-overview-default-row
+            v-if="isTemplate"
+            :key="'default-' + item.id"
+            :item="item"
+            :label="description.defaultLabel || $t('sw-experience-studio.overview.default.none')"
+            :allow-change="allowChangeDefault"
+            @changed="$emit('changed')"
+        />
+        <sw-experience-studio-overview-assignment-row
+            v-if="description.assignedLabel"
+            :key="item.id"
+            :item="item"
+            :label="description.assignedLabel"
+            :allow-edit="allowAssign"
+            @changed="$emit('changed')"
+        />
+        <div
+            v-if="labels.length > 0 || allowEdit"
+            :ref="setLabelsRowElement"
+        >
+            <dt>{{ $t('sw-experience-studio.overview.label.title') }}</dt>
+            <dd data-detail="labels">
+                <sw-experience-studio-overview-item-labels
+                    :item="item"
+                    :labels="labels"
+                    :allow-edit="allowEdit"
+                    :anchor-element="labelsRowElement"
+                    @item-labels-changed="$emit('item-labels-changed', $event)"
+                    @items-changed="$emit('items-changed', $event)"
+                    @changed="$emit('labels-changed')"
+                />
+            </dd>
+        </div>
+        <div v-if="description.workspacesLabel">
+            <dt>{{ $t('sw-experience-studio.overview.workspace.column') }}</dt>
+            <dd data-detail="workspaces">
+                {{ description.workspacesLabel }}
+                <sw-experience-studio-overview-workspace-note
+                    :item="item"
+                    :active-workspace-id="activeWorkspaceId"
+                    variant="cell"
+                    @open-workspace="$emit('open-workspace', $event)"
+                />
+            </dd>
+        </div>
+    </dl>
+    {% endblock %}
+
+    {% block sw_experience_studio_overview_details_activity %}
+    <mt-text
+        class="sw-experience-studio-overview-details__section"
+        as="h3"
+        size="s"
+        weight="semibold"
+    >
+        {{ $t('sw-experience-studio.overview.details.activity') }}
+    </mt-text>
+
+    <dl class="sw-experience-studio-overview-details__list">
+        <div>
+            <dt>{{ $t('sw-experience-studio.overview.sort.lastEdit') }}</dt>
+            <dd data-detail="lastEdit">
+                <time :datetime="item.lastEditedAt">{{ lastEdit }}</time>
+            </dd>
+        </div>
+        <div>
+            <dt>{{ $t('sw-experience-studio.overview.details.created') }}</dt>
+            <dd data-detail="created">
+                <time :datetime="item.createdAt">{{ created }}</time>
+            </dd>
+        </div>
+    </dl>
+    {% endblock %}
+</aside>
+{% endblock %}

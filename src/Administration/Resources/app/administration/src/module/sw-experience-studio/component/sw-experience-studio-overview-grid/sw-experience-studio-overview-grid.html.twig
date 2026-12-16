@@ -1,0 +1,17 @@
+{% block sw_experience_studio_overview_grid %}
+<div
+    ref="root"
+    class="sw-experience-studio-overview-grid"
+>
+    <sw-experience-studio-overview-card
+        v-for="item in items"
+        :key="item.id"
+        :item="item"
+        :labels="labels"
+        :selected="item.id === selectedId"
+        @click="onItemClick($event, item)"
+        @dblclick="$emit('open', item)"
+        @keydown="onItemKeydown($event, item)"
+    />
+</div>
+{% endblock %}

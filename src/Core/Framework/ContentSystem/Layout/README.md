@@ -26,6 +26,22 @@ ContentLayoutEntity can contain multiple root elements. Each root is an independ
 - **[Element/](Element/README.md)** - Stored element model, the rendered-forest edit idiom, context and data requirement definitions
 - **Entity/** - DAL definitions (`ContentLayoutDefinition`); repository `content_layout.repository`; ids generated with `Uuid::randomHex()`; the layout column serializes through the `Field/` serializers
 - **[Field/](Field/README.md)** - Custom DAL field types and serializers (infrastructure)
+- **Label/** - The labels of the Layout overview of the Experience Studio: `LayoutLabelManager` lists, creates, changes and deletes a label, and adds it to layouts or removes it from them.
+  The labels live in `content_layout_label` and `content_layout_label_mapping` without an entity definition, and they are not the `tag` entity of products, customers and orders.
+  Routes and fields: [Api/docs/layout-labels.md](../Api/docs/layout-labels.md).
+- **Overview/** - The read behind the Layout overview of the Experience Studio: `LayoutOverviewLoader` answers one page of the layouts with their status, last edit, usage and defaults, and `LayoutOverviewStatement` searches, filters, sorts and pages them in SQL.
+  `LayoutOverviewWorkspaceLoader` reads every workspace with the layouts that the frames of its canvas name.
+  `LayoutOverviewKind` names the kinds of the Overview, a closed set that the core decides; their tables and default config keys come from `Adapter/Entity/ContentLayoutAssignableIndex`.
+  The loader and `LayoutDefaultChanger` read the stored defaults through `Adapter/Entity/ContentLayoutDefaultReader`.
+  Route and fields: [Api/docs/layout-overview.md](../Api/docs/layout-overview.md).
+  `LayoutCreator` creates a template, or a page with its inactive landing page and the assignment between them in one transaction.
+  Route and fields: [Api/docs/layout-create.md](../Api/docs/layout-create.md).
+  `LayoutCopier` copies a layout with its live tree and nothing that uses it, and `LayoutDeleter` deletes a layout with its assignments, the landing pages that have nothing else to show and its workspace frames in one transaction, and keeps a default template.
+  `LayoutAssigner` assigns products or categories to a template for all sales channels, and moves them from a different template, in one transaction.
+  `LayoutDefaultChanger` makes a template the default of its kind for all sales channels, and names the sales channels that keep their own default.
+  Routes and rules: [Api/docs/layout-management.md](../Api/docs/layout-management.md).
+  `LayoutOverviewViewStore` stores the saved views of the Overview, personal or shared, and lets only the user who created a view change or delete it; its rejections are factories of `ContentSystemException`.
+  Routes and fields: [Api/docs/layout-overview-views.md](../Api/docs/layout-overview-views.md).
 - **Revision/** - Layout drafts and the revision graph behind them: `LayoutRevisionService` creates, edits, publishes and discards drafts and adopts column writes made outside publishing; `LayoutRevisionStore` owns the SQL.
   A `content_layout_revision` row holds `content_layout_id`, the tree, `parent_id`, `created_by_id` and `created_at`, the first draft publication in `published_at` and `published_by_id`, the latest time it went live in `last_live_at` and `live_sequence`, the [live epoch](../docs/principles/revision-graph.md#publishing-never-replaces-a-live-state-the-draft-has-not-seen) at that time in `live_epoch`, and the live pointer `live_content_layout_id`, set on at most one revision per layout.
   A `content_layout_draft` row holds `content_layout_id`, `name`, `created_by_id`, the pointers `base_revision_id`, `head_revision_id` and `live_at_open_revision_id`, `live_epoch_at_open`, `created_at` and `updated_at`.

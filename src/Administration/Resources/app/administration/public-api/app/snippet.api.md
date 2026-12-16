@@ -301,6 +301,7 @@ keys
   global.sw-admin-menu.navigation.mainMenuItemContent
   global.sw-admin-menu.navigation.mainMenuItemMarketing
   global.sw-admin-menu.navigation.mainMenuItemProducts
+  global.sw-admin-menu.navigation.opensInNewTab
   global.sw-admin-menu.textProjectName
   global.sw-admin-menu.textShopwareAdmin
   global.sw-admin-menu.textVersion

@@ -1,0 +1,51 @@
+{% block sw_experience_studio_overview_label_list %}
+<sw-experience-studio-overview-nav-group
+    v-if="labels.length > 0"
+    class="sw-experience-studio-overview-label-list"
+    group="labels"
+    :title="$t('sw-experience-studio.overview.label.title')"
+    :items="items"
+    :active-id="activeLabelId"
+    :create-label="allowEdit ? $t('sw-experience-studio.overview.label.modal.titleCreate') : null"
+    :menu-label="getMenuLabel"
+    @select="$emit('select', $event)"
+    @create="openModal(null)"
+>
+    <template #icon="{ item }">
+        <sw-experience-studio-overview-label-chip
+            :color="getColor(item.id)"
+            dot
+        />
+    </template>
+
+    <template #actions="{ item }">
+        <mt-action-menu-item
+            icon="regular-pencil-s"
+            data-label-action="edit"
+            @select="openModal(item.id)"
+        >
+            {{ $t('sw-experience-studio.overview.label.modal.titleEdit') }}
+        </mt-action-menu-item>
+        <mt-action-menu-item
+            icon="regular-trash-s"
+            variant="critical"
+            data-label-action="delete"
+            @select="openModal(item.id, 'delete')"
+        >
+            {{ $t('sw-experience-studio.overview.label.modal.titleDelete') }}
+        </mt-action-menu-item>
+    </template>
+
+    {% block sw_experience_studio_overview_label_list_modal %}
+    <sw-experience-studio-overview-label-modal
+        v-if="isModalOpen"
+        :label="modalLabel"
+        :labels="labels"
+        :mode="modalMode"
+        @saved="onChanged"
+        @deleted="onChanged"
+        @close="isModalOpen = false"
+    />
+    {% endblock %}
+</sw-experience-studio-overview-nav-group>
+{% endblock %}

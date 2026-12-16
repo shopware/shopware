@@ -102,7 +102,10 @@
                                                     "description": "The layout's own scalar fields written with the tree: `name`, `version` and, on create, `rootSource`. A row that creates a layout must carry all three. Any other key, an association included, is rejected with `400`.",
                                                     "additionalProperties": false,
                                                     "properties": {
-                                                        "name": { "type": "string" },
+                                                        "name": {
+                                                            "type": "string",
+                                                            "description": "The name of the layout. It is written without the spaces around it, so a name of only spaces is rejected as blank, and the at most 255 characters do not count them."
+                                                        },
                                                         "version": { "type": "string" },
                                                         "rootSource": { "type": "string" }
                                                     }

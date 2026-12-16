@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Api;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
@@ -111,6 +112,33 @@ class ContentLayoutWriteControllerTest extends TestCase
 
         static::assertSame(['created'], $this->liveIds($layoutId));
         static::assertSame($written[$layoutId], $this->liveRevision($layoutId));
+    }
+
+    #[Group('spec:ES-MANAGE-047')]
+    #[TestDox('renames a layout without the spaces around its new name')]
+    public function testRenameRemovesTheSpacesAroundTheName(): void
+    {
+        $layoutId = $this->createLayout();
+
+        $this->json('POST', 'write', ['rows' => [[
+            ...$this->row($layoutId, $this->liveRevision($layoutId), ['live']),
+            'fields' => ['name' => 'Autumn sale 2026 '],
+        ]]]);
+
+        static::assertSame('Autumn sale 2026', $this->reload($layoutId)->getName());
+    }
+
+    #[TestDox('creates a layout without the spaces around its name')]
+    public function testCreateRemovesTheSpacesAroundTheName(): void
+    {
+        $layoutId = Uuid::randomHex();
+
+        $this->json('POST', 'write', ['rows' => [[
+            ...$this->row($layoutId, null, ['created']),
+            'fields' => ['name' => ' Autumn sale ', 'version' => '1.0.0', 'rootSource' => 'category'],
+        ]]]);
+
+        static::assertSame('Autumn sale', $this->reload($layoutId)->getName());
     }
 
     #[TestDox('rejects a tree the codec rejects as a write rejection pointing at the row\'s layout')]

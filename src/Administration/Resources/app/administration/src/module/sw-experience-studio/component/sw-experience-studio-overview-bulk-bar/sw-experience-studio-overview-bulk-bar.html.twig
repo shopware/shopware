@@ -1,0 +1,116 @@
+{% block sw_experience_studio_overview_bulk_bar %}
+<div
+    class="sw-experience-studio-overview-bulk-bar"
+    role="toolbar"
+    :aria-label="$t('sw-experience-studio.overview.bulk.label')"
+>
+    {% block sw_experience_studio_overview_bulk_bar_count %}
+    <span
+        class="sw-experience-studio-overview-bulk-bar__count"
+        role="status"
+    >
+        {{ $t('sw-experience-studio.overview.bulk.count', { count: items.length }) }}
+    </span>
+    {% endblock %}
+
+    {% block sw_experience_studio_overview_bulk_bar_label %}
+    <mt-dropdown-menu-root>
+        <mt-dropdown-menu-trigger as-child>
+            <mt-button
+                class="sw-experience-studio-overview-bulk-bar__label"
+                variant="secondary"
+                size="x-small"
+            >
+                <template #iconFront>
+                    <mt-icon
+                        name="regular-tag"
+                        size="12"
+                        aria-hidden="true"
+                    />
+                </template>
+                {{ $t('sw-experience-studio.overview.bulk.labelMenu') }}
+            </mt-button>
+        </mt-dropdown-menu-trigger>
+
+        <mt-dropdown-menu-portal>
+            <sw-experience-studio-overview-label-menu
+                :labels="labels"
+                :items="items"
+                @assign="assign"
+                @unassign="unassign"
+                @create="create"
+            />
+        </mt-dropdown-menu-portal>
+    </mt-dropdown-menu-root>
+    {% endblock %}
+
+    {% block sw_experience_studio_overview_bulk_bar_workspace %}
+    <mt-dropdown-menu-root>
+        <mt-dropdown-menu-trigger as-child>
+            <mt-button
+                class="sw-experience-studio-overview-bulk-bar__add-to-workspace"
+                variant="secondary"
+                size="x-small"
+                :disabled="isAddingToWorkspace"
+            >
+                <template #iconFront>
+                    <mt-icon
+                        name="regular-folder"
+                        size="12"
+                        aria-hidden="true"
+                    />
+                </template>
+                {{ $t('sw-experience-studio.overview.bulk.addToWorkspace') }}
+            </mt-button>
+        </mt-dropdown-menu-trigger>
+
+        <mt-dropdown-menu-portal>
+            <mt-action-menu class="sw-experience-studio-overview-bulk-bar__workspace-menu">
+                <mt-action-menu-group v-if="workspaces.length > 0">
+                    <mt-action-menu-item
+                        v-for="workspace in workspaces"
+                        :key="workspace.id"
+                        class="sw-experience-studio-overview-bulk-bar__workspace"
+                        icon="regular-folder"
+                        :data-workspace="workspace.id"
+                        @select="addToWorkspace(workspace)"
+                    >
+                        {{ workspace.name }}
+                    </mt-action-menu-item>
+                </mt-action-menu-group>
+
+                <mt-action-menu-group>
+                    <mt-action-menu-item
+                        class="sw-experience-studio-overview-bulk-bar__new-workspace"
+                        icon="regular-plus-xs"
+                        @select="isWorkspaceModalOpen = true"
+                    >
+                        {{ $t('sw-experience-studio.overview.bulk.newWorkspace', { count: items.length }, items.length) }}
+                    </mt-action-menu-item>
+                </mt-action-menu-group>
+            </mt-action-menu>
+        </mt-dropdown-menu-portal>
+    </mt-dropdown-menu-root>
+    {% endblock %}
+
+    {% block sw_experience_studio_overview_bulk_bar_deselect %}
+    <mt-button
+        class="sw-experience-studio-overview-bulk-bar__deselect"
+        variant="tertiary"
+        size="x-small"
+        @click="$emit('deselect')"
+    >
+        {{ $t('sw-experience-studio.overview.bulk.deselect') }}
+    </mt-button>
+    {% endblock %}
+
+    {% block sw_experience_studio_overview_bulk_bar_workspace_modal %}
+    <sw-experience-studio-overview-workspace-modal
+        v-if="isWorkspaceModalOpen"
+        :layout-ids="layoutIds"
+        @created="onWorkspaceCreated"
+        @close="isWorkspaceModalOpen = false"
+    />
+    {% endblock %}
+</div>
+{% endblock %}

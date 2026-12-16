@@ -1170,7 +1170,7 @@ export default Shopware.Component.wrapComponentConfig({
                     if (!deletingInactiveWorkspace) {
                         this.resetWorkspaceEditor();
                         this.workspaceCanvasConfiguration = createWorkspaceConfiguration();
-                        await this.$router.replace({ name: 'sw.experience.studio.index' });
+                        await this.$router.replace({ name: 'sw.experience.studio.editor' });
                     }
                     this.isWorkspacePickerOpen = true;
                 } else {

@@ -5,7 +5,7 @@
 API report of the stores of `src/module/sw-experience-studio/store/experience-studio-workspace.store.ts` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-store experienceStudioWorkspace  private  ts  untyped  options  [private]
+store experienceStudioWorkspace  private  ts  typed  options  [private]
   registered src/module/sw-experience-studio/store/experience-studio-workspace.store.ts  [private]
   source src/module/sw-experience-studio/store/experience-studio-workspace.store.ts  [private]
   visibility-source export  [private]
@@ -25,8 +25,9 @@ state
 
 actions
   activate(workspace: ContentWorkspace | null): void  [private]
+  addLayouts(id: string, layoutIds: string[]): Promise<string[]>  [private]
   cancelTimer(): void  [private]
-  create(name: string): Promise<ContentWorkspace>  [private]
+  create(name: string, layoutIds?: string[] = []): Promise<ContentWorkspace>  [private]
   flush(): Promise<boolean>  [private]
   get(id: string): Promise<ContentWorkspace>  [private]
   load(page?: any = 1, term?: any = ''): Promise<void>  [private]

@@ -1,0 +1,260 @@
+{% block sw_experience_studio_overview %}
+<sw-experience-studio-shell area="overview">
+    <div class="sw-experience-studio-overview">
+        {% block sw_experience_studio_overview_views %}
+        <sw-experience-studio-overview-nav
+            :views="viewEntries"
+            :active-view="list.markedView"
+            :saved-views="savedViews"
+            :active-saved-view-id="list.activeSavedView?.id ?? null"
+            :labels="labels"
+            :active-label-id="list.activeLabel?.id ?? null"
+            :allow-edit="allowEdit"
+            :allow-delete-workspace="allowDelete"
+            :workspaces="page.workspaces"
+            :active-workspace-id="list.activeWorkspace?.id ?? null"
+            @select-view="selectView"
+            @select-saved-view="selectSavedView"
+            @saved-view-saved="onSavedViewSaved"
+            @saved-view-deleted="onSavedViewDeleted"
+            @select-label="selectLabel"
+            @labels-changed="loadLabels"
+            @select-workspace="selectWorkspace"
+            @workspace-created="showChangedWorkspace"
+            @workspace-renamed="loadItems(false)"
+            @workspace-deleted="onWorkspaceDeleted"
+        />
+
+        {% block sw_experience_studio_overview_save_view_modal %}
+        <sw-experience-studio-overview-saved-view-modal
+            v-if="isSaveViewModalOpen"
+            :state="list.savedViewState"
+            @saved="onSavedViewSaved"
+            @close="isSaveViewModalOpen = false"
+        />
+        {% endblock %}
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_create_modal %}
+        <sw-experience-studio-overview-create-modal
+            v-if="isCreateModalOpen"
+            :kind="list.createKind"
+            @created="onItemCreated"
+            @close="isCreateModalOpen = false"
+        />
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_stage %}
+        <section
+            class="sw-experience-studio-overview__stage"
+            aria-labelledby="sw-experience-studio-overview-heading"
+        >
+            {% block sw_experience_studio_overview_header %}
+            <sw-experience-studio-overview-header
+                heading-id="sw-experience-studio-overview-heading"
+                :heading="heading"
+                :count="viewItemCount"
+                :workspace="list.activeWorkspace"
+                :create-label="createLabel"
+                :allow-create="allowCreate"
+                @create="isCreateModalOpen = true"
+                @open-workspace="overviewRoute.openWorkspace"
+            />
+            {% endblock %}
+
+            {% block sw_experience_studio_overview_toolbar %}
+            <sw-experience-studio-overview-toolbar
+                :search="list.search"
+                :filter="list.filter"
+                :offered-filters="list.offeredFilters"
+                :labels="labels"
+                :columns="list.offeredColumns"
+                :selected-columns="list.selectedColumns"
+                :display-mode="displayMode"
+                :sort="list.sort"
+                :is-view-changed="list.isViewChanged"
+                :allow-save-view="list.activeWorkspace === null"
+                @update:search="onSearch"
+                @update:filter="changeFilter"
+                @update:selected-columns="changeColumns"
+                @update:display-mode="setDisplayMode"
+                @sort="sortBy"
+                @reset="resetView"
+                @save-view="isSaveViewModalOpen = true"
+            />
+            {% endblock %}
+
+            {% block sw_experience_studio_overview_list %}
+            <div
+                ref="listElement"
+                class="sw-experience-studio-overview__list"
+            >
+                {% block sw_experience_studio_overview_list_state %}
+                <mt-loader v-if="page.isLoading" />
+
+                <mt-empty-state
+                    v-else-if="page.hasLoadError"
+                    class="sw-experience-studio-overview__error"
+                    icon="regular-exclamation-triangle"
+                    :headline="$t('sw-experience-studio.overview.loadError.headline')"
+                    :description="$t('sw-experience-studio.overview.loadError.description')"
+                >
+                    <template #button>
+                        <mt-button
+                            variant="secondary"
+                            @click="loadItems()"
+                        >
+                            {{ $t('sw-experience-studio.overview.loadError.retry') }}
+                        </mt-button>
+                    </template>
+                </mt-empty-state>
+
+                <mt-empty-state
+                    v-else-if="page.total === 0 && list.hasFilter"
+                    class="sw-experience-studio-overview__no-match"
+                    icon="regular-filter"
+                    :headline="$t('sw-experience-studio.overview.filter.empty.headline')"
+                    :description="$t('sw-experience-studio.overview.filter.empty.description')"
+                >
+                    <template #button>
+                        <mt-button
+                            variant="secondary"
+                            @click="resetView"
+                        >
+                            {{ $t('sw-experience-studio.overview.filter.reset') }}
+                        </mt-button>
+                    </template>
+                </mt-empty-state>
+
+                <mt-empty-state
+                    v-else-if="page.total === 0 && list.search !== ''"
+                    class="sw-experience-studio-overview__nothing-found"
+                    icon="regular-search"
+                    :headline="$t('sw-experience-studio.overview.nothingFound.headline')"
+                    :description="$t('sw-experience-studio.overview.nothingFound.description', { view: heading, search: list.search })"
+                >
+                    <template
+                        v-if="showSearchAllItems"
+                        #button
+                    >
+                        <mt-button
+                            class="sw-experience-studio-overview__search-all"
+                            variant="secondary"
+                            @click="searchAllItems"
+                        >
+                            {{ $t('sw-experience-studio.overview.nothingFound.searchAll') }}
+                        </mt-button>
+                    </template>
+                </mt-empty-state>
+
+                <mt-empty-state
+                    v-else-if="page.total === 0"
+                    class="sw-experience-studio-overview__empty"
+                    icon="regular-layout"
+                    :headline="$t(`sw-experience-studio.overview.${emptySnippet}.headline`)"
+                    :description="$t(`sw-experience-studio.overview.${emptySnippet}.description`)"
+                />
+                {% endblock %}
+
+                {% block sw_experience_studio_overview_grid %}
+                <sw-experience-studio-overview-grid
+                    v-else-if="displayMode === 'grid'"
+                    ref="items"
+                    :items="page.items"
+                    :labels="labels"
+                    :selected-id="selectedItem?.id ?? null"
+                    @select="selectItem"
+                    @open="openInEditor"
+                    @close-details="closeDetailsWithFocus"
+                />
+                {% endblock %}
+
+                {% block sw_experience_studio_overview_table %}
+                <sw-experience-studio-overview-table
+                    v-else
+                    ref="items"
+                    :items="page.items"
+                    :columns="list.tableColumns"
+                    :sort="list.sort"
+                    :labels="labels"
+                    :selected-id="selectedItem?.id ?? null"
+                    :checked-ids="selection.checkedIds"
+                    :allow-check="allowEdit"
+                    :has-actions="hasItemActions"
+                    @select="selectItem"
+                    @open="openInEditor"
+                    @close-details="closeDetailsWithFocus"
+                    @sort="sortBy"
+                    @check="checkItem"
+                    @check-page="checkPage"
+                >
+                    <template #bulk-actions>
+                        <sw-experience-studio-overview-bulk-bar
+                            :items="selection.checkedItems"
+                            :labels="labels"
+                            :workspaces="page.workspaces"
+                            @deselect="selection.clearChecked()"
+                            @item-labels-changed="changeItemLabels"
+                            @labels-changed="loadLabels"
+                            @items-changed="showChangedItems"
+                            @workspace-changed="showChangedWorkspace"
+                        />
+                    </template>
+
+                    <template #item-actions="{ item }">
+                        <sw-experience-studio-overview-item-menu
+                            :item="item"
+                            :workspaces="page.workspaces"
+                            :allow-add-to-workspace="allowEdit"
+                            :allow-copy="allowCreate"
+                            :allow-delete="allowDelete"
+                            :default-exists="hasDefaultOfKind(item)"
+                            @workspace-changed="showChangedWorkspace"
+                            @copied="showCopiedItem"
+                            @deleted="showDeletedItem"
+                            @items-changed="loadItems(false)"
+                        />
+                    </template>
+                </sw-experience-studio-overview-table>
+                {% endblock %}
+            </div>
+            {% endblock %}
+
+            {% block sw_experience_studio_overview_pagination %}
+            <sw-pagination
+                v-if="!page.isLoading && page.total > 0"
+                class="sw-experience-studio-overview__pagination"
+                :page="list.pagination.page"
+                :limit="list.pagination.limit"
+                :total="page.total"
+                :steps="pageLimits"
+                @page-change="onPageChange"
+            />
+            {% endblock %}
+        </section>
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_details %}
+        <transition name="sw-experience-studio-overview-details">
+            <sw-experience-studio-overview-details
+                v-if="selectedItem"
+                ref="details"
+                :item="selectedItem"
+                :labels="labels"
+                :allow-edit="allowEdit"
+                :allow-change-default="allowChangeDefault"
+                :allow-assign="allowAssign"
+                :active-workspace-id="list.activeWorkspace?.id ?? null"
+                @close="closeDetailsWithFocus"
+                @open="openInEditor"
+                @changed="loadItems(false)"
+                @item-labels-changed="changeItemLabels"
+                @items-changed="showChangedItems"
+                @labels-changed="loadLabels"
+                @open-workspace="overviewRoute.openWorkspace"
+            />
+        </transition>
+        {% endblock %}
+    </div>
+</sw-experience-studio-shell>
+{% endblock %}

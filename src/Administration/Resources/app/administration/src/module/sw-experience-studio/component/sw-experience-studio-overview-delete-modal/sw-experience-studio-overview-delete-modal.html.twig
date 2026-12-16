@@ -1,0 +1,91 @@
+{% block sw_experience_studio_overview_delete_modal %}
+<div class="sw-experience-studio-overview-delete-modal">
+    <mt-modal-root
+        :is-open="true"
+        :closable="!isDeleting"
+        @change="onModalRootChange"
+    >
+        <mt-modal
+            :title="$t('sw-experience-studio.overview.deleteModal.title', { name: item.name })"
+            width="s"
+        >
+            {% block sw_experience_studio_overview_delete_modal_content %}
+            <div class="sw-experience-studio-overview-delete-modal__content">
+                <mt-text class="sw-experience-studio-overview-delete-modal__text">
+                    {{ $t('sw-experience-studio.overview.deleteModal.text', { name: item.name }) }}
+                </mt-text>
+
+                <mt-text
+                    v-if="item.status === 'unpublished_changes'"
+                    class="sw-experience-studio-overview-delete-modal__unpublished-changes"
+                >
+                    {{ $t('sw-experience-studio.overview.deleteModal.unpublishedChanges', { name: item.name }) }}
+                </mt-text>
+
+                <mt-text
+                    v-if="workspaceNames"
+                    class="sw-experience-studio-overview-delete-modal__workspaces"
+                >
+                    {{ $t('sw-experience-studio.overview.deleteModal.workspaces', { name: item.name, workspaces: workspaceNames }) }}
+                </mt-text>
+
+                <mt-banner
+                    v-if="isTemplate && item.assignedCount > 0"
+                    class="sw-experience-studio-overview-delete-modal__banner sw-experience-studio-overview-delete-modal__assignments"
+                    :variant="defaultExists ? 'info' : 'attention'"
+                >
+                    {{ $t(assignmentsSnippet, { name: item.name, count: item.assignedCount }, item.assignedCount) }}
+                </mt-banner>
+
+                <mt-banner
+                    v-if="landingPageCount > 0"
+                    class="sw-experience-studio-overview-delete-modal__banner sw-experience-studio-overview-delete-modal__landing-pages"
+                    variant="attention"
+                >
+                    {{ $t('sw-experience-studio.overview.deleteModal.landingPages', { name: item.name, count: landingPageCount }, landingPageCount) }}
+                </mt-banner>
+
+                <mt-banner
+                    v-if="keptLandingPageCount > 0"
+                    class="sw-experience-studio-overview-delete-modal__banner sw-experience-studio-overview-delete-modal__kept-landing-pages"
+                    variant="info"
+                >
+                    {{ $t('sw-experience-studio.overview.deleteModal.keptLandingPages', { name: item.name, count: keptLandingPageCount }, keptLandingPageCount) }}
+                </mt-banner>
+
+                <mt-banner
+                    v-if="errorSnippet"
+                    class="sw-experience-studio-overview-delete-modal__banner sw-experience-studio-overview-delete-modal__error"
+                    variant="critical"
+                >
+                    {{ $t(errorSnippet, { name: item.name }) }}
+                </mt-banner>
+            </div>
+            {% endblock %}
+
+            <template #footer>
+                {% block sw_experience_studio_overview_delete_modal_footer %}
+                <div class="sw-experience-studio-overview-delete-modal__footer">
+                    <mt-button
+                        class="sw-experience-studio-overview-delete-modal__cancel"
+                        variant="secondary"
+                        :disabled="isDeleting"
+                        @click="onClose"
+                    >
+                        {{ $t('global.default.cancel') }}
+                    </mt-button>
+                    <mt-button
+                        class="sw-experience-studio-overview-delete-modal__confirm"
+                        variant="critical"
+                        :is-loading="isDeleting"
+                        @click="deleteItem"
+                    >
+                        {{ confirmLabel }}
+                    </mt-button>
+                </div>
+                {% endblock %}
+            </template>
+        </mt-modal>
+    </mt-modal-root>
+</div>
+{% endblock %}

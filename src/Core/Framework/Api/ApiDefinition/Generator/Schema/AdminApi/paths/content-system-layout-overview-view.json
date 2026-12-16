@@ -1,0 +1,378 @@
+{
+    "openapi": "3.1.0",
+    "info": [],
+    "paths": {
+        "/_action/content-system/layout/overview-view": {
+            "get": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "List the saved views of the Layout overview",
+                "operationId": "contentSystemLayoutOverviewViewList",
+                "description": "Lists the saved views the user of the request reads: the views this user created and the shared views of all users, ordered by name and not paged. A request that is not made by a user, for example with an integration, lists only the shared views. Requires the `content_layout:read` privilege.",
+                "responses": {
+                    "200": {
+                        "description": "The saved views.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "views"
+                                    ],
+                                    "properties": {
+                                        "views": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/ContentLayoutOverviewView"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing privilege `content_layout:read`, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`."
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Save a view of the Layout overview",
+                "operationId": "contentSystemLayoutOverviewViewCreate",
+                "description": "Saves a view for the user of the request, who is the only one who can change or delete it. A user saves at most 50 views, personal and shared ones together. Requires the `content_layout:read` privilege: a saved view changes no layout. A shared view additionally requires `content_layout:update`, because every user reads it; a user without it saves personal views.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "name",
+                                    "state"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 255,
+                                        "description": "Name of the view. It has at least one character that is not a space, and at most 255 characters, the spaces around it included. It is stored as sent.",
+                                        "example": "Offline pages"
+                                    },
+                                    "shared": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "`true` when all users read the view, `false` when only its creator reads it. `true` requires the `content_layout:update` privilege."
+                                    },
+                                    "state": {
+                                        "$ref": "#/components/schemas/ContentLayoutOverviewViewState"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The saved view.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ContentLayoutOverviewView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is rejected and nothing is saved: a field fails its validation, or the body carries a field the route does not declare (`CONTENT_SYSTEM__UNKNOWN_REQUEST_FIELD`)."
+                    },
+                    "403": {
+                        "description": "Missing privilege `content_layout:read` (`FRAMEWORK__MISSING_PRIVILEGE_ERROR`), the request is not made by a user (`CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_REQUIRES_USER`), or the view is shared and the user lacks `content_layout:update` (`CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_SHARE_NOT_ALLOWED`). Nothing is saved."
+                    },
+                    "409": {
+                        "description": "The user saved 50 views already, personal and shared ones together, so nothing is saved (`CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_LIMIT_REACHED`)."
+                    }
+                }
+            }
+        },
+        "/_action/content-system/layout/overview-view/{viewId}": {
+            "patch": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Rename, share or change a saved view of the Layout overview",
+                "operationId": "contentSystemLayoutOverviewViewUpdate",
+                "description": "Changes the fields the body carries of a view the user of the request created. A field that is left out or `null` keeps its value. Requires the `content_layout:read` privilege. Making a personal view shared additionally requires `content_layout:update`; a view that is shared already stays shared, and can be renamed, changed and made personal, without it.",
+                "parameters": [
+                    {
+                        "name": "viewId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the saved view.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "name": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255,
+                                        "description": "New name of the view, with the rules of the name of a new view.",
+                                        "example": "Autumn campaign"
+                                    },
+                                    "shared": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ],
+                                        "description": "`true` to share the view with all users, `false` to make it personal. Sharing a personal view requires the `content_layout:update` privilege."
+                                    },
+                                    "state": {
+                                        "oneOf": [
+                                            {
+                                                "type": "null"
+                                            },
+                                            {
+                                                "$ref": "#/components/schemas/ContentLayoutOverviewViewState"
+                                            }
+                                        ],
+                                        "description": "New state of the view. It replaces the stored state as a whole."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The view after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ContentLayoutOverviewView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is rejected and nothing is changed: a field fails its validation, or the body carries a field the route does not declare (`CONTENT_SYSTEM__UNKNOWN_REQUEST_FIELD`)."
+                    },
+                    "403": {
+                        "description": "Missing privilege `content_layout:read` (`FRAMEWORK__MISSING_PRIVILEGE_ERROR`), the view is shared and another user created it (`CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_NOT_OWNED`), or the update makes a personal view shared and the user lacks `content_layout:update` (`CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_SHARE_NOT_ALLOWED`). Nothing is changed."
+                    },
+                    "404": {
+                        "description": "The view does not exist, or it is the personal view of another user (`CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_NOT_FOUND`)."
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Delete a saved view of the Layout overview",
+                "operationId": "contentSystemLayoutOverviewViewDelete",
+                "description": "Deletes a view the user of the request created. Requires the `content_layout:read` privilege.",
+                "parameters": [
+                    {
+                        "name": "viewId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the saved view.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The view was deleted."
+                    },
+                    "403": {
+                        "description": "Missing privilege `content_layout:read` (`FRAMEWORK__MISSING_PRIVILEGE_ERROR`), or the view is shared and another user created it (`CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_NOT_OWNED`)."
+                    },
+                    "404": {
+                        "description": "The view does not exist, or it is the personal view of another user (`CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_NOT_FOUND`)."
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "ContentLayoutOverviewView": {
+                "type": "object",
+                "description": "A saved view of the Layout overview of the Experience Studio.",
+                "required": [
+                    "id",
+                    "name",
+                    "shared",
+                    "isOwner",
+                    "state",
+                    "createdAt",
+                    "updatedAt"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{32}$",
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    },
+                    "name": {
+                        "type": "string",
+                        "example": "Offline pages"
+                    },
+                    "shared": {
+                        "type": "boolean",
+                        "description": "`true` when all users read the view, `false` when only its creator reads it."
+                    },
+                    "isOwner": {
+                        "type": "boolean",
+                        "description": "`true` when the user of the request created the view. Only this user can rename, share or delete it."
+                    },
+                    "state": {
+                        "$ref": "#/components/schemas/ContentLayoutOverviewViewState"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+00:00"
+                    },
+                    "updatedAt": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Time of the last change of the view, `null` for a view that was never changed.",
+                        "example": "2026-12-11T14:00:00+00:00"
+                    }
+                }
+            },
+            "ContentLayoutOverviewViewState": {
+                "type": "object",
+                "description": "What a saved view restores in the Layout overview: the view it starts from, the filters, the sort order and the columns. The server checks this shape and stores the values as sent; it does not know the views, kinds, statuses, sort fields and columns of the Overview. As JSON, the state has at most 16384 bytes.",
+                "additionalProperties": false,
+                "required": [
+                    "baseView",
+                    "filter",
+                    "sort",
+                    "columns"
+                ],
+                "properties": {
+                    "baseView": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "The view of the Overview the saved view starts from.",
+                        "example": "all"
+                    },
+                    "filter": {
+                        "type": "object",
+                        "description": "The filters. It may carry more filters than the four listed here; the server stores them as sent.",
+                        "additionalProperties": true,
+                        "required": [
+                            "kinds",
+                            "statuses",
+                            "recent",
+                            "unused"
+                        ],
+                        "properties": {
+                            "kinds": {
+                                "type": "array",
+                                "maxItems": 50,
+                                "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                },
+                                "example": [
+                                    "landing_page"
+                                ]
+                            },
+                            "statuses": {
+                                "type": "array",
+                                "maxItems": 50,
+                                "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                },
+                                "example": [
+                                    "published"
+                                ]
+                            },
+                            "recent": {
+                                "type": "boolean",
+                                "description": "Only the items that were edited in the last 7 days."
+                            },
+                            "unused": {
+                                "type": "boolean",
+                                "description": "Only the unused items."
+                            }
+                        }
+                    },
+                    "sort": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "The sort order, `null` for the sort order the Overview starts with.",
+                        "additionalProperties": false,
+                        "required": [
+                            "field",
+                            "direction"
+                        ],
+                        "properties": {
+                            "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "example": "name"
+                            },
+                            "direction": {
+                                "type": "string",
+                                "enum": [
+                                    "asc",
+                                    "desc"
+                                ]
+                            }
+                        }
+                    },
+                    "columns": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "description": "The columns of the table next to the name, `null` for the columns the Overview starts with.",
+                        "maxItems": 50,
+                        "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                        },
+                        "example": [
+                            "status",
+                            "created"
+                        ]
+                    }
+                }
+            }
+        }
+    }
+}

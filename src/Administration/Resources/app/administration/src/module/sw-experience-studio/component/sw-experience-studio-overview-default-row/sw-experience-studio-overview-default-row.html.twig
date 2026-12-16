@@ -1,0 +1,48 @@
+{% block sw_experience_studio_overview_default_row %}
+<div class="sw-experience-studio-overview-default-row">
+    <dt>{{ $t('sw-experience-studio.overview.default.label') }}</dt>
+    <dd class="sw-experience-studio-overview-default-row__value">
+        {% block sw_experience_studio_overview_default_row_value %}
+        <span
+            class="sw-experience-studio-overview-default-row__label"
+            data-detail="default"
+        >{{ label }}</span>
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_default_row_make_default %}
+        <template v-if="!item.default">
+            <!-- Locked, the button stays in the tab order, so a keyboard user reaches it and hears the reason. -->
+            <mt-button
+                v-tooltip="lockedTooltip"
+                class="sw-experience-studio-overview-default-row__make-default"
+                variant="secondary"
+                size="x-small"
+                aria-haspopup="dialog"
+                :aria-disabled="allowChange ? undefined : 'true'"
+                :aria-describedby="allowChange ? undefined : lockedReasonId"
+                @click="openModal"
+            >
+                {{ $t('sw-experience-studio.overview.default.makeDefault') }}
+            </mt-button>
+            <span
+                v-if="!allowChange"
+                :id="lockedReasonId"
+                class="visually-hidden"
+            >{{ $t('sw-experience-studio.overview.default.locked') }}</span>
+        </template>
+        <span
+            v-else
+            class="sw-experience-studio-overview-default-row__replace-hint"
+        >{{ $t('sw-experience-studio.overview.default.replaceHint') }}</span>
+        {% endblock %}
+
+        <sw-experience-studio-overview-default-modal
+            v-if="isModalOpen"
+            :item="item"
+            @changed="onChanged"
+            @items-changed="onChanged"
+            @close="close"
+        />
+    </dd>
+</div>
+{% endblock %}

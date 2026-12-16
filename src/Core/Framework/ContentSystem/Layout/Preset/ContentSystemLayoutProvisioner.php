@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\ContentSystem\Layout\Preset;
 
 use Shopware\Core\Framework\ContentSystem\Adapter\Entity\AbstractContentLayoutAssignableDefinition;
+use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutAssignableIndex;
 use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\Api\DraftLayoutDecoder;
 use Shopware\Core\Framework\ContentSystem\Binding\BindingApplicator;
@@ -37,6 +38,7 @@ class ContentSystemLayoutProvisioner
         private readonly RootSourceRegistry $rootSourceRegistry,
         private readonly LayoutRevisionService $revisions,
         private readonly DefinitionInstanceRegistry $definitionRegistry,
+        private readonly ContentLayoutAssignableIndex $assignableIndex,
     ) {
     }
 
@@ -94,12 +96,6 @@ class ContentSystemLayoutProvisioner
 
     private function assignmentDefinition(string $rootSource): AbstractContentLayoutAssignableDefinition
     {
-        foreach ($this->definitionRegistry->getDefinitions() as $definition) {
-            if ($definition instanceof AbstractContentLayoutAssignableDefinition && $definition->getContentLayoutEntityType() === $rootSource) {
-                return $definition;
-            }
-        }
-
-        throw ContentSystemException::unknownEntityType($rootSource);
+        return $this->assignableIndex->getDefinition($rootSource) ?? throw ContentSystemException::unknownEntityType($rootSource);
     }
 }

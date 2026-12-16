@@ -1,0 +1,71 @@
+{% block sw_experience_studio_overview_nav %}
+<nav
+    class="sw-experience-studio-overview-nav"
+    :aria-label="$t('sw-experience-studio.overview.viewsLabel')"
+>
+    {% block sw_experience_studio_overview_nav_header %}
+    <div class="sw-experience-studio-overview-nav__header">
+        <mt-text
+            as="h1"
+            size="s"
+            weight="semibold"
+        >
+            {{ $t('sw-experience-studio.overview.title') }}
+        </mt-text>
+    </div>
+    {% endblock %}
+
+    <div class="sw-experience-studio-overview-nav__sections">
+        {% block sw_experience_studio_overview_nav_views %}
+        <sw-experience-studio-overview-nav-group
+            class="sw-experience-studio-overview-nav__views"
+            :items="viewItems"
+            :active-id="activeView"
+            @select="$emit('select-view', $event)"
+        >
+            <template #icon="{ item }">
+                <mt-icon
+                    :name="getViewIcon(item.id)"
+                    size="16"
+                    aria-hidden="true"
+                />
+            </template>
+        </sw-experience-studio-overview-nav-group>
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_nav_saved_views %}
+        <sw-experience-studio-overview-saved-view-list
+            :views="savedViews"
+            :active-view-id="activeSavedViewId"
+            @select="$emit('select-saved-view', $event)"
+            @saved="$emit('saved-view-saved', $event)"
+            @deleted="$emit('saved-view-deleted', $event)"
+        />
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_nav_workspaces %}
+        <sw-experience-studio-overview-workspace-list
+            :workspaces="workspaces"
+            :active-workspace-id="activeWorkspaceId"
+            :allow-create="allowEdit"
+            :allow-rename="allowEdit"
+            :allow-delete="allowDeleteWorkspace"
+            @select="$emit('select-workspace', $event)"
+            @created="$emit('workspace-created', $event)"
+            @renamed="$emit('workspace-renamed', $event)"
+            @deleted="$emit('workspace-deleted', $event)"
+        />
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_nav_labels %}
+        <sw-experience-studio-overview-label-list
+            :labels="labels"
+            :active-label-id="activeLabelId"
+            :allow-edit="allowEdit"
+            @select="$emit('select-label', $event)"
+            @changed="$emit('labels-changed')"
+        />
+        {% endblock %}
+    </div>
+</nav>
+{% endblock %}

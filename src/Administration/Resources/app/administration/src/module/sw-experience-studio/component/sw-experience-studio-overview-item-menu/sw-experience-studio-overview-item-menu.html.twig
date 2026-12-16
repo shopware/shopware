@@ -1,0 +1,117 @@
+{% block sw_experience_studio_overview_item_menu %}
+<div class="sw-experience-studio-overview-item-menu">
+    <mt-dropdown-menu-root>
+        <mt-dropdown-menu-trigger as-child>
+            <mt-button
+                class="sw-experience-studio-overview-item-menu__trigger"
+                variant="tertiary"
+                size="x-small"
+                square
+                :aria-label="$t('sw-experience-studio.overview.itemMenu.label', { name: item.name })"
+                :disabled="isBusy"
+            >
+                <mt-icon
+                    name="solid-ellipsis-h-s"
+                    size="12"
+                    aria-hidden="true"
+                />
+            </mt-button>
+        </mt-dropdown-menu-trigger>
+
+        <mt-dropdown-menu-portal>
+            <mt-action-menu class="sw-experience-studio-overview-item-menu__menu">
+                {% block sw_experience_studio_overview_item_menu_change %}
+                <mt-action-menu-group v-if="allowAddToWorkspace || allowCopy">
+                    <mt-dropdown-menu-sub v-if="allowAddToWorkspace">
+                        <mt-action-menu-item
+                            class="sw-experience-studio-overview-item-menu__add-to-workspace"
+                            icon="regular-folder"
+                            is-sub-trigger
+                        >
+                            {{ $t('sw-experience-studio.overview.bulk.addToWorkspace') }}
+                        </mt-action-menu-item>
+
+                        <mt-dropdown-menu-portal>
+                            <mt-action-menu
+                                class="sw-experience-studio-overview-item-menu__menu"
+                                is-sub-menu
+                            >
+                                <mt-action-menu-group v-if="workspaces.length > 0">
+                                    <mt-action-menu-item
+                                        v-for="workspace in workspaces"
+                                        :key="workspace.id"
+                                        class="sw-experience-studio-overview-item-menu__workspace"
+                                        icon="regular-folder"
+                                        :data-workspace="workspace.id"
+                                        @select="addToWorkspace(workspace)"
+                                    >
+                                        {{ workspace.name }}
+                                    </mt-action-menu-item>
+                                </mt-action-menu-group>
+
+                                <mt-action-menu-group>
+                                    <mt-action-menu-item
+                                        class="sw-experience-studio-overview-item-menu__new-workspace"
+                                        icon="regular-plus-xs"
+                                        @select="isWorkspaceModalOpen = true"
+                                    >
+                                        {{ $t('sw-experience-studio.overview.bulk.newWorkspace', { count: 1 }, 1) }}
+                                    </mt-action-menu-item>
+                                </mt-action-menu-group>
+                            </mt-action-menu>
+                        </mt-dropdown-menu-portal>
+                    </mt-dropdown-menu-sub>
+
+                    <mt-action-menu-item
+                        v-if="allowCopy"
+                        class="sw-experience-studio-overview-item-menu__duplicate"
+                        icon="regular-duplicate"
+                        @select="copy"
+                    >
+                        {{ $t('global.default.duplicate') }}
+                    </mt-action-menu-item>
+                </mt-action-menu-group>
+                {% endblock %}
+
+                {% block sw_experience_studio_overview_item_menu_delete %}
+                <mt-action-menu-group v-if="allowDelete">
+                    <!-- Blocked, the item stays in the keyboard navigation of the menu, which skips a disabled item. -->
+                    <mt-action-menu-item
+                        v-tooltip="deleteTooltip"
+                        v-aria-disabled="deleteBlockedReason !== ''"
+                        class="sw-experience-studio-overview-item-menu__delete"
+                        icon="regular-trash"
+                        variant="critical"
+                        @select="onSelectDelete"
+                    >
+                        {{ $t('sw-experience-studio.overview.itemMenu.delete') }}
+                        <span
+                            v-if="deleteBlockedReason"
+                            class="visually-hidden"
+                        >{{ deleteBlockedReason }}</span>
+                    </mt-action-menu-item>
+                </mt-action-menu-group>
+                {% endblock %}
+            </mt-action-menu>
+        </mt-dropdown-menu-portal>
+    </mt-dropdown-menu-root>
+
+    {% block sw_experience_studio_overview_item_menu_modals %}
+    <sw-experience-studio-overview-workspace-modal
+        v-if="isWorkspaceModalOpen"
+        :layout-ids="[item.id]"
+        @created="onWorkspaceCreated"
+        @close="isWorkspaceModalOpen = false"
+    />
+
+    <sw-experience-studio-overview-delete-modal
+        v-if="isDeleteModalOpen"
+        :item="item"
+        :default-exists="defaultExists"
+        @deleted="onDeleted"
+        @items-changed="onItemsChanged"
+        @close="isDeleteModalOpen = false"
+    />
+    {% endblock %}
+</div>
+{% endblock %}

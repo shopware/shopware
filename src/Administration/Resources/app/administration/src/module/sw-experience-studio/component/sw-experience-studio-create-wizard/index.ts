@@ -40,6 +40,24 @@ export default Shopware.Component.wrapComponentConfig({
             required: false,
             default: null,
         },
+        /** Whether the fields of the `additional-fields` slot allow to complete the wizard. */
+        isValid: {
+            type: Boolean,
+            required: false,
+            default: true,
+        },
+        /** Why the name cannot be used, shown at the name field. */
+        nameError: {
+            type: String,
+            required: false,
+            default: null,
+        },
+        /** Shows the wizard as busy while its owner creates the layout. */
+        isProcessing: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
     },
 
     emits: [
@@ -79,7 +97,9 @@ export default Shopware.Component.wrapComponentConfig({
                 this.trimmedName.length > 0 &&
                 typeof this.selectedType === 'string' &&
                 this.selectedType.length > 0 &&
-                !this.isLoadingTypes
+                !this.isLoadingTypes &&
+                this.isValid &&
+                !this.isProcessing
             );
         },
     },

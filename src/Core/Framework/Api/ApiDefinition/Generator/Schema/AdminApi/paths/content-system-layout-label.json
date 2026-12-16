@@ -1,0 +1,602 @@
+{
+    "openapi": "3.1.0",
+    "info": [],
+    "paths": {
+        "/_action/content-system/layout/label": {
+            "get": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "List the labels of the Layout overview",
+                "operationId": "contentSystemLayoutLabelList",
+                "description": "Lists every label of the Layout overview of the Experience Studio with the layouts that have it. The list is not paged and is ordered by name. All users share these labels; they are not the `tag` entity of products, customers and orders. Requires the `content_layout:read` privilege.",
+                "responses": {
+                    "200": {
+                        "description": "Every label, with the layouts that have it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "labels"
+                                    ],
+                                    "properties": {
+                                        "labels": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": [
+                                                    "id",
+                                                    "name",
+                                                    "color",
+                                                    "itemCount"
+                                                ],
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "string",
+                                                        "pattern": "^[0-9a-f]{32}$",
+                                                        "description": "Id of the label.",
+                                                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                                                    },
+                                                    "name": {
+                                                        "type": "string",
+                                                        "description": "Name of the label, without spaces around it. No other label has this name, regardless of case.",
+                                                        "example": "Legal"
+                                                    },
+                                                    "color": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "grey",
+                                                            "orange",
+                                                            "amber",
+                                                            "yellow",
+                                                            "green",
+                                                            "teal",
+                                                            "purple",
+                                                            "pink",
+                                                            "red"
+                                                        ],
+                                                        "description": "Colour of the label: one key of the fixed palette.",
+                                                        "example": "teal"
+                                                    },
+                                                    "itemCount": {
+                                                        "type": "integer",
+                                                        "description": "Number of layouts that have the label. The overview route names the labels of each layout it lists in `labelIds`.",
+                                                        "example": 1
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing privilege, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`. The route requires `content_layout:read`."
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Create a label of the Layout overview",
+                "operationId": "contentSystemLayoutLabelCreate",
+                "description": "Creates a label that no layout has yet. Requires the `content_layout:update` privilege.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "name",
+                                    "color"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "description": "Name of the label. It has at least one character that is not a space, and at most 255 characters without the spaces around it. It is stored without the spaces around it.",
+                                        "example": "Legal"
+                                    },
+                                    "color": {
+                                        "type": "string",
+                                        "enum": [
+                                            "grey",
+                                            "orange",
+                                            "amber",
+                                            "yellow",
+                                            "green",
+                                            "teal",
+                                            "purple",
+                                            "pink",
+                                            "red"
+                                        ],
+                                        "description": "Colour of the label: one key of the fixed palette.",
+                                        "example": "teal"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The label was created.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "id",
+                                        "name",
+                                        "color"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$",
+                                            "description": "Id of the label.",
+                                            "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                                        },
+                                        "name": {
+                                            "type": "string",
+                                            "description": "Name of the label, without spaces around it. No other label has this name, regardless of case.",
+                                            "example": "Legal"
+                                        },
+                                        "color": {
+                                            "type": "string",
+                                            "enum": [
+                                                "grey",
+                                                "orange",
+                                                "amber",
+                                                "yellow",
+                                                "green",
+                                                "teal",
+                                                "purple",
+                                                "pink",
+                                                "red"
+                                            ],
+                                            "description": "Colour of the label: one key of the fixed palette.",
+                                            "example": "teal"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is rejected and nothing changes: a field fails its validation, or the body carries a field the route does not declare (`CONTENT_SYSTEM__UNKNOWN_REQUEST_FIELD`)."
+                    },
+                    "403": {
+                        "description": "Missing privilege, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`. The route requires `content_layout:update`."
+                    },
+                    "409": {
+                        "description": "Another label has this name already, regardless of case: `CONTENT_SYSTEM__LAYOUT_LABEL_NAME_NOT_UNIQUE`. Nothing changes."
+                    }
+                }
+            }
+        },
+        "/_action/content-system/layout/label/{labelId}": {
+            "patch": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Change the name and the colour of a label of the Layout overview",
+                "operationId": "contentSystemLayoutLabelUpdate",
+                "description": "Replaces the name and the colour of a label; the body carries both. The layouts that have the label keep it. Requires the `content_layout:update` privilege.",
+                "parameters": [
+                    {
+                        "name": "labelId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the label.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "name",
+                                    "color"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "description": "Name of the label. It has at least one character that is not a space, and at most 255 characters without the spaces around it. It is stored without the spaces around it.",
+                                        "example": "Legal"
+                                    },
+                                    "color": {
+                                        "type": "string",
+                                        "enum": [
+                                            "grey",
+                                            "orange",
+                                            "amber",
+                                            "yellow",
+                                            "green",
+                                            "teal",
+                                            "purple",
+                                            "pink",
+                                            "red"
+                                        ],
+                                        "description": "Colour of the label: one key of the fixed palette.",
+                                        "example": "teal"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The label with its new name and colour.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "id",
+                                        "name",
+                                        "color"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$",
+                                            "description": "Id of the label.",
+                                            "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                                        },
+                                        "name": {
+                                            "type": "string",
+                                            "description": "Name of the label, without spaces around it. No other label has this name, regardless of case.",
+                                            "example": "Legal"
+                                        },
+                                        "color": {
+                                            "type": "string",
+                                            "enum": [
+                                                "grey",
+                                                "orange",
+                                                "amber",
+                                                "yellow",
+                                                "green",
+                                                "teal",
+                                                "purple",
+                                                "pink",
+                                                "red"
+                                            ],
+                                            "description": "Colour of the label: one key of the fixed palette.",
+                                            "example": "teal"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is rejected and nothing changes: a field fails its validation, or the body carries a field the route does not declare (`CONTENT_SYSTEM__UNKNOWN_REQUEST_FIELD`)."
+                    },
+                    "403": {
+                        "description": "Missing privilege, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`. The route requires `content_layout:update`."
+                    },
+                    "404": {
+                        "description": "No label has this id, for example because a different user deleted it: `CONTENT_SYSTEM__LAYOUT_LABEL_NOT_FOUND`."
+                    },
+                    "409": {
+                        "description": "Another label has this name already, regardless of case: `CONTENT_SYSTEM__LAYOUT_LABEL_NAME_NOT_UNIQUE`. Nothing changes."
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Delete a label of the Layout overview",
+                "operationId": "contentSystemLayoutLabelDelete",
+                "description": "Deletes a label and removes it from every layout that has it. The layouts stay. Requires the `content_layout:update` privilege.",
+                "parameters": [
+                    {
+                        "name": "labelId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the label.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The label was deleted."
+                    },
+                    "403": {
+                        "description": "Missing privilege, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`. The route requires `content_layout:update`."
+                    },
+                    "404": {
+                        "description": "No label has this id, for example because a different user deleted it: `CONTENT_SYSTEM__LAYOUT_LABEL_NOT_FOUND`."
+                    }
+                }
+            }
+        },
+        "/_action/content-system/layout/label/assign": {
+            "post": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Add a label to one or more layouts",
+                "operationId": "contentSystemLayoutLabelAssign",
+                "description": "Adds one label to the given layouts. The label is either `labelId`, a label that exists, or `label`, the name and the colour of a new label; exactly one of the two is set. With `label`, the action creates the label when no label has the name, and otherwise uses the label that has the name, which keeps its colour. The action is not all or nothing for the layouts: a layout that does not exist does not get the label and is counted, every other layout gets it. A layout that has the label already counts as one that got it. Requires the `content_layout:update` privilege.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "layoutIds"
+                                ],
+                                "properties": {
+                                    "layoutIds": {
+                                        "type": "array",
+                                        "description": "Ids of the layouts that get the label, at most 500.",
+                                        "items": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$",
+                                            "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 500,
+                                        "uniqueItems": true
+                                    },
+                                    "labelId": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^[0-9a-f]{32}$",
+                                        "description": "Id of a label that exists. Not together with `label`.",
+                                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                                    },
+                                    "label": {
+                                        "oneOf": [
+                                            {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "name",
+                                                    "color"
+                                                ],
+                                                "properties": {
+                                                    "name": {
+                                                        "type": "string",
+                                                        "description": "Name of the label. It has at least one character that is not a space, and at most 255 characters without the spaces around it. It is stored without the spaces around it.",
+                                                        "example": "Legal"
+                                                    },
+                                                    "color": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "grey",
+                                                            "orange",
+                                                            "amber",
+                                                            "yellow",
+                                                            "green",
+                                                            "teal",
+                                                            "purple",
+                                                            "pink",
+                                                            "red"
+                                                        ],
+                                                        "description": "Colour of the label: one key of the fixed palette.",
+                                                        "example": "teal"
+                                                    }
+                                                }
+                                            },
+                                            {
+                                                "type": "null"
+                                            }
+                                        ],
+                                        "description": "A label that the action creates when no label has its name. Not together with `labelId`."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "How many layouts got the label and how many did not.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "label",
+                                        "created",
+                                        "assigned",
+                                        "notAssigned",
+                                        "notAssignedLayoutIds"
+                                    ],
+                                    "properties": {
+                                        "label": {
+                                            "type": "object",
+                                            "required": [
+                                                "id",
+                                                "name",
+                                                "color"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "string",
+                                                    "pattern": "^[0-9a-f]{32}$",
+                                                    "description": "Id of the label.",
+                                                    "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                                                },
+                                                "name": {
+                                                    "type": "string",
+                                                    "description": "Name of the label, without spaces around it. No other label has this name, regardless of case.",
+                                                    "example": "Legal"
+                                                },
+                                                "color": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "grey",
+                                                        "orange",
+                                                        "amber",
+                                                        "yellow",
+                                                        "green",
+                                                        "teal",
+                                                        "purple",
+                                                        "pink",
+                                                        "red"
+                                                    ],
+                                                    "description": "Colour of the label: one key of the fixed palette.",
+                                                    "example": "teal"
+                                                }
+                                            }
+                                        },
+                                        "created": {
+                                            "type": "boolean",
+                                            "description": "`true` when the action created the label."
+                                        },
+                                        "assigned": {
+                                            "type": "integer",
+                                            "description": "Number of the given layouts that have the label now.",
+                                            "example": 1
+                                        },
+                                        "notAssigned": {
+                                            "type": "integer",
+                                            "description": "Number of the given layouts that did not get the label, because they do not exist.",
+                                            "example": 1
+                                        },
+                                        "notAssignedLayoutIds": {
+                                            "type": "array",
+                                            "description": "Ids of the given layouts that did not get the label.",
+                                            "items": {
+                                                "type": "string",
+                                                "pattern": "^[0-9a-f]{32}$",
+                                                "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is rejected and nothing changes: a field fails its validation, or the body carries a field the route does not declare (`CONTENT_SYSTEM__UNKNOWN_REQUEST_FIELD`)."
+                    },
+                    "403": {
+                        "description": "Missing privilege, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`. The route requires `content_layout:update`."
+                    },
+                    "404": {
+                        "description": "No label has the id `labelId`, for example because a different user deleted it: `CONTENT_SYSTEM__LAYOUT_LABEL_NOT_FOUND`. No layout gets a label."
+                    }
+                }
+            }
+        },
+        "/_action/content-system/layout/label/unassign": {
+            "post": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Remove a label from one or more layouts",
+                "operationId": "contentSystemLayoutLabelUnassign",
+                "description": "Removes one label from the given layouts. The label itself stays. A layout that does not exist is counted; a layout that does not have the label counts as one that lost it. Requires the `content_layout:update` privilege.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "labelId",
+                                    "layoutIds"
+                                ],
+                                "properties": {
+                                    "labelId": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{32}$",
+                                        "description": "Id of the label.",
+                                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                                    },
+                                    "layoutIds": {
+                                        "type": "array",
+                                        "description": "Ids of the layouts that lose the label, at most 500.",
+                                        "items": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$",
+                                            "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 500,
+                                        "uniqueItems": true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "How many layouts lost the label and how many did not.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "unassigned",
+                                        "notUnassigned",
+                                        "notUnassignedLayoutIds"
+                                    ],
+                                    "properties": {
+                                        "unassigned": {
+                                            "type": "integer",
+                                            "description": "Number of the given layouts that exist and do not have the label now.",
+                                            "example": 1
+                                        },
+                                        "notUnassigned": {
+                                            "type": "integer",
+                                            "description": "Number of the given layouts that do not exist.",
+                                            "example": 0
+                                        },
+                                        "notUnassignedLayoutIds": {
+                                            "type": "array",
+                                            "description": "Ids of the given layouts that do not exist.",
+                                            "items": {
+                                                "type": "string",
+                                                "pattern": "^[0-9a-f]{32}$",
+                                                "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is rejected and nothing changes: a field fails its validation, or the body carries a field the route does not declare (`CONTENT_SYSTEM__UNKNOWN_REQUEST_FIELD`)."
+                    },
+                    "403": {
+                        "description": "Missing privilege, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`. The route requires `content_layout:update`."
+                    },
+                    "404": {
+                        "description": "No label has this id, for example because a different user deleted it: `CONTENT_SYSTEM__LAYOUT_LABEL_NOT_FOUND`."
+                    }
+                }
+            }
+        }
+    }
+}

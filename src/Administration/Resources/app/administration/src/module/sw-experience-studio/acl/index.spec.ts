@@ -57,6 +57,48 @@ describe('src/module/sw-experience-studio/acl/index.ts', () => {
         ]);
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('lets the deleter role delete a layout with its assignments', () => {
+        const deleter = privileges.getPrivilegeRole('experience_studio.deleter');
+
+        expect(deleter?.privileges).toEqual(
+            expect.arrayContaining([
+                'content_layout:delete',
+                'product_content_layout:delete',
+                'category_content_layout:delete',
+                'landing_page_content_layout:delete',
+            ]),
+        );
+        expect(deleter?.dependencies).toEqual(['experience_studio.viewer']);
+    });
+
+    /**
+     * The creator and deleter roles granted `landing_page:create` and `landing_page:delete` for the landing pages of a
+     * page, and so allowed any landing page through the generic API. The server now creates and deletes the landing
+     * pages of a page itself.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24358#discussion_r4945932398
+     */
+    it('grants no privilege that changes landing pages @spec:ES-MANAGE-051', () => {
+        const granted = [
+            'viewer',
+            'editor',
+            'creator',
+            'deleter',
+        ]
+            .flatMap((role) => privileges.getPrivilegeRole(`experience_studio.${role}`)?.privileges ?? [])
+            .filter((privilege): privilege is string => typeof privilege === 'string');
+
+        expect(granted).toContain('landing_page:read');
+        expect(granted.filter((privilege) => /^landing_page(_sales_channel|_translation)?:/.test(privilege))).toEqual([
+            'landing_page:read',
+        ]);
+    });
+
     it('lets the editor role translate content layouts', () => {
         expect(privileges.getPrivilegeRole('experience_studio.editor')?.privileges).toContain('content_layout:translate');
     });

@@ -15,8 +15,11 @@ privileges
     privilege  content_layout:create
   experience_studio.deleter  category=permissions  parent=content
     dependency  experience_studio.viewer
+    privilege  category_content_layout:delete
     privilege  content_layout:delete
     privilege  content_workspace:delete
+    privilege  landing_page_content_layout:delete
+    privilege  product_content_layout:delete
   experience_studio.editor  category=permissions  parent=content
     dependency  experience_studio.viewer
     privilege  category_content_layout:create

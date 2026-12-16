@@ -286,6 +286,11 @@ export default {
             return !this.sidebarExpanded && this.menuDepth === 1 ? this.getEntryLabel : null;
         },
 
+        opensInNewTab() {
+            // Only the links of entries without children carry the target, see the template.
+            return this.entry.target === '_blank';
+        },
+
         routerLinkActiveClass() {
             return this.showActiveState ? 'router-link-active' : '';
         },

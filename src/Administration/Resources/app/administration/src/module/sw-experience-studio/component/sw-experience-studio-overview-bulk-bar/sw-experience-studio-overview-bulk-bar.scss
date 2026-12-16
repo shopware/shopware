@@ -1,0 +1,16 @@
+// One line over the head of the table, which keeps its height.
+.sw-experience-studio-overview-bulk-bar {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: var(--scale-size-8);
+    min-width: 0;
+    white-space: nowrap;
+
+    &__count {
+        margin-right: var(--scale-size-4);
+        color: var(--color-text-primary-default);
+        font-weight: var(--font-weight-bold);
+        white-space: nowrap;
+    }
+}

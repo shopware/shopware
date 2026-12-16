@@ -93,7 +93,6 @@ class ContentSystemException extends HttpException
     public const ROOT_SOURCE_RESOLUTION_UNSUPPORTED = 'CONTENT_SYSTEM__ROOT_SOURCE_RESOLUTION_UNSUPPORTED';
     public const NONE_SOURCE_NOT_RENDERABLE = 'CONTENT_SYSTEM__NONE_SOURCE_NOT_RENDERABLE';
     public const ROOT_SOURCE_ASSIGNMENT_MISMATCH = 'CONTENT_SYSTEM__ROOT_SOURCE_ASSIGNMENT_MISMATCH';
-    public const DEFAULT_CONTENT_LAYOUT_DELETION = 'CONTENT_SYSTEM__DEFAULT_CONTENT_LAYOUT_DELETION';
     public const UNKNOWN_REQUEST_FIELD = 'CONTENT_SYSTEM__UNKNOWN_REQUEST_FIELD';
     public const UNSUPPORTED_STYLE_VALUE_TYPE = 'CONTENT_SYSTEM__UNSUPPORTED_STYLE_VALUE_TYPE';
     public const STYLE_OPTION_DUPLICATE = 'CONTENT_SYSTEM__STYLE_OPTION_DUPLICATE';
@@ -136,6 +135,18 @@ class ContentSystemException extends HttpException
     public const UNSUPPORTED_PROPERTY_VALUE_TYPE = 'CONTENT_SYSTEM__UNSUPPORTED_PROPERTY_VALUE_TYPE';
     public const INVALID_ELEMENT_ID = 'CONTENT_SYSTEM__INVALID_ELEMENT_ID';
     public const TRANSLATION_SHAPE_INVALID = 'CONTENT_SYSTEM__TRANSLATION_SHAPE_INVALID';
+    public const LAYOUT_LABEL_NOT_FOUND = 'CONTENT_SYSTEM__LAYOUT_LABEL_NOT_FOUND';
+    public const LAYOUT_LABEL_NAME_NOT_UNIQUE = 'CONTENT_SYSTEM__LAYOUT_LABEL_NAME_NOT_UNIQUE';
+    public const LAYOUT_OVERVIEW_VIEW_NOT_FOUND = 'CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_NOT_FOUND';
+    public const LAYOUT_OVERVIEW_VIEW_NOT_OWNED = 'CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_NOT_OWNED';
+    public const LAYOUT_OVERVIEW_VIEW_REQUIRES_USER = 'CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_REQUIRES_USER';
+    public const LAYOUT_OVERVIEW_VIEW_LIMIT_REACHED = 'CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_LIMIT_REACHED';
+    public const LAYOUT_OVERVIEW_VIEW_SHARE_NOT_ALLOWED = 'CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_SHARE_NOT_ALLOWED';
+    public const INVALID_LAYOUT_OVERVIEW_QUERY = 'CONTENT_SYSTEM__INVALID_LAYOUT_OVERVIEW_QUERY';
+    public const LAYOUT_IS_DEFAULT = 'CONTENT_SYSTEM__LAYOUT_IS_DEFAULT';
+    public const LAYOUT_NOT_ASSIGNABLE = 'CONTENT_SYSTEM__LAYOUT_NOT_ASSIGNABLE';
+    public const LAYOUT_CANNOT_BE_DEFAULT = 'CONTENT_SYSTEM__LAYOUT_CANNOT_BE_DEFAULT';
+    public const LAYOUT_NAME_NOT_UNIQUE = 'CONTENT_SYSTEM__LAYOUT_NAME_NOT_UNIQUE';
 
     /**
      * Error codes that mark a defect in client-supplied layout input rather than an internal fault. The
@@ -968,6 +979,164 @@ class ContentSystemException extends HttpException
         return new MissingPrivilegeException($privileges);
     }
 
+    public static function layoutLabelNotFound(string $labelId): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::LAYOUT_LABEL_NOT_FOUND,
+            'The label with the id "{{ labelId }}" does not exist.',
+            ['labelId' => $labelId]
+        );
+    }
+
+    /**
+     * The 409 for a new layout whose name a layout has already, regardless of case and of the version.
+     */
+    public static function layoutNameNotUnique(string $name): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::LAYOUT_NAME_NOT_UNIQUE,
+            'A layout with the name "{{ name }}" exists already.',
+            ['name' => $name]
+        );
+    }
+
+    public static function layoutLabelNameNotUnique(string $name): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::LAYOUT_LABEL_NAME_NOT_UNIQUE,
+            'A label with the name "{{ name }}" exists already.',
+            ['name' => $name]
+        );
+    }
+
+    /**
+     * The 404 for a saved view of the layout overview that does not exist, or that is the personal view of another
+     * user: the caller must not learn that such a view exists.
+     */
+    public static function layoutOverviewViewNotFound(string $viewId): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::LAYOUT_OVERVIEW_VIEW_NOT_FOUND,
+            'Saved view "{{ viewId }}" of the layout overview was not found.',
+            ['viewId' => $viewId]
+        );
+    }
+
+    /**
+     * The 403 for a change to a shared view of the layout overview by a user who did not create it.
+     */
+    public static function layoutOverviewViewNotOwned(string $viewId): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::LAYOUT_OVERVIEW_VIEW_NOT_OWNED,
+            'Saved view "{{ viewId }}" of the layout overview can only be renamed, shared or deleted by the user who created it.',
+            ['viewId' => $viewId]
+        );
+    }
+
+    /**
+     * The 403 for saving a view of the layout overview without a user, for example with an integration: a saved view
+     * belongs to the user who created it.
+     */
+    public static function layoutOverviewViewRequiresUser(): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::LAYOUT_OVERVIEW_VIEW_REQUIRES_USER,
+            'A saved view of the layout overview belongs to a user; this request is not made by a user.'
+        );
+    }
+
+    /**
+     * The 400 for a query of the layout overview with an id that is not a lower-case hexadecimal UUID, a page below 1
+     * or a limit out of range. The overview route rejects such a request before; this guards a caller that builds the
+     * query itself, so the loader never lists a different page or a list without a filter instead.
+     */
+    public static function invalidLayoutOverviewQuery(string $field, string $value): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_LAYOUT_OVERVIEW_QUERY,
+            'The layout overview cannot list "{{ field }}" with the value "{{ value }}".',
+            ['field' => $field, 'value' => $value]
+        );
+    }
+
+    /**
+     * The 409 for saving one more view of the layout overview when the user saved the most views a user may save.
+     */
+    public static function layoutOverviewViewLimitReached(int $limit): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::LAYOUT_OVERVIEW_VIEW_LIMIT_REACHED,
+            'A user can save at most {{ limit }} views of the layout overview. Delete a view to save a new one.',
+            ['limit' => $limit]
+        );
+    }
+
+    /**
+     * The 403 for sharing a view of the layout overview by a user who cannot change layouts: every user reads a shared
+     * view, so only a user who can change layouts adds one. Such a user still saves personal views.
+     */
+    public static function layoutOverviewViewShareNotAllowed(): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::LAYOUT_OVERVIEW_VIEW_SHARE_NOT_ALLOWED,
+            'Only a user who can change layouts can share a view of the layout overview. Save the view as a personal view.'
+        );
+    }
+
+    /**
+     * The 409 for the delete of layouts that are the default of their kind, for all sales channels or for one: each
+     * product or category without a layout of its own needs the default. The delete route of the Layout overview
+     * throws it before it changes any row, and the default-layout gate on every delete of a layout, so a layout that
+     * becomes a default while the route deletes it gets the same code.
+     */
+    public static function layoutIsDefault(string ...$layoutIds): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::LAYOUT_IS_DEFAULT,
+            'Default content layouts cannot be deleted: "{{ layoutIds }}". Make a different layout the default first.',
+            ['layoutIds' => implode(', ', $layoutIds)]
+        );
+    }
+
+    /**
+     * The 400 for an assignment of products or categories to a layout that is no product or category template, for
+     * example a page: shoppers open a page through its landing pages.
+     */
+    public static function layoutNotAssignable(string $layoutId, string $rootSource): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::LAYOUT_NOT_ASSIGNABLE,
+            'Content layout "{{ layoutId }}" with the root source "{{ rootSource }}" is no product or category template, so nothing can be assigned to it.',
+            ['layoutId' => $layoutId, 'rootSource' => $rootSource]
+        );
+    }
+
+    /**
+     * The 400 for a layout that is to become a default but is no product or category template, for example a page:
+     * only the products and categories without a layout of their own use a default.
+     */
+    public static function layoutCannotBeDefault(string $layoutId, string $rootSource): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::LAYOUT_CANNOT_BE_DEFAULT,
+            'Content layout "{{ layoutId }}" with the root source "{{ rootSource }}" is no product or category template, so it cannot be a default.',
+            ['layoutId' => $layoutId, 'rootSource' => $rootSource]
+        );
+    }
+
     public static function layoutVersionConflict(string $layoutId): self
     {
         return new self(
@@ -1132,19 +1301,6 @@ class ContentSystemException extends HttpException
             self::ROOT_SOURCE_ASSIGNMENT_MISMATCH,
             'Cannot assign a "{{ assignmentType }}" entity to a content layout whose root source is "{{ rootSource }}".',
             ['rootSource' => $rootSource, 'assignmentType' => $assignmentType]
-        );
-    }
-
-    /**
-     * @param list<string> $layoutIds
-     */
-    public static function defaultContentLayoutDeletion(array $layoutIds): self
-    {
-        return new self(
-            Response::HTTP_BAD_REQUEST,
-            self::DEFAULT_CONTENT_LAYOUT_DELETION,
-            'The content layouts with ids "{{ layoutIds }}" are assigned as a default and therefore cannot be deleted.',
-            ['layoutIds' => implode(', ', $layoutIds)]
         );
     }
 

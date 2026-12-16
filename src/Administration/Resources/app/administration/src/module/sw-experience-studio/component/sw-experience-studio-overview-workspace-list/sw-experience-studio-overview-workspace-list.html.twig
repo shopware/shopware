@@ -1,0 +1,71 @@
+{% block sw_experience_studio_overview_workspace_list %}
+<sw-experience-studio-overview-nav-group
+    v-if="workspaces.length > 0 || allowCreate"
+    class="sw-experience-studio-overview-workspace-list"
+    group="workspaces"
+    :title="$t('sw-experience-studio.overview.workspace.title')"
+    :items="items"
+    :active-id="activeWorkspaceId"
+    :create-label="allowCreate ? $t('sw-experience-studio.overview.workspace.modal.title') : null"
+    :menu-label="getMenuLabel"
+    @select="$emit('select', $event)"
+    @create="isCreateModalOpen = true"
+>
+    <template #icon>
+        <mt-icon
+            name="regular-folder"
+            size="16"
+            aria-hidden="true"
+        />
+    </template>
+
+    <template #actions="{ item }">
+        <mt-action-menu-item
+            v-if="allowRename"
+            icon="regular-pencil-s"
+            data-workspace-action="rename"
+            @select="renamedWorkspace = findWorkspace(item.id)"
+        >
+            {{ $t('sw-experience-studio.overview.workspace.rename') }}
+        </mt-action-menu-item>
+        <mt-action-menu-item
+            v-if="allowDelete"
+            icon="regular-trash-s"
+            variant="critical"
+            data-workspace-action="delete"
+            @select="workspaceToDelete = findWorkspace(item.id)"
+        >
+            {{ $t('global.default.delete') }}
+        </mt-action-menu-item>
+    </template>
+
+    {% block sw_experience_studio_overview_workspace_list_create_modal %}
+    <sw-experience-studio-overview-workspace-modal
+        v-if="isCreateModalOpen"
+        @created="onCreated"
+        @close="isCreateModalOpen = false"
+    />
+    {% endblock %}
+
+    {% block sw_experience_studio_overview_workspace_list_rename_modal %}
+    <sw-experience-studio-overview-workspace-modal
+        v-if="renamedWorkspace"
+        :workspace="renamedWorkspace"
+        @renamed="onRenamed"
+        @close="renamedWorkspace = null"
+    />
+    {% endblock %}
+
+    {% block sw_experience_studio_overview_workspace_list_delete_modal %}
+    <sw-experience-studio-overview-confirm-delete-modal
+        v-if="workspaceToDelete"
+        :title="$t('sw-experience-studio.overview.workspace.delete.title', { name: workspaceToDelete.name })"
+        :text="$t('sw-experience-studio.overview.workspace.delete.text')"
+        :failed-text="$t('sw-experience-studio.overview.workspace.delete.failed', { name: workspaceToDelete.name })"
+        :remove="deleteWorkspace"
+        @deleted="onDeleted"
+        @close="workspaceToDelete = null"
+    />
+    {% endblock %}
+</sw-experience-studio-overview-nav-group>
+{% endblock %}

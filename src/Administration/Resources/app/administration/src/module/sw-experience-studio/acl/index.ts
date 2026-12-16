@@ -43,6 +43,8 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
             ],
         },
         creator: {
+            // A new page gets its landing page, which the server creates with the page. The role grants no privilege on
+            // landing pages: it would allow any landing page through the generic API.
             privileges: [
                 'content_layout:create',
             ],
@@ -55,6 +57,12 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
             privileges: [
                 'content_layout:delete',
                 'content_workspace:delete',
+                // The delete of a layout deletes its assignments. The server deletes the landing pages of a page with the
+                // page, so the role grants no privilege on landing pages: it would allow any landing page through the
+                // generic API.
+                'product_content_layout:delete',
+                'category_content_layout:delete',
+                'landing_page_content_layout:delete',
             ],
             dependencies: [
                 'experience_studio.viewer',

@@ -1,0 +1,79 @@
+{% block sw_experience_studio_overview_filter_menu %}
+<mt-dropdown-menu-root>
+    <mt-dropdown-menu-trigger as-child>
+        <mt-button
+            class="sw-experience-studio-overview-filter-menu__trigger"
+            variant="secondary"
+            size="small"
+        >
+            <template #iconFront>
+                <mt-icon
+                    name="regular-filter"
+                    size="12"
+                    aria-hidden="true"
+                />
+            </template>
+            {{ $t('sw-experience-studio.overview.filter.label') }}
+        </mt-button>
+    </mt-dropdown-menu-trigger>
+
+    <mt-dropdown-menu-portal>
+        <mt-action-menu class="sw-experience-studio-overview-filter-menu">
+            {% block sw_experience_studio_overview_filter_menu_groups %}
+            <mt-action-menu-group>
+                <mt-dropdown-menu-sub
+                    v-for="group in groups"
+                    :key="group.key"
+                >
+                    <mt-action-menu-item
+                        :icon="group.icon"
+                        is-sub-trigger
+                    >
+                        {{ group.label }}
+                    </mt-action-menu-item>
+
+                    <mt-dropdown-menu-portal>
+                        <mt-action-menu
+                            class="sw-experience-studio-overview-filter-menu"
+                            is-sub-menu
+                        >
+                            <mt-action-menu-item
+                                v-for="option in group.options"
+                                :key="option.value"
+                                class="sw-experience-studio-overview-filter-menu__option"
+                                icon="regular-checkmark-xs"
+                                role="menuitemcheckbox"
+                                :aria-checked="option.active"
+                                :data-off="!option.active || undefined"
+                                :data-filter="`${group.key}-${option.value}`"
+                                @select="$emit('toggle-value', group.key, option.value, $event)"
+                            >
+                                {{ option.label }}
+                            </mt-action-menu-item>
+                        </mt-action-menu>
+                    </mt-dropdown-menu-portal>
+                </mt-dropdown-menu-sub>
+            </mt-action-menu-group>
+            {% endblock %}
+
+            {% block sw_experience_studio_overview_filter_menu_flags %}
+            <mt-action-menu-group>
+                <mt-action-menu-item
+                    v-for="flag in flags"
+                    :key="flag.key"
+                    class="sw-experience-studio-overview-filter-menu__flag"
+                    :class="{ 'is--active': flag.active }"
+                    :icon="flag.active ? 'regular-checkmark-xs' : flag.icon"
+                    role="menuitemcheckbox"
+                    :aria-checked="flag.active"
+                    :data-filter="flag.key"
+                    @select="$emit('toggle-flag', flag.key, $event)"
+                >
+                    {{ flag.label }}
+                </mt-action-menu-item>
+            </mt-action-menu-group>
+            {% endblock %}
+        </mt-action-menu>
+    </mt-dropdown-menu-portal>
+</mt-dropdown-menu-root>
+{% endblock %}

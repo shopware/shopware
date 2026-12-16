@@ -1,0 +1,25 @@
+{% block sw_experience_studio_overview_filter_pills %}
+<span class="sw-experience-studio-overview-filter-pills">
+    <span
+        v-for="pill in pills"
+        :key="pill.key"
+        class="sw-experience-studio-overview-filter-pills__pill"
+        :data-pill="pill.key"
+    >
+        {{ pill.label }}
+        <button
+            type="button"
+            class="sw-experience-studio-overview-filter-pills__remove"
+            :aria-label="$t('sw-experience-studio.overview.filter.remove', { name: pill.label })"
+            :title="$t('sw-experience-studio.overview.filter.remove', { name: pill.label })"
+            @click="$emit('remove', pill.key)"
+        >
+            <mt-icon
+                name="regular-times-xs"
+                size="8"
+                aria-hidden="true"
+            />
+        </button>
+    </span>
+</span>
+{% endblock %}

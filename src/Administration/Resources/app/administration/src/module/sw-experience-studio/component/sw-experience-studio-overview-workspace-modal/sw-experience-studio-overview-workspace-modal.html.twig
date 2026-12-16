@@ -1,0 +1,67 @@
+{% block sw_experience_studio_overview_workspace_modal %}
+<mt-modal-root
+    :is-open="true"
+    :closable="!isSaving"
+    @change="onModalRootChange"
+>
+    <mt-modal
+        class="sw-experience-studio-overview-workspace-modal"
+        width="s"
+        :title="title"
+    >
+        {% block sw_experience_studio_overview_workspace_modal_form %}
+        <form
+            class="sw-experience-studio-overview-workspace-modal__form"
+            @submit.prevent="save"
+        >
+            {% block sw_experience_studio_overview_workspace_modal_name %}
+            <mt-text-field
+                class="sw-experience-studio-overview-workspace-modal__name"
+                required
+                :label="$t('sw-experience-studio.workspace.manager.name')"
+                :placeholder="$t('sw-experience-studio.overview.workspace.modal.namePlaceholder')"
+                :error="isNameTooLong ? { detail: $t('sw-experience-studio.overview.workspace.modal.nameTooLong') } : null"
+                :model-value="name"
+                @update:model-value="name = $event ?? ''"
+            />
+            {% endblock %}
+
+            {% block sw_experience_studio_overview_workspace_modal_error %}
+            <mt-banner
+                v-if="hasSaveError"
+                class="sw-experience-studio-overview-workspace-modal__save-error"
+                variant="critical"
+            >
+                {{ saveErrorText }}
+            </mt-banner>
+            {% endblock %}
+        </form>
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_workspace_modal_footer %}
+        <template #footer>
+            <div class="sw-experience-studio-overview-workspace-modal__footer">
+                <mt-button
+                    class="sw-experience-studio-overview-workspace-modal__cancel"
+                    variant="secondary"
+                    :disabled="isSaving || undefined"
+                    @click="onCancel"
+                >
+                    {{ $t('global.default.cancel') }}
+                </mt-button>
+
+                <mt-button
+                    class="sw-experience-studio-overview-workspace-modal__save"
+                    variant="primary"
+                    :disabled="!isValid || isSaving || undefined"
+                    :is-loading="isSaving"
+                    @click="save"
+                >
+                    {{ saveLabel }}
+                </mt-button>
+            </div>
+        </template>
+        {% endblock %}
+    </mt-modal>
+</mt-modal-root>
+{% endblock %}

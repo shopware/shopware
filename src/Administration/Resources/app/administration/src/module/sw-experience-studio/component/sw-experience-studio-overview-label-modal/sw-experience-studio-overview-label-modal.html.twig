@@ -1,0 +1,145 @@
+{% block sw_experience_studio_overview_label_modal %}
+<div class="sw-experience-studio-overview-label-modal">
+    <mt-modal-root
+        :is-open="true"
+        :closable="!isProcessing"
+        @change="onModalRootChange"
+    >
+        <mt-modal
+            :title="title"
+            width="s"
+        >
+            {% block sw_experience_studio_overview_label_modal_delete %}
+            <mt-text
+                v-if="isConfirmingDelete"
+                class="sw-experience-studio-overview-label-modal__delete-text"
+            >
+                {{ $t('sw-experience-studio.overview.label.modal.deleteText', { name: label.name, count: itemCount }, itemCount) }}
+            </mt-text>
+            {% endblock %}
+
+            {% block sw_experience_studio_overview_label_modal_form %}
+            <form
+                v-else
+                class="sw-experience-studio-overview-label-modal__form"
+                @submit.prevent="save"
+            >
+                <mt-text-field
+                    class="sw-experience-studio-overview-label-modal__name"
+                    required
+                    :label="$t('sw-experience-studio.overview.label.modal.nameLabel')"
+                    :model-value="name"
+                    :error="nameError"
+                    @update:model-value="name = $event ?? ''"
+                />
+
+                <fieldset class="sw-experience-studio-overview-label-modal__colors">
+                    <legend class="sw-experience-studio-overview-label-modal__legend">
+                        {{ $t('sw-experience-studio.overview.label.modal.colorLabel') }}
+                    </legend>
+                    <label
+                        v-for="option in colors"
+                        :key="option"
+                        class="sw-experience-studio-overview-label-modal__swatch"
+                        :for="`sw-experience-studio-overview-label-color-${option}`"
+                        :class="{ 'is--selected': option === color }"
+                        :title="$t(`sw-experience-studio.overview.label.colors.${option}`)"
+                    >
+                        <input
+                            :id="`sw-experience-studio-overview-label-color-${option}`"
+                            class="sw-experience-studio-overview-label-modal__radio"
+                            type="radio"
+                            name="sw-experience-studio-overview-label-color"
+                            :value="option"
+                            :checked="option === color"
+                            :aria-label="$t(`sw-experience-studio.overview.label.colors.${option}`)"
+                            @change="color = option"
+                        >
+                        <sw-experience-studio-overview-label-chip
+                            :color="option"
+                            dot
+                        />
+                    </label>
+                </fieldset>
+
+                <div class="sw-experience-studio-overview-label-modal__preview">
+                    <sw-experience-studio-overview-label-chip
+                        :name="trimmedName || $t('sw-experience-studio.overview.label.modal.previewPlaceholder')"
+                        :color="color"
+                        size="m"
+                    />
+                </div>
+            </form>
+            {% endblock %}
+
+            {% block sw_experience_studio_overview_label_modal_error %}
+            <mt-banner
+                v-if="errorSnippet"
+                class="sw-experience-studio-overview-label-modal__error"
+                variant="critical"
+            >
+                {{ $t(errorSnippet, { name: trimmedName }) }}
+            </mt-banner>
+            {% endblock %}
+
+            <template #footer>
+                {% block sw_experience_studio_overview_label_modal_footer %}
+                <div
+                    v-if="isConfirmingDelete"
+                    class="sw-experience-studio-overview-label-modal__footer"
+                >
+                    <mt-button
+                        class="sw-experience-studio-overview-label-modal__cancel-delete"
+                        variant="secondary"
+                        :disabled="isProcessing"
+                        @click="onCancelDelete"
+                    >
+                        {{ $t('global.default.cancel') }}
+                    </mt-button>
+                    <mt-button
+                        class="sw-experience-studio-overview-label-modal__confirm-delete"
+                        variant="critical"
+                        :is-loading="isProcessing"
+                        @click="deleteLabel"
+                    >
+                        {{ $t('sw-experience-studio.overview.label.modal.delete') }}
+                    </mt-button>
+                </div>
+                <div
+                    v-else
+                    class="sw-experience-studio-overview-label-modal__footer"
+                >
+                    <mt-button
+                        v-if="label"
+                        class="sw-experience-studio-overview-label-modal__delete"
+                        variant="critical"
+                        ghost
+                        :disabled="isProcessing"
+                        @click="onRequestDelete"
+                    >
+                        {{ $t('sw-experience-studio.overview.label.modal.delete') }}
+                    </mt-button>
+                    <mt-button
+                        class="sw-experience-studio-overview-label-modal__cancel"
+                        variant="secondary"
+                        :disabled="isProcessing"
+                        @click="onClose"
+                    >
+                        {{ $t('global.default.cancel') }}
+                    </mt-button>
+                    <mt-button
+                        class="sw-experience-studio-overview-label-modal__save"
+                        variant="primary"
+                        :disabled="!isValid"
+                        :is-loading="isProcessing"
+                        @click="save"
+                    >
+                        {{ $t(label ? 'global.default.save' : 'sw-experience-studio.overview.label.modal.create') }}
+                    </mt-button>
+                </div>
+                {% endblock %}
+            </template>
+        </mt-modal>
+    </mt-modal-root>
+</div>
+{% endblock %}

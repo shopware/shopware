@@ -1,0 +1,199 @@
+{% block sw_experience_studio_overview_table %}
+<div
+    ref="root"
+    class="sw-experience-studio-overview-table"
+>
+    {% block sw_experience_studio_overview_table_bulk %}
+    <!-- Over the head of the table, outside its cells: the column heads stay the headers of the cells below them. -->
+    <div
+        v-if="isChecking"
+        class="sw-experience-studio-overview-table__bulk"
+    >
+        <slot name="bulk-actions"></slot>
+    </div>
+    {% endblock %}
+
+    <table class="sw-experience-studio-overview-table__table">
+        {% block sw_experience_studio_overview_table_head %}
+        <thead>
+            <tr>
+                <th
+                    v-if="allowCheck"
+                    scope="col"
+                    class="sw-experience-studio-overview-table__check"
+                >
+                    <mt-checkbox
+                        class="sw-experience-studio-overview-table__check-all"
+                        :label="$t('sw-experience-studio.overview.bulk.selectAll')"
+                        :model-value="isPageChecked"
+                        :partial="isPagePartlyChecked"
+                        @update:model-value="onCheckPage"
+                    />
+                </th>
+
+                <th
+                    scope="col"
+                    :aria-sort="getAriaSort('name')"
+                >
+                    <button
+                        type="button"
+                        class="sw-experience-studio-overview-table__column-sort"
+                        data-column="name"
+                        :tabindex="sortTabindex"
+                        @click="$emit('sort', 'name')"
+                    >
+                        {{ $t('sw-experience-studio.overview.sort.name') }}
+                        <mt-icon
+                            v-if="getSortIcon('name')"
+                            :name="getSortIcon('name')"
+                            size="8"
+                            aria-hidden="true"
+                        />
+                    </button>
+                </th>
+
+                <th
+                    v-for="head in heads"
+                    :key="head.column"
+                    scope="col"
+                    :aria-sort="head.sortField ? getAriaSort(head.sortField) : undefined"
+                    :data-column-head="head.column"
+                >
+                    <template v-if="head.sortField === null">
+                        {{ head.label }}
+                    </template>
+                    <button
+                        v-else
+                        type="button"
+                        class="sw-experience-studio-overview-table__column-sort"
+                        :data-column="head.column"
+                        :tabindex="sortTabindex"
+                        @click="$emit('sort', head.sortField)"
+                    >
+                        {{ head.label }}
+                        <mt-icon
+                            v-if="getSortIcon(head.sortField)"
+                            :name="getSortIcon(head.sortField)"
+                            size="8"
+                            aria-hidden="true"
+                        />
+                    </button>
+                </th>
+
+                <th
+                    v-if="hasActions"
+                    scope="col"
+                    class="sw-experience-studio-overview-table__actions"
+                >
+                    <span class="visually-hidden">{{ $t('sw-experience-studio.overview.itemMenu.column') }}</span>
+                </th>
+            </tr>
+        </thead>
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_table_body %}
+        <tbody>
+            <tr
+                v-for="row in rows"
+                :key="row.item.id"
+                class="sw-experience-studio-overview-table__row"
+                :class="{ 'is--selected': row.isSelected, 'is--checked': row.isChecked }"
+                @dblclick="$emit('open', row.item)"
+            >
+                <td
+                    v-if="allowCheck"
+                    class="sw-experience-studio-overview-table__check"
+                    @dblclick.stop
+                >
+                    <mt-checkbox
+                        class="sw-experience-studio-overview-table__check-item"
+                        :label="$t('sw-experience-studio.overview.bulk.selectItem', { name: row.item.name })"
+                        :model-value="row.isChecked"
+                        :data-check-item="row.item.id"
+                        @update:model-value="onCheck(row.item, $event)"
+                    />
+                </td>
+
+                <th scope="row">
+                    <button
+                        type="button"
+                        class="sw-experience-studio-overview-table__item"
+                        :aria-pressed="row.isSelected"
+                        :data-item-id="row.item.id"
+                        @click="onItemClick($event, row.item)"
+                        @keydown="onItemKeydown($event, row.item)"
+                    >
+                        <span class="sw-experience-studio-overview-table__name">{{ row.item.name }}</span>
+                        <mt-badge
+                            v-if="row.description.defaultLabel"
+                            class="sw-experience-studio-overview-table__default"
+                            variant="neutral"
+                            size="s"
+                        >
+                            {{ $t('sw-experience-studio.overview.default.chip') }}
+                        </mt-badge>
+                    </button>
+                </th>
+
+                <td
+                    v-for="column in columns"
+                    :key="column"
+                    :data-column="column"
+                >
+                    <sw-experience-studio-overview-item-status
+                        v-if="column === 'status'"
+                        :status="row.item.status"
+                    />
+                    <time
+                        v-else-if="column === 'lastEdit'"
+                        :datetime="row.item.lastEditedAt"
+                    >{{ row.lastEdit }}</time>
+                    <span
+                        v-else-if="column === 'usage'"
+                        class="sw-experience-studio-overview-table__usage"
+                        :class="{ 'is--unused': row.item.usage !== null && row.item.unused }"
+                    >{{ row.description.usageLabel }}<sw-experience-studio-overview-empty-value v-if="!row.description.usageLabel" /></span>
+                    <time
+                        v-else-if="column === 'created'"
+                        :datetime="row.item.createdAt"
+                    >{{ row.created }}</time>
+                    <span
+                        v-else-if="column === 'labels'"
+                        class="sw-experience-studio-overview-table__labels"
+                    >
+                        <sw-experience-studio-overview-label-chip
+                            v-for="label in row.labels"
+                            :key="label.id"
+                            :name="label.name"
+                            :color="label.color"
+                        />
+                    </span>
+                    <span
+                        v-else-if="column === 'workspaces'"
+                        class="sw-experience-studio-overview-table__workspaces"
+                        :title="row.description.workspacesLabel"
+                    >{{ row.description.workspacesLabel }}<sw-experience-studio-overview-empty-value v-if="!row.description.workspacesLabel" /></span>
+                    <span
+                        v-else
+                        class="sw-experience-studio-overview-table__kind"
+                    >{{ row.description.kindLabel }}<sw-experience-studio-overview-empty-value v-if="!row.description.kindLabel" /></span>
+                </td>
+
+                <td
+                    v-if="hasActions"
+                    class="sw-experience-studio-overview-table__actions"
+                    @dblclick.stop
+                >
+                    <div class="sw-experience-studio-overview-table__actions-content">
+                        <slot
+                            name="item-actions"
+                            v-bind="{ item: row.item }"
+                        ></slot>
+                    </div>
+                </td>
+            </tr>
+        </tbody>
+        {% endblock %}
+    </table>
+</div>
+{% endblock %}

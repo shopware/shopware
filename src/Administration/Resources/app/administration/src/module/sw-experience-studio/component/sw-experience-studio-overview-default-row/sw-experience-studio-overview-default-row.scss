@@ -1,0 +1,37 @@
+.sw-experience-studio-overview-default-row__value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--scale-size-4);
+    min-width: 0;
+}
+
+// The default cannot be removed, only replaced, so the row tells how, below the label.
+.sw-experience-studio-overview-default-row__replace-hint {
+    flex-basis: 100%;
+    color: var(--color-text-secondary-default);
+    font-size: var(--font-size-xs);
+}
+
+.sw-experience-studio-overview-default-row__label {
+    min-width: 0;
+}
+
+// The quiet button of the Assigned row: Meteor's secondary button with a light grey fill and no border. It is higher
+// than a line of text, so it reaches into the gap of the rows instead of making its row higher.
+.sw-experience-studio-overview-default-row__make-default.mt-button.mt-button--secondary {
+    flex: none;
+    margin-block: calc(var(--scale-size-4) * -1);
+    border-color: transparent;
+    background: var(--color-background-tertiary-default);
+
+    &:is(:hover, :active):not(:disabled, [aria-disabled="true"]) {
+        background: var(--color-interaction-secondary-pressed);
+    }
+
+    // Locked: it looks like a disabled button of Meteor, but keeps the focus, see the template.
+    &[aria-disabled="true"] {
+        color: var(--color-text-primary-disabled);
+        cursor: not-allowed;
+    }
+}

@@ -1,0 +1,68 @@
+.sw-experience-studio-overview-toolbar {
+    // A width that the scale of Meteor has no token for.
+    --sw-experience-studio-overview-toolbar-search-width: 320px;
+
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--scale-size-12);
+    padding: var(--scale-size-12) var(--scale-size-24);
+    border-bottom: var(--scale-size-1) solid var(--color-border-primary-default);
+    background: var(--color-elevation-surface-default);
+
+    &__search {
+        flex: 0 1 var(--sw-experience-studio-overview-toolbar-search-width);
+    }
+
+    // Filter, Columns, the filters as pills, then Reset
+    &__tools {
+        display: flex;
+        flex: 1 1 auto;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--scale-size-8);
+        min-width: 0;
+    }
+
+    &__actions {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: var(--scale-size-8);
+    }
+
+    &__sort-field {
+        width: var(--scale-size-160);
+        margin-bottom: 0;
+    }
+
+    // The quiet segmented control of the concept (B-041 in the prototype): a grey track, the pressed action raised
+    // in white. Meteor has no such variant yet; once it has, this block goes. The doubled class outranks the rules of
+    // Meteor.
+    &__display-mode.mt-segmented-control {
+        gap: var(--scale-size-2);
+        padding: var(--scale-size-2);
+        border: 0;
+        border-radius: var(--border-radius-m);
+        background: var(--color-background-tertiary-default);
+
+        .mt-segmented-control__action {
+            border-radius: var(--border-radius-s);
+            background: transparent;
+            color: var(--color-text-secondary-default);
+        }
+
+        .mt-segmented-control__action:hover,
+        .mt-segmented-control__action:focus-visible {
+            color: var(--color-text-primary-default);
+        }
+
+        // stylelint-disable-next-line max-line-length -- one selector of Meteor, which cannot break
+        .mt-segmented-control__action.mt-segmented-control__action--pressed:not(.mt-segmented-control__action--critical) {
+            background: var(--color-elevation-surface-raised);
+            box-shadow: 0 var(--scale-size-1) var(--scale-size-2) var(--color-elevation-shadow-default);
+            color: var(--color-text-primary-default);
+        }
+    }
+}

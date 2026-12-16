@@ -1,0 +1,84 @@
+{% block sw_experience_studio_overview_saved_view_modal %}
+<mt-modal-root
+    :is-open="true"
+    :closable="!isSaving"
+    @change="onModalRootChange"
+>
+    <mt-modal
+        class="sw-experience-studio-overview-saved-view-modal"
+        width="s"
+        :title="title"
+    >
+        {% block sw_experience_studio_overview_saved_view_modal_form %}
+        <form
+            class="sw-experience-studio-overview-saved-view-modal__form"
+            @submit.prevent="save"
+        >
+            {% block sw_experience_studio_overview_saved_view_modal_name %}
+            <mt-text-field
+                class="sw-experience-studio-overview-saved-view-modal__name"
+                required
+                :label="$t('sw-experience-studio.overview.savedView.modal.nameLabel')"
+                :placeholder="$t('sw-experience-studio.overview.savedView.modal.namePlaceholder')"
+                :error="isNameTooLong ? { detail: $t('sw-experience-studio.overview.savedView.modal.nameTooLong') } : null"
+                :model-value="name"
+                @update:model-value="name = $event ?? ''"
+            />
+            {% endblock %}
+
+            {% block sw_experience_studio_overview_saved_view_modal_shared %}
+            <mt-switch
+                v-if="allowShare"
+                class="sw-experience-studio-overview-saved-view-modal__shared"
+                :label="$t('sw-experience-studio.overview.savedView.modal.sharedLabel')"
+                :model-value="shared"
+                @update:model-value="shared = $event === true"
+            />
+
+            <mt-text
+                class="sw-experience-studio-overview-saved-view-modal__hint"
+                size="xs"
+            >
+                {{ $t(`sw-experience-studio.overview.savedView.modal.${shared ? 'sharedHint' : 'personalHint'}`) }}
+            </mt-text>
+            {% endblock %}
+
+            {% block sw_experience_studio_overview_saved_view_modal_error %}
+            <mt-banner
+                v-if="saveError !== ''"
+                class="sw-experience-studio-overview-saved-view-modal__save-error"
+                variant="critical"
+            >
+                {{ $t(`sw-experience-studio.overview.savedView.modal.error.${saveError}`, { name: trimmedName }) }}
+            </mt-banner>
+            {% endblock %}
+        </form>
+        {% endblock %}
+
+        {% block sw_experience_studio_overview_saved_view_modal_footer %}
+        <template #footer>
+            <div class="sw-experience-studio-overview-saved-view-modal__footer">
+                <mt-button
+                    class="sw-experience-studio-overview-saved-view-modal__cancel"
+                    variant="secondary"
+                    :disabled="isSaving || undefined"
+                    @click="onCancel"
+                >
+                    {{ $t('global.default.cancel') }}
+                </mt-button>
+
+                <mt-button
+                    class="sw-experience-studio-overview-saved-view-modal__save"
+                    variant="primary"
+                    :disabled="!isValid || isSaving || undefined"
+                    :is-loading="isSaving"
+                    @click="save"
+                >
+                    {{ isNew ? $t('sw-experience-studio.overview.savedView.modal.saveCreate') : $t('global.default.save') }}
+                </mt-button>
+            </div>
+        </template>
+        {% endblock %}
+    </mt-modal>
+</mt-modal-root>
+{% endblock %}

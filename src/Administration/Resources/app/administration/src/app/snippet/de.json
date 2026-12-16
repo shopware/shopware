@@ -203,7 +203,8 @@
         "mainMenuItemProducts": "Produkte",
         "mainMenuItemContent": "Inhalte",
         "mainMenuItemMarketing": "Marketing",
-        "mainMenuItemAutomation": "Automation"
+        "mainMenuItemAutomation": "Automation",
+        "opensInNewTab": "(öffnet in neuem Tab)"
       }
     },
     "entity-components": {

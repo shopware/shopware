@@ -35,10 +35,11 @@ describe('src/app/helper/extension.helper', () => {
 
     /** @characterization */
     it.each([
-        ['only shares a prefix with its base url', { baseUrl: `${APP_ORIGIN}.com/admin` }],
-        ['belongs to an inactive app', { active: false }],
-    ])('should not find an extension by an origin that %s', (_, app) => {
-        registerApp(app);
+        ['only shares a prefix with its base url', [{ baseUrl: `${APP_ORIGIN}.com/admin` }]],
+        ['belongs to an inactive app', [{ active: false }]],
+        ['several active apps share', [{}, { name: 'Other' }]],
+    ])('should not find an extension by an origin that %s', (_, apps) => {
+        apps.forEach((app) => registerApp(app));
 
         expect(findExtensionByOrigin(APP_ORIGIN)).toBeUndefined();
     });

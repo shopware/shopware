@@ -113,6 +113,6 @@ describe('src/app/init/entity-change.init.ts', () => {
         await notifyFrom(APP_ORIGIN, [productChange]);
 
         expect(listener).not.toHaveBeenCalled();
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining(`no active app has the origin "${APP_ORIGIN}"`));
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining(`no single active app has the origin "${APP_ORIGIN}"`));
     });
 });

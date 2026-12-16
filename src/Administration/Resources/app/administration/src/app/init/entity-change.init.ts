@@ -15,7 +15,7 @@ export default function initializeEntityChange(): void {
         const extension = findExtensionByOrigin(_event_.origin);
 
         if (!extension) {
-            console.warn(`[Entity change] Ignored a message: no active app has the origin "${_event_.origin}".`);
+            console.warn(`[Entity change] Ignored a message: no single active app has the origin "${_event_.origin}".`);
             return;
         }
 

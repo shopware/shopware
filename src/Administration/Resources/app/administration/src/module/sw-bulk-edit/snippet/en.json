@@ -150,7 +150,7 @@
         "changeSubLabel": "{withDocuments} of {total} selected product has documents. | {withDocuments} of {total} selected products have documents.",
         "hintAdd": "The files are added after the documents each product already has.",
         "hintOverwrite": "The files replace all documents of the selected products.",
-        "bannerClearLanguage": "Removes the document names and files the selected products have in this language, so they show the ones of the language they fall back to. Switch to the default language to add or replace documents.",
+        "bannerClearLanguage": "Removes the version in this language from the documents of the selected products. The fallback values for the name and file will be used instead. To add or replace documents, switch to the default language.",
         "bannerOverwrite": "{count} product loses its current documents. The files stay in the Media module. | {count} products lose their current documents. The files stay in the Media module.",
         "bannerClear": "Removes all documents from the selected products. The files stay in the Media module.",
         "bannerClearVariants": "Removes the variants' own documents, so they show the parent product's documents again. The files stay in the Media module."

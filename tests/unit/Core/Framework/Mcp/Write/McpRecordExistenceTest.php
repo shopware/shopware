@@ -2,13 +2,15 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Mcp\Write;
 
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
@@ -18,8 +20,15 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 
 /**
  * @internal
@@ -35,7 +44,7 @@ class McpRecordExistenceTest extends TestCase
 
     public function testAnEntityIsIdentifiedByItsIdOrItsKeyFields(): void
     {
-        $existence = new McpRecordExistence(static::createStub(Connection::class));
+        $existence = $this->existence();
 
         static::assertTrue($existence->identifies($this->product()));
         static::assertSame(['id'], $existence->identityFields($this->product()));
@@ -52,7 +61,7 @@ class McpRecordExistenceTest extends TestCase
     #[DataProvider('productKeyProvider')]
     public function testTheKeyOfAVersionedRecord(mixed $record, ?array $expected): void
     {
-        $key = (new McpRecordExistence(static::createStub(Connection::class)))->keys($this->product(), [$record], self::CONTEXT_VERSION)[0];
+        $key = $this->existence()->keys($this->product(), [$record], self::CONTEXT_VERSION)[0];
 
         static::assertSame($expected, $key === null ? null : [$key->identity, $key->version]);
     }
@@ -81,7 +90,7 @@ class McpRecordExistenceTest extends TestCase
     #[DataProvider('translationKeyProvider')]
     public function testTheKeyOfARecordWithoutAnId(array $record, ?array $expected): void
     {
-        $key = (new McpRecordExistence(static::createStub(Connection::class)))->keys($this->translation(), [$record], self::CONTEXT_VERSION)[0];
+        $key = $this->existence()->keys($this->translation(), [$record], self::CONTEXT_VERSION)[0];
 
         static::assertSame($expected, $key === null ? null : [$key->identity, $key->version]);
     }
@@ -109,24 +118,23 @@ class McpRecordExistenceTest extends TestCase
 
     public function testARecordOfAnEntityWithAKeyThatIsNoIdHasNoKey(): void
     {
-        $keys = (new McpRecordExistence(static::createStub(Connection::class)))->keys($this->stringKeyed(), [['key' => 'a']], self::CONTEXT_VERSION);
+        $keys = $this->existence()->keys($this->stringKeyed(), [['key' => 'a']], self::CONTEXT_VERSION);
 
         static::assertSame([null], $keys);
     }
 
-    public function testTheKeysAreLookedUpWithOneQueryPerVersion(): void
+    public function testTheKeysAreLookedUpThroughTheDalWithOneSearchPerVersion(): void
     {
-        $queries = [];
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->exactly(2))->method('fetchFirstColumn')->willReturnCallback(
-            static function (string $query, array $params, array $types) use (&$queries): array {
-                $queries[] = [$query, $params, $types];
+        /** @var list<array{Criteria, string, string}> $searches */
+        $searches = [];
+        $search = static function (Criteria $criteria, Context $context) use (&$searches): array {
+            $searches[] = [$criteria, $context->getVersionId(), $context->getScope()];
 
-                return $params['v0'] === hex2bin(self::DRAFT) ? [self::ID_B] : [self::ID_A];
-            }
-        );
+            return $context->getVersionId() === self::DRAFT ? [self::ID_B] : [self::ID_A];
+        };
+        $repository = StaticEntityRepository::of(EntityCollection::class, [$search, $search]);
 
-        $existence = new McpRecordExistence($connection);
+        $existence = $this->existence($repository);
         $definition = $this->product();
         $keys = array_filter($existence->keys($definition, [
             'a' => ['id' => self::ID_A],
@@ -135,32 +143,40 @@ class McpRecordExistenceTest extends TestCase
             'd' => ['id' => self::ID_A, 'versionId' => self::DRAFT],
         ], Defaults::LIVE_VERSION));
 
-        static::assertSame(['a' => true, 'b' => true, 'c' => false, 'd' => false], $existence->exist($definition, $keys));
+        static::assertSame(
+            ['a' => true, 'b' => true, 'c' => false, 'd' => false],
+            $existence->exist($definition, $keys, Context::createDefaultContext(new AdminApiSource(null))),
+        );
 
-        static::assertSame('SELECT LOWER(HEX(`id`)) FROM `product` WHERE `version_id` = :v0 AND `id` IN (:ids)', $queries[0][0]);
-        static::assertSame(['v0' => hex2bin(Defaults::LIVE_VERSION), 'ids' => [hex2bin(self::ID_A), hex2bin(self::ID_B)]], $queries[0][1]);
-        static::assertSame(['ids' => ArrayParameterType::BINARY], $queries[0][2]);
-        static::assertSame(['v0' => hex2bin(self::DRAFT), 'ids' => [hex2bin(self::ID_B), hex2bin(self::ID_A)]], $queries[1][1]);
+        static::assertCount(2, $searches);
+        [$liveCriteria, $liveVersion, $liveScope] = $searches[0];
+        static::assertSame(Defaults::LIVE_VERSION, $liveVersion);
+        static::assertSame(Context::SYSTEM_SCOPE, $liveScope, 'a caller without read privileges must still get its keys looked up');
+        static::assertEquals(
+            [new EqualsFilter('versionId', Defaults::LIVE_VERSION), new EqualsAnyFilter('id', [self::ID_A, self::ID_B])],
+            $liveCriteria->getFilters(),
+        );
+
+        [$draftCriteria, $draftVersion] = $searches[1];
+        static::assertSame(self::DRAFT, $draftVersion);
+        static::assertEquals(
+            [new EqualsFilter('versionId', self::DRAFT), new EqualsAnyFilter('id', [self::ID_B, self::ID_A])],
+            $draftCriteria->getFilters(),
+            'in a draft version the DAL also finds records that exist only live, the version filter keeps them out',
+        );
     }
 
     public function testAKeyOfSeveralFieldsIsMatchedOnEveryField(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('fetchFirstColumn')
-            ->with(
-                'SELECT CONCAT_WS(\'|\', LOWER(HEX(`product_id`)), LOWER(HEX(`language_id`))) FROM `product_translation` WHERE `product_version_id` = :v0 AND ((`product_id` = :k0_0 AND `language_id` = :k0_1) OR (`product_id` = :k1_0 AND `language_id` = :k1_1))',
-                [
-                    'v0' => hex2bin(Defaults::LIVE_VERSION),
-                    'k0_0' => hex2bin(self::ID_A),
-                    'k0_1' => hex2bin(self::ID_B),
-                    'k1_0' => hex2bin(self::ID_B),
-                    'k1_1' => hex2bin(self::ID_B),
-                ],
-                [],
-            )
-            ->willReturn([self::ID_B . '|' . self::ID_B]);
+        $repository = StaticEntityRepository::of(EntityCollection::class, [
+            static fn (Criteria $criteria, Context $context): IdSearchResult => self::compositeResult(
+                [['productId' => self::ID_B, 'languageId' => self::ID_B]],
+                $criteria,
+                $context,
+            ),
+        ]);
 
-        $existence = new McpRecordExistence($connection);
+        $existence = $this->existence($repository);
         $definition = $this->translation();
         $keys = array_filter($existence->keys($definition, [
             ['productId' => self::ID_A, 'languageId' => self::ID_B],
@@ -168,15 +184,116 @@ class McpRecordExistenceTest extends TestCase
             ['productId' => self::ID_A, 'languageId' => self::ID_B],
         ], self::CONTEXT_VERSION));
 
-        static::assertSame([false, true, false], $existence->exist($definition, $keys));
+        static::assertSame([false, true, false], $existence->exist($definition, $keys, Context::createDefaultContext()));
+
+        static::assertCount(1, $repository->searchedCriteria);
+        static::assertEquals(
+            [
+                new EqualsFilter('productVersionId', Defaults::LIVE_VERSION),
+                new OrFilter([
+                    new AndFilter([new EqualsFilter('productId', self::ID_A), new EqualsFilter('languageId', self::ID_B)]),
+                    new AndFilter([new EqualsFilter('productId', self::ID_B), new EqualsFilter('languageId', self::ID_B)]),
+                ]),
+            ],
+            $repository->searchedCriteria[0]->getFilters(),
+        );
     }
 
-    public function testNoQueryRunsWithoutKeys(): void
+    public function testALiveLinkOfAVersionedMappingEntityIsLookedUpThroughTheDal(): void
     {
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->never())->method('fetchFirstColumn');
 
-        static::assertSame([], (new McpRecordExistence($connection))->exist($this->product(), []));
+        $repository = StaticEntityRepository::of(EntityCollection::class, [
+            static fn (Criteria $criteria, Context $context): IdSearchResult => self::compositeResult(
+                $context->getVersionId() === Defaults::LIVE_VERSION ? [['productId' => self::ID_A, 'categoryId' => self::ID_B]] : [],
+                $criteria,
+                $context,
+            ),
+        ]);
+
+        $existence = $this->existence($repository, $connection);
+        $definition = $this->productCategory();
+        $keys = array_filter($existence->keys($definition, [
+            ['productId' => self::ID_A, 'categoryId' => self::ID_B],
+            ['productId' => self::ID_B, 'categoryId' => self::ID_A],
+        ], self::CONTEXT_VERSION));
+
+        static::assertSame([true, false], $existence->exist($definition, $keys, Context::createDefaultContext()));
+        static::assertEquals(
+            [new EqualsFilter('productVersionId', Defaults::LIVE_VERSION), new EqualsFilter('categoryVersionId', Defaults::LIVE_VERSION)],
+            \array_slice($repository->searchedCriteria[0]->getFilters(), 0, 2),
+        );
+    }
+
+    public function testADraftLinkOfAVersionedMappingEntityIsReadFromTheTable(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('fetchFirstColumn')
+            ->with(
+                'SELECT CONCAT_WS(\'|\', LOWER(HEX(`product_id`)), LOWER(HEX(`category_id`))) FROM `product_category` WHERE `product_version_id` = :v0 AND `category_version_id` = :v1 AND ((`product_id` = :k0_0 AND `category_id` = :k0_1) OR (`product_id` = :k1_0 AND `category_id` = :k1_1))',
+                [
+                    'v0' => hex2bin(self::DRAFT),
+                    'v1' => hex2bin(Defaults::LIVE_VERSION),
+                    'k0_0' => hex2bin(self::ID_A),
+                    'k0_1' => hex2bin(self::ID_B),
+                    'k1_0' => hex2bin(self::ID_B),
+                    'k1_1' => hex2bin(self::ID_A),
+                ],
+                [],
+            )
+            ->willReturn([self::ID_A . '|' . self::ID_B]);
+
+        // The DAL cannot search a version-aware mapping entity in a draft version, see issue 24329.
+        $repository = StaticEntityRepository::of(EntityCollection::class, []);
+
+        $existence = $this->existence($repository, $connection);
+        $definition = $this->productCategory();
+        $keys = array_filter($existence->keys($definition, [
+            ['productId' => self::ID_A, 'productVersionId' => self::DRAFT, 'categoryId' => self::ID_B],
+            ['productId' => self::ID_B, 'productVersionId' => strtoupper(self::DRAFT), 'categoryId' => self::ID_A],
+        ], self::CONTEXT_VERSION));
+
+        static::assertSame([true, false], $existence->exist($definition, $keys, Context::createDefaultContext()));
+        static::assertSame([], $repository->searchedCriteria);
+    }
+
+    public function testNoLookupRunsWithoutKeys(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('fetchFirstColumn');
+        $registry = $this->createMock(DefinitionInstanceRegistry::class);
+        $registry->expects($this->never())->method('getRepository');
+
+        static::assertSame([], (new McpRecordExistence($registry, $connection))->exist($this->product(), [], Context::createDefaultContext()));
+    }
+
+    /**
+     * @param StaticEntityRepository<*>|null $repository
+     */
+    private function existence(?StaticEntityRepository $repository = null, ?Connection $connection = null): McpRecordExistence
+    {
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        if ($repository !== null) {
+            $registry->method('getRepository')->willReturn($repository);
+        }
+
+        return new McpRecordExistence($registry, $connection ?? static::createStub(Connection::class));
+    }
+
+    /**
+     * @param list<array<string, string>> $primaryKeys
+     *
+     * @return IdSearchResult<array<string, string>>
+     */
+    private static function compositeResult(array $primaryKeys, Criteria $criteria, Context $context): IdSearchResult
+    {
+        $data = [];
+        foreach ($primaryKeys as $primaryKey) {
+            $data[implode('-', $primaryKey)] = ['primaryKey' => $primaryKey, 'data' => []];
+        }
+
+        return new IdSearchResult(\count($data), $data, $criteria, $context);
     }
 
     private function product(): EntityDefinition
@@ -219,6 +336,34 @@ class McpRecordExistenceTest extends TestCase
                     (new FkField('product_id', 'productId', 'product'))->addFlags(new PrimaryKey(), new Required()),
                     (new FkField('language_id', 'languageId', 'language'))->addFlags(new PrimaryKey(), new Required()),
                     (new ReferenceVersionField('product'))->addFlags(new PrimaryKey(), new Required()),
+                ]);
+            }
+        };
+        $definition->compile(static::createStub(DefinitionInstanceRegistry::class));
+
+        return $definition;
+    }
+
+    private function productCategory(): EntityDefinition
+    {
+        $definition = new class extends EntityDefinition {
+            public function getEntityName(): string
+            {
+                return 'product_category';
+            }
+
+            public function isVersionAware(): bool
+            {
+                return true;
+            }
+
+            protected function defineFields(): FieldCollection
+            {
+                return new FieldCollection([
+                    (new FkField('product_id', 'productId', 'product'))->addFlags(new PrimaryKey(), new Required()),
+                    (new ReferenceVersionField('product'))->addFlags(new PrimaryKey(), new Required()),
+                    (new FkField('category_id', 'categoryId', 'category'))->addFlags(new PrimaryKey(), new Required()),
+                    (new ReferenceVersionField('category'))->addFlags(new PrimaryKey(), new Required()),
                 ]);
             }
         };

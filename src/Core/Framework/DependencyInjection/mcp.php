@@ -348,6 +348,7 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(McpRecordExistence::class)
         ->args([
+            service(DefinitionInstanceRegistry::class),
             service(Connection::class),
         ]);
 

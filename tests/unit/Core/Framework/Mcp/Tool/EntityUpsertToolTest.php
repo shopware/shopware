@@ -464,7 +464,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider->method('getContext')->willReturn($requestContext);
 
         try {
-            (new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence(static::createStub(Connection::class))))('tax', '{"name":"x"}', false);
+            (new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence($registry, static::createStub(Connection::class))))('tax', '{"name":"x"}', false);
         } catch (\RuntimeException) {
         }
 
@@ -483,7 +483,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence(static::createStub(Connection::class)));
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence($registry, static::createStub(Connection::class)));
         $result = ($tool)('manufacturer', '{"name": "Acme"}');
 
         static::assertTrue($result->isError());

@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\CreatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
@@ -32,6 +33,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationFi
 use Shopware\Core\Framework\DataAbstractionLayer\Field\UpdatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
@@ -211,14 +219,11 @@ class McpWritePayloadValidatorTest extends TestCase
 
     public function testTheExistenceOfTheRecordsIsLookedUpOnceAndOnlyForACreatedAt(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('fetchFirstColumn')->willReturnCallback(static function (string $sql, array $params): array {
-            static::assertIsArray($params['ids']);
-            static::assertCount(2, $params['ids']);
+        $validator = $this->validatorWith(static function (Criteria $criteria): array {
+            static::assertCount(2, self::searchedIds($criteria));
 
             return [];
-        });
-        $validator = $this->validatorWith($connection);
+        }, once: true);
 
         static::assertNull($validator->validate($this->product(), [
             ['id' => Uuid::randomHex(), 'createdAt' => 'x'],
@@ -234,16 +239,12 @@ class McpWritePayloadValidatorTest extends TestCase
         $versionId = Uuid::randomHex();
         $context = $this->userContext()->createWithVersionId($versionId);
 
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('fetchFirstColumn')->willReturnCallback(
-            static function (string $sql, array $params) use ($existingId, $versionId): array {
-                static::assertStringContainsString('`version_id` = :v0', $sql);
-                static::assertSame(Uuid::fromHexToBytes($versionId), $params['v0']);
+        $validator = $this->validatorWith(static function (Criteria $criteria, Context $context) use ($existingId, $versionId): array {
+            static::assertSame($versionId, $context->getVersionId());
+            static::assertEquals(new EqualsFilter('versionId', $versionId), $criteria->getFilters()[0]);
 
-                return [$existingId];
-            }
-        );
-        $validator = $this->validatorWith($connection);
+            return [$existingId];
+        }, once: true);
 
         $id = static fn (): Field => (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required());
         $definition = $this->compile([
@@ -291,17 +292,12 @@ class McpWritePayloadValidatorTest extends TestCase
         $payloadVersion = Uuid::randomHex();
         $searched = [];
 
-        $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturnCallback(
-            static function (string $sql, array $params) use (&$searched, $id, $payloadVersion): array {
-                static::assertIsString($params['v0']);
-                $searched[] = Uuid::fromBytesToHex($params['v0']);
+        $validator = $this->validatorWith(static function (Criteria $criteria, Context $context) use (&$searched, $id, $payloadVersion): array {
+            $searched[] = $context->getVersionId();
 
-                // The record exists in the version of the payload only.
-                return $params['v0'] === Uuid::fromHexToBytes($payloadVersion) ? [$id] : [];
-            }
-        );
-        $validator = $this->validatorWith($connection);
+            // The record exists in the version of the payload only.
+            return $context->getVersionId() === $payloadVersion ? [$id] : [];
+        });
 
         $definition = $this->compile([
             'category' => [(new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()), new VersionField(), new StringField('name', 'name'), new CreatedAtField()],
@@ -325,17 +321,17 @@ class McpWritePayloadValidatorTest extends TestCase
         $existingLanguage = Uuid::randomHex();
         $newLanguage = Uuid::randomHex();
 
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('fetchFirstColumn')->willReturnCallback(
-            static function (string $sql) use ($productId, $existingLanguage): array {
-                static::assertStringContainsString('(`product_id` = :k0_0 AND `language_id` = :k0_1) OR (`product_id` = :k1_0 AND `language_id` = :k1_1)', $sql);
+        $validator = $this->validatorWith(static function (Criteria $criteria) use ($productId, $newLanguage, $existingLanguage): array {
+            static::assertEquals(new OrFilter([
+                new AndFilter([new EqualsFilter('productId', $productId), new EqualsFilter('languageId', $newLanguage)]),
+                new AndFilter([new EqualsFilter('productId', $productId), new EqualsFilter('languageId', $existingLanguage)]),
+            ]), array_values(array_filter($criteria->getFilters(), static fn (Filter $filter): bool => $filter instanceof OrFilter))[0] ?? null);
 
-                return [$productId . '|' . $existingLanguage];
-            }
-        );
+            return [['productId' => $productId, 'languageId' => $existingLanguage]];
+        }, once: true);
 
         // The DAL creates the translation of the new language and updates the one of the existing language.
-        $error = $this->validatorWith($connection)->validate($this->definitions()['product_translation'], [
+        $error = $validator->validate($this->definitions()['product_translation'], [
             ['productId' => $productId, 'languageId' => $newLanguage, 'createdAt' => '2026-01-01T00:00:00+00:00'],
             ['productId' => $productId, 'languageId' => $existingLanguage, 'createdAt' => '2026-01-01T00:00:00+00:00'],
         ], $this->userContext());
@@ -349,15 +345,12 @@ class McpWritePayloadValidatorTest extends TestCase
 
     public function testACreatedAtIsRejectedOnARecordWhosePrimaryKeyIsNoId(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('fetchFirstColumn');
-
         $definition = $this->compile([
             'currency_code' => [(new StringField('code', 'code'))->addFlags(new PrimaryKey(), new Required()), new CreatedAtField()],
         ])['currency_code'];
 
         // Without an id to look up, the record counts as existing, so the DAL would drop its `createdAt`.
-        $error = $this->validatorWith($connection)->validate($definition, [['code' => 'EUR', 'createdAt' => 'x']], $this->userContext());
+        $error = $this->validatorWith(null)->validate($definition, [['code' => 'EUR', 'createdAt' => 'x']], $this->userContext());
 
         static::assertNotNull($error);
         static::assertSame(McpToolError::READ_ONLY_FIELD, $error->code);
@@ -460,22 +453,57 @@ class McpWritePayloadValidatorTest extends TestCase
      */
     private function validator(array $existingIds = []): McpWritePayloadValidator
     {
-        $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturnCallback(
-            static fn (string $sql, array $params): array => array_values(array_intersect(
-                array_map(static fn (string $id): string => Uuid::fromBytesToHex($id), \is_array($params['ids'] ?? null) ? $params['ids'] : []),
-                $existingIds,
-            ))
-        );
-
-        return $this->validatorWith($connection);
+        return $this->validatorWith(static fn (Criteria $criteria): array => array_values(array_intersect(self::searchedIds($criteria), $existingIds)));
     }
 
-    private function validatorWith(Connection $connection): McpWritePayloadValidator
+    /**
+     * @param \Closure(Criteria, Context): list<string|array<string, string>>|null $search the stored primary keys a lookup finds, null expects no lookup at all
+     */
+    private function validatorWith(?\Closure $search, bool $once = false): McpWritePayloadValidator
     {
-        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        if ($search === null) {
+            $repository = $this->createMock(EntityRepository::class);
+            $repository->expects($this->never())->method('searchIds');
+        } else {
+            $callback = static function (Criteria $criteria, Context $context) use ($search): IdSearchResult {
+                $data = [];
+                foreach ($search($criteria, $context) as $primaryKey) {
+                    $data[\is_array($primaryKey) ? implode('-', $primaryKey) : $primaryKey] = ['primaryKey' => $primaryKey, 'data' => []];
+                }
 
-        return new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), new McpRecordExistence($connection));
+                return new IdSearchResult(\count($data), $data, $criteria, $context);
+            };
+
+            if ($once) {
+                $repository = $this->createMock(EntityRepository::class);
+                $repository->expects($this->once())->method('searchIds')->willReturnCallback($callback);
+            } else {
+                $repository = static::createStub(EntityRepository::class);
+                $repository->method('searchIds')->willReturnCallback($callback);
+            }
+        }
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('getRepository')->willReturn($repository);
+
+        return new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), $registry), new McpRecordExistence($registry, static::createStub(Connection::class)));
+    }
+
+    /**
+     * @return list<string> the ids a lookup of records with an `id` searches for
+     */
+    private static function searchedIds(Criteria $criteria): array
+    {
+        foreach ($criteria->getFilters() as $filter) {
+            if ($filter instanceof EqualsAnyFilter && $filter->getField() === 'id') {
+                /** @var list<string> $ids */
+                $ids = $filter->getValue();
+
+                return $ids;
+            }
+        }
+
+        return [];
     }
 
     private function product(): EntityDefinition

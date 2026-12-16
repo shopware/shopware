@@ -718,15 +718,12 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $registry->method('has')->willReturn(true);
         $registry->method('getByEntityName')->willReturn($this->definition(false));
 
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('fetchFirstColumn')->willReturn([self::EXISTING_A]);
-
         $enforcer = new McpToolPrivilegeEnforcer(
             ['tool' => [$this->rule(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations')]],
             ['tool'],
             static::createStub(AppMcpPrivilegeProvider::class),
             $registry,
-            new McpRecordExistence($connection),
+            $this->existence(static fn (): array => [self::EXISTING_A], once: true),
         );
 
         $batch = '[{"entity":"product","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]},{"entity":"product","action":"upsert","payload":[{"id":"' . self::NEW_A . '"}]}]';

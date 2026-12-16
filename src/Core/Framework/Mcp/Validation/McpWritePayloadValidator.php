@@ -94,7 +94,7 @@ final class McpWritePayloadValidator
     {
         $errors = [];
         $keys = $this->recordExistence->keys($definition, $records, $context->getVersionId());
-        $existing = $this->existing($definition, $records, $keys);
+        $existing = $this->existing($definition, $records, $keys, $context);
 
         foreach ($records as $index => $record) {
             if (!\is_array($record)) {
@@ -129,7 +129,7 @@ final class McpWritePayloadValidator
      *
      * @return array<array-key, bool>|null whether the record is stored, by its index; null when it is not known
      */
-    private function existing(EntityDefinition $definition, array $records, array $keys): ?array
+    private function existing(EntityDefinition $definition, array $records, array $keys, Context $context): ?array
     {
         $lookup = [];
         $needed = false;
@@ -153,7 +153,7 @@ final class McpWritePayloadValidator
             return null;
         }
 
-        return $lookup === [] ? [] : $this->recordExistence->exist($definition, $lookup);
+        return $lookup === [] ? [] : $this->recordExistence->exist($definition, $lookup, $context);
     }
 
     /**

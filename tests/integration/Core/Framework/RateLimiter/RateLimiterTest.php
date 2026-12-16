@@ -11,6 +11,7 @@ use Psr\Http\Message\ResponseInterface;
 use Shopware\Core\Checkout\Customer\Api\ConvertGuestController;
 use Shopware\Core\Checkout\Customer\SalesChannel\AccountService;
 use Shopware\Core\Checkout\Customer\SalesChannel\LoginRoute;
+use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Content\Newsletter\SalesChannel\NewsletterSubscribeRoute;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
@@ -144,9 +145,67 @@ class RateLimiterTest extends TestCase
         }
     }
 
+    public function testCountersFollowStoredCustomerBindingAfterRegistrationSettingsChange(): void
+    {
+        $config = static::getContainer()->get(SystemConfigService::class);
+        $setting = 'core.systemWideLoginRegistration.isCustomerBoundToSalesChannel';
+        $otherChannel = $this->ids->get('sales-channel');
+        $first = $this->salesChannelContextFactory->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
+        $second = $this->salesChannelContextFactory->create(Uuid::randomHex(), $otherChannel);
+        $accounts = new CustomerAccountLookup(static::getContainer()->get('customer.repository'));
+
+        $shared = $this->createCustomer(email: 'shared@example.com');
+        $config->set($setting, true);
+        static::assertSame($shared, $accounts->findId('shared@example.com', $first));
+        static::assertSame($shared, $accounts->findId('shared@example.com', $second));
+
+        $bound = $this->createCustomer(email: 'bound@example.com', customerOverride: ['boundSalesChannelId' => TestDefaults::SALES_CHANNEL]);
+        $other = $this->createCustomer(email: 'bound@example.com', customerOverride: ['boundSalesChannelId' => $otherChannel, 'salesChannelId' => $otherChannel]);
+        $config->set($setting, false);
+        static::assertSame($bound, $accounts->findId('bound@example.com', $first));
+        static::assertSame($other, $accounts->findId('bound@example.com', $second));
+    }
+
+    public function testProfileChangesShareTheCurrentPasswordLimit(): void
+    {
+        $customer = $this->createCustomer();
+        $token = $this->getLoggedInContextToken($customer, $this->ids->get('sales-channel'));
+        $this->browser->setServerParameter('HTTP_SW_CONTEXT_TOKEN', $token);
+        $this->browser->request('POST', '/store-api/account/change-email', [
+            'email' => 'changed@example.com',
+            'emailConfirmation' => 'changed@example.com',
+            'password' => 'wrong',
+        ]);
+        static::assertSame(400, $this->browser->getResponse()->getStatusCode());
+
+        $this->browser->request('POST', '/store-api/account/change-password', [
+            'newPassword' => 'NewPassword123!',
+            'newPasswordConfirm' => 'NewPassword123!',
+            'password' => 'wrong',
+        ]);
+        static::assertSame(429, $this->browser->getResponse()->getStatusCode());
+    }
+
+    public function testRecoveryCheckAndResetShareTheClientNetworkLimit(): void
+    {
+        $hash = Uuid::randomHex();
+        $this->browser->request('POST', '/store-api/account/customer-recovery-is-expired', ['hash' => $hash], [], ['REMOTE_ADDR' => '2001:db8::1']);
+        static::assertSame(404, $this->browser->getResponse()->getStatusCode());
+
+        $this->browser->request('POST', '/store-api/account/recovery-password-confirm', [
+            'hash' => $hash,
+            'newPassword' => 'NewPassword123!',
+            'newPasswordConfirm' => 'NewPassword123!',
+        ], [], ['REMOTE_ADDR' => '2001:db8::2']);
+        static::assertSame(429, $this->browser->getResponse()->getStatusCode());
+
+        $this->browser->request('POST', '/store-api/account/customer-recovery-is-expired', ['hash' => $hash], [], ['REMOTE_ADDR' => '2001:db8:0:1::1']);
+        static::assertSame(404, $this->browser->getResponse()->getStatusCode());
+    }
+
     public function testRateLimitLoginRouteByUserWithRotatingIps(): void
     {
-        $email = Uuid::randomHex() . '@example.com';
+        $email = 'jose-' . Uuid::randomHex() . '@example.com';
         $this->createCustomer($email);
 
         for ($i = 0; $i <= self::TEST_THROTTLE_LIMIT; ++$i) {
@@ -155,7 +214,7 @@ class RateLimiterTest extends TestCase
                     'POST',
                     '/store-api/account/login',
                     [
-                        'email' => $email,
+                        'email' => $i === 0 ? $email : str_replace('jose', 'josé', $email),
                         'password' => 'wrongPassword',
                     ],
                     [],
@@ -216,7 +275,8 @@ class RateLimiterTest extends TestCase
             $this->mockResetLimiter([
                 RateLimiter::LOGIN_ROUTE => 1,
             ]),
-            new ExtensionDispatcher(new EventDispatcher())
+            new ExtensionDispatcher(new EventDispatcher()),
+            new CustomerAccountLookup(static::getContainer()->get('customer.repository')),
         );
 
         $this->createCustomer('loginTest@example.com');
@@ -362,7 +422,9 @@ class RateLimiterTest extends TestCase
                         'phone' => '+49123456789',
                         'subject' => 'Test contact request',
                         'comment' => 'Hello, this is my test request.',
-                    ]
+                    ],
+                    [],
+                    ['REMOTE_ADDR' => '2001:db8::' . ($i + 1)]
                 );
 
             $response = $this->browser->getResponse()->getContent();
@@ -741,6 +803,8 @@ class RateLimiterTest extends TestCase
             RateLimiter::RESET_PASSWORD,
             RateLimiter::RESET_PASSWORD_USER,
             RateLimiter::RESET_PASSWORD_CLIENT,
+            RateLimiter::CUSTOMER_RECOVERY_TOKEN,
+            RateLimiter::CUSTOMER_PASSWORD,
             RateLimiter::USER_RECOVERY,
             RateLimiter::USER_RECOVERY_USER,
             RateLimiter::USER_RECOVERY_CLIENT,

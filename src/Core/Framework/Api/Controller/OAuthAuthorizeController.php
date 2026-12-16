@@ -20,6 +20,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Authentication\McpOAuthMetadata;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
 use Shopware\Core\PlatformRequest;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
@@ -81,7 +82,7 @@ class OAuthAuthorizeController extends AbstractController
     public function authorize(Request $request): Response
     {
         try {
-            $this->rateLimiter->ensureAccepted(RateLimiter::OAUTH, (string) $request->getClientIp());
+            $this->rateLimiter->ensureAccepted(RateLimiter::OAUTH, RateLimitKey::network($request->getClientIp()));
         } catch (RateLimitExceededException $exception) {
             throw ApiException::notificationThrottled($exception->getWaitTime(), $exception);
         }
@@ -93,7 +94,7 @@ class OAuthAuthorizeController extends AbstractController
             return $this->createErrorRedirect($request, $exception);
         }
 
-        $this->rateLimiter->reset(RateLimiter::OAUTH, (string) $request->getClientIp());
+        $this->rateLimiter->reset(RateLimiter::OAUTH, RateLimitKey::network($request->getClientIp()));
 
         return new RedirectResponse($this->getAdminUrl() . self::ADMIN_CONSENT_ROUTE . '?' . $request->getQueryString());
     }

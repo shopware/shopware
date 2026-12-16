@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Validation\BuildValidationEvent;
 use Shopware\Core\Framework\Validation\DataBag\DataBag;
@@ -63,18 +64,24 @@ class ResetPasswordRoute extends AbstractResetPasswordRoute
     {
         $this->validateResetPassword($data, $context);
 
+        $request = $this->requestStack->getMainRequest();
+        $clientIp = RateLimitKey::network($request?->getClientIp());
+        if ($request !== null) {
+            $this->rateLimiter->ensureAccepted(RateLimiter::CUSTOMER_RECOVERY_TOKEN, $clientIp);
+        }
+
         $customer = $this->customerRecoveryService->resetPassword($data->get('hash'), $data->get('newPassword'), $context->getContext());
 
         // reset login and pw-reset limit when password was changed
-        if (($request = $this->requestStack->getMainRequest()) !== null) {
-            $emailKey = mb_strtolower(mb_trim($customer->getEmail()));
-            $cacheKey = $emailKey . '-' . $request->getClientIp();
+        if ($request !== null) {
+            $accountKey = $customer->getId();
+            $cacheKey = $accountKey . '-' . $clientIp;
 
             $this->rateLimiter->reset(RateLimiter::LOGIN_ROUTE, $cacheKey);
-            $this->rateLimiter->resetIfConfigured(RateLimiter::LOGIN_USER, $emailKey);
-            $this->rateLimiter->resetIfConfigured(RateLimiter::LOGIN_CLIENT, (string) $request->getClientIp());
+            $this->rateLimiter->resetIfConfigured(RateLimiter::LOGIN_USER, $accountKey);
+            $this->rateLimiter->resetIfConfigured(RateLimiter::LOGIN_CLIENT, $clientIp);
             $this->rateLimiter->reset(RateLimiter::RESET_PASSWORD, $cacheKey);
-            $this->rateLimiter->resetIfConfigured(RateLimiter::RESET_PASSWORD_USER, $emailKey);
+            $this->rateLimiter->resetIfConfigured(RateLimiter::RESET_PASSWORD_USER, $accountKey);
         }
 
         return new SuccessResponse();

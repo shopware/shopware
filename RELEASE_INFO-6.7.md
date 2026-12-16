@@ -10,6 +10,16 @@ This restores Administration login when assets are hosted on a separate S3 or CD
 Rebuild custom Administration bundles to apply this fix.
 Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
 
+### Authentication and form rate limits
+
+Login and recovery limits now group equivalent identifier spellings and respect sales channel binding for customer accounts.
+OAuth password attempts are counted separately from other grants.
+Authentication and form limits group IPv6 clients by /64 network.
+Shops with many users on one network may need to adjust their limits.
+
+Under `shopware.api.rate_limiter`, use `customer_password` for current-password checks and `customer_recovery_token` for customer recovery token checks and redemption.
+API clients should handle HTTP 429 on these operations.
+
 ### Escaped `<` and `>` stay text in sanitized HTML again
 
 Since 6.7.6.0, `HtmlSanitizer::sanitize()` decoded all HTML entities before purifying.

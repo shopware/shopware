@@ -9,14 +9,14 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\Extension\SendPasswordRecoveryMailRouteExtension;
 use Shopware\Core\Checkout\Customer\SalesChannel\SendPasswordRecoveryMailRoute;
+use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService;
 use Shopware\Core\Framework\Api\Context\AdminSalesChannelApiSource;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
@@ -55,7 +55,7 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
         $field = 'email';
         $dispatcher = FieldEqualityValidationCases::createValidationDispatcher('framework.validation.customer.email.recover', $field, $constraints);
         $route = new SendPasswordRecoveryMailRoute(
-            StaticEntityRepository::of(CustomerCollection::class, [[]]),
+            new CustomerAccountLookup(StaticEntityRepository::of(CustomerCollection::class, [[]])),
             $dispatcher,
             static::createStub(DataValidator::class),
             static::createStub(RequestStack::class),
@@ -101,15 +101,6 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
         $response = $this->createRoute($customerRepository, $recoveryService)->sendRecoveryMail($data, $this->context);
 
         static::assertTrue($response->getObject()->getVars()['success']);
-        static::assertEquals([
-            new EqualsFilter('customer.active', 1),
-            new EqualsFilter('customer.email', 'test@test.dev'),
-            new EqualsFilter('customer.guest', 0),
-            new MultiFilter(MultiFilter::CONNECTION_OR, [
-                new EqualsFilter('customer.boundSalesChannelId', null),
-                new EqualsFilter('customer.boundSalesChannelId', $this->context->getSalesChannelId()),
-            ]),
-        ], $customerRepository->searchedCriteria[0]->getFilters());
     }
 
     public function testSucceedsSilentlyWhenNoCustomerMatchesTheEmail(): void
@@ -157,8 +148,8 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
 
         static::assertSame([
             [RateLimiter::RESET_PASSWORD_CLIENT, $expectedClientKey],
-            [RateLimiter::RESET_PASSWORD, 'test@test.dev-' . $ip],
-            [RateLimiter::RESET_PASSWORD_USER, 'test@test.dev'],
+            [RateLimiter::RESET_PASSWORD, 'email-' . RateLimitKey::identifier('test@test.dev') . '-' . $expectedClientKey],
+            [RateLimiter::RESET_PASSWORD_USER, 'email-' . RateLimitKey::identifier('test@test.dev')],
         ], $calls);
     }
 
@@ -202,8 +193,8 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
         $route->sendRecoveryMail(new RequestDataBag(['email' => 'guest@example.com']), $adminContext, false);
 
         static::assertSame([
-            [RateLimiter::RESET_PASSWORD, 'guest@example.com-' . $ip],
-            [RateLimiter::RESET_PASSWORD_USER, 'guest@example.com'],
+            [RateLimiter::RESET_PASSWORD, 'email-' . RateLimitKey::identifier('guest@example.com') . '-' . $ip],
+            [RateLimiter::RESET_PASSWORD_USER, 'email-' . RateLimitKey::identifier('guest@example.com')],
         ], $calls);
     }
 
@@ -221,7 +212,7 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
         });
 
         $route = new SendPasswordRecoveryMailRoute(
-            StaticEntityRepository::of(CustomerCollection::class),
+            new CustomerAccountLookup(StaticEntityRepository::of(CustomerCollection::class)),
             static::createStub(EventDispatcherInterface::class),
             static::createStub(DataValidator::class),
             static::createStub(RequestStack::class),
@@ -243,7 +234,7 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
         ?RequestStack $requestStack = null,
     ): SendPasswordRecoveryMailRoute {
         return new SendPasswordRecoveryMailRoute(
-            $customerRepository,
+            new CustomerAccountLookup($customerRepository),
             static::createStub(EventDispatcherInterface::class),
             static::createStub(DataValidator::class),
             $requestStack ?? static::createStub(RequestStack::class),

@@ -2,22 +2,18 @@
 
 namespace Shopware\Core\Checkout\Customer\SalesChannel;
 
-use Shopware\Core\Checkout\Customer\CustomerCollection;
-use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Checkout\Customer\Extension\SendPasswordRecoveryMailRouteExtension;
+use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService;
 use Shopware\Core\Checkout\Customer\Service\EmailIdnConverter;
 use Shopware\Core\Checkout\Customer\Validation\FieldEqualityValidator;
 use Shopware\Core\Framework\Api\Context\AdminSalesChannelApiSource;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Validation\BuildValidationEvent;
 use Shopware\Core\Framework\Validation\DataBag\DataBag;
@@ -28,7 +24,6 @@ use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SuccessResponse;
-use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Validator\Constraints\Choice;
@@ -42,11 +37,9 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
 {
     /**
      * @internal
-     *
-     * @param EntityRepository<CustomerCollection> $customerRepository
      */
     public function __construct(
-        private readonly EntityRepository $customerRepository,
+        private readonly CustomerAccountLookup $accounts,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly DataValidator $validator,
         private readonly RequestStack $requestStack,
@@ -77,25 +70,23 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
 
         $this->validateRecoverEmail($data, $context, $validateStorefrontUrl);
 
-        if (($request = $this->requestStack->getMainRequest()) !== null) {
-            $emailKey = mb_strtolower(mb_trim((string) $data->get('email')));
-            $clientIp = (string) $request->getClientIp();
-            // an IPv6 client can rotate through its whole /64, so the network shares one limit
-            $clientNetworkKey = $clientIp === '' ? '' : IpUtils::anonymize($clientIp, 0, 8);
-
-            // one admin sends mails for many customers from one IP, e.g. when converting guests
-            if (!$context->getContext()->getSource() instanceof AdminSalesChannelApiSource) {
-                $this->rateLimiter->ensureAccepted(RateLimiter::RESET_PASSWORD_CLIENT, $clientNetworkKey);
-            }
-
-            $this->rateLimiter->ensureAccepted(RateLimiter::RESET_PASSWORD, $emailKey . '-' . $clientIp);
-            // last, so a request blocked by an IP limit does not use up the limit of the email owner
-            $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::RESET_PASSWORD_USER, $emailKey);
+        $request = $this->requestStack->getMainRequest();
+        $clientIp = RateLimitKey::network($request?->getClientIp());
+        // One admin sends mails for many customers from one IP, e.g. when converting guests.
+        if ($request !== null && !$context->getContext()->getSource() instanceof AdminSalesChannelApiSource) {
+            $this->rateLimiter->ensureAccepted(RateLimiter::RESET_PASSWORD_CLIENT, $clientIp);
         }
 
-        try {
-            $customerId = $this->getCustomerIdByEmail($data->get('email'), $context);
-        } catch (CustomerException) {
+        $email = (string) $data->get('email');
+        $customerId = $this->accounts->findId($email, $context);
+        if ($request !== null) {
+            $accountKey = $customerId ?? 'email-' . RateLimitKey::identifier($email);
+            $this->rateLimiter->ensureAccepted(RateLimiter::RESET_PASSWORD, $accountKey . '-' . $clientIp);
+            // last, so a request blocked by an IP limit does not use up the limit of the email owner
+            $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::RESET_PASSWORD_USER, $accountKey);
+        }
+
+        if ($customerId === null) {
             return new SuccessResponse();
         }
 
@@ -144,24 +135,5 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
     {
         $validationEvent = new BuildValidationEvent($definition, $data, $context);
         $this->eventDispatcher->dispatch($validationEvent, $validationEvent->getName());
-    }
-
-    private function getCustomerIdByEmail(string $email, SalesChannelContext $context): string
-    {
-        $criteria = (new Criteria())
-            ->addFilter(new EqualsFilter('customer.active', 1))
-            ->addFilter(new EqualsFilter('customer.email', $email))
-            ->addFilter(new EqualsFilter('customer.guest', 0))
-            ->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
-                new EqualsFilter('customer.boundSalesChannelId', null),
-                new EqualsFilter('customer.boundSalesChannelId', $context->getSalesChannelId()),
-            ]));
-
-        $customerId = $this->customerRepository->searchIds($criteria, $context->getContext())->firstId();
-        if ($customerId === null) {
-            throw CustomerException::customerNotFound($email);
-        }
-
-        return $customerId;
     }
 }

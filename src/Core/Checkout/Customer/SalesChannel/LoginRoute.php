@@ -4,12 +4,14 @@ namespace Shopware\Core\Checkout\Customer\SalesChannel;
 
 use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Checkout\Customer\Extension\LoginRouteExtension;
+use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Checkout\Customer\Service\EmailIdnConverter;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\PlatformRequest;
@@ -29,7 +31,8 @@ class LoginRoute extends AbstractLoginRoute
         private readonly AccountService $accountService,
         private readonly RequestStack $requestStack,
         private readonly RateLimiter $rateLimiter,
-        private readonly ExtensionDispatcher $extensions
+        private readonly ExtensionDispatcher $extensions,
+        private readonly CustomerAccountLookup $accounts,
     ) {
     }
 
@@ -55,16 +58,16 @@ class LoginRoute extends AbstractLoginRoute
 
         $combinedKey = null;
         $clientIpKey = null;
-        $emailKey = null;
+        $accountKey = null;
 
         if ($this->requestStack->getMainRequest() !== null) {
-            $clientIpKey = (string) $this->requestStack->getMainRequest()->getClientIp();
-            $emailKey = mb_strtolower(mb_trim($email));
-            $combinedKey = $emailKey . '-' . $clientIpKey;
+            $clientIpKey = RateLimitKey::network($this->requestStack->getMainRequest()->getClientIp());
+            $accountKey = $this->accounts->findId($email, $context) ?? 'email-' . RateLimitKey::identifier($email);
+            $combinedKey = $accountKey . '-' . $clientIpKey;
 
             try {
                 $this->rateLimiter->ensureAccepted(RateLimiter::LOGIN_ROUTE, $combinedKey);
-                $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::LOGIN_USER, $emailKey);
+                $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::LOGIN_USER, $accountKey);
                 $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::LOGIN_CLIENT, $clientIpKey);
             } catch (RateLimitExceededException $exception) {
                 throw CustomerException::customerAuthThrottledException($exception->getWaitTime(), $exception);
@@ -85,8 +88,8 @@ class LoginRoute extends AbstractLoginRoute
             $this->rateLimiter->resetIfConfigured(RateLimiter::LOGIN_CLIENT, $clientIpKey);
         }
 
-        if ($emailKey !== null) {
-            $this->rateLimiter->resetIfConfigured(RateLimiter::LOGIN_USER, $emailKey);
+        if ($accountKey !== null) {
+            $this->rateLimiter->resetIfConfigured(RateLimiter::LOGIN_USER, $accountKey);
         }
 
         return new ContextTokenResponse($token);

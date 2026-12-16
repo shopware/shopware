@@ -601,6 +601,10 @@ Adjust clients that match this error by the old code or pointer.
 Guest order lookup and document downloads now accept the original Unicode-domain email address used at checkout, alongside its ASCII domain form.
 This applies to `GET /store-api/order`, the Storefront order page, and guest downloads through `/store-api/document/download/{documentId}/{deepLinkCode}`.
 
+### Sync API indexing restrictions across batches
+
+The Sync API now applies `indexing-only` to every product and category batch, including variants and products affected by category moves.
+
 ### Newsletter unsubscribe accepts internationalized domains
 
 `POST /store-api/newsletter/unsubscribe` now accepts the original Unicode-domain email address used to subscribe, so these recipients can unsubscribe through the Store API and Storefront form.
@@ -1126,6 +1130,12 @@ The state is loaded in `SpatialBaseViewerPlugin::createQuickView()`, so plugins 
 To change how the state is fetched, for example to send credentials, override the protected method `SpatialBaseViewerPlugin::loadSceneState()`.
 
 The option is experimental and becomes stable with 6.8.0.
+
+### Theme config merges the whole parent chain
+
+The merged theme config contains the fields of every ancestor of a theme, also of a grandparent that only the parent theme names in its `configInheritance`.
+These fields now show up in the compiled SCSS variables and in the theme config of the Administration, so a three-level theme chain compiles without `Undefined variable` errors.
+An ancestor is now always merged before its descendant, even if the `configInheritance` of the main theme names them the other way round, so a theme always overrides its own ancestors.
 
 ## Hosting & Configuration
 

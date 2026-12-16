@@ -90,10 +90,9 @@ describe('sw-bulk-edit-product-documents', () => {
 
         expect(wrapper.get('.mt-banner').text()).toBe('sw-bulk-edit.product.documents.bannerClearLanguage');
 
-        await wrapper.setProps({ isInherited: true });
-        expect(wrapper.get('.mt-banner').text()).toBe('sw-bulk-edit.product.documents.bannerClearVariants');
+        const inherited = await createWrapper({ changeType: 'clear', isVariant: true, isInherited: true });
+        expect(inherited.get('.mt-banner').text()).toBe('sw-bulk-edit.product.documents.bannerClearVariants');
 
-        await wrapper.setProps({ isInherited: false });
         Shopware.Store.get('context').api.languageId = Shopware.Context.api.systemLanguageId;
         await flushPromises();
 

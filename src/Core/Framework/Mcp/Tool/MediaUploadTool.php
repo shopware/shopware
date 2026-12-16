@@ -28,6 +28,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[McpToolGroup('media', description: 'Upload images and other files from a URL into the media library, for example a product cover image. Enable it when a task adds or imports a file.')]
 #[McpToolRequires('media:create')]
 #[McpToolRequires('product:update', whenArgument: 'productId')]
+#[McpToolRequires('product_media:create', whenArgument: 'productId')]
 class MediaUploadTool extends McpToolResponse
 {
     /**

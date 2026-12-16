@@ -17,7 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\FieldException\WriteField
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\RestrictDeleteViolationException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Mcp\McpException;
+use Shopware\Core\Framework\Mcp\Exception\McpDryRunRollbackFailedException;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException as RequestConstraintViolationException;
@@ -203,9 +203,14 @@ final class McpToolErrorMapper
             return [$this->missingPrivilege($exception)];
         }
 
-        if ($exception instanceof McpException && $exception->getErrorCode() === McpException::DRY_RUN_ROLLBACK_FAILED) {
-            // The message is the one for the client, the cause (which can carry SQL) is only logged.
+        if ($exception instanceof McpDryRunRollbackFailedException) {
+            // The message is the one for the client, the causes (which can carry SQL) are only logged. A failure of
+            // the operation is often why the rollback failed, so it is logged as well.
             $this->logger->error('An MCP dry run could not be rolled back.', $logContext + ['exception' => $exception]);
+            $operationException = $exception->getOperationException();
+            if ($operationException !== null) {
+                $this->logger->error('The operation of the MCP dry run failed before its rollback failed.', $logContext + ['exception' => $operationException]);
+            }
 
             return [new McpToolError($exception->getMessage(), McpToolError::INTERNAL_ERROR)];
         }

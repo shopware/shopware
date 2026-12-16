@@ -16,6 +16,7 @@ use Shopware\Core\Framework\Mcp\AllowList\McpAllowlist;
 use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistProvider;
 use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackEnvironment;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
+use Shopware\Core\Framework\Mcp\McpAllowedHostsProvider;
 use Shopware\Core\Framework\Mcp\McpRequestedToolsetResolver;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\McpToolsetSessionStorage;
@@ -47,6 +48,11 @@ class McpFeedbackEnvironmentTest extends TestCase
      */
     private array $enabledInSession = [];
 
+    /**
+     * @var list<string>
+     */
+    private array $allowedHosts = [];
+
     protected function setUp(): void
     {
         $this->registry = new Registry();
@@ -61,6 +67,7 @@ class McpFeedbackEnvironmentTest extends TestCase
         $this->allowlist = McpAllowlist::unrestricted();
         $this->appToolGroups = ['fooapp-lookup' => 'FooApp'];
         $this->enabledInSession = [];
+        $this->allowedHosts = [];
     }
 
     public function testNamesOnlyToolsOfTheCatalogueAsKnown(): void
@@ -198,9 +205,27 @@ class McpFeedbackEnvironmentTest extends TestCase
         );
     }
 
-    public function testHasNoShopLiteralsWithoutARequest(): void
+    public function testHasNoShopLiteralsWithoutARequestOrDomains(): void
     {
         static::assertSame([], $this->environment()->shopLiterals());
+    }
+
+    public function testShopLiteralsAreTheHostsOfAppUrlAndTheSalesChannelDomainsExceptLocalOnes(): void
+    {
+        $this->allowedHosts = ['localhost', '127.0.0.1', '[::1]', 'admin.customer-shop.example', 'meinshop.at'];
+        $this->requestStack->push(Request::create('https://admin.customer-shop.example/api/_mcp'));
+
+        static::assertSame(
+            ['admin.customer-shop.example', 'https://admin.customer-shop.example', 'meinshop.at'],
+            $this->environment()->shopLiterals(),
+        );
+    }
+
+    public function testShopLiteralsHaveTheDomainsWithoutARequest(): void
+    {
+        $this->allowedHosts = ['localhost', 'meinshop.at'];
+
+        static::assertSame(['meinshop.at'], $this->environment()->shopLiterals());
     }
 
     private function environment(bool $pluginActive = true, bool $withRegistry = true): McpFeedbackEnvironment
@@ -220,6 +245,9 @@ class McpFeedbackEnvironmentTest extends TestCase
         $storage = static::createStub(McpToolsetSessionStorage::class);
         $storage->method('enabledToolsets')->willReturn($this->enabledInSession);
 
+        $allowedHostsProvider = static::createStub(McpAllowedHostsProvider::class);
+        $allowedHostsProvider->method('getAllowedHosts')->willReturn($this->allowedHosts);
+
         return new McpFeedbackEnvironment(
             '6.7.11.1',
             $withRegistry ? $this->registry : null,
@@ -230,6 +258,7 @@ class McpFeedbackEnvironmentTest extends TestCase
             new McpRequestedToolsetResolver($this->requestStack),
             $storage,
             $this->requestStack,
+            $allowedHostsProvider,
         );
     }
 

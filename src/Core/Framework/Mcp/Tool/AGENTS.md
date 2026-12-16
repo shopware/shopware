@@ -363,11 +363,12 @@ Add a test case there for every rule you add or change.
 - **The tool.** It is advertised on the first `tools/list` (group `discovery`, see "Tool discovery" in `../AGENTS.md`) and on both protocol eras, but unlike the three discovery meta-tools it follows the allowlist of the caller.
   `shopware.mcp.feedback_tool_enabled` (default `true`) removes it at compile time when set to `false`.
 - **Input.** Structured fields only: `category` (`error`, `loop`, `missing_capability`, `unclear_tool`, `other`), `goal`, `steps` (tool and outcome), `errors` (code, message, tool, parameters), `expected`, `actual`.
+  The schema of `parameters` allows an object and a list, because the SDK decodes `{}` into an empty PHP array, which its schema check takes for a list.
   Tool names in `steps` and `errors` must be tools the caller can use; anything else is refused, so the field cannot carry free text.
   An error code is any string.
   It is scrubbed and capped like text, not checked against `McpToolError`, because the set of codes grows with the structured tool errors.
 - **What the server adds** (`McpFeedbackEnvironment`): Shopware version, protocol revision, client name and version, enabled toolsets, and the plugins and apps that own the tools involved.
-  It never adds the shop URL, the principal or an id, and the shop's own host is removed from every free-text field even when no pattern would match it.
+  It never adds the shop URL, the principal or an id, and the shop's own hosts (the request, `APP_URL` and every sales channel domain) are removed from every free-text field even when no pattern would match them, as with `meinshop.at`.
 - **Scrubbing rules.** Text is normalised (NFKC, invisible and control characters removed, decimal digits of any script such as Arabic-Indic or Devanagari turned into ASCII digits), then these are replaced by a placeholder in square brackets, which reads well in the form and the Sheet and is not mistaken for an HTML tag such as `<id>`:
   - URLs, `mailto:` and `javascript:` links: `[url]`
   - email addresses: `[email]`
@@ -377,7 +378,8 @@ Add a test case there for every rule you add or change.
   - bearer tokens, JWTs, Shopware access keys (`SWIA...`, `SWUA...`, `SWSC...`, `SWPE...`) and words of 20 or more characters that mix letters and digits: `[token]`
   - numbers of 6 or more digits, and digit groups of 9 or more digits such as phone numbers or an IBAN: `[number]`
   - `@name` mentions, also with letters outside ASCII (`@jörg`): `[mention]`
-  - the shop host, and the values of an error's parameters, also nested ones, inside that error's message: `[redacted]`.
+  - the shop hosts, and the values of the errors' parameters, also nested ones, in every field: `[redacted]`.
+    Parameters given as a list of names have no values, so nothing is removed for them.
     These literals are normalised like the text and matched before the cut and before the rules above, so a value with a line break, compatibility characters or an email address inside is still removed as a whole.
     They match case-insensitively with Unicode case folding, so `JÖRG MÜLLER` matches the literal `Jörg Müller`.
   - Error parameters keep their names and lose their values.
@@ -390,7 +392,7 @@ Add a test case there for every rule you add or change.
   The map from report field to entry id lives in `McpFeedbackFormLink`.
   It is built to at most `McpFeedbackFormLink::MAX_URL_LENGTH` characters by shortening the longest fields; the tool result always holds the complete report.
   Google documents no limit; prefilled links of about 7800 characters opened the form in a test, links of about 11800 characters were refused with HTTP 400.
-- **The form** belongs to the Google account framework.team.shopware@gmail.com, whose credentials are in the team's 1Password.
+- **The form** belongs to a Google account of the framework team; ask the team for access.
   It has one question per report field: `category` (multiple choice with exactly the options `error`, `loop`, `missing_capability`, `unclear_tool` and `other`, so the link selects the option), `goal`, `steps`, `errors`, `expected`, `actual` and `environment` (paragraphs).
   It has no title question.
   Responses go to a Google Sheet of the same account, which the MCP team triages.

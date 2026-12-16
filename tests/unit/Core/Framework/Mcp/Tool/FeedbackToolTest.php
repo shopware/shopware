@@ -63,7 +63,7 @@ class FeedbackToolTest extends TestCase
         static::assertIsArray($result->data);
         static::assertSame([
             'category' => 'error',
-            'goal' => 'Rename the product [id] of [email]',
+            'goal' => 'Rename the product [redacted] of [email]',
             'steps' => [
                 ['tool' => 'shopware-entity-search', 'outcome' => 'found 1 record on [url]'],
                 ['tool' => 'shopware-entity-upsert', 'outcome' => 'error invalid_arguments'],
@@ -191,10 +191,35 @@ class FeedbackToolTest extends TestCase
 
     public function testAcceptsErrorParametersAsAListOfNames(): void
     {
-        $result = $this->tool()(category: 'error', goal: 'g', errors: [['code' => 'invalid_arguments', 'message' => 'm', 'parameters' => ['filters', 'limit']]]);
+        $result = $this->tool()(category: 'error', goal: 'Set the limit and the filters', errors: [['code' => 'invalid_arguments', 'message' => 'm', 'parameters' => ['filters', 'limit']]]);
 
         static::assertIsArray($result->data);
         static::assertSame(['filters', 'limit'], $result->data['report']['errors'][0]['parameters']);
+        static::assertSame('Set the limit and the filters', $result->data['report']['goal'], 'names are no values, so they stay');
+    }
+
+    public function testRemovesTheValuesOfErrorParametersFromEveryField(): void
+    {
+        $result = $this->tool()(
+            category: 'error',
+            goal: 'Rename the product of Jane Roe',
+            steps: [['tool' => 'shopware-entity-search', 'outcome' => 'found Jane Roe']],
+            errors: [
+                ['code' => 'not_found', 'message' => 'Nothing found', 'parameters' => ['customer' => 'Jane Roe']],
+                ['code' => 'invalid_arguments', 'message' => 'Jane Roe is no product name'],
+            ],
+            expected: 'A product for Jane Roe',
+            actual: 'jane roe was not found',
+        );
+
+        static::assertIsArray($result->data);
+        $report = $result->data['report'];
+        static::assertSame('Rename the product of [redacted]', $report['goal']);
+        static::assertSame('found [redacted]', $report['steps'][0]['outcome']);
+        static::assertSame('[redacted] is no product name', $report['errors'][1]['message']);
+        static::assertSame('A product for [redacted]', $report['expected']);
+        static::assertSame('[redacted] was not found', $report['actual']);
+        static::assertStringNotContainsStringIgnoringCase('Jane Roe', rawurldecode($result->data['feedbackUrl']));
     }
 
     public function testRejectsAnUnknownCategory(): void

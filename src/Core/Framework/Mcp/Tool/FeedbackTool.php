@@ -97,7 +97,9 @@ class FeedbackTool extends McpToolResponse
                     'code' => ['type' => 'string', 'description' => 'The error code, for example invalid_arguments.'],
                     'message' => ['type' => 'string', 'description' => 'The error message as received.'],
                     'tool' => ['type' => 'string', 'description' => 'The tool that returned the error.'],
-                    'parameters' => ['type' => 'object', 'description' => 'The parameters the error reported, as name to value.'],
+                    // A list as well, because the SDK decodes an empty object `{}` into an empty PHP array, which
+                    // the schema check then takes for a list.
+                    'parameters' => ['type' => ['object', 'array'], 'description' => 'The parameters the error reported, as name to value.'],
                 ],
                 'required' => ['code', 'message'],
             ],
@@ -136,7 +138,9 @@ class FeedbackTool extends McpToolResponse
             );
         }
 
-        $literals = $this->environment->shopLiterals();
+        // An error message usually repeats the values of the parameters it names, and the agent may repeat them
+        // anywhere else, so they are removed from every field on top of the pattern rules.
+        $literals = [...$this->environment->shopLiterals(), ...$this->parameterValues($parsedErrors)];
 
         $goalText = $this->scrubber->scrub($goal, self::MAX_GOAL_LENGTH, $literals);
         if ($goalText === '') {
@@ -212,6 +216,21 @@ class FeedbackTool extends McpToolResponse
     }
 
     /**
+     * @param list<array{code: string, message: string, tool: ?string, parameters: array<array-key, mixed>}> $errors
+     *
+     * @return list<string>
+     */
+    private function parameterValues(array $errors): array
+    {
+        $values = [];
+        foreach ($errors as $error) {
+            $values = [...$values, ...$this->scrubber->parameterValues($error['parameters'])];
+        }
+
+        return array_values(array_unique($values));
+    }
+
+    /**
      * @param array{code: string, message: string, tool: ?string, parameters: array<array-key, mixed>} $error
      * @param list<string> $literals
      *
@@ -219,13 +238,9 @@ class FeedbackTool extends McpToolResponse
      */
     private function scrubError(array $error, array $literals): array
     {
-        // The message of an error usually repeats the values of the parameters it names, so they are removed
-        // from it literally on top of the pattern rules.
-        $messageLiterals = [...$literals, ...$this->scrubber->parameterValues($error['parameters'])];
-
         $scrubbed = [
             'code' => $this->scrubber->scrub($error['code'], self::MAX_ERROR_CODE_LENGTH, $literals),
-            'message' => $this->scrubber->scrub($error['message'], self::MAX_ERROR_MESSAGE_LENGTH, $messageLiterals),
+            'message' => $this->scrubber->scrub($error['message'], self::MAX_ERROR_MESSAGE_LENGTH, $literals),
             'parameters' => $this->scrubber->parameterNames($error['parameters'], self::MAX_ERROR_PARAMETERS, self::MAX_PARAMETER_NAME_LENGTH),
         ];
 

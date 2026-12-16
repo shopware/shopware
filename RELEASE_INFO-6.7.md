@@ -632,6 +632,7 @@ Ids, emails, URLs, hosts, IP addresses and long numbers are removed from the rep
 
 Integrations with an MCP allowlist have to add the tool to be able to use it.
 Set `shopware.mcp.feedback_tool_enabled` to `false` to remove the tool.
+
 ### Caption files can be linked to videos
 
 `POST /api/_action/media/{mediaId}/video-captions` sets the caption files (WebVTT) of a video.

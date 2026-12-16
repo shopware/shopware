@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\Mcp\Tool;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Feedback\McpFeedbackFormLink;
@@ -56,7 +57,7 @@ class FeedbackToolIntegrationTest extends TestCase
         $report = $result['structuredContent']['report'] ?? null;
         static::assertIsArray($report, (string) json_encode($result));
 
-        static::assertSame('Rename product [id] for [email]', $report['goal']);
+        static::assertSame('Rename product [redacted] for [email]', $report['goal']);
         static::assertSame(['productId'], $report['errors'][0]['parameters']);
         static::assertSame('feedback-tool-integration-test', $report['environment']['client']['name']);
         static::assertSame('1.0', $report['environment']['client']['version']);
@@ -65,7 +66,7 @@ class FeedbackToolIntegrationTest extends TestCase
         $feedbackUrl = $result['structuredContent']['feedbackUrl'] ?? null;
         static::assertIsString($feedbackUrl);
         static::assertStringStartsWith(McpFeedbackFormLink::FORM_URL . '?usp=pp_url&', $feedbackUrl);
-        static::assertStringContainsString('&entry.46660091=Rename%20product%20%5Bid%5D%20for%20%5Bemail%5D', $feedbackUrl);
+        static::assertStringContainsString('&entry.46660091=Rename%20product%20%5Bredacted%5D%20for%20%5Bemail%5D', $feedbackUrl);
         static::assertFalse($result['structuredContent']['feedbackUrlTruncated']);
 
         // The report leaves the shop in the link, so neither the shop, the caller nor an id may be in the result or the link.
@@ -74,6 +75,43 @@ class FeedbackToolIntegrationTest extends TestCase
             static::assertStringNotContainsString($identifying, $everything);
         }
         static::assertDoesNotMatchRegularExpression('/[0-9a-f]{32}/i', $everything, 'no id of any kind may be part of the report');
+    }
+
+    public function testAcceptsAnErrorWithEmptyParameters(): void
+    {
+        $browser = $this->getBrowser();
+        $sessionId = $this->initialize($browser);
+
+        // `{}` arrives as an empty PHP array, which the schema check of the SDK takes for a list.
+        $result = $this->callTool($browser, $sessionId, [
+            'category' => 'error',
+            'goal' => 'Search products',
+            'errors' => [['code' => 'invalid_arguments', 'message' => 'Bad criteria', 'parameters' => new \stdClass()]],
+        ]);
+
+        static::assertFalse($result['isError'] ?? false, (string) json_encode($result));
+        static::assertSame([], $result['structuredContent']['report']['errors'][0]['parameters'] ?? null, (string) json_encode($result));
+    }
+
+    public function testRemovesTheHostsOfTheSalesChannelDomains(): void
+    {
+        $updated = static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE `sales_channel_domain` SET `url` = :url LIMIT 1',
+            ['url' => 'https://meinshop.at/de'],
+        );
+        static::assertSame(1, $updated, 'the test needs a sales channel domain');
+
+        $browser = $this->getBrowser();
+        $sessionId = $this->initialize($browser);
+
+        $result = $this->callTool($browser, $sessionId, [
+            'category' => 'other',
+            'goal' => 'Change the theme of meinshop.at',
+        ]);
+
+        static::assertFalse($result['isError'] ?? false, (string) json_encode($result));
+        static::assertSame('Change the theme of [redacted]', $result['structuredContent']['report']['goal'] ?? null);
+        static::assertStringNotContainsString('meinshop.at', rawurldecode((string) json_encode($result)));
     }
 
     public function testRejectsAToolThatIsNotInTheCatalogue(): void

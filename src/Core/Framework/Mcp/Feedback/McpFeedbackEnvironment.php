@@ -9,6 +9,7 @@ use Mcp\Server\Stateless\RequestMeta;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\AllowList\McpAllowlistProvider;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
+use Shopware\Core\Framework\Mcp\McpAllowedHostsProvider;
 use Shopware\Core\Framework\Mcp\McpProtocolEra;
 use Shopware\Core\Framework\Mcp\McpRequestedToolsetResolver;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
@@ -46,6 +47,11 @@ class McpFeedbackEnvironment
         McpToolsetRegistry::ENABLE_TOOLSET_TOOL,
     ];
 
+    /**
+     * Hosts every installation has. They identify no shop, and the pattern rules of the scrubber replace them.
+     */
+    private const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
     public function __construct(
         private readonly string $shopwareVersion,
         private readonly ?RegistryInterface $registry,
@@ -56,6 +62,7 @@ class McpFeedbackEnvironment
         private readonly McpRequestedToolsetResolver $requestedToolsetResolver,
         private readonly McpToolsetSessionStorage $sessionStorage,
         private readonly RequestStack $requestStack,
+        private readonly McpAllowedHostsProvider $allowedHostsProvider,
     ) {
     }
 
@@ -100,18 +107,21 @@ class McpFeedbackEnvironment
 
     /**
      * Strings that identify this shop, to be removed from every free-text field even when the generic rules
-     * of the scrubber would not recognise them.
+     * of the scrubber would not recognise them: the host of the request, of APP_URL and of every sales channel
+     * domain. A domain such as `meinshop.at` ends in a top-level domain the host rule leaves alone on purpose.
      *
      * @return list<string>
      */
     public function shopLiterals(): array
     {
+        $literals = array_diff($this->allowedHostsProvider->getAllowedHosts(), self::LOCAL_HOSTS);
+
         $request = $this->requestStack->getMainRequest();
-        if ($request === null) {
-            return [];
+        if ($request !== null) {
+            $literals = [$request->getHost(), $request->getHttpHost(), $request->getSchemeAndHttpHost() . $request->getBaseUrl(), ...$literals];
         }
 
-        return array_values(array_unique(array_filter([$request->getHost(), $request->getHttpHost(), $request->getSchemeAndHttpHost() . $request->getBaseUrl()])));
+        return array_values(array_unique(array_filter($literals)));
     }
 
     /**

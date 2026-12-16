@@ -629,6 +629,7 @@ The tool sends nothing: the user opens the link, reviews the form and submits it
 The form is a Google Form, and the link carries the report, so Google receives the report when the link is opened, before the form is submitted.
 The tool description and its result tell the agent to show the report to the user first and to say so.
 Ids, emails, URLs, hosts, IP addresses and long numbers are removed from the report on the shop.
+Plugins and apps whose technical name does not start with `Swag` are reported as a custom plugin or app, without their names or the names of their tools and toolsets.
 
 Integrations with an MCP allowlist have to add the tool to be able to use it.
 Set `shopware.mcp.feedback_tool_enabled` to `false` to remove the tool.

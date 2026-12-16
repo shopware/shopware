@@ -28,7 +28,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
     name: McpToolsetRegistry::FEEDBACK_TOOL,
     title: 'Send MCP Feedback',
     annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: true),
-    description: 'Report a problem with the Shopware MCP server to the Shopware MCP team. Call this when you are stuck: a tool returned an error you could not resolve, you called the same tools in a loop without progress, no tool or toolset fits the task, a tool description or parameter was unclear and led to a wrong call, or the user asks to send feedback. This tool sends nothing: it removes ids, emails, URLs, hosts, IP addresses and long numbers from your report and returns it with a link to a Google Form. The link carries the report, so Google receives it as soon as the link is opened, before the form is submitted. Show the report to the user and tell them this; only the user opens the link, reviews the form and submits it. Never open the link yourself. No account is needed. Never put customer, order or shop data into the fields.',
+    description: 'Report a problem with the Shopware MCP server to the Shopware MCP team. Call this when you are stuck: a tool returned an error you could not resolve, you called the same tools in a loop without progress, no tool or toolset fits the task, a tool description or parameter was unclear and led to a wrong call, or the user asks to send feedback. This tool sends nothing: it removes ids, emails, URLs, hosts, IP addresses, long numbers and the names of custom plugins and apps from your report and returns it with a link to a Google Form. The link carries the report, so Google receives it as soon as the link is opened, before the form is submitted. Show the report to the user and tell them this; only the user opens the link, reviews the form and submits it. Never open the link yourself. No account is needed. Never put customer, order or shop data into the fields.',
 )]
 #[McpToolGroup(McpToolsetRegistry::DISCOVERY_GROUP)]
 #[McpToolRequiresNoPrivilege(reason: 'Reads no shop data. It only reshapes what the caller passes in and returns it, nothing is stored or sent.')]
@@ -151,7 +151,7 @@ class FeedbackTool extends McpToolResponse
             'category' => $category,
             'goal' => $goalText,
             'steps' => array_map(fn (array $step): array => [
-                'tool' => $step['tool'],
+                'tool' => $this->environment->reportedToolName($step['tool']),
                 'outcome' => $this->scrubber->scrub($step['outcome'], self::MAX_STEP_OUTCOME_LENGTH, $literals),
             ], $parsedSteps),
             'errors' => array_map(fn (array $error): array => $this->scrubError($error, $literals), $parsedErrors),
@@ -245,7 +245,7 @@ class FeedbackTool extends McpToolResponse
         ];
 
         if ($error['tool'] !== null) {
-            $scrubbed['tool'] = $error['tool'];
+            $scrubbed['tool'] = $this->environment->reportedToolName($error['tool']);
         }
 
         return $scrubbed;

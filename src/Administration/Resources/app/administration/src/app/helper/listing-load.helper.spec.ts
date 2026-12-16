@@ -6,7 +6,8 @@ import { createListingLoads } from './listing-load.helper';
 
 // A page with a row in inline edit, whose loads are created in an effect scope, as in `data()`.
 function createLoads(getList = jest.fn()) {
-    const page = { isLoading: false, $refs: { grid: { currentInlineEditId: 'shirt-id' } }, getList };
+    const grid = { currentInlineEditId: 'shirt-id', itemIdentifierProperty: 'id', records: [{ id: 'shirt-id' }] };
+    const page = { isLoading: false, $refs: { grid }, getList };
     const scope = effectScope();
     const loads = scope.run(() => createListingLoads(page, 'grid')) as ReturnType<typeof createListingLoads>;
 

@@ -9,6 +9,12 @@ type LoadingListPage = {
     getList: (options: { silent: true }) => unknown;
 };
 
+type InlineEditGrid = {
+    currentInlineEditId: string;
+    itemIdentifierProperty: string;
+    records: Record<string, unknown>[] | null;
+};
+
 /**
  * Guards the loads of a list page whose grid is the ref `gridRef`. Create it in `data()`.
  * - Only the latest load writes its rows and ends the loading state,
@@ -34,9 +40,12 @@ export function createListingLoads(page: LoadingListPage, gridRef: string) {
     let settleHeldBack = () => {};
 
     function isInlineEditing(): boolean {
-        const grid = page.$refs[gridRef] as { currentInlineEditId: string } | undefined;
+        const grid = page.$refs[gridRef] as InlineEditGrid | undefined;
         // While the grid loads, its rows are unmounted, and no edit can be saved or cancelled.
-        return !page.isLoading && !!grid?.currentInlineEditId;
+        if (page.isLoading || !grid?.currentInlineEditId) return false;
+
+        // The grid keeps the edited row's ID when the merchant pages away, but that edit can't be saved or cancelled.
+        return !!grid.records?.some((record) => record[grid.itemIdentifierProperty] === grid.currentInlineEditId);
     }
 
     function settleHeldBackLoads(): void {

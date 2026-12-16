@@ -311,6 +311,18 @@ describe('module/sw-product/page/sw-product-list load', () => {
         });
 
         /** @characterization */
+        it('reloads the rows when an app reports changes after the merchant paged away from the edited row', async () => {
+            await goToPage(2, 2);
+            productSearch.mockResolvedValueOnce(searchResult('hat'));
+            await refresh();
+            productSearch.mockResolvedValue(searchResult('cap'));
+
+            await publish(productChange);
+
+            expect(rowNames()).toEqual(['cap']);
+        });
+
+        /** @characterization */
         it('reloads the rows once the edit is saved', async () => {
             productSearch.mockResolvedValue(searchResult('shirt', 'socks'));
 

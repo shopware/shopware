@@ -286,6 +286,32 @@ describe('sw-integration-mcp-allowlist readability', () => {
     });
 
     /**
+     * `v-tooltip` sets its message with `innerHTML`, which read `<entity>` as a tag and showed `Missing privileges: :delete`.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24091
+     */
+    it('shows the per-entity privileges of the missing privileges tooltip as text', async () => {
+        const wrapper = await createWrapper({
+            // the warning icon is part of the header of a tool with a description;
+            // the unselected second tool keeps the selection partial, so the tool list is shown
+            tools: [{ ...entityUpsert, description: 'Creates or updates entities.' }, entityDelete],
+            props: {
+                allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
+                grantedPrivileges: ['product:read'],
+            },
+        });
+        await expandTools(wrapper);
+
+        const icon = wrapper.find('.sw-integration-mcp-allowlist__missing-privileges-icon');
+        const tooltip = document.createElement('div');
+        tooltip.innerHTML = icon.attributes('data-tooltip') ?? '';
+
+        expect(tooltip.textContent).toBe(
+            'sw-integration.mcp.missingPrivilegesTooltip {"privileges":"<entity>:create, <entity>:update"}',
+        );
+    });
+
+    /**
      * Entity Upsert needs create only for new records and update only for records with an id.
      * @regression
      * @see https://github.com/shopware/shopware/pull/24091

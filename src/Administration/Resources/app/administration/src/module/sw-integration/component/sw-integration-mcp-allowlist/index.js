@@ -9,6 +9,7 @@ import {
     isPrivilegeGranted,
     missingEntityPrivilegeChips,
 } from 'src/core/helper/mcp-privilege.helper';
+import escape from 'lodash-es/escape';
 import { buildGroups, humanizeLabel, humanizeCommonPrefix } from './mcp-allowlist.utils';
 import template from './sw-integration-mcp-allowlist.html.twig';
 import './sw-integration-mcp-allowlist.scss';
@@ -508,6 +509,17 @@ export default {
             ]
                 .filter(Boolean)
                 .join(' · ');
+        },
+
+        /**
+         * `v-tooltip` sets its message as HTML, so the privileges are escaped: `<entity>:delete` would be read as a tag.
+         *
+         * @private
+         */
+        missingPrivilegesTooltip(toolName) {
+            return this.$t('sw-integration.mcp.missingPrivilegesTooltip', {
+                privileges: escape(this.missingPrivilegesForTool(toolName).join(', ')),
+            });
         },
 
         /** @private */

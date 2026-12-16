@@ -92,6 +92,7 @@ methods
   loadCapabilities(): any
   missingDependencies(tool: any): any
   missingPrivilegesForTool(toolName: any): any
+  missingPrivilegesTooltip(toolName: any): any  [private]
   onToggleGroupAll(type: any, group: any, checked: any): any
   onToggleItem(type: any, item: any, selected: any): any
   onTogglePrompt(name: any, isSelected: any): any

@@ -76,6 +76,8 @@ blocks
           sw_newsletter_recipient_list_sidebar_filter_status_opt_in  [deprecated tag:v6.8.0]
           sw_newsletter_recipient_list_sidebar_filter_status_opt_out  [deprecated tag:v6.8.0]
       sw_newsletter_recipient_list_sidebar_refresh
+    sw_newsletter_recipient_list_smart_bar_actions
+      sw_newsletter_recipient_list_smart_bar_actions_nexus_marketing_sync
     sw_newsletter_recipient_list_smart_bar_header
       sw_newsletter_recipient_list_smart_bar_header_title
         sw_newsletter_recipient_list_smart_bar_header_amount

@@ -61,6 +61,7 @@ blocks
       sw_promotion_v2_list_sidebar_refresh
     sw_promotion_v2_list_smart_bar_actions
       sw_promotion_v2_list_smart_bar_actions_add
+      sw_promotion_v2_list_smart_bar_actions_nexus_marketing_sync
     sw_promotion_v2_list_smart_bar_header
       sw_promotion_v2_list_smart_bar_header_title
         sw_promotion_v2_list_smart_bar_header_amount

@@ -98,6 +98,9 @@ blocks
       sw_product_list_smart_bar_actions_add_download
         sw_product_list_smart_bar_actions_add_download_button
         sw_product_list_smart_bar_actions_add_download_context_menu_item_downloadable_product
+        sw_product_list_smart_bar_actions_add_download_nexus_low_stock_alert
+        sw_product_list_smart_bar_actions_add_download_nexus_pim_sync
+      sw_product_list_smart_bar_actions_nexus_selection
     sw_product_list_smart_bar_header
       sw_product_list_smart_bar_header_title
         sw_product_list_smart_bar_header_amount

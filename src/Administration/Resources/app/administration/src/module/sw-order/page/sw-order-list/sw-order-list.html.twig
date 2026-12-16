@@ -35,6 +35,13 @@
     <template #smart-bar-actions>
         {% block sw_order_list_smart_bar_actions_slot %}
 
+        {% block sw_order_list_smart_bar_actions_nexus_order_sync %}
+        <sw-nexus-entry-point
+            entry-point="order-sync"
+            required-privilege="order.viewer"
+        />
+        {% endblock %}
+
         {% block sw_order_list_smart_bar_actions_add %}
         <mt-button
             v-tooltip="{

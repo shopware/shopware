@@ -199,6 +199,33 @@ test('the content system, the new canvas, belongs to discovery although it is ma
     );
 });
 
+test('files without a marker follow their owner in .codeowners', () => {
+    assert.deepEqual(
+        labelsOf([{ path: 'src/Core/Framework/Resources/views/documents/invoice.html.twig', packageKey: null }]),
+        ['component/documents', 'domain/crm-after-sales'],
+    );
+    assert.deepEqual(
+        labelsOf([
+            {
+                path: 'tests/integration/Core/Checkout/DocumentV2/Renderer/_snapshots/invoice-de.xml',
+                packageKey: null,
+            },
+        ]),
+        ['component/documents', 'domain/crm-after-sales'],
+    );
+    for (const path of [
+        'src/Administration/Resources/app/administration/eslint.config.ts',
+        'src/Administration/Resources/app/administration/extension-tooling/eslint.mjs',
+    ]) {
+        assert.equal(voteOf({ path, packageKey: 'admin' }, config)?.label, 'domain/framework', path);
+    }
+    // JSON is ignored elsewhere, but the usage data allow list decides what leaves the shop.
+    assert.equal(
+        voteOf({ path: 'src/Core/System/UsageData/usage-data-allow-list.json', packageKey: null }, config)?.label,
+        'service/data-intelligence',
+    );
+});
+
 test('tests and tooling weigh less than product code', () => {
     assert.equal(voteOf({ path: 'tests/unit/Core/ATest.php', packageKey: 'framework' }, config)?.weight, 1);
     assert.equal(voteOf({ path: `${ADMIN}/module/sw-product/a.spec.js`, packageKey: 'inventory' }, config)?.weight, 1);

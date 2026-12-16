@@ -97,6 +97,37 @@
         },
         {
             "paths": [
+                "src/Core/Framework/Resources/views/documents/**",
+                "tests/integration/Core/Checkout/Document/Renderer/_snapshots/**",
+                "tests/integration/Core/Checkout/DocumentV2/Renderer/_snapshots/**"
+            ],
+            "label": "domain/crm-after-sales",
+            "overridesPackages": [
+                "*"
+            ]
+        },
+        {
+            "paths": [
+                "src/Administration/Resources/app/administration/eslint.config.ts",
+                "src/Administration/Resources/app/administration/extension-tooling/eslint.mjs"
+            ],
+            "label": "domain/framework",
+            "overridesPackages": [
+                "*"
+            ]
+        },
+        {
+            "paths": [
+                "src/Core/System/UsageData/usage-data-allow-list.json"
+            ],
+            "label": "service/data-intelligence",
+            "includeIgnored": true,
+            "overridesPackages": [
+                "*"
+            ]
+        },
+        {
+            "paths": [
                 "src/Core/Framework/App/**",
                 "src/Core/Framework/Webhook/**",
                 "src/Core/Service/**",
@@ -165,6 +196,9 @@
             "paths": [
                 "src/Core/Checkout/Document/**",
                 "src/Core/Checkout/DocumentV2/**",
+                "src/Core/Framework/Resources/views/documents/**",
+                "tests/integration/Core/Checkout/Document/Renderer/_snapshots/**",
+                "tests/integration/Core/Checkout/DocumentV2/Renderer/_snapshots/**",
                 "src/Administration/Resources/app/administration/src/module/sw-settings-document/**",
                 "src/Administration/Resources/app/administration/src/module/sw-order/component/*document*/**"
             ]

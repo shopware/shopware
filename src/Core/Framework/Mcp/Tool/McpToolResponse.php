@@ -171,6 +171,10 @@ abstract class McpToolResponse
      * runs, the `MailSender` sends nothing, and the message bus drops every message dispatched in the meantime.
      * Remaining limits: a listener of a pre-write event that reaches an external system directly, code that
      * sends mail without the `MailSender` and anything the operation reads into a cache while the data is uncommitted.
+     * The dry-run can also differ from the real write: the success callbacks that only write to the database (for
+     * example the configurator cleanup of `ProductSubscriber` or the stock update of `OrderStockSubscriber`) and the
+     * indexers (tree path, child count, inheritance) don't run, so a failure of them isn't reported and later records
+     * of a batch dry-run see the derived data as it was before the write.
      *
      * A throwable of the operation and a failed rollback become a failure.
      *

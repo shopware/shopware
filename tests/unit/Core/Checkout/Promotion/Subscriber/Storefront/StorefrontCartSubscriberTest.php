@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Checkout\Promotion\Subscriber\Storefront;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shopware\Core\Checkout\Cart\Cart;
@@ -38,15 +39,15 @@ class StorefrontCartSubscriberTest extends TestCase
         static::assertArrayHasKey(CheckoutOrderPlacedEvent::class, $events);
     }
 
+    #[DoesNotPerformAssertions]
     public function testResetCodesNoMainRequest(): void
     {
         $requestStack = new RequestStack();
         $subscriber = $this->createSubscriber(null, $requestStack);
         $subscriber->resetCodes();
-
-        static::expectNotToPerformAssertions();
     }
 
+    #[DoesNotPerformAssertions]
     public function testResetCodesNoSession(): void
     {
         $mainRequest = new Request();
@@ -54,8 +55,6 @@ class StorefrontCartSubscriberTest extends TestCase
         $requestStack->push($mainRequest);
         $subscriber = $this->createSubscriber(null, $requestStack);
         $subscriber->resetCodes();
-
-        static::expectNotToPerformAssertions();
     }
 
     public function testResetCodesWithSession(): void

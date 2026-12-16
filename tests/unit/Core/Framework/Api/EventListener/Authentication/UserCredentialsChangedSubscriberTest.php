@@ -31,7 +31,7 @@ class UserCredentialsChangedSubscriberTest extends TestCase
         $subscriber = new UserCredentialsChangedSubscriber(
             $this->refreshTokenRepositoryExpectingRevocation(),
             $this->authCodeRepositoryExpectingRevocation(),
-            $this->connectionExpectingTimestampUpdate(),
+            $this->connectionExpectingTimestampUpdateAndRecoveryInvalidation(),
             new MockClock('2026-06-30 12:00:00')
         );
 
@@ -50,6 +50,7 @@ class UserCredentialsChangedSubscriberTest extends TestCase
 
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->never())->method('update');
+        $connection->expects($this->never())->method('delete');
 
         $subscriber = new UserCredentialsChangedSubscriber(
             $refreshTokenRepository,
@@ -69,13 +70,40 @@ class UserCredentialsChangedSubscriberTest extends TestCase
         $subscriber = new UserCredentialsChangedSubscriber(
             $this->refreshTokenRepositoryExpectingRevocation(),
             $this->authCodeRepositoryExpectingRevocation(),
-            $this->connectionExpectingTimestampUpdate(),
+            $this->connectionExpectingTimestampUpdateAndRecoveryInvalidation(),
             new MockClock('2026-06-30 12:00:00')
         );
 
         $subscriber->onUserWritten($this->event([
             'id' => self::USER_ID,
             'password' => 'changed',
+        ]));
+    }
+
+    public function testChangingEmailInvalidatesOutstandingRecoveryOnly(): void
+    {
+        $refreshTokenRepository = $this->createMock(RefreshTokenRepository::class);
+        $refreshTokenRepository->expects($this->never())->method('revokeRefreshTokensForUser');
+        $authCodeRepository = $this->createMock(AuthCodeRepository::class);
+        $authCodeRepository->expects($this->never())->method('revokeAuthCodesForUser');
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('update');
+        $connection
+            ->expects($this->once())
+            ->method('delete')
+            ->with('user_recovery', ['user_id' => Uuid::fromHexToBytes(self::USER_ID)]);
+
+        $subscriber = new UserCredentialsChangedSubscriber(
+            $refreshTokenRepository,
+            $authCodeRepository,
+            $connection,
+            new MockClock('2026-06-30 12:00:00')
+        );
+
+        $subscriber->onUserWritten($this->event([
+            'id' => self::USER_ID,
+            'email' => 'changed@example.com',
         ]));
     }
 
@@ -108,6 +136,7 @@ class UserCredentialsChangedSubscriberTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->never())->method('update');
+        $connection->expects($this->never())->method('delete');
 
         $subscriber = new UserCredentialsChangedSubscriber(
             $this->refreshTokenRepositoryExpectingRevocation(),
@@ -168,6 +197,26 @@ class UserCredentialsChangedSubscriberTest extends TestCase
                 ['last_updated_password_at' => '2026-06-30 12:00:00.000'],
                 ['id' => Uuid::fromHexToBytes(self::USER_ID)]
             );
+        $connection->expects($this->never())->method('delete');
+
+        return $connection;
+    }
+
+    private function connectionExpectingTimestampUpdateAndRecoveryInvalidation(): Connection
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('update')
+            ->with(
+                'user',
+                ['last_updated_password_at' => '2026-06-30 12:00:00.000'],
+                ['id' => Uuid::fromHexToBytes(self::USER_ID)]
+            );
+        $connection
+            ->expects($this->once())
+            ->method('delete')
+            ->with('user_recovery', ['user_id' => Uuid::fromHexToBytes(self::USER_ID)]);
 
         return $connection;
     }

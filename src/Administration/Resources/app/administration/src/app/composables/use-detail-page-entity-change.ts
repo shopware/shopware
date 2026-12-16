@@ -11,7 +11,8 @@ import { findAppLabel } from 'src/app/helper/extension.helper';
 import { useEntityChangeListener, useLatestWinsRunner } from 'src/app/helper/refetch-on-entity-change.helper';
 import useNotification from './use-notification';
 
-type DetailPageEntityChangeOptions = {
+/** @private */
+export interface UseDetailPageEntityChangeOptions {
     /** The DAL entity the page shows, e.g. `product`. */
     entity: string;
     /** The ID of the record the page shows, or nothing while it has no record. */
@@ -24,7 +25,7 @@ type DetailPageEntityChangeOptions = {
     isSaving: () => boolean;
     /** The module's listing, opened when an app deleted the record. */
     listingRoute: RouteLocationRaw;
-};
+}
 
 /**
  * Keeps a detail page up to date when an app reports changes to its record through `entityChangeService`.
@@ -32,7 +33,7 @@ type DetailPageEntityChangeOptions = {
  *
  * @private
  */
-export default function useDetailPageEntityChange(options: DetailPageEntityChangeOptions): void {
+export default function useDetailPageEntityChange(options: UseDetailPageEntityChangeOptions): void {
     const router = useRouter();
     const i18n = useI18n();
     const { createNotificationInfo } = useNotification();

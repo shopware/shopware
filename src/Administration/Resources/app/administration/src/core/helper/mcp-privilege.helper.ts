@@ -31,17 +31,31 @@ export function isPrivilegeGranted(chip: string, grantedPrivileges: string[]): b
 }
 
 /**
+ * Entities whose privileges the role editor stores on roles that do not manage them:
+ * "log_entry" is in the default privileges of every new role, "user_config" in most viewer roles (list settings).
+ * Granting an operation on them says nothing about the entities a merchant manages.
+ */
+const helperPrivilegeEntities = new Set(['log_entry', 'user_config']);
+
+/**
  * Returns true when the privilege list grants the operation (e.g. "update") on at least one entity ("product:update").
  *
  * Dot-format roles such as "product.editor" are not read: the role editor stores the privileges they stand for
  * next to them, and a name like "integration_mcp.editor" says nothing about an entity (it only grants an API action).
+ * Helper privileges such as "log_entry:create" and non-entity privileges such as "system:core:update" are not read either.
  *
  * @private
  */
 export function isOperationGrantedForAnyEntity(operation: string, grantedPrivileges: string[]): boolean {
     if (typeof operation !== 'string' || operation === '') return false;
 
-    return grantedPrivileges.some((granted) => typeof granted === 'string' && granted.endsWith(`:${operation}`));
+    return grantedPrivileges.some((granted) => {
+        if (typeof granted !== 'string') return false;
+
+        const parts = granted.split(':');
+
+        return parts.length === 2 && parts[1] === operation && !helperPrivilegeEntities.has(parts[0]);
+    });
 }
 
 /**

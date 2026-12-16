@@ -106,6 +106,30 @@ describe('isOperationGrantedForAnyEntity', () => {
         expect(isOperationGrantedForAnyEntity('update', ['integration_mcp.editor'])).toBe(false);
         expect(isOperationGrantedForAnyEntity('update', ['integration_mcp.editor', 'integration:update'])).toBe(true);
     });
+
+    /**
+     * Every role from the role editor has `log_entry:create`, most viewer roles `user_config:create` and `user_config:update`.
+     * They suppressed the `<entity>:create` and `<entity>:update` warnings for a viewer role.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24091
+     */
+    it('does not read helper or non-entity privileges as an entity privilege', () => {
+        expect(
+            isOperationGrantedForAnyEntity('create', [
+                'product:read',
+                'log_entry:create',
+                'user_config:create',
+            ]),
+        ).toBe(false);
+        expect(
+            isOperationGrantedForAnyEntity('update', [
+                'product:read',
+                'user_config:update',
+                'system:core:update',
+            ]),
+        ).toBe(false);
+        expect(isOperationGrantedForAnyEntity('update', ['user_config:update', 'product:update'])).toBe(true);
+    });
 });
 
 describe('computePrivilegeChips', () => {

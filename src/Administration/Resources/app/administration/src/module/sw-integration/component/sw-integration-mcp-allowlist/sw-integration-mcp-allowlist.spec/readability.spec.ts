@@ -206,24 +206,57 @@ describe('sw-integration-mcp-allowlist readability', () => {
     });
 
     /** @behavior */
-    it('expands and collapses a group with the keyboard', async () => {
+    it('expands and collapses a group with a toggle button that holds only the group label', async () => {
         const wrapper = await createWrapper({ tools: [entityUpsert, entityDelete, mediaUpload] });
         await expandTools(wrapper);
 
         const mediaHeader = wrapper.findAll('.sw-integration-mcp-allowlist__group-header')[1];
-        expect(mediaHeader.attributes('role')).toBe('button');
-        expect(mediaHeader.attributes('tabindex')).toBe('0');
-        expect(mediaHeader.attributes('aria-expanded')).toBe('false');
+        // The header holds the group checkbox, so it must not be a button itself.
+        expect(mediaHeader.attributes('role')).toBeUndefined();
 
-        await mediaHeader.trigger('keydown', { key: 'Enter' });
+        const toggle = mediaHeader.find('button.sw-integration-mcp-allowlist__group-label');
+        expect(toggle.attributes('type')).toBe('button');
+        expect(toggle.text()).toBe('Media');
+        expect(toggle.find('mt-checkbox-stub').exists()).toBe(false);
+        expect(toggle.attributes('aria-expanded')).toBe('false');
 
-        expect(mediaHeader.attributes('aria-expanded')).toBe('true');
+        // A native button turns Enter and Space into a click.
+        await toggle.trigger('click');
+
+        expect(toggle.attributes('aria-expanded')).toBe('true');
         expect(toolLabels(wrapper)).toStrictEqual(['Media Upload']);
 
-        await mediaHeader.trigger('keydown', { key: ' ' });
+        await toggle.trigger('click');
 
-        expect(mediaHeader.attributes('aria-expanded')).toBe('false');
+        expect(toggle.attributes('aria-expanded')).toBe('false');
         expect(toolLabels(wrapper)).toStrictEqual([]);
+    });
+
+    /** @behavior */
+    it('shows a tool with a description in the expandable layout', async () => {
+        const wrapper = await createWrapper({
+            tools: [
+                { ...entityUpsert, description: 'Creates or updates entities.', deprecated: true, replacedBy: null },
+                entityDelete,
+            ],
+        });
+        await expandTools(wrapper);
+
+        const header = wrapper.find('.sw-integration-mcp-allowlist__item-header');
+        expect(header.find('mt-checkbox-stub').attributes('label')).toBe('Entity Upsert');
+        expect(header.find('.sw-integration-mcp-allowlist__secondary-text').text()).toBe('shopware-entity-upsert');
+        expect(header.find('.sw-integration-mcp-allowlist__deprecated-badge').exists()).toBe(true);
+        expect(wrapper.find('.sw-integration-mcp-allowlist__tool-description').exists()).toBe(false);
+
+        await header.trigger('click');
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__tool-description').text()).toBe('Creates or updates entities.');
+        expect(
+            wrapper.findAll('.sw-integration-mcp-allowlist__privilege-list .mt-badge-stub').map((chip) => chip.text()),
+        ).toStrictEqual([
+            '<entity>:create',
+            '<entity>:update',
+        ]);
     });
 
     /** @behavior */

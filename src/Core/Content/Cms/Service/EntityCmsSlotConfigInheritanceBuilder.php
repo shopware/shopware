@@ -32,7 +32,14 @@ readonly class EntityCmsSlotConfigInheritanceBuilder
     public function build(?EntityCollection $translations, SalesChannelContext $context): ?array
     {
         $slotConfigs = $this->collectSlotConfigs($translations);
-        $languageInheritanceChain = $this->getLanguageInheritanceChain($context);
+        if ($slotConfigs === []) {
+            return null;
+        }
+
+        $languageId = $context->getLanguageId();
+        $languageInheritanceChain = \count($slotConfigs) === 1 && isset($slotConfigs[$languageId])
+            ? [$languageId]
+            : $this->getLanguageInheritanceChain($context);
 
         /**
          * Merge field-by-field within each slot so that partial slot overrides in the

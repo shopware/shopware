@@ -7,6 +7,9 @@ use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Checkout\Payment\PaymentException;
+use Shopware\Core\Checkout\Shipping\ShippingException;
+use Shopware\Core\Content\ImportExport\ImportExportException;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidForeignKeyReferenceException;
@@ -16,9 +19,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\ShopwareHttpException;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException as RequestConstraintViolationException;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\NotNull;
+use Symfony\Component\Validator\ConstraintViolationInterface;
 
 /**
  * @experimental stableVersion:v6.8.0
@@ -52,6 +59,19 @@ final class McpToolErrorMapper
     private const REQUIRED_VIOLATION_CODES = [
         NotBlank::IS_BLANK_ERROR,
         NotNull::IS_NULL_ERROR,
+        // The codes of a request validation, see RequestConstraintViolationException::mapErrorCodes()
+        'VIOLATION::IS_BLANK_ERROR',
+        'VIOLATION::IS_NULL_ERROR',
+    ];
+
+    /**
+     * Error codes of exceptions the DAL makes of a duplicate unique key without keeping the database exception.
+     * One that keeps it is recognised by it, see {@see self::isDuplicate()}.
+     */
+    private const DUPLICATE_ERROR_CODES = [
+        PaymentException::PAYMENT_METHOD_DUPLICATE_TECHNICAL_NAME,
+        ShippingException::SHIPPING_METHOD_DUPLICATE_TECHNICAL_NAME,
+        ImportExportException::DUPLICATE_TECHNICAL_NAME,
     ];
 
     /**
@@ -63,9 +83,12 @@ final class McpToolErrorMapper
     ) {
     }
 
-    public function map(\Throwable $exception): McpToolError
+    /**
+     * @param string|null $toolName logged next to the exception, so the log names the tool that failed
+     */
+    public function map(\Throwable $exception, ?string $toolName = null): McpToolError
     {
-        return $this->combine($this->errors($exception));
+        return $this->combine($this->errors($exception, $toolName === null ? [] : ['name' => $toolName]));
     }
 
     /**
@@ -128,26 +151,36 @@ final class McpToolErrorMapper
     }
 
     /**
+     * @param array<string, string> $logContext
+     *
      * @return non-empty-list<McpToolError>
      */
-    private function errors(\Throwable $exception): array
+    private function errors(\Throwable $exception, array $logContext): array
     {
         if ($exception instanceof WriteException) {
             $errors = [];
             foreach ($exception->getExceptions() as $inner) {
-                array_push($errors, ...$this->errors($inner));
+                array_push($errors, ...$this->errors($inner, $logContext));
             }
 
-            return $errors === [] ? [$this->internal($exception)] : $errors;
+            return $errors === [] ? [$this->internal($exception, $logContext)] : $errors;
         }
 
         if ($exception instanceof WriteConstraintViolationException) {
             if ($exception instanceof InvalidForeignKeyReferenceException) {
-                // Its violations carry the SQL message, which the client does not get.
-                $this->logDatabaseConstraint($exception);
+                // Its violations carry the SQL message, which the client does not get. The message of the
+                // exception only counts them, so they are logged with it.
+                $this->logDatabaseConstraint($exception, $logContext + ['violations' => array_map(
+                    static fn (ConstraintViolationInterface $violation): string => (string) $violation->getMessage(),
+                    iterator_to_array($exception->getViolations(), false),
+                )]);
             }
 
-            return $this->violations($exception);
+            return $this->violations($exception, $logContext);
+        }
+
+        if ($exception instanceof RequestConstraintViolationException) {
+            return $this->requestViolations($exception, $logContext);
         }
 
         if ($exception instanceof RestrictDeleteViolationException) {
@@ -155,7 +188,7 @@ final class McpToolErrorMapper
         }
 
         if ($exception instanceof ConstraintViolationException) {
-            $this->logDatabaseConstraint($exception);
+            $this->logDatabaseConstraint($exception, $logContext);
 
             return [$this->databaseConstraint($exception)];
         }
@@ -172,22 +205,51 @@ final class McpToolErrorMapper
 
         if ($exception instanceof McpException && $exception->getErrorCode() === McpException::DRY_RUN_ROLLBACK_FAILED) {
             // The message is the one for the client, the cause (which can carry SQL) is only logged.
-            $this->logger->error('An MCP dry run could not be rolled back.', ['exception' => $exception]);
+            $this->logger->error('An MCP dry run could not be rolled back.', $logContext + ['exception' => $exception]);
 
             return [new McpToolError($exception->getMessage(), McpToolError::INTERNAL_ERROR)];
         }
 
         if ($exception instanceof ShopwareHttpException && $exception->getStatusCode() < 500 && !str_contains($exception->getMessage(), 'SQLSTATE')) {
-            return [new McpToolError($exception->getMessage(), McpToolError::TOOL_ERROR, ['errorCode' => $exception->getErrorCode()])];
+            $code = $this->isDuplicate($exception) ? McpToolError::DUPLICATE_VALUE : McpToolError::TOOL_ERROR;
+
+            return [new McpToolError($exception->getMessage(), $code, ['errorCode' => $exception->getErrorCode()])];
         }
 
-        return [$this->internal($exception)];
+        // The DAL denies the write of a protected entity, such as `notification`, with Symfony's exception. Its
+        // message names the entity and the scope.
+        if ($exception instanceof AccessDeniedHttpException && !str_contains($exception->getMessage(), 'SQLSTATE')) {
+            return [new McpToolError($exception->getMessage(), McpToolError::MISSING_PRIVILEGE)];
+        }
+
+        return [$this->internal($exception, $logContext)];
     }
 
     /**
+     * The DAL turns a duplicate unique key of some entities into an exception of their domain, such as a taken
+     * product number or currency ISO code. Most keep the database exception as a previous one.
+     */
+    private function isDuplicate(ShopwareHttpException $exception): bool
+    {
+        if (\in_array($exception->getErrorCode(), self::DUPLICATE_ERROR_CODES, true)) {
+            return true;
+        }
+
+        for ($previous = $exception->getPrevious(); $previous !== null; $previous = $previous->getPrevious()) {
+            if ($previous instanceof UniqueConstraintViolationException) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<string, string> $logContext
+     *
      * @return non-empty-list<McpToolError>
      */
-    private function violations(WriteConstraintViolationException $exception): array
+    private function violations(WriteConstraintViolationException $exception, array $logContext): array
     {
         $errors = [];
         foreach ($exception->getViolations() as $violation) {
@@ -209,7 +271,31 @@ final class McpToolErrorMapper
             $errors[] = $this->located((string) $violation->getMessage(), $code, $pointer, $recordIndex);
         }
 
-        return $errors === [] ? [$this->internal($exception)] : $errors;
+        return $errors === [] ? [$this->internal($exception, $logContext)] : $errors;
+    }
+
+    /**
+     * A Store API route validates its request with the DataValidator, whose property paths point into the request
+     * data, `/email` or `/billingAddress/street`. There is no batch, so there is no record index.
+     *
+     * @param array<string, string> $logContext
+     *
+     * @return non-empty-list<McpToolError>
+     */
+    private function requestViolations(RequestConstraintViolationException $exception, array $logContext): array
+    {
+        $errors = [];
+        foreach ($exception->getViolations() as $violation) {
+            $path = trim($violation->getPropertyPath(), '/');
+
+            $errors[] = $this->located(
+                (string) $violation->getMessage(),
+                \in_array($violation->getCode(), self::REQUIRED_VIOLATION_CODES, true) ? McpToolError::REQUIRED_FIELD_MISSING : McpToolError::VALIDATION_FAILED,
+                $path === '' ? null : '/' . $path,
+            );
+        }
+
+        return $errors === [] ? [$this->internal($exception, $logContext)] : $errors;
     }
 
     private function databaseConstraint(ConstraintViolationException $exception): McpToolError
@@ -294,8 +380,9 @@ final class McpToolErrorMapper
     private function missingPrivilege(MissingPrivilegeException $exception): McpToolError
     {
         $decoded = json_decode($exception->getMessage(), true);
+        // AclWriteValidator lists a privilege once per write command, so a batch repeats it.
         $privileges = \is_array($decoded) && \is_array($decoded['missingPrivileges'] ?? null)
-            ? array_values(array_filter($decoded['missingPrivileges'], \is_string(...)))
+            ? array_values(array_unique(array_filter($decoded['missingPrivileges'], \is_string(...))))
             : [];
 
         if ($privileges === []) {
@@ -311,22 +398,29 @@ final class McpToolErrorMapper
 
     /**
      * The client only learns the kind of the constraint, so the SQL message and the trace are kept in the log.
+     *
+     * @param array<string, mixed> $logContext
      */
-    private function logDatabaseConstraint(\Throwable $exception): void
+    private function logDatabaseConstraint(\Throwable $exception, array $logContext): void
     {
-        $this->logger->error('An MCP tool write failed on a database constraint.', ['exception' => $exception]);
+        $this->logger->error('An MCP tool write failed on a database constraint.', $logContext + ['exception' => $exception]);
     }
 
-    private function internal(\Throwable $exception): McpToolError
+    /**
+     * @param array<string, string> $logContext
+     */
+    private function internal(\Throwable $exception, array $logContext): McpToolError
     {
-        $this->logger->error('An MCP tool failed with an unexpected exception.', ['exception' => $exception]);
+        $this->logger->error('An MCP tool failed with an unexpected exception.', $logContext + ['exception' => $exception]);
 
         return new McpToolError(self::INTERNAL_MESSAGE, McpToolError::INTERNAL_ERROR);
     }
 
     /**
      * The DAL names a field by its path from the payload, `/0/prices/0/price`: the index of the record, then
-     * the pointer inside it.
+     * the pointer inside it. A validator that runs after the write, such as the one of languages, names the
+     * field by the id of its record instead, `/<languageId>/translationCodeId`. That is no pointer into the
+     * payload, so it is left out, and the message names the record.
      *
      * @return array{0: int|null, 1: string|null}
      */
@@ -334,6 +428,10 @@ final class McpToolErrorMapper
     {
         if (preg_match('#^/(\d+)(/.*)?\z#', $path, $matches) === 1) {
             return [(int) $matches[1], ($matches[2] ?? '') === '' ? null : $matches[2]];
+        }
+
+        if (preg_match('#^/([^/]+)#', $path, $matches) === 1 && Uuid::isValid($matches[1])) {
+            return [null, null];
         }
 
         return [null, $path === '' ? null : $path];

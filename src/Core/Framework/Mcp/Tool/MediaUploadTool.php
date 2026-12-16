@@ -92,7 +92,7 @@ class MediaUploadTool extends McpToolResponse
      */
     private function failure(string $step, \Throwable $e): McpToolResult
     {
-        $error = $this->errorMapper->map($e);
+        $error = $this->errorMapper->map($e, 'shopware-media-upload');
 
         return new McpToolResult(error: new McpToolError($step . $error->message, $error->code, $error->details, $error->pointer, $error->recordIndex));
     }

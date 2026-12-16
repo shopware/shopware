@@ -5,13 +5,15 @@ import { shallowMount, type VueWrapper } from '@vue/test-utils';
 import type { ComponentPublicInstance } from 'vue';
 import type { EntityChange } from 'src/app/service/entity-change.service';
 import Criteria from 'src/core/data/criteria.data';
+import { cloneDeep } from 'src/core/service/utils/object.utils';
 
 type Product = { id: string; name: string };
 type ProductSearchResult = Product[] & { total: number };
 type Grid = VueWrapper<ComponentPublicInstance<{ isLoading: boolean; dataSource: Product[] }>>;
 
 const productSearch = jest.fn<Promise<ProductSearchResult>, [{ page: number; limit: number }]>();
-const mergeWithStoredFilters = jest.fn((storeKey: string, criteria: unknown) => Promise.resolve(criteria));
+// Like the filter service, it returns a copy of the criteria.
+const mergeWithStoredFilters = jest.fn((storeKey: string, criteria: unknown) => Promise.resolve(cloneDeep(criteria)));
 const copilot = { name: 'Copilot', baseUrl: 'https://app.example', permissions: {}, type: 'app' } as const;
 const router = {
     replace: jest.fn<void, [{ query: object }]>(),
@@ -77,6 +79,8 @@ describe('module/sw-product/page/sw-product-list load', () => {
     let wrapper: VueWrapper;
 
     const grid = () => wrapper.findComponent('.sw-product-list-grid') as unknown as Grid;
+
+    const filterPanel = () => wrapper.findComponent({ name: 'sw-sidebar-filter-panel' });
 
     const rowNames = () =>
         grid()
@@ -146,8 +150,7 @@ describe('module/sw-product/page/sw-product-list load', () => {
             wrapper.unmount();
             wrapper = await createWrapper({ term: 'shirt', sortBy: 'stock', sortDirection: 'ASC' });
             const activeFilter = Criteria.equals('active', true);
-            const filterPanel = wrapper.findComponent({ name: 'sw-sidebar-filter-panel' }) as VueWrapper;
-            filterPanel.vm.$emit('criteria-changed', [activeFilter]);
+            (filterPanel() as VueWrapper).vm.$emit('criteria-changed', [activeFilter]);
             await goToPage(2, 10);
 
             await publish(productChange);
@@ -262,12 +265,12 @@ describe('module/sw-product/page/sw-product-list load', () => {
     });
 
     /** @characterization */
-    it('keeps the rows of a later load when an earlier load builds its criteria more slowly', async () => {
+    it('keeps the rows and the filter count of a later load when an earlier load builds its criteria more slowly', async () => {
         let finishCriteria: () => void = () => {};
         mergeWithStoredFilters.mockImplementationOnce(
-            (storeKey, criteria) =>
+            () =>
                 new Promise((resolve) => {
-                    finishCriteria = () => resolve(criteria);
+                    finishCriteria = () => resolve(new Criteria(1, 25).addFilter(Criteria.equals('active', true)));
                 }),
         );
         productSearch.mockResolvedValueOnce(searchResult('socks')).mockResolvedValueOnce(searchResult('shirt'));
@@ -277,6 +280,6 @@ describe('module/sw-product/page/sw-product-list load', () => {
         finishCriteria();
         await flushPromises();
 
-        expect(rowNames()).toEqual(['socks']);
+        expect([rowNames(), filterPanel().attributes('active-filter-number')]).toEqual([['socks'], '0']);
     });
 });

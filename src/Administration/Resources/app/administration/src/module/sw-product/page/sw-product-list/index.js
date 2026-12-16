@@ -352,10 +352,9 @@ export default {
             criteria.addFilter(Criteria.equals('product.parentId', null));
             variantCriteria.addFilter(Criteria.not('AND', [Criteria.equals('product.parentId', null)]));
 
-            this.activeFilterNumber = criteria.filters.length - 1;
             if (this.freshSearchTerm) criteria.resetSorting();
 
-            return { criteria, variantCriteria };
+            return { criteria, variantCriteria, activeFilterNumber: criteria.filters.length - 1 };
         },
 
         /**
@@ -364,9 +363,9 @@ export default {
          */
         async getList({ silent = false } = {}) {
             const load = this.listingLoads.start({ silent });
-            const { criteria, variantCriteria } = await load.endOnFailure(this.buildListCriteria());
+            const { criteria, variantCriteria, activeFilterNumber } = await load.endOnFailure(this.buildListCriteria());
             if (!this.entitySearchable) {
-                await load.end(() => (this.total = 0));
+                await load.end(() => Object.assign(this, { total: 0, activeFilterNumber }));
                 return;
             }
 
@@ -392,7 +391,9 @@ export default {
                         ttl: 5 * 60 * 1000,
                     }),
                 ]);
-                await load.end(() => Object.assign(this, { total: products.total, products, currencies }));
+                await load.end(() =>
+                    Object.assign(this, { total: products.total, products, currencies, activeFilterNumber }),
+                );
                 if (!silent) this.selection = {};
             } catch {
                 load.fail();

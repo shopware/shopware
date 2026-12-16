@@ -17,10 +17,24 @@ use Symfony\Component\Intl\Currencies;
 
 /**
  * @internal
+ *
+ * @codeCoverageIgnore
+ *
+ * @see \Shopware\Tests\Integration\Core\Maintenance\System\Service\ShopConfiguratorTest
  */
 #[Package('framework')]
 class ShopConfigurator
 {
+    /**
+     * Tables whose foreign key to a translation restricts updates, their rows are moved by hand when the system language changes.
+     * TranslationForeignKeyUpdateRulesTest fails when a table is missing here.
+     */
+    public const TRANSLATION_MEDIA_USAGE_TABLES = [
+        'category_translation_media_usage',
+        'product_translation_media_usage',
+        'landing_page_translation_media_usage',
+    ];
+
     /**
      * @internal
      */
@@ -382,7 +396,7 @@ class ShopConfigurator
             $systemLanguageId = Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM);
             $previousSystemLanguageNewId = Uuid::randomBytes();
 
-            $detached = $this->detachLanguageRestrictedRows($connection, [$systemLanguageId, $newLanguageId]);
+            $detached = $this->detachTranslationMediaUsages($connection, [$systemLanguageId, $newLanguageId]);
 
             $stmt = $connection->prepare(
                 'UPDATE language
@@ -402,7 +416,7 @@ class ShopConfigurator
                 'oldId' => $newLanguageId,
             ]);
 
-            $this->reattachLanguageRestrictedRows($connection, $detached, [
+            $this->reattachTranslationMediaUsages($connection, $detached, [
                 Defaults::LANGUAGE_SYSTEM => $previousSystemLanguageNewId,
                 Uuid::fromBytesToHex($newLanguageId) => $systemLanguageId,
             ]);
@@ -410,36 +424,23 @@ class ShopConfigurator
     }
 
     /**
-     * Rows whose foreign key references the `language_id` of another table (like a translation) with
-     * `ON UPDATE RESTRICT` block the language id swap. The translation media usage tables use it, because
-     * MySQL 9.7 rejects a nested `ON UPDATE CASCADE` (see Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates).
-     * The rows are removed before the swap and written back with the swapped language ids afterwards.
+     * The translation media usage tables restrict updates of their translation key, because MySQL 9.7 rejects
+     * a nested `ON UPDATE CASCADE` (see Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates).
+     * Their rows are removed before the swap and written back with the swapped language ids afterwards.
+     * Only these tables are touched: nothing references them, so removing their rows cascades nowhere.
      *
      * @param list<string> $languageIds
      *
-     * @return array<string, array{column: string, rows: list<array<string, string>>}>
+     * @return array<string, list<array<string, string>>> table => rows
      */
-    private function detachLanguageRestrictedRows(Connection $connection, array $languageIds): array
+    private function detachTranslationMediaUsages(Connection $connection, array $languageIds): array
     {
-        /** @var array<string, string> $columns table => column */
-        $columns = $connection->fetchAllKeyValue(
-            'SELECT kcu.TABLE_NAME, kcu.COLUMN_NAME
-             FROM information_schema.KEY_COLUMN_USAGE kcu
-             INNER JOIN information_schema.REFERENTIAL_CONSTRAINTS rc
-                ON rc.CONSTRAINT_SCHEMA = kcu.CONSTRAINT_SCHEMA
-                AND rc.TABLE_NAME = kcu.TABLE_NAME
-                AND rc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME
-             WHERE kcu.TABLE_SCHEMA = DATABASE()
-                AND kcu.REFERENCED_COLUMN_NAME = \'language_id\'
-                AND rc.UPDATE_RULE IN (\'RESTRICT\', \'NO ACTION\')'
-        );
-
         $detached = [];
 
-        foreach ($columns as $table => $column) {
+        foreach (self::TRANSLATION_MEDIA_USAGE_TABLES as $table) {
             /** @var list<array<string, string>> $rows */
             $rows = $connection->fetchAllAssociative(
-                \sprintf('SELECT * FROM `%s` WHERE `%s` IN (:languageIds)', $table, $column),
+                \sprintf('SELECT * FROM `%s` WHERE `language_id` IN (:languageIds)', $table),
                 ['languageIds' => $languageIds],
                 ['languageIds' => ArrayParameterType::BINARY]
             );
@@ -449,28 +450,28 @@ class ShopConfigurator
             }
 
             $connection->executeStatement(
-                \sprintf('DELETE FROM `%s` WHERE `%s` IN (:languageIds)', $table, $column),
+                \sprintf('DELETE FROM `%s` WHERE `language_id` IN (:languageIds)', $table),
                 ['languageIds' => $languageIds],
                 ['languageIds' => ArrayParameterType::BINARY]
             );
 
-            $detached[$table] = ['column' => $column, 'rows' => $rows];
+            $detached[$table] = $rows;
         }
 
         return $detached;
     }
 
     /**
-     * @param array<string, array{column: string, rows: list<array<string, string>>}> $detached
+     * @param array<string, list<array<string, string>>> $detached table => rows
      * @param array<string, string> $languageIdMapping previous language id (hex) => new language id (bytes)
      */
-    private function reattachLanguageRestrictedRows(Connection $connection, array $detached, array $languageIdMapping): void
+    private function reattachTranslationMediaUsages(Connection $connection, array $detached, array $languageIdMapping): void
     {
         $queue = new MultiInsertQueryQueue($connection);
 
-        foreach ($detached as $table => ['column' => $column, 'rows' => $rows]) {
+        foreach ($detached as $table => $rows) {
             foreach ($rows as $row) {
-                $row[$column] = $languageIdMapping[Uuid::fromBytesToHex($row[$column])];
+                $row['language_id'] = $languageIdMapping[Uuid::fromBytesToHex($row['language_id'])];
 
                 $queue->addInsert($table, $row);
             }

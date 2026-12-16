@@ -16,6 +16,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\CacheTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Maintenance\MaintenanceException;
 use Shopware\Core\Maintenance\System\Service\ShopConfigurator;
 use Shopware\Core\System\Currency\CurrencyCollection;
 use Shopware\Core\System\Language\LanguageCollection;
@@ -155,6 +156,61 @@ class ShopConfiguratorTest extends TestCase
         ksort($usages);
 
         static::assertSame($expected, $usages);
+    }
+
+    public function testSwitchLanguageToGermanTranslatesTheCountryStates(): void
+    {
+        $connection = static::getContainer()->get(Connection::class);
+        $ids = new IdsCollection();
+
+        // a state that is only translated in the previous system language keeps that name
+        $connection->insert('country_state', [
+            'id' => $ids->getBytes('state'),
+            'country_id' => $connection->fetchOne('SELECT id FROM country LIMIT 1'),
+            'short_code' => 'XX-ONLY-EN',
+            'created_at' => '2024-01-01 00:00:00.000',
+        ]);
+        $connection->insert('country_state_translation', [
+            'language_id' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM),
+            'country_state_id' => $ids->getBytes('state'),
+            'name' => 'Only English',
+            'created_at' => '2024-01-01 00:00:00.000',
+        ]);
+
+        $this->shopConfigurator->setDefaultLanguage('de-DE');
+
+        $names = $connection->fetchAllKeyValue(
+            'SELECT country_state.short_code, country_state_translation.name
+             FROM country_state
+             LEFT JOIN country_state_translation
+                ON country_state_translation.country_state_id = country_state.id
+                AND country_state_translation.language_id = :languageId',
+            ['languageId' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)]
+        );
+
+        static::assertNotContains(null, $names);
+        static::assertSame('Only English', $names['XX-ONLY-EN']);
+        static::assertSame('Thüringen', $names['DE-TH']);
+        static::assertSame('Nordrhein-Westfalen', $names['DE-NW']);
+    }
+
+    public function testSwitchLanguageWithUnknownLocaleThrows(): void
+    {
+        $this->expectExceptionObject(MaintenanceException::shopConfigurationNotValid('Locale with iso-code "xx-XX" not found'));
+
+        $this->shopConfigurator->setDefaultLanguage('xx_XX');
+    }
+
+    public function testSwitchLanguageWithoutLocaleOfTheSystemLanguageThrows(): void
+    {
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE language SET translation_code_id = NULL WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)]
+        );
+
+        $this->expectExceptionObject(MaintenanceException::shopConfigurationNotValid('Default language locale not found'));
+
+        $this->shopConfigurator->setDefaultLanguage('de-DE');
     }
 
     public function testSwitchDefaultCurrencyWithNewCurrency(): void

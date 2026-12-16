@@ -5,10 +5,15 @@ namespace Shopware\Tests\Unit\Core\Content\Product\SalesChannel\Listing\Filter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\Listing\Filter;
 use Shopware\Core\Content\Product\SalesChannel\Listing\Filter\RatingListingFilterHandler;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
+use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingResult;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\MaxAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\MaxResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -31,28 +36,25 @@ class RatingFilterHandlerTest extends TestCase
         static::assertNull($result);
     }
 
+    /**
+     * @param array{rating?: int} $params
+     */
     #[DataProvider('filterProvider')]
-    public function testFilterCanBeCreated(int $input): void
+    public function testFilterCanBeCreated(array $params, bool $active, int $minimum): void
     {
         $result = (new RatingListingFilterHandler())->create(
-            new Request(['rating' => $input]),
+            new Request($params),
             static::createStub(SalesChannelContext::class)
         );
 
         $expected = new Filter(
             'rating',
-            true,
-            [
-                new FilterAggregation(
-                    'rating-exists',
-                    new MaxAggregation('rating', 'product.ratingAverage'),
-                    [new RangeFilter('product.ratingAverage', [RangeFilter::GTE => 0])]
-                ),
-            ],
+            $active,
+            [new MaxAggregation('rating', 'product.ratingAverage')],
             new RangeFilter('product.ratingAverage', [
-                RangeFilter::GTE => $input,
+                RangeFilter::GTE => $minimum,
             ]),
-            $input
+            $params['rating'] ?? null
         );
 
         static::assertEquals($expected, $result);
@@ -60,7 +62,35 @@ class RatingFilterHandlerTest extends TestCase
 
     public static function filterProvider(): \Generator
     {
-        yield 'rating better than 4' => [4];
-        yield 'rating better than 3' => [3];
+        yield 'maximum rating without an active filter' => [[], false, 0];
+        yield 'minimum rating of four' => [['rating' => 4], true, 4];
+        yield 'minimum rating of three' => [['rating' => 3], true, 3];
+    }
+
+    #[DataProvider('maximumProvider')]
+    public function testOnlyNonNegativeRatingsContributeToMaximum(?float $maximum, ?float $expected): void
+    {
+        $result = new ProductListingResult(
+            'product',
+            0,
+            new ProductCollection(),
+            new AggregationResultCollection([new MaxResult('rating', $maximum)]),
+            new Criteria(),
+            Context::createDefaultContext()
+        );
+
+        (new RatingListingFilterHandler())->process(new Request(), $result, static::createStub(SalesChannelContext::class));
+
+        $rating = $result->getAggregations()->get('rating');
+        static::assertInstanceOf(MaxResult::class, $rating);
+        static::assertSame($expected, $rating->getMax());
+    }
+
+    public static function maximumProvider(): \Generator
+    {
+        yield 'only negative ratings' => [-1.0, null];
+        yield 'unrated products' => [0.0, 0.0];
+        yield 'positive rating' => [4.5, 4.5];
+        yield 'empty listing' => [null, null];
     }
 }

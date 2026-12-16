@@ -3,9 +3,10 @@
 namespace Shopware\Core\Content\Product\SalesChannel\Listing\Filter;
 
 use Shopware\Core\Content\Product\SalesChannel\Listing\Filter;
+use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingResult;
 use Shopware\Core\Framework\Adapter\Request\RequestParamHelper;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\MaxAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\MaxResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
@@ -33,17 +34,21 @@ class RatingListingFilterHandler extends AbstractListingFilterHandler
         return new Filter(
             'rating',
             $filtered !== null,
-            [
-                new FilterAggregation(
-                    'rating-exists',
-                    new MaxAggregation('rating', 'product.ratingAverage'),
-                    [new RangeFilter('product.ratingAverage', [RangeFilter::GTE => 0])]
-                ),
-            ],
+            [new MaxAggregation('rating', 'product.ratingAverage')],
             new RangeFilter('product.ratingAverage', [
                 RangeFilter::GTE => (int) $filtered,
             ]),
             $filtered
         );
+    }
+
+    public function process(Request $request, ProductListingResult $result, SalesChannelContext $context): void
+    {
+        $rating = $result->getAggregations()->get('rating');
+
+        // Legacy reviews can have negative scores. A negative maximum means no rating passed the previous lower bound.
+        if ($rating instanceof MaxResult && $rating->getMax() < 0) {
+            $result->getAggregations()->add(new MaxResult('rating', null));
+        }
     }
 }

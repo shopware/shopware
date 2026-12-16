@@ -30,6 +30,18 @@ class Migration1796983329AddCurrentEnglishUnitaryAuthorities extends MigrationSt
         'GB-WNH' => 'West Northamptonshire',
     ];
 
+    /**
+     * The authorities above replaced these. They stay in the database so existing
+     * addresses and orders keep referencing them, but are deactivated so customers
+     * can no longer select them. A state a merchant has already deactivated is left
+     * alone.
+     */
+    public const REPLACED_STATES = [
+        'GB-BMH', // Bournemouth
+        'GB-POL', // Poole
+        'GB-NTH', // Northamptonshire
+    ];
+
     public function getCreationTimestamp(): int
     {
         return 1796983329;
@@ -80,5 +92,12 @@ class Migration1796983329AddCurrentEnglishUnitaryAuthorities extends MigrationSt
         foreach ($translations as $translation) {
             $this->importTranslation('country_state_translation', $translation, $connection);
         }
+
+        $connection->executeStatement(
+            'UPDATE `country_state` SET `active` = 0
+             WHERE `country_id` = :countryId AND `short_code` IN (:shortCodes) AND `active` = 1',
+            ['countryId' => $countryId, 'shortCodes' => self::REPLACED_STATES],
+            ['shortCodes' => ArrayParameterType::STRING]
+        );
     }
 }

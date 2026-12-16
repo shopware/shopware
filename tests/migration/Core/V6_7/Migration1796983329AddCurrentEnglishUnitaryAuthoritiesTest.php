@@ -19,6 +19,11 @@ class Migration1796983329AddCurrentEnglishUnitaryAuthoritiesTest extends TestCas
 {
     private Connection $connection;
 
+    /**
+     * @var array<string, int>
+     */
+    private array $originalActive = [];
+
     protected function setUp(): void
     {
         $this->connection = KernelLifecycleManager::getConnection();
@@ -28,11 +33,30 @@ class Migration1796983329AddCurrentEnglishUnitaryAuthoritiesTest extends TestCas
             ['shortCodes' => array_keys(Migration1796983329AddCurrentEnglishUnitaryAuthorities::STATES)],
             ['shortCodes' => ArrayParameterType::STRING]
         );
+
+        $this->originalActive = $this->connection->fetchAllKeyValue(
+            'SELECT cs.short_code, cs.active
+             FROM country_state cs
+             INNER JOIN country c ON c.id = cs.country_id
+             WHERE c.iso = \'GB\' AND cs.short_code IN (:shortCodes)',
+            ['shortCodes' => Migration1796983329AddCurrentEnglishUnitaryAuthorities::REPLACED_STATES],
+            ['shortCodes' => ArrayParameterType::STRING]
+        );
     }
 
     protected function tearDown(): void
     {
         (new Migration1796983329AddCurrentEnglishUnitaryAuthorities())->update($this->connection);
+
+        foreach ($this->originalActive as $shortCode => $active) {
+            $this->connection->executeStatement(
+                'UPDATE country_state cs
+                 INNER JOIN country c ON c.id = cs.country_id
+                 SET cs.active = :active
+                 WHERE c.iso = \'GB\' AND cs.short_code = :shortCode',
+                ['active' => $active, 'shortCode' => $shortCode]
+            );
+        }
     }
 
     public function testGetCreationTimestamp(): void
@@ -82,5 +106,39 @@ class Migration1796983329AddCurrentEnglishUnitaryAuthoritiesTest extends TestCas
         );
 
         static::assertGreaterThanOrEqual(2, $languageCount);
+    }
+
+    public function testUpdateDeactivatesTheReplacedStates(): void
+    {
+        $this->setReplacedStatesActive(1);
+
+        $migration = new Migration1796983329AddCurrentEnglishUnitaryAuthorities();
+        $migration->update($this->connection);
+        $migration->update($this->connection);
+
+        $active = $this->connection->fetchAllKeyValue(
+            'SELECT cs.short_code, cs.active
+             FROM country_state cs
+             INNER JOIN country c ON c.id = cs.country_id
+             WHERE c.iso = \'GB\' AND cs.short_code IN (:shortCodes)',
+            ['shortCodes' => Migration1796983329AddCurrentEnglishUnitaryAuthorities::REPLACED_STATES],
+            ['shortCodes' => ArrayParameterType::STRING]
+        );
+
+        foreach (Migration1796983329AddCurrentEnglishUnitaryAuthorities::REPLACED_STATES as $shortCode) {
+            static::assertSame(0, (int) ($active[$shortCode] ?? 1), $shortCode . ' should be deactivated');
+        }
+    }
+
+    private function setReplacedStatesActive(int $value): void
+    {
+        $this->connection->executeStatement(
+            'UPDATE country_state cs
+             INNER JOIN country c ON c.id = cs.country_id
+             SET cs.active = :value
+             WHERE c.iso = \'GB\' AND cs.short_code IN (:shortCodes)',
+            ['value' => $value, 'shortCodes' => Migration1796983329AddCurrentEnglishUnitaryAuthorities::REPLACED_STATES],
+            ['shortCodes' => ArrayParameterType::STRING]
+        );
     }
 }

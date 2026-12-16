@@ -193,6 +193,7 @@ class EntityUpsertTool extends McpToolResponse
 
             $identifier = $hasId ? ['id' => $key->identity['id']] : ['primaryKey' => $this->primaryKey($definition, $key)];
 
+            // A key exists only in its own version, so the same key in another version is no repeat.
             if (isset($firstIndex[$key->toString()])) {
                 if ($mode === self::MODE_CREATE) {
                     $problems[] = ['recordIndex' => $index, ...$identifier, 'problem' => \sprintf(
@@ -209,7 +210,7 @@ class EntityUpsertTool extends McpToolResponse
             $lookup[$index] = $key;
         }
 
-        foreach ($this->recordExistence->exist($definition, $lookup) as $index => $stored) {
+        foreach ($this->recordExistence->exist($definition, $lookup, $context) as $index => $stored) {
             $identifier = $hasId ? ['id' => $lookup[$index]->identity['id']] : ['primaryKey' => $this->primaryKey($definition, $lookup[$index])];
 
             if ($mode === self::MODE_CREATE && $stored) {

@@ -38,7 +38,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
 
-        $this->tool = new EntityUpsertTool($registry, $contextProvider, $this->connection, static::getContainer()->get(McpWritePayloadValidator::class), new McpRecordExistence($this->connection));
+        $this->tool = new EntityUpsertTool($registry, $contextProvider, $this->connection, static::getContainer()->get(McpWritePayloadValidator::class), static::getContainer()->get(McpRecordExistence::class));
     }
 
     public function testDryRunAndRealUpsertReportInsertForANewRecordAndUpdateForAnExistingOne(): void

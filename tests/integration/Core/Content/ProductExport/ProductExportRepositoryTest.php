@@ -12,17 +12,18 @@ use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * @internal
@@ -78,34 +79,23 @@ class ProductExportRepositoryTest extends TestCase
     {
         $id = Uuid::randomHex();
 
-        $e = null;
-
-        try {
-            $this->productExportRepository->upsert([
-                [
-                    'id' => $id,
-                    'fileName' => 'Testexport',
-                    'accessKey' => Uuid::randomHex(),
-                    'encoding' => ProductExportEntity::ENCODING_UTF8,
-                    'fileFormat' => ProductExportEntity::FILE_FORMAT_CSV,
-                    'interval' => 0,
-                    'bodyTemplate' => 'test',
-                    'productStreamId' => '137b079935714281ba80b40f83f8d7eb',
-                    'storefrontSalesChannelId' => null,
-                    'salesChannelId' => $this->getSalesChannelId(),
-                    'salesChannelDomainId' => $this->getSalesChannelDomainId(),
-                    'generateByCronjob' => false,
-                    'currencyId' => Defaults::CURRENCY,
-                ],
-            ], $this->context);
-        } catch (WriteException $e) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $e);
-        $exception = $e->getExceptions()[0];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $exception);
-        $violation = $exception->getViolations()->get(0);
-        static::assertSame('/storefrontSalesChannelId', $violation->getPropertyPath());
+        WriteViolations::assertRejectedAt(['/0/storefrontSalesChannelId' => NotBlank::IS_BLANK_ERROR], fn (): EntityWrittenContainerEvent => $this->productExportRepository->upsert([
+            [
+                'id' => $id,
+                'fileName' => 'Testexport',
+                'accessKey' => Uuid::randomHex(),
+                'encoding' => ProductExportEntity::ENCODING_UTF8,
+                'fileFormat' => ProductExportEntity::FILE_FORMAT_CSV,
+                'interval' => 0,
+                'bodyTemplate' => 'test',
+                'productStreamId' => '137b079935714281ba80b40f83f8d7eb',
+                'storefrontSalesChannelId' => null,
+                'salesChannelId' => $this->getSalesChannelId(),
+                'salesChannelDomainId' => $this->getSalesChannelDomainId(),
+                'generateByCronjob' => false,
+                'currencyId' => Defaults::CURRENCY,
+            ],
+        ], $this->context));
     }
 
     public function testFeedLabelAcceptsValidValue(): void
@@ -141,19 +131,7 @@ class ProductExportRepositoryTest extends TestCase
     #[DataProvider('invalidFeedLabelProvider')]
     public function testFeedLabelRejectsInvalidValue(string $invalidValue): void
     {
-        $exception = null;
-
-        try {
-            $this->upsertWithFeedLabel($invalidValue);
-        } catch (WriteException $exception) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $exception);
-        $inner = $exception->getExceptions()[0];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $inner);
-        $violation = $inner->getViolations()->get(0);
-        static::assertSame('/feedLabel', $violation->getPropertyPath());
-        static::assertSame('PRODUCT_EXPORT__INVALID_FEED_LABEL_FORMAT', $violation->getCode());
+        WriteViolations::assertRejectedAt(['/0/feedLabel' => 'PRODUCT_EXPORT__INVALID_FEED_LABEL_FORMAT'], fn (): string => $this->upsertWithFeedLabel($invalidValue));
     }
 
     public function testUpdateEntity(): void

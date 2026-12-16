@@ -139,7 +139,7 @@ class StoreClient
             ];
         }
 
-        return $this->cache->get(self::EXTENSION_LIST_CACHE, function (ItemInterface $item) use ($extensionList, $context) {
+        return $this->cache->get(self::EXTENSION_LIST_CACHE, function (ItemInterface $item) use ($extensionList, $context): array {
             $item->expiresAfter(self::EXTENSION_LIST_TTL);
 
             return $this->getUpdateListFromStore($extensionList, $context);
@@ -327,7 +327,7 @@ class StoreClient
     public function listMyExtensions(ExtensionCollection $extensions, Context $context): ExtensionCollection
     {
         try {
-            $payload = ['plugins' => array_map(static fn (ExtensionStruct $e) => [
+            $payload = ['plugins' => array_map(static fn (ExtensionStruct $e): array => [
                 'name' => $e->getName(),
                 'version' => $e->getVersion(),
             ], $extensions->getElements())];

@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Elasticsearch\Admin\Indexer;
 use Doctrine\DBAL\Connection;
 use OpenSearchDSL\Search;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\ProductDefinition;
@@ -26,6 +27,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Elasticsearch\Admin\Indexer\ProductAdminSearchIndexer;
 use Shopware\Elasticsearch\Framework\ElasticsearchFieldBuilder;
 
@@ -41,7 +43,7 @@ class ProductAdminSearchIndexerTest extends TestCase
     protected function setUp(): void
     {
         $this->searchIndexer = new ProductAdminSearchIndexer(
-            static::createStub(Connection::class),
+            $this->getConnection(),
             static::createStub(IteratorFactory::class),
             static::createStub(EntityRepository::class),
             static::createStub(ElasticsearchFieldBuilder::class),
@@ -102,6 +104,25 @@ class ProductAdminSearchIndexerTest extends TestCase
         static::assertSame($result['total'], $data['total']);
     }
 
+    public function testAutoIncrementMapping(): void
+    {
+        static::assertSame(['type' => 'long'], $this->searchIndexer->mapping([])['properties']['autoIncrement'] ?? null);
+        static::assertContains('autoIncrement', $this->searchIndexer->getSupportedSearchFields());
+        static::assertContains('product.autoIncrement', $this->searchIndexer->getSupportedSearchFields());
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testAutoIncrementIsExcludedBefore68(): void
+    {
+        static::assertArrayNotHasKey('autoIncrement', $this->searchIndexer->mapping([])['properties'] ?? []);
+        static::assertNotContains('autoIncrement', $this->searchIndexer->getSupportedSearchFields());
+
+        $id = '809c1844f4734243b6aa04aba860cd45';
+        $documents = $this->searchIndexer->fetch([$id]);
+
+        static::assertArrayNotHasKey('autoIncrement', $documents[$id]);
+    }
+
     public function testFetching(): void
     {
         $connection = $this->getConnection();
@@ -123,6 +144,7 @@ class ProductAdminSearchIndexerTest extends TestCase
         $document = $documents[$id];
 
         static::assertSame($id, $document['id']);
+        static::assertSame(3000000000, $document['autoIncrement']);
         static::assertSame('tag sw1000299 4572324423421 m-100 809c1844f4734243b6aa04aba860cd45', $document['text']);
         static::assertSame('sw1000299 keywords', $document['textBoosted']);
         static::assertSame(['product'], $document['completion']);
@@ -246,6 +268,23 @@ class ProductAdminSearchIndexerTest extends TestCase
         static::assertSame([$productId], $this->searchIndexer->getUpdatedIds($event));
     }
 
+    public function testGetUpdatedIdsIgnoresDeletedDocumentsWithoutChangeSet(): void
+    {
+        $productId = Uuid::randomHex();
+        $documentId = Uuid::randomHex();
+
+        $event = $this->createWrittenEvent([
+            new EntityWrittenEvent('product_document', [
+                new EntityWriteResult($documentId, ['id' => $documentId, 'versionId' => Defaults::LIVE_VERSION], 'product_document', EntityWriteResult::OPERATION_DELETE),
+            ], Context::createDefaultContext()),
+            new EntityWrittenEvent('product', [
+                new EntityWriteResult($productId, ['id' => $productId, 'versionId' => Defaults::LIVE_VERSION], 'product', EntityWriteResult::OPERATION_UPDATE),
+            ], Context::createDefaultContext()),
+        ]);
+
+        static::assertSame([], $this->searchIndexer->getUpdatedIds($event));
+    }
+
     public function testGetUpdatedIdsContainsTheVariantsOfProductsWithChangedDocuments(): void
     {
         $productId = Uuid::randomHex();
@@ -312,6 +351,42 @@ class ProductAdminSearchIndexerTest extends TestCase
         ]);
 
         static::assertSame([$productId], $indexer->getUpdatedIds($event));
+    }
+
+    public function testGetUpdatedIdsKeepsTheVariantsOfLargeFamiliesThatAreWrittenWithTheDocument(): void
+    {
+        $productId = Uuid::randomHex();
+        $documentId = Uuid::randomHex();
+        $writtenVariantId = Uuid::randomHex();
+        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, ProductIndexer::UPDATE_IDS_CHUNK_SIZE - 1));
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturnOnConsecutiveCalls($variantIds, [$writtenVariantId]);
+
+        $indexer = new ProductAdminSearchIndexer(
+            $connection,
+            static::createStub(IteratorFactory::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(ElasticsearchFieldBuilder::class),
+            100
+        );
+
+        $event = $this->createWrittenEvent([
+            new EntityWrittenEvent('product_document', [
+                new EntityWriteResult($documentId, [
+                    'id' => $documentId,
+                    'versionId' => Defaults::LIVE_VERSION,
+                    'productId' => $productId,
+                    'productVersionId' => Defaults::LIVE_VERSION,
+                ], 'product_document', EntityWriteResult::OPERATION_INSERT),
+            ], Context::createDefaultContext()),
+            new EntityWrittenEvent('product', [
+                new EntityWriteResult($productId, [], 'product', EntityWriteResult::OPERATION_UPDATE),
+                new EntityWriteResult($writtenVariantId, ['weight' => 2.5], 'product', EntityWriteResult::OPERATION_UPDATE),
+            ], Context::createDefaultContext()),
+        ]);
+
+        static::assertSame([$productId, $writtenVariantId], $indexer->getUpdatedIds($event));
     }
 
     public function testGetUpdatedIdsCountsVariantsWithOwnDocumentsOnceForTheFamilySize(): void
@@ -491,6 +566,159 @@ class ProductAdminSearchIndexerTest extends TestCase
         });
     }
 
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     */
+    public static function inheritedChangeProvider(): iterable
+    {
+        yield 'active' => ['product', ['active' => false]];
+        yield 'cover' => ['product', ['coverId' => Uuid::randomHex()]];
+        yield 'manufacturer' => ['product', ['manufacturerId' => Uuid::randomHex()]];
+        yield 'price' => ['product', ['price' => []]];
+        yield 'release date' => ['product', ['releaseDate' => '2026-11-23 00:00:00.000']];
+        yield 'name' => ['product_translation', ['name' => 'Drill']];
+        yield 'custom search keywords' => ['product_translation', ['customSearchKeywords' => ['drill']]];
+        yield 'category' => ['product_category', ['categoryId' => Uuid::randomHex()]];
+        yield 'visibility' => ['product_visibility', ['salesChannelId' => Uuid::randomHex()]];
+        yield 'media' => ['product_media', ['mediaId' => Uuid::randomHex()]];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    #[DataProvider('inheritedChangeProvider')]
+    public function testGetUpdatedIdsContainsTheVariantsOfProductsWithChangedInheritedFields(string $entity, array $payload): void
+    {
+        $productId = Uuid::randomHex();
+        $variantId = Uuid::randomHex();
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn([$variantId]);
+
+        $indexer = new ProductAdminSearchIndexer(
+            $connection,
+            static::createStub(IteratorFactory::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(ElasticsearchFieldBuilder::class),
+            100
+        );
+
+        $primaryKey = match ($entity) {
+            'product_translation' => ['productId' => $productId, 'productVersionId' => Defaults::LIVE_VERSION, 'languageId' => Defaults::LANGUAGE_SYSTEM],
+            'product_category' => ['productId' => $productId, 'productVersionId' => Defaults::LIVE_VERSION, 'categoryId' => Uuid::randomHex(), 'categoryVersionId' => Defaults::LIVE_VERSION],
+            'product_visibility', 'product_media' => Uuid::randomHex(),
+            default => $productId,
+        };
+
+        if (\in_array($entity, ['product_visibility', 'product_media'], true)) {
+            $payload['productId'] = $productId;
+        }
+
+        $event = $this->createWrittenEvent([
+            new EntityWrittenEvent($entity, [
+                new EntityWriteResult($primaryKey, $payload, $entity, EntityWriteResult::OPERATION_UPDATE),
+            ], Context::createDefaultContext()),
+        ]);
+
+        static::assertSame([$productId, $variantId], $indexer->getUpdatedIds($event));
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     */
+    public static function notInheritedChangeProvider(): iterable
+    {
+        yield 'product number' => ['product', ['productNumber' => 'SW1000']];
+        yield 'ean' => ['product', ['ean' => '4572324423421']];
+        yield 'manufacturer number' => ['product', ['manufacturerNumber' => 'M-100']];
+        yield 'stock' => ['product', ['stock' => 5]];
+        yield 'tag' => ['product_tag', ['tagId' => Uuid::randomHex()]];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    #[DataProvider('notInheritedChangeProvider')]
+    public function testGetUpdatedIdsDoesNotLoadVariantsForFieldsTheyDoNotInherit(string $entity, array $payload): void
+    {
+        $productId = Uuid::randomHex();
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('fetchFirstColumn');
+
+        $indexer = new ProductAdminSearchIndexer(
+            $connection,
+            static::createStub(IteratorFactory::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(ElasticsearchFieldBuilder::class),
+            100
+        );
+
+        $primaryKey = $entity === 'product_tag'
+            ? ['productId' => $productId, 'productVersionId' => Defaults::LIVE_VERSION, 'tagId' => Uuid::randomHex()]
+            : $productId;
+
+        $event = $this->createWrittenEvent([
+            new EntityWrittenEvent($entity, [
+                new EntityWriteResult($primaryKey, $payload, $entity, EntityWriteResult::OPERATION_UPDATE),
+            ], Context::createDefaultContext()),
+        ]);
+
+        static::assertSame([$productId], $indexer->getUpdatedIds($event));
+    }
+
+    public function testGetUpdatedIdsKeepsTheVariantsOfLargeFamiliesThatAreWrittenWithAnInheritedChange(): void
+    {
+        $productId = Uuid::randomHex();
+        $writtenVariantId = Uuid::randomHex();
+        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, ProductIndexer::UPDATE_IDS_CHUNK_SIZE - 1));
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturnOnConsecutiveCalls($variantIds, [$writtenVariantId]);
+
+        $indexer = new ProductAdminSearchIndexer(
+            $connection,
+            static::createStub(IteratorFactory::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(ElasticsearchFieldBuilder::class),
+            100
+        );
+
+        $event = $this->createWrittenEvent([
+            new EntityWrittenEvent('product', [
+                new EntityWriteResult($productId, ['active' => false], 'product', EntityWriteResult::OPERATION_UPDATE),
+                new EntityWriteResult($writtenVariantId, ['weight' => 2.5], 'product', EntityWriteResult::OPERATION_UPDATE),
+            ], Context::createDefaultContext()),
+        ]);
+
+        static::assertSame([$productId, $writtenVariantId], $indexer->getUpdatedIds($event));
+    }
+
+    #[DisabledFeatures(['ENABLE_OPENSEARCH_FOR_ADMIN_API'])]
+    public function testGetUpdatedIdsDoesNotLoadVariantsWithoutTheAdminOpenSearch(): void
+    {
+        $productId = Uuid::randomHex();
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('fetchFirstColumn');
+
+        $indexer = new ProductAdminSearchIndexer(
+            $connection,
+            static::createStub(IteratorFactory::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(ElasticsearchFieldBuilder::class),
+            100
+        );
+
+        $event = $this->createWrittenEvent([
+            new EntityWrittenEvent('product', [
+                new EntityWriteResult($productId, ['active' => false], 'product', EntityWriteResult::OPERATION_UPDATE),
+            ], Context::createDefaultContext()),
+        ]);
+
+        static::assertSame([$productId], $indexer->getUpdatedIds($event));
+    }
+
     public function testGlobalCriteria(): void
     {
         $indexer = new ProductAdminSearchIndexer(
@@ -577,7 +805,7 @@ class ProductAdminSearchIndexerTest extends TestCase
     }
 
     /**
-     * @param list<EntityWrittenEvent<string>> $events
+     * @param list<EntityWrittenEvent<array<string, string>|string>> $events
      */
     private function createWrittenEvent(array $events): EntityWrittenContainerEvent
     {
@@ -597,6 +825,7 @@ class ProductAdminSearchIndexerTest extends TestCase
                 array_merge([
                     'id' => '809c1844f4734243b6aa04aba860cd45',
                     'name' => 'Product',
+                    'autoIncrement' => '3000000000',
                     'translatedNames' => json_encode([
                         ['languageId' => $languageId, 'name' => 'Product'],
                     ]),

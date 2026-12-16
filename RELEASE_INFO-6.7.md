@@ -24,6 +24,81 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### `SalesChannelApiTestBehaviour` creates its customers without running flows
+
+Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.
+
+### Partial reads load inherited to-many associations of variants
+
+A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.
+When a partial read requests such an association with inheritance enabled, `parentId` is now loaded as well, and it is part of the partial result.
+This also applies when the association is read through a to-one association, for example `product.prices.quantityStart` on an order line item.
+
+### New company address blocks in letter header document template
+
+The following new blocks have been added to the `letter_header.html.twig` document template for easier customization of the company address side info parts:
+
+- `document_side_info_company_name`
+- `document_side_info_company_address`
+
+### Cheapest-price blob storage
+
+Product indexing now also writes serialized cheapest prices to `product.cheapest_price_blob`.
+The legacy `cheapest_price` column remains authoritative throughout 6.7 so old and new application instances can share the database during deployment.
+Reads use the blob only when the legacy value is NULL, using the same storage selection in 6.7 and 6.8.
+The migration adds the nullable blob column with `ALGORITHM=INSTANT` and fails rather than falling back to a table rebuild when instant DDL is unavailable.
+Operators with customized schemas must arrange the column addition before retrying that migration if their database cannot add it instantly.
+In 6.8, indexing writes the blob and clears the legacy value atomically; reads keep using a non-null legacy value until that product is indexed.
+The remaining data migration and removal of the legacy column are scheduled for 6.9.
+### Guest customers get their own HTTP cache hash
+
+With `CACHE_REWORK`, guest customers and registered customers of the same customer group shared one `sw-cache-hash`, so cached ESI fragments such as the account menu could show the wrong session state.
+Guest customers now receive their own cache permutation.
+The `logged-in` part of `HttpCacheCookieEvent` is `guest` for them, next to `logged-in` and `not-logged-in`.
+Subscribers that compare this part against `logged-in` need to handle `guest` as well.
+
+### Ignore own tables in `dal:validate`
+
+`dal:validate` reports every database table without an entity definition.
+Tables that a plugin or project manages without the DAL, for example logs or sync state, can now be excluded with the new `shopware.dal.validation.ignored_tables` option:
+
+```yaml
+shopware:
+    dal:
+        validation:
+            ignored_tables:
+                - my_plugin_log
+```
+
+Plugins can ship the option in their own `Resources/config/packages/*.yaml`; the lists of all files are merged.
+The tables Shopware itself manages without the DAL, for example `cart` or `messenger_messages`, are now in the same list in Shopware's own `shopware.yaml`, so a project or plugin list adds to them and does not replace them.
+
+### `dal:migration:create` creates translation and mapping migrations and accepts a plugin name
+
+`dal:migration:create` has three new options:
+
+- `--plugin` (`-p`) takes a plugin name, or a unique prefix of it, instead of `--bundle` and `--namespace`, like `database:create-migration`.
+- `--auto-translation` also creates migrations for the translation definitions of the given entities.
+- `--auto-mapping` also creates migrations for the mapping definitions of their many-to-many associations.
+
+The additional migrations get later timestamps, so they run after the tables they reference.
+Foreign keys of mapping definitions use `ON DELETE CASCADE`, like those of translation definitions, because their key columns are `NOT NULL`.
+
+```bash
+bin/console dal:migration:create --plugin=SwagExample --auto-translation --auto-mapping swag_example
+```
+
+### Extension field classes in migration generation
+
+`dal:migration:create` stops with an error for a field class from an extension that extends a registered DAL field, such as `JsonField`, and is not registered itself.
+Such fields now use the column type of their closest registered parent, so the command generates the migration.
+
+### Check a criteria for any filter type by field
+
+`Criteria::hasFilter()` checks whether the criteria has a top-level filter of the given class on the given field, e.g. `$criteria->hasFilter(RangeFilter::class, 'stock')`.
+Filters nested in a `MultiFilter` and post filters are not checked.
+`Criteria::hasEqualsFilter()` is deprecated and will be removed in 6.9, use `$criteria->hasFilter(EqualsFilter::class, $field)` instead.
+
 ### Larger batches for dynamic product group rebuilds
 
 Dynamic product group rebuilds use batches of up to 50,000 matching products per language.
@@ -33,6 +108,11 @@ Larger batches reduce query round trips and increase peak memory per batch.
 ### Rule Builder: new "Item with longest and shortest side" condition
 
 A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartLineItemDimensionLongestAndShortest`) was added. It matches the cart against the longest side plus the shortest side of each individual line item. This condition allows for more precise shipping rules based on the dimensions of the items in the cart.
+
+### Numeric strings in rule conditions are deprecated
+
+Passing numeric strings to rule condition fields that use `RuleConstraints::float()` is deprecated.
+When creating or updating these conditions through an extension or the Admin API, send numbers, for example `12.5` in place of `"12.5"` for a cart amount.
 
 ### Twig loader cache keys are cached per request
 
@@ -54,6 +134,34 @@ An extension that copies them into its own `Required` field needs the flag there
 ```
 
 The shipped customer and order mail templates, the mail recipient names, the Storefront account pages, the document buyer name and the Administration lists use the display name now. Two migrations rewrite the shipped mail templates a shop has not edited. A template of your own that greets by name needs the same change.
+
+### Doctrine DBAL 4.6
+
+Shopware now requires Doctrine DBAL 4.6, which speeds up SQL parameter parsing.
+`dal:migration:create` now explicitly sets the `utf8mb4_unicode_ci` collation when generating a new table.
+Extensions that use DBAL schema introspection to convert date or time columns to PHP values now receive `DateTimeImmutable` instances.
+See the [DBAL 4.6 upgrade notes](https://github.com/doctrine/dbal/blob/4.6.0/UPGRADE.md#upgrade-to-46) for the affected types and migration guidance.
+
+### Password recovery tokens are no longer stored in plaintext with `v6.8.0.0`
+
+With the `v6.8.0.0` feature flag active, and by default in 6.8, `customer_recovery.hash` holds a keyed digest of the recovery token instead of the token itself.
+A copy of the database no longer yields a usable reset link.
+The link the customer receives is unchanged.
+The recovery of admin users changed with 6.7.17.1 already, see the security fixes of that version.
+
+Nothing changes for shops and extensions that reset passwords through the Store API or the Storefront form.
+You are affected if your code:
+
+- writes `customer_recovery` rows itself, or looks a row up by the token.
+  With the flag active such rows are not accepted and such lookups find nothing.
+  Use the new `CustomerRecoveryService`; it works with and without the flag, so you can migrate now.
+- reads `getHash()` of a recovery entity, for example in a custom mail template.
+  It returns the digest; build links from `resetUrl` as the core templates do.
+- passes the token to `CustomerException::customerNotFoundByHash()`, `customerRecoveryHashExpired()` or the constructors of these exceptions.
+  The `$hash` parameter is deprecated, and the token no longer appears in the message or the parameters.
+
+A reset requested before the flag was enabled, or before a rotation of `APP_SECRET`, has to be requested again.
+The 6.8 upgrade guide has the details and examples.
 
 ### Locale codes in translations resolve to the system language first
 
@@ -87,6 +195,28 @@ Reindexing or updating media shared by many products uses bounded batches to red
 Large updates can call `CacheInvalidator::invalidate()` multiple times, and dispatch multiple `InvalidateCacheEvent` events when invalidation is immediate.
 Delayed invalidation still requires enough capacity to store and process the resulting tags.
 
+### Covering index for media ID scans
+
+The migration adds a secondary index on `media(id)` for DAL indexing jobs.
+Allow time and disk space for the online index build on large catalogs.
+For non-versioned entities iterated by a single UUID `id`, extensions can pass the name of an ID-only secondary index to `new PrimaryKey(iterationIndex: 'idx_example_id')`.
+
+### Indexes for the payment and delivery status filters in the order list
+
+Filtering the Administration order list by payment or delivery status read the whole `order` table on large shops.
+The migration adds `idx.order.primary_order_transaction` on `order(primary_order_transaction_id, primary_order_transaction_version_id)` and `idx.order.primary_order_delivery` on `order(primary_order_delivery_id, primary_order_delivery_version_id)`.
+It builds them online with `ALGORITHM=INPLACE, LOCK=NONE` and skips an index when another index on `order` already starts with the same two columns.
+The build waits for running queries on `order` to finish, and new queries on `order` (including checkout) wait behind it in the meantime.
+On large shops, run it at a quiet time or create the indexes before the update:
+
+```sql
+ALTER TABLE `order`
+    ADD INDEX `idx.order.primary_order_transaction` (`primary_order_transaction_id`, `primary_order_transaction_version_id`),
+    ADD INDEX `idx.order.primary_order_delivery` (`primary_order_delivery_id`, `primary_order_delivery_version_id`),
+    ALGORITHM=INPLACE,
+    LOCK=NONE;
+```
+
 ### Sort collections using precomputed values
 
 `Collection::sortBy($compute, $flags)` computes each element's sort value once and sorts the collection in place while preserving keys.
@@ -109,6 +239,14 @@ The regular 6.7 migration clears cached values in `media.thumbnails_ro` in batch
 During a rolling deployment, instances still running the previous version can return empty thumbnail collections for cleared rows, and old media indexer workers can repopulate the cache.
 On large media catalogs, allow time for the database writes and subsequent InnoDB purge.
 
+### UUID cursor pagination for entity indexing
+
+With either the `v6.8.0.0` or `PERFORMANCE_TWEAKS` feature flag enabled, indexing iterators use UUID cursors for entities whose only primary key is `id`, avoiding increasing row offsets during large rebuilds such as the Administration media search index.
+This becomes the default in Shopware 6.8.
+Extensions consuming `IterableQuery::getOffset()` or entity indexing messages must treat the offset as an opaque cursor that can contain a hex UUID string as well as an integer.
+Previously queued row-offset cursors remain supported.
+Update all indexing workers before starting new indexing runs that produce UUID cursors.
+
 ### Search config cache is kept per language
 
 `CachedSearchConfigLoader` now caches the search config per language id chain and tags each entry with `CachedSearchConfigLoader::CACHE_KEY`.
@@ -122,10 +260,28 @@ Invalidate the tag instead.
 DAL writes avoid redundant database queries for versioned entities and translations.
 Local benchmarks on a catalogue with three million products showed approximately 20% lower write times without indexing on MySQL and MariaDB.
 
+### Hydrator overrides and optimized hydration paths
+
+Generated hydrators such as `ProductHydrator` no longer call `EntityHydrator::translate()`, so overrides of that method in their subclasses are no longer invoked.
+The single-language fast path for standard translated custom fields without inheritance bypasses `EntityHydrator::mergeJson()`, so overrides are not invoked on that path.
+Review custom hydrator subclasses that rely on either override.
+
 ### Import updates existing one-to-one associations without their id
 
 The import now updates the existing entity of a one-to-one association whose foreign key lives on the associated entity, for example `order.orderCustomer` or an entity extension referencing `product_id`, when the CSV contains the parent's id but leaves out the associated entity's id or leaves its column empty.
 Before, it tried to create a second associated entity and the row failed.
+
+### Delegated user profile updates
+
+Admin API callers with `user:update` can update other users' profile fields and non-administrator usernames again.
+Changing another user's password or email still requires administrator privileges.
+Changing an existing administrator's username or active state also requires administrator privileges.
+The delegated user-management boundary is documented in [the authorization decision](adr/2026-12-03-delegated-user-management-boundary.md).
+Restrictions on deleting users and managing their access keys remain unchanged.
+The user field `lastUpdatedPasswordAt` is server-managed and write-protected.
+API clients must omit it from user write payloads.
+The `mcpAllowlist` fields on users and integrations are write-protected.
+API clients must update them through the dedicated MCP allowlist endpoints, which require both the allowlist action privilege and the corresponding entity update privilege.
 
 ### Moving a category re-indexes its products
 
@@ -147,12 +303,117 @@ Inline `when@prod` and `when@test` blocks in bundle and plugin configuration now
 PHP configuration files also receive the current environment through `$container->env()`.
 Check existing environment-specific configuration that was previously ignored, including Monolog handler levels.
 
+### Product comparison exports can include inactive products
+
+Product comparison exports have a new switch "Export inactive products", stored in the new `includeInactiveProducts` field of the `product_export` entity.
+When it is on, the export also contains inactive products that are visible in the storefront sales channel, for scheduled, live and CLI generation and for the preview.
+It is off by default, so existing exports do not change.
+The default templates derive availability from stock only, so an inactive product in stock is exported as available; check `product.active` in the template to mark it as unavailable.
+Plugins that add their own `ProductAvailableFilter` in a `ProductExportProductCriteriaEvent` subscriber to export inactive products can use the switch instead.
+The `--include-inactive` option of `product-export:generate` is unchanged: it still only selects exports of inactive sales channels.
+
 ### Regenerating a document keeps its deep link and its stored files
 
 `DocumentGenerator::generate()` with the id of an existing document now keeps the document's deep link code and its stored PDF and HTML files, and renders only the file type that is missing.
 While a stored file is kept, the document also keeps its order version and config.
 The missing file is rendered from the current order.
 To get fresh files for an existing document, generate a new document instead of regenerating it.
+### Company tax exemption accepts VAT IDs from other EU member states
+
+The new *Shop owner's country* setting in Settings > Basic information (`core.basicInformation.sellerCountryId`, per sales channel) names the EU member state the goods are dispatched from.
+While it is empty or lies outside the EU, the exemption works as before.
+Administrators allowed to change the system settings see a one-time notification after the update that asks them to set it.
+New installations get no notification and have to set it themselves.
+
+For EU deliveries with *Tax-free (B2B)* enabled for the delivery country:
+
+- A VAT ID of any other EU member state is exempt.
+- A delivery within the shop owner's country is never exempt.
+- A customer with a VAT ID of the shop owner's country is not exempt and is taxed with the tax rules of the shop owner's country instead of the delivery country.
+- Invoices, cancellation invoices and credit notes print the intra-community delivery note for exactly the orders the cart exempted, together with the customer's VAT ID, also with *Display customer VAT ID* off.
+- Their ZUGFeRD and XRechnung XML uses VAT category `K` with the exemption reason code `VATEX-EU-IC` and the text "Intra-community supply", and contains the customer's VAT ID and the delivery address, also with the *"intra-Community delivery" label* setting off.
+  The XML keeps VAT category `Z` as before if the document settings have no *VAT-ID*, if none of the VAT IDs saved on the order is a VAT ID of an EU member state with its country code in front, or if the shipping address has no zip code.
+
+*Tax-free (B2C)* is unaffected, except that a private customer's cart whose products are all digital reads it from the billing country.
+
+Digital products are not physically shipped.
+For a cart whose products are all digital (`product.type` is `digital`), the rules above therefore read the billing address instead of the shipping address, if the shop owner's country is in the EU.
+A custom line item counts like a product: unless its `productType` payload is `digital`, it is shipped and the cart keeps the shipping address.
+Such a cart of a business customer is taxed with the tax rules and the *Tax-free (B2B)* setting of the billing country, also if that country is outside the EU or has *Tax-free (B2B)* disabled.
+Such a cart of a private customer is taxed with the tax rules and the *Tax-free (B2C)* setting of the billing country.
+A tax-free shipping address never exempts it, because the order has no shipping address a document could state.
+All other carts keep the shipping address.
+The order recalculation in the Administration decides such orders by the order's billing address.
+Invoices, cancellation invoices and credit notes of such an order of a business customer print the note "Reverse charge" (German "Steuerschuldnerschaft des Leistungsempfängers") and the customer's VAT ID instead of the intra-community delivery note, if the cart exempted the order for an EU billing country.
+The VAT ID is printed even with *Display customer VAT ID* off.
+The *"intra-Community delivery" label* document setting switches both notes.
+The ZUGFeRD and XRechnung XML of these documents uses VAT category `AE` with the exemption reason code `VATEX-EU-AE` and the text "Reverse charge", and contains the customer's VAT ID, also with the *"intra-Community delivery" label* setting off.
+It keeps VAT category `Z` as before if the document settings have no *VAT-ID* or if none of the VAT IDs saved on the order starts with the code of an EU member state.
+
+Limitations:
+
+- The goods are assumed to leave from one country per sales channel.
+  Warehouses in other countries are not covered.
+- A VAT ID of the shop owner's country wins over every other VAT ID of the customer, because an order does not record which VAT ID the customer used.
+- The ZUGFeRD and XRechnung XML of tax-free orders that are neither intra-community deliveries nor reverse-charge orders of digital products, for example orders to third countries or of tax-free customer groups, keeps VAT category `Z`.
+- Apart from the billing address, digital products follow the same rules as goods.
+- A cart with physical and digital products is decided by the shipping address.
+- Product prices outside the cart, for example in listings and on detail pages, use the shipping address for digital products as well.
+
+Plugins can lift the first two with the extension events below.
+
+Independently of the setting:
+
+- A customer counts as a business based on `accountType` instead of a non-empty `company`.
+- `store-api/account/register` and `store-api/account/change-profile` accept a VAT ID of any EU member state for an EU billing country with *Check VAT ID pattern* enabled.
+  The Storefront registration and profile forms check the same rule while the customer types.
+- The Administration blocks saving a business customer whose VAT ID is missing although required, or does not match with *Check VAT ID pattern* enabled.
+- The new `customer.vatIdCountryId` field (association `vatIdCountry`) holds the country of the first VAT ID and is updated on every write of `vatIds`.
+  It is not available via the Store API.
+  Existing customers keep `null` until their VAT IDs are written again.
+- The cart hash also covers the active billing and shipping address (id, country, country state, zip code, city) and the customer's account type, company and VAT IDs.
+
+For extension developers:
+
+- Two extension events decide the exemption, the tax country and how documents state the exemption:
+  - `ResolveDispatchCountryExtension` (`checkout.tax.resolve-dispatch-country`) returns the id of the country the goods are dispatched from.
+  - `ResolveVatIdsExtension` (`checkout.tax.resolve-vat-ids`) returns the VAT IDs that count, by default all VAT IDs of the customer, or the ones saved on the order for documents.
+
+  Both carry the sales channel id, the `taxCountry`, the customer and, for documents, the order.
+  The `taxCountry` is the delivery country.
+  When a customer's billing address is not the shipping address, `ResolveDispatchCountryExtension` is dispatched once more with the billing country as `taxCountry`, for a business customer `ResolveVatIdsExtension` as well.
+  Only a cart whose products are all digital uses that result.
+  Documents of a business customer's order whose products are all digital dispatch them with the order's billing country.
+  The tax rules are fixed when the sales channel context is built, before there is a cart, so the cart content cannot decide the dispatch country.
+- `AbstractDocumentRenderer::isAllowIntraCommunityDelivery()` and `isValidVat()` are deprecated and will be removed in 6.8.0.
+  Custom document renderers should inject the new public service `IntraCommunityTaxResolver` and call `isIntraCommunityDelivery($order)` instead; it only returns `true` for tax-free orders.
+  It returns `false` for orders of business customers whose products are all digital, which print the reverse-charge note instead if the shop owner's country is in the EU: call `isReverseCharge($order)` for those and pass the result to the templates as `reverseCharge`.
+- E-invoices take the intra-community decision from `isIntraCommunityDelivery()`, and for orders whose cart was decided by the billing address the reverse-charge decision from the same rules applied to the billing address.
+  Both write the first VAT ID returned by `ResolveVatIdsExtension` that starts with the code of an EU member state as the buyer's VAT ID.
+  Extensions that set VAT category `K` or `AE`, the buyer's VAT ID or the delivery address themselves, for example in a `ZugferdInvoiceGeneratedEvent` listener, should remove that workaround, otherwise the XML may contain them twice.
+- The new Twig block `document_reverse_charge` in `documents/includes/payment_shipping.html.twig` prints the reverse-charge note (snippet `document.reverseCharge`) when `config.reverseCharge` is `true`.
+- `TaxDetector` has a new constructor argument.
+  Decorate `AbstractTaxDetector` instead of replacing the service.
+- Templates overriding the `document_recipient` block should read `customer.vatIds` instead of `customer.customer.vatIds`.
+- The Storefront form validation reads `data-form-validation-<rule>-message` before `data-form-validation-error-message`.
+  Themes overriding `address-personal-vat-id.html.twig` should switch to `data-form-validation-pattern-message` and keep the new `data-eu-vat-id-patterns` attribute.
+- The new Twig function `sw_eu_vat_id_patterns()` returns the VAT ID patterns of all EU member states.
+- `CountryStateSelectPlugin::_getFormFieldToggleInstance()` and `_onFormFieldToggleChange()` are deprecated and will be removed in 6.8.0.
+
+### Documents and order flows use the order language whatever the Administration content language
+
+Document renderers now load the order in its own language, then that language's parent, then the system language.
+Flows and other listeners of order, transaction, delivery, capture and capture refund status changes get the same language chain in their context.
+App webhooks for these events send order data translated through that chain.
+The content language selected in the Administration is no longer part of that fallback, so translated data such as country, shipping method and payment method names no longer goes missing when that language has no translation.
+Status mails are no longer refused when that language has no translation of the mail template.
+A custom renderer that extends `AbstractDocumentRenderer` can build the same chain from a `getOrdersLanguageId()` row with `getOrderLanguageIdChain()`.
+
+### Flows generate the delivery note of the shipment that changed
+
+When an order has more than one shipment, the Flow Builder action "Generate document" (`action.generate.document`) creates the delivery note of the shipment the flow carries as `orderDelivery`, for example on the delivery state triggers.
+The note lists only that shipment, like a note generated with `custom.orderDeliveryId`.
+Orders with one shipment and flows without a delivery get the note of the whole order as before.
 
 ### Price sorted listings can display the variant that determines the position
 
@@ -242,17 +503,89 @@ For products that did not change, nothing is written to these tables and columns
 The indexed result is unchanged.
 If a database trigger, a binlog based replication or a CDC pipeline observes these tables for row churn, expect far fewer events: unchanged rows are no longer deleted and re-inserted on every run.
 
+### Cache values are read in the format they were written
+
+`CacheValueCompressor::uncompress()` detects whether a stored value is zstd compressed, gzip compressed or plain serialized data, and decodes it accordingly.
+The configured `shopware.cache.compress` and `shopware.cache.compression_method` settings only decide how new values are written.
+Changing these settings no longer requires clearing the object cache.
+A value in an unknown format now throws an `AdapterException` instead of returning `false`.
+
 ### Subscription IDs on `RecurringDataStruct`
 
 `RecurringDataStruct::getSubscriptionIds()` returns the IDs of all subscriptions a payment belongs to.
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### Duplicate input field names inside configuration tabs are deprecated
+
+A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.
+Such fields share one configuration value.
+From v6.8.0.0, `config.xsd` rejects these files, and installing, updating or uninstalling the plugin or app fails, as does loading its configuration page in the Administration.
+Give each input field a unique name across all cards and tabs.
+
+### OpenAPI builders become internal
+
+The classes `OpenApiSchemaBuilder`, `OpenApiPathBuilder` and `OpenApiDefinitionSchemaBuilder` in `Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi` become internal with 6.8.
+`DeactivateValidationAnalysis` in the same namespace is deprecated and removed with 6.8 without replacement.
+Extensions should contribute API schema through the bundle schema JSON files under `Resources/Schema/` instead of calling or overriding the builders.
+
+### Admin search indexers can be switched off at runtime
+
+`AbstractAdminIndexer::isEnabled()` decides whether an Administration search indexer is used.
+It returns `true` by default.
+Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
+Use it for indexers that depend on a license or a setting that can change without a container rebuild.
+
+### Elasticsearch counts distinct values in `CountAggregation`
+
+With Elasticsearch or OpenSearch, a `CountAggregation` now counts distinct values, like the database search does.
+It used to count every value, so the result can be smaller than before when values repeat.
+The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
+Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
+
 ## API
+
+### App template priority requires a value when set explicitly
+
+Stored `template_load_priority` `null` values of the `app` database table are replaced with `0`.
+If you write app records directly through the DAL or SQL, pass an integer for the template priority or omit the field on create to use `0`.
+This should really be an edge-case, as services like the `AppManager` are meant to be used for handling apps.
+
+### Store API cookie groups can omit the YouTube and Vimeo entries
+
+`GET /store-api/cookie-groups` no longer returns the `youtube-video` and `vimeo-video` entries for a sales channel where `core.basicInformation.hideYoutubeVideoCookieEntry` or `core.basicInformation.hideVimeoVideoCookieEntry` is enabled.
+If both are enabled and no extension adds entries, the comfort features group is missing entirely.
+Headless frontends that render the cookie consent from this response should not expect these entries.
+
+### Product export validation status change
+
+With the next major `POST /api/_action/product-export/validate` returns HTTP 422 when the export renders but fails validation.
+Read the rendered export from `content` and the validation messages from `errors[].message`.
+
+### Sales channel short name validation
+
+Sales channel writes now return a field-level validation error when `shortName` exceeds 45 characters, before the write reaches the database.
+
+### Store API can return explicit `null` values
+
+Store API responses can now include `null` for `addressFormat`, `customerTax`, and `companyTax` on countries and `hreflangActive` on sales channels.
+Clients that check for missing keys should also handle explicit `null` values.
+
+### Required boolean fields reject `null`
+
+Admin API writes that send `null` for a required boolean field, now return HTTP 400 with a validation error that identifies the field.
+Send `true` or `false` when setting these fields.
 
 ### Payment change of orders with payment-bound promotions
 
 `POST /store-api/order/payment` returns 403 `CHECKOUT__ORDER_PAYMENT_METHOD_NOT_CHANGEABLE` for another payment method when an order promotion depends on the payment method, while a retry with the current payment method still works; offer the change only when `paymentChangeable` is `true`, which needs `checkPromotion` and the `lineItems` association
+
+### Changing an immutable field reports its own error code and a JSON pointer
+
+A write that changes an immutable field, for example `private` of a media or `productId` of a product document, is still rejected with status 400.
+The error now has the code `FRAMEWORK__IMMUTABLE_FIELD_CHANGED` instead of `FRAMEWORK__WRITE_CONSTRAINT_VIOLATION`.
+Its `source.pointer` names the row and the property, for example `/0/productId`, instead of the storage name `product_id`.
+Adjust clients that match this error by the old code or pointer.
 
 ### Guest order lookup and document downloads accept internationalized email domains
 
@@ -270,6 +603,21 @@ The `Media` and `MediaThumbnail` schemas of the Store API now allow `null` for t
 The responses are unchanged.
 If you generate types from the schema, regenerate them and handle `null` for these fields.
 
+### Store API product schema drops a field the responses never send
+
+The `Product` schema of the Store API no longer lists `variantListingConfig`, which the Store API never returned.
+The responses are unchanged.
+If you generate types from the schema, regenerate them and drop reads of `variantListingConfig`, which was always `undefined`.
+
+### Store API OpenAPI schema lists missing entity fields
+
+The Store API OpenAPI schema now lists fields that the responses already contain: the GARAN fields of `Product` (`guaranteeMonths`, `guaranteeConfirmed`, `guaranteeTermsMediaId`, `guaranteeTermsUrl` and `guaranteeTermsMedia`), `Product.documents`, `Document.typeName` and `SalesChannelDomain.isExternalStorefront`.
+The scalar fields are required, because every response carries them; the guarantee fields are `null` when unset.
+`guaranteeTermsMedia` and `documents` stay optional like every other association.
+`Document.typeName` lists the type names Shopware ships, stays open for the types plugins and apps add, and is `null` for a document without a known type.
+If you generate types from the schema, regenerate them.
+Objects you build by hand against these types, such as test fixtures, then need the new required keys.
+
 ### Legal guarantee notice text in the Store API
 
 `GET /store-api/legal-guarantee-notice` also returns `text`, the notice as HTML in the language of `svg`.
@@ -282,7 +630,47 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### Caption files can be linked to videos
+
+`POST /api/_action/media/{mediaId}/video-captions` sets the caption files (WebVTT) of a video.
+Each entry of `captions` takes the `mediaId` of a `.vtt` media file, its `language` as a language tag, an optional `label` and whether it is the `default`.
+An empty list removes all captions.
+At most one caption is the default, without a default players start with captions switched off.
+A caption file belongs to one video, and a video has one caption file per language.
+The video and every newly linked caption file have to be readable for the caller, so a private file cannot be linked through the Admin API.
+
+The captions are stored under `metaData.video.captions` of the video.
+Loaded videos also carry the extension `videoCaptions` in JSON responses and in Twig, where every entry holds `mediaId`, `language`, `label`, `default` and the caption file as `media` with its `url`.
+A private caption file stays linked, its entry has no `media` outside of the system scope.
+Deleting a caption file removes it from its video.
+`media:delete-unused` keeps caption files that are linked to a video.
+
+`POST /api/_action/media/{mediaId}/convert-caption-file` stores a WebVTT copy of a SubRip file (`.srt`) as a new media entity in the same folder and returns its `mediaId`.
+The SubRip file stays unchanged, and the copy of a private file is private as well.
+The SubRip file has to be UTF-8 encoded, files in another encoding like Windows-1252 are rejected.
+The route requires the privileges `media:read` and `media:create`.
+
+`GET /api/_action/media/{mediaId}/video-caption-file` returns the text of a caption file from the API origin, for clients that cannot read the media URL because of missing CORS headers.
+
 ## App System
+
+### Send mails from custom flow events triggered through the API
+
+Custom flow events declared as `MailAware` in `flow.xml` can now use the native "Send mail" action when they are triggered through `POST /api/_action/trigger-event/{eventName}`.
+Pass the recipients as `mailStruct` together with the `salesChannelId`:
+
+```json
+{
+    "mailStruct": {
+        "recipients": { "customer@example.com": "Jane Doe" }
+    },
+    "salesChannelId": "<sales channel ID>"
+}
+```
+
+The mail goes to these recipients when the "Send mail" action uses the recipient "Default".
+The Administration now offers this recipient for app events that are mail aware but not aware of a customer, order, user or customer group.
+The "Send mail" action does not use `bcc` and `cc` of `mailStruct`.
 
 ### Deprecated the old shop ID format
 
@@ -299,6 +687,41 @@ The `recurring` object of the payment payload has a new `subscriptionIds` field 
 It replaces the deprecated `subscriptionId` field.
 
 ## Administration
+
+### User verification before sensitive actions through `userVerificationService`
+
+The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.
+`verify()` returns a promise that resolves with the API context carrying the verified token.
+It opens the verify user modal: a password session confirms its password, an SSO session signs in again at the identity provider in a separate window.
+The promise rejects with a `UserVerificationError` when the user closes the modal.
+Its `isCancelled` property tells that rejection apart from an error of the action itself.
+
+```ts
+this.userVerificationService.verify()
+    .then((context) => this.repository.save(this.entity, context))
+    .catch((error) => {
+        if (!error.isCancelled) {
+            throw error;
+        }
+    });
+```
+
+Extensions that render `sw-verify-user-modal` themselves keep working: on an SSO session the modal offers the identity provider instead of the password and emits `verified` after the sign-in.
+New code should request the verification through the service.
+The core pages for users, roles and the profile no longer render the modal in their templates; the Twig blocks that held it stay in place.
+
+### Captions for videos in the Media module
+
+A video in `Content > Media` has a new `Captions` section in its sidebar, where caption files (WebVTT) from the media library are linked with a language, an optional label and a default.
+A caption file shows its text as preview and the video it is linked to.
+The video player of the sidebar preview offers the linked captions.
+`sw-media-quickinfo`, `sw-media-media-item`, `sw-media-modal-delete` and `sw-media-preview-v2` got new Twig blocks for these parts.
+SubRip files can be linked as well, after a confirmation they are converted to a WebVTT copy.
+`mediaService.assignVideoCaptions(videoId, captions)`, `mediaService.getVideoCaptionFile(captionMediaId)` and `mediaService.convertCaptionFile(subRipMediaId)` call the new API routes.
+### Custom Administration paths are deprecated
+
+Shopware 6.8 hard-codes the path to `/admin` and removes the `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and `shopware_administration.path_name` container parameter.
+If you use a custom path, remove these settings and update your reverse proxy rules and integrations to use `/admin` before upgrading.
 
 ### Address and canonical variant selects load their options page by page in 6.8
 
@@ -375,6 +798,44 @@ Extensions have to be adjusted:
 - `.sw-category-tree-field__results_base` and `.sw-category-tree-field__results_popover` each match two elements: the wrapper inside the field and the dropdown.
   Scope a rule with `.mt-floating-ui__content` to keep it on the dropdown.
 
+### Core components render the Meteor loaders
+
+The components of the Administration render `mt-loader` and `mt-skeleton-bar` instead of the deprecated `sw-loader` and `sw-skeleton-bar`.
+Their loaders carry the classes `.mt-loader`, `.mt-loader__container` and `.mt-loader__element` instead of `.sw-loader`, `.sw-loader__container` and `.sw-loader-element`, and the skeleton bar carries `.mt-skeleton-bar` instead of `.sw-skeleton-bar`.
+Extensions that style or select the old classes inside core components have to use the new ones.
+Acceptance tests that wait for `.sw-loader` inside core components return immediately and have to locate `.mt-loader` instead.
+Jest specs that mount core components and stub or look for `sw-loader` have to use `mt-loader` instead.
+
+`composer run admin:code-mods -- --fix -v 6.7 -p YourPlugin` replaces `sw-loader` and `sw-skeleton-bar` in the templates of your extension.
+It adds `:backdrop="false"` to each converted loader, because `mt-loader` shows a backdrop by default.
+`administration:upgrade-extensions --target=6.8` converts `sw-loader` the same way, with the codemod `mt-loader`.
+
+### Admin OpenSearch insertion-order sorting in 6.8
+
+With the `v6.8.0.0` and `ENABLE_OPENSEARCH_FOR_ADMIN_API` flags enabled, the product, customer and order Admin OpenSearch indexes include `autoIncrement` for insertion-order sorting.
+Rebuild these indexes with `bin/console es:admin:index` when enabling 6.8; see `UPGRADE-6.8.md`.
+
+### Product listing count index
+
+Added `idx.product.parent_type` on `product(parent_id, parent_version_id, type)` to accelerate exact counts in the default product list.
+The migration requires online index creation using `ALGORITHM=INPLACE, LOCK=NONE`.
+On large installations, create this index before the update to keep the update's migration step short:
+
+```sql
+ALTER TABLE `product`
+    ADD INDEX `idx.product.parent_type` (`parent_id`, `parent_version_id`, `type`),
+    ALGORITHM=INPLACE,
+    LOCK=NONE;
+```
+
+The migration detects the existing index and leaves the Administration pagination unchanged.
+
+### Faster default sorting for products, customers and orders
+
+Product, customer and order lists now default to newest database entries first using their indexed insertion order.
+Imported records with historical creation or order dates can appear ahead of records with newer dates.
+Select a date column to restore chronological ordering.
+
 ### Modules can declare child entities
 
 A module manifest can now list entities that belong to its `entity` and have no module of their own in `childEntities`.
@@ -397,6 +858,11 @@ The warning about it is only logged in development builds.
 `sw-order-detail` no longer passes the deprecated `isSaveSuccessful` prop to the routed tabs, such as `sw-order-detail-general` and `sw-order-detail-details`.
 Overrides of these tabs that read the prop get its default `false`.
 The prop is removed in 6.8 without replacement.
+
+### Vite 8 follows the 6.8 major flag
+
+Enabling `V6_8_0_0=1` also activates the Vite 8 toolchain for Administration and extension builds.
+Set `ADMIN_VITE_8=0` explicitly to keep using Vite 6 while testing other 6.8 changes.
 
 ### `createdComponent()` and `updateCriteria()` of the customer list stay
 
@@ -474,8 +940,97 @@ Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement abo
 The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
 `UPGRADE-6.8.md` describes the changes they cover.
 
+### Position identifiers and data sets are part of the public API snapshot
+
+`public-api/index.json` of the Administration now lists the position identifiers and data set ids of the Extension SDK, under `positionIdentifiers` and `dataSets`, each with the components that offer it.
+The `.api.md` report of a component lists them in the sections `position-ids` and `data-sets`.
+A position identifier that gets its value at runtime, such as `positionIdentifier + '__before'`, is a note in the report of its component and is not part of `index.json`.
+The format of the files in `public-api/` can still change while the snapshot is being built.
+
+The repository no longer contains `src/meta/position-identifiers.json` and `src/meta/data-sets.json`, which were never part of the Composer package.
+Tools that read one of them from the repository have to read `public-api/index.json` instead.
+Core contributors run `composer admin:generate-public-api` instead of `composer admin:generate-position-identifier-list` and `composer admin:generate-data-set-list`.
+### `sw-mail-template-index` keeps the `listing` mixin in 6.8
+
+The `listing` mixin, the `term` data property and the `getList()` method of `sw-mail-template-index` are no longer deprecated.
+This reverses their removal announced in 6.7.7.0.
+In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
+
+### Modules and routes are part of the public API snapshot
+
+The Administration now has one `module.api.md` report per core module in `public-api/`, for example `public-api/module/sw-order/module.api.md`.
+It lists the routes of the module with the names and paths they have in the router, and the ids of its navigation entries.
+`public-api/index.json` lists the modules under `modules`, and the route names and navigation ids under `routes` and `navigation`, each with the module that holds it.
+A route or a navigation entry that is marked `@private` itself is left out, with the routes below such a route, while those of a `@private` module are listed.
+The format of the files in `public-api/` can still change while the snapshot is being built.
+### Delivery notes of one shipment in 6.8
+
+With the major feature flag `v6.8.0.0`, the delivery note dialog of the order documents offers "Whole order" or one of the shipments when the order has more than one shipment.
+The shipments are numbered like the delivery cards of the details tab.
+The note of one shipment lists only its items, like a note generated with `orderDeliveryId`.
+Orders with one shipment see no change.
+
+### `mt-radio-group-list` and `mt-radio-group-card-item` are registered globally
+
+The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can now be used in Administration templates without importing them, like the other radio group components.
+
+### Snippet keys are part of the public API snapshot
+
+The Administration now has one `snippet.api.md` report per snippet folder in `public-api/`, for example `public-api/module/sw-order/snippet.api.md`.
+It lists the keys of the English snippets with their placeholders and the number of their plural forms, but not the texts.
+`public-api/index.json` lists the folders under `snippetFiles` and maps every key to the folders that define it under `snippets`.
+A snippet key has no comment for a `@deprecated` marker, so core announces the removal of a key in a `deprecated.json` beside the `en.json` of its folder, for example `{ "sw-order.detail.title": "@deprecated tag:v6.8.0 - Use {@link sw-order.detail.headline} instead." }`.
+The server does not load that file.
+The format of the files in `public-api/` can still change while the snapshot is being built.
+
+### Filters, directives and ACL privileges are part of the public API snapshot
+
+The Administration now has one report per folder that registers filters, directives or ACL privileges in `public-api/`, for example `public-api/app/filter.api.md`, `public-api/app/directive.api.md` and `public-api/module/sw-order/acl.api.md`.
+A filter is listed with its parameters and its return type, a directive by its name, and a privilege as `<key>.<role>`, for example `order.viewer`, with its category and parent, its dependencies and the privileges it grants.
+`public-api/index.json` lists the folders under `filterFiles`, `directiveFiles` and `aclFiles`, and maps every name to the folders that register it under `filters`, `directives` and `privileges`.
+A filter, a directive or a privilege that is marked `@private` itself is left out of the index.
+Core marks a privilege `@private` or `@deprecated` in the comment above its role, or above the `addPrivilegeMappingEntry` call for all roles of the entry.
+A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
+The format of the files in `public-api/` can still change while the snapshot is being built.
+
 ## Storefront
 
+### Storefront sliders respect reduced motion
+
+Image and product sliders and image galleries skip slide animations and disable automatic rotation for shoppers who prefer reduced motion.
+
+### Slider clones skip more focusable elements in the tab order
+
+Cloned slides of `BaseSliderPlugin` and its subclasses (product and gallery sliders) now also take form elements, iframes, `summary` elements and elements with a `tabindex` or `contenteditable` attribute out of the tab order, not only links, buttons and images.
+Clones only exist for sliders with the tiny-slider option `loop` enabled.
+The new plugin option `focusableElementsSelector` holds the selector, with the default `a, button, img, input, select, textarea, iframe, summary, [tabindex], [contenteditable]`.
+Plugins that need further elements skipped can extend it per slider, for example for the CMS product slider:
+
+```twig
+{% block element_product_slider_slider %}
+    {% set productSliderOptions = productSliderOptions|merge({
+        focusableElementsSelector: 'a, button, img, input, select, textarea, iframe, summary, [tabindex], [contenteditable], .my-focusable'
+    }) %}
+    {{ parent() }}
+{% endblock %}
+```
+
+### Shared default address shown as one card in the address book
+
+When a customer's default shipping and default billing address are the same, the account address book now shows one card with both default badges instead of two identical cards.
+If your theme overrides the block `address_item_badge`, also render the billing badge when both `defaultShipping` and `defaultBilling` are set.
+
+### Videos render their caption tracks
+
+Videos with linked caption files render one `<track kind="captions">` per caption, in the CMS video element and wherever `utilities/video.html.twig` is used.
+Videos without player controls render no tracks, because shoppers could not switch the captions off there.
+The track of the default caption carries the `default` attribute, so browsers show it when the video starts.
+The tracks come from the new template `utilities/video-captions.html.twig`, with the new blocks `video_utility_captions` and `element_video_media_captions` around it.
+If you overwrite `video_utility_video` or `element_video_media`, include the template to keep the captions.
+
+The tracks load their file from the new Storefront route `frontend.video.caption` (`/video-caption/{videoId}/{mediaId}`) instead of the media URL, because browsers skip caption tracks from another origin like a CDN.
+Its response carries an `ETag`, so browsers that already have the file get a `304 Not Modified`.
+The route serves the text of every caption file that is linked to a video, also of a private file.
 ### Stable JSON-LD identifiers
 
 With `JSON_LD_DATA` enabled, product, category, and landing page identifiers now use technical URLs instead of SEO URLs.
@@ -501,6 +1056,13 @@ The format comes from the new snippet `general.pagination.metaPageSuffix`, set i
 The notice SVGs are now `aria-hidden`, and the notice link is described by the notice's text, visually hidden and rendered by the new Twig filter `sw_legal_guarantee_notice_text`.
 The link's `aria-label` uses the new snippet `checkout.confirmLegalGuaranteeNoticeYourEuropeLink`, which says that it opens a new tab.
 Theme overrides of the notice templates should keep the link's `aria-label` and `aria-describedby` and the hidden text.
+
+### YouTube and Vimeo cookie entries can be hidden per sales channel
+
+Two new settings in Basic information > Legal and compliance hide the "YouTube video" and "Vimeo video" entries from the cookie consent of a sales channel: `core.basicInformation.hideYoutubeVideoCookieEntry` and `core.basicInformation.hideVimeoVideoCookieEntry`.
+Both default to `false`, so existing shops keep both entries.
+Enable them when the matching CMS element is not used, so customers are not asked for consent to unused services.
+The CMS elements are not changed and still ask for consent in their own overlay.
 
 ### Manufacturer filter sorting
 
@@ -544,6 +1106,216 @@ The state is loaded in `SpatialBaseViewerPlugin::createQuickView()`, so plugins 
 To change how the state is fetched, for example to send credentials, override the protected method `SpatialBaseViewerPlugin::loadSceneState()`.
 
 The option is experimental and becomes stable with 6.8.0.
+
+### Main product detail pages can show the URL of the displayed variant
+
+The new listing setting `core.listing.showDisplayedVariantUrl` ("Show URL of displayed variant") is disabled by default.
+When it is enabled, the detail page of a main product that displays a variant, for example the main variant or the best variant, replaces the URL in the address bar with the SEO URL of that variant.
+Query string and hash are kept, and the response itself does not change.
+The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the new block `page_product_detail_displayed_variant_url` in `storefront/page/content/product-detail.html.twig`.
+
+# 6.7.17.1
+
+## Security Fixes
+
+### Twig templates can no longer render arbitrary controllers
+
+Twig `controller()` now accepts only controllers that are explicitly allowed for a template sub-request.
+A template can no longer use `render(controller(...))` to call a PHP function, a service method, or a controller action and thereby skip that action's route checks.
+`render()`, `render_*()`, and `fragment_uri()` check every controller reference again, also one passed as the `alt` option.
+A fragment URL passed to `render()` or `render_esi()`, directly or as the `alt` option, is rejected with `FRAMEWORK__TWIG_FRAGMENT_URI_NOT_ALLOWED`.
+
+Embed a real route with `render_esi(path('route_name'))` or `render(url('route_name'))` instead.
+The profiler query explain action and the Symfony Web Profiler panels remain available in development.
+A plugin that still needs an unrouted template call tags that controller service with `shopware.twig.allowed_controller` and sets the `controller` attribute to `ClassName::method`.
+That call does not pass through the route's access checks, and the template cannot supply the context, cart, sales channel, OAuth, or maintenance attributes of that request, so only tag an action that is safe to render from any template.
+A rejected reference fails template rendering with `FRAMEWORK__TWIG_CONTROLLER_NOT_ALLOWED`.
+
+### Apps publish assets only to their own asset directory
+
+Shopware now publishes the assets of an App only to the App's own directory below `public/bundles`.
+Installing or updating an App fails with status code `400` in these cases:
+
+- `FRAMEWORK__INVALID_ASSET_DIRECTORY`: the App name does not resolve to a directory of its own.
+- `FRAMEWORK__ASSET_DIRECTORY_IN_USE`: a bundle, a plugin or another App already uses that directory.
+  A plugin counts even when it is not installed, so remove it from the shop to install or update the App.
+- `FRAMEWORK__INVALID_ASSET_PATH`: a file in `Resources/public` resolves to a path outside that directory.
+
+`bin/console assets:install` skips an App in these cases and prints a warning.
+
+### App asset validation
+
+Fixed an app vulnerability that could publish executable files and web server configuration to the public filesystem.
+App assets are now validated before publication.
+Apps may publish stylesheets, scripts, source maps, JSON, WebAssembly, web manifests and fonts, and every file type of `shopware.filesystem.allowed_extensions`, which also limits public media uploads.
+Script and server configuration files are rejected regardless of this configuration, also when the script extension is not the last one of the file name.
+Unsupported files are skipped and logged; regenerating the assets of active apps also removes previously published copies.
+Theme asset directories of apps must be located inside the app; other directories are skipped and logged.
+
+App authors must use supported file types.
+HTML is not allowed by default, so apps that ship HTML pages, for example a bundled PDF viewer or an iframe page, must serve them from their own server.
+A shop that changed `shopware.filesystem.allowed_extensions` changes what apps may publish as well.
+Extensions added through `MediaFileExtensionWhitelistEvent` do not apply to app assets.
+If your shop needs HTML files from apps, add `html` to `shopware.filesystem.allowed_extensions` and serve the public filesystem from a separate domain or with a `Content-Security-Policy: sandbox` header.
+
+Operators must clean up files that were published before the update:
+
+- Run `bin/console assets:install --force` and `bin/console theme:compile` without `--keep-assets` after the update.
+- Delete unsupported files from the `bundles/` directories of inactive or removed apps.
+  Asset installation only regenerates active apps.
+- Delete directories in `theme/` that no sales channel uses anymore.
+  Compiling a theme writes a new directory, and the scheduled task `theme.delete_files` removes the old one only after a grace period.
+- Apply the cleanup to every storage that serves the public filesystem, for example a remote bucket, and purge CDN and proxy caches.
+
+### Store API base URL and domain verification are hardened
+
+The system config key `core.store.apiUri` is now part of the static configuration in `shopware.system_config.default`, with the value `https://api.shopware.com`.
+The system config endpoints `POST /api/_action/system-config` and `POST /api/_action/system-config/batch` reject a different value with `400 SYSTEM__MANAGED_SYSTEM_CONFIG_CANNOT_BE_CHANGED`, and a value stored in the database is ignored.
+To use a different Store API host, set it in the `shopware.yaml` of your project:
+
+```yaml
+shopware:
+    system_config:
+        default:
+            core.store.apiUri: 'https://store-api.example.com'
+```
+
+The license domain verification of the First Run Wizard now only writes a verification file with a plain `.html` or `.txt` file name and short alphanumeric content; other files fail the verification.
+
+### Twig restricts unsafe object methods
+
+Twig templates can no longer call magic methods starting with `__`, or `unserialize()`, on objects.
+Move object initialization into PHP and pass the initialized objects to templates.
+Direct calls to `Closure::fromCallable()`, `bind()`, `bindTo()` and `call()` are also restricted.
+Pass arrow functions directly to supported Twig filters or collection methods instead of calling `__invoke()`.
+Direct `uasort()` and `uksort()` calls on `ArrayIterator` and `ArrayObject` are restricted.
+Use the result of the Twig `sort` filter with an arrow function to sort values.
+Sort by key in PHP before passing data to templates.
+Direct `replaceMatches()` calls on Symfony string objects are restricted.
+Move regular-expression replacements into PHP and pass the result to templates.
+
+### Administration password recovery tokens are no longer stored
+
+Shopware stored the raw Administration password reset token in `user_recovery.hash`, so any read of that
+table — a backup, a replica, a support dump — exposed a usable credential for every administrator with a
+reset in progress. Only a SHA-256 verifier of the token is stored now, and the token itself exists only in
+the emailed link.
+
+Two consequences for integrations:
+
+- `UserRecoveryEntity::getHash()` returns an opaque random value unrelated to the reset token. Nothing can
+  reconstruct a reset link from the database any more. The field was never readable through the Admin API or
+  the Sync API, so only PHP code with user or system scope is affected.
+- Recovery links issued before the update stop working, because a verifier cannot be derived from a stored
+  token. Affected administrators request a new link. Every such link was already within two hours of
+  expiring.
+
+An outstanding recovery link is now invalidated when the account's password or email address changes, or
+when the account is deactivated; a deactivated account cannot complete a reset. Reactivation needs a fresh
+request.
+
+If your integration needs to know that a recovery was issued, subscribe to `user.recovery.request` and read
+`UserRecoveryRequestEvent::getRecoveryData()`.
+
+A reset link is valid for 30 minutes instead of two hours. A migration rewrites the shipped
+`user.recovery.request` mail template, which announced two hours, in English and German. Templates that were
+edited in the Administration are left untouched, so adjust their wording yourself.
+
+### Administration password recovery records are protected
+
+The Administration recovery entity permits DAL reads and writes in user and system scope.
+Integrations that initiate recovery should use `POST /api/_action/user/user-recovery`.
+Generic Admin API and Sync API operations denied by the entity protection return HTTP 403 with error code `0`.
+
+### Administration password recovery link validation
+
+Start recovery with `POST /api/_action/user/user-recovery` and the user's `email`.
+
+Check a token with `POST /api/_action/user/user-recovery/token/check`, sending it in the JSON body under
+the `token` key, so that it is not recorded in access logs, proxies or browser history.
+`GET /api/_action/user/user-recovery/hash` still works with its `hash` query parameter but is deprecated and
+is removed in 6.8.
+
+Complete the reset with `PATCH /api/_action/user/user-recovery/password`. Send the token under `token`;
+the `hash` field is still accepted but deprecated.
+
+A rejected reset no longer echoes the submitted value back in the error response, and token check responses
+are sent with `Cache-Control: private, no-store`.
+
+### Recipient details for Administration recovery emails
+
+`UserRecoveryRequestEvent` now carries a `Shopware\Core\System\User\Recovery\UserRecoveryStruct` instead of
+the `user_recovery` DAL entity. Listeners read it with `getRecoveryData()`:
+
+```php
+public function onRecoveryRequested(UserRecoveryRequestEvent $event): void
+{
+    $recovery = $event->getRecoveryData();
+
+    $recovery->getRecoveryId();
+    $recovery->getUserId();
+    $recovery->getUser()->getEmail();
+    $recovery->getUser()->getFirstName();
+    $recovery->getUser()->getLastName();
+}
+```
+
+`getUserRecovery()` is deprecated and removed in 6.8. It keeps working in 6.7 and rebuilds the entity in
+memory, so `getHash()` on it returns an empty string.
+
+Flow mail templates are unaffected: `userRecovery.user.firstName`, `userRecovery.user.lastName` and
+`resetUrl` keep resolving.
+
+### Renamed recovery methods
+
+The reset value is a bearer token, not a hash. These replacements exist now; the old names are deprecated
+and removed in 6.8.
+
+| Deprecated | Replacement |
+| --- | --- |
+| `UserRecoveryService::checkHash()` | `UserRecoveryService::checkToken()` |
+| `UserRecoveryService::getUserByHash()` | `UserRecoveryService::getRecoveryByToken()` |
+| `UserRecoveryService::updatePassword($hash, …)` | same method, parameter renamed to `$token` in 6.8 |
+| `userRecoveryService.checkHash()` (Administration) | `userRecoveryService.checkToken()` |
+| `userRecoveryService.updateUserPassword($hash, …)` (Administration) | same method, first parameter is now the token |
+
+`getUserByHash()` returned a `UserEntity`; `getRecoveryByToken()` returns the recovery struct, which carries
+the account's username and recipient details without loading the entity.
+
+### Administration recovery records are owned by SQL
+
+`Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryDefinition`, `UserRecoveryEntity` and
+`UserRecoveryCollection` are deprecated and are removed in 6.8, together with the `user_recovery.repository`
+service and the DAL events of that entity. The table itself stays and is written only by the recovery
+actions. Move repository reads and writes for the reset workflow to those actions, and listeners that
+detected issuance through DAL write events to `user.recovery.request`.
+
+An expired token, or one whose account was deactivated, now resolves to nothing rather than still
+identifying the account.
+
+Checking and redeeming a recovery token are limited per client network through the new
+`shopware.api.rate_limiter.user_recovery_token` limit, so a token cannot be guessed. Setups behind a proxy
+or a headless frontend must configure trusted proxies to keep the real client IP.
+
+For a rolling deployment, apply the 6.7 database migrations before routing recovery requests to upgraded
+application processes or starting upgraded workers.
+
+### Apps can't change the user in `sw-app-user-id`
+
+An app that sends the `sw-app-user-id` header can't change the user in that header or its access keys.
+These writes are rejected with `403` and `USER__USER_CHANGE_NOT_ALLOWED`, like for any other non-admin caller.
+
+### Administration sales channel proxy routes require order creation privileges
+
+The Administration Store API proxy at `/api/_proxy/store-api/{salesChannelId}/{_path}` now requires `sales_channel:read`.
+Creating an order through `/api/_proxy-order/{salesChannelId}` requires `order:create`.
+Both privileges are already part of the standard "Orders creator" permission.
+Integrations with custom ACL roles must add the corresponding privilege.
+
+When switching the customer for a manual order, requested checkout permissions are now restricted to the permissions supported by the Administration order flow.
+Unsupported permissions are ignored.
+
+Malformed permission values are treated as an empty list.
 
 # 6.7.17.0
 
@@ -3090,7 +3862,7 @@ The product detail page links the terms below the GARAN label, in the new block 
 - Default metrics prefix was changed from `io.opentelemetry.contrib.php.shopware` to `shopware.platform`.
 - `http.server.request.duration` now shows client-facing latency without post-response processing.
 - `cart.calculation.duration` records failed calculations (added `result=success|failed` label).
-- `Telemetry::instrument()` now collects duration metrics also for failed callbacks. 
+- `Telemetry::instrument()` now collects duration metrics also for failed callbacks.
 - Added support for lazy labels calculation in `DurationMetric` and `ConfiguredMetric` (see instrumentors for usage examples).
 - New methods `Telemetry::isMetricEnabled()` / `Meter::isEnabled()` saying if a metric would be emitted, so expensive calculations may be skipped for disabled metrics.
 - Metrics are flushed after all other terminate tasks.

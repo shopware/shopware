@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Command;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DataAbstractionLayer\Command\CreateHydratorCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
@@ -16,36 +17,22 @@ use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Shopware\Core\Test\Stub\Framework\Util\InMemoryUtilFilesystem;
 use Symfony\Component\Console\Tester\CommandTester;
-use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
+ * The generated hydrators are loaded and run in the integration test of the same name.
+ *
  * @internal
  */
 #[Package('framework')]
 #[CoversClass(CreateHydratorCommand::class)]
 class CreateHydratorCommandTest extends TestCase
 {
-    private string $rootDir;
+    private const ROOT_DIR = '/app';
 
-    private Filesystem $filesystem;
-
-    protected function setUp(): void
-    {
-        $this->rootDir = sys_get_temp_dir() . '/' . uniqid('create-hydrator-command-test', true);
-        $this->filesystem = new Filesystem();
-
-        // the command reads the definition source files to add getHydratorClass() when missing
-        $fixtureDir = $this->rootDir . '/src/Tests/Unit/Core/Framework/DataAbstractionLayer/Command';
-        $this->filesystem->dumpFile($fixtureDir . '/HydratorCommandTestDefinition.php', '<?php // contains getHydratorClass already');
-        $this->filesystem->dumpFile($fixtureDir . '/AaaHydratorCommandTestDefinition.php', '<?php // contains getHydratorClass already');
-    }
-
-    protected function tearDown(): void
-    {
-        $this->filesystem->remove($this->rootDir);
-    }
+    private const COMMAND_DIR = self::ROOT_DIR . '/src/Tests/Unit/Core/Framework/DataAbstractionLayer/Command';
 
     public function testExecuteGeneratesPhpServiceDefinitionFile(): void
     {
@@ -55,15 +42,28 @@ class CreateHydratorCommandTest extends TestCase
             static::createStub(EntityWriteGatewayInterface::class)
         );
 
-        $command = new CreateHydratorCommand($registry, $this->filesystem, $this->rootDir);
+        // the command reads the definition source files to add getHydratorClass() when missing
+        $filesystem = new InMemoryUtilFilesystem([
+            self::COMMAND_DIR . '/HydratorCommandTestDefinition.php' => '<?php // contains getHydratorClass already',
+            self::COMMAND_DIR . '/AaaHydratorCommandTestDefinition.php' => '<?php // contains getHydratorClass already',
+        ]);
+
+        $command = new CreateHydratorCommand($registry, $filesystem, self::ROOT_DIR);
 
         $commandTester = new CommandTester($command);
         $commandTester->execute(['whitelist' => ['hydrator_command_test', 'aaa_hydrator_command_test']]);
 
         $commandTester->assertCommandIsSuccessful();
 
-        static::assertFileExists($this->rootDir . '/src/Tests/Unit/Core/Framework/DataAbstractionLayer/Command/HydratorCommandTestHydrator.php');
-        static::assertFileDoesNotExist($this->rootDir . '/src/Core/Framework/DependencyInjection/hydrator.xml');
+        $written = $filesystem->dumpedFiles();
+        static::assertSame([
+            self::COMMAND_DIR . '/HydratorCommandTestDefinition.php',
+            self::COMMAND_DIR . '/AaaHydratorCommandTestDefinition.php',
+            self::COMMAND_DIR . '/HydratorCommandTestHydrator.php',
+            self::COMMAND_DIR . '/AaaHydratorCommandTestHydrator.php',
+            self::ROOT_DIR . '/src/Core/Framework/DependencyInjection/hydrator.php',
+        ], array_keys($written));
+        static::assertSame('<?php // contains getHydratorClass already', $written[self::COMMAND_DIR . '/HydratorCommandTestDefinition.php']);
 
         $expected = <<<'EOF'
 <?php declare(strict_types=1);
@@ -94,11 +94,81 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
 EOF;
 
-        static::assertStringEqualsFile($this->rootDir . '/src/Core/Framework/DependencyInjection/hydrator.php', $expected);
-        $hydrator = file_get_contents($this->rootDir . '/src/Tests/Unit/Core/Framework/DataAbstractionLayer/Command/HydratorCommandTestHydrator.php');
-        static::assertIsString($hydrator);
+        static::assertSame($expected, $written[self::ROOT_DIR . '/src/Core/Framework/DependencyInjection/hydrator.php'] ?? null);
+        $hydrator = $written[self::COMMAND_DIR . '/HydratorCommandTestHydrator.php'];
         static::assertStringContainsString('.name', $hydrator);
         static::assertStringContainsString('.projected', $hydrator);
+        static::assertStringContainsString('#[Package(\'framework\')]', $hydrator);
+    }
+
+    public function testDryRunReportsMissingFilesWithoutWriting(): void
+    {
+        $filesystem = $this->createFilesystemWithDefinition();
+        $tester = new CommandTester(new CreateHydratorCommand($this->createRegistry(), $filesystem, self::ROOT_DIR));
+
+        $status = $tester->execute(['whitelist' => ['hydrator_command_test'], '--dry-run' => true]);
+
+        static::assertSame(1, $status);
+        static::assertStringContainsString('HydratorCommandTestHydrator.php', $tester->getDisplay());
+        static::assertStringContainsString('Core/Framework/DependencyInjection/hydrator.php', $tester->getDisplay());
+        static::assertSame([self::COMMAND_DIR . '/HydratorCommandTestDefinition.php'], array_keys($filesystem->dumpedFiles()));
+    }
+
+    public function testDryRunSucceedsWhenGeneratedFilesAreCurrent(): void
+    {
+        $tester = new CommandTester(new CreateHydratorCommand($this->createRegistry(), $this->createFilesystemWithDefinition(), self::ROOT_DIR));
+        $tester->execute(['whitelist' => ['hydrator_command_test']]);
+        $tester->assertCommandIsSuccessful();
+
+        $tester->execute(['whitelist' => ['hydrator_command_test'], '--dry-run' => true]);
+
+        $tester->assertCommandIsSuccessful();
+        static::assertStringContainsString('up to date', $tester->getDisplay());
+    }
+
+    #[DataProvider('outdatedFilesProvider')]
+    public function testDryRunReportsOutdatedFilesWithoutChangingThem(string $file, string $content): void
+    {
+        $filesystem = $this->createFilesystemWithDefinition();
+        $tester = new CommandTester(new CreateHydratorCommand($this->createRegistry(), $filesystem, self::ROOT_DIR));
+        $tester->execute(['whitelist' => ['hydrator_command_test']]);
+        $tester->assertCommandIsSuccessful();
+        $path = self::ROOT_DIR . '/src/' . $file;
+        $filesystem->dumpFile($path, $content);
+
+        $status = $tester->execute(['whitelist' => ['hydrator_command_test'], '--dry-run' => true]);
+
+        static::assertSame(1, $status);
+        static::assertStringContainsString($file, $tester->getDisplay());
+        static::assertStringContainsString('bin/console dal:create:hydrators', $tester->getDisplay());
+        static::assertSame($content, $filesystem->readFile($path));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function outdatedFilesProvider(): iterable
+    {
+        yield 'manually edited hydrator' => ['Tests/Unit/Core/Framework/DataAbstractionLayer/Command/HydratorCommandTestHydrator.php', '<?php // edited hydrator'];
+        yield 'missing service registration' => ['Core/Framework/DependencyInjection/hydrator.php', '<?php // no services'];
+        yield 'definition needs hydrator method' => ['Tests/Unit/Core/Framework/DataAbstractionLayer/Command/HydratorCommandTestDefinition.php', '<?php class HydratorCommandTestDefinition { protected function defineFields() {} }'];
+    }
+
+    private function createRegistry(): StaticDefinitionInstanceRegistry
+    {
+        return new StaticDefinitionInstanceRegistry(
+            [HydratorCommandTestDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class)
+        );
+    }
+
+    private function createFilesystemWithDefinition(): InMemoryUtilFilesystem
+    {
+        // the command reads the definition source file to add getHydratorClass() when missing
+        return new InMemoryUtilFilesystem([
+            self::COMMAND_DIR . '/HydratorCommandTestDefinition.php' => '<?php // contains getHydratorClass already',
+        ]);
     }
 }
 
@@ -123,6 +193,7 @@ class AaaHydratorCommandTestDefinition extends EntityDefinition
 /**
  * @internal
  */
+#[Package('framework')]
 class HydratorCommandTestDefinition extends EntityDefinition
 {
     public function getEntityName(): string

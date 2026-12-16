@@ -32,6 +32,9 @@ class ProductSearchConfigFieldHydrator extends EntityHydrator
         if (isset($row[$root . '.searchable'])) {
             $entity->searchable = (bool) $row[$root . '.searchable'];
         }
+        if (isset($row[$root . '.useExactSubfield'])) {
+            $entity->useExactSubfield = (bool) $row[$root . '.useExactSubfield'];
+        }
         if (isset($row[$root . '.ranking'])) {
             $entity->ranking = (int) $row[$root . '.ranking'];
         }
@@ -44,8 +47,7 @@ class ProductSearchConfigFieldHydrator extends EntityHydrator
         $entity->searchConfig = $this->manyToOne($row, $root, $definition->getField('searchConfig'), $context);
         $entity->customField = $this->manyToOne($row, $root, $definition->getField('customField'), $context);
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context);
 
         return $entity;
     }

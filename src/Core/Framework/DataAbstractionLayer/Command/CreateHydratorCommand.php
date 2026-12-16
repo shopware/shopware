@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Command;
 
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
@@ -32,10 +33,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
+use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Filesystem\Exception\IOException;
@@ -56,7 +59,8 @@ class CreateHydratorCommand extends Command
     public function __construct(
         private readonly DefinitionInstanceRegistry $registry,
         private readonly Filesystem $filesystem,
-        string $rootDir
+        string $rootDir,
+        private readonly ?SalesChannelDefinitionInstanceRegistry $salesChannelRegistry = null,
     ) {
         parent::__construct();
         $this->dir = $rootDir . '/src';
@@ -66,6 +70,7 @@ class CreateHydratorCommand extends Command
     {
         parent::configure();
         $this->addArgument('whitelist', InputArgument::IS_ARRAY);
+        $this->addOption('dry-run', null, InputOption::VALUE_NONE, 'Fail if generated files are outdated without changing them');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -77,15 +82,18 @@ class CreateHydratorCommand extends Command
             $io->info('Note that if definitions are dependent on feature flags, make sure to activate these feature flags, in order to consider them in the hydrators');
         }
 
-        $this->filesystem->mkdir($this->dir);
-
         $entities = $this->registry->getDefinitions();
+        $salesChannelDefinitions = [];
+        foreach ($this->salesChannelRegistry?->getDefinitions() ?? [] as $definition) {
+            $salesChannelDefinitions[$definition->getEntityName()] = $definition;
+        }
         $classes = [];
         $services = [];
         $uses = [];
 
         $whitelist = $input->getArgument('whitelist');
         if ($whitelist === []) {
+            $whitelist = ['media'];
             $startsWith = ['product', 'category', 'property'];
 
             foreach ($entities as $definition) {
@@ -109,7 +117,7 @@ class CreateHydratorCommand extends Command
             if ($entity instanceof MappingEntityDefinition) {
                 continue;
             }
-            $classes[$this->getFile($entity)] = $this->generate($entity);
+            $classes[$this->getFile($entity)] = $this->generate($entity, $salesChannelDefinitions[$entity->getEntityName()] ?? $entity);
 
             $content = $this->updateDefinition($entity);
             if ($content !== null) {
@@ -123,21 +131,7 @@ class CreateHydratorCommand extends Command
             $uses[$hydratorClass] = $hydratorClass;
         }
 
-        $io->success('Created schema in ' . $this->dir);
-        foreach ($classes as $file => $content) {
-            $file = rtrim($this->dir, '/') . '/' . $file;
-
-            try {
-                $this->filesystem->dumpFile($file, $content);
-            } catch (IOException $e) {
-                $output->writeln($e->getMessage());
-            }
-        }
-
-        $file = $this->dir . '/Core/Framework/DependencyInjection/hydrator.php';
-
-        try {
-            $content = <<<'EOF'
+        $content = <<<'EOF'
 <?php declare(strict_types=1);
 
 namespace Shopware\Core\Framework\DependencyInjection;
@@ -155,19 +149,43 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
 EOF;
 
-            uksort($uses, 'strcasecmp');
-            $useStatements = array_map(static fn (string $class): string => 'use ' . $class . ';', $uses);
+        uksort($uses, 'strcasecmp');
+        $useStatements = array_map(static fn (string $class): string => 'use ' . $class . ';', $uses);
 
-            $content = str_replace(
-                ['#uses#', '#services#'],
-                [implode("\n", $useStatements), implode("\n\n", $services)],
-                $content
-            );
+        $classes['Core/Framework/DependencyInjection/hydrator.php'] = str_replace(
+            ['#uses#', '#services#'],
+            [implode("\n", $useStatements), implode("\n\n", $services)],
+            $content
+        );
 
-            $this->filesystem->dumpFile($file, $content);
-        } catch (IOException $e) {
-            $output->writeln($e->getMessage());
+        $dryRun = $input->getOption('dry-run');
+        $outdated = [];
+        foreach ($classes as $file => $content) {
+            $path = $this->dir . '/' . $file;
+
+            try {
+                if ($dryRun) {
+                    if (!$this->filesystem->exists($path) || $this->filesystem->readFile($path) !== $content) {
+                        $outdated[] = $file;
+                    }
+                } else {
+                    $this->filesystem->dumpFile($path, $content);
+                }
+            } catch (IOException $e) {
+                $io->error($e->getMessage());
+
+                return Command::FAILURE;
+            }
         }
+
+        if ($outdated !== []) {
+            $io->listing($outdated);
+            $io->error('Generated hydrators are outdated. Run bin/console dal:create:hydrators to regenerate them.');
+
+            return Command::FAILURE;
+        }
+
+        $io->success($dryRun ? 'Generated hydrators are up to date.' : 'Created hydrators in ' . $this->dir);
 
         return Command::SUCCESS;
     }
@@ -212,9 +230,7 @@ EOF;
 
         $replace = str_replace('#class#', $class, $replace);
 
-        $content = str_replace($find, $replace, $content);
-
-        return $content;
+        return str_replace($find, $replace, $content);
     }
 
     private function generateService(EntityDefinition $definition): string
@@ -230,19 +246,20 @@ EOF;
         return str_replace('#class#', $this->getClass($definition), $template);
     }
 
-    private function generate(EntityDefinition $definition): string
+    private function generate(EntityDefinition $definition, EntityDefinition $fieldDefinition): string
     {
         $order = array_merge(
-            $definition->getFields()->filterInstance(StorageAware::class)->getElements(),
-            $definition->getFields()->filterInstance(TranslatedField::class)->getElements(),
-            $definition->getFields()->filterInstance(ManyToOneAssociationField::class)->getElements(),
-            $definition->getFields()->filterInstance(OneToOneAssociationField::class)->getElements(),
-            $definition->getFields()->filterInstance(ManyToManyAssociationField::class)->getElements(),
-            $definition->getFields()->getElements(),
+            $fieldDefinition->getFields()->filterInstance(StorageAware::class)->getElements(),
+            $fieldDefinition->getFields()->filterInstance(TranslatedField::class)->getElements(),
+            $fieldDefinition->getFields()->filterInstance(ManyToOneAssociationField::class)->getElements(),
+            $fieldDefinition->getFields()->filterInstance(OneToOneAssociationField::class)->getElements(),
+            $fieldDefinition->getFields()->filterInstance(ManyToManyAssociationField::class)->getElements(),
+            $fieldDefinition->getFields()->getElements(),
         );
 
         $fields = [];
         $calls = [];
+        $customFields = [];
 
         $handled = [];
         foreach ($order as $field) {
@@ -250,17 +267,17 @@ EOF;
                 continue;
             }
 
-            if (!$this->hasProperty($definition, $field)) {
+            if (!$this->hasProperty($fieldDefinition, $field)) {
                 continue;
             }
 
             $handled[] = $field->getPropertyName();
 
             if ($field instanceof TranslatedField) {
-                $typed = EntityDefinitionQueryHelper::getTranslatedField($definition, $field);
+                $typed = EntityDefinitionQueryHelper::getTranslatedField($fieldDefinition, $field);
 
                 if ($typed instanceof CustomFields) {
-                    $calls[] = $this->renderCustomFields($field);
+                    $customFields[] = $field->getPropertyName();
                 }
 
                 continue;
@@ -278,7 +295,9 @@ EOF;
                 continue;
             }
             if ($field instanceof CustomFields) {
-                $calls[] = $this->renderCustomFields($field);
+                $customFields[] = $field->getPropertyName();
+
+                continue;
             }
             if ($field instanceof ManyToOneAssociationField || $field instanceof OneToOneAssociationField) {
                 $fields[] = $this->renderToOne($field);
@@ -291,15 +310,16 @@ EOF;
                 continue;
             }
 
-            $fields[] = $this->renderField($field);
+            $fields[] = $this->renderField($field, $fieldDefinition->getEntityClass());
         }
 
         return $this->renderClass(
-            $definition,
             $this->getNamespace($definition),
             $this->getClass($definition),
             $fields,
-            $calls
+            $calls,
+            $customFields,
+            Package::getPackageName($definition::class)
         );
     }
 
@@ -322,8 +342,9 @@ EOF;
     /**
      * @param list<string> $fields
      * @param list<string> $calls
+     * @param list<string> $customFields
      */
-    private function renderClass(EntityDefinition $definition, string $namespace, string $class, array $fields, array $calls): string
+    private function renderClass(string $namespace, string $class, array $fields, array $calls, array $customFields, ?string $package): string
     {
         $template = <<<EOF
 <?php declare(strict_types=1);
@@ -334,25 +355,21 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityHydrator;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
-use Shopware\Core\Framework\Uuid\Uuid;
+#package_use#use Shopware\Core\Framework\Uuid\Uuid;
 
-class #class# extends EntityHydrator
+#package#class #class# extends EntityHydrator
 {
     protected function assign(EntityDefinition \$definition, Entity \$entity, string \$root, array \$row, Context \$context): Entity
     {
         #fields#
 
-        \$this->translate(\$definition, \$entity, \$row, \$root, \$context, \$definition->getTranslatedFields());
-        \$this->hydrateFields(\$definition, \$entity, \$root, \$row, \$context, \$definition->getExtensionFields());#calls#
+        \$this->hydrateTranslationsAndExtensions(\$definition, \$entity, \$root, \$row, \$context#custom_fields#);#calls#
 
         return \$entity;
     }
 }
 
 EOF;
-
-        $entity = explode('\\', $definition->getEntityClass());
-        $entity = array_pop($entity);
 
         $callTemplate = '';
         if ($calls !== []) {
@@ -362,9 +379,11 @@ EOF;
         $vars = [
             '#namespace#' => $namespace,
             '#class#' => $class,
-            '#entity#' => $entity,
+            '#package_use#' => $package === null ? '' : "use Shopware\\Core\\Framework\\Log\\Package;\n",
+            '#package#' => $package === null ? '' : '#[Package(' . var_export($package, true) . ")]\n",
             '#fields#' => implode("\n        ", $fields),
             '#calls#' => $callTemplate,
+            '#custom_fields#' => $customFields === [] ? '' : ', [' . implode(', ', array_map(static fn (string $property): string => var_export($property, true) . ' => true', $customFields)) . ']',
         ];
 
         return str_replace(array_keys($vars), array_values($vars), $template);
@@ -388,7 +407,10 @@ EOF;
         return str_replace('#property#', $field->getPropertyName(), $template);
     }
 
-    private function renderField(Field $field): string
+    /**
+     * @param class-string<Entity> $entityClass
+     */
+    private function renderField(Field $field, string $entityClass): string
     {
         $template = 'if (isset($row[$root . \'.#property#\'])) {
             #inner#
@@ -398,9 +420,9 @@ EOF;
         }";
         switch (true) {
             case $field instanceof IdField:
-            case $field instanceof FkField:
             case $field instanceof VersionField:
             case $field instanceof ReferenceVersionField:
+            case $field instanceof FkField:
                 $inner = str_replace('#property#', $field->getPropertyName(), '$entity->#property# = Uuid::fromBytesToHex($row[$root . \'.#property#\']);');
 
                 break;
@@ -427,21 +449,20 @@ EOF;
                 break;
             default:
                 $template = $arrayKeyExists;
-                $inner = str_replace('#property#', $field->getPropertyName(), '$entity->#property# = $definition->decode(\'#property#\', self::value($row, $root, \'#property#\'));');
+                $decode = '$definition->decode(\'#property#\', self::value($row, $root, \'#property#\'))';
+                $inner = '$entity->#property# = ' . $decode . ';';
+                if ($entityClass !== ArrayEntity::class && (new \ReflectionProperty($entityClass, $field->getPropertyName()))->getType()?->allowsNull() === false) {
+                    $inner = '$decoded = ' . $decode . ';
+            if ($decoded !== null) {
+                $entity->#property# = $decoded;
+            }';
+                }
+                $inner = str_replace('#property#', $field->getPropertyName(), $inner);
 
                 return str_replace(['#property#', '#inner#'], [$field->getPropertyName(), $inner], $template);
         }
 
         return str_replace(['#property#', '#inner#'], [$field->getPropertyName(), $inner], $template);
-    }
-
-    private function renderCustomFields(Field $field): string
-    {
-        $template = <<<EOF
-        \$this->customFields(\$definition, \$row, \$root, \$entity, \$definition->getField('#property#'), \$context);
-        EOF;
-
-        return str_replace('#property#', $field->getPropertyName(), $template);
     }
 
     private function getFile(EntityDefinition $definition): string

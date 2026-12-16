@@ -158,7 +158,7 @@ class ProductExportGenerateTaskHandlerTest extends TestCase
     {
         return new ProductExportGenerateTaskHandler(
             static::getContainer()->get('scheduled_task.repository'),
-            $this->createMock(LoggerInterface::class),
+            static::createStub(LoggerInterface::class),
             static::getContainer()->get(Connection::class),
             static::getContainer()->get('messenger.default_bus'),
             new NativeClock(),

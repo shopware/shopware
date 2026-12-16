@@ -35,8 +35,6 @@ class CacheInvalidationSubscriberTest extends TestCase
 
     private IdsCollection $ids;
 
-    private CacheInvalidationSubscriber $cacheInvalidationSubscriber;
-
     private LoggerInterface&MockObject $logger;
 
     private BacktraceCollector&MockObject $backtraceCollector;
@@ -44,36 +42,11 @@ class CacheInvalidationSubscriberTest extends TestCase
     protected function setUp(): void
     {
         $this->ids = new IdsCollection();
-        $this->logger = $this->createMock(LoggerInterface::class);
-
-        $this->backtraceCollector = $this
-            ->getMockBuilder(BacktraceCollector::class)
-            ->onlyMethods(['collectDebugBacktrace'])
-            ->getMock();
-
-        $cacheInvalidator = new CacheInvalidator(
-            [static::createStub(TagAwareAdapterInterface::class)],
-            static::createStub(RedisInvalidatorStorage::class),
-            new EventDispatcher(),
-            $this->logger,
-            new RequestStack([new Request()]),
-            static::createStub(TagAwareAdapterInterface::class),
-            false,
-            false,
-            true,
-            $this->backtraceCollector,
-            new NativeClock(),
-        );
-
-        $this->cacheInvalidationSubscriber = new CacheInvalidationSubscriber(
-            $cacheInvalidator,
-            static::getContainer()->get(Connection::class),
-            true,
-        );
     }
 
     public function testItInvalidatesCacheIfPropertyIsDeleted(): void
     {
+        $subscriber = $this->createSubscriber();
         $this->insertDefaultPropertyGroup();
 
         $productPropertyRepository = static::getContainer()->get('product_property.repository');
@@ -109,11 +82,12 @@ class CacheInvalidationSubscriberTest extends TestCase
                 })
             );
 
-        $this->cacheInvalidationSubscriber->invalidatePropertyFilters($event);
+        $subscriber->invalidatePropertyFilters($event);
     }
 
     public function testItDoesNotInvalidateCacheIfNoPropertyIsDeleted(): void
     {
+        $subscriber = $this->createSubscriber();
         $this->backtraceCollector->expects($this->never())->method(static::anything());
 
         $this->insertDefaultPropertyGroup();
@@ -127,7 +101,7 @@ class CacheInvalidationSubscriberTest extends TestCase
         ], Context::createDefaultContext());
 
         $this->logger->expects($this->never())->method('log');
-        $this->cacheInvalidationSubscriber->invalidatePropertyFilters($event);
+        $subscriber->invalidatePropertyFilters($event);
     }
 
     public function testInvalidateMediaClearsTheDetailPagesOfTheProductsWhoseDocumentsUseTheFile(): void
@@ -162,6 +136,36 @@ class CacheInvalidationSubscriberTest extends TestCase
         static::assertEqualsCanonicalizing([$this->productTag('drill'), $this->productTag('hammer')], $this->invalidatedProductTags('manual'));
         static::assertSame([$this->productTag('drill')], $this->invalidatedProductTags('handbuch'));
         static::assertSame([$this->productTag('drill')], $this->invalidatedProductTags('blue-sheet'));
+    }
+
+    private function createSubscriber(): CacheInvalidationSubscriber
+    {
+        $this->logger = $this->createMock(LoggerInterface::class);
+
+        $this->backtraceCollector = $this
+            ->getMockBuilder(BacktraceCollector::class)
+            ->onlyMethods(['collectDebugBacktrace'])
+            ->getMock();
+
+        $cacheInvalidator = new CacheInvalidator(
+            [static::createStub(TagAwareAdapterInterface::class)],
+            static::createStub(RedisInvalidatorStorage::class),
+            new EventDispatcher(),
+            $this->logger,
+            new RequestStack([new Request()]),
+            static::createStub(TagAwareAdapterInterface::class),
+            false,
+            false,
+            true,
+            $this->backtraceCollector,
+            new NativeClock(),
+        );
+
+        return new CacheInvalidationSubscriber(
+            $cacheInvalidator,
+            static::getContainer()->get(Connection::class),
+            true,
+        );
     }
 
     private function productTag(string $product): string

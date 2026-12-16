@@ -632,6 +632,9 @@
                 "user_recovery_client": {
                     "$ref": "#/definitions/rate_limiter_config"
                 },
+                "user_recovery_token": {
+                    "$ref": "#/definitions/rate_limiter_config"
+                },
                 "contact_form": {
                     "$ref": "#/definitions/rate_limiter_config"
                 },
@@ -1074,6 +1077,18 @@
                     "properties": {
                         "expire_days": {
                             "type": "integer"
+                        }
+                    }
+                },
+                "validation": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "ignored_tables": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
                         }
                     }
                 }

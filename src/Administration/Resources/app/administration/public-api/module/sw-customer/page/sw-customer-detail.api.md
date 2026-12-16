@@ -18,6 +18,7 @@ inject
   companyAccountNameFieldsService
   customerGroupRegistrationService
   customerValidationService
+  customerVatIdService
   feature
   repositoryFactory
 
@@ -69,6 +70,7 @@ methods
   saveFinish(): any
   saveOnLanguageChange(): any
   validPassword(customer: any): Promise<any>
+  validVatIdField(): Promise<any>
   validateEmail(): Promise<any>
 
 blocks
@@ -93,6 +95,15 @@ blocks
 
 crossings
   v-if  sw_customer_detail_actions_edit -> sw_customer_detail_actions
+
+position-ids
+  sw-customer-detail-tabs  tabs  host=sw-tabs>mt-tabs  block=sw_customer_detail_content_tabs  [until v6.8.0]
+  sw-customer-detail-tabs  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_customer_detail_content_tabs  [until v6.8.0]
+  sw-customer-detail-tabs  tabs  host=mt-tabs  block=sw_customer_detail_content_mt_tabs  [from v6.8.0]
+  sw-customer-detail__before-content  componentSection  host=sw-extension-component-section  block=sw_customer_detail_content
+
+data-sets
+  sw-customer-detail__customer  path=customer
 
 notes
   unresolved computed ...mapPageErrors(errorConfig)

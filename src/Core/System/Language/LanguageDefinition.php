@@ -106,7 +106,10 @@ class LanguageDefinition extends EntityDefinition
      */
     public function getDefaults(): array
     {
-        return ['active' => true];
+        return [
+            'active' => true,
+            'translationAutoUpdate' => true,
+        ];
     }
 
     public function since(): ?string
@@ -122,7 +125,7 @@ class LanguageDefinition extends EntityDefinition
             (new FkField('locale_id', 'localeId', LocaleDefinition::class))->addFlags(new ApiAware(), new Required())->setDescription('Unique identity of locale.'),
             (new FkField('translation_code_id', 'translationCodeId', LocaleDefinition::class))->addFlags(new ApiAware())->setDescription('Unique identity of translation code.'),
 
-            (new StringField('name', 'name'))->addFlags(new ApiAware(), new Required())->setDescription('Name of the language.'),
+            (new StringField('name', 'name', 50))->addFlags(new ApiAware(), new Required())->setDescription('Name of the language.'),
             (new BoolField('active', 'active'))->addFlags(new ApiAware(), new Required()),
             (new BoolField('translation_auto_update', 'translationAutoUpdate'))->addFlags(new ApiAware(AdminApiSource::class))->setDescription('Whether the scheduled task keeps the community translations of this language up to date. Enabled by default and only applied to linked languages.'),
             (new CustomFields())->addFlags(new ApiAware())->setDescription('Additional fields that offer a possibility to add own fields for the different program-areas.'),

@@ -214,7 +214,7 @@ class ElasticsearchIndexer
     /**
      * @param array<mixed> $result
      *
-     * @return array{index: string, id: string, type: string, reason: string}[]
+     * @return list<array{index: string, id: string, type: string, reason: string}>
      */
     private function parseErrors(array $result): array
     {
@@ -314,7 +314,7 @@ class ElasticsearchIndexer
 
         $data = $definition->fetch(Uuid::fromHexToBytesList($ids), $context);
 
-        $toRemove = array_filter($ids, static fn (string $id) => !isset($data[$id]));
+        $toRemove = array_filter($ids, static fn (string $id): bool => !isset($data[$id]));
 
         $documents = [];
 

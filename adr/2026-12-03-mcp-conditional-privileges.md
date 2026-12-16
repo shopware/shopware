@@ -16,7 +16,7 @@ Three core tools need a privilege only under a condition:
 
 - `shopware-entity-upsert` needs `create` for a record that does not exist yet and `update` for one that does, decided per record.
 - `shopware-order-state` needs a write privilege only for the transitions in the request, and none for a dry run.
-- `shopware-media-upload` needs `product:update` only when a `productId` is given.
+- `shopware-media-upload` needs `product:update` and `product_media:create` only when a `productId` is given.
 
 A plain list of privileges cannot express this, so these tools kept manual checks and the attribute listed more than a call needed.
 

@@ -106,6 +106,27 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
     });
 
     /** @characterization */
+    it('should show the change of the app that arrives while the variants load without the edited variant', async () => {
+        const { wrapper, repository } = await openVariants();
+        await editStock(wrapper, 7);
+        serverVariant = { id: 'digital-variant-id', stock: 5, productNumber: 'SW-2', options: [] };
+        let endLoad = () => {};
+        repository.search.mockImplementationOnce(() => {
+            const rows = Object.assign([{ ...serverVariant }], { total: 1 });
+            return new Promise((resolve) => {
+                endLoad = () => resolve(rows);
+            });
+        });
+        await wrapper.setProps({ productType: 'digital' } as object);
+        await appChangesVariant({ stock: 3 });
+
+        endLoad();
+        await flushPromises();
+
+        expect(stockCell(wrapper).text()).toBe('3');
+    });
+
+    /** @characterization */
     it('should show the variant as the server has it after the merchant cancels the inline edit', async () => {
         const { wrapper } = await openVariants();
         await editStock(wrapper, 7);

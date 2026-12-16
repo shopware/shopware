@@ -573,6 +573,11 @@ The tool needs `<entity>:read` and `<entity>:update` for every entity named in `
 The tool belongs to the new `state` toolset, which replaces the `order` toolset of the deprecated tool.
 Add `?toolsets=state` to the MCP endpoint URL to advertise it, or find it with `shopware-tool-search`.
 
+The deprecated tool `shopware-order-state` no longer wraps its transitions in one database transaction, because the flows, mails and webhooks of a transition cannot be rolled back.
+It applies the transitions one by one and still skips a record that does not offer the action.
+It stops at the first transition that fails and returns an error whose `details` lists every transition.
+Each transition carries a `status` of `applied`, `skipped`, `failed`, `notAttempted` or `indeterminate`, and the transitions applied before the failure are kept.
+
 ## API
 
 ### App template priority requires a value when set explicitly

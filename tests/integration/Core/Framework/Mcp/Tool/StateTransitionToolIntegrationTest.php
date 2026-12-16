@@ -20,9 +20,11 @@ use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
+use Shopware\Core\System\StateMachine\Event\StateMachineTransitionEvent;
 use Shopware\Core\System\StateMachine\StateMachineRegistry;
 use Shopware\Core\Test\Integration\Builder\Customer\CustomerBuilder;
 use Shopware\Core\Test\Integration\Builder\Order\OrderBuilder;
+use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Tests\Integration\Core\Framework\Mcp\Scenario\McpScenarioTestCase;
@@ -138,6 +140,32 @@ class StateTransitionToolIntegrationTest extends McpScenarioTestCase
         static::assertSame(1, $error->details['index']);
         static::assertSame('in_progress', $error->details['currentState']);
         static::assertSame(['applied', 'failed', 'notAttempted'], array_column($error->details['transitions'], 'status'));
+        static::assertSame('in_progress', $this->stateOf('order', 'order'));
+        static::assertSame('open', $this->stateOf('order_transaction', 'transaction'));
+    }
+
+    public function testAListenerThatThrowsAfterTheStateIsWrittenReportsTheTransitionAsApplied(): void
+    {
+        // StateMachineRegistry writes the state before it dispatches the transition events, so a throwing
+        // listener (a flow, a subscriber) leaves the transition applied. The tool must report it as applied.
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            StateMachineTransitionEvent::class,
+            static function (): void {
+                throw new \RuntimeException('Listener failed after the transition.');
+            },
+            once: true,
+        );
+
+        $error = $this->assertToolFailed(($this->stateTransitionTool)($this->transitions([
+            ['order', 'order', 'process'],
+            ['order_transaction', 'transaction', 'paid'],
+        ]), dryRun: false));
+
+        static::assertSame(0, $error->details['index']);
+        static::assertStringContainsString('The transition was applied, but a step after it failed', $error->message);
+        static::assertSame(['applied', 'notAttempted'], array_column($error->details['transitions'], 'status'));
+        static::assertSame('in_progress', $error->details['transitions'][0]['to']);
+        static::assertSame(McpToolError::INTERNAL_ERROR, $error->details['transitions'][0]['error']['code']);
         static::assertSame('in_progress', $this->stateOf('order', 'order'));
         static::assertSame('open', $this->stateOf('order_transaction', 'transaction'));
     }

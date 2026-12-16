@@ -2,11 +2,12 @@
 
 namespace Shopware\Core\Framework\DependencyInjection\CompilerPass;
 
+use Composer\InstalledVersions;
+use Composer\Semver\VersionParser;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
-use Symfony\Contracts\EventDispatcher\ListenerIntrospectionInterface;
 
 /**
  * Since Symfony 8.2, the debug event dispatcher calls the listeners itself and skips the `dispatch()` of the dispatchers it decorates.
@@ -19,8 +20,8 @@ class DebugEventDispatcherCompilerPass implements CompilerPassInterface
 {
     public function process(ContainerBuilder $container): void
     {
-        // @deprecated tag:v6.8.0 - remove the interface check, the interface exists since Symfony 8.2
-        if (!interface_exists(ListenerIntrospectionInterface::class) || !$container->hasDefinition('debug.event_dispatcher')) {
+        // @deprecated tag:v6.8.0 - remove the version check once Symfony 8.2 is the minimum version
+        if (!$container->hasDefinition('debug.event_dispatcher') || !InstalledVersions::satisfies(new VersionParser(), 'symfony/event-dispatcher', '>=8.2')) {
             return;
         }
 

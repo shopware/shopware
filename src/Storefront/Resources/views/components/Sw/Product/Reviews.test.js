@@ -156,6 +156,34 @@ describe('Sw:Product:Reviews', () => {
         component.destroy();
     });
 
+    it('hands the current hash to the login, so a guest returns to the place they left', () => {
+        const el = document.createElement('section');
+        el.innerHTML = `
+            <div class="sw-product-review-form__modal">
+                <a class="sw-product-review-form__login-link"
+                   href="/account/login?redirectTo=frontend.detail.page&redirectParameters%5BproductId%5D=p1">Continue</a>
+            </div>
+        `;
+        document.body.append(el);
+        const component = mount(ProductReviewForm, el, { productId: 'p1' });
+        const modal = el.querySelector('.sw-product-review-form__modal');
+        const params = () => new URL(el.querySelector('a').href).searchParams;
+
+        // Without a hash the link stays as rendered.
+        modal.dispatchEvent(new Event('show.bs.modal'));
+        expect(params().has('redirectParameters[_fragment]')).toBe(false);
+
+        window.location.hash = '#reviews';
+        modal.dispatchEvent(new Event('show.bs.modal'));
+
+        expect(params().get('redirectParameters[_fragment]')).toBe('reviews');
+        expect(params().get('redirectParameters[productId]')).toBe('p1');
+        expect(params().get('redirectTo')).toBe('frontend.detail.page');
+
+        component.destroy();
+        window.history.replaceState(null, '', window.location.pathname);
+    });
+
     it('moves the confirmation above the review list of the same product only', () => {
         const el = document.createElement('section');
         el.innerHTML = `

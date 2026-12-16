@@ -153,6 +153,18 @@
     font-variant-numeric: tabular-nums;
 }
 
+.sw-product-reviews__breakdown-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacer-xs);
+}
+
+// As tall as the digit next to it, so the star reads as a unit of the number and not as a rating of its own.
+.sw-product-reviews__breakdown-star {
+    --sw-icon-base-size: 1em;
+    color: var(--sw-rating-color, #fbbc04);
+}
+
 .sw-product-reviews__breakdown-count {
     text-align: right;
     color: var(--bs-secondary-color);
@@ -190,26 +202,25 @@
 .sw-product-reviews__list {
     display: flex;
     flex-direction: column;
-    gap: var(--spacer-md);
 }
 
+// Reviews are separated by a divider rather than boxed.
 .sw-product-reviews__item {
-    padding: var(--spacer-md);
-    background-color: var(--bs-tertiary-bg);
-    // Transparent so the own-review border does not shift the card content.
-    border: var(--bs-border-width) solid transparent;
-    border-radius: var(--bs-border-radius-lg);
+    padding: var(--spacer-md) 0;
+    border-bottom: var(--bs-border-width) solid var(--bs-border-color-translucent);
+
+    &:first-child {
+        padding-top: 0;
+    }
+
+    &:last-child {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
 
     > :last-child {
         margin-bottom: 0;
     }
-}
-
-// Same info colours as `Sw:Alert`, which overrides the Bootstrap subtle colours for `.sw-alert` only.
-.sw-product-reviews__item.is--own {
-    --bs-info-border-subtle: var(--bs-info);
-    border-color: var(--bs-info-border-subtle);
-    background-color: var(--bs-body-bg);
 }
 
 // Skeleton shown while the list reloads. The component fixes the height to that of the card it replaces.
@@ -222,12 +233,13 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--spacer-xs) var(--spacer-sm);
-    margin-bottom: var(--spacer-sm);
+    // More space below than between title and text, so those two read as one block.
+    margin-bottom: 0.75rem;
 }
 
 .sw-product-reviews__item-date {
-    margin-left: auto;
-    color: var(--bs-secondary-color);
+    // `--bs-secondary-color` equals the body colour in this theme, so it would not read as subtle.
+    color: var(--bs-gray-700);
 }
 
 .sw-product-reviews__item-title {
@@ -237,6 +249,25 @@
 }
 
 .sw-product-reviews__item-content {
+    // Only takes effect when the seller's reply follows; the last element of a review has no margin.
+    margin-bottom: var(--spacer-md);
+    word-break: break-word;
+}
+
+// The seller's reply: set apart from the review by an indent and a bar, in the same type as the review text.
+.sw-product-reviews__item-comment {
+    padding-left: var(--spacer-md);
+    border-left: 3px solid var(--bs-border-color-translucent);
+}
+
+// A meta line like the date, so it reads as attribution and not as a headline.
+.sw-product-reviews__item-comment-label {
+    margin-bottom: var(--spacer-xs);
+    color: var(--bs-gray-700);
+}
+
+.sw-product-reviews__item-comment-text {
+    margin-bottom: 0;
     word-break: break-word;
 }
 
@@ -246,6 +277,14 @@
 
 @include media-breakpoint-up(md) {
     .sw-product-reviews__item {
-        padding: var(--spacer-lg);
+        padding-block: var(--spacer-lg);
+
+        &:first-child {
+            padding-top: 0;
+        }
+
+        &:last-child {
+            padding-bottom: 0;
+        }
     }
 }

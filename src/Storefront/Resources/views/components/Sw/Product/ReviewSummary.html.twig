@@ -46,7 +46,10 @@
             <ul class="sw-product-reviews__breakdown">
                 {% for element in matrix.matrix %}
                     <li class="sw-product-reviews__breakdown-row">
-                        <span class="sw-product-reviews__breakdown-label small">{{ element.points }}</span>
+                        <span class="sw-product-reviews__breakdown-label small">
+                            {{ element.points }}
+                            <twig:Sw:Icon name="star" pack="solid" class="sw-product-reviews__breakdown-star" />
+                        </span>
                         <span class="sw-product-reviews__breakdown-bar progress" role="progressbar"
                               aria-valuenow="{{ element.percent|round }}" aria-valuemin="0" aria-valuemax="100"
                               aria-label="{{ "detail.review#{element.points}PointRatingText"|trans|striptags }}">

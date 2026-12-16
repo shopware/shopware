@@ -6,6 +6,7 @@
     review,
     maxPoints = 5,
     isOwn = false,
+    sellerName = config('core.basicInformation.shopName'),
 %}
 
 {% set reviewCVA = cva({
@@ -33,6 +34,10 @@
                 />
             </div>
 
+            <time class="sw-product-reviews__item-date small" datetime="{{ review.createdAt|date('c') }}">
+                {{ review.createdAt|format_date('long') }}
+            </time>
+
             {% if isOwn %}
                 <twig:Sw:Badge
                     class="sw-product-reviews__item-badge"
@@ -53,10 +58,6 @@
                     />
                 {% endif %}
             {% endif %}
-
-            <time class="sw-product-reviews__item-date small" datetime="{{ review.createdAt|date('c') }}">
-                {{ review.createdAt|format_date('long') }}
-            </time>
         </div>
 
         <h5 class="sw-product-reviews__item-title"{% if review.language %} lang="{{ review.language.translationCode.code }}"{% endif %}>
@@ -73,11 +74,17 @@
     {% block comment %}
         {% if review.comment %}
             <div class="sw-product-reviews__item-comment">
-                <blockquote class="blockquote">
-                    <footer class="blockquote-footer">
-                        {{ 'detail.reviewCommentLabel'|trans|sw_sanitize }}{{ review.comment }}
-                    </footer>
-                </blockquote>
+                <p class="sw-product-reviews__item-comment-label small">
+                    {# Without a shop name the reply is attributed to the seller in general. #}
+                    {% if sellerName %}
+                        {{ 'detail.reviewSellerReplyFromLabel'|trans({ '%name%': sellerName })|sw_sanitize }}
+                    {% else %}
+                        {{ 'detail.reviewSellerReplyLabel'|trans|sw_sanitize }}
+                    {% endif %}
+                </p>
+                <p class="sw-product-reviews__item-comment-text">
+                    {{ review.comment|nl2br }}
+                </p>
             </div>
         {% endif %}
     {% endblock %}

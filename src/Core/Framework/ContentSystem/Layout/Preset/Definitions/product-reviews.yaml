@@ -20,6 +20,7 @@ layout:
           columns: [{ type: auto }]
           areas: [[a1]]
       align: start
+      gap: 48
       justify: stretch
     slots:
       content:

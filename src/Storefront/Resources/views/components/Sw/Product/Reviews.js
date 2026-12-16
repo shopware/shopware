@@ -125,7 +125,7 @@ export default class ProductReviews extends ShopwareComponent {
         return `
             <div class="sw-product-reviews__item-info">
                 <span class="placeholder col-3 col-md-2"></span>
-                <span class="sw-product-reviews__item-date placeholder col-3 col-md-2"></span>
+                <span class="placeholder col-3 col-md-2"></span>
             </div>
             <div class="sw-product-reviews__item-title"><span class="placeholder col-6 col-md-4"></span></div>
             <div><span class="placeholder col-12 mb-1"></span><span class="placeholder col-8"></span></div>

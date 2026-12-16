@@ -12,11 +12,18 @@
 {# The content element id pairs this pane with its navigation item in Sw:Tabs:Panel, so no authored ids are needed. A manual usage passes `tabId` instead. #}
 {% set elementId = tabId ?? attributes.all()['data-element-id']|default(null) %}
 
+{# Name of this tab in the URL hash, read by Sw:Tabs:Panel. It follows the title, so renaming the tab changes its link. #}
+{% set hash = title ? title|slug|lower : null %}
+
 {% set attributeDefaults = {
     class: 'sw-tab-pane tab-pane fade',
     role: 'tabpanel',
     tabindex: '0',
 } %}
+
+{% if hash %}
+    {% set attributeDefaults = attributeDefaults|merge({ 'data-tab-hash': hash }) %}
+{% endif %}
 
 {% if elementId %}
     {% set attributeDefaults = attributeDefaults|merge({

@@ -33,17 +33,52 @@
 <section {{ attributes.defaults(attributeDefaults) }}>
     {% block content %}
         {% if reviews and not isLoggedIn %}
-            {# Guests are sent to the login page, which returns them to the product afterwards. #}
+            {# Guests get a short notice first, so the jump to the login page does not come as a surprise. #}
+            {# The login returns them to the product afterwards. #}
             {% block login %}
-                <a
-                    class="sw-product-review-form__trigger btn btn-outline-primary"
-                    href="{{ path('frontend.account.login.page', {
-                        redirectTo: 'frontend.detail.page',
-                        redirectParameters: { productId: reviews.productId },
-                    }) }}"
+                <twig:Sw:Button
+                    variant="primary"
+                    :outline="true"
+                    class="sw-product-review-form__trigger"
+                    data-bs-toggle="modal"
+                    data-bs-target="#{{ modalId }}"
                 >
                     {{ addLabel }}
-                </a>
+                </twig:Sw:Button>
+
+                <twig:Sw:Content:Modal
+                    :id="modalId"
+                    :title="addLabel"
+                    size="default"
+                    :verticallyCentered="true"
+                    class="sw-product-review-form__modal sw-product-review-form__modal--login"
+                >
+                    <twig:block name="content">
+                        <p class="sw-product-review-form__login-text">
+                            {{ 'detail.reviewLoginRequiredText'|trans|sw_sanitize }}
+                        </p>
+                    </twig:block>
+
+                    <twig:block name="footer">
+                        <twig:Sw:Button
+                            variant="secondary"
+                            :outline="true"
+                            class="sw-product-review-form__cancel"
+                            data-bs-dismiss="modal"
+                        >
+                            {{ 'global.default.cancel'|trans|sw_sanitize }}
+                        </twig:Sw:Button>
+                        <a
+                            class="sw-product-review-form__login-link btn btn-primary"
+                            href="{{ path('frontend.account.login.page', {
+                                redirectTo: 'frontend.detail.page',
+                                redirectParameters: { productId: reviews.productId },
+                            }) }}"
+                        >
+                            {{ 'detail.reviewLoginRequiredButton'|trans|sw_sanitize }}
+                        </a>
+                    </twig:block>
+                </twig:Sw:Content:Modal>
             {% endblock %}
         {% elseif reviews %}
             {% block trigger %}
@@ -76,6 +111,7 @@
                     :title="triggerLabel"
                     size="lg"
                     fullscreen="sm-down"
+                    :verticallyCentered="true"
                     class="sw-product-review-form__modal"
                 >
                     <twig:block name="content">

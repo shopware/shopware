@@ -7,13 +7,18 @@ export default class ProductReviewForm extends ShopwareComponent {
     };
 
     init() {
-        // Guests only get a link to the login page, so there is nothing to wire up.
+        this.modalEl = this.el.querySelector('.sw-product-review-form__modal');
+
+        // Guests only get the login notice, which Bootstrap opens on its own.
+        this.loginLink = this.el.querySelector('.sw-product-review-form__login-link');
         this.formEl = this.el.querySelector('.sw-product-review-form__form');
         if (!this.formEl) {
+            this.onLoginModalShow = this.onLoginModalShow.bind(this);
+            this.modalEl?.addEventListener('show.bs.modal', this.onLoginModalShow);
+
             return;
         }
 
-        this.modalEl = this.el.querySelector('.sw-product-review-form__modal');
         this.triggerBtn = this.el.querySelector('.sw-product-review-form__trigger');
         this.successAlert = this.el.querySelector('.sw-product-review-form__success');
         this.errorAlert = this.el.querySelector('.sw-product-review-form__error');
@@ -30,6 +35,8 @@ export default class ProductReviewForm extends ShopwareComponent {
 
     destroy() {
         if (!this.formEl) {
+            this.modalEl?.removeEventListener('show.bs.modal', this.onLoginModalShow);
+
             return;
         }
 
@@ -41,6 +48,21 @@ export default class ProductReviewForm extends ShopwareComponent {
         if (this.successAlert && !this.el.contains(this.successAlert)) {
             this.successAlert.remove();
         }
+    }
+
+    /**
+     * The login returns to the product page. Handing it the current hash brings a guest back to the
+     * place they left, such as an opened tab, without this element having to know what the hash means.
+     */
+    onLoginModalShow() {
+        const fragment = window.location.hash.slice(1);
+        if (!this.loginLink || !fragment) {
+            return;
+        }
+
+        const url = new URL(this.loginLink.href);
+        url.searchParams.set('redirectParameters[_fragment]', fragment);
+        this.loginLink.href = url.toString();
     }
 
     isOwnForm(payload) {

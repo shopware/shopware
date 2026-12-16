@@ -973,6 +973,10 @@
               "label": "Justified"
             }
           }
+        },
+        "deepLinking": {
+          "title": "Linkable tabs",
+          "helpText": "Adds the open tab to the page URL, for example #reviews, so that a link can open a specific tab. The name is taken from the tab title."
         }
       },
       "tabs-tab": {

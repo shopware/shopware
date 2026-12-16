@@ -101,7 +101,7 @@ class ReviewsComponentTest extends TestCase
         static::assertStringNotContainsString('js-reviews-sort', $html);
     }
 
-    public function testReviewFormLinksGuestsToTheLogin(): void
+    public function testReviewFormAsksGuestsToLogIn(): void
     {
         // Generator defaults to a logged-in customer, so a guest state has to be requested explicitly.
         $guest = new CustomerEntity();
@@ -111,11 +111,18 @@ class ReviewsComponentTest extends TestCase
         $result = $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0);
         $html = $this->render('Sw:Product:ReviewForm', $result, $guest);
 
-        // Guests get a link to the login page that returns them to the product, and neither modal nor form.
+        // The button opens a notice instead of jumping to the login page right away.
         static::assertStringContainsString('sw-product-review-form__trigger', $html);
+        static::assertStringContainsString('data-bs-toggle="modal"', $html);
+        static::assertStringContainsString('sw-product-review-form__modal--login', $html);
+        static::assertStringContainsString('sw-product-review-form__login-text', $html);
+
+        // From there a link leads to the login page, which returns guests to the product.
+        static::assertStringContainsString('sw-product-review-form__login-link', $html);
         static::assertStringContainsString('redirectTo=frontend.detail.page', $html);
         static::assertStringContainsString(urlencode('redirectParameters[productId]') . '=' . $result->getProductId(), $html);
-        static::assertStringNotContainsString('sw-product-review-form__modal', $html);
+
+        // The form itself is only for logged-in customers.
         static::assertStringNotContainsString('sw-product-review-form__form', $html);
     }
 

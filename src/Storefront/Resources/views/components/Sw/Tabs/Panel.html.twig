@@ -6,6 +6,7 @@
     slots = [],
     variant = 'tabs',
     alignment = 'start',
+    deepLinking = true,
 %}
 
 {% set tabs = slots.tabs|default([]) %}
@@ -41,6 +42,10 @@
 
 {% set attributeDefaults = {
     class: panelCVA.apply({ variant }),
+    'data-component': 'Sw:Tabs:Panel',
+    'data-component-options': {
+        deepLinking: deepLinking,
+    }|json_encode,
 } %}
 
 <div {{ attributes.defaults(attributeDefaults) }}>

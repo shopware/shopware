@@ -51,6 +51,7 @@ const defaultSalesChannelResponse = {
  * system config and custom field services backed by the exported mocks.
  * Shared by the specs of this directory and the colocated `sw-sales-channel-detail.spec.js`.
  * @private
+ * @param {Record<string, unknown> | unknown[]} [optionsOrLegacyArg]
  */
 export default async function createWrapper(optionsOrLegacyArg = { id: '1a2b3c4d' }) {
     const hasOptionsShape =

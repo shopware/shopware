@@ -2,7 +2,8 @@
  * @sw-package discovery
  */
 
-import { markRaw } from 'vue';
+import { markRaw, type ComponentPublicInstance } from 'vue';
+import type { VueWrapper } from '@vue/test-utils';
 import createWrapper, { mockGetSystemConfigValues, mockSave, mockSaveSystemConfigValues } from './create-wrapper';
 
 const CONFIG_KEY = 'core.mcp.storeApiEnabled';
@@ -28,13 +29,17 @@ const routerViewStub = {
     data: () => ({ component: routedView }),
 };
 
-function mockStoreApiMcpValue(value) {
-    mockGetSystemConfigValues.mockImplementation((domain) => {
+function mockStoreApiMcpValue(value: unknown): void {
+    (mockGetSystemConfigValues as jest.Mock).mockImplementation((domain: string) => {
         return Promise.resolve(domain === 'core.mcp' && value !== undefined ? { [CONFIG_KEY]: value } : {});
     });
 }
 
-async function createSwitchWrapper(salesChannelResponse = {}) {
+function getRoutedView(wrapper: VueWrapper) {
+    return wrapper.getComponent<ComponentPublicInstance<Record<string, unknown>>>({ name: 'routed-view' });
+}
+
+async function createSwitchWrapper(salesChannelResponse: Record<string, unknown> = {}): Promise<VueWrapper> {
     const wrapper = await createWrapper({
         routeParams: { id: SALES_CHANNEL_ID },
         salesChannelResponse,
@@ -45,7 +50,7 @@ async function createSwitchWrapper(salesChannelResponse = {}) {
     return wrapper;
 }
 
-async function save(wrapper) {
+async function save(wrapper: VueWrapper): Promise<void> {
     await wrapper.get('.sw-sales-channel-detail__save-action').trigger('click');
     await flushPromises();
 }
@@ -58,7 +63,7 @@ async function save(wrapper) {
  */
 describe('src/module/sw-sales-channel/page/sw-sales-channel-detail store API MCP switch', () => {
     beforeEach(() => {
-        global.activeAclRoles = ['sales_channel.editor'];
+        Object.assign(global, { activeAclRoles: ['sales_channel.editor'] });
         mockGetSystemConfigValues.mockReset();
         mockSave.mockClear();
         mockSaveSystemConfigValues.mockReset();
@@ -73,14 +78,14 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail store API MCP
         const wrapper = await createSwitchWrapper();
 
         expect(mockGetSystemConfigValues).toHaveBeenCalledWith('core.mcp', SALES_CHANNEL_ID, { inherit: true });
-        expect(wrapper.getComponent({ name: 'routed-view' }).props('storeApiMcpEnabled')).toBe(true);
+        expect(getRoutedView(wrapper).props('storeApiMcpEnabled')).toBe(true);
     });
 
     /** @behavior */
     it('should pass off when no value is stored', async () => {
         const wrapper = await createSwitchWrapper();
 
-        expect(wrapper.getComponent({ name: 'routed-view' }).props('storeApiMcpEnabled')).toBe(false);
+        expect(getRoutedView(wrapper).props('storeApiMcpEnabled')).toBe(false);
     });
 
     /** @behavior */
@@ -104,8 +109,9 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail store API MCP
     it('should save a changed value for the sales channel together with the sales channel', async () => {
         const wrapper = await createSwitchWrapper();
 
-        await wrapper.getComponent({ name: 'routed-view' }).vm.$emit('update:store-api-mcp-enabled', true);
-        expect(wrapper.getComponent({ name: 'routed-view' }).props('storeApiMcpEnabled')).toBe(true);
+        getRoutedView(wrapper).vm.$emit('update:store-api-mcp-enabled', true);
+        await flushPromises();
+        expect(getRoutedView(wrapper).props('storeApiMcpEnabled')).toBe(true);
 
         await save(wrapper);
 
@@ -126,19 +132,25 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail store API MCP
                 message: 'sw-sales-channel.detail.messageStoreApiMcpLoadError',
             }),
         );
-        expect(wrapper.getComponent({ name: 'routed-view' }).props('storeApiMcpEnabled')).toBe(false);
+        expect(getRoutedView(wrapper).props('storeApiMcpEnabled')).toBe(false);
 
         createNotification.mockRestore();
     });
 
-    /** @behavior */
-    it('should report a failed save of the value', async () => {
+    /**
+     * The sales channel is already saved when the value fails, so the rest of the save still runs.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24093#discussion_r4942946040
+     */
+    it('should report a failed save of the value and still finish the sales channel save', async () => {
         mockSaveSystemConfigValues.mockRejectedValue(new Error('forbidden'));
         const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
+        const emitEvent = jest.spyOn(Shopware.Utils.EventBus, 'emit');
 
         const wrapper = await createSwitchWrapper();
 
-        await wrapper.getComponent({ name: 'routed-view' }).vm.$emit('update:store-api-mcp-enabled', true);
+        getRoutedView(wrapper).vm.$emit('update:store-api-mcp-enabled', true);
+        await flushPromises();
         await save(wrapper);
 
         expect(createNotification).toHaveBeenCalledWith(
@@ -147,7 +159,9 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail store API MCP
                 message: 'sw-sales-channel.detail.messageStoreApiMcpSaveError',
             }),
         );
+        expect(emitEvent).toHaveBeenCalledWith('sw-sales-channel-detail-sales-channel-change');
 
         createNotification.mockRestore();
+        emitEvent.mockRestore();
     });
 });

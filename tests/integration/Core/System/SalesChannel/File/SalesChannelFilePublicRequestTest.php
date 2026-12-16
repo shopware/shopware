@@ -25,6 +25,17 @@ class SalesChannelFilePublicRequestTest extends TestCase
     use IntegrationTestBehaviour;
     use StorefrontControllerTestBehaviour;
 
+    protected function tearDown(): void
+    {
+        $salesChannelId = $this->getSalesChannelId();
+        if ($salesChannelId === '') {
+            return;
+        }
+
+        // The value for the shared default sales channel would stay in the cached config after the rollback.
+        static::getContainer()->get(SystemConfigService::class)->delete(StoreApiMcpServerController::CONFIG_KEY_ENABLED, $salesChannelId);
+    }
+
     public function testEnabledSalesChannelFileIsServedThroughNotFoundFallback(): void
     {
         $salesChannelId = $this->getSalesChannelId();

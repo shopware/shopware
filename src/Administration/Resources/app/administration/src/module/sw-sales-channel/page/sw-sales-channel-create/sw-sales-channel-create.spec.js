@@ -16,13 +16,17 @@ async function createWrapper(options = {}) {
         typeId = 'sales-channel-type-id',
         newSalesChannel = {},
         stubs = {},
+        saveValues = jest.fn(() => Promise.resolve()),
     } = options;
     const systemConfigApiService = {
         getValues: jest.fn((domain) => (domain === 'core.mcp' ? storeApiMcpValues : measurementUnits)),
+        saveValues,
     };
+    const routerPush = jest.fn();
     const repositoryFactory = {
         create: () => ({
             create: () => ({ ...newSalesChannel }),
+            save: () => Promise.resolve(),
             get: () =>
                 Promise.resolve({
                     productExports: {
@@ -71,11 +75,12 @@ async function createWrapper(options = {}) {
                     },
                     name: '',
                 },
+                $router: { push: routerPush },
             },
         },
     });
 
-    return { wrapper, systemConfigApiService };
+    return { wrapper, systemConfigApiService, routerPush };
 }
 
 describe('src/module/sw-sales-channel/page/sw-sales-channel-create', () => {
@@ -223,4 +228,82 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-create', () => {
         expect(systemConfigApiService.getValues).toHaveBeenCalledWith('core.mcp', 'new-sales-channel-id', { inherit: true });
         expect(wrapper.getComponent({ name: 'routed-view' }).props('storeApiMcpEnabled')).toBe(expected);
     });
+
+    /**
+     * The new Sales Channel is saved before the switch, so a failed switch save only shows its notification
+     * and the page still moves on to the detail page instead of sending the same create again.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24093#discussion_r4942946040
+     */
+    it.each([
+        ['saved', () => Promise.resolve(), []],
+        ['not saved', () => Promise.reject(new Error('forbidden')), ['sw-sales-channel.detail.messageStoreApiMcpSaveError']],
+    ])(
+        'should open the detail page after saving when the switched-on value is %s',
+        async (_name, saveResult, errorMessages) => {
+            global.activeAclRoles = ['sales_channel.creator'];
+            const saveValues = jest.fn(saveResult);
+            const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
+            const routedView = markRaw({
+                name: 'routed-view',
+                props: { storeApiMcpEnabled: { type: Boolean, default: false } },
+                emits: ['update:store-api-mcp-enabled'],
+                template: '<div class="routed-view"></div>',
+            });
+
+            const { wrapper, routerPush } = await createWrapper({
+                saveValues,
+                typeId: Shopware.Defaults.storefrontSalesChannelTypeId,
+                newSalesChannel: {
+                    id: 'new-sales-channel-id',
+                    name: 'New storefront',
+                    customerGroupId: 'customer-group-id',
+                    currencyId: 'currency-id',
+                    paymentMethodId: 'payment-method-id',
+                    shippingMethodId: 'shipping-method-id',
+                    countryId: 'country-id',
+                    navigationCategoryId: 'navigation-category-id',
+                    productExports: { first: () => ({}) },
+                },
+                stubs: {
+                    'sw-page': {
+                        template:
+                            '<div class="sw-page"><slot name="smart-bar-actions"></slot><slot name="content"></slot></div>',
+                    },
+                    'sw-card-view': { template: '<div class="sw-card-view"><slot /></div>' },
+                    'router-view': {
+                        template: '<div class="router-view"><slot :Component="component" /></div>',
+                        data: () => ({ component: routedView }),
+                    },
+                    // Reports the finished save like the real button, which then lets the page move on.
+                    'sw-button-process': {
+                        template: '<button class="sw-button-process"></button>',
+                        props: ['disabled', 'processSuccess'],
+                        emits: ['update:process-success'],
+                        watch: {
+                            processSuccess(value) {
+                                if (value) {
+                                    this.$emit('update:process-success', false);
+                                }
+                            },
+                        },
+                    },
+                },
+            });
+            await flushPromises();
+
+            await wrapper.getComponent({ name: 'routed-view' }).vm.$emit('update:store-api-mcp-enabled', true);
+            await wrapper.get('.sw-sales-channel-detail__save-action').trigger('click');
+            await flushPromises();
+
+            expect(saveValues).toHaveBeenCalledWith({ 'core.mcp.storeApiEnabled': true }, 'new-sales-channel-id');
+            expect(createNotification.mock.calls.map(([notification]) => notification.message)).toEqual(errorMessages);
+            expect(routerPush).toHaveBeenCalledWith({
+                name: 'sw.sales.channel.detail',
+                params: { id: 'new-sales-channel-id' },
+            });
+
+            createNotification.mockRestore();
+        },
+    );
 });

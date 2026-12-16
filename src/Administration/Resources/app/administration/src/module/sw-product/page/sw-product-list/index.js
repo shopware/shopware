@@ -397,7 +397,7 @@ export default {
                     if (!silent) this.selection = {};
                 });
             } catch {
-                await load.end();
+                load.fail();
             }
         },
 

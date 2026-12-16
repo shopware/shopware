@@ -216,6 +216,36 @@ describe('module/sw-product/page/sw-product-list load', () => {
 
             expect(grid().props('isLoading')).toBe(true);
         });
+
+        /** @characterization */
+        it('lets a normal load write its rows when a later reload fails in its search', async () => {
+            const finishLoad = holdNextSearch();
+            await refresh();
+            productSearch.mockRejectedValueOnce(new Error('Network Error'));
+            await publish(productChange);
+
+            await finishLoad(searchResult('shirt', 'socks'));
+
+            expect(rowNames()).toEqual(['shirt', 'socks']);
+        });
+
+        /** @characterization */
+        it('lets a normal load write its rows when a later reload fails before it searches', async () => {
+            const error = new Error('Network Error');
+            const logError = jest.spyOn(Shopware.Utils.debug, 'error').mockImplementationOnce(() => {});
+            const finishLoad = holdNextSearch();
+            await refresh();
+            mergeWithStoredFilters.mockRejectedValueOnce(error);
+            await publish(productChange);
+
+            await finishLoad(searchResult('shirt', 'socks'));
+
+            expect([rowNames(), grid().props('isLoading'), logError.mock.calls]).toEqual([
+                ['shirt', 'socks'],
+                false,
+                [['Entity change refetch', error]],
+            ]);
+        });
     });
 
     /** @characterization */
@@ -235,19 +265,5 @@ describe('module/sw-product/page/sw-product-list load', () => {
         await flushPromises();
 
         expect(rowNames()).toEqual(['socks']);
-    });
-
-    /** @characterization */
-    it('ends the loading state of a normal load and rejects a later reload that fails before it searches', async () => {
-        const error = new Error('Network Error');
-        const logError = jest.spyOn(Shopware.Utils.debug, 'error').mockImplementationOnce(() => {});
-        const finishLoad = holdNextSearch();
-        await refresh();
-        mergeWithStoredFilters.mockRejectedValueOnce(error);
-        await publish(productChange);
-
-        await finishLoad(searchResult('shirt', 'socks'));
-
-        expect([grid().props('isLoading'), logError.mock.calls]).toEqual([false, [['Entity change refetch', error]]]);
     });
 });

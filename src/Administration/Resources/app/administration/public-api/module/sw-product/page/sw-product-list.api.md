@@ -37,6 +37,7 @@ computed
   stockColorVariantFilter: any
 
 methods
+  buildListCriteria(): Promise<any>  [private]
   closeVariantModal(): any
   getCurrencyPriceByCurrencyId(currencyId: any, prices: any): any
   getExistenceFilterTexts(snippetKey: any): any

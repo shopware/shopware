@@ -41,8 +41,13 @@ class AuthController extends AbstractController
     {
         $response = new Response();
 
-        $grantType = $request->request->getString('grant_type');
-        $usernameKey = $grantType === 'password' ? RateLimitKey::identifier($request->request->getString('username')) : null;
+        $psr7Request = $this->psrHttpFactory->createRequest($request);
+        $body = (array) $psr7Request->getParsedBody();
+        $grantType = $body['grant_type'] ?? null;
+        $username = $body['username'] ?? null;
+        $usernameKey = $grantType === 'password' && \is_scalar($username)
+            ? RateLimitKey::identifier(trim((string) $username))
+            : null;
         $clientIpKey = RateLimitKey::network($request->getClientIp());
         $combinedKey = ($usernameKey ?? 'client') . '-' . $clientIpKey;
         $clientKey = $usernameKey === null ? $combinedKey : $clientIpKey;
@@ -57,7 +62,6 @@ class AuthController extends AbstractController
             throw ApiException::notificationThrottled($exception->getWaitTime(), $exception);
         }
 
-        $psr7Request = $this->psrHttpFactory->createRequest($request);
         $psr7Response = $this->psrHttpFactory->createResponse($response);
 
         if (\in_array($grantType, ['authorization_code', 'refresh_token'], true)) {

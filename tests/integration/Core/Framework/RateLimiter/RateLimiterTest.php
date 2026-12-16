@@ -374,6 +374,28 @@ class RateLimiterTest extends TestCase
         }
     }
 
+    public function testOAuthUserLimitIsSharedAcrossJsonContentTypes(): void
+    {
+        $body = json_encode([
+            'grant_type' => 'password',
+            'client_id' => 'administration',
+            'username' => 'admin',
+            'password' => 'bla',
+        ], \JSON_THROW_ON_ERROR);
+
+        $this->browser->request('POST', '/api/oauth/token', server: [
+            'CONTENT_TYPE' => 'application/x-json',
+            'REMOTE_ADDR' => '10.0.0.1',
+        ], content: $body);
+        static::assertSame(400, $this->browser->getResponse()->getStatusCode());
+
+        $this->browser->request('POST', '/api/oauth/token', server: [
+            'CONTENT_TYPE' => 'application/json',
+            'REMOTE_ADDR' => '10.0.0.2',
+        ], content: $body);
+        static::assertSame(429, $this->browser->getResponse()->getStatusCode());
+    }
+
     public function testRateLimitOauthByClientWithRotatingUsernames(): void
     {
         for ($i = 0; $i <= self::TEST_THROTTLE_LIMIT; ++$i) {

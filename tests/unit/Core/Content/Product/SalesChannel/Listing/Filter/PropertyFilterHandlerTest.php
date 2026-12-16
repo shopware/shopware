@@ -410,7 +410,7 @@ class PropertyFilterHandlerTest extends TestCase
         $context = Generator::generateSalesChannelContext();
 
         $groupRepository = StaticEntityRepository::of(PropertyGroupCollection::class, [
-            static fn (Criteria $criteria) => new PropertyGroupCollection([
+            static fn (Criteria $criteria): PropertyGroupCollection => new PropertyGroupCollection([
                 (new PropertyGroupEntity())->assign([
                     'id' => 'material',
                     'sortingType' => PropertyGroupDefinition::SORTING_TYPE_POSITION,

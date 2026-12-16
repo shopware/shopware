@@ -172,11 +172,11 @@ class LineItemFactoryRegistryTest extends TestCase
         $cart->add($lineItem);
 
         $productFactory = $this->createMock(LineItemFactoryInterface::class);
-        $productFactory->method('supports')->willReturnCallback(static fn (string $type) => $type === LineItem::PRODUCT_LINE_ITEM_TYPE);
+        $productFactory->method('supports')->willReturnCallback(static fn (string $type): bool => $type === LineItem::PRODUCT_LINE_ITEM_TYPE);
         $productFactory->expects($this->never())->method('update');
 
         $customFactory = $this->createMock(LineItemFactoryInterface::class);
-        $customFactory->method('supports')->willReturnCallback(static fn (string $type) => $type === LineItem::CUSTOM_LINE_ITEM_TYPE);
+        $customFactory->method('supports')->willReturnCallback(static fn (string $type): bool => $type === LineItem::CUSTOM_LINE_ITEM_TYPE);
         $customFactory->expects($this->once())->method('update')->with($lineItem, ['id' => $id, 'type' => LineItem::CUSTOM_LINE_ITEM_TYPE], $this->context);
 
         $service = new LineItemFactoryRegistry(

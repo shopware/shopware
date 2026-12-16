@@ -39,7 +39,7 @@ class FileCollection extends Collection
      */
     public function getPublicPaths(string $prefix): array
     {
-        return array_values(array_filter($this->map(static function (File $element) use ($prefix) {
+        return array_values(array_filter($this->map(static function (File $element) use ($prefix): ?string {
             if ($element->assetName === null) {
                 return null;
             }

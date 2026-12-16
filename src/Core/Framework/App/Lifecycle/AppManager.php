@@ -282,6 +282,8 @@ class AppManager
 
     private function validateApp(Manifest $manifest, Context $context): void
     {
+        $this->assetService->validateAppAssetDirectory($manifest, $this->loadAllAppNames($context));
+
         $result = $this->appValidator->validate($manifest, $context);
 
         if ($result->isOk()) {
@@ -374,9 +376,11 @@ class AppManager
 
     private function removeApp(AppEntity $app, Context $context, bool $keepUserData): void
     {
+        $allAppNames = $this->loadAllAppNames($context);
+
         $this->removeAppAndAclRole($app, $context, $keepUserData, true);
 
-        $this->assetService->removeAssets($app->getName());
+        $this->assetService->removeAssetsOfApp($app->getName(), $allAppNames);
 
         $event = new PostAppDeletedEvent($app->getName(), $app->getSourceType(), $context, $keepUserData);
         $this->eventDispatcher->dispatch($event);
@@ -644,6 +648,24 @@ class AppManager
         $criteria->addFilter(new EqualsFilter('name', $name));
 
         return $this->appRepository->search($criteria, $context)->getEntities()->first();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function loadAllAppNames(Context $context): array
+    {
+        $criteria = new Criteria();
+        $criteria->addFields(['name']);
+
+        $names = [];
+        foreach ($this->appRepository->search($criteria, $context)->getEntities() as $app) {
+            $name = $app->get('name');
+            \assert(\is_string($name));
+            $names[] = $name;
+        }
+
+        return $names;
     }
 
     private function getDefaultLocale(Context $context): string

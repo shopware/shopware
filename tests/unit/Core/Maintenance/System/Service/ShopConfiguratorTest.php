@@ -109,7 +109,7 @@ class ShopConfiguratorTest extends TestCase
             return ['id' => $currentLocaleId, 'code' => 'vi-VN'];
         });
 
-        $this->connection->expects($this->once())->method('fetchOne')->willReturnCallback(static function (string $sql, array $parameters) use ($currentLocaleId) {
+        $this->connection->expects($this->once())->method('fetchOne')->willReturnCallback(static function (string $sql, array $parameters) use ($currentLocaleId): string {
             static::assertSame(
                 'SELECT locale.id FROM  locale WHERE LOWER(locale.code) = LOWER(:iso)',
                 trim($sql)
@@ -148,7 +148,7 @@ class ShopConfiguratorTest extends TestCase
             return ['id' => $currentLocaleId, 'code' => 'vi-VN'];
         });
 
-        $this->connection->expects($this->once())->method('fetchOne')->willReturnCallback(static function (string $sql, array $parameters) {
+        $this->connection->expects($this->once())->method('fetchOne')->willReturnCallback(static function (string $sql, array $parameters): null {
             static::assertSame(
                 'SELECT locale.id FROM  locale WHERE LOWER(locale.code) = LOWER(:iso)',
                 trim($sql)

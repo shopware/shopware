@@ -9,6 +9,8 @@ final class SkipArrayFilter
 {
     public function setItems(array $items): void
     {
-        array_map(static fn ($item) => $item, array_filter($items));
+        array_map(static function ($item) {
+            return $item;
+        }, array_filter($items));
     }
 }

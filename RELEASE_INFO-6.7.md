@@ -630,6 +630,10 @@ A field an entity does not have, or one that cannot be written, fails the call i
 Only the MCP tool sets that state.
 Like every MCP tool, it is only callable after it was added to the MCP allowlist of the integration or user.
 
+A dry-run therefore does not match the real write in every detail.
+Success callbacks that only write to the database and the indexers, which keep the tree path, the child count and inherited values up to date, do not run either.
+A failure in one of them is not reported by the dry-run, and later records of a batch dry-run see this derived data as it was before the write.
+
 ### Duplicate input field names inside configuration tabs are deprecated
 
 A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.

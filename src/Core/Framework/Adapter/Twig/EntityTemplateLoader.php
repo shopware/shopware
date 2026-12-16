@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Adapter\Database\MySQLFactory;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\TwigLoaderConfigCompilerPass;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Hasher;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Contracts\Service\ResetInterface;
 use Twig\Error\LoaderError;
@@ -22,6 +23,8 @@ class EntityTemplateLoader implements LoaderInterface, EventSubscriberInterface,
      * @var array<string, array<string, array{template: string, hash: string, updatedAt: \DateTimeInterface|null}|null>>|null
      */
     private ?array $databaseTemplateCache = null;
+
+    private ?string $templateNamesHash = null;
 
     /**
      * @internal
@@ -40,6 +43,7 @@ class EntityTemplateLoader implements LoaderInterface, EventSubscriberInterface,
     public function reset(): void
     {
         $this->databaseTemplateCache = null;
+        $this->templateNamesHash = null;
     }
 
     public function getSourceContext(string $name): Source
@@ -84,50 +88,26 @@ class EntityTemplateLoader implements LoaderInterface, EventSubscriberInterface,
     }
 
     /**
+     * Identifies the templates {@see self::exists()} reports as existing, not their content.
+     */
+    public function getTemplateNamesHash(): string
+    {
+        $this->loadDatabaseTemplates();
+        \assert($this->templateNamesHash !== null);
+
+        return $this->templateNamesHash;
+    }
+
+    /**
      * @return array{template: string, hash: string, updatedAt: \DateTimeInterface|null}|null
      */
     private function findDatabaseTemplate(string $name): ?array
     {
-        /*
-         * In dev env app templates are directly loaded over the filesystem
-         * @see TwigLoaderConfigCompilerPass::addAppTemplatePaths()
-         */
-        if ($this->environment === 'dev') {
-            return null;
-        }
-
         $templateName = $this->splitTemplateName($name);
         $namespace = $templateName['namespace'];
         $path = $templateName['path'];
 
-        if ($this->databaseTemplateCache === null) {
-            $this->databaseTemplateCache = [];
-
-            if (MySQLFactory::hasNoDatabaseAvailable()) {
-                return null;
-            }
-
-            /** @var list<array{path: string, template: string, updatedAt: string|null, namespace: string, hash: string}> $templates */
-            $templates = $this->connection->fetchAllAssociative('
-                SELECT
-                    `app_template`.`path` AS `path`,
-                    `app_template`.`template` AS `template`,
-                    `app_template`.`hash` AS `hash`,
-                    `app_template`.`updated_at` AS `updatedAt`,
-                    `app`.`name` AS `namespace`
-                FROM `app_template`
-                INNER JOIN `app` ON `app_template`.`app_id` = `app`.`id`
-                WHERE `app_template`.`active` = 1 AND `app`.`active` = 1
-            ');
-
-            foreach ($templates as $template) {
-                $this->databaseTemplateCache[$template['path']][$template['namespace']] = [
-                    'template' => $template['template'],
-                    'updatedAt' => $template['updatedAt'] ? new \DateTimeImmutable($template['updatedAt']) : null,
-                    'hash' => $template['hash'],
-                ];
-            }
-        }
+        $this->loadDatabaseTemplates();
 
         if (\array_key_exists($path, $this->databaseTemplateCache) && \array_key_exists($namespace, $this->databaseTemplateCache[$path])) {
             return $this->databaseTemplateCache[$path][$namespace];
@@ -136,6 +116,50 @@ class EntityTemplateLoader implements LoaderInterface, EventSubscriberInterface,
         // we have already loaded all DB templates
         // if the namespace is not included return null
         return $this->databaseTemplateCache[$path][$namespace] = null;
+    }
+
+    private function loadDatabaseTemplates(): void
+    {
+        if ($this->databaseTemplateCache !== null) {
+            return;
+        }
+
+        $this->databaseTemplateCache = [];
+        $this->templateNamesHash = Hasher::hash([]);
+
+        /*
+         * In dev env app templates are directly loaded over the filesystem
+         * @see TwigLoaderConfigCompilerPass::addAppTemplatePaths()
+         */
+        if ($this->environment === 'dev' || MySQLFactory::hasNoDatabaseAvailable()) {
+            return;
+        }
+
+        /** @var list<array{path: string, template: string, updatedAt: string|null, namespace: string, hash: string}> $templates */
+        $templates = $this->connection->fetchAllAssociative('
+            SELECT
+                `app_template`.`path` AS `path`,
+                `app_template`.`template` AS `template`,
+                `app_template`.`hash` AS `hash`,
+                `app_template`.`updated_at` AS `updatedAt`,
+                `app`.`name` AS `namespace`
+            FROM `app_template`
+            INNER JOIN `app` ON `app_template`.`app_id` = `app`.`id`
+            WHERE `app_template`.`active` = 1 AND `app`.`active` = 1
+        ');
+
+        $templateNames = [];
+        foreach ($templates as $template) {
+            $this->databaseTemplateCache[$template['path']][$template['namespace']] = [
+                'template' => $template['template'],
+                'updatedAt' => $template['updatedAt'] ? new \DateTimeImmutable($template['updatedAt']) : null,
+                'hash' => $template['hash'],
+            ];
+            $templateNames[] = '@' . $template['namespace'] . '/' . $template['path'];
+        }
+
+        sort($templateNames);
+        $this->templateNamesHash = Hasher::hash($templateNames);
     }
 
     /**

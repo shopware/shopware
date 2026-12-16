@@ -3,7 +3,7 @@ import ApiService from '../api.service';
 /**
  * Gateway for the API end point "translation".
  * Mirrors the PHP controller Shopware\Core\System\Snippet\Api\TranslationController:
- * every method maps 1:1 to one of its routes (list, install, update, delete).
+ * every method maps 1:1 to one of its routes (list, meta, install, update, source, delete).
  * @class
  * @extends ApiService
  * @sw-package discovery
@@ -91,6 +91,24 @@ class TranslationApiService extends ApiService {
         return this.httpClient.post(`/_action/${this.apiEndpoint}/update`, {}, { headers }).then((response) => {
             return ApiService.handleResponse(response);
         });
+    }
+
+    /**
+     * Choose whether the translations are always read from the package of the installed Shopware release
+     * and update all installed translations from the chosen source.
+     *
+     * @param {boolean} useReleasePackage
+     * @param {Object} [additionalHeaders = {}]
+     * @returns {Promise<T>}
+     */
+    setSource(useReleasePackage, additionalHeaders = {}) {
+        const headers = this.getBasicHeaders(additionalHeaders);
+
+        return this.httpClient
+            .post(`/_action/${this.apiEndpoint}/source`, { useReleasePackage }, { headers })
+            .then((response) => {
+                return ApiService.handleResponse(response);
+            });
     }
 
     /**

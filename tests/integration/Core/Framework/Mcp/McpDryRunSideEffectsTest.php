@@ -347,31 +347,32 @@ class McpDryRunSideEffectsTest extends TestCase
         });
     }
 
+    /**
+     * The last record passes the validation of the DAL and fails in the database, on the foreign key of an unknown
+     * manufacturer. So the earlier records are written in the transaction and the pre-write listeners run before it fails.
+     */
     #[DataProvider('webhookRework')]
     public function testSyncBatchWhoseLastRecordFailsLeavesNoEffectOfTheEarlierOperations(bool $rework): void
     {
         $this->withRework($rework, function (): void {
             $first = $this->product();
             $second = $this->product();
+            $unknownManufacturer = [...$this->product(), 'manufacturerId' => Uuid::randomHex()];
             $operations = $this->encode([
                 ['key' => 'first', 'entity' => 'product', 'action' => 'upsert', 'payload' => [$first]],
-                ['key' => 'second', 'entity' => 'product', 'action' => 'upsert', 'payload' => [$second, ['id' => Uuid::randomHex(), 'name' => 'no price, no tax, no number']]],
+                ['key' => 'second', 'entity' => 'product', 'action' => 'upsert', 'payload' => [$second, $unknownManufacturer]],
             ]);
 
             $result = ($this->syncTool)($operations, true);
-            static::assertTrue($result->isError(), 'the invalid last record fails the batch');
+            static::assertTrue($result->isError(), 'the last record fails the batch in the database');
             static::assertNotNull($result->error);
-            static::assertSame(McpToolError::WRITE_FAILED, $result->error->code);
-            static::assertNotSame([], $result->error->details['violations'] ?? [], 'the error lists the violations it is checked for');
-            foreach ($result->error->details['violations'] as $violation) {
-                static::assertSame(2, $violation['recordIndex'], 'the record is counted across the batch');
-                static::assertSame('second', $violation['operation']);
-            }
+            static::assertSame(McpToolError::REFERENCE_NOT_FOUND, $result->error->code);
+            static::assertGreaterThan(0, $this->preWriteMessages, 'the batch reached the database, the pre-write listener ran');
             $this->drainDelayedWork();
             $this->assertNoEffect();
             static::assertSame(0, (int) $this->connection->fetchOne(
                 'SELECT COUNT(*) FROM product WHERE id IN (:ids)',
-                ['ids' => [Uuid::fromHexToBytes($first['id']), Uuid::fromHexToBytes($second['id'])]],
+                ['ids' => [Uuid::fromHexToBytes($first['id']), Uuid::fromHexToBytes($second['id']), Uuid::fromHexToBytes($unknownManufacturer['id'])]],
                 ['ids' => ArrayParameterType::STRING]
             ), 'the earlier records are rolled back');
 

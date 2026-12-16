@@ -63,6 +63,12 @@ export default {
              * @private
              */
             requestCategoryReload: null,
+            /**
+             * The subcategory counts of the checked categories when they were checked, see uncheckRemovedCategories().
+             *
+             * @private
+             */
+            checkedChildCounts: {},
         };
     },
 
@@ -266,7 +272,7 @@ export default {
 
         /**
          * Unchecks the checked categories that are no longer in the tree, as deleting a category does.
-         * `previousCategories` are the categories that the tree held before, with their subcategory counts.
+         * `previousCategories` are the categories that the tree held before.
          *
          * @private
          */
@@ -276,7 +282,7 @@ export default {
             // The tree's own deletions leave their IDs checked, which were gone before already.
             Object.keys(tree?.checkedElements ?? {})
                 .filter((id) => id in previousCategories && !(id in this.loadedCategories))
-                .forEach((id) => tree.checkItem({ id, checked: false, childCount: previousCategories[id].childCount }));
+                .forEach((id) => tree.checkItem({ id, checked: false, childCount: this.checkedChildCounts[id] }));
         },
 
         loadActiveCategory() {
@@ -358,6 +364,12 @@ export default {
         },
 
         checkedElementsCount(count) {
+            const childCounts = this.checkedChildCounts;
+            this.checkedChildCounts = {};
+            Object.keys(this.$refs.categoryTree?.checkedElements ?? {}).forEach((id) => {
+                this.checkedChildCounts[id] = childCounts[id] ?? this.loadedCategories[id].childCount;
+            });
+
             this.$emit('category-checked-elements-count', count);
         },
 

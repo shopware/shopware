@@ -325,6 +325,23 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         });
 
         /** @characterization */
+        it('should uncheck a deleted category with the subcategory count it had when it was checked', async () => {
+            const wrapper = await createWrapperWithSelectedCategory();
+            await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__selection input').setValue(true);
+            await getTreeItem(wrapper, 'shirts').get('.sw-tree-item__selection input').setValue(true);
+            delete serverCategories.sneakers;
+            changeOnServer('shoes', { childCount: 0 });
+            await report('delete', 'sneakers');
+            delete serverCategories.shoes;
+            await report('delete', 'shoes');
+
+            Shopware.Store.get('swCategoryDetail').categoriesToDelete = null as never;
+            await flushPromises();
+
+            expect(wrapper.get('.sw_tree__confirm-delete-text').text()).not.toContain('textDeleteChildrenConfirm');
+        });
+
+        /** @characterization */
         it('should keep unchecking deleted categories after a checked category was deleted in the tree', async () => {
             const wrapper = await createWrapperWithSelectedCategory();
             await getTreeItem(wrapper, 'shoes').get('.sw-tree-item__selection input').setValue(true);

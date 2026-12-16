@@ -16,7 +16,12 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 class McpToolResultParser
 {
-    private const ENVELOPE_KEYS = ['success' => true, 'data' => true, '_meta' => true, 'error' => true, 'code' => true, 'pointer' => true, 'recordIndex' => true, 'details' => true];
+    private const ENVELOPE_KEYS = ['success' => true, 'data' => true, '_meta' => true, 'error' => true, 'code' => true];
+
+    /**
+     * Only read next to a string error, see {@see self::error()}. Anywhere else they stay metadata, as before.
+     */
+    private const STRING_ERROR_KEYS = ['pointer' => true, 'recordIndex' => true, 'details' => true];
 
     public function parse(string $text): ?McpToolResult
     {
@@ -31,8 +36,9 @@ class McpToolResultParser
 
         // Keys next to the envelope fields, such as `dryRun` and `preview` of agentic-commerce's UCP tools,
         // tell a preview from a committed change. They are kept as metadata, so they reach the client.
+        $reserved = !$decoded->success && \is_string($decoded->error ?? null) ? self::ENVELOPE_KEYS + self::STRING_ERROR_KEYS : self::ENVELOPE_KEYS;
         foreach (get_object_vars($decoded) as $key => $value) {
-            if (!isset(self::ENVELOPE_KEYS[$key])) {
+            if (!isset($reserved[$key])) {
                 $meta[$key] ??= $value;
             }
         }

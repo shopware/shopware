@@ -60,7 +60,7 @@ class McpToolResultReferenceHandler implements ReferenceHandlerInterface
         } catch (ExceptionInterface $exception) {
             throw $exception;
         } catch (\Throwable $exception) {
-            $result = new McpToolResult(error: $this->errorMapper->map($exception));
+            $result = new McpToolResult(error: $this->errorMapper->map($exception, $reference->tool->name));
         }
 
         // The call is echoed with a stored result, see McpToolResultRenderer.

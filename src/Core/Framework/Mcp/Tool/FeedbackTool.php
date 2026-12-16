@@ -28,7 +28,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
     name: McpToolsetRegistry::FEEDBACK_TOOL,
     title: 'Send MCP Feedback',
     annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: true),
-    description: 'Report a problem with the Shopware MCP server to the Shopware MCP team. Call this when you are stuck: a tool returned an error you could not resolve, you called the same tools in a loop without progress, no tool or toolset fits the task, a tool description or parameter was unclear and led to a wrong call, or the user asks to send feedback. This tool sends nothing: it removes ids, emails, URLs, hosts, IP addresses, long numbers and the names of custom plugins and apps from your report and returns it with a link to a Google Form. The link carries the report, so Google receives it as soon as the link is opened, before the form is submitted. Show the report to the user and tell them this; only the user opens the link, reviews the form and submits it. Never open the link yourself. No account is needed. Never put customer, order or shop data into the fields.',
+    description: 'Report a problem with the Shopware MCP server to the Shopware MCP team when you are stuck: a tool error you could not resolve, a loop without progress, no tool that fits, an unclear tool, or the user asks to send feedback. It sends nothing: it returns the scrubbed report and a Google Form link that carries it, so Google receives it as soon as the link is opened, before the form is submitted. Show both to the user; only the user opens the link and submits the form. Never open the link yourself. Never put customer, order or shop data into the fields.',
 )]
 #[McpToolGroup(McpToolsetRegistry::DISCOVERY_GROUP)]
 #[McpToolRequiresNoPrivilege(reason: 'Reads no shop data. It only reshapes what the caller passes in and returns it, nothing is stored or sent.')]
@@ -73,39 +73,39 @@ class FeedbackTool extends McpToolResponse
      * @param array<array-key, mixed> $errors
      */
     public function __invoke(
-        #[Schema(description: 'What went wrong. "error": a tool error you could not resolve. "loop": you called the same tools repeatedly without progress. "missing_capability": no tool or toolset fits the task. "unclear_tool": a tool description or parameter was unclear and led to a wrong call. "other": anything else.', enum: self::CATEGORIES)]
+        #[Schema(description: 'What went wrong.', enum: self::CATEGORIES)]
         string $category,
-        #[Schema(description: 'What the user wanted to achieve, in one or two sentences and in general terms. No names, ids, addresses or other customer data.')]
+        #[Schema(description: 'The goal of the user in general terms, without customer data.')]
         string $goal,
         #[Schema(
-            description: 'The tool calls you made, oldest first, at most 20. Name each tool and what came of the call. Leave out the arguments.',
+            description: 'Your tool calls, oldest first, at most 20, without arguments.',
             items: [
                 'type' => 'object',
                 'properties' => [
-                    'tool' => ['type' => 'string', 'description' => 'The name of a tool of this server, for example shopware-entity-search.'],
-                    'outcome' => ['type' => 'string', 'description' => 'What came of the call in a few words, for example "empty result" or "error not_found".'],
+                    'tool' => ['type' => 'string', 'description' => 'The tool name.'],
+                    'outcome' => ['type' => 'string', 'description' => 'The result in a few words, such as "error not_found".'],
                 ],
                 'required' => ['tool', 'outcome'],
             ],
         )]
         array $steps = [],
         #[Schema(
-            description: 'The errors tools returned, at most 10. Copy the code and message of the error as you received it. Values of parameters are removed before anything is shared; only their names stay.',
+            description: 'The tool errors as received, at most 10.',
             items: [
                 'type' => 'object',
                 'properties' => [
-                    'code' => ['type' => 'string', 'description' => 'The error code, for example invalid_arguments.'],
-                    'message' => ['type' => 'string', 'description' => 'The error message as received.'],
-                    'tool' => ['type' => 'string', 'description' => 'The tool that returned the error.'],
+                    'code' => ['type' => 'string', 'description' => 'The error code.'],
+                    'message' => ['type' => 'string', 'description' => 'The error message.'],
+                    'tool' => ['type' => 'string', 'description' => 'The tool that returned it.'],
                     // A list as well, because the SDK decodes an empty object `{}` into an empty PHP array, which
                     // the schema check then takes for a list.
-                    'parameters' => ['type' => ['object', 'array'], 'description' => 'The parameters the error reported, as name to value.'],
+                    'parameters' => ['type' => ['object', 'array'], 'description' => 'The reported parameters, name to value. Only the names are shared.'],
                 ],
                 'required' => ['code', 'message'],
             ],
         )]
         array $errors = [],
-        #[Schema(description: 'What you expected to happen, or which tool you expected to exist.')]
+        #[Schema(description: 'What you expected, or the tool you expected to exist.')]
         string $expected = '',
         #[Schema(description: 'What happened instead.')]
         string $actual = '',

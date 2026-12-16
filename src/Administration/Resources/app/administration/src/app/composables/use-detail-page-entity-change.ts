@@ -45,6 +45,14 @@ async function isRecordGone(entity: string, id: string): Promise<boolean> {
     }
 }
 
+/** Closes the growls with the action `method`: the store does not return the ID of a growl. */
+function closeGrowlsWithAction(method: () => void): void {
+    const store = Shopware.Store.get('notification');
+    Object.values(store.growlNotifications)
+        .filter((growl) => growl.actions?.some((action) => action.method === method))
+        .forEach((growl) => store.removeGrowlNotification(growl));
+}
+
 /**
  * Keeps a detail page up to date when an app reports changes to its record through `entityChangeService`.
  * Call it in `setup()` or `created()`: it listens while the page is mounted. Its `closeChangedNotification`
@@ -91,7 +99,7 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
         };
     }
 
-    // The store does not return the ID of the growl: this one function per page finds the page's notification.
+    // One function per page, so it finds the page's notification.
     let notifiedId: string;
     const reloadAction = () => {
         // The page may show another record by now, whose edits must stay.
@@ -99,13 +107,7 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
             requestJob(options.reload);
         }
     };
-
-    function closeChangedNotification(): void {
-        const store = Shopware.Store.get('notification');
-        Object.values(store.growlNotifications)
-            .filter((growl) => growl.actions?.some((action) => action.method === reloadAction))
-            .forEach((growl) => store.removeGrowlNotification(growl));
-    }
+    const closeChangedNotification = () => closeGrowlsWithAction(reloadAction);
 
     async function notifyChanged(extension: Extension, id: string): Promise<void> {
         closeChangedNotification();
@@ -136,7 +138,7 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
     async function onRecordDeleted(extension: Extension, id: string): Promise<void> {
         // Any app with a privilege on the entity may report a delete: unsaved edits go only once the record is gone.
         if (options.hasUnsavedChanges() && !(await isRecordGone(options.entity, id))) {
-            await notifyChanged(extension);
+            await notifyChanged(extension, id);
             return;
         }
 

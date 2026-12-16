@@ -431,20 +431,10 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
      * Clear in another language removes only that language's name and file of the documents,
      * so they show the ones of the language they fall back to. The documents themselves stay.
      * Documents whose name and file in that language are already empty are left out.
-     * The edited ids are one save chunk, so their documents are read in a single request.
+     * The change is queued once every page is read, so a failed read leaves the documents untouched.
      */
     async _clearDocumentTranslations(languageId) {
-        const criteria = new Criteria(1, null);
-        criteria.setTotalCountMode(0);
-        criteria.addFilter(Criteria.equalsAny('productId', this.entityIds));
-        criteria.addFilter(Criteria.equals('translations.languageId', languageId));
-        criteria.getAssociation('translations').addFilter(Criteria.equals('languageId', languageId));
-        criteria.addIncludes({
-            product_document: ['id', 'translations'],
-            product_document_translation: ['title', 'mediaId'],
-        });
-
-        const documents = await this.repositoryFactory.create('product_document').search(criteria);
+        const documents = await this._fetchDocumentTranslations(languageId);
         const cleared = documents
             .filter(({ translations }) => translations.some(({ title, mediaId }) => title !== null || mediaId !== null))
             .map(({ id }) => ({ id, title: null, mediaId: null }));
@@ -454,6 +444,32 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
             this.groupedPayload.upsert.product_document ??= {};
             (this.groupedPayload.upsert.product_document.translations ??= []).push(...cleared);
         }
+    }
+
+    /**
+     * @private
+     *
+     * Loads every page of the edited products' documents that have a name or file in the given language,
+     * with only that language's values.
+     */
+    async _fetchDocumentTranslations(languageId, page = 1, documents = []) {
+        const criteria = new Criteria(page, 500);
+        criteria.addFilter(Criteria.equalsAny('productId', this.entityIds));
+        criteria.addFilter(Criteria.equals('translations.languageId', languageId));
+        criteria.getAssociation('translations').addFilter(Criteria.equals('languageId', languageId));
+        criteria.addIncludes({
+            product_document: ['id', 'translations'],
+            product_document_translation: ['title', 'mediaId'],
+        });
+
+        const result = await this.repositoryFactory.create('product_document').search(criteria);
+        documents.push(...result);
+
+        if (result.total > documents.length) {
+            return this._fetchDocumentTranslations(languageId, page + 1, documents);
+        }
+
+        return documents;
     }
 
     /**

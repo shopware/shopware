@@ -325,7 +325,7 @@ export default {
             }
 
             // A silent refetch would replace the row in inline edit, so it waits until the edit is saved or cancelled.
-            if (options.silent && this.$refs.variantGrid?.currentInlineEditId) {
+            if (options.silent && this.showsInlineEdit()) {
                 this.refetchAfterInlineEdit = true;
                 return;
             }
@@ -401,6 +401,13 @@ export default {
                     Shopware.Store.get('swProductDetail').setLoading(['variants', false]);
                 }
             }
+        },
+
+        /** @private The grid keeps the id of an edit once paging, sorting or filtering removed its row. */
+        showsInlineEdit() {
+            const editedId = this.$refs.variantGrid?.currentInlineEditId;
+
+            return this.variants.some((variant) => variant.id === editedId);
         },
 
         buildSearchQuery(criteria) {

@@ -98,6 +98,7 @@ methods
   onVariationDelete(item: any): any
   removeFile(fileName: any, item: any): any
   resetFilterOptions(): any
+  showsInlineEdit(): any  [private]
   successfulUpload(event: any, item: any): any
   toggleBulkEditModal(): any
   updateVariantListingConfig(variantIds: any): any

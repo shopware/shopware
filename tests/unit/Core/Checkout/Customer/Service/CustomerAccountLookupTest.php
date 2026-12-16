@@ -8,6 +8,7 @@ use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -26,6 +27,9 @@ class CustomerAccountLookupTest extends TestCase
         $lookup = new CustomerAccountLookup($customers);
 
         static::assertSame('customer-id', $lookup->findId('test@test.dev', $context));
+        $criteria = $customers->searchedCriteria[0];
+        static::assertSame(1, $criteria->getLimit());
+        static::assertEquals([new FieldSorting('createdAt', FieldSorting::DESCENDING)], $criteria->getSorting());
         static::assertEquals([
             new EqualsFilter('customer.active', 1),
             new EqualsFilter('customer.email', 'test@test.dev'),
@@ -34,6 +38,6 @@ class CustomerAccountLookupTest extends TestCase
                 new EqualsFilter('customer.boundSalesChannelId', null),
                 new EqualsFilter('customer.boundSalesChannelId', $context->getSalesChannelId()),
             ]),
-        ], $customers->searchedCriteria[0]->getFilters());
+        ], $criteria->getFilters());
     }
 }

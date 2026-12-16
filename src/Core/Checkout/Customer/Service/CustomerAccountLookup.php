@@ -7,6 +7,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
@@ -32,7 +33,10 @@ final readonly class CustomerAccountLookup
             ->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
                 new EqualsFilter('customer.boundSalesChannelId', null),
                 new EqualsFilter('customer.boundSalesChannelId', $context->getSalesChannelId()),
-            ]));
+            ]))
+            // Match AccountService::fetchCustomer() when multiple accounts share an email.
+            ->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING))
+            ->setLimit(1);
 
         return $this->customerRepository->searchIds($criteria, $context->getContext())->firstId();
     }

@@ -145,6 +145,26 @@ class RateLimiterTest extends TestCase
         }
     }
 
+    public function testLookupSelectsTheSameNewestAccountAsLogin(): void
+    {
+        $email = 'overlap@example.com';
+        $older = $this->createCustomer();
+        $newer = $this->createCustomer(email: $email, customerOverride: ['boundSalesChannelId' => TestDefaults::SALES_CHANNEL]);
+
+        // Recreate a legacy unbound account overlapping a newer channel-bound account.
+        static::getContainer()->get(Connection::class)->update('customer', [
+            'email' => $email,
+            'created_at' => '2020-01-01 00:00:00',
+        ], ['id' => Uuid::fromHexToBytes($older)]);
+
+        $context = $this->salesChannelContextFactory->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
+        $accounts = new CustomerAccountLookup(static::getContainer()->get('customer.repository'));
+        $login = static::getContainer()->get(AccountService::class);
+
+        static::assertSame($newer, $login->getCustomerByEmail($email, $context)->getId());
+        static::assertSame($newer, $accounts->findId($email, $context));
+    }
+
     public function testCountersFollowStoredCustomerBindingAfterRegistrationSettingsChange(): void
     {
         $config = static::getContainer()->get(SystemConfigService::class);

@@ -428,8 +428,8 @@
                                 "legacy",
                                 "auto"
                             ],
-                            "default": "legacy",
-                            "title": "MCP protocol revisions the Admin API endpoint serves. \"legacy\" serves the handshake revisions up to 2025-11-25. \"auto\" also serves the stateless 2026-07-28 revision, and the client picks."
+                            "default": "auto",
+                            "title": "MCP protocol revisions the Admin API endpoint serves. \"auto\" (default) serves the handshake revisions up to 2025-11-25 and the stateless 2026-07-28 revision, and the client picks. \"legacy\" serves only the handshake revisions."
                         },
                         "store_api": {
                             "type": "string",
@@ -437,8 +437,8 @@
                                 "legacy",
                                 "auto"
                             ],
-                            "default": "legacy",
-                            "title": "MCP protocol revisions the Store API endpoint serves. \"legacy\" serves the handshake revisions up to 2025-11-25. \"auto\" also serves the stateless 2026-07-28 revision, and the client picks."
+                            "default": "auto",
+                            "title": "MCP protocol revisions the Store API endpoint serves. \"auto\" (default) serves the handshake revisions up to 2025-11-25 and the stateless 2026-07-28 revision, and the client picks. \"legacy\" serves only the handshake revisions."
                         }
                     },
                     "title": "MCP protocol revisions each endpoint serves."

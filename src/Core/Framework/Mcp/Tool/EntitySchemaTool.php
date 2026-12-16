@@ -14,6 +14,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\CreatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Immutable;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
@@ -30,9 +31,14 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\UpdatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\TermsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
@@ -47,7 +53,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
     name: 'shopware-entity-schema',
     title: 'Entity Schema',
     annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: false),
-    description: 'Get the field and association schema of a Shopware entity definition: field names, types, and associations for building shopware-entity-search criteria. Fields add description, readOnly, maxLength, requiredOnCreate and allowedValues when they apply; strict says whether the write layer rejects values outside allowedValues (false: extensions may store their own, e.g. category.type). Many-to-many associations name their mappingEntity (e.g. "product_category"), which shopware-entity-delete uses to remove a link. Fields and associations marked "inheritable": true can hold the parent\'s value on a variant, and reads return that inherited value. Returns {success, data: {fields: [...], associations: [...]}}. See shopware://entities resource for all available entity names.'
+    description: 'Get the field and association schema of a Shopware entity definition: field names, types, and associations for building shopware-entity-search criteria. Fields add description, readOnly, immutable (set on create, rejected on update), maxLength, requiredOnCreate and allowedValues when they apply; strict says whether the write layer rejects values outside allowedValues (false: extensions may store their own, e.g. category.type). Many-to-many associations name their mappingEntity (e.g. "product_category"), which shopware-entity-delete uses to remove a link. Fields and associations marked "inheritable": true can hold the parent\'s value on a variant, and reads return that inherited value. Returns {success, data: {fields: [...], associations: [...]}}. See shopware://entities resource for all available entity names.'
 )]
 #[McpToolGroup('entity')]
 #[McpToolRequires(entityParam: 'entity', operations: ['read'], whenArgument: 'includeStoredValues')]
@@ -139,8 +145,13 @@ class EntitySchemaTool extends McpToolResponse
                 $entry['description'] = $description;
             }
 
-            if ($this->constraintResolver->isReadOnly($source)) {
+            // Write protection counts on the field and, for a translated field, on its translation field.
+            if ($this->constraintResolver->isReadOnly($field) || $this->constraintResolver->isReadOnly($source)) {
                 $entry['readOnly'] = true;
+            }
+
+            if ($field->is(Immutable::class) || $source->is(Immutable::class)) {
+                $entry['immutable'] = true;
             }
 
             if ($source instanceof StringField) {
@@ -229,8 +240,16 @@ class EntitySchemaTool extends McpToolResponse
         $criteria = new Criteria();
         $criteria->setLimit(0);
 
-        foreach (array_keys($storedValueFields) as $property) {
-            $criteria->addAggregation(new TermsAggregation($property, $property, self::STORED_VALUES_LIMIT));
+        // Only values the declared list does not name count towards the limit.
+        foreach ($storedValueFields as $property => $declared) {
+            $criteria->addAggregation(new FilterAggregation(
+                $property . '-undeclared',
+                new TermsAggregation($property, $property, self::STORED_VALUES_LIMIT),
+                [new NotFilter(MultiFilter::CONNECTION_OR, [
+                    new EqualsFilter($property, null),
+                    new EqualsAnyFilter($property, $declared),
+                ])],
+            ));
         }
 
         $aggregations = $this->registry->getRepository($entity)

@@ -267,7 +267,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(OpenApiDefinitionSchemaBuilder::class)
         ->args([
-            tagged_iterator('shopware.api.enum_provider'),
+            service(FieldConstraintResolver::class),
         ]);
 
     $services->set(OpenApiEntitySchemaProvider::class)

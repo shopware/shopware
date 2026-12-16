@@ -40,7 +40,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\UpdatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
-use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldEnumProviderInterface;
 use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -56,13 +55,11 @@ class OpenApiDefinitionSchemaBuilder
 
     /**
      * @internal
-     *
-     * @param iterable<FieldEnumProviderInterface> $enumProviders
      */
-    public function __construct(iterable $enumProviders = [])
+    public function __construct(?FieldConstraintResolver $constraintResolver = null)
     {
         $this->converter = new CamelCaseToSnakeCaseNameConverter(null, false);
-        $this->constraintResolver = new FieldConstraintResolver($enumProviders);
+        $this->constraintResolver = $constraintResolver ?? new FieldConstraintResolver();
     }
 
     /**

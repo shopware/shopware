@@ -315,7 +315,7 @@ class Configuration implements ConfigurationInterface
         $rootNode
             ->children()
                 ->booleanNode('enabled')->end()
-                ->scalarNode('feed_url')->end()
+                ->stringNode('feed_url')->end()
             ->end();
 
         return $rootNode;

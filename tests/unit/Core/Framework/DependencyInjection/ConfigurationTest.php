@@ -99,6 +99,16 @@ class ConfigurationTest extends TestCase
         static::assertFalse($config['api']['user_recovery']['enabled']);
     }
 
+    public function testDashboardNewsFeedUrlCanBeSetToNull(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [
+            ['dashboard_news' => ['feed_url' => 'https://feed.example.com/news.json']],
+            ['dashboard_news' => ['feed_url' => null]],
+        ]);
+
+        static::assertSame('', $config['dashboard_news']['feed_url']);
+    }
+
     public function testFeatureToggleConfigTreeNode(): void
     {
         $configuration = new Configuration();

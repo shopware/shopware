@@ -26,12 +26,15 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail/promotion-not-f
     });
 
     /** @characterization */
-    it('should load a promotion that an app reports after it was not found', async () => {
+    it('should load a promotion that an app reports after it was not found, and then its changes', async () => {
         const { wrapper } = await openPromotion();
         promotionOnServer({ name: 'Winter sale' });
 
         await publish('upsert');
-
         expect(wrapper.find('h2').text()).toBe('Winter sale');
+        promotionOnServer({ name: 'Spring sale' });
+        await publish('upsert');
+
+        expect(wrapper.find('h2').text()).toBe('Spring sale');
     });
 });

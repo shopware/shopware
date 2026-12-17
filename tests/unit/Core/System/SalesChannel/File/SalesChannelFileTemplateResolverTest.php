@@ -17,6 +17,8 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
+use Twig\Loader\LoaderInterface;
+use Twig\Source;
 
 /**
  * @internal
@@ -105,6 +107,33 @@ class SalesChannelFileTemplateResolverTest extends TestCase
         ], $resolver->resolveTemplateChain($file));
     }
 
+    public function testCaseInsensitiveFileSystemResolvesEachNamespaceUnderTheSpellingItShips(): void
+    {
+        $resolver = $this->createResolverWithHierarchyBuilder(
+            [],
+            new SalesChannelFileTemplateResolverTestHierarchyBuilder(['Ucp' => 0, 'Framework' => -1]),
+            loader: new SalesChannelFileTemplateResolverTestCaseInsensitiveLoader(__DIR__ . '/_fixtures/case-variants'),
+        );
+
+        $file = new SalesChannelFile(
+            'agentic',
+            'AGENTS.md',
+            'files/agentic/AGENTS.md.twig',
+            'text/markdown; charset=utf-8',
+            'files/agentic/AGENTS.md.twig',
+            [],
+            [
+                'files/agentic/AGENTS.md.twig',
+                'files/agentic/agents.md.twig',
+            ],
+        );
+
+        static::assertSame([
+            'Ucp' => '@Ucp/files/agentic/agents.md.twig',
+            'Framework' => '@Framework/files/agentic/AGENTS.md.twig',
+        ], $resolver->resolveTemplateChain($file));
+    }
+
     /**
      * @param array<string, string> $templates
      * @param array<string, int> $hierarchy
@@ -124,9 +153,10 @@ class SalesChannelFileTemplateResolverTest extends TestCase
     private function createResolverWithHierarchyBuilder(
         array $templates,
         TemplateNamespaceHierarchyBuilderInterface $hierarchyBuilder,
-        ?EventDispatcherInterface $eventDispatcher = null
+        ?EventDispatcherInterface $eventDispatcher = null,
+        ?LoaderInterface $loader = null,
     ): SalesChannelFileTemplateResolver {
-        $loader = new ArrayLoader($templates);
+        $loader ??= new ArrayLoader($templates);
         $twig = new Environment($loader);
         $scopeDetector = static::createStub(TemplateScopeDetector::class);
         $scopeDetector->method('getScopes')->willReturn([TemplateScopeDetector::DEFAULT_SCOPE]);
@@ -206,5 +236,51 @@ final class SalesChannelFileTemplateResolverTestMutableHierarchyBuilder implemen
     public function buildNamespaceHierarchy(array $namespaceHierarchy): array
     {
         return $this->hierarchy + $namespaceHierarchy;
+    }
+}
+
+/**
+ * @internal
+ *
+ * Behaves like Twig's filesystem loader on a case-insensitive file system: a template exists under any
+ * spelling of its file name, and its path carries the requested spelling.
+ */
+final readonly class SalesChannelFileTemplateResolverTestCaseInsensitiveLoader implements LoaderInterface
+{
+    public function __construct(private string $directory)
+    {
+    }
+
+    public function getSourceContext(string $name): Source
+    {
+        [$namespace, $fileName] = $this->split($name);
+
+        return new Source('', $name, $this->directory . '/' . $namespace . '/' . $fileName);
+    }
+
+    public function getCacheKey(string $name): string
+    {
+        return mb_strtolower($name);
+    }
+
+    public function isFresh(string $name, int $time): bool
+    {
+        return true;
+    }
+
+    public function exists(string $name): bool
+    {
+        [$namespace, $fileName] = $this->split($name);
+        $fileNames = is_dir($this->directory . '/' . $namespace) ? (scandir($this->directory . '/' . $namespace) ?: []) : [];
+
+        return \in_array(mb_strtolower($fileName), array_map(mb_strtolower(...), $fileNames), true);
+    }
+
+    /**
+     * @return array{string, string}
+     */
+    private function split(string $name): array
+    {
+        return [mb_substr(explode('/', $name)[0], 1), basename($name)];
     }
 }

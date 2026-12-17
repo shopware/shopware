@@ -106,7 +106,7 @@ class AppAclTokenIssuer
     private function createConfiguration(string $appSecret): Configuration
     {
         return Configuration::forSymmetricSigner(new Sha256(), InMemory::plainText($appSecret))
-            ->withBuilderFactory(static fn () => TokenBuilder::new(new JoseEncoder(), ChainedFormatter::withUnixTimestampDates()));
+            ->withBuilderFactory(static fn (): TokenBuilder => TokenBuilder::new(new JoseEncoder(), ChainedFormatter::withUnixTimestampDates()));
     }
 
     private function findApp(string $appName, Context $context): ?AppEntity

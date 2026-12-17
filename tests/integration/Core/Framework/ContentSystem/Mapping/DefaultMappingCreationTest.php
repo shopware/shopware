@@ -31,14 +31,15 @@ class DefaultMappingCreationTest extends TestCase
     public function testDraftScaffoldsReceiveTheDefaultMapping(string $action, array $payload): void
     {
         $body = $this->mutate($action, ['rootSource' => 'product', ...$payload]);
-        $element = $action === 'insert-preset'
-            ? $this->findElement($body['layout'], self::COMPONENT)
-            : $body['layout'][0];
 
-        static::assertIsArray($element);
-        static::assertSame(self::COMPONENT, $element['component']);
-        static::assertSame(['type' => 'root', 'id' => 'product'], $element['acceptsContext']['product']['source']);
-        static::assertArrayHasKey('product', $element['dataRequirements']);
+        $this->assertDefaultMapping($body['layout'][0]);
+    }
+
+    public function testPresetInsertionScaffoldsReceiveTheDefaultMapping(): void
+    {
+        $body = $this->mutate('insert-preset', ['rootSource' => 'product', 'layout' => [], 'presetId' => 'Sw:ProductDetailPage']);
+
+        $this->assertDefaultMapping($this->findElement($body['layout'], self::COMPONENT));
     }
 
     /**
@@ -47,7 +48,6 @@ class DefaultMappingCreationTest extends TestCase
     public static function draftCreationPaths(): iterable
     {
         yield 'fresh insertion' => ['insert-element', ['layout' => [], 'type' => self::COMPONENT]];
-        yield 'preset insertion seeds nested elements' => ['insert-preset', ['layout' => [], 'presetId' => 'Sw:ProductDetailPage']];
         yield 'replacement creates a fresh scaffold' => ['replace-element', [
             'layout' => [['id' => 'old-element', 'component' => 'Sw:Grid:Container']],
             'elementId' => 'old-element',
@@ -116,19 +116,20 @@ class DefaultMappingCreationTest extends TestCase
     }
 
     /**
+     * @param list<string> $unmappedPropertyKeys
      * @param array{type: string, id: string}|null $expectedSource
      */
     #[DataProvider('copiedMappingStates')]
-    public function testDuplicationPreservesMappingStateThroughSaveAndReload(bool $mapped, ?array $expectedSource): void
+    public function testDuplicationPreservesMappingStateThroughSaveAndReload(array $unmappedPropertyKeys, ?array $expectedSource): void
     {
         $body = $this->mutate('insert-element', ['layout' => [], 'rootSource' => 'product', 'type' => self::COMPONENT]);
         $elementId = $body['layout'][0]['id'];
-        if (!$mapped) {
+        foreach ($unmappedPropertyKeys as $propertyKey) {
             $body = $this->mutate('unmap-property', [
                 'layout' => $body['layout'],
                 'rootSource' => 'product',
                 'elementId' => $elementId,
-                'propertyKey' => 'product',
+                'propertyKey' => $propertyKey,
             ]);
         }
         $originalConsumers = $body['layout'][0]['acceptsContext'];
@@ -155,12 +156,12 @@ class DefaultMappingCreationTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{bool, array{type: string, id: string}|null}>
+     * @return iterable<string, array{list<string>, array{type: string, id: string}|null}>
      */
     public static function copiedMappingStates(): iterable
     {
-        yield 'default mapping is copied' => [true, ['type' => 'root', 'id' => 'product']];
-        yield 'deliberate unmapping is copied' => [false, null];
+        yield 'default mapping is copied' => [[], ['type' => 'root', 'id' => 'product']];
+        yield 'deliberate unmapping is copied' => [['product'], null];
     }
 
     private function assertStoredDefaults(string $id): void
@@ -236,6 +237,14 @@ class DefaultMappingCreationTest extends TestCase
         }
 
         return null;
+    }
+
+    private function assertDefaultMapping(mixed $element): void
+    {
+        static::assertIsArray($element);
+        static::assertSame(self::COMPONENT, $element['component']);
+        static::assertSame(['type' => 'root', 'id' => 'product'], $element['acceptsContext']['product']['source']);
+        static::assertArrayHasKey('product', $element['dataRequirements']);
     }
 
     private function reload(string $id): ContentLayoutEntity

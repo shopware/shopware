@@ -24,89 +24,112 @@ class AttachmentMappingStateTest extends TestCase
 {
     use AdminFunctionalTestBehaviour;
 
-    #[DataProvider('attachmentStateProvider')]
-    #[TestDox('keeps the authored mapping state of an attached element: $_dataName')]
-    public function testAttachmentPreservesAuthoredState(bool $persisted, bool $nested, bool $mapped, bool $selectedProduct): void
+    /**
+     * @param list<string> $unmappedPropertyKeys
+     * @param array<string, mixed> $authoredProperties
+     * @param list<string> $expectedMappedPropertyKeys
+     */
+    #[DataProvider('authoredStateProvider')]
+    #[TestDox('keeps the authored mapping state of an element attached at the root of a draft: $_dataName')]
+    public function testDraftRootAttachmentPreservesAuthoredState(array $unmappedPropertyKeys, array $authoredProperties, array $expectedMappedPropertyKeys): void
     {
-        $body = $this->mutate('insert-element', [
-            'rootSource' => 'product',
-            'type' => 'Sw:Product:PriceDisplay',
-        ]);
-        if (!$mapped) {
-            $body = $this->mutate('unmap-property', [
-                'rootSource' => 'product',
-                'layout' => $body['layout'],
-                'elementId' => $body['layout'][0]['id'],
-                'propertyKey' => 'product',
-            ]);
-        }
-        $source = $body['layout'][0];
-        $source['properties']['showTaxInfo'] = false;
-        if ($selectedProduct) {
-            $source['properties']['productId'] = Uuid::randomHex();
-        }
-        $incoming = $source;
-        if ($nested) {
-            $incoming = [
-                'id' => 'copied-container',
-                'component' => 'Sw:Grid:Container',
-                'slots' => ['content' => [$source]],
-            ];
-        }
+        $source = $this->createAuthoredSource($unmappedPropertyKeys, $authoredProperties);
+        static::assertSame($expectedMappedPropertyKeys, array_keys($source['acceptsContext'] ?? []), 'the authored source carries exactly the mappings the unmapping left');
 
-        $action = 'attach-element';
-        $payload = ['rootSource' => 'product', 'element' => $incoming, 'index' => 0];
-        $layoutId = Uuid::randomHex();
-        if ($persisted) {
-            $this->repository()->create([[
-                'id' => $layoutId,
-                'name' => 'Attachment preserves authored mapping state',
-                'version' => '1.0.0',
-                'rootSource' => 'product',
-                'layout' => [['id' => 'existing-container', 'component' => 'Sw:Grid:Container']],
-            ]], Context::createDefaultContext());
-            $action = $layoutId . '/attach-element';
-            $payload = [
-                'element' => $incoming,
-                'index' => 0,
-                'expectedHeadRevisionId' => static::getContainer()->get(LayoutRevisionService::class)->liveRevisionId($layoutId),
-            ];
-        }
+        $copy = $this->mutate('attach-element', ['rootSource' => 'product', 'element' => $source, 'index' => 0])['layout'][0];
 
-        $attached = $this->mutate($action, $payload)['layout'][0];
-
-        static::assertNotSame($incoming['id'], $attached['id']);
-        $copy = $nested ? $attached['slots']['content'][0] : $attached;
         static::assertNotSame($source['id'], $copy['id']);
         static::assertFalse($copy['properties']['showTaxInfo']);
-        $expected = $source;
-        unset($expected['id'], $copy['id']);
-        static::assertEquals($expected, $copy);
-
-        if ($persisted) {
-            $stored = $this->repository()->search(new Criteria([$layoutId]), Context::createDefaultContext())->getEntities()->first();
-            static::assertInstanceOf(ContentLayoutEntity::class, $stored);
-            $storedElement = $stored->getLayout()[0];
-            $storedCopy = $nested ? $storedElement->slots['content'][0] : $storedElement;
-            static::assertFalse($storedCopy->property('showTaxInfo')?->asBool());
-            $storedData = $storedCopy->jsonSerialize();
-            unset($storedData['id']);
-            static::assertEquals($expected, $storedData);
-        }
+        unset($source['id'], $copy['id']);
+        static::assertEquals($source, $copy);
     }
 
     /**
-     * @return iterable<string, array{bool, bool, bool, bool}>
+     * @param list<string> $unmappedPropertyKeys
+     * @param array<string, mixed> $authoredProperties
+     * @param list<string> $expectedMappedPropertyKeys
      */
-    public static function attachmentStateProvider(): iterable
+    #[DataProvider('authoredStateProvider')]
+    #[TestDox('keeps the authored mapping state of an element attached nested in a container to a draft: $_dataName')]
+    public function testDraftNestedAttachmentPreservesAuthoredState(array $unmappedPropertyKeys, array $authoredProperties, array $expectedMappedPropertyKeys): void
     {
-        foreach (['draft' => false, 'persisted' => true] as $path => $persisted) {
-            foreach (['root' => false, 'nested' => true] as $placement => $nested) {
-                yield $path . ' ' . $placement . ' retains its existing mapping' => [$persisted, $nested, true, false];
-                yield $path . ' ' . $placement . ' retains deliberate unmapping' => [$persisted, $nested, false, false];
-                yield $path . ' ' . $placement . ' retains a selected product without remapping' => [$persisted, $nested, false, true];
-            }
-        }
+        $source = $this->createAuthoredSource($unmappedPropertyKeys, $authoredProperties);
+        static::assertSame($expectedMappedPropertyKeys, array_keys($source['acceptsContext'] ?? []), 'the authored source carries exactly the mappings the unmapping left');
+        $incoming = ['id' => 'copied-container', 'component' => 'Sw:Grid:Container', 'slots' => ['content' => [$source]]];
+
+        $attached = $this->mutate('attach-element', ['rootSource' => 'product', 'element' => $incoming, 'index' => 0])['layout'][0];
+
+        static::assertNotSame($incoming['id'], $attached['id']);
+        $copy = $attached['slots']['content'][0];
+        static::assertNotSame($source['id'], $copy['id']);
+        static::assertFalse($copy['properties']['showTaxInfo']);
+        unset($source['id'], $copy['id']);
+        static::assertEquals($source, $copy);
+    }
+
+    /**
+     * @param list<string> $unmappedPropertyKeys
+     * @param array<string, mixed> $authoredProperties
+     * @param list<string> $expectedMappedPropertyKeys
+     */
+    #[DataProvider('authoredStateProvider')]
+    #[TestDox('keeps the authored mapping state of an element attached at the root of a persisted layout: $_dataName')]
+    public function testPersistedRootAttachmentPreservesAuthoredState(array $unmappedPropertyKeys, array $authoredProperties, array $expectedMappedPropertyKeys): void
+    {
+        $source = $this->createAuthoredSource($unmappedPropertyKeys, $authoredProperties);
+        static::assertSame($expectedMappedPropertyKeys, array_keys($source['acceptsContext'] ?? []), 'the authored source carries exactly the mappings the unmapping left');
+        $layoutId = $this->createLayout();
+
+        $copy = $this->attachToLayout($layoutId, $source)['layout'][0];
+
+        static::assertNotSame($source['id'], $copy['id']);
+        static::assertFalse($copy['properties']['showTaxInfo']);
+        unset($source['id'], $copy['id']);
+        static::assertEquals($source, $copy);
+        $storedCopy = $this->loadStoredLayout($layoutId)->getLayout()[0];
+        static::assertFalse($storedCopy->property('showTaxInfo')?->asBool());
+        $storedData = $storedCopy->jsonSerialize();
+        unset($storedData['id']);
+        static::assertEquals($source, $storedData);
+    }
+
+    /**
+     * @param list<string> $unmappedPropertyKeys
+     * @param array<string, mixed> $authoredProperties
+     * @param list<string> $expectedMappedPropertyKeys
+     */
+    #[DataProvider('authoredStateProvider')]
+    #[TestDox('keeps the authored mapping state of an element attached nested in a container to a persisted layout: $_dataName')]
+    public function testPersistedNestedAttachmentPreservesAuthoredState(array $unmappedPropertyKeys, array $authoredProperties, array $expectedMappedPropertyKeys): void
+    {
+        $source = $this->createAuthoredSource($unmappedPropertyKeys, $authoredProperties);
+        static::assertSame($expectedMappedPropertyKeys, array_keys($source['acceptsContext'] ?? []), 'the authored source carries exactly the mappings the unmapping left');
+        $incoming = ['id' => 'copied-container', 'component' => 'Sw:Grid:Container', 'slots' => ['content' => [$source]]];
+        $layoutId = $this->createLayout();
+
+        $attached = $this->attachToLayout($layoutId, $incoming)['layout'][0];
+
+        static::assertNotSame($incoming['id'], $attached['id']);
+        $copy = $attached['slots']['content'][0];
+        static::assertNotSame($source['id'], $copy['id']);
+        static::assertFalse($copy['properties']['showTaxInfo']);
+        unset($source['id'], $copy['id']);
+        static::assertEquals($source, $copy);
+        $storedCopy = $this->loadStoredLayout($layoutId)->getLayout()[0]->slots['content'][0];
+        static::assertFalse($storedCopy->property('showTaxInfo')?->asBool());
+        $storedData = $storedCopy->jsonSerialize();
+        unset($storedData['id']);
+        static::assertEquals($source, $storedData);
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, array<string, mixed>, list<string>}>
+     */
+    public static function authoredStateProvider(): iterable
+    {
+        yield 'retains its existing mapping' => [[], ['showTaxInfo' => false], ['product']];
+        yield 'retains deliberate unmapping' => [['product'], ['showTaxInfo' => false], []];
+        yield 'retains a selected product without remapping' => [['product'], ['showTaxInfo' => false, 'productId' => Uuid::randomHex()], []];
     }
 
     public function testReattachingAnOrphanPreservesTheSelectedProduct(): void
@@ -147,6 +170,70 @@ class AttachmentMappingStateTest extends TestCase
         static::assertNotSame($orphan['id'], $restored['id']);
         static::assertArrayNotHasKey('acceptsContext', $restored);
         static::assertSame($selectedProductId, $restored['properties']['productId']);
+    }
+
+    /**
+     * Inserts a price display, unmaps the given properties through the API and authors the given property values.
+     *
+     * @param list<string> $unmappedPropertyKeys
+     * @param array<string, mixed> $authoredProperties
+     *
+     * @return array<string, mixed>
+     */
+    private function createAuthoredSource(array $unmappedPropertyKeys, array $authoredProperties): array
+    {
+        $body = $this->mutate('insert-element', [
+            'rootSource' => 'product',
+            'type' => 'Sw:Product:PriceDisplay',
+        ]);
+        foreach ($unmappedPropertyKeys as $propertyKey) {
+            $body = $this->mutate('unmap-property', [
+                'rootSource' => 'product',
+                'layout' => $body['layout'],
+                'elementId' => $body['layout'][0]['id'],
+                'propertyKey' => $propertyKey,
+            ]);
+        }
+        $source = $body['layout'][0];
+        $source['properties'] = array_replace($source['properties'], $authoredProperties);
+
+        return $source;
+    }
+
+    private function createLayout(): string
+    {
+        $layoutId = Uuid::randomHex();
+        $this->repository()->create([[
+            'id' => $layoutId,
+            'name' => 'Attachment preserves authored mapping state',
+            'version' => '1.0.0',
+            'rootSource' => 'product',
+            'layout' => [['id' => 'existing-container', 'component' => 'Sw:Grid:Container']],
+        ]], Context::createDefaultContext());
+
+        return $layoutId;
+    }
+
+    /**
+     * @param array<string, mixed> $element
+     *
+     * @return array<string, mixed>
+     */
+    private function attachToLayout(string $layoutId, array $element): array
+    {
+        return $this->mutate($layoutId . '/attach-element', [
+            'element' => $element,
+            'index' => 0,
+            'expectedHeadRevisionId' => static::getContainer()->get(LayoutRevisionService::class)->liveRevisionId($layoutId),
+        ]);
+    }
+
+    private function loadStoredLayout(string $layoutId): ContentLayoutEntity
+    {
+        $stored = $this->repository()->search(new Criteria([$layoutId]), Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(ContentLayoutEntity::class, $stored);
+
+        return $stored;
     }
 
     /**

@@ -138,16 +138,17 @@ class MappingProviderExtensionTest extends TestCase
         $repository->update([['id' => $id, 'layout' => $reloaded]], Context::createDefaultContext());
     }
 
+    /**
+     * @param list<MappingCandidate> $candidates
+     */
     #[DataProvider('rejectedMappingOutcomes')]
-    public function testRejectedMappingCannotEscapeThroughKeyedOutputOrChildDistribution(bool $offered): void
+    public function testRejectedMappingCannotEscapeThroughKeyedOutputOrChildDistribution(array $candidates, int $expectedResolutions): void
     {
         $source = new MappingSourceReference('AcmePlugin', 'message', path: 'text');
         $provider = $this->createMock(AbstractMappingCandidateProvider::class);
         $provider->method('supports')->willReturn(true);
-        $provider->method('provide')->willReturn($offered ? [
-            new MappingCandidate($source->displayName(), 'Message', '', 'plugin', 'string', source: $source),
-        ] : []);
-        $provider->expects($offered ? $this->once() : $this->never())->method('resolveSource')->willReturn(MappingSourceResolution::resolved(false));
+        $provider->method('provide')->willReturn($candidates);
+        $provider->expects($this->exactly($expectedResolutions))->method('resolveSource')->willReturn(MappingSourceResolution::resolved(false));
         $this->installRegistry([$provider]);
         $grandchild = StoredElementBuilder::create(TestElementTypeLoader::MAPPABLE_PRIMITIVE, 'grandchild')
             ->withConsumer('text', ContextType::Single)
@@ -175,12 +176,13 @@ class MappingProviderExtensionTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{bool}>
+     * @return iterable<string, array{list<MappingCandidate>, int}>
      */
     public static function rejectedMappingOutcomes(): iterable
     {
-        yield 'unavailable candidate' => [false];
-        yield 'incompatible provider value' => [true];
+        $source = new MappingSourceReference('AcmePlugin', 'message', path: 'text');
+        yield 'unavailable candidate' => [[], 0];
+        yield 'incompatible provider value' => [[new MappingCandidate($source->displayName(), 'Message', '', 'plugin', 'string', source: $source)], 1];
     }
 
     #[DataProvider('mappingFallbackOutcomes')]
@@ -283,8 +285,11 @@ class MappingProviderExtensionTest extends TestCase
         $this->save($elements);
     }
 
+    /**
+     * @param array<string, mixed> $picker
+     */
     #[DataProvider('mappedReferencePickerCases')]
-    public function testRequiredMappedReferenceReportsMappingRatherThanAnEmptyPicker(MappingSourceReference $source, bool $withPicker): void
+    public function testRequiredMappedReferenceReportsMappingRatherThanAnEmptyPicker(MappingSourceReference $source, array $picker): void
     {
         $previousKernelClass = KernelFactory::$kernelClass;
         KernelFactory::$kernelClass = MappingProviderBackingTestKernel::class;
@@ -304,10 +309,7 @@ class MappingProviderExtensionTest extends TestCase
         $element = [
             'id' => 'mapped', 'component' => 'Sw:Test:RequiredMedia',
             'acceptsContext' => ['image' => ['type' => 'single', 'required' => false, 'scope' => 'root', 'source' => $source->jsonSerialize()]],
-        ];
-        if ($withPicker) {
-            $element['dataRequirements'] = ['image' => ['source' => 'entity', 'config' => ['entity' => 'media', 'property' => 'mediaId']]];
-        }
+        ] + $picker;
 
         $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/diagnose', ['layout' => [$element], 'rootSource' => 'product']);
         $response = $this->getBrowser()->getResponse();
@@ -322,16 +324,17 @@ class MappingProviderExtensionTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{MappingSourceReference, bool}>
+     * @return iterable<string, array{MappingSourceReference, array<string, mixed>}>
      */
     public static function mappedReferencePickerCases(): iterable
     {
         $root = MappingSourceReference::root('product', 'cover');
         $plugin = new MappingSourceReference('AcmePlugin', 'image', path: 'media');
-        yield 'core mapping without picker' => [$root, false];
-        yield 'core mapping with empty picker' => [$root, true];
-        yield 'plugin mapping without picker' => [$plugin, false];
-        yield 'plugin mapping with empty picker' => [$plugin, true];
+        $emptyPicker = ['dataRequirements' => ['image' => ['source' => 'entity', 'config' => ['entity' => 'media', 'property' => 'mediaId']]]];
+        yield 'core mapping without picker' => [$root, []];
+        yield 'core mapping with empty picker' => [$root, $emptyPicker];
+        yield 'plugin mapping without picker' => [$plugin, []];
+        yield 'plugin mapping with empty picker' => [$plugin, $emptyPicker];
     }
 
     /**

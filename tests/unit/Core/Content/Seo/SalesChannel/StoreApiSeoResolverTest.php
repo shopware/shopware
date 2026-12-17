@@ -494,51 +494,54 @@ class StoreApiSeoResolverTest extends TestCase
     }
 
     /**
-     * @return \Generator<string, array{bool, bool, list<string>, 3?: bool}>
+     * @return \Generator<string, array{SalesChannelContext, list<class-string<TestProductSeoUrlRoute>>, list<string>, list<class-string<ProductStoreApiUrlRoute>>}>
      */
     public static function routeNameFilterCases(): \Generator
     {
         yield 'storefront sales channels query only the storefront route names' => [
-            false,
-            true,
+            Generator::generateSalesChannelContext(),
+            [TestProductSeoUrlRoute::class],
             [TestProductSeoUrlRoute::ROUTE_NAME],
+            [ProductStoreApiUrlRoute::class],
         ];
 
         yield 'headless sales channels query the store-api route names, storefront names stay as fallback' => [
-            true,
-            true,
+            self::createHeadlessSalesChannelContext(),
+            [TestProductSeoUrlRoute::class],
             [ProductStoreApiUrlRoute::ROUTE_NAME, TestProductSeoUrlRoute::ROUTE_NAME],
+            [ProductStoreApiUrlRoute::class],
         ];
 
         yield 'headless sales channels work without any storefront routes registered' => [
-            true,
-            false,
+            self::createHeadlessSalesChannelContext(),
+            [],
             [ProductStoreApiUrlRoute::ROUTE_NAME],
+            [ProductStoreApiUrlRoute::class],
         ];
 
         yield 'headless sales channels fall back to the storefront names for entities without a store-api route' => [
-            true,
-            true,
+            self::createHeadlessSalesChannelContext(),
+            [TestProductSeoUrlRoute::class],
             [TestProductSeoUrlRoute::ROUTE_NAME],
-            false,
+            [],
         ];
     }
 
     /**
+     * @param list<class-string<TestProductSeoUrlRoute>> $seoUrlRouteClasses
      * @param list<string> $expectedRouteNames
+     * @param list<class-string<ProductStoreApiUrlRoute>> $storeApiRouteClasses
      */
     #[DataProvider('routeNameFilterCases')]
-    public function testRouteNameFilterMatchesSalesChannelType(bool $headless, bool $withStorefrontRoutes, array $expectedRouteNames, bool $withStoreApiRoutes = true): void
+    public function testRouteNameFilterMatchesSalesChannelType(SalesChannelContext $context, array $seoUrlRouteClasses, array $expectedRouteNames, array $storeApiRouteClasses): void
     {
-        $context = $headless ? $this->createHeadlessSalesChannelContext() : Generator::generateSalesChannelContext();
-
         $productEntity = $this->createProductEntity();
         $event = $this->createProductListResponseEvent($productEntity, $context);
 
         $capturedCriteria = null;
         $storeApiSeoResolver = $this->createStoreApiSeoResolver(
-            seoUrlRouteRegistry: $withStorefrontRoutes ? null : new SeoUrlRouteRegistry([]),
-            withStoreApiRoutes: $withStoreApiRoutes,
+            seoUrlRouteClasses: $seoUrlRouteClasses,
+            storeApiRouteClasses: $storeApiRouteClasses,
             onSearch: static function (Criteria $criteria) use (&$capturedCriteria): void {
                 $capturedCriteria = $criteria;
             },
@@ -625,7 +628,7 @@ class StoreApiSeoResolverTest extends TestCase
         return $productEntity;
     }
 
-    private function createHeadlessSalesChannelContext(): SalesChannelContext
+    private static function createHeadlessSalesChannelContext(): SalesChannelContext
     {
         $salesChannel = new SalesChannelEntity();
         $salesChannel->setId(Uuid::randomHex());
@@ -651,12 +654,14 @@ class StoreApiSeoResolverTest extends TestCase
 
     /**
      * @param array<string> $foreignKeys
+     * @param list<class-string<TestProductSeoUrlRoute>> $seoUrlRouteClasses
+     * @param list<class-string<ProductStoreApiUrlRoute>> $storeApiRouteClasses
      */
     private function createStoreApiSeoResolver(
         array $foreignKeys = ['random'],
-        ?SeoUrlRouteRegistry $seoUrlRouteRegistry = null,
+        array $seoUrlRouteClasses = [TestProductSeoUrlRoute::class],
         ?\Closure $onSearch = null,
-        bool $withStoreApiRoutes = true,
+        array $storeApiRouteClasses = [ProductStoreApiUrlRoute::class],
     ): StoreApiSeoResolver {
         $definitionInstanceRegistry = $this->getDefinitionRegistry();
 
@@ -709,12 +714,12 @@ class StoreApiSeoResolverTest extends TestCase
             $salesChannelRepository,
             $definitionInstanceRegistry,
             static::createStub(SalesChannelDefinitionInstanceRegistry::class),
-            $seoUrlRouteRegistry ?? new SeoUrlRouteRegistry([new TestProductSeoUrlRoute($productDefinition)]),
+            new SeoUrlRouteRegistry(array_map(static fn (string $class): TestProductSeoUrlRoute => new $class($productDefinition), $seoUrlRouteClasses)),
             new EntityRouteResolver(
                 new SeoUrlRouteRegistry([]),
                 static::createStub(SeoUrlPlaceholderHandlerInterface::class),
                 static::createStub(RouterInterface::class),
-                $withStoreApiRoutes ? [new ProductStoreApiUrlRoute($productDefinition)] : [],
+                array_map(static fn (string $class): ProductStoreApiUrlRoute => new $class($productDefinition), $storeApiRouteClasses),
             ),
         );
     }

@@ -171,7 +171,8 @@ export default class ProductReviews extends ShopwareComponent {
         }
 
         // Keep the URL and back button in sync with the applied sort, filter and page — not the elementId hint.
+        // The hash stays, it may name the tab these reviews are in.
         const query = new URLSearchParams(this.activeParams).toString();
-        window.history.pushState(null, '', `${window.location.pathname}?${query}`);
+        window.history.pushState(null, '', `${window.location.pathname}?${query}${window.location.hash}`);
     }
 }

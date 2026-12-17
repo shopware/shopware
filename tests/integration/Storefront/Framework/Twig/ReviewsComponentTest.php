@@ -187,6 +187,50 @@ class ReviewsComponentTest extends TestCase
         static::assertStringNotContainsString('sw-product-review-form__form', $html);
     }
 
+    public function testReviewsElementPinsTheOwnReviewAboveAPageThatDoesNotContainIt(): void
+    {
+        $own = $this->review(5.0, 'My own review', 'I wrote this one myself a while ago.');
+        $entities = new ProductReviewCollection([
+            $this->review(4.0, 'First of the page', 'Somebody else wrote this one.'),
+            $this->review(3.0, 'Second of the page', 'And somebody else wrote this one.'),
+        ]);
+
+        $html = $this->render('Sw:Product:Reviews', $this->reviewResult($this->matrix(five: 1, four: 1, three: 1), $entities, total: 30, totalInCurrentLanguage: 30, customerReview: $own));
+
+        // The own review comes on top of the two reviews of the page.
+        static::assertSame(1, substr_count($html, 'sw-product-reviews__item is--own'));
+        static::assertSame(2, substr_count($html, 'class="sw-product-reviews__item"'));
+        static::assertLessThan(strpos($html, 'First of the page'), strpos($html, 'My own review'));
+    }
+
+    public function testReviewsElementShowsTheOwnReviewOnlyOnceOnThePageThatContainsIt(): void
+    {
+        $own = $this->review(5.0, 'My own review', 'I wrote this one myself a while ago.');
+        $entities = new ProductReviewCollection([
+            $this->review(4.0, 'First of the page', 'Somebody else wrote this one.'),
+            $own,
+            $this->review(3.0, 'Last of the page', 'And somebody else wrote this one.'),
+        ]);
+
+        $html = $this->render('Sw:Product:Reviews', $this->reviewResult($this->matrix(five: 1, four: 1, three: 1), $entities, total: 3, totalInCurrentLanguage: 3, customerReview: $own));
+
+        // Pinned to the top and left out of its natural place in the list.
+        static::assertSame(1, substr_count($html, 'My own review'));
+        static::assertSame(1, substr_count($html, 'sw-product-reviews__item is--own'));
+        static::assertSame(2, substr_count($html, 'class="sw-product-reviews__item"'));
+        static::assertLessThan(strpos($html, 'First of the page'), strpos($html, 'My own review'));
+    }
+
+    public function testReviewsElementShowsTheOwnReviewWhenAFilterLeavesNoOtherReviews(): void
+    {
+        $own = $this->review(5.0, 'My own review', 'I wrote this one myself a while ago.');
+
+        $html = $this->render('Sw:Product:Reviews', $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0, customerReview: $own));
+
+        static::assertSame(1, substr_count($html, 'sw-product-reviews__item is--own'));
+        static::assertStringNotContainsString('sw-product-reviews__empty', $html);
+    }
+
     public function testReviewsElementRendersEmptyStateWithoutAList(): void
     {
         $html = $this->render('Sw:Product:Reviews', $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0));

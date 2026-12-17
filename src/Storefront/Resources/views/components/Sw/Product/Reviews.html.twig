@@ -19,6 +19,9 @@
 {% set totalPages = (productReviewCount / reviewsPerPage)|round(0, 'ceil') %}
 {# Set by the loader for a logged-in customer only, so guests never see a review marked as their own. #}
 {% set customerReviewId = reviews and reviews.customerReview ? reviews.customerReview.id : null %}
+{# The own review is pinned to the top of every page. The loader fetches it on its own, so it is there whatever #}
+{# the page, sorting or filter. The copy from the current page is preferred, because only that one has its language loaded. #}
+{% set ownReview = customerReviewId ? (reviews.entities.get(customerReviewId) ?? reviews.customerReview) : null %}
 
 {% set elementId = attributes.all()['data-element-id'] ?? null %}
 
@@ -44,15 +47,26 @@
             {# Only this region is swapped on sort/filter/paginate; summary and filters are separate elements. #}
             <div class="sw-product-reviews__results">
                 {% block list %}
-                    {% if productReviewCount > 0 %}
+                    {# A filter can leave the list empty while the own review still shows. #}
+                    {% if productReviewCount > 0 or ownReview %}
                         <twig:Slot name="list">
                             <div class="sw-product-reviews__list">
-                                {% for review in reviews.entities %}
+                                {% if ownReview %}
                                     <twig:Sw:Product:Review
-                                        :review="review"
+                                        :review="ownReview"
                                         :maxPoints="maxPoints"
-                                        :isOwn="customerReviewId is not null and review.id == customerReviewId"
+                                        :isOwn="true"
                                     />
+                                {% endif %}
+
+                                {# On the page where the own review falls it is left out, so it never shows twice. #}
+                                {% for review in reviews.entities %}
+                                    {% if review.id != customerReviewId %}
+                                        <twig:Sw:Product:Review
+                                            :review="review"
+                                            :maxPoints="maxPoints"
+                                        />
+                                    {% endif %}
                                 {% endfor %}
                             </div>
                         </twig:Slot>

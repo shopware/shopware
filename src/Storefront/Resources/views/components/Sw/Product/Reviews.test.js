@@ -67,6 +67,19 @@ describe('Sw:Product:Reviews', () => {
         component.destroy();
     });
 
+    it('keeps the hash of the page when it writes the page number to the URL', async () => {
+        window.location.hash = '#reviews';
+        const component = createReviews();
+
+        listener('Pagination:Change')({ elementId: 'reviews', page: 2 });
+
+        await vi.waitFor(() => expect(window.history.pushState).toHaveBeenCalledOnce());
+        expect(window.history.pushState.mock.calls[0][2]).toBe(`${window.location.pathname}?p=2#reviews`);
+
+        component.destroy();
+        window.location.hash = '';
+    });
+
     it('reports the review filters together with their product', () => {
         const { component, el } = createReviewFilters();
         const sort = el.querySelector('.js-reviews-sort');

@@ -28,16 +28,27 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       docs_only: ${{ steps.check.outputs.docs_only }}
+      skip_lint: ${{ steps.lint-inputs.outputs.skip_lint }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: check
         uses: ./.github/actions/markdown-only-changes
 
+      # Rule and reasoning: .github/bin/js/php-lint-inputs.ts. A failed step leaves the output empty and the lint job runs.
+      - name: Detect changes to the inputs of the lint job
+        id: lint-inputs
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { detectPhpLintSkip } = await import('${{ github.workspace }}/.github/bin/js/php-lint-inputs.ts')
+            await detectPhpLintSkip({ github, core, context })
+
   lint:
     needs:
       - markdown-only-changes
-    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' }}
+    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' && needs.markdown-only-changes.outputs.skip_lint != 'true' }}
     runs-on: ubuntu-24.04
     name: "PHP lint"
     steps:
@@ -467,6 +478,7 @@ jobs:
       - markdown-only-changes
       - lint
       - phpstan
+      - rector
       - openapi-lint
       - phpunit
       - license-check
@@ -479,5 +491,5 @@ jobs:
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           # allowed-failures: docs, linters
-          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, phpstan, rector, openapi-lint, phpunit, license-check, composer-audit, bc-checker' || '' }}
+          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, phpstan, rector, openapi-lint, phpunit, license-check, composer-audit, bc-checker' || (needs.markdown-only-changes.outputs.skip_lint == 'true' && 'lint' || '') }}
           jobs: ${{ toJSON(needs) }}

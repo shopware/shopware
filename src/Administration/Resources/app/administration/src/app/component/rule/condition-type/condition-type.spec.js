@@ -159,6 +159,7 @@ describe('src/app/component/rule/condition-type/*.js', () => {
     beforeEach(() => {
         allowDeprecation('The component "sw-condition-line-item-in-category" is deprecated');
         allowDeprecation('The component "sw-condition-line-item-purchase-price" is deprecated');
+        allowDeprecation('The component "sw-condition-time-range" is deprecated');
         Shopware.Store.get('ruleConditionsConfig').config = ruleConditionsConfig;
     });
 

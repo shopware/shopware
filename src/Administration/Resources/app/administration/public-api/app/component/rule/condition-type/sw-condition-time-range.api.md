@@ -5,7 +5,7 @@
 API report of component `sw-condition-time-range` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-condition-time-range  public  js
+component sw-condition-time-range  public  js  [deprecated tag:v6.8.0]
   extends sw-condition-base
   registered src/app/component/index.ts
   source src/app/component/rule/condition-type/sw-condition-time-range/index.js

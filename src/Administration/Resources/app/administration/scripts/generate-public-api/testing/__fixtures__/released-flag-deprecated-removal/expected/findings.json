@@ -1,0 +1,10 @@
+[
+    {
+        "group": "Allowed",
+        "rule": "deprecated_removal",
+        "explanation": "The block carries @deprecated tag:v6.8.0, which announced that it goes away.",
+        "element": "component:sw-example-card/block:sw_example_card_subtitle",
+        "states": ["current", "major"],
+        "at": "src/app/component/base/sw-example-card/sw-example-card.html.twig:1"
+    }
+]

@@ -448,9 +448,9 @@ Add a test case there for every rule you add or change.
   An error code is any string.
   It is scrubbed and capped like text, not checked against `McpToolError`, because the set of codes grows with the structured tool errors.
 - **What the server adds** (`McpFeedbackEnvironment`): Shopware version, protocol revision, client name and version, enabled toolsets, and the plugins and apps that own the tools involved.
-  Only extensions of shopware AG, whose technical name starts with `Swag`, are named.
-  Every other plugin or app becomes `[custom plugin]` or `[custom app]`, its tools `[custom plugin tool]` or `[custom app tool]` in `steps` and `errors`, and a toolset whose tools all belong to such extensions `[custom toolset]`, because these names often carry the name of the shop or its agency.
-  A shop has no local marker for an extension from the Store (`ExtensionStruct::SOURCE_STORE` comes only from a Store API response), so Store extensions of other vendors count as custom too.
+  Every plugin and app is named, and so are its tools in `steps` and `errors` and its toolsets, because a problem with an extension tool cannot be reproduced without them.
+  A shop has no local marker that tells an extension from the Store from a custom one (`ExtensionStruct::SOURCE_STORE` comes only from a Store API response), so the report cannot keep only Store extensions.
+  A custom name may carry the name of the shop or its agency; the user sees it in the report before opening the link.
   It never adds the shop URL, the principal or an id, and the shop's own hosts (the request, `APP_URL` and every sales channel domain) are removed from every free-text field even when no pattern would match them, as with `meinshop.at`.
 - **Scrubbing rules.** Text is normalised (NFKC, invisible and control characters removed, decimal digits of any script such as Arabic-Indic or Devanagari turned into ASCII digits), then these are replaced by a placeholder in square brackets, which reads well in the form and the Sheet and is not mistaken for an HTML tag such as `<id>`:
   - URLs, `mailto:` and `javascript:` links: `[url]`
@@ -461,10 +461,15 @@ Add a test case there for every rule you add or change.
   - bearer tokens, JWTs, Shopware access keys (`SWIA...`, `SWUA...`, `SWSC...`, `SWPE...`) and words of 20 or more characters that mix letters and digits: `[token]`
   - numbers of 6 or more digits, and digit groups of 9 or more digits such as phone numbers or an IBAN: `[number]`
   - `@name` mentions, also with letters outside ASCII (`@jörg`): `[mention]`
-  - the shop hosts, the names of custom plugins and apps with their tools and toolsets, and the values of the errors' parameters, also nested ones, in every field: `[redacted]`.
+  - the value after `key=` or `key: ` when the key names a secret (`password`, `passwd`, `secret`, `token`, `api_key`, `access_key`, `private_key`, `signature`, `credentials`, also with a prefix such as `client_secret` or `x-api-key`): `[redacted]`.
+    A quoted value goes up to its closing quote, and a quote that is never closed takes the rest of the text.
+    The value of an `Authorization`, `Proxy-Authorization`, `Cookie` or `Set-Cookie` header takes the rest of the text, since the text has no line breaks any more.
+    A value that an earlier rule already replaced stays as it is, so `Authorization: [token]` keeps its placeholder.
+  - the shop hosts and the values of the errors' parameters, also nested ones, in every field: `[redacted]`.
     Parameters given as a list of names have no values, so nothing is removed for them.
     These literals are normalised like the text and matched before the cut and before the rules above, so a value with a line break, compatibility characters or an email address inside is still removed as a whole.
-    They match case-insensitively with Unicode case folding, so `JÖRG MÜLLER` matches the literal `Jörg Müller`.
+    They match case-insensitively with full Unicode case folding, so `JÖRG MÜLLER` matches the literal `Jörg Müller` and `STRASSE` matches `Straße`.
+    A match that starts or ends inside a character that folds into several (`ß` into `ss`) takes that whole character.
   - Error parameters keep their names and lose their values.
 - **What it leaves alone.** Dotted field paths (`product.manufacturer.name`), file names, short numbers, dates and times.
   Top-level domains that are also common field endings (`id`, `to`, `in`, `is`, `it`, `no`, `at`, `me`) are not treated as hosts.

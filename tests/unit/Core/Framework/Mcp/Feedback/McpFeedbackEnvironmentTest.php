@@ -117,43 +117,26 @@ class McpFeedbackEnvironmentTest extends TestCase
             ['shopware-entity-search', 'shopware-entity-read', 'acme-report-revenue', 'fooapp-lookup', 'other-bundle-tool', 'swag-test-tool', 'swagapp-check'],
         );
 
-        // Only extensions of shopware AG keep their names; a custom one may carry the name of the shop.
+        // Every extension is named, also one whose technical name does not start with "Swag".
         static::assertSame([
             'shopwareVersion' => '6.7.11.1',
             'protocolVersion' => '2025-06-18',
             'client' => ['name' => 'claude-code', 'version' => '2.1.0'],
-            'toolsets' => ['entity', McpFeedbackEnvironment::CUSTOM_TOOLSET, 'order', 'SwagApp'],
+            'toolsets' => ['entity', 'FooApp', 'order', 'SwagApp'],
             'extensions' => [
+                ['type' => 'app', 'name' => 'FooApp'],
                 ['type' => 'app', 'name' => 'SwagApp'],
-                ['type' => 'app', 'name' => McpFeedbackEnvironment::CUSTOM_APP],
+                ['type' => 'plugin', 'name' => 'AcmeMcpPlugin'],
                 ['type' => 'plugin', 'name' => 'SwagMcpTestPlugin'],
-                ['type' => 'plugin', 'name' => McpFeedbackEnvironment::CUSTOM_PLUGIN],
             ],
         ], $description);
     }
 
-    public function testReplacesTheNamesOfToolsOfCustomExtensions(): void
-    {
-        $environment = $this->environment();
-
-        static::assertSame(McpFeedbackEnvironment::CUSTOM_PLUGIN_TOOL, $environment->reportedToolName('acme-report-revenue'));
-        static::assertSame(McpFeedbackEnvironment::CUSTOM_APP_TOOL, $environment->reportedToolName('fooapp-lookup'));
-        static::assertSame('swag-test-tool', $environment->reportedToolName('swag-test-tool'));
-        static::assertSame('swagapp-check', $environment->reportedToolName('swagapp-check'));
-        static::assertSame('shopware-entity-search', $environment->reportedToolName('shopware-entity-search'));
-        static::assertSame('other-bundle-tool', $environment->reportedToolName('other-bundle-tool'));
-    }
-
-    public function testShopLiteralsHaveTheNamesOfCustomExtensionsWithTheirToolsAndToolsets(): void
+    public function testShopLiteralsLeaveTheNamesOfExtensionsTheirToolsAndToolsetsAlone(): void
     {
         $this->toolsets[] = ['name' => 'acme', 'title' => 'Acme', 'description' => '', 'tools' => ['acme-report-revenue']];
-        // A custom tool in a toolset of Core does not make the name of that toolset custom.
-        $this->toolsets[] = ['name' => 'product', 'title' => 'Product', 'description' => '', 'tools' => ['acme-report-revenue', 'shopware-entity-search']];
 
-        static::assertSame(
-            ['AcmeMcpPlugin', 'FooApp', 'acme-report-revenue', 'fooapp-lookup', 'acme'],
-            $this->environment()->shopLiterals(),
-        );
+        static::assertSame([], $this->environment()->shopLiterals());
     }
 
     public function testIgnoresTheSessionIdOfAStatelessRequest(): void
@@ -236,39 +219,35 @@ class McpFeedbackEnvironmentTest extends TestCase
 
     public function testShopLiteralsAreTheHostOfTheCurrentRequest(): void
     {
-        $this->appToolGroups = [];
         $this->requestStack->push(Request::create('https://customer-shop.example:8443/api/_mcp'));
 
         static::assertSame(
             ['customer-shop.example', 'customer-shop.example:8443', 'https://customer-shop.example:8443'],
-            $this->environment(pluginActive: false)->shopLiterals(),
+            $this->environment()->shopLiterals(),
         );
     }
 
     public function testHasNoShopLiteralsWithoutARequestOrDomains(): void
     {
-        $this->appToolGroups = [];
-        static::assertSame([], $this->environment(pluginActive: false)->shopLiterals());
+        static::assertSame([], $this->environment()->shopLiterals());
     }
 
     public function testShopLiteralsAreTheHostsOfAppUrlAndTheSalesChannelDomainsExceptLocalOnes(): void
     {
-        $this->appToolGroups = [];
         $this->allowedHosts = ['localhost', '127.0.0.1', '[::1]', 'admin.customer-shop.example', 'meinshop.at'];
         $this->requestStack->push(Request::create('https://admin.customer-shop.example/api/_mcp'));
 
         static::assertSame(
             ['admin.customer-shop.example', 'https://admin.customer-shop.example', 'meinshop.at'],
-            $this->environment(pluginActive: false)->shopLiterals(),
+            $this->environment()->shopLiterals(),
         );
     }
 
     public function testShopLiteralsHaveTheDomainsWithoutARequest(): void
     {
-        $this->appToolGroups = [];
         $this->allowedHosts = ['localhost', 'meinshop.at'];
 
-        static::assertSame(['meinshop.at'], $this->environment(pluginActive: false)->shopLiterals());
+        static::assertSame(['meinshop.at'], $this->environment()->shopLiterals());
     }
 
     private function environment(bool $pluginActive = true, bool $withRegistry = true): McpFeedbackEnvironment

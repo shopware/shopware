@@ -2,7 +2,6 @@
 
 namespace Shopware\Core\Content\Product\Api;
 
-use Shopware\Core\Content\Media\Upload\PresignedMediaUploadService;
 use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentConfig;
 use Shopware\Core\Content\Product\ProductTypeRegistry;
 use Shopware\Core\Content\Product\Util\VariantCombinationLoader;
@@ -24,8 +23,7 @@ class ProductActionController extends AbstractController
     public function __construct(
         private readonly VariantCombinationLoader $combinationLoader,
         private readonly ProductTypeRegistry $productTypeRegistry,
-        private readonly ProductDocumentConfig $productDocumentConfig,
-        private readonly ?PresignedMediaUploadService $presignedMediaUploadService
+        private readonly ProductDocumentConfig $productDocumentConfig
     ) {
     }
 
@@ -47,12 +45,11 @@ class ProductActionController extends AbstractController
     public function getDocumentUploadSettings(Context $context): JsonResponse
     {
         $mimeTypesByExtension = $this->productDocumentConfig->getMimeTypesByExtension($context);
-        $presignedUploadSupported = $this->presignedMediaUploadService?->isAvailable() ?? false;
 
         return new JsonResponse([
             'allowedExtensions' => array_map(strval(...), array_keys($mimeTypesByExtension)),
             'allowedMimeTypesByExtension' => $mimeTypesByExtension,
-            'maxFileSize' => $presignedUploadSupported ? $this->productDocumentConfig->maxFileSize : $this->productDocumentConfig->getMaxUploadFileSize(),
+            'maxFileSize' => $this->productDocumentConfig->maxFileSize,
         ]);
     }
 }

@@ -73,10 +73,6 @@ scriptTester.run('valid-api-markers in scripts', rule, {
             `,
         },
         {
-            name: 'a released version without a live version to compare with',
-            code: '// @deprecated tag:v6.6.0 - Will be removed',
-        },
-        {
             name: 'markers of the next major',
             code: `
                 // @deprecated tag:v6.8.0 - Will be removed

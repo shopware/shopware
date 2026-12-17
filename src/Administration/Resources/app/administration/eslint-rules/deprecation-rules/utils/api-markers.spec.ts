@@ -1,25 +1,15 @@
 /**
  * @sw-package framework
  */
-import { BC_CHANGE_KINDS, parseMarkers, parseTemplateMarkers, tagErrors } from './api-markers';
-import type { Marker, MarkerMatch } from './api-markers';
+import { BC_CHANGE_KINDS, parseMarkers, parseTemplateMarkers } from './api-markers';
+import type { MarkerMatch } from './api-markers';
 
 function markersOf(matches: MarkerMatch[]) {
-    return matches.flatMap((match): (Marker | string[])[] => {
-        if ('errors' in match) {
-            return [match.errors];
-        }
-
-        return 'marker' in match ? [match.marker] : [];
-    });
+    return matches.map((match) => ('marker' in match ? match.marker : match.errors));
 }
 
-function experimentalOf(comment: string) {
-    return parseMarkers(comment).map((match) => ('experimental' in match ? match.experimental : match));
-}
-
-function errorsOf(comment: string): string[] {
-    return parseMarkers(comment).flatMap((match) => ('errors' in match ? match.errors : []));
+function errorsOf(comment: string, liveVersion?: string): string[] {
+    return parseMarkers(comment, liveVersion).flatMap((match) => ('errors' in match ? match.errors : []));
 }
 
 const DEPRECATED_TEXT_ERROR = '@deprecated needs "- <text>" after the version, for example "- Use load instead".';
@@ -259,14 +249,11 @@ describe('parseTemplateMarkers', () => {
 describe('@experimental', () => {
     /** @behavior */
     it.each([
-        ['* @experimental stableVersion:v6.8.0 ', { version: 'v6.8.0' }],
-        [
-            '*\n * @experimental stableVersion:v6.9.0 feature:ADMIN_MIXIN_COMPOSABLES\n ',
-            { version: 'v6.9.0', feature: 'ADMIN_MIXIN_COMPOSABLES' },
-        ],
-        [' @experimental feature:SPATIAL_BASES stableVersion:v6.8.0 ', { version: 'v6.8.0', feature: 'SPATIAL_BASES' }],
-    ])('reads "%s"', (comment, experimental) => {
-        expect(experimentalOf(comment)).toEqual([experimental]);
+        '* @experimental stableVersion:v6.8.0 ',
+        '*\n * @experimental stableVersion:v6.9.0 feature:ADMIN_MIXIN_COMPOSABLES\n ',
+        ' @experimental feature:SPATIAL_BASES stableVersion:v6.8.0 ',
+    ])('accepts "%s" and reads no marker from it', (comment) => {
+        expect(parseMarkers(comment)).toEqual([]);
     });
 
     /** @behavior */
@@ -294,11 +281,6 @@ describe('@experimental', () => {
     ])('reports "%s"', (line, error) => {
         expect(errorsOf(` * ${line}`)).toContain(error);
     });
-
-    /** @behavior */
-    it('is no marker of the public API', () => {
-        expect(markersOf(parseMarkers('* @experimental stableVersion:v6.8.0 '))).toEqual([]);
-    });
 });
 
 /**
@@ -306,11 +288,7 @@ describe('@experimental', () => {
  * @behavior
  * @see adr/2026-11-10-administration-public-api-snapshot.md
  */
-describe('tagErrors', () => {
-    function staleErrorsOf(comment: string, liveVersion: string | undefined): string[] {
-        return parseMarkers(comment).flatMap((match) => tagErrors(match, liveVersion));
-    }
-
+describe('released versions', () => {
     /** @behavior */
     it.each([
         ['v6.7.0', '6.7.9999999-dev', true],
@@ -328,17 +306,19 @@ describe('tagErrors', () => {
         ].join('\n');
         const error = `"${version}" is released already, so the marker is stale. Do what it announces and remove it.`;
 
-        expect(staleErrorsOf(comment, liveVersion)).toEqual(released ? [error, error, error] : []);
+        expect(errorsOf(comment, liveVersion)).toEqual(released ? [error, error, error] : []);
     });
 
     /** @behavior */
-    it('reports no released version without a live version', () => {
-        expect(staleErrorsOf(' @deprecated tag:v6.6.0 - Will be removed', undefined)).toEqual([]);
+    it('reads the markers of a released version without a live version', () => {
+        expect(markersOf(parseMarkers(' @deprecated tag:v6.6.0 - Will be removed'))).toEqual([
+            { tag: 'deprecated', version: 'v6.6.0' },
+        ]);
     });
 
     /** @behavior */
-    it('reports the format errors of a malformed marker', () => {
-        expect(staleErrorsOf(' @deprecated tag:v6.6', '6.7.9999999-dev')).toEqual([
+    it('reports only the format errors of a malformed marker', () => {
+        expect(errorsOf(' @deprecated tag:v6.6', '6.7.9999999-dev')).toEqual([
             '"v6.6" is not a version of the form vX.Y.Z, for example v6.8.0.',
             DEPRECATED_TEXT_ERROR,
         ]);

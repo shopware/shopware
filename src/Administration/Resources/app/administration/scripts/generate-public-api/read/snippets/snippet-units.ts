@@ -97,10 +97,10 @@ function markersOf(files: string[], tree: SourceTree): Map<string, Marker[]> {
 
         Object.entries(entries).forEach(([key, comment]) => {
             const text = typeof comment === 'string' ? comment : '';
-            const errors = parseMarkers(text).flatMap((match) => ('errors' in match ? match.errors : []));
-            const found = markersIn(text);
+            const matches = parseMarkers(text);
+            const errors = matches.flatMap((match) => ('errors' in match ? match.errors : []));
 
-            if (errors.length > 0 || found.length === 0) {
+            if (errors.length > 0 || matches.length === 0) {
                 throw new Error(
                     `${file} gives ${key} no valid marker: ${errors.join(' ') || 'write it as "@deprecated tag:vX.Y.Z - ...".'}`,
                 );
@@ -108,7 +108,7 @@ function markersOf(files: string[], tree: SourceTree): Map<string, Marker[]> {
 
             markers.set(key, [
                 ...(markers.get(key) ?? []),
-                ...found,
+                ...markersIn(text),
             ]);
         });
     });

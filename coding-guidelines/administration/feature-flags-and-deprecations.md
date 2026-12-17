@@ -134,19 +134,7 @@ Every pattern follows these rules:
 - Jest tests cover both flag states as long as both paths exist.
 - Where the legacy use is detectable at runtime, guard it, see [Runtime guards](#runtime-guards).
 
-| Pattern | For | Marker |
-| --- | --- | --- |
-| [Removal](#removal) | An element that goes away | `@deprecated tag:vX.Y.Z - <what to do instead>` |
-| [Rename](#rename) | An element that gets a new name, type or place | `@deprecated tag:vX.Y.Z - Use {@link <new name>} instead.` |
-| [Parameter removal](#parameter-removal) | A method that loses a parameter | `@bc-change ParameterRemoval` |
-| [New required parameter](#new-required-parameter) | A method that gets a required parameter | `@bc-change NewRequiredParameter` |
-| [Prop becomes required](#prop-becomes-required) | An optional prop that becomes required | `@bc-change PropBecomesRequired` |
-| [Block move](#block-move) | A block that moves under another parent block | `@bc-change BlockMoved` |
-| [Scope variable removal](#scope-variable-removal) | A block that loses a template variable | `@bc-change ScopeVariableRemoval` |
-| [Category change](#category-change) | An ACL privilege that moves to another category | `@bc-change RegistryGroupChange` |
-| [Becomes private](#becomes-private) | A public element that becomes `@private` | `@bc-change BecomesPrivate` |
-
-The other kinds of `@bc-change`, such as `ParameterDefaultValueChange` or `ReturnTypeNarrowing`, have no pattern of their own.
+Some kinds of `@bc-change`, such as `ParameterDefaultValueChange` or `ReturnTypeNarrowing`, have no pattern of their own.
 Announce such a change with its marker, which the `Fix:` line of the finding prints, and make it in the major.
 
 When no pattern fits, ask the Administration team in the pull request before making the break.

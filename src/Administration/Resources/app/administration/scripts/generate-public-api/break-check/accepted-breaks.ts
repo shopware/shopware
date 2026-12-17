@@ -29,29 +29,22 @@ const KEYS = [
     'reason',
 ] as const;
 
+function isFilledText(value: unknown): boolean {
+    return typeof value === 'string' && value.trim() !== '';
+}
+
 function isAcceptedBreak(value: unknown): value is AcceptedBreak {
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    if (typeof value !== 'object' || value === null) {
         return false;
     }
 
     const entry = value as Record<string, unknown>;
 
-    return (
-        Object.keys(entry).every((key) => (KEYS as readonly string[]).includes(key)) &&
-        KEYS.every((key) => typeof entry[key] === 'string' && entry[key].trim() !== '')
-    );
+    return Object.keys(entry).length === KEYS.length && KEYS.every((key) => isFilledText(entry[key]));
 }
 
-/**
- * @private
- *
- * The entries of the file, or none when the commit has no such file.
- */
-export function parseAcceptedBreaks(content: string | null): AcceptedBreak[] {
-    if (content === null) {
-        return [];
-    }
-
+/** @private */
+export function parseAcceptedBreaks(content: string): AcceptedBreak[] {
     const entries: unknown = JSON.parse(content);
 
     if (!Array.isArray(entries) || !entries.every(isAcceptedBreak)) {
@@ -61,43 +54,45 @@ export function parseAcceptedBreaks(content: string | null): AcceptedBreak[] {
     return entries;
 }
 
-function isSameBreak(entry: AcceptedBreak, { rule, element }: Pick<Finding, 'rule' | 'element'>): boolean {
-    return entry.rule === rule && entry.element === element;
+function keyOf({ rule, element }: Pick<Finding, 'rule' | 'element'>): string {
+    return `${rule} ${element}`;
+}
+
+function addedReasons(base: AcceptedBreak[], head: AcceptedBreak[]): Map<string, string> {
+    const known = new Set(base.map(keyOf));
+
+    return new Map(head.filter((entry) => !known.has(keyOf(entry))).map((entry) => [keyOf(entry), entry.reason]));
 }
 
 /**
  * @private
  *
- * The entries of `head` that `base` does not have yet.
+ * Moves each break that an entry added from `base` to `head` names to `Allowed`, with the reason of its entry
+ * instead of a fix. An added entry that names no break of the change fails the check, so the file only lists
+ * breaks that happened.
  */
-export function addedEntries(base: AcceptedBreak[], head: AcceptedBreak[]): AcceptedBreak[] {
-    return head.filter((entry) => !base.some((known) => isSameBreak(known, entry)));
-}
-
-/**
- * @private
- *
- * Moves each break that `accepted` names to `Allowed`, with the reason of its entry instead of a fix. An entry
- * that names no break of the change fails the check, so the file only lists breaks that happened.
- */
-export function acceptBreaks(comparison: CommitComparison, accepted: AcceptedBreak[]): CommitComparison {
-    const breaks = comparison.findings.filter(({ group }) => group === 'Break');
-    const unused = accepted.filter((entry) => !breaks.some((finding) => isSameBreak(entry, finding)));
+export function acceptBreaks(
+    comparison: CommitComparison,
+    base: AcceptedBreak[],
+    head: AcceptedBreak[],
+): CommitComparison {
+    const reasons = addedReasons(base, head);
+    const breaks = new Set(comparison.findings.filter(({ group }) => group === 'Break').map(keyOf));
+    const unused = [...reasons.keys()].filter((key) => !breaks.has(key));
 
     if (unused.length > 0) {
         throw new Error(
-            `${ACCEPTED_BREAKS_FILE} accepts ${unused.map(({ rule, element }) => `${rule} ${element}`).join(', ')}, ` +
-                'which the change does not break. Remove the entries that no break needs.',
+            `${ACCEPTED_BREAKS_FILE} accepts ${unused.join(', ')}, which the change does not break. ` +
+                'Remove the entries that no break needs.',
         );
     }
 
     return {
         ...comparison,
         findings: comparison.findings.map((finding): DetailedFinding => {
-            const entry =
-                finding.group === 'Break' ? accepted.find((candidate) => isSameBreak(candidate, finding)) : undefined;
+            const reason = finding.group === 'Break' ? reasons.get(keyOf(finding)) : undefined;
 
-            return entry === undefined ? finding : { ...finding, group: 'Allowed', fix: undefined, accepted: entry.reason };
+            return reason === undefined ? finding : { ...finding, group: 'Allowed', fix: undefined, accepted: reason };
         }),
     };
 }

@@ -11,7 +11,7 @@ import {
     resolveCommit,
 } from '../source/git-source-tree';
 import type { GitRepository } from '../source/git-source-tree';
-import { ACCEPTED_BREAKS_FILE, acceptBreaks, addedEntries, parseAcceptedBreaks } from './accepted-breaks';
+import { ACCEPTED_BREAKS_FILE, acceptBreaks, parseAcceptedBreaks } from './accepted-breaks';
 import { compareCommitTrees } from './comparison';
 import type { CommitComparison } from './comparison';
 
@@ -28,10 +28,15 @@ export function compareCommits(repository: GitRepository, base: string, head: st
         head: resolveCommit(repository, head),
     };
 
-    const acceptedAt = (commit: string) =>
-        parseAcceptedBreaks(
-            readOptionalRepositoryFileAt(repository, commit, `${repository.administration}/${ACCEPTED_BREAKS_FILE}`),
+    const acceptedAt = (commit: string) => {
+        const content = readOptionalRepositoryFileAt(
+            repository,
+            commit,
+            `${repository.administration}/${ACCEPTED_BREAKS_FILE}`,
         );
+
+        return content === null ? [] : parseAcceptedBreaks(content);
+    };
     const comparison = compareCommitTrees(
         commits,
         {
@@ -41,5 +46,5 @@ export function compareCommits(repository: GitRepository, base: string, head: st
         readRepositoryFileAt(repository, commits.head, FEATURE_REGISTRY_IN_REPOSITORY),
     );
 
-    return acceptBreaks(comparison, addedEntries(acceptedAt(commits.base), acceptedAt(commits.head)));
+    return acceptBreaks(comparison, acceptedAt(commits.base), acceptedAt(commits.head));
 }

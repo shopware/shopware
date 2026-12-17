@@ -10,7 +10,7 @@
 const { createJiti } = require('jiti');
 
 // The grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS plugin.
-const { parseMarkers, parseTemplateMarkers, tagErrors } = createJiti(__filename)('./utils/api-markers.ts');
+const { parseMarkers, parseTemplateMarkers } = createJiti(__filename)('./utils/api-markers.ts');
 
 // `//`, `/*` and a `#!` shebang all open with two characters
 const COMMENT_OPENER_LENGTH = 2;
@@ -42,7 +42,7 @@ module.exports = {
             matches.forEach((match) => {
                 const start = textStart + match.offset;
 
-                tagErrors(match, liveVersion).forEach((message) => {
+                (match.errors ?? []).forEach((message) => {
                     context.report({
                         loc: {
                             start: sourceCode.getLocFromIndex(start),
@@ -57,14 +57,17 @@ module.exports = {
         return {
             Program() {
                 sourceCode.getAllComments().forEach((comment) => {
-                    report(parseMarkers(comment.value), comment.range[0] + COMMENT_OPENER_LENGTH);
+                    report(parseMarkers(comment.value, liveVersion), comment.range[0] + COMMENT_OPENER_LENGTH);
                 });
 
                 // vue-eslint-parser keeps Twig comments as plain text, so they are only visible in the source text
                 const template = sourceCode.ast.templateBody;
 
                 if (template) {
-                    report(parseTemplateMarkers(sourceCode.text.slice(...template.range)), template.range[0]);
+                    report(
+                        parseTemplateMarkers(sourceCode.text.slice(...template.range), liveVersion),
+                        template.range[0],
+                    );
                 }
             },
         };

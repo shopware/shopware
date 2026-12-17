@@ -17,7 +17,7 @@ rules:
 
 ## Why this guide exists
 
-Plugins and apps extend the Administration by using base components, overriding them, reaching parent members through `$super`, and overriding Twig blocks. A removed component, prop, slot or block therefore breaks extension screens on update. The `public-api-break-check` job fails a PR on an unannounced removed, renamed or moved name of the public API, but not on changed behaviour or bindings. The 6.8 breakage review found removing `sw-empty-state` alone would affect about 11% of customers. The full list of public surfaces is in [Administration](../../../../coding-guidelines/core/backward-compatibility.md#administration).
+Plugins and apps extend the Administration by using base components, overriding them, reaching parent members through `$super`, and overriding Twig blocks. A removed component, prop, slot or block therefore breaks extension screens on update. The 6.8 breakage review found removing `sw-empty-state` alone would affect about 11% of customers. The full list of public surfaces is in [Administration](../../../../coding-guidelines/core/backward-compatibility.md#administration).
 
 ## Check
 

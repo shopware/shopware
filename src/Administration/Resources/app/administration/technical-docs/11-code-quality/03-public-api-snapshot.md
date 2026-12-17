@@ -854,7 +854,6 @@ composer admin:check-public-api -- [--github] [--report-only] [--json <file>] [-
 
 The command prints the summary and fails when the change has unannounced breaks.
 The `Fix:` line of a break names its change pattern, which [the coding guidelines](../../../../../../../coding-guidelines/administration/feature-flags-and-deprecations.md#change-patterns) explain.
-`CHANGE_PATTERNS` in `break-check/rules/texts.ts` lists the patterns, and its spec checks that the guidelines have a heading for each.
 `--github` adds a GitHub annotation per break on its line in the head commit and writes the summary to the job summary in `GITHUB_STEP_SUMMARY`.
 `--report-only` keeps the exit code at 0 when the change has breaks and turns the annotations into warnings.
 `--json` also writes the report that the compare page reads.

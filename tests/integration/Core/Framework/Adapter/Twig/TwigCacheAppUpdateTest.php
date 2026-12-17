@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Framework\Adapter\Twig;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Twig\EntityTemplateLoader;
 use Shopware\Core\Framework\Adapter\Twig\Extension\NodeExtension;
@@ -65,8 +66,10 @@ class TwigCacheAppUpdateTest extends TestCase
         static::getContainer()->get(Filesystem::class)->remove($this->cacheDir);
     }
 
-    public function testRenderingSkipsATemplateRemovedByAnAppUpdate(): void
+    #[DataProvider('loaderLifetimeProvider')]
+    public function testRenderingSkipsATemplateRemovedByAnAppUpdate(bool $keepsLoadersAcrossRequests): void
     {
+        $renderStorefrontBase = $this->createStorefrontBaseRenderer($keepsLoadersAcrossRequests);
         $untouchedAppId = $this->createApp('AppA', '2.0.0', templateLoadPriority: 1);
         $updatedAppId = $this->createApp('AppB', '1.0.0', templateLoadPriority: 2);
         $this->createBaseTemplateOverride($untouchedAppId, marker: 'AppA');
@@ -74,19 +77,21 @@ class TwigCacheAppUpdateTest extends TestCase
         // keeps AppB in the hierarchy after its base template is deleted
         $this->createTemplate($updatedAppId, 'storefront/frontend/index.html.twig', template: 'AppB index');
 
-        static::assertSame('AppA/AppB/Base', $this->renderStorefrontBase());
+        static::assertSame('AppA/AppB/Base', $renderStorefrontBase());
 
         $this->appRepository->update([['id' => $updatedAppId, 'version' => '1.0.1']], Context::createDefaultContext());
 
-        static::assertSame('AppA/AppB/Base', $this->renderStorefrontBase());
+        static::assertSame('AppA/AppB/Base', $renderStorefrontBase());
 
         $this->templateRepository->delete([['id' => $removedTemplateId]], Context::createDefaultContext());
 
-        static::assertSame('AppA/Base', $this->renderStorefrontBase());
+        static::assertSame('AppA/Base', $renderStorefrontBase());
     }
 
-    public function testRenderingIncludesATemplateAddedByAnAppUpdate(): void
+    #[DataProvider('loaderLifetimeProvider')]
+    public function testRenderingIncludesATemplateAddedByAnAppUpdate(bool $keepsLoadersAcrossRequests): void
     {
+        $renderStorefrontBase = $this->createStorefrontBaseRenderer($keepsLoadersAcrossRequests);
         $untouchedAppId = $this->createApp('AppA', '2.0.0', templateLoadPriority: 1);
         $updatedAppId = $this->createApp('AppB', '1.0.0', templateLoadPriority: 2);
         $this->createBaseTemplateOverride($untouchedAppId, marker: 'AppA');
@@ -95,16 +100,40 @@ class TwigCacheAppUpdateTest extends TestCase
 
         $this->appRepository->update([['id' => $updatedAppId, 'version' => '1.1.0']], Context::createDefaultContext());
 
-        static::assertSame('AppA/Base', $this->renderStorefrontBase());
+        static::assertSame('AppA/Base', $renderStorefrontBase());
 
         $this->createBaseTemplateOverride($updatedAppId, marker: 'AppB');
 
-        static::assertSame('AppA/AppB/Base', $this->renderStorefrontBase());
+        static::assertSame('AppA/AppB/Base', $renderStorefrontBase());
     }
 
-    private function renderStorefrontBase(): string
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function loaderLifetimeProvider(): iterable
     {
-        // A new stack per call, as in a PHP-FPM request: Twig's ChainLoader caches exists() per instance and has no reset.
+        yield 'PHP-FPM builds new loaders for every request' => [false];
+
+        yield 'a long-running process keeps its loaders and resets them between requests' => [true];
+    }
+
+    /**
+     * @return \Closure(): string
+     */
+    private function createStorefrontBaseRenderer(bool $keepsLoadersAcrossRequests): \Closure
+    {
+        if ($keepsLoadersAcrossRequests) {
+            return $this->createLoaderStackRenderer();
+        }
+
+        return fn (): string => $this->createLoaderStackRenderer()();
+    }
+
+    /**
+     * @return \Closure(): string
+     */
+    private function createLoaderStackRenderer(): \Closure
+    {
         $connection = static::getContainer()->get(Connection::class);
         $kernel = static::createStub(Kernel::class);
         $kernel->method('getBundles')->willReturn([new BundleFixture('Storefront', __DIR__ . '/fixtures/Storefront/')]);
@@ -113,12 +142,13 @@ class TwigCacheAppUpdateTest extends TestCase
         $filesystemLoader = new FilesystemLoader($viewsDirectory);
         $filesystemLoader->addPath($viewsDirectory, 'Storefront');
         $entityTemplateLoader = new EntityTemplateLoader($connection, 'test');
+        $activeAppsLoader = new ActiveAppsLoader($connection, static::getContainer()->get(AppLoader::class), $this->getKernel()->getProjectDir());
 
         $scopeDetector = new TemplateScopeDetector(new RequestStack());
         $currentNamespaceHierarchy = new CurrentNamespaceHierarchy(
             new NamespaceHierarchyBuilder([new BundleHierarchyBuilder($kernel, $connection)]),
             $scopeDetector,
-            new ActiveAppsLoader($connection, static::getContainer()->get(AppLoader::class), $this->getKernel()->getProjectDir()),
+            $activeAppsLoader,
             $entityTemplateLoader,
         );
         $hierarchyAwareLoader = new HierarchyAwareLoader(new ChainLoader([$entityTemplateLoader, $filesystemLoader]), $currentNamespaceHierarchy);
@@ -126,7 +156,15 @@ class TwigCacheAppUpdateTest extends TestCase
         $templateFinder = new TemplateFinder($twig, $hierarchyAwareLoader, $this->cacheDir, $currentNamespaceHierarchy, $scopeDetector);
         $twig->addExtension(new NodeExtension($templateFinder, $scopeDetector));
 
-        return $twig->render($templateFinder->find('@Storefront/storefront/frontend/base.html.twig'));
+        return static function () use ($entityTemplateLoader, $activeAppsLoader, $templateFinder, $hierarchyAwareLoader, $twig): string {
+            // the services `kernel.reset` resets between requests; Twig's ChainLoader has no reset
+            $entityTemplateLoader->reset();
+            $activeAppsLoader->reset();
+            $templateFinder->reset();
+            $hierarchyAwareLoader->reset();
+
+            return $twig->render($templateFinder->find('@Storefront/storefront/frontend/base.html.twig'));
+        };
     }
 
     private function createApp(string $name, string $version, int $templateLoadPriority): string
@@ -161,7 +199,8 @@ class TwigCacheAppUpdateTest extends TestCase
         return $this->createTemplate(
             $appId,
             'storefront/frontend/base.html.twig',
-            '{% sw_extends \'@Storefront/storefront/frontend/base.html.twig\' %}{% block foo %}' . $marker . '/{{ parent() }}{% endblock %}',
+            // unique per test, because Twig reuses a template class an earlier test declared for the same cache key
+            '{# ' . Uuid::randomHex() . ' #}{% sw_extends \'@Storefront/storefront/frontend/base.html.twig\' %}{% block foo %}' . $marker . '/{{ parent() }}{% endblock %}',
         );
     }
 

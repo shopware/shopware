@@ -243,7 +243,9 @@ const IN_SCRIPT: RemovalPolicy = {
     gone: ({ kind }) => `The ${label(kind)} is gone`,
     marker: ({ rename }, flags) => scriptComment(rename === undefined ? removalTag(flags) : renameTag(rename, flags)),
     fix: ({ kind, name, rename }, marker) =>
-        rename === undefined ? removalFix(label(kind), marker) : `${patternFix('Rename')} Keep ${name} and mark it ${marker}.`,
+        rename === undefined
+            ? removalFix(label(kind), marker)
+            : `${patternFix('Rename')} Keep ${name} and mark it ${marker}.`,
     additionFix: ADDITION_FIX,
 };
 

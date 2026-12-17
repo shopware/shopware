@@ -93,7 +93,13 @@ export function readRepositoryFileAt(repository: GitRepository, commit: string, 
  * A file of the commit by its path in the repository, or `null` when the commit does not have it.
  */
 export function readOptionalRepositoryFileAt(repository: GitRepository, commit: string, file: string): string | null {
-    const listed = gitLine(repository.root, ['ls-tree', '--name-only', commit, '--', file]);
+    const listed = gitLine(repository.root, [
+        'ls-tree',
+        '--name-only',
+        commit,
+        '--',
+        file,
+    ]);
 
     return listed === '' ? null : readRepositoryFileAt(repository, commit, file);
 }

@@ -71,11 +71,7 @@ function addedReasons(base: AcceptedBreak[], head: AcceptedBreak[]): Map<string,
  * instead of a fix. An added entry that names no break of the change fails the check, so the file only lists
  * breaks that happened.
  */
-export function acceptBreaks(
-    comparison: CommitComparison,
-    base: AcceptedBreak[],
-    head: AcceptedBreak[],
-): CommitComparison {
+export function acceptBreaks(comparison: CommitComparison, base: AcceptedBreak[], head: AcceptedBreak[]): CommitComparison {
     const reasons = addedReasons(base, head);
     const breaks = new Set(comparison.findings.filter(({ group }) => group === 'Break').map(keyOf));
     const unused = [...reasons.keys()].filter((key) => !breaks.has(key));

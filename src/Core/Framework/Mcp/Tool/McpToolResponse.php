@@ -4,7 +4,9 @@ namespace Shopware\Core\Framework\Mcp\Tool;
 
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
@@ -13,6 +15,7 @@ use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\ShopwareHttpException;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Util\Json;
 
 /**
@@ -80,6 +83,21 @@ abstract class McpToolResponse
     protected function errorResult(string $message, string $code = McpToolError::TOOL_ERROR, array $details = []): McpToolResult
     {
         return McpToolResult::failure($message, $code, $details);
+    }
+
+    /**
+     * The answer to an entity name the registry does not know, with the entity the caller most likely meant
+     * in the message and in `details.suggestion`.
+     */
+    protected function unknownEntityResult(DefinitionInstanceRegistry $registry, string $entity): McpToolResult
+    {
+        $suggestion = McpUnknownEntity::suggest($registry, $entity);
+
+        return $this->errorResult(
+            McpUnknownEntity::message($entity, $suggestion),
+            McpToolError::INVALID_ARGUMENTS,
+            $suggestion === null ? [] : ['suggestion' => $suggestion],
+        );
     }
 
     /**
@@ -190,9 +208,16 @@ abstract class McpToolResponse
     /**
      * Executes an operation within a transaction that is always rolled back (dry-run preview).
      *
-     * The context receives SKIP_TRIGGER_FLOW to prevent flows from firing during the
-     * dry-run. Note that with Redis-based delayed cache invalidation, DAL writes may
-     * still enqueue invalidations that are not reverted by the DB rollback.
+     * Nothing that happens because the write succeeded may leave the transaction, see {@see DryRunScope}.
+     * The context gets {@see Context::DRY_RUN} and SKIP_TRIGGER_FLOW while the operation runs:
+     * the DAL dispatches no written events and runs no success callbacks, no webhook is delivered, no flow
+     * runs, the `MailSender` sends nothing, and the message bus drops every message dispatched in the meantime.
+     * Remaining limits: a listener of a pre-write event that reaches an external system directly, code that
+     * sends mail without the `MailSender` and anything the operation reads into a cache while the data is uncommitted.
+     * The dry-run can also differ from the real write: the success callbacks that only write to the database (for
+     * example the configurator cleanup of `ProductSubscriber` or the stock update of `OrderStockSubscriber`) and the
+     * indexers (tree path, child count, inheritance) don't run, so a failure of them isn't reported and later records
+     * of a batch dry-run see the derived data as it was before the write.
      *
      * A failed rollback throws {@see McpException::dryRunRollbackFailed()} with the rollback exception as its
      * previous one and the throwable of the operation, if it failed too, next to it. A throwable of the operation is
@@ -299,10 +324,14 @@ abstract class McpToolResponse
     }
 
     /**
+     * @deprecated tag:v6.8.0 - Will be removed, use formatWriteResults() instead, which reports the operation of every record.
+     *
      * @return list<array{entity: string, ids: list<string>, operation: string}>
      */
     protected function formatWriteEvents(EntityWrittenContainerEvent $events, string $operation): array
     {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0', 'formatWriteResults()'));
+
         $result = [];
         foreach ($events->getEvents()?->getElements() ?? [] as $event) {
             $result[] = [
@@ -310,6 +339,40 @@ abstract class McpToolResponse
                 'ids' => $event->getIds(),
                 'operation' => $operation,
             ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Lists what a write did, per entity and operation, with the operation the DAL reports for each record.
+     * A write also reports the entities it touched on the side: an upsert of a product reports its
+     * translation, and removing a `product_category` row reports the product and the category next to the
+     * deleted row. Each of those carries its own operation, so a client reading a dry run does not take
+     * them for inserts or deletes.
+     *
+     * @return list<array{entity: string, ids: list<string|array<string, string>>, operation: string}>
+     */
+    protected function formatWriteResults(EntityWrittenContainerEvent $events): array
+    {
+        $result = [];
+        foreach ($events->getEvents()?->getElements() ?? [] as $event) {
+            if (!$event instanceof EntityWrittenEvent) {
+                continue;
+            }
+
+            $grouped = [];
+            foreach ($event->getWriteResults() as $writeResult) {
+                $grouped[$writeResult->getOperation()][] = $writeResult->getPrimaryKey();
+            }
+
+            foreach ($grouped as $operation => $ids) {
+                $result[] = [
+                    'entity' => $event->getEntityName(),
+                    'ids' => $ids,
+                    'operation' => $operation,
+                ];
+            }
         }
 
         return $result;
@@ -324,33 +387,36 @@ abstract class McpToolResponse
      */
     private function rolledBack(Connection $connection, Context $context, callable $operation): McpToolResult|string
     {
-        $context->addState(Context::SKIP_TRIGGER_FLOW);
+        return DryRunScope::run($context, static function () use ($connection, $operation): McpToolResult|string {
+            $connection->beginTransaction();
 
-        $connection->beginTransaction();
+            $failure = null;
+            $result = null;
 
-        try {
-            $outcome = $operation();
-        } catch (\Throwable $e) {
-            $outcome = $e;
-        }
+            try {
+                $result = $operation();
+            } catch (\Throwable $e) {
+                $failure = $e;
+            }
 
-        $context->removeState(Context::SKIP_TRIGGER_FLOW);
+            try {
+                $connection->rollBack();
+            } catch (\Throwable $rollbackException) {
+                // The rollback message can carry SQL, so it is not part of the message for the client. The cause is
+                // the previous exception, which McpToolErrorMapper logs together with the failure of the operation.
+                throw McpException::dryRunRollbackFailed($rollbackException, $failure);
+            }
 
-        try {
-            $connection->rollBack();
-        } catch (\Throwable $rollbackException) {
-            // The rollback message can carry SQL, so it is not part of the message for the client. The cause is
-            // the previous exception, which McpToolErrorMapper logs together with the failure of the operation.
-            throw McpException::dryRunRollbackFailed($rollbackException, $outcome instanceof \Throwable ? $outcome : null);
-        }
+            // After the rollback, so the failure of the operation reaches the client the same way as without a
+            // dry run: as the coded error McpToolResultReferenceHandler makes of it.
+            if ($failure !== null) {
+                throw $failure;
+            }
 
-        // After the rollback, so the failure of the operation reaches the client the same way as without a
-        // dry run: as the coded error McpToolResultReferenceHandler makes of it.
-        if ($outcome instanceof \Throwable) {
-            throw $outcome;
-        }
+            \assert($result !== null);
 
-        return $outcome;
+            return $result;
+        });
     }
 
     /**

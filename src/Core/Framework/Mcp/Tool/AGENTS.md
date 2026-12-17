@@ -16,7 +16,8 @@ Each file in this directory is a single MCP tool -- an action that AI clients ca
 - Extend `McpToolResponse`, declare `__invoke(): McpToolResult` and return `$this->successResult()` or `$this->errorResult()`
 - Use `McpContextProvider` to get the authenticated `Context`
 - Entity read tools wrap that context in `$this->withInheritance(...)`, so variants are read with the values they inherit from their parent. It returns a copy; never call `setConsiderInheritance()` on the context from the provider, the request shares it. Write tools keep the unchanged context
-- Write operations must accept a `bool $dryRun = true` parameter. The `executeWithDryRun` helper adds `SKIP_TRIGGER_FLOW` to the context to prevent Flow Builder actions from firing during preview, and rolls back the transaction afterward
+- Write operations must accept a `bool $dryRun = true` parameter. The `executeWithDryRunResult` helper (`executeWithDryRun` for the deprecated string tools) runs the operation in a `DryRunScope` and rolls the transaction back afterward. The scope sets `Context::DRY_RUN` and `SKIP_TRIGGER_FLOW`: the DAL dispatches no written events and runs no success callbacks, no webhook is delivered, no flow runs, and `DryRunMiddleware` drops every message dispatched meanwhile. A tool that writes through other means than the DAL (direct SQL, a service that calls an external system) has to check `Context::DRY_RUN` itself
+- Entity tools that write a payload must check its keys with `McpWritePayloadValidator` before the dry run or the write, after the privilege check. The DAL drops an unknown key silently, so without it a typo ends in a reported success. It returns the coded error (`unknown_field`, `read_only_field`, see `docs/error-codes.md`) for every failure of the payload, to return as `new McpToolResult(error: $error)`
 - Entity tools must validate entity existence with `$this->registry->has($entity)` before ACL checks to provide clear "entity not found" messages
 - Entity tools that accept criteria JSON must validate the built `Criteria` with `AclCriteriaValidator` before DAL access — the top-level `requirePrivilegeResult()` check does not cover association reads (see `EntityReadTool`/`EntitySearchTool`/`EntityAggregateTool`)
 - Entity tools that return DAL data must inject `JsonEntityEncoder` and use it instead of `jsonSerialize()` to respect `includes`/`excludes`
@@ -26,7 +27,22 @@ Each file in this directory is a single MCP tool -- an action that AI clients ca
 
 The `description` argument on `#[McpTool]` is what the agent reads to pick a tool. It is a **routing surface**, not a docblock. Lessons captured from the GPT-4o eval suite:
 
-- **Lead with the user's trigger phrases.** A description that opens with "The correct tool for count, sum, average, and other aggregate questions" routes correctly when the user asks "how many products?". A description that opens with "Run aggregations over any Shopware entity" does not.
+- **Lead with the user's trigger phrases.** A description that opens with "The correct tool for count, sum, total, average, and other aggregate questions" routes correctly when the user asks "how many products?". A description that opens with "Run aggregations over any Shopware entity" does not.
+- **`shopware-tool-search` ranks the first sentence above the rest.**
+  It matches whole words of the query, in their singular form, against the tool name, the title and the first sentence of the description before the parameter names and the rest of the description.
+  A word that only a later sentence names, such as "count" in "for counts, use shopware-entity-aggregate instead", ranks the tool low.
+  A tool with `#[McpToolRequires(entityParam: ...)]` matches an entity the query names, such as "products", when the caller holds one of its `operations` on that entity, and the result names the entity to pass.
+  A tool with `#[McpToolRequiresNoPrivilege(entityParam: ...)]`, such as `shopware-entity-schema`, matches the entity for every caller.
+  So does a tool whose entity privileges all carry `whenArgument`: without that argument it needs no privilege, so the privilege does not gate the match.
+  The entity does not add to its score, so its description must still name the operation, such as "count" or "delete".
+  A field of that entity, such as "price" in "average price of a product", matches the same way, when no other part of the tool matches the word.
+  A query of only an entity and its fields, such as "sales channel maintenance", names no operation, so it reads as "search" and finds `shopware-entity-search`.
+  A few everyday verbs also match as the verb the tools use: "find" and "show" as "search", "get" and "fetch" as "read", "add" and "new" as "create", "rename" and "deactivate" as "update", and "remove" as "delete".
+  Name the operation with these tool verbs; add a verb to `ToolSearch::VERB_SYNONYMS` only when it fixes a query of the evals' tool-search corpus without making another one miss.
+  The search ignores numbers in a query, so "import 100 products" matches like "import products".
+  It also ignores the words of a date range, such as "last month" or "today".
+  A tool must match more than half of the remaining words of a query of up to five words, and at least two words of a longer one;
+  a tool that shares only one word of three is no result.
 - **Use negative phrasing to break ties.** When two tools share keywords, the description must spell out the contrast: `"Use this — NOT shopware-entity-search — for any 'how many'…"` is more decisive than a positive description alone.
 - **Do not reference other tools as prerequisites unless they truly are.** Phrases like "Use shopware-foo-read to check current values first" train the agent to call the read tool even when the user explicitly asked to write. Declare prerequisites with `#[McpToolDependsOn]`, not in prose.
 - **Mention the use cases the user will name.** If a prompt is "upload this image as a product cover", the description should contain the phrase "product cover" and clarify that no extra parameter is needed for that case. Otherwise the agent often returns no tool selection at all.
@@ -67,6 +83,7 @@ class EntityDeleteTool extends McpToolResponse { ... }
 | `shopware-entity-aggregate` | `shopware-entity-schema` |
 | `shopware-entity-upsert` | `shopware-entity-schema` |
 | `shopware-entity-delete` | `shopware-entity-search` (→ `shopware-entity-schema`) |
+| `shopware-entity-sync` | `shopware-entity-schema` |
 | `shopware-system-config-write` | `shopware-system-config-read` |
 | `merchant-cart-checkout` | `merchant-cart-manage` |
 
@@ -98,8 +115,10 @@ class EntityReadTool extends McpToolResponse { ... }
 
 - The attribute is **repeatable** — add multiple `#[McpToolRequires]` lines when a tool needs more than one privilege.
 - Use `entityParam` + `operations` for entity tools where the privilege depends on the `$entity` parameter passed at runtime. The Admin UI renders this as `<entity>:read` with a tooltip.
-- Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, or `recordsArgument` with `entityParam` and `operations: ['create', 'update']`. See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor applies the PHP defaults of `__invoke()` to an argument the call leaves out or sets to null, as the SDK does, so a `dryRun` needs a `true` default to make a dry run the default.
+- Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, `recordsArgument` with `entityParam` and `operations: ['create', 'update']`, `operationsArgument` with `entityParam` and `operations: ['create', 'update', 'delete']` for a batch of sync operations (`shopware-entity-sync`), or `recordsArgument` with `entityKey` when every record names its own entity (`shopware-state-transition`). `modeArgument` goes with `recordsArgument` for a tool whose mode argument names the one operation it performs (`shopware-entity-upsert`). See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor applies the PHP defaults of `__invoke()` to an argument the call leaves out or sets to null, as the SDK does, so a `dryRun` needs a `true` default to make a dry run the default.
 - A tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead; it grants nothing at runtime. PHPStan (`shopware.mcpAdminToolMissingRequires`) requires exactly one of the two attributes on every Admin API tool, see `../AGENTS.md`.
+  If it works on one entity passed at runtime, it names that parameter with `entityParam: 'entity'`, so the tool search matches the entity a query names.
+  This affects the ranking only and stays out of the privilege map.
 
 ### Current privilege declarations (core tools)
 
@@ -107,18 +126,21 @@ class EntityReadTool extends McpToolResponse { ... }
 |---|---|
 | `shopware-system-config-read` | `system_config:read` |
 | `shopware-system-config-write` | `system_config:update` |
-| `shopware-order-state` | `order:read`, `order:update`, `order_transaction:update`, `order_delivery:update` |
+| `shopware-order-state` (deprecated) | `order:read`, `order:update`, `order_transaction:update`, `order_delivery:update` |
+| `shopware-state-transition` | `<entity>:read`, `<entity>:update` for every entity named in `transitions` |
 | `shopware-media-upload` | `media:create`, `product:update`, `product_media:create` |
 | `shopware-entity-read` | `<entity>:read` (dynamic) |
 | `shopware-entity-search` | `<entity>:read` (dynamic) |
 | `shopware-entity-aggregate` | `<entity>:read` (dynamic) |
 | `shopware-entity-upsert` | `<entity>:create`, `<entity>:update` (dynamic) |
 | `shopware-entity-delete` | `<entity>:delete` (dynamic) |
+| `shopware-entity-sync` | `<entity>:create`, `<entity>:update`, `<entity>:delete` (dynamic, per operation of the batch) |
 | `shopware-theme-config` (Storefront) | `theme:read`, `theme:update` |
 | `shopware-entity-schema` | `<entity>:read` (dynamic), only enforced for `includeStoredValues`; the plain schema reads entity definitions only |
 | `shopware-tool-search` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolsets-list` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolset-enable` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
+| `shopware-mcp-feedback` | none, `#[McpToolRequiresNoPrivilege]` (reads no shop data, sends nothing) |
 
 A dynamic write privilege of a translation entity names its parent, like `AclWriteValidator` checks it: creating or updating `currency_translation` needs `currency:update`, deleting it `currency:delete`.
 A write to a mapping entity such as `product_category` needs only `create` of the mapping, even for a row that exists: the DAL writes every mapping row as an insert (`REPLACE INTO`), so `AclWriteValidator` never checks `update` there, and the enforcer does not look the row up.
@@ -138,7 +160,7 @@ Rules:
 - `data` holds the actual result (structure is tool-specific)
 - `meta` is optional, used for pagination (`total`, `page`, `limit`), context (`salesChannelId`), and write metadata (`dryRun`)
 - `summary` is an optional short text for the model next to the data, never a replacement for it
-- A failure has a message, a `McpToolError` code, so clients can match on it instead of the message, and optional `details` the model needs to fix the call; a failed write also carries the `pointer` to the field and the `recordIndex` of the record. `docs/error-codes.md` lists the codes; a failed app tool call has `app_error`, see `Loader/AGENTS.md`
+- A failure has a message, a `McpToolError` code (`missing_privilege`, `invalid_arguments`, `not_found`, `tool_error`, and `app_error` for a failed app tool call, see `Loader/AGENTS.md`), so clients can match on it instead of the message, and optional `details` the model needs to fix the call; a failed write also carries the `pointer` to the field and the `recordIndex` of the record. `docs/error-codes.md` lists the codes
 - Results at or above 20 KB (measured as the legacy envelope) get `responseSize` in the metadata so the LLM can see the cost of the current call and learn to use tighter `includes`/`limit` next time.
   `successResult()` doesn't decide whether a response is too large to send inline, the renderer does (see below)
 - A tool with an `outputSchema` returns exactly the data the schema describes; metadata the model needs belongs into the data and the schema
@@ -193,7 +215,7 @@ The negotiated protocol revision picks the format, never a feature flag.
     A dry-run write on 2025-06-18:
 
     ```json
-    {"result": [{"entity": "tax", "ids": ["0190..."], "operation": "upsert"}], "_meta": {"dryRun": true}}
+    {"result": [{"entity": "tax", "ids": ["0190..."], "operation": "insert"}], "_meta": {"dryRun": true}}
     ```
 
 - **Before 2025-06-18 (legacy envelope, deprecated):** the only text block is the envelope rebuilt from the `McpToolResult` (data, metadata, error message and code, but no summary or error details), or the tool's legacy `{"success": …}` string as it returned it.
@@ -340,14 +362,19 @@ How to choose:
 | `shopware-tool-search`, `shopware-toolsets-list` (Admin and Store API) | true | | | false |
 | `shopware-store-api-context` (Store API) | true | | | false |
 | `shopware-toolset-enable` (Admin and Store API) | false | false | true | false |
+| `shopware-mcp-feedback` (Admin API) | true | | | true |
 | `shopware-entity-upsert` | false | true | false | false |
 | `shopware-media-upload` | false | true | false | true |
 | `shopware-entity-delete` | false | true | true | false |
+| `shopware-entity-sync` | false | true | false | false |
 | `shopware-order-state` | false | true | false | false |
+| `shopware-state-transition` | false | true | false | false |
 | `shopware-system-config-write` | false | true | true | false |
 | `shopware-theme-config` (Storefront) | false | true | true | false |
 
 Notes on the less obvious rows:
+- `shopware-mcp-feedback` writes nothing and sends nothing, so it is read-only.
+  It is open-world because its result is a link that the user opens to file the report outside the shop.
 - `shopware-toolset-enable` changes which tools the session advertises, so it is not read-only.
   It touches no shop data, and enabling a toolset twice changes nothing.
 - `shopware-entity-upsert` is destructive because an update overwrites existing fields, even though it removes no record.
@@ -357,7 +384,108 @@ Notes on the less obvious rows:
   It is destructive because a `productId` makes the new file the product cover and replaces the current one.
 - `shopware-theme-config` has a read action too, but the tool as a whole can overwrite theme settings.
 
-App tools from `mcp.xml` carry no annotations yet.
+### Plugin tools
+
+Plugin and bundle tools use the same `annotations` argument of `#[McpTool]` as core tools and follow the rules above.
+They are tagged `shopware.mcp.tool`, so nothing but the attribute carries the hints; a plugin tool without `annotations` is advertised with the spec defaults and clients ask the user before every call.
+`McpToolRegistrationTest::testEveryCoreToolDeclaresAnnotations()` only covers core tools, so for a plugin the PHPStan rule below is the check.
+The rule is registered in `core-rules.neon` only until 6.8.0, so existing extension tools without annotations keep building; a plugin opts in by adding `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the `rules` of its own PHPStan config.
+
+PHPStan (`shopware.mcpToolReadOnlyAnnotation`, `McpToolReadOnlyAnnotationRule`) keeps the annotation and `#[McpToolRequires]` consistent:
+- A tool whose declared privileges are all `:read` must state `readOnlyHint`, and a missing or `null` hint is reported.
+  An explicit `readOnlyHint: false` is accepted, because a tool can change session state or other data no privilege covers, such as a cart, which is not a DAL entity and has no privilege.
+- A tool with `readOnlyHint: true` must not declare a privilege that is not a `:read` privilege, conditional ones included.
+  A tool that needs `product:read` and also `product:update` for one action is not read-only.
+- A tool with `destructiveHint: false` must not declare a `:delete` privilege, conditional ones included.
+  A `:delete` privilege only serves to remove records; `:create` and `:update` are not checked, because they also serve additive changes such as assigning a category.
+- A tool without declared privileges (`#[McpToolRequiresNoPrivilege]`) is not checked; the privileges say nothing about what it does.
+- An annotation or privilege that is not a literal, such as a constant, is skipped, and so is a tool that inherits `__invoke()`.
+
+The rule reads `#[McpToolRequires]` literally.
+Keep the privileges of a tool that has a read-only action and a write action in `#[McpToolRequires]` with `whenArgument`, so the write privilege makes the tool not read-only.
+
+### App tools
+
+An app declares the hints per tool in `Resources/mcp.xml`:
+
+```xml
+<mcp-tool name="stock-check" url="https://app.example.com/mcp/stock-check" read-only="true">
+    <label>Stock Check</label>
+    <required-privileges>
+        <privilege>product:read</privilege>
+    </required-privileges>
+</mcp-tool>
+
+<mcp-tool name="reset-prices" url="https://app.example.com/mcp/reset-prices" destructive="true">
+    ...
+</mcp-tool>
+```
+
+`read-only` maps to `readOnlyHint` and `destructive` to `destructiveHint`, see `AppMcpToolLoader`.
+Both are optional and default to unset, not to `false`: a flag the app leaves out sends no hint, so clients keep applying the spec defaults and ask the user.
+Guessing `read-only="false"` for the tools of existing apps would claim something the app never said, and guessing `destructive="false"` would let clients skip the confirmation for a tool that may overwrite data.
+`idempotentHint` and `openWorldHint` have no flag yet.
+
+The install or update of an app is rejected when a tool says `read-only="true"` and declares a `<required-privileges>` entry that is not a `:read` privilege, or says `read-only="true"` together with `destructive="true"`.
+It is also rejected when a tool says `destructive="false"` and declares a `:delete` privilege.
+It is rejected instead of only logged because the app developer fixes the manifest once, and a read-only hint that is wrong would silently take away the confirmation that protects the shop.
+
+## Feedback tool (`shopware-mcp-feedback`)
+
+An agent that is stuck calls `FeedbackTool` (a tool error it cannot resolve, a loop without progress, no tool that fits, an unclear tool description, or the user asks for it).
+The tool **sends nothing**.
+It returns an anonymised report and a link to a prefilled Google Form of the MCP team.
+The user opens the link, reviews the form and submits it without an account, so nothing leaves the shop without a human seeing it and the shop holds no token.
+
+The report travels to Google in the query string of the link, and submitted reports land in a Google Sheet the MCP team triages.
+The scrubbing therefore happens on the shop, before the link is built, in `Mcp/Feedback/McpFeedbackScrubber`, and its test (`McpFeedbackScrubberTest`) is the privacy contract.
+Add a test case there for every rule you add or change.
+
+- **The tool.** It is advertised on the first `tools/list` (group `discovery`, see "Tool discovery" in `../AGENTS.md`) and on both protocol eras, but unlike the three discovery meta-tools it follows the allowlist of the caller.
+  `shopware.mcp.feedback_tool_enabled` (default `true`) removes it at compile time when set to `false`.
+- **Input.** Structured fields only: `category` (`error`, `loop`, `missing_capability`, `unclear_tool`, `other`), `goal`, `steps` (tool and outcome), `errors` (code, message, tool, parameters), `expected`, `actual`.
+  The schema of `parameters` allows an object and a list, because the SDK decodes `{}` into an empty PHP array, which its schema check takes for a list.
+  Tool names in `steps` and `errors` must be tools the caller can use; anything else is refused, so the field cannot carry free text.
+  An error code is any string.
+  It is scrubbed and capped like text, not checked against `McpToolError`, because the set of codes grows with the structured tool errors.
+- **What the server adds** (`McpFeedbackEnvironment`): Shopware version, protocol revision, client name and version, enabled toolsets, and the plugins and apps that own the tools involved.
+  Every plugin and app is named, and so are its tools in `steps` and `errors` and its toolsets, because a problem with an extension tool cannot be reproduced without them.
+  A shop has no local marker that tells an extension from the Store from a custom one (`ExtensionStruct::SOURCE_STORE` comes only from a Store API response), so the report cannot keep only Store extensions.
+  A custom name may carry the name of the shop or its agency; the user sees it in the report before opening the link.
+  It never adds the shop URL, the principal or an id, and the shop's own hosts (the request, `APP_URL` and every sales channel domain) are removed from every free-text field even when no pattern would match them, as with `meinshop.at`.
+- **Scrubbing rules.** Text is normalised (NFKC, invisible and control characters removed, decimal digits of any script such as Arabic-Indic or Devanagari turned into ASCII digits), then these are replaced by a placeholder in square brackets, which reads well in the form and the Sheet and is not mistaken for an HTML tag such as `<id>`:
+  - URLs, `mailto:` and `javascript:` links: `[url]`
+  - email addresses: `[email]`
+  - 32-digit hex ids, UUIDs and any hex string of 16 digits or more: `[id]`
+  - IPv4 and IPv6 addresses, with port and zone: `[ip]`
+  - host names ending in a common top-level domain (`example.com`, `localhost`, `my-shop.de:8443`), internationalised labels included (`müller-shop.de`), and every host with a top-level domain outside ASCII (`пример.рф`) or in punycode: `[host]`
+  - bearer tokens, JWTs, Shopware access keys (`SWIA...`, `SWUA...`, `SWSC...`, `SWPE...`) and words of 20 or more characters that mix letters and digits: `[token]`
+  - numbers of 6 or more digits, and digit groups of 9 or more digits such as phone numbers or an IBAN: `[number]`
+  - `@name` mentions, also with letters outside ASCII (`@jörg`): `[mention]`
+  - the value after `key=` or `key: ` when the key names a secret (`password`, `passwd`, `secret`, `token`, `api_key`, `access_key`, `private_key`, `signature`, `credentials`, also with a prefix such as `client_secret` or `x-api-key`): `[redacted]`.
+    A quoted value goes up to its closing quote, and a quote that is never closed takes the rest of the text.
+    The value of an `Authorization`, `Proxy-Authorization`, `Cookie` or `Set-Cookie` header takes the rest of the text, since the text has no line breaks any more.
+    A value that an earlier rule already replaced stays as it is, so `Authorization: [token]` keeps its placeholder.
+  - the shop hosts and the values of the errors' parameters, also nested ones, in every field: `[redacted]`.
+    Parameters given as a list of names have no values, so nothing is removed for them.
+    These literals are normalised like the text and matched before the cut and before the rules above, so a value with a line break, compatibility characters or an email address inside is still removed as a whole.
+    They match case-insensitively with full Unicode case folding, so `JÖRG MÜLLER` matches the literal `Jörg Müller` and `STRASSE` matches `Straße`.
+    A match that starts or ends inside a character that folds into several (`ß` into `ss`) takes that whole character.
+  - Error parameters keep their names and lose their values.
+- **What it leaves alone.** Dotted field paths (`product.manufacturer.name`), file names, short numbers, dates and times.
+  Top-level domains that are also common field endings (`id`, `to`, `in`, `is`, `it`, `no`, `at`, `me`) are not treated as hosts.
+  A four-part version number is taken for an IPv4 address, which is why the report carries the Shopware version itself.
+- **Caps.** Goal, expected and actual 500 characters; at most 20 steps with 200 characters per outcome; at most 10 errors with code 64, message 300 and 20 parameter names of 64.
+  Cutting happens after scrubbing, and input that is cut before scrubbing is cut back to a whole token, so half an id never stays behind.
+- **The link** (`McpFeedbackFormLink`) is the responder URL of the form with `usp=pp_url` and one `entry.<id>` query parameter per report field.
+  The map from report field to entry id lives in `McpFeedbackFormLink`.
+  It is built to at most `McpFeedbackFormLink::MAX_URL_LENGTH` characters by shortening the longest fields; the tool result always holds the complete report.
+  Google documents no limit; prefilled links of about 7800 characters opened the form in a test, links of about 11800 characters were refused with HTTP 400.
+- **The form** belongs to a Google account of the framework team; ask the team for access.
+  It has one question per report field: `category` (multiple choice with exactly the options `error`, `loop`, `missing_capability`, `unclear_tool` and `other`, so the link selects the option), `goal`, `steps`, `errors`, `expected`, `actual` and `environment` (paragraphs).
+  It has no title question.
+  Responses go to a Google Sheet of the same account, which the MCP team triages.
+  Changing a question of the form changes its entry id, so update the map in `McpFeedbackFormLink` and its test with it.
 
 ## Read tools
 - `EntitySchemaTool` (`shopware-entity-schema`) -- entity field/association introspection
@@ -369,9 +497,40 @@ App tools from `mcp.xml` carry no annotations yet.
 ## Write tools
 - `EntityUpsertTool` (`shopware-entity-upsert`) -- create/update entities (dryRun wraps in transaction + rollback)
 - `EntityDeleteTool` (`shopware-entity-delete`) -- delete entities (dryRun shows cascade impact). Mapping entities with a composite primary key (`product_category`, `product_property`, ...) take objects naming every key field; this is how a many-to-many link is removed, because `shopware-entity-upsert` can only add links
+- `EntitySyncTool` (`shopware-entity-sync`) -- bulk writes through `SyncService`: many upsert and delete operations, also on several entities, in one call (see below)
 - `SystemConfigWriteTool` (`shopware-system-config-write`) -- update configuration values
-- `OrderStateTool` (`shopware-order-state`) -- change the state of an order, its transactions, and/or deliveries in one call
+- `OrderStateTool` (`shopware-order-state`) -- deprecated, use `shopware-state-transition`; changes the state of an order, its transactions, and/or deliveries in one call; applies them one by one without a batch transaction, skips records that do not offer the action and stops at the first failure; a transition whose state was committed before an event subscriber failed is reported as applied with the error (the record is in the target state of the action), as `indeterminate` when the record cannot be read again
+- `StateTransitionTool` (`shopware-state-transition`) -- apply state machine transitions to any entity with a `StateMachineStateField`, checks every transition first, then applies them one by one and stops at the first failure (no batch transaction: flows, mails and webhooks run per transition and a rollback could not undo them); a transition whose state was committed before an event subscriber failed is reported as applied with the error (the record is in the target state of the action), as `indeterminate` when the record cannot be read again, since the registry dispatches the transition events after its transaction; at most `StateTransitionTool::MAX_TRANSITIONS` (100) transitions per call
 - `MediaUploadTool` (`shopware-media-upload`) -- upload media from URL, optionally assign to product as cover image
+
+### Bulk writes with `shopware-entity-sync`
+
+`shopware-entity-sync` is the Admin API sync endpoint (`POST /api/_action/sync`) as a tool.
+`operations` takes the same body as the endpoint: a list of `{"entity", "action", "payload"}` objects, or an object keyed by operation name, and a delete may use `criteria` instead of `payload`.
+`SyncService` runs the operations in one call, in the `CRUD_API_SCOPE` the endpoint uses, so a failing operation writes nothing.
+Its description tells the model to use it instead of `shopware-entity-upsert` and `shopware-entity-delete` for imports and bulk changes, and when writes on several entities belong to one change.
+
+- **Dry run.** `dryRun` defaults to `true` and runs through `executeWithDryRunResult()` like every other write tool: the whole batch is written in one transaction in a `DryRunScope` and rolled back, also when its last operation fails.
+  A reference from one operation to a record another operation creates is therefore checked, in either order.
+  `SyncService` does not dispatch the written event of a dry run (see `Context::DRY_RUN`), so listeners, indexers and cache invalidation never see rolled back data.
+  Nothing is excluded per entity: a dry run is available for every entity the DAL writes in a transaction.
+- **Privileges.** `#[McpToolRequires(entityParam: 'entity', operations: [...], operationsArgument: 'operations')]` makes the executor check, before the tool runs, `<entity>:delete` for each delete, `<entity>:create` for each upsert record whose `id` is missing or does not exist yet, and `<entity>:update` for each one whose `id` exists.
+  A key given as a foreign key resolver (`"id": {"resolver": "currency.iso_code", "value": "EUR"}`) is resolved with `SyncFkResolver` first, as `SyncService` does before it writes, unless the caller holds both `create` and `update`.
+  A dry run needs the same privileges as the write, so it shows permission failures.
+  A privilege only the DAL can see, such as the `create` of a nested association, is reported as `missing_privilege` by the tool.
+- **Payload keys.** Every upsert record goes through `McpWritePayloadValidator` before anything runs, so an unknown or read-only field fails the call instead of being dropped.
+  The primary key of each delete row of a mapping entity is checked like in `shopware-entity-delete`.
+- **Errors.** An error in a record names it by its position counted across the whole batch (`recordIndex`), the field inside the record (`pointer`) and the operation key in `details.operation`.
+  Only an upsert record carries that position: the DAL writes a delete, also one by criteria, with an empty path.
+  An error the database reports for the whole write, such as a duplicate product number, names no operation and no record.
+  The failures of all operations are reported together as one `write_failed` error with `details.violations`.
+  Operations should have their own `key`, a repeated key is rejected because the DAL names the failing field by it.
+- **Result.** `data.results` lists, per entity and operation, what the DAL did (`insert`, `update`, `delete`), the same shape `shopware-entity-upsert` and `shopware-entity-delete` return; `data.notFound` lists deletes of records that do not exist.
+  A write also reports the entities it touched on the side, see `formatWriteResults()`.
+  The summary counts only the records of the entities the operations name and gives the side writes to other entities as one number.
+- **`indexingBehavior` and `skipTriggerFlow`** work like the `indexing-behavior` and `sw-skip-trigger-flow` headers and are independent of `dryRun`.
+  `use-queue-indexing` is accepted; `disable-indexing` and any other value are rejected, because the written data would stay unindexed until a full reindex.
+  The `indexing-behavior` and `sw-skip-trigger-flow` headers on the MCP request itself are ignored, the arguments alone decide, so `_meta` always matches what was done.
 
 ### Removing many-to-many links
 
@@ -379,7 +538,7 @@ A many-to-many link (a product's categories, properties, tags, ...) is a row of 
 
 Version fields of the composite key (`productVersionId`, `categoryVersionId`) are optional in the key objects and default to the live version. In a versioned context (a non-live `sw-version-id`) the tool refuses to guess and asks for them: the Admin API unlinks with the context version for the parent and the live version for the referenced side, a mapping row does not say which side is which, and a wrong guess matches no row and removes nothing without an error.
 
-We deliberately don't add a dedicated "unlink" tool for now. The planned Sync tool (#20520) removes links the same way, so one model covers delete, sync and the Admin API. A new tool would also stay invisible to existing integrations until operators add it to their allowlist. Revisit this if evaluations show that models don't find the delete path, and build such a tool on the same key handling.
+We deliberately don't add a dedicated "unlink" tool for now. `shopware-entity-sync` (#20520) removes links the same way, so one model covers delete, sync and the Admin API. A new tool would also stay invisible to existing integrations until operators add it to their allowlist. Revisit this if evaluations show that models don't find the delete path, and build such a tool on the same key handling.
 
 Don't add a "remove" flag to upsert payloads: the DAL writes every field sent on an associated record to that record.
 

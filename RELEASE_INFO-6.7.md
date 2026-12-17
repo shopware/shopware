@@ -262,6 +262,12 @@ ALTER TABLE `order`
     LOCK=NONE;
 ```
 
+### Index for finding videos by MIME type
+
+Deleting media no longer reads the whole `media` table to find videos that use the deleted file as cover or caption.
+The migration adds the index `idx.media.mime_type` on `media(mime_type)`.
+Extensions that filter media by type should use `new PrefixFilter('mimeType', 'video/')` instead of a `ContainsFilter`, which cannot use the index.
+
 ### Sort collections using precomputed values
 
 `Collection::sortBy($compute, $flags)` computes each element's sort value once and sorts the collection in place while preserving keys.

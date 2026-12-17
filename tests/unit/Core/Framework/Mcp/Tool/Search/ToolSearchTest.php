@@ -361,6 +361,19 @@ class ToolSearchTest extends TestCase
         static::assertSame('get_order', $results[0]->tool->name ?? null);
     }
 
+    public function testShowFindsAGetToolAsWellAsASearchTool(): void
+    {
+        $tools = [
+            self::tool('get_cart', 'Load a cart by id through the shared UCP cart capability.', ['id' => ['type' => 'string'], 'meta' => ['type' => 'object']]),
+            self::tool('create_cart', 'Create a cart through the shared UCP cart capability.', ['meta' => ['type' => 'object']]),
+            self::tool('acme-product-search', 'Search products by term.', ['term' => ['type' => 'string']]),
+        ];
+        $search = new ToolSearch();
+
+        static::assertSame('get_cart', $search->search($tools, 'show cart', 10)[0]->tool->name ?? null);
+        static::assertSame('acme-product-search', $search->search($tools, 'show products', 10)[0]->tool->name ?? null);
+    }
+
     public function testIgnoresNumbers(): void
     {
         $tools = [

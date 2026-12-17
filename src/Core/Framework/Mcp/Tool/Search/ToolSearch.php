@@ -96,23 +96,26 @@ class ToolSearch
     ];
 
     /**
-     * Everyday verbs of a request => the verb the tools use for it. Each entry fixes a query of the evals' tool-search
-     * corpus; add one only when it fixes a query there without making another one miss.
+     * Everyday verbs of a request => the verbs the tools use for it. "show" is "search" for the Admin API tools and
+     * "get" for the Store API ones, such as `get_cart`. Each entry fixes a query of the evals' tool-search corpus or of
+     * the Store API evals; add one only when it fixes a query there without making another one miss.
+     *
+     * @var array<string, list<string>>
      */
     private const VERB_SYNONYMS = [
-        'activate' => 'update',
-        'add' => 'create',
-        'deactivate' => 'update',
-        'disable' => 'update',
-        'enable' => 'update',
-        'fetch' => 'read',
-        'find' => 'search',
-        'get' => 'read',
-        'new' => 'create',
-        'remove' => 'delete',
-        'rename' => 'update',
-        'show' => 'search',
-        'switch' => 'update',
+        'activate' => ['update'],
+        'add' => ['create'],
+        'deactivate' => ['update'],
+        'disable' => ['update'],
+        'enable' => ['update'],
+        'fetch' => ['read'],
+        'find' => ['search'],
+        'get' => ['read'],
+        'new' => ['create'],
+        'remove' => ['delete'],
+        'rename' => ['update'],
+        'show' => ['search', 'get'],
+        'switch' => ['update'],
     ];
 
     /**
@@ -278,7 +281,7 @@ class ToolSearch
     {
         [$wordScore, $match, $wordNameMatches] = [0.0, null, []];
         // A verb also matches as the verb the tools use for it: "remove" as "delete".
-        foreach (array_unique([$word, self::VERB_SYNONYMS[$word] ?? $word]) as $form) {
+        foreach (array_unique([$word, ...self::VERB_SYNONYMS[$word] ?? []]) as $form) {
             $formNameMatches = [];
             [$formScore, $formMatch] = $this->scoreNameWord($form, $nameWords, $formNameMatches);
 

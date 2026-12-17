@@ -5,8 +5,10 @@ namespace Shopware\Tests\Unit\Core\Framework\Mcp;
 use Mcp\Capability\Registry;
 use Mcp\Schema\Prompt;
 use Mcp\Schema\ResourceDefinition;
+use Mcp\Schema\ResourceTemplate;
 use Mcp\Schema\Tool;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
@@ -193,6 +195,57 @@ class McpCapabilityCatalogTest extends TestCase
         );
     }
 
+    /**
+     * @param array<string, mixed>|null $meta
+     */
+    #[DataProvider('deprecationMetaProvider')]
+    public function testEnrichedToolsReadsDeprecationFromToolMeta(?array $meta, bool $expectedDeprecated, ?string $expectedReplacedBy): void
+    {
+        $registry = new Registry();
+        $registry->registerTool(
+            new Tool('swag-order-state', 'Order State', ['type' => 'object', 'properties' => [], 'required' => []], null, null, null, $meta),
+            'Acme\\SwagOrderState',
+        );
+
+        $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
+
+        $tool = $catalog->enrichedTools()[0];
+        static::assertSame($expectedDeprecated, $tool['deprecated']);
+        static::assertSame($expectedReplacedBy, $tool['replacedBy']);
+        static::assertSame($tool, $catalog->findTool('swag-order-state'));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>|null, bool, string|null}>
+     */
+    public static function deprecationMetaProvider(): iterable
+    {
+        yield 'no meta' => [null, false, null];
+        yield 'unrelated meta' => [['ranking' => 3], false, null];
+        yield 'deprecated without replacement' => [[McpCapabilityCatalog::META_DEPRECATED => true], true, null];
+        yield 'deprecated with replacement' => [
+            [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => 'swag-state-transition'],
+            true,
+            'swag-state-transition',
+        ];
+        yield 'only boolean true marks a tool as deprecated' => [[McpCapabilityCatalog::META_DEPRECATED => 'yes'], false, null];
+        yield 'replacement is ignored on a tool that is not deprecated' => [
+            [McpCapabilityCatalog::META_DEPRECATED => false, McpCapabilityCatalog::META_REPLACED_BY => 'swag-state-transition'],
+            false,
+            null,
+        ];
+        yield 'non-string replacement is dropped' => [
+            [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => ['swag-state-transition']],
+            true,
+            null,
+        ];
+        yield 'empty replacement is dropped' => [
+            [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => ''],
+            true,
+            null,
+        ];
+    }
+
     public function testEnrichedToolsReturnsNullPrivilegesWhenNoneDeclared(): void
     {
         $registry = new Registry();
@@ -310,6 +363,44 @@ class McpCapabilityCatalogTest extends TestCase
         $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
 
         static::assertSame([], $catalog->enrichedResources([]));
+    }
+
+    public function testEnrichedResourcesListsTemplatesAndFiltersThemByTheTemplateEntry(): void
+    {
+        $registry = new Registry();
+        $registry->registerResource(
+            new ResourceDefinition('shopware://aaa', 'aaa-resource', null, 'A', null, null, null),
+            'Acme\\AaaResource',
+        );
+        $registry->registerResourceTemplate(
+            new ResourceTemplate('shopware://openapi/admin/entity/{entity}', 'openapi-admin-entity', null, 'Schema', 'application/json'),
+            'Acme\\OpenApiResource',
+        );
+        $registry->registerResourceTemplate(
+            new ResourceTemplate('shopware://tool-result/{id}', 'tool-result'),
+            'Acme\\ToolResultResource',
+        );
+
+        $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
+
+        static::assertSame(
+            ['shopware://aaa', 'shopware://openapi/admin/entity/{entity}'],
+            array_column($catalog->enrichedResources(), 'uri'),
+            'The template is offered, the always allowed tool-result template is not.',
+        );
+        static::assertSame(
+            ['shopware://openapi/admin/entity/{entity}'],
+            array_column($catalog->enrichedResources(['shopware://openapi/admin/entity/{entity}']), 'uri'),
+        );
+        static::assertSame(
+            ['shopware://openapi/admin/entity/{entity}'],
+            array_column($catalog->enrichedResources(['shopware://openapi/admin/entity/product']), 'uri'),
+            'A concrete URI of the template keeps the template listed, like resources/templates/list.',
+        );
+        static::assertSame(
+            ['shopware://aaa'],
+            array_column($catalog->enrichedResources(['shopware://aaa']), 'uri'),
+        );
     }
 
     public function testEnrichedPromptsReturnsSortedList(): void

@@ -251,6 +251,10 @@ shopware:
                 redirect_uris:
                     - 'http://127.0.0.1/callback'
                     - 'http://[::1]/callback'
+            claude-ai:
+                name: 'Claude'
+                redirect_uris:
+                    - 'https://claude.ai/api/mcp/auth_callback'
         api_browser:
             auth_required: true
         user_recovery:

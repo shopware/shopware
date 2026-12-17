@@ -3,7 +3,9 @@
 namespace Shopware\Tests\Unit\Core\Framework\DependencyInjection\CompilerPass;
 
 use Mcp\Capability\Attribute\McpTool;
+use Mcp\Schema\ToolAnnotations;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpToolAnalysisCompilerPass;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpToolAttributeReader;
@@ -13,6 +15,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
+use Shopware\Core\Framework\Mcp\Attribute\McpToolRequiresNoPrivilege;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
@@ -130,6 +133,282 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         static::assertSame([], $privileges['my-analysis-dynamic-priv-tool']['static']);
         static::assertSame('entity', $privileges['my-analysis-dynamic-priv-tool']['entityParam']);
         static::assertSame(['read', 'update'], $privileges['my-analysis-dynamic-priv-tool']['operations']);
+    }
+
+    public function testConditionalPrivilegesAreListedAndKeptAsRules(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestConditionalPrivilegeTool::class);
+        $def->addTag('mcp.tool');
+        $container->setDefinition('tool.conditional', $def);
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        // The map shown to operators lists every privilege the tool can need, whatever mode or records a call passes.
+        static::assertSame(
+            ['my-analysis-conditional-priv-tool' => ['static' => ['order:read', 'product:update'], 'entityParam' => 'entity', 'operations' => ['create', 'update']]],
+            $container->getParameter('shopware.mcp.tool_privileges'),
+        );
+
+        // The rules keep the conditions that McpToolPrivilegeEnforcer enforces.
+        static::assertSame(
+            [
+                'my-analysis-conditional-priv-tool' => [
+                    ['privilege' => 'order:read', 'entityParam' => null, 'operations' => [], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null, 'operationsArgument' => null, 'entityKey' => null, 'modeArgument' => null],
+                    ['privilege' => 'product:update', 'entityParam' => null, 'operations' => [], 'whenArgument' => 'action', 'whenArgumentEquals' => 'update', 'exceptDryRun' => true, 'recordsArgument' => null, 'operationsArgument' => null, 'entityKey' => null, 'modeArgument' => null],
+                    ['privilege' => null, 'entityParam' => 'entity', 'operations' => ['create', 'update'], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => 'payload', 'operationsArgument' => null, 'entityKey' => null, 'modeArgument' => 'mode'],
+                ],
+            ],
+            $container->getParameter('shopware.mcp.tool_privilege_rules'),
+        );
+    }
+
+    public function testEntityKeyIsListedAsTheEntityOfTheOperationsAndKeptAsRule(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestEntityKeyPrivilegeTool::class);
+        $def->addTag('mcp.tool');
+        $container->setDefinition('tool.entity_key', $def);
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        static::assertSame(
+            ['my-analysis-entity-key-priv-tool' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['read', 'update']]],
+            $container->getParameter('shopware.mcp.tool_privileges'),
+        );
+
+        static::assertSame(
+            [
+                'my-analysis-entity-key-priv-tool' => [
+                    ['privilege' => null, 'entityParam' => null, 'operations' => ['read'], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => 'transitions', 'operationsArgument' => null, 'entityKey' => 'entity', 'modeArgument' => null],
+                    ['privilege' => null, 'entityParam' => null, 'operations' => ['update'], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => true, 'recordsArgument' => 'transitions', 'operationsArgument' => null, 'entityKey' => 'entity', 'modeArgument' => null],
+                ],
+            ],
+            $container->getParameter('shopware.mcp.tool_privilege_rules'),
+        );
+    }
+
+    public function testTheDefaultsOfTheArgumentsTheRulesReadAreKept(): void
+    {
+        $container = $this->createContainer();
+
+        foreach ([McpAnalysisTestDefaultedPrivilegeTool::class, McpAnalysisTestConditionalPrivilegeTool::class] as $class) {
+            $def = new Definition($class);
+            $def->addTag('mcp.tool');
+            $container->setDefinition($class, $def);
+        }
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        static::assertSame(
+            [
+                'my-analysis-defaulted-priv-tool' => [
+                    'productId' => 'abc',
+                    'action' => 'update',
+                    'dryRun' => false,
+                    'entity' => 'product',
+                    'payload' => '{}',
+                    'operations' => '[]',
+                    'mode' => 'create',
+                    'backed' => 'backed-value',
+                    'unit' => 'Case',
+                    'object' => ['object' => \ArrayObject::class],
+                    'list' => ['backed-value', 'x'],
+                ],
+            ],
+            $container->getParameter('shopware.mcp.tool_argument_defaults'),
+            'the SDK calls __invoke() with these defaults, so the enforcer decides on them; a parameter no rule reads, one without a default and a null default are left out, enums and objects become values the container can dump',
+        );
+    }
+
+    public function testEveryClassBasedToolIsListedByNameEvenWithoutPrivileges(): void
+    {
+        $container = $this->createContainer();
+
+        foreach ([McpAnalysisTestCoreTool::class, McpAnalysisTestStaticPrivilegeTool::class, McpAnalysisTestNoAttributeTool::class] as $class) {
+            $def = new Definition($class);
+            $def->addTag('mcp.tool');
+            $container->setDefinition($class, $def);
+        }
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        static::assertSame(
+            ['shopware-analysis-core-tool', 'my-analysis-static-priv-tool'],
+            $container->getParameter('shopware.mcp.tool_names'),
+            'a class without #[McpTool] is no tool',
+        );
+    }
+
+    public function testAToolWithoutANameGetsTheNameTheSdkGivesIt(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestNameLessTool::class);
+        $def->addTag('mcp.tool', ['method' => '__invoke']);
+        $container->setDefinition('tool.name-less', $def);
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        static::assertSame(['McpAnalysisTestNameLessTool'], $container->getParameter('shopware.mcp.tool_names'));
+        static::assertSame(
+            ['McpAnalysisTestNameLessTool' => [['privilege' => 'system_config:read', 'entityParam' => null, 'operations' => [], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null, 'operationsArgument' => null, 'entityKey' => null, 'modeArgument' => null]]],
+            $container->getParameter('shopware.mcp.tool_privilege_rules'),
+            'the SDK names an invokable tool without a name after its class, so its privileges are enforced under that name',
+        );
+    }
+
+    public function testEveryToolOnAMethodGetsThePrivilegesItsClassDeclares(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestMethodLevelTools::class);
+        $def->addTag('mcp.tool', ['method' => 'listOrders']);
+        $def->addTag('mcp.tool', ['method' => 'exportOrders']);
+        $container->setDefinition('tool.method-level', $def);
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        $rules = [
+            ['privilege' => 'order:read', 'entityParam' => null, 'operations' => [], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null, 'operationsArgument' => null, 'entityKey' => null, 'modeArgument' => null],
+            ['privilege' => 'order:update', 'entityParam' => null, 'operations' => [], 'whenArgument' => 'orderId', 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null, 'operationsArgument' => null, 'entityKey' => null, 'modeArgument' => null],
+        ];
+
+        static::assertSame(['my-analysis-method-tool', 'exportOrders'], $container->getParameter('shopware.mcp.tool_names'));
+        static::assertSame(
+            ['my-analysis-method-tool' => $rules, 'exportOrders' => $rules],
+            $container->getParameter('shopware.mcp.tool_privilege_rules'),
+            'a tool without a name on a method is named after the method, like the SDK names it',
+        );
+        static::assertSame(
+            ['my-analysis-method-tool' => ['orderId' => 'abc']],
+            $container->getParameter('shopware.mcp.tool_argument_defaults'),
+            'the defaults are read from the method the tool runs',
+        );
+    }
+
+    /**
+     * @param class-string $class
+     */
+    #[DataProvider('toolsNamingAnUnknownArgument')]
+    public function testAConditionNamingAnArgumentTheToolDoesNotHaveFailsTheBuild(string $class, string $toolName, string $argument): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition($class);
+        $def->addTag('mcp.tool');
+        $container->setDefinition('tool.typo', $def);
+
+        $this->expectExceptionObject(DependencyInjectionException::unknownMcpToolPrivilegeArgument($toolName, '__invoke', $argument));
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+    }
+
+    /**
+     * @return iterable<string, array{class-string, string, string}>
+     */
+    public static function toolsNamingAnUnknownArgument(): iterable
+    {
+        yield 'whenArgument' => [McpAnalysisTestWhenArgumentTypoTool::class, 'my-analysis-when-argument-typo-tool', 'prodcutId'];
+        yield 'recordsArgument' => [McpAnalysisTestRecordsArgumentTypoTool::class, 'my-analysis-records-argument-typo-tool', 'paylaod'];
+        yield 'operationsArgument' => [McpAnalysisTestOperationsArgumentTypoTool::class, 'my-analysis-operations-argument-typo-tool', 'operatoins'];
+        yield 'modeArgument' => [McpAnalysisTestModeArgumentTypoTool::class, 'my-analysis-mode-argument-typo-tool', 'mdoe'];
+        yield 'exceptDryRun without a dryRun argument' => [McpAnalysisTestExceptDryRunWithoutDryRunTool::class, 'my-analysis-except-dry-run-tool', 'dryRun'];
+    }
+
+    public function testAConditionNamingAnArgumentOnlyAnotherMethodHasFailsTheBuild(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestMethodLevelTools::class);
+        $def->addTag('mcp.tool', ['method' => 'withoutOrderId']);
+        $container->setDefinition('tool.method-level', $def);
+
+        $this->expectExceptionObject(DependencyInjectionException::unknownMcpToolPrivilegeArgument('my-analysis-method-tool-without-order-id', 'withoutOrderId', 'orderId'));
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+    }
+
+    public function testToolPrivilegeRulesAreEmptyWithoutPrivileges(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestCoreTool::class);
+        $def->addTag('mcp.tool');
+        $container->setDefinition('tool.core', $def);
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        static::assertSame([], $container->getParameter('shopware.mcp.tool_privilege_rules'));
+    }
+
+    public function testEntityParameterOfAToolWithoutPrivilegeIsStoredOutsideThePrivilegeMap(): void
+    {
+        $container = $this->createContainer();
+
+        $schema = new Definition(McpAnalysisTestNoPrivilegeEntityTool::class);
+        $schema->addTag('mcp.tool');
+        $container->setDefinition('tool.no-priv-entity', $schema);
+
+        $meta = new Definition(McpAnalysisTestNoPrivilegeTool::class);
+        $meta->addTag('mcp.tool');
+        $container->setDefinition('tool.no-priv', $meta);
+
+        $pass = new McpToolAnalysisCompilerPass();
+        $pass->process($container);
+
+        static::assertSame(
+            ['my-analysis-no-priv-entity-tool' => 'entity'],
+            $container->getParameter('shopware.mcp.tool_entity_params_without_privilege'),
+        );
+        static::assertSame([], $container->getParameter('shopware.mcp.tool_privileges'));
+    }
+
+    public function testEntityParameterOfAToolThatAlwaysNeedsThePrivilegeIsNotStoredAsWithoutPrivilege(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestDynamicPrivilegeTool::class);
+        $def->addTag('mcp.tool');
+        $container->setDefinition('tool.dynamic', $def);
+
+        $pass = new McpToolAnalysisCompilerPass();
+        $pass->process($container);
+
+        static::assertSame([], $container->getParameter('shopware.mcp.tool_entity_params_without_privilege'));
+    }
+
+    public function testEntityParameterOfAToolWhoseEntityPrivilegeIsConditionalIsStoredOutsideThePrivilegeMapToo(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestConditionalEntityPrivilegeTool::class);
+        $def->addTag('mcp.tool');
+        $container->setDefinition('tool.conditional', $def);
+
+        $pass = new McpToolAnalysisCompilerPass();
+        $pass->process($container);
+
+        static::assertSame(
+            ['my-analysis-conditional-entity-tool' => 'entity'],
+            $container->getParameter('shopware.mcp.tool_entity_params_without_privilege'),
+        );
+    }
+
+    public function testEntityParameterOfAToolWithAConditionalAndAnUnconditionalEntityPrivilegeIsNotStoredAsWithoutPrivilege(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestMixedEntityPrivilegeTool::class);
+        $def->addTag('mcp.tool');
+        $container->setDefinition('tool.mixed', $def);
+
+        $pass = new McpToolAnalysisCompilerPass();
+        $pass->process($container);
+
+        static::assertSame([], $container->getParameter('shopware.mcp.tool_entity_params_without_privilege'));
     }
 
     public function testToolWithNoMcpToolAttributeIsSkippedInPrivilegeMap(): void
@@ -435,7 +714,7 @@ class McpAnalysisTestDependentTool extends McpToolResponse
 /**
  * @internal
  */
-#[McpTool(name: 'my-analysis-static-priv-tool', description: 'tool with a static privilege')]
+#[McpTool(name: 'my-analysis-static-priv-tool', description: 'tool with a static privilege', annotations: new ToolAnnotations(readOnlyHint: true))]
 #[McpToolRequires('system_config:read')]
 class McpAnalysisTestStaticPrivilegeTool extends McpToolResponse
 {
@@ -454,6 +733,195 @@ class McpAnalysisTestStaticPrivilegeTool extends McpToolResponse
 class McpAnalysisTestDynamicPrivilegeTool extends McpToolResponse
 {
     public function __invoke(): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+enum McpAnalysisTestBackedEnum: string
+{
+    case Case = 'backed-value';
+}
+
+/**
+ * @internal
+ */
+enum McpAnalysisTestUnitEnum
+{
+    case Case;
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-defaulted-priv-tool', description: 'tool whose conditions read arguments with defaults')]
+#[McpToolRequires('media:create', whenArgument: 'productId')]
+#[McpToolRequires('theme:update', whenArgument: 'action', whenArgumentEquals: 'update', exceptDryRun: true)]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations')]
+#[McpToolRequires('order:read', whenArgument: 'required')]
+#[McpToolRequires('order:read', whenArgument: 'nullable')]
+#[McpToolRequires('order:read', whenArgument: 'backed')]
+#[McpToolRequires('order:read', whenArgument: 'unit')]
+#[McpToolRequires('order:read', whenArgument: 'object')]
+#[McpToolRequires('order:read', whenArgument: 'list')]
+class McpAnalysisTestDefaultedPrivilegeTool extends McpToolResponse
+{
+    /**
+     * @param \ArrayObject<int, mixed> $object
+     * @param list<McpAnalysisTestBackedEnum|string> $list
+     */
+    public function __invoke(
+        string $required,
+        string $productId = 'abc',
+        string $action = 'update',
+        bool $dryRun = false,
+        string $entity = 'product',
+        string $payload = '{}',
+        string $operations = '[]',
+        string $mode = 'create',
+        ?string $nullable = null,
+        string $unread = 'not read by any rule',
+        McpAnalysisTestBackedEnum $backed = McpAnalysisTestBackedEnum::Case,
+        McpAnalysisTestUnitEnum $unit = McpAnalysisTestUnitEnum::Case,
+        \ArrayObject $object = new \ArrayObject(),
+        array $list = [McpAnalysisTestBackedEnum::Case, 'x'],
+    ): McpToolResult {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-entity-key-priv-tool', description: 'tool whose records name their entity')]
+#[McpToolRequires(operations: ['read'], recordsArgument: 'transitions', entityKey: 'entity')]
+#[McpToolRequires(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true)]
+class McpAnalysisTestEntityKeyPrivilegeTool extends McpToolResponse
+{
+    public function __invoke(string $transitions, bool $dryRun = true): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-conditional-priv-tool', description: 'tool with conditional privileges')]
+#[McpToolRequires('order:read')]
+#[McpToolRequires('product:update', whenArgument: 'action', whenArgumentEquals: 'update', exceptDryRun: true)]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
+class McpAnalysisTestConditionalPrivilegeTool extends McpToolResponse
+{
+    public function __invoke(string $action, bool $dryRun, string $entity, string $payload, ?string $mode = null): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(description: 'tool without a name', annotations: new ToolAnnotations(readOnlyHint: true))]
+#[McpToolRequires('system_config:read')]
+class McpAnalysisTestNameLessTool extends McpToolResponse
+{
+    public function __invoke(): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpToolRequires('order:read')]
+#[McpToolRequires('order:update', whenArgument: 'orderId')]
+class McpAnalysisTestMethodLevelTools extends McpToolResponse
+{
+    #[McpTool(name: 'my-analysis-method-tool', description: 'tool on a method')]
+    public function listOrders(string $orderId = 'abc'): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+
+    #[McpTool(description: 'tool without a name on a method')]
+    public function exportOrders(?string $orderId = null): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+
+    #[McpTool(name: 'my-analysis-method-tool-without-order-id', description: 'tool on a method without the argument a rule reads')]
+    public function withoutOrderId(): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-when-argument-typo-tool', description: 'tool whose condition names an unknown argument')]
+#[McpToolRequires('product:update', whenArgument: 'prodcutId')]
+class McpAnalysisTestWhenArgumentTypoTool extends McpToolResponse
+{
+    public function __invoke(?string $productId = null): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-records-argument-typo-tool', description: 'tool whose records argument is unknown')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'paylaod')]
+class McpAnalysisTestRecordsArgumentTypoTool extends McpToolResponse
+{
+    public function __invoke(string $entity, string $payload): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-operations-argument-typo-tool', description: 'tool whose operations argument is unknown')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operatoins')]
+class McpAnalysisTestOperationsArgumentTypoTool extends McpToolResponse
+{
+    public function __invoke(string $operations): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-mode-argument-typo-tool', description: 'tool whose mode argument is unknown')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mdoe')]
+class McpAnalysisTestModeArgumentTypoTool extends McpToolResponse
+{
+    public function __invoke(string $entity, string $payload, string $mode = 'upsert'): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-except-dry-run-tool', description: 'tool that skips a privilege on a dry run it does not have')]
+#[McpToolRequires('order:update', exceptDryRun: true)]
+class McpAnalysisTestExceptDryRunWithoutDryRunTool extends McpToolResponse
+{
+    public function __invoke(string $orderId): McpToolResult
     {
         return McpToolResult::success([]);
     }
@@ -599,5 +1067,58 @@ class McpAnalysisTestDescribingAllGroupTool extends McpToolResponse
     public function __invoke(): McpToolResult
     {
         return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-no-priv-entity-tool', description: 'tool without privilege that takes an entity')]
+#[McpToolRequiresNoPrivilege(reason: 'Reads entity definitions only.', entityParam: 'entity')]
+class McpAnalysisTestNoPrivilegeEntityTool extends McpToolResponse
+{
+    public function __invoke(string $entity): McpToolResult
+    {
+        return McpToolResult::success([$entity]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-no-priv-tool', description: 'tool without privilege')]
+#[McpToolRequiresNoPrivilege(reason: 'Reads no shop data.')]
+class McpAnalysisTestNoPrivilegeTool extends McpToolResponse
+{
+    public function __invoke(): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-conditional-entity-tool', description: 'tool that needs the entity privilege only for an argument', annotations: new ToolAnnotations(readOnlyHint: true))]
+#[McpToolRequires(entityParam: 'entity', operations: ['read'], whenArgument: 'includeStored')]
+class McpAnalysisTestConditionalEntityPrivilegeTool extends McpToolResponse
+{
+    public function __invoke(string $entity, bool $includeStored = false): McpToolResult
+    {
+        return McpToolResult::success([$entity, $includeStored]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-mixed-entity-tool', description: 'tool that needs one entity privilege only for an argument and another one always')]
+#[McpToolRequires(entityParam: 'entity', operations: ['read'], whenArgument: 'includeStored')]
+#[McpToolRequires(entityParam: 'entity', operations: ['update'])]
+class McpAnalysisTestMixedEntityPrivilegeTool extends McpToolResponse
+{
+    public function __invoke(string $entity, bool $includeStored = false): McpToolResult
+    {
+        return McpToolResult::success([$entity, $includeStored]);
     }
 }

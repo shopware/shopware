@@ -158,6 +158,30 @@ class McpToolListControllerTest extends TestCase
         static::assertSame('Entity Search', $data[0]['title']);
     }
 
+    public function testCapabilitiesMarksToolsDeprecatedViaMeta(): void
+    {
+        $page = new Page([
+            new Tool(
+                name: 'shopware-order-state',
+                title: 'Order State',
+                inputSchema: ['type' => 'object', 'properties' => [], 'required' => null],
+                description: null,
+                annotations: null,
+                meta: [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => 'shopware-state-transition'],
+            ),
+            self::makeTool('shopware-state-transition'),
+        ], null);
+        $controller = $this->makeController($page);
+
+        $data = json_decode((string) $controller->capabilities()->getContent(), true);
+
+        $tools = array_column($data['tools'], null, 'name');
+        static::assertTrue($tools['shopware-order-state']['deprecated']);
+        static::assertSame('shopware-state-transition', $tools['shopware-order-state']['replacedBy']);
+        static::assertFalse($tools['shopware-state-transition']['deprecated']);
+        static::assertNull($tools['shopware-state-transition']['replacedBy']);
+    }
+
     public function testListHandlesNullDescription(): void
     {
         $page = new Page([self::makeTool('shopware-entity-schema', null)], null);
@@ -197,6 +221,7 @@ class McpToolListControllerTest extends TestCase
         $registry = static::createStub(RegistryInterface::class);
         $registry->method('getTools')->willReturn($page);
         $registry->method('getResources')->willReturn($resourcesPage ?? new Page([], null));
+        $registry->method('getResourceTemplates')->willReturn(new Page([], null));
         $registry->method('getPrompts')->willReturn($promptsPage ?? new Page([], null));
 
         if ($privilegeProvider === null) {

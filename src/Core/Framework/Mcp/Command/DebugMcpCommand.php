@@ -176,7 +176,7 @@ class DebugMcpCommand extends Command
     private function describeProtocolEra(string $scopeId): string
     {
         $server = $scopeId === ApiRouteScope::ID ? 'admin' : 'store_api';
-        $era = $this->protocolEras[$server] ?? McpServerBuilderCompilerPass::ERA_LEGACY;
+        $era = $this->protocolEras[$server] ?? McpServerBuilderCompilerPass::ERA_AUTO;
 
         return $era === McpServerBuilderCompilerPass::ERA_AUTO
             ? \sprintf('Protocol era: %s (handshake revisions up to 2025-11-25 and the stateless 2026-07-28 revision)', $era)
@@ -352,7 +352,7 @@ class DebugMcpCommand extends Command
     }
 
     /**
-     * @param array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null}|null $toolData
+     * @param array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null, deprecated: bool, replacedBy: ?string}|null $toolData
      * @param \Closure|array{0: object|string, 1: string}|string $handler
      */
     private function renderToolDetail(SymfonyStyle $io, Tool $tool, \Closure|array|string $handler, ?array $toolData, string $scopeLabel): void

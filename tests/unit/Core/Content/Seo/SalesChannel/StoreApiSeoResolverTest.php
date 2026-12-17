@@ -435,27 +435,29 @@ class StoreApiSeoResolverTest extends TestCase
         $storeApiSeoResolver->addSeoInformation($event);
     }
 
-    public function testRequestWithoutSeoHeaderDoesNotIncludeSeoUrls(): void
+    /**
+     * @param array<string, string> $headers
+     */
+    #[DataProvider('missingSeoHeaderProvider')]
+    public function testRequestWithoutAFilledSeoHeaderDoesNotIncludeSeoUrls(array $headers): void
     {
         $productEntity = $this->createProductEntity();
         $request = new Request();
         $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, static::createStub(SalesChannelContext::class));
+        $request->headers->add($headers);
 
         $this->addSeoInformationToProductList($request, $productEntity);
 
         static::assertNull($productEntity->getSeoUrls());
     }
 
-    public function testRequestWithEmptySeoHeaderDoesNotIncludeSeoUrls(): void
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function missingSeoHeaderProvider(): iterable
     {
-        $productEntity = $this->createProductEntity();
-        $request = new Request();
-        $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, static::createStub(SalesChannelContext::class));
-        $request->headers->set(PlatformRequest::HEADER_INCLUDE_SEO_URLS, '');
-
-        $this->addSeoInformationToProductList($request, $productEntity);
-
-        static::assertNull($productEntity->getSeoUrls());
+        yield 'header absent' => [[]];
+        yield 'header empty' => [[PlatformRequest::HEADER_INCLUDE_SEO_URLS => '']];
     }
 
     public function testContextIsNoSalesChannelContext(): void

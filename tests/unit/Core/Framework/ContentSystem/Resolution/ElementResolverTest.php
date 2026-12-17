@@ -37,6 +37,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Test\Stub\ContentSystem\ContentSystemElementTypeSpecificationBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
+use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfig;
 use Shopware\Tests\Unit\Core\Framework\ContentSystem\Fixture\LoaderConfigSpecificationFixture;
 
 /**
@@ -117,32 +118,10 @@ class ElementResolverTest extends TestCase
         yield 'plugin mapping' => [new MappingSourceReference('AcmePlugin', 'message', path: 'text')];
     }
 
-    #[DataProvider('mappedReferenceSources')]
-    public function testMappedReferenceOverridesStoredSource(MappingSourceReference $source): void
+    #[DataProvider('mappedReferenceElements')]
+    #[TestDox('resolves a mapped reference to its root mapping beside two parent candidates: $_dataName')]
+    public function testMappedReferenceOverridesOtherSources(StoredElement $element, MappingSourceReference $source): void
     {
-        $element = StoredElementBuilder::create('Sw:Block', 'el-1')
-            ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Root, source: $source)
-            ->withDataRequirement('product', 'entity', static::createStub(AbstractContentDataLoaderConfig::class))
-            ->build();
-
-        $resolution = $this->resolveMappedReferenceBesideTwoParents($element);
-
-        static::assertSame(PropertyKind::Reference, $resolution->kind);
-        static::assertNotNull($resolution->resolved);
-        static::assertSame(CandidateOrigin::Root, $resolution->resolved->origin);
-        static::assertSame($source->displayName(), $resolution->resolved->contextKey);
-        static::assertNull($resolution->resolved->providerElementId);
-        static::assertCount(2, $resolution->candidates);
-        static::assertSame([CandidateOrigin::Parent, CandidateOrigin::Parent], array_column($resolution->candidates, 'origin'));
-    }
-
-    #[DataProvider('mappedReferenceSources')]
-    public function testMappedReferenceOverridesAmbiguousSuggestedSources(MappingSourceReference $source): void
-    {
-        $element = StoredElementBuilder::create('Sw:Block', 'el-1')
-            ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Root, source: $source)
-            ->build();
-
         $resolution = $this->resolveMappedReferenceBesideTwoParents($element);
 
         static::assertSame(PropertyKind::Reference, $resolution->kind);
@@ -155,12 +134,39 @@ class ElementResolverTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{MappingSourceReference}>
+     * @return iterable<string, array{StoredElement, MappingSourceReference}>
      */
-    public static function mappedReferenceSources(): iterable
+    public static function mappedReferenceElements(): iterable
     {
-        yield 'root mapping' => [MappingSourceReference::root('product')];
-        yield 'plugin mapping' => [new MappingSourceReference('AcmePlugin', 'selection', path: 'item')];
+        $root = MappingSourceReference::root('product');
+        $plugin = new MappingSourceReference('AcmePlugin', 'selection', path: 'item');
+
+        yield 'root mapping overrides a stored source' => [
+            StoredElementBuilder::create('Sw:Block', 'el-1')
+                ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Root, source: $root)
+                ->withDataRequirement('product', 'entity', new StubLoaderConfig())
+                ->build(),
+            $root,
+        ];
+        yield 'plugin mapping overrides a stored source' => [
+            StoredElementBuilder::create('Sw:Block', 'el-1')
+                ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Root, source: $plugin)
+                ->withDataRequirement('product', 'entity', new StubLoaderConfig())
+                ->build(),
+            $plugin,
+        ];
+        yield 'root mapping overrides ambiguous suggested sources' => [
+            StoredElementBuilder::create('Sw:Block', 'el-1')
+                ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Root, source: $root)
+                ->build(),
+            $root,
+        ];
+        yield 'plugin mapping overrides ambiguous suggested sources' => [
+            StoredElementBuilder::create('Sw:Block', 'el-1')
+                ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Root, source: $plugin)
+                ->build(),
+            $plugin,
+        ];
     }
 
     /**

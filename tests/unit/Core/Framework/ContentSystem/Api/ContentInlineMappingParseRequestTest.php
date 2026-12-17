@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Api\ContentInlineMappingParseRequest;
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Validator\ConstraintViolationInterface;
 use Symfony\Component\Validator\Validation;
 
 /**
@@ -16,34 +17,30 @@ use Symfony\Component\Validator\Validation;
 #[CoversClass(ContentInlineMappingParseRequest::class)]
 class ContentInlineMappingParseRequestTest extends TestCase
 {
-    public function testNegativeRevisionIsRejectedAtRevision(): void
-    {
-        $request = new ContentInlineMappingParseRequest('{{map:product.name}}', -1);
-        $validator = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
-
-        $violations = $validator->validate($request);
-
-        static::assertCount(1, $violations);
-        static::assertSame('revision', $violations->get(0)->getPropertyPath());
-    }
-
-    #[DataProvider('validRevisionProvider')]
-    public function testNonNegativeRevisionIsValid(int $revision): void
+    /**
+     * @param list<string> $expectedViolationPaths
+     */
+    #[DataProvider('revisionProvider')]
+    public function testOnlyANegativeRevisionIsRejectedAtRevision(int $revision, array $expectedViolationPaths): void
     {
         $request = new ContentInlineMappingParseRequest('{{map:product.name}}', $revision);
         $validator = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
 
         $violations = $validator->validate($request);
 
-        static::assertCount(0, $violations);
+        static::assertSame($expectedViolationPaths, array_map(
+            static fn (ConstraintViolationInterface $violation): string => $violation->getPropertyPath(),
+            iterator_to_array($violations, false),
+        ));
     }
 
     /**
-     * @return iterable<string, array{int}>
+     * @return iterable<string, array{int, list<string>}>
      */
-    public static function validRevisionProvider(): iterable
+    public static function revisionProvider(): iterable
     {
-        yield 'initial revision is valid' => [0];
-        yield 'later revision is valid' => [12];
+        yield 'negative revision is rejected at revision' => [-1, ['revision']];
+        yield 'initial revision is valid' => [0, []];
+        yield 'later revision is valid' => [12, []];
     }
 }

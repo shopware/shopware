@@ -437,6 +437,7 @@ class ContentLayoutDraftControllerTest extends TestCase
             'name' => 'draft-' . $id,
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => [$this->createElement('live'), $this->createElement('other')],
         ]], Context::createDefaultContext());
 

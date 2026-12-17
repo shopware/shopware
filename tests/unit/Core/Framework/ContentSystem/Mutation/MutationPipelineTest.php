@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\Binding\BindingApplicator;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\DiagnosticsReport;
@@ -17,10 +18,12 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\DistributionStrategy;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\DefaultMappingSeeder;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystemMappingCandidateRegistry;
 use Shopware\Core\Framework\ContentSystem\Mutation\ContextConsumerMirror;
 use Shopware\Core\Framework\ContentSystem\Mutation\LayoutMutation;
@@ -35,7 +38,9 @@ use Shopware\Core\Framework\ContentSystem\Resolution\PropertyKind;
 use Shopware\Core\Framework\ContentSystem\Resolution\PropertyResolution;
 use Shopware\Core\Framework\ContentSystem\Resolution\ProvidedContext;
 use Shopware\Core\Framework\ContentSystem\Resolution\ResolutionCandidate;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\ContentSystem\ContentSystemElementTypeSpecificationBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\MappingTestFactory;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
@@ -51,7 +56,7 @@ class MutationPipelineTest extends TestCase
     public function testRunReturnsMutatedLayoutAndRestrictsResolutionsToAffected(): void
     {
         $tree = $this->inputTree();
-        $mutated = new StoredTree([new StoredElement('new-1', 'Sw:Card')]);
+        $mutated = new StoredTree([new StoredElement('new-1', 'Sw:Card')], null, []);
         $report = new DiagnosticsReport([]);
         $resolutions = [
             'new-1' => [new PropertyResolution('headline', PropertyKind::Primitive, false, 'string', 'hi')],
@@ -78,7 +83,7 @@ class MutationPipelineTest extends TestCase
 
         $result = $pipeline->run(
             $this->mutation(
-                new StoredTree([new StoredElement('el-1', 'Sw:New')]),
+                new StoredTree([new StoredElement('el-1', 'Sw:New')], null, []),
                 ['el-1'],
                 [$orphan],
                 ['legacy'],
@@ -96,14 +101,14 @@ class MutationPipelineTest extends TestCase
     #[TestDox('forwards the mutated stored roots unconverted, with the root context, to the diagnostics pass')]
     public function testRunForwardsMutatedStoredRootsAndRootContextToDiagnostics(): void
     {
-        $mutated = new StoredTree([new StoredElement('new-1', 'Sw:Card')]);
+        $mutated = new StoredTree([new StoredElement('new-1', 'Sw:Card')], null, []);
         $rootContext = [new ProvidedContext('product', 'Some\\Entity', ContextType::Single, null, DistributionStrategy::Broadcast)];
         $report = new DiagnosticsReport([]);
 
         $diagnostics = $this->createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->once())
             ->method('analyze')
-            ->with(static::identicalTo($mutated->roots), static::identicalTo($rootContext))
+            ->with(static::callback(static fn (StoredTree $layout): bool => $layout->roots === $mutated->roots), static::identicalTo($rootContext))
             ->willReturn(new LayoutAnalysis($report, []));
 
         $result = $this->pipeline($diagnostics)->run($this->mutation($mutated, ['new-1']), $this->inputTree(), $rootContext);
@@ -114,14 +119,14 @@ class MutationPipelineTest extends TestCase
     #[TestDox('forwards the root context to the second diagnostics pass as well as the first')]
     public function testRunForwardsRootContextToBothAnalyzePasses(): void
     {
-        $mutated = new StoredTree([StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')->build()]);
+        $mutated = new StoredTree([StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')->build()], null, []);
         $rootContext = [new ProvidedContext('product', 'App\\Product', ContextType::Single, null, DistributionStrategy::Broadcast)];
 
         $diagnostics = $this->createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->exactly(2))
             ->method('analyze')
             ->with(static::anything(), static::identicalTo($rootContext))
-            ->willReturnCallback(fn (array $roots): LayoutAnalysis => new LayoutAnalysis(new DiagnosticsReport([]), $this->productResolutions($roots)));
+            ->willReturnCallback(fn (StoredTree $layout): LayoutAnalysis => new LayoutAnalysis(new DiagnosticsReport([]), $this->productResolutions($layout->roots)));
 
         $result = $this->pipeline($diagnostics)->run($this->mutation($mutated, ['p1'], created: ['p1']), $this->inputTree(), $rootContext);
 
@@ -131,7 +136,7 @@ class MutationPipelineTest extends TestCase
     #[TestDox('mirrors the proven consumers of the created elements into the returned layout')]
     public function testRunMirrorsConsumersOfCreatedElements(): void
     {
-        $mutated = new StoredTree([StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')->build()]);
+        $mutated = new StoredTree([StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')->build()], null, []);
 
         $pipeline = $this->pipeline($this->diagnosticsResolvingProduct());
 
@@ -145,7 +150,7 @@ class MutationPipelineTest extends TestCase
     #[TestDox('re-analyzes the wired tree and assembles the result from that second analysis, not the first')]
     public function testRunReanalyzesTheWiredTree(): void
     {
-        $mutated = new StoredTree([StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')->build()]);
+        $mutated = new StoredTree([StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')->build()], null, []);
         $secondReport = new DiagnosticsReport([]);
 
         $analyzed = [];
@@ -153,7 +158,8 @@ class MutationPipelineTest extends TestCase
         $diagnostics = $this->createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->exactly(2))
             ->method('analyze')
-            ->willReturnCallback(function (array $roots) use (&$analyzed, &$secondPassResolutions, $secondReport): LayoutAnalysis {
+            ->willReturnCallback(function (StoredTree $layout) use (&$analyzed, &$secondPassResolutions, $secondReport): LayoutAnalysis {
+                $roots = $layout->roots;
                 $analyzed[] = $roots;
 
                 if (\count($analyzed) === 1) {
@@ -184,7 +190,7 @@ class MutationPipelineTest extends TestCase
         $diagnostics = $this->createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->once())
             ->method('analyze')
-            ->willReturnCallback(fn (array $roots): LayoutAnalysis => new LayoutAnalysis(new DiagnosticsReport([]), $this->productResolutions($roots)));
+            ->willReturnCallback(fn (StoredTree $layout): LayoutAnalysis => new LayoutAnalysis(new DiagnosticsReport([]), $this->productResolutions($layout->roots)));
 
         $result = $this->pipeline($diagnostics)->run(new MoveElement('el-1'), $tree, null);
 
@@ -240,7 +246,7 @@ class MutationPipelineTest extends TestCase
             new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $this->typeRegistry()),
         );
 
-        $result = $this->pipeline($this->diagnosticsResolvingProduct())->run($attach, new StoredTree([]), null);
+        $result = $this->pipeline($this->diagnosticsResolvingProduct())->run($attach, new StoredTree([], null, []), null);
 
         static::assertCount(1, $result->layout->roots);
         static::assertNotSame($incoming->id, $result->layout->roots[0]->id);
@@ -253,12 +259,13 @@ class MutationPipelineTest extends TestCase
         $attach = new AttachElements(
             $this->typeRegistry(),
             [new StoredElement('preset-element', 'Sw:New')],
+            [],
             static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
             new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $this->typeRegistry()),
             isNewScaffold: true,
         );
 
-        $result = $this->pipeline($this->diagnosticsResolvingProduct())->run($attach, new StoredTree([]), null);
+        $result = $this->pipeline($this->diagnosticsResolvingProduct())->run($attach, new StoredTree([], null, []), null);
 
         $consumers = $result->layout->roots[0]->contextDefinitions->getAllConsumers();
         static::assertArrayHasKey('product', $consumers);
@@ -274,7 +281,7 @@ class MutationPipelineTest extends TestCase
 
         $pipeline = $this->pipeline($this->diagnosticsReturning(new LayoutAnalysis(new DiagnosticsReport([]), $resolutions)));
 
-        $result = $pipeline->run($this->mutation(new StoredTree([new StoredElement('new-1', 'Sw:Card')]), []), $this->inputTree(), null);
+        $result = $pipeline->run($this->mutation(new StoredTree([new StoredElement('new-1', 'Sw:Card')], null, []), []), $this->inputTree(), null);
 
         static::assertSame([], $result->resolutions);
     }
@@ -282,7 +289,7 @@ class MutationPipelineTest extends TestCase
     #[TestDox('runs a single analysis pass when a created element proves no consumer to mirror')]
     public function testRunAnalyzesOnceWhenNothingIsWired(): void
     {
-        $mutated = new StoredTree([StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')->build()]);
+        $mutated = new StoredTree([StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')->build()], null, []);
         $resolutions = [
             'p1' => [new PropertyResolution('headline', PropertyKind::Primitive, false, 'string', 'hi')],
         ];
@@ -305,15 +312,15 @@ class MutationPipelineTest extends TestCase
     #[TestDox('threads the root source into the analysis of the re-wired tree, not only the first pass')]
     public function testRunThreadsRootSourceIntoEveryAnalysis(): void
     {
-        $mutated = new StoredTree([StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')->build()], 'category');
+        $mutated = new StoredTree([StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')->build()], 'category', []);
 
         $diagnostics = $this->createMock(LayoutDiagnostics::class);
         // Both passes, because the mirror wires the created element and the second pass is the one describing
         // the tree actually returned; a source reaching only the first would report against a stale tree.
         $diagnostics->expects($this->exactly(2))
             ->method('analyze')
-            ->with(static::anything(), static::anything(), static::identicalTo('category'))
-            ->willReturnCallback(fn (array $roots): LayoutAnalysis => new LayoutAnalysis(new DiagnosticsReport([]), $this->productResolutions($roots)));
+            ->with(static::callback(static fn (StoredTree $layout): bool => $layout->rootSource === 'category'), static::anything())
+            ->willReturnCallback(fn (StoredTree $layout): LayoutAnalysis => new LayoutAnalysis(new DiagnosticsReport([]), $this->productResolutions($layout->roots)));
 
         $result = $this->pipeline($diagnostics)->run($this->mutation($mutated, ['p1'], created: ['p1']), $mutated->withRoots($this->inputTree()->roots), null);
 
@@ -332,12 +339,14 @@ class MutationPipelineTest extends TestCase
             $diagnostics,
             new ContextConsumerMirror(),
             new DefaultMappingSeeder($typeRegistry, $inspector),
+            new RootAssociationResolver(static::createStub(RootSourceRegistry::class), static::createStub(DefinitionInstanceRegistry::class), static::createStub(SalesChannelDefinitionInstanceRegistry::class)),
+            new MappingAssociationResolver(static::createStub(AbstractContentSystemMappingCandidateRegistry::class), static::createStub(AbstractContentSystemBindingSpecificationRegistry::class)),
         );
     }
 
     private function inputTree(): StoredTree
     {
-        return new StoredTree([new StoredElement('el-1', 'Sw:Block')]);
+        return new StoredTree([new StoredElement('el-1', 'Sw:Block')], null, []);
     }
 
     /**
@@ -350,7 +359,7 @@ class MutationPipelineTest extends TestCase
 
         return new StoredTree([
             StoredElementBuilder::create('Sw:Grid:Container', 'parent')->withSlot('content', [$element])->build(),
-        ]);
+        ], null, []);
     }
 
     private function typeRegistry(): AbstractContentSystemElementTypeRegistry
@@ -374,7 +383,7 @@ class MutationPipelineTest extends TestCase
         $resolutions = [];
         $key = $marked ? 'product-second-pass' : 'product';
 
-        foreach ((new StoredTree(array_values($roots)))->ids() as $id) {
+        foreach ((new StoredTree(array_values($roots), null, []))->ids() as $id) {
             $resolutions[$id] = [new PropertyResolution(
                 $key,
                 PropertyKind::Reference,
@@ -393,7 +402,7 @@ class MutationPipelineTest extends TestCase
     {
         $diagnostics = static::createStub(LayoutDiagnostics::class);
         $diagnostics->method('analyze')->willReturnCallback(
-            fn (array $roots): LayoutAnalysis => new LayoutAnalysis(new DiagnosticsReport([]), $this->productResolutions($roots))
+            fn (StoredTree $layout): LayoutAnalysis => new LayoutAnalysis(new DiagnosticsReport([]), $this->productResolutions($layout->roots))
         );
 
         return $diagnostics;

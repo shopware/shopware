@@ -51,6 +51,7 @@ class ContentSystemLayoutPresetRegistryTest extends TestCase
             layout: [],
             nameSnippet: 'plugin.preset.name',
             descriptionSnippet: 'plugin.preset.description',
+            rootAssociations: [],
         );
         $loader = static::createStub(AbstractContentSystemLayoutPresetLoader::class);
         $loader->method('load')->willReturn(['plugin.text' => $dto]);
@@ -173,7 +174,7 @@ class ContentSystemLayoutPresetRegistryTest extends TestCase
     {
         $loader = static::createStub(AbstractContentSystemLayoutPresetLoader::class);
         $loader->method('load')->willReturn([
-            'Sw:TextBlock' => new LayoutPresetSpecificationDto('Text block', 'A preset.', 'regular-box', [], 'content', 100, 'preset-media-and-text'),
+            'Sw:TextBlock' => new LayoutPresetSpecificationDto('Text block', 'A preset.', 'regular-box', [], [], 'content', 100, 'preset-media-and-text'),
         ]);
 
         $preset = $this->registry([$loader])->get('Sw:TextBlock');
@@ -199,6 +200,6 @@ class ContentSystemLayoutPresetRegistryTest extends TestCase
      */
     private function preset(string $name = 'Name', array $layout = []): LayoutPresetSpecificationDto
     {
-        return new LayoutPresetSpecificationDto($name, 'A preset.', 'regular-box', $layout);
+        return new LayoutPresetSpecificationDto($name, 'A preset.', 'regular-box', $layout, []);
     }
 }

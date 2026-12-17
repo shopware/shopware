@@ -65,6 +65,7 @@ class ShippedPresetsConformanceTest extends TestCase
                     'name' => 'preset-conformance-' . $presetId,
                     'version' => '1.0.0',
                     'rootSource' => 'none',
+                    'rootAssociations' => [],
                     'layout' => $preset->payload,
                 ]], $context);
             } catch (WriteException $exception) {

@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoade
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\AbstractContentDataLoaderConfig;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\AbstractContentDataLoaderConfigSerializer;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
 
 /**
@@ -17,6 +18,11 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 class EntityLoaderConfigSerializer extends AbstractContentDataLoaderConfigSerializer
 {
+    public function __construct(
+        private readonly RootAssociationPathRule $rootAssociationPathRule,
+    ) {
+    }
+
     public static function getSource(): string
     {
         return EntityLoader::SOURCE;
@@ -35,17 +41,12 @@ class EntityLoaderConfigSerializer extends AbstractContentDataLoaderConfigSerial
         $property = $data['property'];
 
         $associations = [];
-        if (\array_key_exists('associations', $data) && $data['associations'] !== null) {
-            if (!\is_array($data['associations'])) {
-                throw ContentSystemException::invalidFieldValueType('associations', 'array', \gettype($data['associations']));
+        if (\array_key_exists('associations', $data)) {
+            if (!$this->rootAssociationPathRule->isValidList($data['associations'])) {
+                throw ContentSystemException::invalidFieldValueType('associations', 'list of association paths', get_debug_type($data['associations']));
             }
-            foreach ($data['associations'] as $i => $association) {
-                if (!\is_string($association) || $association === '') {
-                    throw ContentSystemException::invalidFieldValueType('associations.' . $i, 'non-empty string', \gettype($association));
-                }
 
-                $associations[] = $association;
-            }
+            $associations = $data['associations'];
         }
 
         return new EntityLoaderConfig($entity, $property, $associations);

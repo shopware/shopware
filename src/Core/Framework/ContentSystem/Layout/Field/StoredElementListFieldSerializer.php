@@ -74,7 +74,7 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
             throw ContentSystemException::layoutWriteRejection($exception, $key, $value, $parameters->getPath());
         }
 
-        $data[$key] = $this->treeCodec->encode($this->admission->normalize($tree, $key, $value, $parameters->getPath()));
+        $data[$key] = $this->treeCodec->encode($this->admission->normalize($tree, $key, $value, $parameters->getPath())->roots);
 
         return $data;
     }
@@ -131,7 +131,7 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
             throw ContentSystemException::layoutWriteRejection($exception, $data->getKey(), $data->getValue(), $parameters->getPath());
         }
 
-        $encoded = $this->treeCodec->encodeToJson($tree);
+        $encoded = $this->treeCodec->encodeToJson($tree->roots);
 
         $this->memoize($parameters, $encoded, $tree);
 
@@ -152,14 +152,14 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
         }
 
         if (\is_string($value)) {
-            return $this->treeCodec->decodeJson($value)->roots;
+            return $this->treeCodec->decodeJson($value);
         }
 
         if (!\is_array($value)) {
             throw ContentSystemException::invalidFieldValueType($field->getStorageName(), 'array', \gettype($value));
         }
 
-        return $this->treeCodec->decode($value)->roots;
+        return $this->treeCodec->decode($value);
     }
 
     /**
@@ -205,10 +205,10 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
         $elements = array_filter($value, static fn (mixed $node): bool => $node instanceof StoredElement);
 
         if (\count($elements) === \count($value)) {
-            return new StoredTree(array_values($elements));
+            return new StoredTree(array_values($elements), null, []);
         }
 
-        return $this->treeCodec->decode($value);
+        return new StoredTree($this->treeCodec->decode($value), null, []);
     }
 
     /**

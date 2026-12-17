@@ -3,8 +3,10 @@
 namespace Shopware\Core\Framework\ContentSystem\Mutation;
 
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Mapping\DefaultMappingSeeder;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Resolution\ProvidedContext;
 use Shopware\Core\Framework\Log\Package;
 
@@ -20,6 +22,8 @@ class MutationPipeline
         private readonly LayoutDiagnostics $diagnostics,
         private readonly ContextConsumerMirror $contextMirror,
         private readonly DefaultMappingSeeder $defaultMappingSeeder,
+        private readonly RootAssociationResolver $rootAssociationResolver,
+        private readonly MappingAssociationResolver $mappingAssociationResolver,
     ) {
     }
 
@@ -33,13 +37,13 @@ class MutationPipeline
         $scaffoldedIds = $mutation->freshlyScaffolded();
         $mutated = $this->defaultMappingSeeder->seed($mutated, $scaffoldedIds);
 
-        $analysis = $this->diagnostics->analyze($mutated->roots, $rootContext, $mutated->rootSource);
+        $analysis = $this->diagnostics->analyze($mutated, $rootContext);
 
         $wired = $this->contextMirror->apply($mutated, $analysis->resolutions, $scaffoldedIds);
 
         // Re-analyze only when the wiring changed the tree, so the returned diagnostics and resolutions describe the returned tree.
         if ($wired !== $mutated) {
-            $analysis = $this->diagnostics->analyze($wired->roots, $rootContext, $wired->rootSource);
+            $analysis = $this->diagnostics->analyze($wired, $rootContext);
         }
 
         return MutationResult::fromAnalyzedMutation($wired, $analysis, $mutation);

@@ -68,6 +68,7 @@ class AppBindingPoisonRowTest extends TestCase
                 'name' => 'poison-row-write-' . $layoutId,
                 'version' => '1.0.0',
                 'rootSource' => 'none',
+                'rootAssociations' => [],
                 'layout' => [[
                     'id' => $ids->get('element'),
                     'component' => 'Sw:Media:Image',
@@ -101,6 +102,7 @@ class AppBindingPoisonRowTest extends TestCase
             'name' => 'poison-row-route-' . $layoutId,
             'version' => '1.0.0',
             'rootSource' => 'none',
+            'rootAssociations' => [],
             'layout' => [[
                 'id' => $ids->get('element'),
                 'component' => 'Sw:Media:Image',

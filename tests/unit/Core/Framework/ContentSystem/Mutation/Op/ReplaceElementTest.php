@@ -55,7 +55,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('keeps the element id while swapping the component, applying no wiring when the new type has no default specification')]
     public function testReplaceKeepsElementId(): void
     {
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Old')]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Old')], null, []);
 
         $result = $this->replacement()->apply($tree);
 
@@ -70,7 +70,7 @@ class ReplaceElementTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('el', 'Sw:Old', [], [], [
             'content' => [new StoredElement('child', 'Sw:Block')],
-        ])]);
+        ])], null, []);
 
         $replace = $this->replacement();
         $replace->apply($tree);
@@ -83,7 +83,7 @@ class ReplaceElementTest extends TestCase
     public function testReplaceKeepsMatchingWiring(): void
     {
         $requirement = new DataRequirement('product', 'entity', static::createStub(AbstractContentDataLoaderConfig::class));
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', ['product' => $requirement])]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', ['product' => $requirement])], null, []);
 
         $replace = $this->replacement();
         $result = $replace->apply($tree);
@@ -97,7 +97,7 @@ class ReplaceElementTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('el', 'Sw:Old', [], [], [
             'content' => [new StoredElement('child', 'Sw:Block')],
-        ])]);
+        ])], null, []);
 
         $replace = $this->replacement();
         $result = $replace->apply($tree);
@@ -113,7 +113,7 @@ class ReplaceElementTest extends TestCase
         $keptProvider = new ContextProvider(ContextType::Single, BroadcastDistributionConfig::simple());
         $dropped = new ContextProvider(ContextType::Single, BroadcastDistributionConfig::simple());
         $definitions = new ContextDefinitions(['legacy' => $dropped, 'product' => $keptProvider], ['product' => $kept]);
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', [], [], [], $definitions)]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', [], [], [], $definitions)], null, []);
 
         $replace = $this->replacement();
         $result = $replace->apply($tree);
@@ -127,7 +127,7 @@ class ReplaceElementTest extends TestCase
     public function testConsumerCarryoverUsesItsAliasRatherThanItsContextKey(string $contextKey, string $alias, bool $retained): void
     {
         $consumer = new ContextConsumer(ContextType::Single, false, propertyAlias: $alias);
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', contextDefinitions: new ContextDefinitions([], [$contextKey => $consumer]))]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', contextDefinitions: new ContextDefinitions([], [$contextKey => $consumer]))], null, []);
         $registry = $this->registry();
         $replace = new ReplaceElement($registry, 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($registry));
 
@@ -150,7 +150,7 @@ class ReplaceElementTest extends TestCase
     public function testReplaceCarriesStyleUnconditionally(): void
     {
         $style = new ElementStyle(['col-span' => ['md' => 6], 'display' => ['xs' => false]]);
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', [], [], [], new ContextDefinitions([], []), $style)]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', [], [], [], new ContextDefinitions([], []), $style)], null, []);
 
         $result = $this->replacement()->apply($tree);
 
@@ -165,7 +165,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('carries over only primitive properties whose key and type match the new type')]
     public function testReplacePropertyCarryover(array $oldProperties, array $expectedKept): void
     {
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperties($oldProperties)->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperties($oldProperties)->build()], null, []);
 
         $result = $this->replacement()->apply($tree);
 
@@ -175,7 +175,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('does not overwrite a carried-over authored value with the new type default')]
     public function testReplaceKeepsAuthoredValueOverNewTypeDefault(): void
     {
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('headline', 'Authored')->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('headline', 'Authored')->build()], null, []);
 
         $result = (new ReplaceElement($this->registryWithDefaults(), 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registryWithDefaults())))->apply($tree);
 
@@ -190,7 +190,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('carries a stored value under a resolvedBy storage key when its shape matches the loader branch')]
     public function testReplaceCarriesStorageKeyMatchingLoaderShape(string $propertyKey, mixed $propertyValue, string $loaderType, mixed $expectedValue): void
     {
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty($propertyKey, $propertyValue)->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty($propertyKey, $propertyValue)->build()], null, []);
         $default = new BindingSpecification('Sw:New', 'Sw:New', 'New', ['ref' => new LoaderBinding($loaderType, ['entity' => 'media', 'property' => $propertyKey])], [], 'core');
 
         $result = (new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry())))->apply($tree);
@@ -209,7 +209,7 @@ class ReplaceElementTest extends TestCase
         // count is a declared integer primitive of Sw:New AND the default wires it as an entity storage key (config
         // property "count"). The declared-primitive rule runs first, so the entity branch's shape check is never
         // consulted; a flipped precedence would carry the string and report the integer dropped.
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('count', $storedValue)->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('count', $storedValue)->build()], null, []);
         $default = new BindingSpecification('Sw:New', 'Sw:New', 'New', ['count' => new LoaderBinding('entity', ['entity' => 'category', 'property' => 'count'])], [], 'core');
 
         $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry()));
@@ -226,7 +226,7 @@ class ReplaceElementTest extends TestCase
             'headline' => 'Hi',
             'ghost' => 'orphaned-value',
             'count' => 'not-an-int',
-        ])->build()]);
+        ])->build()], null, []);
 
         $replace = $this->replacement();
         $result = $replace->apply($tree);
@@ -244,7 +244,7 @@ class ReplaceElementTest extends TestCase
         // StoredElementListFieldSerializer::buildConstraints() on an actual write — never runs on this tree.
         // carriesOverPropertiesProvider pins the carry-over half of the same input; this pins the report half,
         // which that provider's two-column shape cannot express.
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('headline', ['a', 'b'])->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('headline', ['a', 'b'])->build()], null, []);
 
         $replace = $this->replacement();
         $result = $replace->apply($tree);
@@ -258,8 +258,8 @@ class ReplaceElementTest extends TestCase
     {
         $replace = $this->replacement();
 
-        $replace->apply(new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('ghost', 'first-run')->build()]));
-        $replace->apply(new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('count', 'second-run')->build()]));
+        $replace->apply(new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('ghost', 'first-run')->build()], null, []));
+        $replace->apply(new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('count', 'second-run')->build()], null, []));
 
         static::assertSame(['count' => 'second-run'], $this->rawDrops($replace->droppedProperties()));
     }
@@ -267,7 +267,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('drops and reports a stored value under a resolvedBy storage key whose shape does not match its loader branch')]
     public function testReplaceDropsAndReportsStorageKeyShapeMismatch(): void
     {
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('mediaId', ['not', 'a', 'string'])->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('mediaId', ['not', 'a', 'string'])->build()], null, []);
         $default = new BindingSpecification('Sw:New', 'Sw:New', 'New', ['media' => new LoaderBinding('entity', ['entity' => 'media', 'property' => 'mediaId'])], [], 'core');
 
         $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry()));
@@ -285,7 +285,7 @@ class ReplaceElementTest extends TestCase
         // the correspondingly-named stored value falls through to droppedProperties. The config still names "activeId"
         // via a "property" key so the drop is attributable solely to the loader-source gate: if it regressed to accept
         // "navigation", the stored string would match the entity branch and be carried instead.
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('activeId', 'category-1')->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('activeId', 'category-1')->build()], null, []);
         $default = new BindingSpecification('Sw:New', 'Sw:New', 'New', ['navigation' => new LoaderBinding('navigation', ['entity' => 'category', 'property' => 'activeId'])], [], 'core');
 
         $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry()));
@@ -299,7 +299,7 @@ class ReplaceElementTest extends TestCase
     public function testReplaceDropsAndReportsAbsentWiring(): void
     {
         $requirement = new DataRequirement('legacy', 'entity', static::createStub(AbstractContentDataLoaderConfig::class));
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', ['legacy' => $requirement])]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', ['legacy' => $requirement])], null, []);
 
         $replace = $this->replacement();
         $result = $replace->apply($tree);
@@ -315,7 +315,7 @@ class ReplaceElementTest extends TestCase
             ['legacyProvider' => new ContextProvider(ContextType::Single, BroadcastDistributionConfig::simple())],
             ['legacyConsumer' => new ContextConsumer(ContextType::Single, true)],
         );
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', [], [], [], $definitions)]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', [], [], [], $definitions)], null, []);
 
         $replace = $this->replacement();
         $replace->apply($tree);
@@ -333,7 +333,7 @@ class ReplaceElementTest extends TestCase
         // it twice.
         $requirement = new DataRequirement('legacy', 'entity', static::createStub(AbstractContentDataLoaderConfig::class));
         $definitions = new ContextDefinitions([], ['legacy' => new ContextConsumer(ContextType::Single, true)]);
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', ['legacy' => $requirement], [], [], $definitions)]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', ['legacy' => $requirement], [], [], $definitions)], null, []);
 
         $replace = $this->replacement();
         $replace->apply($tree);
@@ -346,7 +346,7 @@ class ReplaceElementTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('el', 'Sw:Old', [], [], [
             'legacy' => [new StoredElement('child', 'Sw:Block')],
-        ])]);
+        ])], null, []);
 
         $replace = $this->replacement();
         $result = $replace->apply($tree);
@@ -360,7 +360,7 @@ class ReplaceElementTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('el', 'Sw:Old', [], [], [
             'content' => [new StoredElement('child', 'Sw:Block')],
-        ])]);
+        ])], null, []);
 
         $replace = $this->replacement();
         $replace->apply($tree);
@@ -378,7 +378,7 @@ class ReplaceElementTest extends TestCase
         // instead would still include the orphaned 'child'.
         $tree = new StoredTree([new StoredElement('el', 'Sw:Old', [], [], [
             'legacy' => [new StoredElement('child', 'Sw:Block')],
-        ])]);
+        ])], null, []);
 
         $replace = $this->replacement();
         $replace->apply($tree);
@@ -390,7 +390,7 @@ class ReplaceElementTest extends TestCase
     public function testReplaceCarriesTranslatableLanguageMap(): void
     {
         $authored = [Defaults::LANGUAGE_SYSTEM => 'Autumn sale', 'language-de' => 'Herbstschlussverkauf'];
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('text', $authored)->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('text', $authored)->build()], null, []);
 
         $replace = $this->replacementIn($this->translatableRegistry());
         $result = $replace->apply($tree);
@@ -405,7 +405,7 @@ class ReplaceElementTest extends TestCase
     public function testReplaceDropsLanguageMapUnderNonTranslatableStringKey(): void
     {
         $authored = [Defaults::LANGUAGE_SYSTEM => 'Autumn sale'];
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('headline', $authored)->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('headline', $authored)->build()], null, []);
 
         $replace = $this->replacement();
         $result = $replace->apply($tree);
@@ -421,7 +421,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('judges a carried language map by the declared primitive of the new type, keeping a matching map and dropping a mismatched one')]
     public function testReplaceJudgesTranslatableMapByDeclaredPrimitiveEntry(mixed $authored, mixed $expectedValue, array $expectedDrops): void
     {
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('count', $authored)->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('count', $authored)->build()], null, []);
 
         $replace = $this->replacementIn($this->translatableRegistry());
         $result = $replace->apply($tree);
@@ -447,7 +447,7 @@ class ReplaceElementTest extends TestCase
         ], [], 'core');
 
         $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator($newConfig), mappingInspector: $this->mappingInspector($this->registry()));
-        $result = $replace->apply(new StoredTree([$old], 'product'));
+        $result = $replace->apply(new StoredTree([$old], 'product', []));
 
         static::assertSame($carriedConfig, $result->roots[0]->dataRequirements['product']->config);
         static::assertSame($newConfig, $result->roots[0]->dataRequirements['gallery']->config);
@@ -458,7 +458,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('seeds the new type primitive default for a key the old element lacked')]
     public function testReplaceSeedsNewTypeDefaultForAbsentKey(): void
     {
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Old')]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Old')], null, []);
 
         $result = (new ReplaceElement($this->registryWithDefaults(), 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registryWithDefaults())))->apply($tree);
 
@@ -470,7 +470,7 @@ class ReplaceElementTest extends TestCase
     {
         $replace = new ReplaceElement($this->registryWithDefaults(), 'el', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registryWithDefaults()));
 
-        $result = $replace->apply(new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('count', 'not-an-int')->build()]));
+        $result = $replace->apply(new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('count', 'not-an-int')->build()], null, []));
 
         static::assertSame(['count' => 'not-an-int'], $this->rawDrops($replace->droppedProperties()));
         static::assertSame(7, $result->roots[0]->property('count')?->jsonSerialize());
@@ -486,7 +486,7 @@ class ReplaceElementTest extends TestCase
             ->withAttributedSpecification('legacy', 'spec-legacy')
             ->build();
 
-        $result = $this->replacement()->apply(new StoredTree([$old]));
+        $result = $this->replacement()->apply(new StoredTree([$old], null, []));
 
         static::assertSame(['product' => 'spec-product'], $result->roots[0]->attributedSpecifications);
     }
@@ -500,7 +500,7 @@ class ReplaceElementTest extends TestCase
             ->build();
 
         $replace = $this->replacement();
-        $result = $replace->apply(new StoredTree([$old], 'product'));
+        $result = $replace->apply(new StoredTree([$old], 'product', []));
 
         static::assertSame([], $result->roots[0]->attributedSpecifications);
         static::assertArrayHasKey('product', $result->roots[0]->contextDefinitions->getAllConsumers());
@@ -515,7 +515,7 @@ class ReplaceElementTest extends TestCase
         // The key IS present in the new type, so the presence check alone would carry this requirement onto a
         // primitive property; only the enforceableTypes() operand rejects it.
         $requirement = new DataRequirement('headline', 'entity', static::createStub(AbstractContentDataLoaderConfig::class));
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', ['headline' => $requirement])]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', ['headline' => $requirement])], null, []);
 
         $replace = $this->replacement();
         $result = $replace->apply($tree);
@@ -528,7 +528,7 @@ class ReplaceElementTest extends TestCase
     public function testReplaceDropsWiringUnderAnAllPrimitiveUnionKey(): void
     {
         $requirement = new DataRequirement('level', 'entity', static::createStub(AbstractContentDataLoaderConfig::class));
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', ['level' => $requirement])]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Old', ['level' => $requirement])], null, []);
 
         $replace = $this->replacementIn($this->unionRegistry());
         $result = $replace->apply($tree);
@@ -544,7 +544,7 @@ class ReplaceElementTest extends TestCase
         $old = new StoredElement('el', 'Sw:Old', contextDefinitions: new ContextDefinitions([], ['level' => $consumer]));
         $replace = $this->replacementIn($this->unionRegistry());
 
-        $result = $replace->apply(new StoredTree([$old], 'product'));
+        $result = $replace->apply(new StoredTree([$old], 'product', []));
 
         static::assertSame([], $result->roots[0]->contextDefinitions->getAllConsumers());
         static::assertSame(['level'], $replace->droppedWiring());
@@ -553,7 +553,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('carries an authored present null under a declared non-translatable string key and does not reseed the type default')]
     public function testReplaceCarriesAuthoredNullOverNewTypeDefault(): void
     {
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('headline', null)->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('headline', null)->build()], null, []);
 
         $replace = $this->replacementIn($this->registryWithDefaults());
         $result = $replace->apply($tree);
@@ -572,7 +572,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('judges a carried value against the members of an all-primitive union: $_dataName')]
     public function testReplaceJudgesCarriedValueAgainstAllPrimitiveUnionMembers(mixed $authored, mixed $expectedValue, array $expectedDrops): void
     {
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('level', $authored)->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('level', $authored)->build()], null, []);
 
         $replace = $this->replacementIn($this->unionRegistry());
         $result = $replace->apply($tree);
@@ -584,7 +584,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('fills an absent translatable key with the anchor language map rather than the bare scalar default')]
     public function testReplaceSeedsTranslatableDefaultAsAnchorMap(): void
     {
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Old')]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Old')], null, []);
 
         $result = $this->replacementIn($this->translatableRegistry())->apply($tree);
 
@@ -594,7 +594,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('drops a value under a key the new type declares as a bare object')]
     public function testReplaceDropsAValueUnderAnObjectKey(): void
     {
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('payload', ['a' => 1])->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('payload', ['a' => 1])->build()], null, []);
 
         $replace = $this->replacement();
         $result = $replace->apply($tree);
@@ -606,7 +606,7 @@ class ReplaceElementTest extends TestCase
     #[TestDox('drops a value under a key the new type declares as a reference, which nothing can vouch for')]
     public function testReplaceDropsAValueUnderAReferenceKey(): void
     {
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('product', 'some-id')->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('product', 'some-id')->build()], null, []);
 
         $replace = $this->replacement();
         $result = $replace->apply($tree);
@@ -621,7 +621,7 @@ class ReplaceElementTest extends TestCase
         // A LoaderBinding config is untyped, so "property" can hold a list. carryableStorageKeys() registers a
         // storage key only for a string, so this entry contributes none and the stored value falls through to
         // droppedProperties; without the is_string() guard the list would be used as an array offset directly.
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('mediaId', 'media-1')->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Old', 'el')->withProperty('mediaId', 'media-1')->build()], null, []);
         $default = new BindingSpecification('Sw:New', 'Sw:New', 'New', ['media' => new LoaderBinding('entity', ['entity' => 'media', 'property' => ['mediaId']])], [], 'core');
 
         $replace = new ReplaceElement($this->registry(), 'el', 'Sw:New', $this->bindingRegistry(['core:Sw:New' => $default]), $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)), mappingInspector: $this->mappingInspector($this->registry()));
@@ -647,7 +647,7 @@ class ReplaceElementTest extends TestCase
         );
 
         $this->expectExceptionObject(ContentSystemException::bindingSpecificationDefaultAmbiguous('Sw:New', ['core:Sw:New', 'app1:Sw:New']));
-        $replace->apply(new StoredTree([new StoredElement('el', 'Sw:Old')]));
+        $replace->apply(new StoredTree([new StoredElement('el', 'Sw:Old')], null, []));
     }
 
     #[DataProvider('unscopedRootSourceProvider')]
@@ -665,7 +665,7 @@ class ReplaceElementTest extends TestCase
         );
 
         $this->expectExceptionObject(ContentSystemException::bindingRootSourceNotScoped('core:Sw:New', 'media', 'el', $rootSource));
-        $replace->apply(new StoredTree([new StoredElement('el', 'Sw:Old')], $rootSource));
+        $replace->apply(new StoredTree([new StoredElement('el', 'Sw:Old')], $rootSource, []));
     }
 
     /**
@@ -683,7 +683,7 @@ class ReplaceElementTest extends TestCase
         $replace = new ReplaceElement($this->registry(), 'el', 'Sw:Ghost', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registry()));
 
         $this->expectExceptionObject(ContentSystemException::mutationUnknownType('Sw:Ghost'));
-        $replace->apply(new StoredTree([new StoredElement('el', 'Sw:Old')]));
+        $replace->apply(new StoredTree([new StoredElement('el', 'Sw:Old')], null, []));
     }
 
     #[TestDox('rejects replacing an element absent from the tree with a 400')]
@@ -692,7 +692,7 @@ class ReplaceElementTest extends TestCase
         $replace = new ReplaceElement($this->registry(), 'ghost', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), mappingInspector: $this->mappingInspector($this->registry()));
 
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('ghost'));
-        $replace->apply(new StoredTree([new StoredElement('el', 'Sw:Old')]));
+        $replace->apply(new StoredTree([new StoredElement('el', 'Sw:Old')], null, []));
     }
 
     #[DataProvider('mappingReplacementProvider')]
@@ -723,7 +723,7 @@ class ReplaceElementTest extends TestCase
             $inspector,
         );
 
-        $result = $replace->apply(new StoredTree([$old], $rootSource));
+        $result = $replace->apply(new StoredTree([$old], $rootSource, []));
 
         static::assertSame($retained, isset($result->roots[0]->contextDefinitions->getAllConsumers()['text']));
         static::assertSame($retained ? [] : ['text'], $replace->droppedWiring());
@@ -765,7 +765,7 @@ class ReplaceElementTest extends TestCase
             ->build();
         $replace = new ReplaceElement($registry, 'parent', 'Sw:New', $this->bindingRegistry([]), $this->unboundApplicator(), $inspector);
 
-        $result = $replace->apply(new StoredTree([$old], 'product'));
+        $result = $replace->apply(new StoredTree([$old], 'product', []));
 
         $parent = $result->roots[0];
         static::assertSame($parentMappingValid, isset($parent->contextDefinitions->getAllConsumers()['text']));
@@ -815,7 +815,7 @@ class ReplaceElementTest extends TestCase
             $inspector,
         );
 
-        $result = $replace->apply(new StoredTree([$old], 'product'));
+        $result = $replace->apply(new StoredTree([$old], 'product', []));
 
         static::assertSame([], $replace->droppedWiring());
         static::assertSame('Hello {{map:product.missing}}', $result->roots[0]->property('text')?->asString());

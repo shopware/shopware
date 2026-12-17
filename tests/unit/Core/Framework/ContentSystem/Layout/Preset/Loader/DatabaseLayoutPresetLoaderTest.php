@@ -10,7 +10,10 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Loader\DatabaseLayoutPresetLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Serialization\LayoutPresetSpecificationSerializer;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationListValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -28,7 +31,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
     public function testNonDevBuildsDtosFromRows(string $environment): void
     {
         $dtos = $this->loader($this->connectionWithRows([
-            ['name' => 'MyApp:Hero', 'schema' => '{"name":"Hero","description":"A hero.","icon":"regular-star","category":"content","priority":-100,"illustration":"preset-media-and-text","layout":[{"component":"text"}]}', 'app_name' => 'MyApp'],
+            ['name' => 'MyApp:Hero', 'schema' => '{"name":"Hero","description":"A hero.","icon":"regular-star","category":"content","priority":-100,"illustration":"preset-media-and-text","layout":[{"component":"text"}],"rootAssociations":["manufacturer"]}', 'app_name' => 'MyApp'],
         ]), $environment)->load();
 
         static::assertSame(['MyApp:Hero'], array_keys($dtos));
@@ -39,14 +42,15 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
         static::assertSame(-100, $dtos['MyApp:Hero']->priority);
         static::assertSame('preset-media-and-text', $dtos['MyApp:Hero']->illustration);
         static::assertSame([['component' => 'text']], $dtos['MyApp:Hero']->layout);
+        static::assertSame(['manufacturer'], $dtos['MyApp:Hero']->rootAssociations);
     }
 
     #[TestDox('returns the dtos of all rows in row order')]
     public function testLoadsEveryRowInOrder(): void
     {
         $dtos = $this->loader($this->connectionWithRows([
-            ['name' => 'MyApp:First', 'schema' => '{"name":"First","description":"First preset.","icon":"regular-star","layout":[]}', 'app_name' => 'MyApp'],
-            ['name' => 'MyApp:Second', 'schema' => '{"name":"Second","description":"Second preset.","icon":"regular-star","layout":[]}', 'app_name' => 'MyApp'],
+            ['name' => 'MyApp:First', 'schema' => '{"name":"First","description":"First preset.","icon":"regular-star","layout":[],"rootAssociations":[]}', 'app_name' => 'MyApp'],
+            ['name' => 'MyApp:Second', 'schema' => '{"name":"Second","description":"Second preset.","icon":"regular-star","layout":[],"rootAssociations":[]}', 'app_name' => 'MyApp'],
         ]), 'prod')->load();
 
         static::assertSame(['MyApp:First', 'MyApp:Second'], array_keys($dtos));
@@ -118,7 +122,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
     {
         $loader = $this->loader($this->connectionWithRows([
             ['name' => 'MyApp:Bad', 'schema' => '{"layout":[]}', 'app_name' => 'MyApp'],
-            ['name' => 'MyApp:Good', 'schema' => '{"name":"Good","description":"Good preset.","icon":"regular-star","layout":[]}', 'app_name' => 'MyApp'],
+            ['name' => 'MyApp:Good', 'schema' => '{"name":"Good","description":"Good preset.","icon":"regular-star","layout":[],"rootAssociations":[]}', 'app_name' => 'MyApp'],
         ]), 'prod');
 
         try {
@@ -136,7 +140,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
     public function testInvalidRowAfterValidRowAbortsLoad(): void
     {
         $loader = $this->loader($this->connectionWithRows([
-            ['name' => 'MyApp:Good', 'schema' => '{"name":"Good","description":"Good preset.","icon":"regular-star","layout":[]}', 'app_name' => 'MyApp'],
+            ['name' => 'MyApp:Good', 'schema' => '{"name":"Good","description":"Good preset.","icon":"regular-star","layout":[],"rootAssociations":[]}', 'app_name' => 'MyApp'],
             ['name' => 'MyApp:Bad', 'schema' => '{"layout":[]}', 'app_name' => 'MyApp'],
         ]), 'prod');
 
@@ -173,6 +177,6 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
 
     private function validator(): ValidatorInterface
     {
-        return Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
+        return Validation::createValidatorBuilder()->enableAttributeMapping()->setConstraintValidatorFactory(new ConstraintValidatorFactory([RootAssociationListValidator::class => new RootAssociationListValidator(new RootAssociationPathRule())]))->getValidator();
     }
 }

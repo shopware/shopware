@@ -10,6 +10,7 @@ use Shopware\Core\Framework\ContentSystem\Diagnostics\ViolationCode;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoaderConfig;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
@@ -72,7 +73,7 @@ class MediaImageWriteGateTest extends TestCase
     #[TestDox('reports the media image as unresolvable and raises a single unfilled_required_input, keyed on the media reference property, while the mediaId input is empty')]
     public function testDiagnosticsBlockResolvabilityWhileMediaIdEmpty(): void
     {
-        $report = $this->diagnostics()->analyze([$this->boundImage('el-1', mediaId: null)], [])->report;
+        $report = $this->diagnostics()->analyze(new StoredTree([$this->boundImage('el-1', mediaId: null)], null, []), [])->report;
 
         static::assertFalse($report->isResolvable());
 
@@ -86,7 +87,7 @@ class MediaImageWriteGateTest extends TestCase
     #[TestDox('reports the media image as resolvable with no binding error once the mediaId input carries a value')]
     public function testDiagnosticsReportResolvableOnceMediaIdFilled(): void
     {
-        $report = $this->diagnostics()->analyze([$this->boundImage('el-1', mediaId: $this->ids->get('media'))], [])->report;
+        $report = $this->diagnostics()->analyze(new StoredTree([$this->boundImage('el-1', mediaId: $this->ids->get('media'))], null, []), [])->report;
 
         static::assertTrue($report->isResolvable());
         static::assertSame([], array_filter(
@@ -114,6 +115,7 @@ class MediaImageWriteGateTest extends TestCase
             'name' => 'media-image-gate',
             'version' => '1.0.0',
             'rootSource' => 'none',
+            'rootAssociations' => [],
             'layout' => [$element],
         ];
     }

@@ -1171,7 +1171,8 @@ class ContentPipelineTest extends TestCase
             ->build();
         $layout = RenderableLayout::create(
             LayoutReference::create($this->ids->get('layout'), 'Scope Layout', '1.0'),
-            [$rootScoped, $parentScoped]
+            [$rootScoped, $parentScoped],
+            []
         );
 
         $pageData = new StubStruct();
@@ -1334,7 +1335,8 @@ class ContentPipelineTest extends TestCase
                 StoredElementBuilder::create('section', 'second-id')
                     ->withConsumer('language', ContextType::Single, scope: ConsumerScope::Root)
                     ->build(),
-            ]
+            ],
+            []
         );
 
         $this->lowering = $this->createLowering(['language' => $this->pageLoaderReturning(new StubStruct())]);
@@ -1465,7 +1467,8 @@ class ContentPipelineTest extends TestCase
             ->build();
         $layout = RenderableLayout::create(
             LayoutReference::create($this->ids->get('layout'), 'Context Layout', '1.0'),
-            [$provider]
+            [$provider],
+            []
         );
 
         $this->eventDispatcher->method('dispatch')->willReturnArgument(0);
@@ -1576,7 +1579,8 @@ class ContentPipelineTest extends TestCase
                 StoredElementBuilder::create('text', 'twin-id')
                     ->withProperty('title', 'in-the-discarded-root')
                     ->build(),
-            ]
+            ],
+            []
         );
         $specification = new RenderingSpecification([], PlaceholderValues::from([]), new Request(), 'target-id');
 
@@ -1983,7 +1987,8 @@ class ContentPipelineTest extends TestCase
     {
         return RenderableLayout::create(
             LayoutReference::create($this->ids->get('layout'), 'Single Root Layout', '1.0'),
-            [$root]
+            [$root],
+            []
         );
     }
 
@@ -2007,7 +2012,8 @@ class ContentPipelineTest extends TestCase
                         StoredElementBuilder::create('text', $twinId)->withProperty('title', 'in-root-b')->build(),
                     ])
                     ->build(),
-            ]
+            ],
+            []
         );
     }
 
@@ -2049,7 +2055,8 @@ class ContentPipelineTest extends TestCase
 
         return RenderableLayout::create(
             LayoutReference::create($this->ids->get('layout'), 'Partial Layout', '1.0'),
-            [$root]
+            [$root],
+            []
         );
     }
 
@@ -2142,6 +2149,7 @@ class ContentPipelineTest extends TestCase
         $entity->setName($name);
         $entity->setVersion('1.0');
         $entity->setLayout([$element]);
+        $entity->setRootAssociations([]);
 
         return $entity;
     }

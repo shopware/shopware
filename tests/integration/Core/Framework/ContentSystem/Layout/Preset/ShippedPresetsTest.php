@@ -60,7 +60,7 @@ class ShippedPresetsTest extends TestCase
             static::assertCount(0, $violations, \sprintf('The "%s" preset must be a valid layout: %s', $id, $violations));
 
             $result = static::getContainer()->get(ContentPipeline::class)->load(
-                RenderableLayout::create(LayoutReference::create(Uuid::randomHex(), $id, null), $elements),
+                RenderableLayout::create(LayoutReference::create(Uuid::randomHex(), $id, null), $elements, []),
                 new RenderingSpecification([], PlaceholderValues::from([]), new Request()),
                 new RenderingCacheContext(),
                 RenderingMode::FULL,

@@ -386,6 +386,7 @@ class CategoryLayoutDataMappingTest extends TestCase
             'name' => 'category-data-mapping',
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => [[
                 'id' => $this->ids->create('root-grid'),
                 'component' => 'Sw:Grid:Container',

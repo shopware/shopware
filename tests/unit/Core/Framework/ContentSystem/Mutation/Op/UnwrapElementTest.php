@@ -33,7 +33,7 @@ class UnwrapElementTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('container', 'Sw:Container', [], [], [
             'content' => [new StoredElement('a', 'Sw:Block'), new StoredElement('b', 'Sw:Block')],
-        ])]);
+        ])], null, []);
 
         $unwrap = new UnwrapElement('container');
         $result = $unwrap->apply($tree);
@@ -53,7 +53,7 @@ class UnwrapElementTest extends TestCase
                 ]),
                 new StoredElement('y', 'Sw:Block'),
             ],
-        ])]);
+        ])], null, []);
 
         $result = (new UnwrapElement('container'))->apply($tree);
 
@@ -70,7 +70,7 @@ class UnwrapElementTest extends TestCase
                 ]),
                 new StoredElement('b', 'Sw:Block'),
             ],
-        ])]);
+        ])], null, []);
 
         $unwrap = new UnwrapElement('container');
         $unwrap->apply($tree);
@@ -84,7 +84,7 @@ class UnwrapElementTest extends TestCase
         $tree = new StoredTree([new StoredElement('container', 'Sw:Container', [], [], [
             'header' => [new StoredElement('a', 'Sw:Block')],
             'body' => [new StoredElement('b', 'Sw:Block')],
-        ])]);
+        ])], null, []);
 
         $result = (new UnwrapElement('container'))->apply($tree);
 
@@ -107,7 +107,7 @@ class UnwrapElementTest extends TestCase
         );
 
         $unwrap = new UnwrapElement('container');
-        $unwrap->apply(new StoredTree([$container]));
+        $unwrap->apply(new StoredTree([$container], null, []));
 
         static::assertSame(
             ['title' => 'Section', 'spacing' => 3],
@@ -123,7 +123,7 @@ class UnwrapElementTest extends TestCase
         $child = StoredElementBuilder::create('Sw:Block', 'kid')->withProperty('text', $translations)->build();
         $container = StoredElementBuilder::create('Sw:Container', 'container')->withSlot('content', [$child])->build();
 
-        $result = (new UnwrapElement('container'))->apply(new StoredTree([$container]));
+        $result = (new UnwrapElement('container'))->apply(new StoredTree([$container], null, []));
 
         $carried = $result->roots[0]->property('text');
         static::assertNotNull($carried);
@@ -133,7 +133,7 @@ class UnwrapElementTest extends TestCase
     #[TestDox('removes an empty container and hoists nothing')]
     public function testUnwrapEmptyContainerJustRemovesIt(): void
     {
-        $tree = new StoredTree([new StoredElement('container', 'Sw:Container'), new StoredElement('keep', 'Sw:Block')]);
+        $tree = new StoredTree([new StoredElement('container', 'Sw:Container'), new StoredElement('keep', 'Sw:Block')], null, []);
 
         $unwrap = new UnwrapElement('container');
         $result = $unwrap->apply($tree);
@@ -148,6 +148,6 @@ class UnwrapElementTest extends TestCase
         $unwrap = new UnwrapElement('ghost');
 
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('ghost'));
-        $unwrap->apply(new StoredTree([new StoredElement('other', 'Sw:Block')]));
+        $unwrap->apply(new StoredTree([new StoredElement('other', 'Sw:Block')], null, []));
     }
 }

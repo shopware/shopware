@@ -129,6 +129,6 @@ class ContentSystemLayoutPresetAppLoaderTest extends TestCase
      */
     private function preset(array $layout): LayoutPresetSpecificationDto
     {
-        return new LayoutPresetSpecificationDto('Preset', 'A preset.', 'regular-box', $layout);
+        return new LayoutPresetSpecificationDto('Preset', 'A preset.', 'regular-box', $layout, []);
     }
 }

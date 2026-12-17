@@ -296,7 +296,7 @@ class ContentSystemLayoutPresetPersisterTest extends TestCase
     public function testRejectsUnresolvablePresetReference(): void
     {
         $loader = $this->dtoLoader([
-            'DemoApp:Hero' => new LayoutPresetSpecificationDto('Hero', 'A preset.', 'regular-star', [['preset' => 'Sw:ProductReviewz']]),
+            'DemoApp:Hero' => new LayoutPresetSpecificationDto('Hero', 'A preset.', 'regular-star', [['preset' => 'Sw:ProductReviewz']], []),
         ]);
 
         $repo = StaticEntityRepository::of(AppContentSystemLayoutPresetCollection::class, []);
@@ -355,7 +355,7 @@ class ContentSystemLayoutPresetPersisterTest extends TestCase
 
     private function dto(string $name): LayoutPresetSpecificationDto
     {
-        return new LayoutPresetSpecificationDto($name, 'A preset.', 'regular-star', []);
+        return new LayoutPresetSpecificationDto($name, 'A preset.', 'regular-star', [], []);
     }
 
     /**

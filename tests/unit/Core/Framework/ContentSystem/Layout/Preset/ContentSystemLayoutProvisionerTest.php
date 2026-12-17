@@ -116,11 +116,11 @@ class ContentSystemLayoutProvisionerTest extends TestCase
         );
 
         $presets = static::createStub(AbstractContentSystemLayoutPresetRegistry::class);
-        $presets->method('get')->willReturn(new ContentSystemLayoutPresetSpecification('Sw:ProductDetailPage', 'Product detail page', null, null, []));
+        $presets->method('get')->willReturn(new ContentSystemLayoutPresetSpecification('Sw:ProductDetailPage', 'Product detail page', null, null, [], []));
 
         $pipeline = static::createStub(MutationPipeline::class);
         $pipeline->method('run')->willReturnCallback(static fn (mixed $mutation, StoredTree $tree): MutationResult => MutationResult::fromParts(
-            new StoredTree([new StoredElement('el-1', 'Sw:Content:Text')], $tree->rootSource),
+            new StoredTree([new StoredElement('el-1', 'Sw:Content:Text')], $tree->rootSource, []),
             [],
             new DiagnosticsReport([]),
             [],

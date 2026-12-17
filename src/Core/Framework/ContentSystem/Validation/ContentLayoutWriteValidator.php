@@ -7,6 +7,7 @@ use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteContext;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\OutcomeRow;
@@ -45,6 +46,7 @@ class ContentLayoutWriteValidator implements EventSubscriberInterface
         private readonly RootSourceRegistry $rootSourceRegistry,
         private readonly WriteOutcome $writeOutcome,
         private readonly StoredMappingValidator $mappingValidator,
+        private readonly RootAssociationResolver $rootAssociationResolver,
     ) {
     }
 

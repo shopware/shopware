@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\Violation;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -41,7 +42,7 @@ class DraftLayoutChecker
     {
         $violations = new ConstraintViolationList();
 
-        foreach ($this->diagnostics->analyze($elements, null)->report->intrinsicErrors() as $violation) {
+        foreach ($this->diagnostics->analyze(new StoredTree($elements, null, []), null)->report->intrinsicErrors() as $violation) {
             $violations->add($this->toConstraintViolation($violation));
         }
 

@@ -44,6 +44,7 @@ class ContentLayoutDefaultSeedingTest extends TestCase
             'name' => 'seeder-test',
             'version' => '1.0.0',
             'rootSource' => 'none',
+            'rootAssociations' => [],
             'layout' => [['id' => $this->ids->get('element'), 'component' => TestElementTypeLoader::DEFAULTED_PRIMITIVE, 'properties' => []]],
         ]], $context);
 

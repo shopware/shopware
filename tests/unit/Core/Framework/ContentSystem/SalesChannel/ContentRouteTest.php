@@ -248,6 +248,7 @@ class ContentRouteTest extends TestCase
         $entity->setName($name);
         $entity->setVersion('1.0');
         $entity->setLayout([StoredElementBuilder::create('root')->build()]);
+        $entity->setRootAssociations([]);
 
         return $entity;
     }

@@ -216,6 +216,7 @@ class ElementStylePersistenceTest extends TestCase
             'name' => 'style-persistence-test',
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => [$element],
         ];
     }

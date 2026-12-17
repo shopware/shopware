@@ -20,6 +20,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertySpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElementFactory;
@@ -40,10 +41,11 @@ use Shopware\Core\System\Language\LanguageLoaderInterface;
  * With a null root context only the intrinsic (well-formedness) subset runs; binding checks require a
  * root context.
  *
- * The root SOURCE is a third, separate input, and it is not derivable from the other two. Data-mapping
- * admissibility is decided against the bound source's candidate catalogue, and a resolved root context
- * cannot be turned back into a source id, so a caller that has the id passes it and a caller that does not
- * gets only the inline-token check when the root context is also null; whole-field mappings stay unjudged.
+ * The root SOURCE travels on the analyzed {@see StoredTree}, and it is not derivable from the root context.
+ * Data-mapping admissibility is decided against the bound source's candidate catalogue, and a resolved root
+ * context cannot be turned back into a source id, so a caller that has the id sets it on the tree and a caller
+ * that does not gets only the inline-token check when the root context is also null; whole-field mappings stay
+ * unjudged.
  * The diagnose route, both mutation routes and the persisted mutator all have the source;
  * `Validation/LayoutGate` passes it for mapped provider backing but disables mapping-problem reporting:
  * the write path uses `Validation/StoredMappingValidator` and its per-rule error codes for those findings.
@@ -67,6 +69,7 @@ class LayoutDiagnostics
         private readonly LanguageLoaderInterface $languageLoader,
         private readonly MappingConsumers $mappingConsumers,
         private readonly StoredMappingInspector $mappingInspector,
+        private readonly MappingAssociationResolver $mappingAssociationResolver,
     ) {
     }
 
@@ -77,12 +80,13 @@ class LayoutDiagnostics
      * properties. Ordinary binding checks run only when `$rootContext` is not null; mapping checks follow the
      * explicit root source and reporting flag, including source-less inline findings with null root context.
      *
-     * @param list<StoredElement> $tree
+     * @param StoredTree $layout the forest, the id of the bound source (null when none is bound) and the root associations
      * @param list<ProvidedContext>|null $rootContext the bound source's root-ambient context, or null when none is bound
-     * @param string|null $rootSource the id of the bound source, or null when none is bound
      */
-    public function analyze(array $tree, ?array $rootContext, ?string $rootSource = null, bool $reportMappingProblems = true): LayoutAnalysis
+    public function analyze(StoredTree $layout, ?array $rootContext, bool $reportMappingProblems = true): LayoutAnalysis
     {
+        $tree = $layout->roots;
+        $rootSource = $layout->rootSource;
         $elements = $this->flatten($tree);
 
         $violations = [];
@@ -102,7 +106,7 @@ class LayoutDiagnostics
             return $languageIdsMemo ??= $this->existingLanguageIds();
         };
 
-        foreach ((new StoredTree($tree))->duplicateElementIds() as $id) {
+        foreach ($layout->duplicateElementIds() as $id) {
             $violations[] = Violation::duplicateElementId($id);
         }
 

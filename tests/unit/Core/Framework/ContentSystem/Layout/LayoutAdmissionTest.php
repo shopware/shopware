@@ -21,6 +21,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Validation\StyleO
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutDefaultSeeder;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Validation\LayoutGate;
@@ -43,7 +44,7 @@ class LayoutAdmissionTest extends TestCase
     #[TestDox('admits a well-formed tree as the write boundary rebuilt it')]
     public function testAdmitsAWellFormedTree(): void
     {
-        $tree = new StoredTree([StoredElementBuilder::create('Sw:Block', 'a')->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('Sw:Block', 'a')->build()], null, []);
 
         static::assertEquals($tree->roots, $this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler())->admit($tree, 'layout', true));
     }
@@ -54,7 +55,7 @@ class LayoutAdmissionTest extends TestCase
         $tree = new StoredTree([
             StoredElementBuilder::create('Sw:Block', 'twin')->build(),
             StoredElementBuilder::create('Sw:Block', 'twin')->build(),
-        ]);
+        ], null, []);
 
         $rejection = $this->rejection(fn (): array => $this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler())->admit($tree, 'layout', true));
         $violation = $rejection->getViolations()->get(0);
@@ -138,7 +139,7 @@ class LayoutAdmissionTest extends TestCase
 
     private function singleElement(): StoredTree
     {
-        return new StoredTree([StoredElementBuilder::create('Sw:Block', 'a')->build()]);
+        return new StoredTree([StoredElementBuilder::create('Sw:Block', 'a')->build()], null, []);
     }
 
     /**
@@ -188,7 +189,7 @@ class LayoutAdmissionTest extends TestCase
         $seeder->method('seed')->willReturnArgument(0);
 
         return new LayoutAdmission(
-            new StoredTreeCodec(new StoredElementCodec(static::createStub(DataLoaderConfigSerializerProvider::class))),
+            new StoredTreeCodec(new StoredElementCodec(static::createStub(DataLoaderConfigSerializerProvider::class)), new RootAssociationPathRule()),
             new LayoutWriteBoundary(
                 $seeder,
                 new StoredTreeStyleNormalizer(new ElementStyleNormalizer($styleOptions, new BoxSpacingNormalizer())),

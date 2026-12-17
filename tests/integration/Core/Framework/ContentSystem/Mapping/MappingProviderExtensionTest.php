@@ -550,6 +550,7 @@ class MappingProviderExtensionTest extends TestCase
         static::getContainer()->get('content_layout.repository')->create([[
             'id' => $id, 'name' => 'Mapping extension ' . $id, 'version' => '1.0.0',
             'rootSource' => 'product', 'layout' => $elements,
+            'rootAssociations' => [],
         ]], Context::createDefaultContext());
 
         return $id;

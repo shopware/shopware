@@ -151,7 +151,7 @@ class ContentLayoutWriteMemoLifetimeTest extends TestCase
 
         try {
             // Row two's layout is not a list, so its encode throws once row one's encode has memoized a tree.
-            $this->writer()->insert($this->definition(), [$resolvable, ['id' => $this->ids->get('broken'), 'name' => 'memo-test-broken', 'version' => '1.0.0', 'rootSource' => 'none', 'layout' => 'not-a-tree']], $failedWrite);
+            $this->writer()->insert($this->definition(), [$resolvable, ['id' => $this->ids->get('broken'), 'name' => 'memo-test-broken', 'version' => '1.0.0', 'rootSource' => 'none', 'rootAssociations' => [], 'layout' => 'not-a-tree']], $failedWrite);
         } catch (\Throwable) {
             // The abort is the fixture; which exception carries it is the serializer's business, not this test's.
             $aborted = true;
@@ -414,6 +414,7 @@ class ContentLayoutWriteMemoLifetimeTest extends TestCase
             'name' => 'memo-test-' . $key,
             'version' => '1.0.0',
             'rootSource' => 'none',
+            'rootAssociations' => [],
             'layout' => [[
                 'id' => $this->ids->get($key . '-element'),
                 'component' => TestElementTypeLoader::RESOLVABLE,

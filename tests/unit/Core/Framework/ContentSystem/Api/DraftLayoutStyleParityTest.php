@@ -19,6 +19,8 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\Sty
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\StyleOptionValueType;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutDefaultSeeder;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Validation\ViolationConstraintMapper;
 use Shopware\Core\Framework\Log\Package;
@@ -75,7 +77,7 @@ class DraftLayoutStyleParityTest extends TestCase
         $draftStyle = (new DraftLayoutDecoder($elementCodec, $normalizer, new ViolationConstraintMapper()))
             ->decode($raw)[0]->style->toArray();
 
-        $written = $this->boundary($normalizer)->apply((new StoredTreeCodec($elementCodec))->decode($raw));
+        $written = $this->boundary($normalizer)->apply(new StoredTree((new StoredTreeCodec($elementCodec, new RootAssociationPathRule()))->decode($raw), null, []));
         $writtenStyle = $written->roots[0]->style->toArray();
 
         static::assertSame($writtenStyle, $draftStyle);

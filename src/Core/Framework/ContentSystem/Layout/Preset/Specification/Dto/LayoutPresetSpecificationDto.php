@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\ContentSystem\Layout\Preset\Specification\Dto;
 
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Validation\LayoutPresetNodes;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationList;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -18,6 +19,7 @@ final readonly class LayoutPresetSpecificationDto
 {
     /**
      * @param list<array<string, mixed>> $layout
+     * @param array<array-key, mixed>|null $rootAssociations null when the declaration omits the required key
      */
     public function __construct(
         #[Assert\NotBlank]
@@ -29,6 +31,9 @@ final readonly class LayoutPresetSpecificationDto
         #[Assert\Type(type: 'list', message: 'The "layout" field must be a list of elements.')]
         #[LayoutPresetNodes]
         public array $layout,
+        #[Assert\NotNull(message: 'The "rootAssociations" field must be declared.')]
+        #[RootAssociationList]
+        public ?array $rootAssociations,
         #[Assert\NotBlank(allowNull: true)]
         public ?string $category = null,
         public int $priority = 0,

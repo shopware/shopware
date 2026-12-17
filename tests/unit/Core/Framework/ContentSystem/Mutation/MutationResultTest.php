@@ -26,7 +26,7 @@ class MutationResultTest extends TestCase
     #[TestDox('narrows resolutions to the mutation\'s affected elements')]
     public function testFromAnalyzedMutationNarrowsResolutionsToAffectedElements(): void
     {
-        $layout = new StoredTree([new StoredElement('el-1', 'Sw:Card')]);
+        $layout = new StoredTree([new StoredElement('el-1', 'Sw:Card')], null, []);
 
         $affectedResolution = [new PropertyResolution('headline', PropertyKind::Primitive, false, 'string', 'hi')];
         $unaffectedResolution = [new PropertyResolution('headline', PropertyKind::Primitive, false, 'string', 'stale')];

@@ -31,6 +31,11 @@ class ContentLayoutEntity extends Entity
     // addFields reader that omits it would make getRootSource() throw on the uninitialized typed property.
     protected string $rootSource;
 
+    /**
+     * @var list<string>
+     */
+    protected array $rootAssociations;
+
     protected ?ProductContentLayoutCollection $productContentLayouts = null;
 
     protected ?CategoryContentLayoutCollection $categoryContentLayouts = null;
@@ -81,6 +86,22 @@ class ContentLayoutEntity extends Entity
     public function setRootSource(string $rootSource): void
     {
         $this->rootSource = $rootSource;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getRootAssociations(): array
+    {
+        return $this->rootAssociations;
+    }
+
+    /**
+     * @param list<string> $rootAssociations
+     */
+    public function setRootAssociations(array $rootAssociations): void
+    {
+        $this->rootAssociations = $rootAssociations;
     }
 
     public function getProductContentLayouts(): ?ProductContentLayoutCollection

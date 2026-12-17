@@ -12,6 +12,7 @@ final readonly class ContentSystemLayoutPresetSpecification
 {
     /**
      * @param list<array<string, mixed>> $payload
+     * @param list<string> $rootAssociations the complete root associations the preset's tree needs
      */
     public function __construct(
         public string $id,
@@ -19,6 +20,7 @@ final readonly class ContentSystemLayoutPresetSpecification
         public ?string $description,
         public ?string $icon,
         public array $payload,
+        public array $rootAssociations,
         public ?string $category = null,
         public int $priority = 0,
         public ?string $illustration = null,
@@ -43,6 +45,7 @@ final readonly class ContentSystemLayoutPresetSpecification
             'category' => $this->category,
             'priority' => $this->priority,
             'payload' => $this->payload,
+            'rootAssociations' => $this->rootAssociations,
         ];
     }
 }

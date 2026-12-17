@@ -4,7 +4,6 @@ namespace Shopware\Core\Framework\ContentSystem\Api;
 
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
-use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
@@ -57,7 +56,7 @@ readonly class ContentLayoutDraftController
 
         return new JsonResponse([
             'draft' => LayoutDraftNormalizer::draft($result['draft']),
-            'layout' => $this->treeCodec->encode(new StoredTree($result['layout'])),
+            'layout' => $this->treeCodec->encode($result['layout']),
         ]);
     }
 

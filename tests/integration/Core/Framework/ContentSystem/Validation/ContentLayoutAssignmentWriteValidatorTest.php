@@ -184,6 +184,7 @@ class ContentLayoutAssignmentWriteValidatorTest extends TestCase
             'name' => 'assignment-gate-' . $key,
             'version' => '1.0.0',
             'rootSource' => $rootSource,
+            'rootAssociations' => [],
             'layout' => [
                 ['id' => $this->ids->get('element'), 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []],
             ],
@@ -214,6 +215,7 @@ class ContentLayoutAssignmentWriteValidatorTest extends TestCase
             'name' => 'atomic-create-and-bind-layout',
             'version' => '1.0.0',
             'rootSource' => $rootSource,
+            'rootAssociations' => [],
             'layout' => [
                 ['id' => $this->ids->get('element'), 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []],
             ],

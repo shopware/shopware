@@ -18,10 +18,12 @@ final class AttachElements extends AbstractLayoutMutation
 {
     /**
      * @param list<StoredElement> $elements
+     * @param list<string> $presetRootAssociations the root associations the inserted preset declares
      */
     public function __construct(
         private readonly AbstractContentSystemElementTypeRegistry $registry,
         private readonly array $elements,
+        private readonly array $presetRootAssociations,
         private readonly AbstractContentSystemBindingSpecificationRegistry $bindingRegistry,
         private readonly BindingApplicator $bindingApplicator,
         private readonly ?string $parentElementId = null,
@@ -56,5 +58,13 @@ final class AttachElements extends AbstractLayoutMutation
         }
 
         return $tree;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function requestedRootAssociations(): array
+    {
+        return $this->presetRootAssociations;
     }
 }

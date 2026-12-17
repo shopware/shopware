@@ -40,7 +40,7 @@ class LayoutWriteBoundaryTest extends TestCase
             ->withStyle(new ElementStyle([self::BREAKPOINT_AWARE => ['xs' => false]]))
             ->build();
 
-        $result = $this->boundary()->apply(new StoredTree([$element], 'category'));
+        $result = $this->boundary()->apply(new StoredTree([$element], 'category', []));
 
         static::assertSame('category', $result->rootSource);
         static::assertSame(
@@ -56,7 +56,7 @@ class LayoutWriteBoundaryTest extends TestCase
             ->withStyle(new ElementStyle([self::FLAT => 7]))
             ->build();
 
-        $result = $this->boundary()->apply(new StoredTree([$element]));
+        $result = $this->boundary()->apply(new StoredTree([$element], null, []));
 
         static::assertSame([self::FLAT => 7], $result->roots[0]->style->toArray());
     }
@@ -68,7 +68,7 @@ class LayoutWriteBoundaryTest extends TestCase
             ->withStyle(new ElementStyle([self::BREAKPOINT_AWARE => ['xs' => false]]))
             ->build();
 
-        $tree = new StoredTree([$element]);
+        $tree = new StoredTree([$element], null, []);
 
         $result = $this->boundary()->apply($tree);
 
@@ -92,7 +92,7 @@ class LayoutWriteBoundaryTest extends TestCase
             $boundary->apply(new StoredTree([
                 StoredElementBuilder::create('Sw:Block', 'twin')->build(),
                 StoredElementBuilder::create('Sw:Block', 'twin')->build(),
-            ]));
+            ], null, []));
             static::fail('Expected the repeated element id to be rejected.');
         } catch (ContentSystemException $exception) {
             static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getErrorCode());
@@ -111,7 +111,7 @@ class LayoutWriteBoundaryTest extends TestCase
             ContentSystemException::invalidFieldValueType('layout', StoredElement::class, 'string')
         );
 
-        $boundary->apply(new StoredTree([StoredElementBuilder::create('Sw:Block', 'el-1')->build()]));
+        $boundary->apply(new StoredTree([StoredElementBuilder::create('Sw:Block', 'el-1')->build()], null, []));
     }
 
     #[TestDox('rejects an attribution reconciler that hands back something other than a stored element')]
@@ -128,7 +128,7 @@ class LayoutWriteBoundaryTest extends TestCase
             ContentSystemException::invalidFieldValueType('layout', StoredElement::class, 'string')
         );
 
-        $boundary->apply(new StoredTree([StoredElementBuilder::create('Sw:Block', 'el-1')->build()]));
+        $boundary->apply(new StoredTree([StoredElementBuilder::create('Sw:Block', 'el-1')->build()], null, []));
     }
 
     private function boundary(): LayoutWriteBoundary

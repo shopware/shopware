@@ -80,7 +80,7 @@ class DraftLayoutDecoder
             throw ContentSystemException::invalidLayoutStructure($violations);
         }
 
-        $styled = $this->styleNormalizer->normalize(new StoredTree($tree))->roots;
+        $styled = $this->styleNormalizer->normalize(new StoredTree($tree, null, []))->roots;
 
         $this->assertUniqueIds($styled);
 
@@ -122,7 +122,7 @@ class DraftLayoutDecoder
             }
         }
 
-        return [$this->styleNormalizer->normalize(new StoredTree($tree))->roots, $violations];
+        return [$this->styleNormalizer->normalize(new StoredTree($tree, null, []))->roots, $violations];
     }
 
     /**
@@ -225,7 +225,7 @@ class DraftLayoutDecoder
      */
     private function assertUniqueIds(array $tree): void
     {
-        $duplicates = (new StoredTree($tree))->duplicateElementIds();
+        $duplicates = (new StoredTree($tree, null, []))->duplicateElementIds();
 
         if ($duplicates === []) {
             return;

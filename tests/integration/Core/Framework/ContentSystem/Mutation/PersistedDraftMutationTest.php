@@ -190,6 +190,7 @@ class PersistedDraftMutationTest extends TestCase
             'name' => 'draft-mutation-' . $id,
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => array_map(
                 static fn (string $elementId): array => ['id' => $elementId, 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []],
                 $elementIds,

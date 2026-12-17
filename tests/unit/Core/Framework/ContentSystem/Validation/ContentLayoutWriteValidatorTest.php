@@ -26,6 +26,8 @@ use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutDefaultSeeder;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteContext;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
@@ -40,6 +42,7 @@ use Shopware\Core\Framework\ContentSystem\Validation\StoredMappingValidator;
 use Shopware\Core\Framework\ContentSystem\Validation\ViolationConstraintMapper;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\RowLoader;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\DeleteCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\InsertCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
@@ -52,6 +55,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\ConstraintViolationInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -127,7 +131,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
         $id = Uuid::randomBytes();
         $create = $this->layoutCreate(['layout' => '[{"id":"el-first"}]', 'root_source' => 'product'], $id);
         $edit = $this->layoutUpdate(['layout' => '[{"id":"el-resulting"}]'], $id);
-        $resultingTree = new StoredTree([new StoredElement('el-resulting', 'Sw:Block')]);
+        $resultingTree = new StoredTree([new StoredElement('el-resulting', 'Sw:Block')], null, []);
 
         $gate = $this->createMock(LayoutGate::class);
         $gate->method('wellFormedness')->willReturn(new DiagnosticsReport([]));
@@ -138,7 +142,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
         $write = WriteContext::createFromContext(Context::createDefaultContext());
         $memo = new LayoutWriteContext();
         $memo->remember($write, '[{"id":"el-resulting"}]', $resultingTree);
-        $memo->remember($write, '[{"id":"el-first"}]', new StoredTree([new StoredElement('el-first', 'Sw:Block')]));
+        $memo->remember($write, '[{"id":"el-first"}]', new StoredTree([new StoredElement('el-first', 'Sw:Block')], null, []));
         $write->getContext()->addExtension(LayoutWriteContext::EXTENSION_NAME, $memo);
 
         $event = new PreWriteValidationEvent($write, [$create, $edit]);
@@ -423,6 +427,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
             $registry ?? $this->registryKnowing(['product', 'category', 'none']),
             $writeOutcome ?? new WriteOutcome(static::createStub(RowLoader::class)),
             $this->cleanMappingValidator(),
+            new RootAssociationResolver(static::createStub(RootSourceRegistry::class), static::createStub(DefinitionInstanceRegistry::class), static::createStub(SalesChannelDefinitionInstanceRegistry::class)),
         );
     }
 
@@ -462,7 +467,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
         $styleOptions = static::createStub(AbstractContentSystemStyleOptionRegistry::class);
 
         return new LayoutAdmission(
-            new StoredTreeCodec(new StoredElementCodec(static::createStub(DataLoaderConfigSerializerProvider::class))),
+            new StoredTreeCodec(new StoredElementCodec(static::createStub(DataLoaderConfigSerializerProvider::class)), new RootAssociationPathRule()),
             new LayoutWriteBoundary(
                 static::createStub(LayoutDefaultSeeder::class),
                 new StoredTreeStyleNormalizer(new ElementStyleNormalizer($styleOptions, new BoxSpacingNormalizer())),
@@ -551,7 +556,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
 
     private function tree(): StoredTree
     {
-        return new StoredTree([new StoredElement('el-1', 'Sw:Block')]);
+        return new StoredTree([new StoredElement('el-1', 'Sw:Block')], null, []);
     }
 
     /**

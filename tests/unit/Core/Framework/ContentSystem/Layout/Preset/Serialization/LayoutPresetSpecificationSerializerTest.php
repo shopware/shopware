@@ -7,8 +7,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Serialization\LayoutPresetSpecificationSerializer;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationList;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationListValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\Validation;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * @internal
@@ -58,11 +63,33 @@ class LayoutPresetSpecificationSerializerTest extends TestCase
     public function testRejectsBlankIllustration(): void
     {
         $illustration = '';
-        $dto = $this->serializer()->denormalize(['name' => 'Text', 'description' => 'Text preset.', 'icon' => 'regular-star', 'layout' => [], 'illustration' => $illustration]);
-        $violations = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()->validate($dto);
+        $dto = $this->serializer()->denormalize(['name' => 'Text', 'description' => 'Text preset.', 'icon' => 'regular-star', 'layout' => [], 'rootAssociations' => [], 'illustration' => $illustration]);
+        $violations = $this->validator()->validate($dto);
 
         static::assertCount(1, $violations);
         static::assertSame('illustration', $violations->get(0)->getPropertyPath());
+    }
+
+    #[TestDox('rejects a declaration that omits its root associations')]
+    public function testRejectsAnOmittedRootAssociationList(): void
+    {
+        $dto = $this->serializer()->denormalize(['name' => 'Text', 'description' => 'Text preset.', 'icon' => 'regular-star', 'layout' => []]);
+        $violations = $this->validator()->validate($dto);
+
+        static::assertCount(1, $violations);
+        static::assertSame('rootAssociations', $violations->get(0)->getPropertyPath());
+        static::assertSame('The "rootAssociations" field must be declared.', $violations->get(0)->getMessage());
+    }
+
+    #[TestDox('rejects a declared root association that is not of path shape, pointing at its index')]
+    public function testRejectsAMalformedRootAssociation(): void
+    {
+        $dto = $this->serializer()->denormalize(['name' => 'Text', 'description' => 'Text preset.', 'icon' => 'regular-star', 'layout' => [], 'rootAssociations' => ['manufacturer', 'media.']]);
+        $violations = $this->validator()->validate($dto);
+
+        static::assertCount(1, $violations);
+        static::assertSame('rootAssociations[1]', $violations->get(0)->getPropertyPath());
+        static::assertSame(RootAssociationList::INVALID_ERROR, $violations->get(0)->getCode());
     }
 
     #[TestDox('denormalizes the raw authoring form into a dto without compiling')]
@@ -79,6 +106,7 @@ class LayoutPresetSpecificationSerializerTest extends TestCase
         static::assertSame('A text block.', $dto->description);
         static::assertSame('regular-align-left', $dto->icon);
         static::assertSame([['component' => 'Sw:Content:Text']], $dto->layout);
+        static::assertNull($dto->rootAssociations);
     }
 
     #[TestDox('coerces absent or non-string metadata to empty strings so validation rejects it')]
@@ -103,6 +131,7 @@ class LayoutPresetSpecificationSerializerTest extends TestCase
             'description' => 'A text block.',
             'icon' => 'regular-align-left',
             'layout' => [['component' => 'Sw:Content:Text']],
+            'rootAssociations' => ['manufacturer.media'],
         ];
 
         static::assertSame($raw, $serializer->normalize($serializer->denormalize($raw)));
@@ -164,6 +193,14 @@ class LayoutPresetSpecificationSerializerTest extends TestCase
         yield 'numeric illustration' => ['illustration', 100];
         yield 'boolean illustration' => ['illustration', true];
         yield 'illustration array' => ['illustration', []];
+    }
+
+    private function validator(): ValidatorInterface
+    {
+        return Validation::createValidatorBuilder()
+            ->enableAttributeMapping()
+            ->setConstraintValidatorFactory(new ConstraintValidatorFactory([RootAssociationListValidator::class => new RootAssociationListValidator(new RootAssociationPathRule())]))
+            ->getValidator();
     }
 
     private function serializer(): LayoutPresetSpecificationSerializer

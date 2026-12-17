@@ -37,7 +37,7 @@ class BindElementTest extends TestCase
     public function testBindWiresResolvesSeedsDefaultsAndAttributesSpecification(): void
     {
         $config = static::createStub(AbstractContentDataLoaderConfig::class);
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Product')]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Product')], null, []);
 
         $result = (new BindElement($this->registry(), 'spec-1', 'el', $this->applicator($config)))->apply($tree);
 
@@ -50,7 +50,7 @@ class BindElementTest extends TestCase
     public function testBindDoesNotSeedInputWithoutDefaultForAbsentKey(): void
     {
         $config = static::createStub(AbstractContentDataLoaderConfig::class);
-        $tree = new StoredTree([new StoredElement('el', 'Sw:Product')]);
+        $tree = new StoredTree([new StoredElement('el', 'Sw:Product')], null, []);
 
         $result = (new BindElement($this->registryWithoutInputDefault(), 'spec-1', 'el', $this->applicator($config)))->apply($tree);
 
@@ -63,7 +63,7 @@ class BindElementTest extends TestCase
         $config = static::createStub(AbstractContentDataLoaderConfig::class);
         $old = StoredElementBuilder::create('Sw:Product', 'el')->withProperty('mediaId', 'authored')->build();
 
-        $result = (new BindElement($this->registry(), 'spec-1', 'el', $this->applicator($config)))->apply(new StoredTree([$old]));
+        $result = (new BindElement($this->registry(), 'spec-1', 'el', $this->applicator($config)))->apply(new StoredTree([$old], null, []));
 
         static::assertSame('authored', $result->roots[0]->property('mediaId')?->jsonSerialize());
     }
@@ -79,7 +79,7 @@ class BindElementTest extends TestCase
             ->withProperty('mediaId', 'user-filled')
             ->build();
 
-        $result = (new BindElement($this->registry(), 'spec-1', 'el', $this->applicator($newConfig)))->apply(new StoredTree([$old]));
+        $result = (new BindElement($this->registry(), 'spec-1', 'el', $this->applicator($newConfig)))->apply(new StoredTree([$old], null, []));
 
         static::assertEquals(['product' => new DataRequirement('product', 'entity', $newConfig)], $result->roots[0]->dataRequirements);
         static::assertSame(['product' => 'spec-1'], $result->roots[0]->attributedSpecifications);
@@ -92,7 +92,7 @@ class BindElementTest extends TestCase
         $config = static::createStub(AbstractContentDataLoaderConfig::class);
         $bind = new BindElement($this->registry(), 'spec-1', 'el', $this->applicator($config));
 
-        $bind->apply(new StoredTree([new StoredElement('el', 'Sw:Product')]));
+        $bind->apply(new StoredTree([new StoredElement('el', 'Sw:Product')], null, []));
 
         // Bind only rewires the existing node: it creates nothing, and never detaches anything, so
         // orphaned()/droppedWiring()/droppedProperties() are always empty for this operation.
@@ -106,7 +106,7 @@ class BindElementTest extends TestCase
         $config = static::createStub(AbstractContentDataLoaderConfig::class);
         $old = StoredElementBuilder::create('Sw:Product', 'el')->withProperty('mediaId', null)->build();
 
-        $result = (new BindElement($this->registry(), 'spec-1', 'el', $this->applicator($config)))->apply(new StoredTree([$old]));
+        $result = (new BindElement($this->registry(), 'spec-1', 'el', $this->applicator($config)))->apply(new StoredTree([$old], null, []));
 
         static::assertTrue($result->roots[0]->property('mediaId')?->isNull());
     }
@@ -118,7 +118,7 @@ class BindElementTest extends TestCase
         $bind = new BindElement($this->registry(), 'spec-1', 'el', $this->applicator($config));
 
         $this->expectExceptionObject(ContentSystemException::bindingTypeMismatch('spec-1', 'Sw:Product', 'Sw:Other', 'el'));
-        $bind->apply(new StoredTree([new StoredElement('el', 'Sw:Other')]));
+        $bind->apply(new StoredTree([new StoredElement('el', 'Sw:Other')], null, []));
     }
 
     #[DataProvider('unscopedRootSourceProvider')]
@@ -138,7 +138,7 @@ class BindElementTest extends TestCase
         $bind = new BindElement($registry, 'spec-1', 'el', $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)));
 
         $this->expectExceptionObject(ContentSystemException::bindingRootSourceNotScoped('spec-1', 'product', 'el', $rootSource));
-        $bind->apply(new StoredTree([new StoredElement('el', 'Sw:Product')], $rootSource));
+        $bind->apply(new StoredTree([new StoredElement('el', 'Sw:Product')], $rootSource, []));
     }
 
     /**
@@ -158,7 +158,7 @@ class BindElementTest extends TestCase
         $bind = new BindElement($registry, 'ghost', 'el', $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class)));
 
         $this->expectExceptionObject(ContentSystemException::bindingSpecificationNotFound('ghost'));
-        $bind->apply(new StoredTree([new StoredElement('el', 'Sw:Product')]));
+        $bind->apply(new StoredTree([new StoredElement('el', 'Sw:Product')], null, []));
     }
 
     #[TestDox('rejects binding an element absent from the tree with a 400')]
@@ -168,7 +168,7 @@ class BindElementTest extends TestCase
         $bind = new BindElement($this->registry(), 'spec-1', 'ghost', $this->applicator($config));
 
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('ghost'));
-        $bind->apply(new StoredTree([new StoredElement('el', 'Sw:Product')]));
+        $bind->apply(new StoredTree([new StoredElement('el', 'Sw:Product')], null, []));
     }
 
     private function registry(): AbstractContentSystemBindingSpecificationRegistry

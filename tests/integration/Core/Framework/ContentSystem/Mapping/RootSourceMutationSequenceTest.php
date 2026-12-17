@@ -62,7 +62,7 @@ class RootSourceMutationSequenceTest extends TestCase
 
     public function testRootSourceSurvivesStructuralBindingAndMappingEdits(): void
     {
-        $tree = new StoredTree([new StoredElement('container', 'Sw:Grid:Container')], 'product');
+        $tree = new StoredTree([new StoredElement('container', 'Sw:Grid:Container')], 'product', []);
         $inserted = $this->mutateTree(new InsertElement(
             $this->types,
             'Sw:Product:PriceDisplay',
@@ -121,7 +121,7 @@ class RootSourceMutationSequenceTest extends TestCase
         $element = StoredElementBuilder::create('Sw:Product:PriceDisplay', 'price')
             ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::root('product'))
             ->build();
-        $replaced = $this->mutateTree($this->replace($element->id), new StoredTree([$element], 'category'));
+        $replaced = $this->mutateTree($this->replace($element->id), new StoredTree([$element], 'category', []));
 
         static::assertSame('category', $replaced->layout->rootSource);
         static::assertContains('product', $replaced->droppedWiring);
@@ -134,7 +134,7 @@ class RootSourceMutationSequenceTest extends TestCase
 
     public function testUnboundDraftRemainsUnboundAfterScaffoldingAndNormalization(): void
     {
-        $inserted = $this->mutateTree(new InsertElement($this->types, 'Sw:Product:PriceDisplay', $this->bindings, $this->bindingApplicator), new StoredTree([]));
+        $inserted = $this->mutateTree(new InsertElement($this->types, 'Sw:Product:PriceDisplay', $this->bindings, $this->bindingApplicator), new StoredTree([], null, []));
         $tree = static::getContainer()->get(StoredTreeStyleNormalizer::class)->normalize($inserted->layout);
         $tree = static::getContainer()->get(LayoutWriteBoundary::class)->apply($tree);
         static::assertNull($tree->rootSource);

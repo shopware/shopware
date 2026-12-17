@@ -114,7 +114,7 @@ class DefaultBindingRootSourcesAgreementTest extends TestCase
             $list = $this->defaultBindingRootSources->forElements($elements);
 
             foreach ($this->layoutRootSources as $rootSource) {
-                $mutation = new AttachElements($this->typeRegistry, $elements, $this->bindingRegistry, $this->bindingApplicator, isNewScaffold: true);
+                $mutation = new AttachElements($this->typeRegistry, $elements, [], $this->bindingRegistry, $this->bindingApplicator, isNewScaffold: true);
                 $rejected = $this->isRejected($mutation, $rootSource);
                 $rejections += (int) $rejected;
 
@@ -140,7 +140,7 @@ class DefaultBindingRootSourcesAgreementTest extends TestCase
     private function isRejected(LayoutMutation $mutation, ?string $rootSource): bool
     {
         try {
-            $mutation->apply(new StoredTree([], $rootSource));
+            $mutation->apply(new StoredTree([], $rootSource, []));
         } catch (ContentSystemException $exception) {
             static::assertContains($exception->getStatusCode(), [400, 409], $exception->getMessage());
 

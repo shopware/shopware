@@ -28,7 +28,7 @@ class MutationResponseTest extends TestCase
     public function testMapsEveryResultFieldThrough(): void
     {
         $result = MutationResult::fromParts(
-            new StoredTree([new StoredElement('el-1', 'Sw:Card')]),
+            new StoredTree([new StoredElement('el-1', 'Sw:Card')], null, []),
             ['el-1' => [new PropertyResolution('headline', PropertyKind::Primitive, false, 'string', 'hi')]],
             new DiagnosticsReport([]),
             ['el-1'],
@@ -57,7 +57,7 @@ class MutationResponseTest extends TestCase
     public function testEmptyMapFieldsEncodeAsJsonObjects(): void
     {
         $response = MutationResponse::fromResult(
-            MutationResult::fromParts(new StoredTree([]), [], new DiagnosticsReport([]), []),
+            MutationResult::fromParts(new StoredTree([], null, []), [], new DiagnosticsReport([]), []),
             $this->elementCodec(),
         );
 
@@ -71,7 +71,7 @@ class MutationResponseTest extends TestCase
     public function testEmptyListFieldsEncodeAsJsonArrays(): void
     {
         $response = MutationResponse::fromResult(
-            MutationResult::fromParts(new StoredTree([]), [], new DiagnosticsReport([]), []),
+            MutationResult::fromParts(new StoredTree([], null, []), [], new DiagnosticsReport([]), []),
             $this->elementCodec(),
         );
 
@@ -87,7 +87,7 @@ class MutationResponseTest extends TestCase
     public function testSerializesExactlyTheSevenWireKeys(): void
     {
         $response = MutationResponse::fromResult(
-            MutationResult::fromParts(new StoredTree([]), [], new DiagnosticsReport([]), []),
+            MutationResult::fromParts(new StoredTree([], null, []), [], new DiagnosticsReport([]), []),
             $this->elementCodec(),
         );
 

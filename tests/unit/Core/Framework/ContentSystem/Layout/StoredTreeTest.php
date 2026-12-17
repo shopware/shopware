@@ -26,14 +26,29 @@ class StoredTreeTest extends TestCase
     {
         $original = new StoredElement('original', 'Sw:Block');
         $replacement = new StoredElement('replacement', 'Sw:Block');
-        $tree = new StoredTree([$original], $rootSource);
+        $tree = new StoredTree([$original], $rootSource, ['manufacturer']);
 
         $rebuilt = $tree->withRoots([$replacement]);
 
         static::assertSame($rootSource, $rebuilt->rootSource);
+        static::assertSame(['manufacturer'], $rebuilt->rootAssociations);
         static::assertSame([$replacement], $rebuilt->roots);
         static::assertSame([$original], $tree->roots);
         static::assertSame($rootSource, $tree->rootSource);
+    }
+
+    #[TestDox('replaces the root associations and keeps the forest and the root source')]
+    public function testWithRootAssociationsReplacesOnlyTheList(): void
+    {
+        $roots = [new StoredElement('root', 'Sw:Block')];
+        $tree = new StoredTree($roots, 'product', ['manufacturer']);
+
+        $rebuilt = $tree->withRootAssociations(['manufacturer', 'cover']);
+
+        static::assertSame(['manufacturer', 'cover'], $rebuilt->rootAssociations);
+        static::assertSame($roots, $rebuilt->roots);
+        static::assertSame('product', $rebuilt->rootSource);
+        static::assertSame(['manufacturer'], $tree->rootAssociations);
     }
 
     /**
@@ -235,7 +250,7 @@ class StoredTreeTest extends TestCase
         $german = Uuid::randomHex();
         $translations = [Defaults::LANGUAGE_SYSTEM => 'Autumn sale', $german => 'Herbstschlussverkauf'];
         $sibling = StoredElementBuilder::create('core:text', 'child-a')->withProperty('text', $translations)->build();
-        $tree = new StoredTree([StoredElementBuilder::create('core:section', 'root-1')->withSlot('main', [$sibling])->build()]);
+        $tree = new StoredTree([StoredElementBuilder::create('core:section', 'root-1')->withSlot('main', [$sibling])->build()], null, []);
 
         $inserted = $tree->insertIntoSlot('root-1', 'main', null, [$this->element('child-new')]);
 
@@ -274,7 +289,7 @@ class StoredTreeTest extends TestCase
     public function testReplacePreservesAnUntargetedRootByValue(): void
     {
         $untargeted = $this->element('root-2');
-        $tree = new StoredTree([$this->element('root-1'), $untargeted]);
+        $tree = new StoredTree([$this->element('root-1'), $untargeted], null, []);
 
         $replaced = $tree->replace('root-1', $this->element('root-z'));
 
@@ -298,7 +313,7 @@ class StoredTreeTest extends TestCase
     #[TestDox('names an id reused across two roots')]
     public function testNamesAnIdReusedAcrossRoots(): void
     {
-        $tree = new StoredTree([$this->element('root-1'), $this->element('root-1')]);
+        $tree = new StoredTree([$this->element('root-1'), $this->element('root-1')], null, []);
 
         static::assertSame(['root-1'], $tree->duplicateElementIds());
     }
@@ -314,7 +329,7 @@ class StoredTreeTest extends TestCase
             ])
             ->build();
 
-        static::assertSame(['root-1'], (new StoredTree([$deep]))->duplicateElementIds());
+        static::assertSame(['root-1'], (new StoredTree([$deep], null, []))->duplicateElementIds());
     }
 
     #[TestDox('names a duplicated id once, not once per occurrence')]
@@ -324,7 +339,7 @@ class StoredTreeTest extends TestCase
             $this->element('root-1'),
             $this->element('root-1'),
             $this->element('root-1'),
-        ]);
+        ], null, []);
 
         static::assertSame(['root-1'], $tree->duplicateElementIds());
     }
@@ -339,7 +354,7 @@ class StoredTreeTest extends TestCase
             ->withSlot('main', [$childA, $this->element('child-b')])
             ->build();
 
-        return new StoredTree([$root1, $this->element('root-2')]);
+        return new StoredTree([$root1, $this->element('root-2')], null, []);
     }
 
     private function element(string $id): StoredElement

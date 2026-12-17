@@ -391,7 +391,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($draft->head, $live->parent);
         static::assertSame($publisher, $live->publishedBy);
         static::assertEquals($headLastLive, ($history->revisions[$draft->head] ?? null)?->lastLiveAt);
-        static::assertEquals(static::getContainer()->get(LayoutRevisionStore::class)->tree($layoutId, $live->id), $this->liveLayout($layoutId));
+        static::assertEquals(['layout' => $this->liveLayout($layoutId), 'rootAssociations' => []], static::getContainer()->get(LayoutRevisionStore::class)->tree($layoutId, $live->id));
         static::assertSame($live->id, $this->service->createDraft($layoutId, $this->context)->base);
     }
 
@@ -600,7 +600,7 @@ class LayoutRevisionServiceTest extends TestCase
             $layoutId,
             $draft->id,
             $draft->head,
-            static fn (): StoredTree => new StoredTree([new StoredElement('unresolvable', TestElementTypeLoader::UNRESOLVABLE)]),
+            static fn (): StoredTree => new StoredTree([new StoredElement('unresolvable', TestElementTypeLoader::UNRESOLVABLE)], null, []),
             $this->context,
         );
 
@@ -803,7 +803,7 @@ class LayoutRevisionServiceTest extends TestCase
             function (array $head) use (&$seen): StoredTree {
                 $seen = array_map(static fn (StoredElement $element): string => $element->id, $head);
 
-                return new StoredTree($this->storedTree(['draft-a', 'draft-b']));
+                return new StoredTree($this->storedTree(['draft-a', 'draft-b']), null, []);
             },
             $this->context,
         );
@@ -846,7 +846,7 @@ class LayoutRevisionServiceTest extends TestCase
                 $layoutId,
                 $draft->id,
                 $draft->head,
-                fn (): StoredTree => new StoredTree($this->storedTree(['twin', 'twin'])),
+                fn (): StoredTree => new StoredTree($this->storedTree(['twin', 'twin']), null, []),
                 $this->context,
             ),
         );
@@ -857,7 +857,7 @@ class LayoutRevisionServiceTest extends TestCase
     /**
      * @param list<string> $elementIds
      *
-     * @return array{revision: LayoutRevision, draft: LayoutDraft, layout: list<StoredElement>}
+     * @return array{revision: LayoutRevision, draft: LayoutDraft, layout: list<StoredElement>, rootAssociations: list<string>}
      */
     private function save(string $layoutId, string $draftId, array $elementIds, string $expectedHeadRevisionId, ?Context $context = null): array
     {
@@ -865,7 +865,7 @@ class LayoutRevisionServiceTest extends TestCase
             $layoutId,
             $draftId,
             $expectedHeadRevisionId,
-            fn (): StoredTree => new StoredTree($this->storedTree($elementIds)),
+            fn (): StoredTree => new StoredTree($this->storedTree($elementIds), null, []),
             $context ?? $this->context,
         );
     }
@@ -878,7 +878,7 @@ class LayoutRevisionServiceTest extends TestCase
      */
     private function writeRow(string $layoutId, ?string $expectedHeadRevisionId, array $elementIds, array $fields = []): array
     {
-        return ['id' => $layoutId, 'expectedHeadRevisionId' => $expectedHeadRevisionId, 'layout' => new StoredTree($this->storedTree($elementIds)), 'fields' => $fields];
+        return ['id' => $layoutId, 'expectedHeadRevisionId' => $expectedHeadRevisionId, 'layout' => new StoredTree($this->storedTree($elementIds), null, []), 'fields' => $fields];
     }
 
     /**
@@ -903,7 +903,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::getContainer()->get(Connection::class)->executeStatement(
             'UPDATE `content_layout` SET `layout` = :layout WHERE `id` = :id',
             [
-                'layout' => static::getContainer()->get(StoredTreeCodec::class)->encodeToJson(new StoredTree($tree)),
+                'layout' => static::getContainer()->get(StoredTreeCodec::class)->encodeToJson($tree),
                 'id' => Uuid::fromHexToBytes($layoutId),
             ],
         );
@@ -920,7 +920,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::getContainer()->get(Connection::class)->executeStatement(
             'UPDATE `content_layout_revision` SET `layout` = :layout WHERE `id` = :id',
             [
-                'layout' => static::getContainer()->get(StoredTreeCodec::class)->encodeToJson(new StoredTree($tree)),
+                'layout' => static::getContainer()->get(StoredTreeCodec::class)->encodeToJson($tree),
                 'id' => Uuid::fromHexToBytes($revisionId),
             ],
         );
@@ -994,6 +994,7 @@ class LayoutRevisionServiceTest extends TestCase
             'name' => 'revision-' . $id,
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => $this->tree($elementIds),
         ]], $this->context);
 

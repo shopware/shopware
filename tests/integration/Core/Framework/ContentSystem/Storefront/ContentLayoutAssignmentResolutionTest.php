@@ -245,6 +245,7 @@ class ContentLayoutAssignmentResolutionTest extends TestCase
             'name' => $layoutKey,
             'version' => '1.0.0',
             'rootSource' => $rootSource,
+            'rootAssociations' => [],
             'layout' => [[
                 'id' => $this->ids->create($layoutKey . '-root'),
                 'component' => 'Sw:Grid:Container',

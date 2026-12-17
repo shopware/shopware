@@ -77,7 +77,7 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * @return array{draft: LayoutDraft, layout: list<StoredElement>}
+     * @return array{draft: LayoutDraft, layout: list<StoredElement>, rootAssociations: list<string>}
      */
     public function getDraft(string $layoutId, string $draftId): array
     {
@@ -142,8 +142,9 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * Writes the `layout` column of each row as its new live revision, a child of the live revision the row names
-     * in `expectedHeadRevisionId`; a row naming `null` creates the layout from `fields`. Every existing layout
+     * Writes the `layout` and `root_associations` columns of each row, from the row's `layout` tree, as its new live
+     * revision, a child of the live revision the row names in `expectedHeadRevisionId`; a row naming `null` creates
+     * the layout from `fields`. Every existing layout
      * is locked before anything is read, a creating row takes no row lock, and all rows commit together, so one
      * stale token, one missing layout or one tree the write gate refuses writes nothing. The pointer of a DAL
      * constraint violation names the row it rejects.
@@ -160,8 +161,8 @@ readonly class LayoutRevisionService
             foreach ($rows as $index => $row) {
                 try {
                     $written[$row['id']] = isset($existing[$row['id']])
-                        ? $this->replaceLive($row['id'], $row['expectedHeadRevisionId'], $row['layout']->roots, $row['fields'], $context)
-                        : $this->create($row['id'], $row['expectedHeadRevisionId'], $row['layout']->roots, $row['fields'], $context);
+                        ? $this->replaceLive($row['id'], $row['expectedHeadRevisionId'], $row['layout'], $row['fields'], $context)
+                        : $this->create($row['id'], $row['expectedHeadRevisionId'], $row['layout'], $row['fields'], $context);
                 } catch (WriteException $exception) {
                     throw $this->pointedAtRow($exception, $index);
                 }
@@ -176,13 +177,14 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * Writes the tree `$derive` makes from the live tree as the new live revision, like {@see write()}. The live
-     * revision is checked before `$derive` runs. `$systemScope` writes without the caller's ACL checks, for an
-     * operation that checked its own privilege. Answers the tree the column now holds, after the write boundary.
+     * Writes the tree `$derive` makes from the live tree and root associations as the new live revision, like
+     * {@see write()}. The live revision is checked before `$derive` runs. `$systemScope` writes without the caller's
+     * ACL checks, for an operation that checked its own privilege. Answers the tree and the root associations the
+     * row now holds, after the write boundary.
      *
-     * @param \Closure(list<StoredElement>): StoredTree $derive
+     * @param \Closure(list<StoredElement>, list<string>): StoredTree $derive
      *
-     * @return array{revisionId: string, layout: list<StoredElement>}
+     * @return array{revisionId: string, layout: list<StoredElement>, rootAssociations: list<string>}
      */
     public function edit(string $layoutId, string $expectedHeadRevisionId, \Closure $derive, bool $systemScope, Context $context): array
     {
@@ -191,10 +193,11 @@ readonly class LayoutRevisionService
                 throw ContentSystemException::layoutVersionConflict($layoutId);
             }
 
-            $tree = $derive($this->tree($layoutId, $live))->roots;
+            $current = $this->tree($layoutId, $live);
+            $tree = $derive($current['layout'], $current['rootAssociations']);
             $written = $this->writeLive($layoutId, $live, $live, $tree, [], $systemScope ? Context::SYSTEM_SCOPE : self::WRITE_SCOPE, $context, publish: false, forward: true);
 
-            return ['revisionId' => $written, 'layout' => $this->tree($layoutId, $written)];
+            return ['revisionId' => $written, ...$this->tree($layoutId, $written)];
         });
 
         $this->invalidate([$layoutId]);
@@ -221,17 +224,18 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * Appends the tree `$derive` makes from the draft head, admitted like a layout write without its resolvability
-     * step. The head is checked before `$derive` runs, so a derivation never works on a head its caller has not seen.
+     * Appends the tree `$derive` makes from the draft head's tree and root associations, admitted like a layout write
+     * without its resolvability step, with the root associations `$derive` answers. The head is checked before
+     * `$derive` runs, so a derivation never works on a head its caller has not seen.
      *
-     * @param \Closure(list<StoredElement>): StoredTree $derive
+     * @param \Closure(list<StoredElement>, list<string>): StoredTree $derive
      *
-     * @return array{revision: LayoutRevision, draft: LayoutDraft, layout: list<StoredElement>}
+     * @return array{revision: LayoutRevision, draft: LayoutDraft, layout: list<StoredElement>, rootAssociations: list<string>}
      */
     public function appendRevision(string $layoutId, string $draftId, string $expectedHeadRevisionId, \Closure $derive, Context $context): array
     {
         return $this->locked($layoutId, function (string $live) use ($layoutId, $draftId, $expectedHeadRevisionId, $derive, $context): array {
-            $appended = $this->append($layoutId, $draftId, $expectedHeadRevisionId, fn (array $head): array => $this->admit($derive($head)), $context);
+            $appended = $this->append($layoutId, $draftId, $expectedHeadRevisionId, fn (array $head, array $rootAssociations): StoredTree => $this->admit($derive($head, $rootAssociations)), $context);
             $this->compact($layoutId, $live);
 
             return $appended;
@@ -263,7 +267,8 @@ readonly class LayoutRevisionService
             }
 
             $this->store->deleteDraft($layoutId, $draftId);
-            $this->writeLive($layoutId, $live, $draft->head, $this->tree($layoutId, $draft->head), [], self::WRITE_SCOPE, $context, publish: true, forward: $graph->isAncestorOrSelf($live, $draft->head));
+            $head = $this->tree($layoutId, $draft->head);
+            $this->writeLive($layoutId, $live, $draft->head, new StoredTree($head['layout'], null, $head['rootAssociations']), [], self::WRITE_SCOPE, $context, publish: true, forward: $graph->isAncestorOrSelf($live, $draft->head));
         });
 
         $this->invalidate([$layoutId]);
@@ -286,15 +291,14 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * Writes `$tree` to the `layout` column and makes the revision it stores live. The pointer moves before the DAL
-     * write, onto the revision that write will store, since a deadlock on the unique live index is retried only until
-     * that write has run its callbacks. `$publish` marks a draft publication, whose `$parentId` is the draft head
-     * holding `$tree`.
+     * Writes the forest of `$tree` to the `layout` column and its root associations to the `root_associations` column
+     * in one update, and makes the revision it stores live. The pointer moves before the DAL write, onto the revision
+     * that write will store, since a deadlock on the unique live index is retried only until that write has run its
+     * callbacks. `$publish` marks a draft publication, whose `$parentId` is the draft head holding `$tree`.
      *
-     * @param list<StoredElement> $tree
      * @param array<string, mixed> $fields
      */
-    private function writeLive(string $layoutId, string $live, string $parentId, array $tree, array $fields, string $scope, Context $context, bool $publish, bool $forward): string
+    private function writeLive(string $layoutId, string $live, string $parentId, StoredTree $tree, array $fields, string $scope, Context $context, bool $publish, bool $forward): string
     {
         $predicted = $this->storePredictedRevision($layoutId, $parentId, $publish, $tree, $context) ?? $live;
 
@@ -303,7 +307,7 @@ readonly class LayoutRevisionService
         }
 
         $context->scope($scope, fn (Context $scoped): EntityWrittenContainerEvent => $this->contentLayoutRepository->update(
-            [[...$fields, 'id' => $layoutId, ContentLayoutDefinition::LAYOUT_FIELD => $tree]],
+            [[...$fields, 'id' => $layoutId, ContentLayoutDefinition::LAYOUT_FIELD => $tree->roots, 'rootAssociations' => $tree->rootAssociations]],
             $scoped,
         ));
 
@@ -327,18 +331,16 @@ readonly class LayoutRevisionService
      * column looking like a system-scope write, which the next write adopts and every other open draft then conflicts
      * with. A tree the boundary rejects has no prediction, `$parentId` when publishing and `null` otherwise, and is
      * left to the DAL write, which rejects it as a layout write.
-     *
-     * @param list<StoredElement> $tree
      */
-    private function storePredictedRevision(string $layoutId, string $parentId, bool $publish, array $tree, Context $context): ?string
+    private function storePredictedRevision(string $layoutId, string $parentId, bool $publish, StoredTree $tree, Context $context): ?string
     {
         try {
-            $written = $this->admission->normalize(new StoredTree($tree), ContentLayoutDefinition::LAYOUT_FIELD, null, '')->roots;
+            $written = $this->admission->normalize($tree, ContentLayoutDefinition::LAYOUT_FIELD, null, '');
         } catch (WriteConstraintViolationException) {
             return $publish ? $parentId : null;
         }
 
-        if ($publish && $this->treeCodec->encodeToJson(new StoredTree($written)) === $this->treeCodec->encodeToJson(new StoredTree($tree))) {
+        if ($publish && $this->treeCodec->encodeToJson($written->roots) === $this->treeCodec->encodeToJson($tree->roots)) {
             return $parentId;
         }
 
@@ -349,10 +351,9 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * @param list<StoredElement> $tree
      * @param array<string, mixed> $fields
      */
-    private function replaceLive(string $layoutId, ?string $expectedHeadRevisionId, array $tree, array $fields, Context $context): string
+    private function replaceLive(string $layoutId, ?string $expectedHeadRevisionId, StoredTree $tree, array $fields, Context $context): string
     {
         $live = $this->reconcile($layoutId);
 
@@ -364,17 +365,16 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * @param list<StoredElement> $tree
      * @param array<string, mixed> $fields
      */
-    private function create(string $layoutId, ?string $expectedHeadRevisionId, array $tree, array $fields, Context $context): string
+    private function create(string $layoutId, ?string $expectedHeadRevisionId, StoredTree $tree, array $fields, Context $context): string
     {
         if ($expectedHeadRevisionId !== null) {
             throw ContentSystemException::contentLayoutNotFound($layoutId);
         }
 
         $context->scope(self::WRITE_SCOPE, fn (Context $scoped): EntityWrittenContainerEvent => $this->contentLayoutRepository->create(
-            [[...$fields, 'id' => $layoutId, ContentLayoutDefinition::LAYOUT_FIELD => $tree]],
+            [[...$fields, 'id' => $layoutId, ContentLayoutDefinition::LAYOUT_FIELD => $tree->roots, 'rootAssociations' => $tree->rootAssociations]],
             $scoped,
         ));
 
@@ -458,9 +458,9 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * @param \Closure(list<StoredElement>): list<StoredElement> $admitted
+     * @param \Closure(list<StoredElement>, list<string>): StoredTree $admitted
      *
-     * @return array{revision: LayoutRevision, draft: LayoutDraft, layout: list<StoredElement>}
+     * @return array{revision: LayoutRevision, draft: LayoutDraft, layout: list<StoredElement>, rootAssociations: list<string>}
      */
     private function append(string $layoutId, string $draftId, string $expectedHeadRevisionId, \Closure $admitted, Context $context): array
     {
@@ -470,7 +470,8 @@ readonly class LayoutRevisionService
             throw ContentSystemException::layoutVersionConflict($layoutId);
         }
 
-        $tree = $admitted($this->tree($layoutId, $draft->head));
+        $head = $this->tree($layoutId, $draft->head);
+        $tree = $admitted($head['layout'], $head['rootAssociations']);
 
         $now = $this->now();
         $revision = new LayoutRevision(Uuid::randomHex(), $draft->head, $now, $this->userId($context));
@@ -479,18 +480,18 @@ readonly class LayoutRevisionService
         $this->store->insertRevision($layoutId, $revision, $tree);
         $this->store->saveDraft($layoutId, $draft);
 
-        return ['revision' => $revision, 'draft' => $draft, 'layout' => $tree];
+        return ['revision' => $revision, 'draft' => $draft, 'layout' => $tree->roots, 'rootAssociations' => $tree->rootAssociations];
     }
 
     /**
-     * @return list<StoredElement>
+     * The admitted forest of `$tree`, with its root associations.
      */
-    private function admit(StoredTree $tree): array
+    private function admit(StoredTree $tree): StoredTree
     {
         $field = $this->contentLayoutRepository->getDefinition()->getField(ContentLayoutDefinition::LAYOUT_FIELD);
         \assert($field !== null);
 
-        return $this->admission->admit($tree, ContentLayoutDefinition::LAYOUT_FIELD, $field->is(Required::class));
+        return $tree->withRoots($this->admission->admit($tree, ContentLayoutDefinition::LAYOUT_FIELD, $field->is(Required::class)));
     }
 
     /**
@@ -553,7 +554,7 @@ readonly class LayoutRevisionService
     }
 
     /**
-     * @return list<StoredElement>
+     * @return array{layout: list<StoredElement>, rootAssociations: list<string>}
      */
     private function tree(string $layoutId, string $revisionId): array
     {

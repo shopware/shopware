@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem\Validation;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\DiagnosticsReport;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Resolution\ProvidedContext;
 use Shopware\Core\Framework\Log\Package;
 
@@ -39,7 +40,7 @@ class LayoutGate
      */
     public function wellFormedness(array $tree): DiagnosticsReport
     {
-        return $this->diagnostics->analyze($tree, null)->report;
+        return $this->diagnostics->analyze(new StoredTree($tree, null, []), null)->report;
     }
 
     /**
@@ -50,6 +51,6 @@ class LayoutGate
      */
     public function resolvability(array $tree, array $providedRootContext, ?string $rootSource = null): DiagnosticsReport
     {
-        return $this->diagnostics->analyze($tree, $providedRootContext, $rootSource, reportMappingProblems: false)->report;
+        return $this->diagnostics->analyze(new StoredTree($tree, $rootSource, []), $providedRootContext, reportMappingProblems: false)->report;
     }
 }

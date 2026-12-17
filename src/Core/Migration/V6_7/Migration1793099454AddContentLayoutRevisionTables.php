@@ -30,6 +30,7 @@ class Migration1793099454AddContentLayoutRevisionTables extends MigrationStep
                 `content_layout_id` BINARY(16) NOT NULL,
                 `parent_id` BINARY(16) NULL,
                 `layout` JSON NOT NULL,
+                `root_associations` JSON NOT NULL,
                 `created_by_id` BINARY(16) NULL,
                 `published_at` DATETIME(3) NULL,
                 `published_by_id` BINARY(16) NULL,
@@ -42,6 +43,7 @@ class Migration1793099454AddContentLayoutRevisionTables extends MigrationStep
                 KEY `idx.content_layout_revision.content_layout_id` (`content_layout_id`, `created_at`),
                 UNIQUE KEY `uniq.content_layout_revision.live_content_layout_id` (`live_content_layout_id`),
                 CONSTRAINT `json.content_layout_revision.layout` CHECK (JSON_VALID(`layout`)),
+                CONSTRAINT `json.content_layout_revision.root_associations` CHECK (JSON_VALID(`root_associations`)),
                 CONSTRAINT `fk.content_layout_revision.content_layout_id`
                     FOREIGN KEY (`content_layout_id`) REFERENCES `content_layout` (`id`)
                     ON DELETE CASCADE ON UPDATE CASCADE,

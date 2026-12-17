@@ -194,6 +194,7 @@ class ProductVariantSelectionTest extends TestCase
             'name' => 'variant-selection',
             'version' => '1',
             'rootSource' => 'product',
+            'rootAssociations' => [],
             'layout' => [[
                 'id' => $this->ids->get('grid'),
                 'component' => 'Sw:Grid:Container',

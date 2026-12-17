@@ -38,7 +38,7 @@ class TranslateElementTest extends TestCase
     #[TestDox('writes $_dataName exactly as supplied')]
     public function testWritesATypedLanguageMapAsSupplied(string $key, array $map): void
     {
-        $result = (new TranslateElement($this->registry(), 'block-a', [$key => $map]))->apply(new StoredTree([$this->target()]));
+        $result = (new TranslateElement($this->registry(), 'block-a', [$key => $map]))->apply(new StoredTree([$this->target()], null, []));
 
         static::assertSame($map, $this->propertiesOf($result, 'block-a')[$key]);
     }
@@ -64,7 +64,7 @@ class TranslateElementTest extends TestCase
     {
         $map = [$this->german() => 'Herbstschlussverkauf'];
 
-        $result = (new TranslateElement($this->registry(), 'block-a', ['label' => $map]))->apply(new StoredTree([$this->target()]));
+        $result = (new TranslateElement($this->registry(), 'block-a', ['label' => $map]))->apply(new StoredTree([$this->target()], null, []));
 
         static::assertSame($map, $this->propertiesOf($result, 'block-a')['label']);
     }
@@ -76,7 +76,7 @@ class TranslateElementTest extends TestCase
         $teaser = [Defaults::LANGUAGE_SYSTEM => 'Save now', $this->german() => 'Jetzt sparen'];
 
         $result = (new TranslateElement($this->registry(), 'block-a', ['label' => $label, 'teaser' => $teaser]))
-            ->apply(new StoredTree([$this->target()]));
+            ->apply(new StoredTree([$this->target()], null, []));
 
         static::assertEquals(
             ['label' => $label, 'teaser' => $teaser, 'headline' => 'Old', 'mediaId' => 'm-1'],
@@ -88,7 +88,7 @@ class TranslateElementTest extends TestCase
     public function testAffectedIsOnlyTheTarget(): void
     {
         $translate = new TranslateElement($this->registry(), 'block-a', ['label' => [Defaults::LANGUAGE_SYSTEM => 'New']]);
-        $translate->apply(new StoredTree([$this->target(), StoredElementBuilder::create(self::TYPE, 'block-b')->build()]));
+        $translate->apply(new StoredTree([$this->target(), StoredElementBuilder::create(self::TYPE, 'block-b')->build()], null, []));
 
         static::assertSame(['block-a'], $translate->affected());
     }
@@ -97,7 +97,7 @@ class TranslateElementTest extends TestCase
     public function testCreatesNothing(): void
     {
         $translate = new TranslateElement($this->registry(), 'block-a', ['label' => [Defaults::LANGUAGE_SYSTEM => 'New']]);
-        $translate->apply(new StoredTree([$this->target()]));
+        $translate->apply(new StoredTree([$this->target()], null, []));
 
         static::assertSame([], $translate->created());
     }
@@ -121,7 +121,7 @@ class TranslateElementTest extends TestCase
             ->build();
         $translate = new TranslateElement($this->registry(), 'block-a', ['label' => [Defaults::LANGUAGE_SYSTEM => 'New']]);
 
-        $result = $translate->apply(new StoredTree([$target]));
+        $result = $translate->apply(new StoredTree([$target], null, []));
 
         $translated = $result->find('block-a');
         static::assertInstanceOf(StoredElement::class, $translated);
@@ -139,7 +139,7 @@ class TranslateElementTest extends TestCase
         $translate = new TranslateElement($this->registry(), 'ghost', ['label' => [Defaults::LANGUAGE_SYSTEM => 'New']]);
 
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('ghost'));
-        $translate->apply(new StoredTree([$this->target()]));
+        $translate->apply(new StoredTree([$this->target()], null, []));
     }
 
     #[TestDox('rejects an element whose component is not a registered type with a 400')]
@@ -149,7 +149,7 @@ class TranslateElementTest extends TestCase
         $translate = new TranslateElement($this->registry(), 'block-a', ['label' => [Defaults::LANGUAGE_SYSTEM => 'New']]);
 
         $this->expectExceptionObject(ContentSystemException::mutationUnknownType('Sw:Test:Ghost'));
-        $translate->apply(new StoredTree([$element]));
+        $translate->apply(new StoredTree([$element], null, []));
     }
 
     #[DataProvider('notTranslatableKeyProvider')]
@@ -159,7 +159,7 @@ class TranslateElementTest extends TestCase
         $translate = new TranslateElement($this->registry(), 'block-a', [$key => [Defaults::LANGUAGE_SYSTEM => 'New']]);
 
         $this->expectExceptionObject(ContentSystemException::mutationPropertyNotTranslatable('block-a', $key));
-        $translate->apply(new StoredTree([$this->target()]));
+        $translate->apply(new StoredTree([$this->target()], null, []));
     }
 
     /**
@@ -190,7 +190,7 @@ class TranslateElementTest extends TestCase
         $translate = new TranslateElement($this->registry(), 'block-a', $values);
 
         $this->expectExceptionObject($expected);
-        $translate->apply(new StoredTree([$this->target()]));
+        $translate->apply(new StoredTree([$this->target()], null, []));
     }
 
     /**
@@ -250,7 +250,7 @@ class TranslateElementTest extends TestCase
         $translate = new TranslateElement($this->registry(), 'block-a', ['label' => [Defaults::LANGUAGE_SYSTEM => \INF]]);
 
         try {
-            $translate->apply(new StoredTree([$this->target()]));
+            $translate->apply(new StoredTree([$this->target()], null, []));
             static::fail('Expected the non-finite float to be rejected.');
         } catch (ContentSystemException $exception) {
             static::assertSame(400, $exception->getStatusCode());
@@ -268,7 +268,7 @@ class TranslateElementTest extends TestCase
         $translate = new TranslateElement($this->registry(), 'block-a', ['label' => $map]);
 
         $this->expectExceptionObject(ContentSystemException::mutationPropertyLanguageKeyInvalid('block-a', 'label', $rejectedKey));
-        $translate->apply(new StoredTree([$this->target()]));
+        $translate->apply(new StoredTree([$this->target()], null, []));
     }
 
     /**
@@ -312,7 +312,7 @@ class TranslateElementTest extends TestCase
         $translate = new TranslateElement($this->registry(), 'block-a', $values);
 
         $this->expectExceptionObject($expected);
-        $translate->apply(new StoredTree([$this->target()]));
+        $translate->apply(new StoredTree([$this->target()], null, []));
     }
 
     /**

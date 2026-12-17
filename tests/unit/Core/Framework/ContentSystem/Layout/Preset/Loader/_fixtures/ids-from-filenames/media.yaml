@@ -1,4 +1,5 @@
 name: Media
+rootAssociations: []
 layout: []
 description: 'A preset.'
 icon: regular-circle

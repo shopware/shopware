@@ -10,6 +10,7 @@ use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\Api\ContentDiagnoseController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentDiagnoseRequest;
 use Shopware\Core\Framework\ContentSystem\Api\DraftLayoutDecoder;
+use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\DiagnosticsReport;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutAnalysis;
@@ -28,9 +29,11 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\BoxSpacingNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\ElementStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Registry\AbstractContentSystemStyleOptionRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingTypeCompatibility;
 use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystemMappingCandidateRegistry;
@@ -143,7 +146,7 @@ class ContentDiagnoseControllerTest extends TestCase
         $threadedRootContext = 'unset';
         $diagnostics = static::createStub(LayoutDiagnostics::class);
         $diagnostics->method('analyze')->willReturnCallback(
-            function (array $tree, ?array $analyzedRootContext) use (&$threadedRootContext): LayoutAnalysis {
+            function (StoredTree $layout, ?array $analyzedRootContext) use (&$threadedRootContext): LayoutAnalysis {
                 $threadedRootContext = $analyzedRootContext;
 
                 return new LayoutAnalysis(new DiagnosticsReport([]), []);
@@ -173,8 +176,8 @@ class ContentDiagnoseControllerTest extends TestCase
         $threadedRootSource = 'unset';
         $diagnostics = static::createStub(LayoutDiagnostics::class);
         $diagnostics->method('analyze')->willReturnCallback(
-            function (array $tree, ?array $rootContext, ?string $rootSource) use (&$threadedRootSource): LayoutAnalysis {
-                $threadedRootSource = $rootSource;
+            function (StoredTree $layout) use (&$threadedRootSource): LayoutAnalysis {
+                $threadedRootSource = $layout->rootSource;
 
                 return new LayoutAnalysis(new DiagnosticsReport([]), []);
             }
@@ -365,6 +368,7 @@ class ContentDiagnoseControllerTest extends TestCase
             static::createStub(LanguageLoaderInterface::class),
             new MappingConsumers(),
             $mappingInspector,
+            new MappingAssociationResolver(static::createStub(AbstractContentSystemMappingCandidateRegistry::class), static::createStub(AbstractContentSystemBindingSpecificationRegistry::class)),
         );
     }
 

@@ -80,7 +80,7 @@ readonly class ContentLayoutWriteController
     private function decode(array $layout, string $writePath): StoredTree
     {
         try {
-            return $this->treeCodec->decode($layout);
+            return new StoredTree($this->treeCodec->decode($layout), null, []);
         } catch (ContentSystemException $exception) {
             if (!ContentSystemException::isClientDefect($exception)) {
                 throw $exception;

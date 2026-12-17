@@ -10,6 +10,7 @@ use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\Violation;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\ViolationCode;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
@@ -97,7 +98,7 @@ class BindingConvenienceLayerExtensionParityTest extends TestCase
     #[TestDox('gates once per unfilled required propertyReference input for the test loader wiring; the defaulted key never gates')]
     public function testUnfilledRequiredInputsGatePerRequiredKey(): void
     {
-        $report = $this->diagnostics()->analyze([$this->wiredImage([])], [])->report;
+        $report = $this->diagnostics()->analyze(new StoredTree([$this->wiredImage([])], null, []), [])->report;
 
         static::assertFalse($report->isResolvable());
 
@@ -116,7 +117,7 @@ class BindingConvenienceLayerExtensionParityTest extends TestCase
     #[TestDox('gates only the unfilled required input when one of the two required inputs carries a value')]
     public function testGatesOnlyUnfilledRequiredKeyWhenOneRequiredInputFilled(): void
     {
-        $report = $this->diagnostics()->analyze([$this->wiredImage(['loading' => 'eager'])], [])->report;
+        $report = $this->diagnostics()->analyze(new StoredTree([$this->wiredImage(['loading' => 'eager'])], null, []), [])->report;
 
         static::assertFalse($report->isResolvable());
 
@@ -134,7 +135,7 @@ class BindingConvenienceLayerExtensionParityTest extends TestCase
     #[TestDox('raises no unfilled_required_input for the test loader wiring once both required inputs carry a value')]
     public function testNoUnfilledRequiredInputWhenTestLoaderInputsFilled(): void
     {
-        $report = $this->diagnostics()->analyze([$this->wiredImage(['loading' => 'eager', 'height' => 'auto'])], [])->report;
+        $report = $this->diagnostics()->analyze(new StoredTree([$this->wiredImage(['loading' => 'eager', 'height' => 'auto'])], null, []), [])->report;
 
         static::assertTrue($report->isResolvable());
         static::assertSame([], $report->bindingErrors());

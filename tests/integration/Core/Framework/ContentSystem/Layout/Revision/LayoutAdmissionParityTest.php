@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
@@ -135,10 +136,10 @@ class LayoutAdmissionParityTest extends TestCase
     {
         $service = static::getContainer()->get(LayoutRevisionService::class);
         $draft = $service->createDraft($layoutId, $this->context);
-        $decoded = static::getContainer()->get(StoredTreeCodec::class)->decode($tree);
+        $decoded = new StoredTree(static::getContainer()->get(StoredTreeCodec::class)->decode($tree), null, []);
 
         try {
-            $service->appendRevision($layoutId, $draft->id, $draft->head, static fn () => $decoded, $this->context);
+            $service->appendRevision($layoutId, $draft->id, $draft->head, static fn (): StoredTree => $decoded, $this->context);
         } catch (WriteConstraintViolationException $exception) {
             return $this->violations($exception);
         }
@@ -169,6 +170,7 @@ class LayoutAdmissionParityTest extends TestCase
             'name' => 'admission-parity-' . $id,
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => [self::element('live')],
         ]], $this->context);
 

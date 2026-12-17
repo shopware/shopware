@@ -7,6 +7,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Content\Media\MediaEntity;
+use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
+use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\DiagnosticsReport;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutAnalysis;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
@@ -14,6 +16,7 @@ use Shopware\Core\Framework\ContentSystem\Hydration\DataContext\ContextType;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\DataRequirement\DataRequirement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
@@ -23,18 +26,22 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\DefaultMappingSeeder;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingTypeCompatibility;
 use Shopware\Core\Framework\ContentSystem\Mapping\Provider\AbstractMappingCandidateProvider;
+use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystemMappingCandidateRegistry;
 use Shopware\Core\Framework\ContentSystem\Mapping\Registry\ContentSystemMappingCandidateRegistry;
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\ContentSystem\Mutation\ContextConsumerMirror;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationPipeline;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\DuplicateElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\WrapElements;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfig;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeRegistry;
@@ -56,13 +63,13 @@ class DefaultMappingSeederTest extends TestCase
             dataRequirements: ['selectedMedia' => new DataRequirement('selectedMedia', 'entity', new StubLoaderConfig())],
         );
 
-        $seeded = $seeder->seed(new StoredTree([$element], 'product'), [$element->id]);
+        $seeded = $seeder->seed(new StoredTree([$element], 'product', []), [$element->id]);
         static::assertSame('product', $seeded->rootSource);
         $mapped = $seeded->roots[0];
         static::assertSame($source->jsonSerialize(), $mapped->contextDefinitions->getAllConsumers()['media']->source?->jsonSerialize());
         static::assertSame($element->dataRequirements, $mapped->dataRequirements);
 
-        $otherLayout = $seeder->seed(new StoredTree([$element], 'category'), [$element->id])->roots[0];
+        $otherLayout = $seeder->seed(new StoredTree([$element], 'category', []), [$element->id])->roots[0];
         static::assertSame([], $otherLayout->contextDefinitions->getAllConsumers());
     }
 
@@ -72,9 +79,9 @@ class DefaultMappingSeederTest extends TestCase
         $element = new StoredElement('element-1', 'test:Media');
         $diagnostics = static::createStub(LayoutDiagnostics::class);
         $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
-        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $seeder);
+        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $seeder, new RootAssociationResolver(static::createStub(RootSourceRegistry::class), static::createStub(DefinitionInstanceRegistry::class), static::createStub(SalesChannelDefinitionInstanceRegistry::class)), new MappingAssociationResolver(static::createStub(AbstractContentSystemMappingCandidateRegistry::class), static::createStub(AbstractContentSystemBindingSpecificationRegistry::class)));
 
-        $result = $pipeline->run(new DuplicateElement($element->id), new StoredTree([$element], 'product'), null);
+        $result = $pipeline->run(new DuplicateElement($element->id), new StoredTree([$element], 'product', []), null);
 
         static::assertCount(2, $result->layout->roots);
         static::assertSame([], $result->layout->roots[0]->contextDefinitions->getAllConsumers());
@@ -95,7 +102,7 @@ class DefaultMappingSeederTest extends TestCase
             )
             ->build();
 
-        $seeded = $this->seeder($source)->seed(new StoredTree([$element], 'product'), [$element->id]);
+        $seeded = $this->seeder($source)->seed(new StoredTree([$element], 'product', []), [$element->id]);
 
         static::assertSame($element->contextDefinitions->getAllConsumers(), $seeded->roots[0]->contextDefinitions->getAllConsumers());
     }
@@ -119,7 +126,7 @@ class DefaultMappingSeederTest extends TestCase
             ->withConsumer('media.url', ContextType::Single, propertyAlias: 'thumbnail')
             ->build();
 
-        $seeded = $this->seeder($source)->seed(new StoredTree([$element], 'product'), [$element->id]);
+        $seeded = $this->seeder($source)->seed(new StoredTree([$element], 'product', []), [$element->id]);
 
         $consumers = $seeded->roots[0]->contextDefinitions->getAllConsumers();
         static::assertCount(2, $consumers);
@@ -134,9 +141,9 @@ class DefaultMappingSeederTest extends TestCase
         $child = new StoredElement('existing-child', 'test:Media');
         $diagnostics = static::createStub(LayoutDiagnostics::class);
         $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
-        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $this->seeder($source));
+        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $this->seeder($source), new RootAssociationResolver(static::createStub(RootSourceRegistry::class), static::createStub(DefinitionInstanceRegistry::class), static::createStub(SalesChannelDefinitionInstanceRegistry::class)), new MappingAssociationResolver(static::createStub(AbstractContentSystemMappingCandidateRegistry::class), static::createStub(AbstractContentSystemBindingSpecificationRegistry::class)));
 
-        $result = $pipeline->run(new WrapElements($registry, [$child->id], 'test:Media', 'content'), new StoredTree([$child], 'product'), null);
+        $result = $pipeline->run(new WrapElements($registry, [$child->id], 'test:Media', 'content'), new StoredTree([$child], 'product', []), null);
 
         $container = $result->layout->roots[0];
         static::assertNotSame($child->id, $container->id);
@@ -150,7 +157,7 @@ class DefaultMappingSeederTest extends TestCase
         $source = MappingSourceReference::root('product', 'cover');
         $element = new StoredElement('element-1', 'test:Media');
 
-        $result = $this->seeder($source, valueType: MediaEntity::class, propertyType: 'string')->seed(new StoredTree([$element], 'product'), [$element->id]);
+        $result = $this->seeder($source, valueType: MediaEntity::class, propertyType: 'string')->seed(new StoredTree([$element], 'product', []), [$element->id]);
 
         static::assertSame([], $result->roots[0]->contextDefinitions->getAllConsumers());
     }
@@ -160,7 +167,7 @@ class DefaultMappingSeederTest extends TestCase
         $source = MappingSourceReference::root('product', 'cover');
         $element = new StoredElement('element-1', 'test:Media');
 
-        $result = $this->seeder($source, mappable: false)->seed(new StoredTree([$element], 'product'), [$element->id]);
+        $result = $this->seeder($source, mappable: false)->seed(new StoredTree([$element], 'product', []), [$element->id]);
 
         static::assertSame([], $result->roots[0]->contextDefinitions->getAllConsumers());
     }
@@ -171,7 +178,7 @@ class DefaultMappingSeederTest extends TestCase
         $child = new StoredElement('child', 'test:Media');
         $parent = new StoredElement('parent', 'test:Media', slots: ['content' => [$child]]);
 
-        $result = $this->seeder($source)->seed(new StoredTree([$parent], 'product'), [$child->id]);
+        $result = $this->seeder($source)->seed(new StoredTree([$parent], 'product', []), [$child->id]);
 
         static::assertSame([], $result->roots[0]->contextDefinitions->getAllConsumers());
         static::assertSame($source, $result->roots[0]->slots['content'][0]->contextDefinitions->getAllConsumers()['media']->source);
@@ -181,7 +188,7 @@ class DefaultMappingSeederTest extends TestCase
     public function testDoesNotSeedWithoutARootSource(?string $rootSource): void
     {
         $element = new StoredElement('element-1', 'test:Media');
-        $tree = new StoredTree([$element], $rootSource);
+        $tree = new StoredTree([$element], $rootSource, []);
 
         static::assertSame($tree, $this->seeder(MappingSourceReference::root('product', 'cover'))->seed($tree, [$element->id]));
         static::assertSame([], $tree->roots[0]->contextDefinitions->getAllConsumers());
@@ -198,7 +205,7 @@ class DefaultMappingSeederTest extends TestCase
 
     public function testReturnsTheOriginalTreeWhenNoElementsWereScaffolded(): void
     {
-        $tree = new StoredTree([new StoredElement('element-1', 'test:Media')], 'product');
+        $tree = new StoredTree([new StoredElement('element-1', 'test:Media')], 'product', []);
 
         static::assertSame($tree, $this->seeder(MappingSourceReference::root('product', 'cover'))->seed($tree, []));
     }

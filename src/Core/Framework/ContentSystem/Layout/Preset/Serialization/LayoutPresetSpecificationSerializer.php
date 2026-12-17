@@ -14,7 +14,7 @@ use Shopware\Core\Framework\Log\Package;
 class LayoutPresetSpecificationSerializer
 {
     /**
-     * @param array<string, mixed> $data Raw authoring structure with name/description/icon/illustration/category/priority/layout keys
+     * @param array<string, mixed> $data Raw authoring structure with name/description/icon/illustration/category/priority/layout/rootAssociations keys
      */
     public function denormalize(array $data): LayoutPresetSpecificationDto
     {
@@ -23,12 +23,14 @@ class LayoutPresetSpecificationSerializer
         $icon = $data['icon'] ?? null;
         /** @var list<array<string, mixed>> $layout */
         $layout = $data['layout'] ?? null;
+        $rootAssociations = $data['rootAssociations'] ?? null;
 
         return new LayoutPresetSpecificationDto(
             name: \is_string($name) ? $name : '',
             description: \is_string($description) ? $description : '',
             icon: \is_string($icon) ? $icon : '',
             layout: \is_array($layout) ? $layout : [],
+            rootAssociations: \is_array($rootAssociations) ? $rootAssociations : null,
             category: $data['category'] ?? null,
             priority: \array_key_exists('priority', $data) ? $data['priority'] : 0,
             illustration: $data['illustration'] ?? null,
@@ -47,6 +49,7 @@ class LayoutPresetSpecificationSerializer
             'description' => $dto->description,
             'icon' => $dto->icon,
             'layout' => $dto->layout,
+            'rootAssociations' => $dto->rootAssociations,
         ];
 
         if ($dto->nameSnippet !== null) {

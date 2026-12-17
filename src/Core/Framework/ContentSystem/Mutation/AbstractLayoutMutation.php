@@ -115,6 +115,22 @@ abstract class AbstractLayoutMutation implements LayoutMutation
     }
 
     /**
+     * @return list<string>
+     */
+    public function requestedRootAssociations(): array
+    {
+        return [];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function removedRootAssociations(): array
+    {
+        return [];
+    }
+
+    /**
      * The typed view of {@see StoredTree::locate()}: the same coordinates, as objects the ops can destructure
      * by name. The array the tree returns stays the single source; this adds no rule of its own.
      */
@@ -147,7 +163,7 @@ abstract class AbstractLayoutMutation implements LayoutMutation
      */
     protected function subtreeIds(StoredElement $node): array
     {
-        return (new StoredTree([$node]))->ids();
+        return (new StoredTree([$node], null, []))->ids();
     }
 
     /**

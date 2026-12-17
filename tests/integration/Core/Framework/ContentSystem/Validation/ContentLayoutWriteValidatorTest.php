@@ -465,6 +465,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
             'name' => 'gate-test',
             'version' => '1.0.0',
             'rootSource' => $rootSource,
+            'rootAssociations' => [],
             'layout' => $this->tree($component),
         ];
     }

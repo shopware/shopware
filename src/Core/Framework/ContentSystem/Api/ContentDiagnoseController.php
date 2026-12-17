@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem\Api;
 use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\DiagnosticsReport;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
@@ -50,7 +51,7 @@ class ContentDiagnoseController
 
         // resolveGated() has already rejected an unknown non-empty source. When no source is bound,
         // diagnostics still report inline tokens that require one; whole-field mappings remain unjudged.
-        $analysis = $this->diagnostics->analyze($tree, $rootContext, $rootSource);
+        $analysis = $this->diagnostics->analyze(new StoredTree($tree, $rootSource, []), $rootContext);
 
         $report = new DiagnosticsReport([...$decodeViolations, ...$analysis->report->violations]);
 

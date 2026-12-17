@@ -208,6 +208,7 @@ class AttachmentMappingStateTest extends TestCase
             'name' => 'Attachment preserves authored mapping state',
             'version' => '1.0.0',
             'rootSource' => 'product',
+            'rootAssociations' => [],
             'layout' => [['id' => 'existing-container', 'component' => 'Sw:Grid:Container']],
         ]], Context::createDefaultContext());
 

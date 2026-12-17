@@ -11,6 +11,7 @@ use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataContext\ContextType;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\DistributionStrategy;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Resolution\ProvidedContext;
 use Shopware\Core\Framework\ContentSystem\Validation\LayoutGate;
 use Shopware\Core\Framework\Log\Package;
@@ -31,7 +32,7 @@ class LayoutGateTest extends TestCase
         $diagnostics = static::createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->once())
             ->method('analyze')
-            ->with(static::identicalTo($tree), null)
+            ->with(static::equalTo(new StoredTree($tree, null, [])), null)
             ->willReturn(new LayoutAnalysis($report, []));
 
         $gate = new LayoutGate($diagnostics);
@@ -55,7 +56,7 @@ class LayoutGateTest extends TestCase
         $diagnostics = static::createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->once())
             ->method('analyze')
-            ->with(static::identicalTo($tree), static::identicalTo($rootContext), 'product', false)
+            ->with(static::equalTo(new StoredTree($tree, 'product', [])), static::identicalTo($rootContext), false)
             ->willReturn(new LayoutAnalysis($report, []));
 
         $gate = new LayoutGate($diagnostics);
@@ -72,7 +73,7 @@ class LayoutGateTest extends TestCase
         $diagnostics = static::createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->once())
             ->method('analyze')
-            ->with(static::identicalTo($tree), null)
+            ->with(static::equalTo(new StoredTree($tree, null, [])), null)
             ->willReturn(new LayoutAnalysis($report, []));
 
         $gate = new LayoutGate($diagnostics);
@@ -90,7 +91,7 @@ class LayoutGateTest extends TestCase
         $diagnostics = static::createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->once())
             ->method('analyze')
-            ->with(static::identicalTo($tree), static::identicalTo($rootContext), 'header', false)
+            ->with(static::equalTo(new StoredTree($tree, 'header', [])), static::identicalTo($rootContext), false)
             ->willReturn(new LayoutAnalysis($report, []));
 
         $gate = new LayoutGate($diagnostics);

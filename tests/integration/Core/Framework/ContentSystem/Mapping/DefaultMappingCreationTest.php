@@ -68,7 +68,7 @@ class DefaultMappingCreationTest extends TestCase
     {
         $id = Uuid::randomHex();
         $payload = $this->layoutPayload($id, [['id' => 'product-price', 'component' => self::COMPONENT]]);
-        $fields = array_diff_key($payload, ['id' => true, 'layout' => true]);
+        $fields = array_diff_key($payload, ['id' => true, 'layout' => true, 'rootAssociations' => true]);
 
         $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/write', ['rows' => [
             ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => $payload['layout'], 'fields' => $fields],
@@ -213,7 +213,7 @@ class DefaultMappingCreationTest extends TestCase
      */
     private function layoutPayload(string $id, array $tree): array
     {
-        return ['id' => $id, 'name' => 'Default mapping creation', 'version' => '1.0.0', 'rootSource' => 'product', 'layout' => $tree];
+        return ['id' => $id, 'name' => 'Default mapping creation', 'version' => '1.0.0', 'rootSource' => 'product', 'rootAssociations' => [], 'layout' => $tree];
     }
 
     /**

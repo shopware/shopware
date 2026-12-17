@@ -519,6 +519,7 @@ class ContentLayoutWriteControllerTest extends TestCase
             'name' => 'write-' . $id,
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => [['id' => 'live', 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []]],
         ]], Context::createDefaultContext());
 

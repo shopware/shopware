@@ -90,6 +90,7 @@ class LayoutRevisionStoreTest extends TestCase
             'name' => 'revision-store-' . $id,
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => [['id' => 'element', 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []]],
         ]], Context::createDefaultContext());
 

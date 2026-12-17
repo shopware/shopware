@@ -27,7 +27,7 @@ class AttachElementsTest extends TestCase
     #[TestDox('attaches every supplied element in order, aggregating affected and created across them')]
     public function testAttachesEveryElementInOrder(): void
     {
-        $tree = new StoredTree([new StoredElement('existing', 'Sw:Block')]);
+        $tree = new StoredTree([new StoredElement('existing', 'Sw:Block')], null, []);
         $elements = [
             new StoredElement('first', 'Sw:Card', [], [], [
                 'content' => [new StoredElement('child', 'Sw:Card')],
@@ -63,7 +63,7 @@ class AttachElementsTest extends TestCase
         ];
         $op = $this->op($elements, isNewScaffold: true);
 
-        $result = $op->apply(new StoredTree([]));
+        $result = $op->apply(new StoredTree([], null, []));
 
         static::assertSame([
             $result->roots[0]->id,
@@ -76,9 +76,9 @@ class AttachElementsTest extends TestCase
     public function testReapplyingReportsOnlyTheLastApplication(): void
     {
         $op = $this->op([new StoredElement('first', 'Sw:Block')], isNewScaffold: true);
-        $op->apply(new StoredTree([]));
+        $op->apply(new StoredTree([], null, []));
 
-        $result = $op->apply(new StoredTree([]));
+        $result = $op->apply(new StoredTree([], null, []));
 
         $expected = [$result->roots[0]->id];
         static::assertSame($expected, $op->affected());
@@ -91,7 +91,7 @@ class AttachElementsTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('parent', 'Sw:Block', [], [], [
             'content' => [new StoredElement('first', 'Sw:Card')],
-        ])]);
+        ])], null, []);
         $elements = [new StoredElement('a', 'Sw:Block'), new StoredElement('b', 'Sw:Card')];
 
         $result = $this->op($elements, 'parent', 'content', 0)->apply($tree);
@@ -109,7 +109,7 @@ class AttachElementsTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('parent', 'Sw:Block', [], [], [
             'content' => [new StoredElement('first', 'Sw:Card'), new StoredElement('last', 'Sw:Card')],
-        ])]);
+        ])], null, []);
         $elements = [new StoredElement('a', 'Sw:Block'), new StoredElement('b', 'Sw:Block')];
 
         $op = $this->op($elements, 'parent', 'content', 1);
@@ -124,13 +124,28 @@ class AttachElementsTest extends TestCase
     #[TestDox('leaves the tree untouched for an empty element list')]
     public function testEmptyListInsertsNothing(): void
     {
-        $tree = new StoredTree([new StoredElement('existing', 'Sw:Block')]);
+        $tree = new StoredTree([new StoredElement('existing', 'Sw:Block')], null, []);
         $op = $this->op([]);
 
         $result = $op->apply($tree);
 
         static::assertSame($tree, $result);
         static::assertSame([], $op->affected());
+    }
+
+    #[TestDox('requests the root associations of the preset it inserts and removes none')]
+    public function testRequestsThePresetRootAssociations(): void
+    {
+        $op = new AttachElements(
+            $this->registry(),
+            [new StoredElement('first', 'Sw:Block')],
+            ['manufacturer', 'manufacturer.media'],
+            static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
+            new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $this->registry()),
+        );
+
+        static::assertSame(['manufacturer', 'manufacturer.media'], $op->requestedRootAssociations());
+        static::assertSame([], $op->removedRootAssociations());
     }
 
     /**
@@ -153,13 +168,14 @@ class AttachElementsTest extends TestCase
         $op = new AttachElements(
             $this->registry(),
             [new StoredElement('first', 'Sw:Block'), new StoredElement('second', 'Sw:Card')],
+            [],
             $bindingRegistry,
             new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $this->registry()),
             isNewScaffold: $isNewScaffold,
         );
 
         $this->expectExceptionObject(ContentSystemException::bindingRootSourceNotScoped('core:Sw:Card', 'media', 'second', $rootSource));
-        $op->apply(new StoredTree([], $rootSource));
+        $op->apply(new StoredTree([], $rootSource, []));
     }
 
     /**
@@ -170,6 +186,7 @@ class AttachElementsTest extends TestCase
         return new AttachElements(
             $this->registry(),
             $elements,
+            [],
             static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
             new BindingApplicator(static::createStub(DataLoaderConfigSerializerProvider::class), $this->registry()),
             $parentElementId,

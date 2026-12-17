@@ -6,6 +6,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\DataLoaderConfigSerializerProvider;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoaderConfigSerializer;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredElementCodec;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
@@ -27,7 +28,7 @@ abstract class StoredElementCodecTestCase extends TestCase
     protected function codec(): StoredElementCodec
     {
         $locator = new ServiceLocator([
-            'entity' => static fn (): EntityLoaderConfigSerializer => new EntityLoaderConfigSerializer(),
+            'entity' => static fn (): EntityLoaderConfigSerializer => new EntityLoaderConfigSerializer(new RootAssociationPathRule()),
         ]);
 
         return new StoredElementCodec(new DataLoaderConfigSerializerProvider($locator));

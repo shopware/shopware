@@ -1,5 +1,6 @@
 name: 'Text block'
 category: ''
+rootAssociations: []
 layout: []
 description: 'A preset.'
 icon: regular-circle

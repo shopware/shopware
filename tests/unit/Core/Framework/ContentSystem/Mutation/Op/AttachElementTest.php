@@ -35,7 +35,7 @@ class AttachElementTest extends TestCase
     #[TestDox('appends the supplied subtree at the root with a server-minted id')]
     public function testAttachesAtRootWithMintedId(): void
     {
-        $tree = new StoredTree([new StoredElement('existing', 'Sw:Block')]);
+        $tree = new StoredTree([new StoredElement('existing', 'Sw:Block')], null, []);
 
         $result = $this->attach(new StoredElement('incoming', 'Sw:Card'))->apply($tree);
 
@@ -53,7 +53,7 @@ class AttachElementTest extends TestCase
             'content' => [new StoredElement('incoming-child', 'Sw:Card')],
         ]);
 
-        $result = $this->attach($incoming)->apply(new StoredTree([]));
+        $result = $this->attach($incoming)->apply(new StoredTree([], null, []));
 
         $attached = $result->roots[0];
         $child = $attached->slots['content'][0];
@@ -70,7 +70,7 @@ class AttachElementTest extends TestCase
         ]);
 
         $attach = $this->attach($incoming);
-        $result = $attach->apply(new StoredTree([]));
+        $result = $attach->apply(new StoredTree([], null, []));
 
         $attached = $result->roots[0];
         static::assertSame([$attached->id, $attached->slots['content'][0]->id], $attach->affected());
@@ -84,7 +84,7 @@ class AttachElementTest extends TestCase
         ]);
 
         $attach = $this->attach($incoming);
-        $result = $attach->apply(new StoredTree([]));
+        $result = $attach->apply(new StoredTree([], null, []));
 
         $attached = $result->roots[0];
         static::assertSame(
@@ -102,7 +102,7 @@ class AttachElementTest extends TestCase
         ]);
         $attach = $this->attach($incoming, isNewScaffold: true);
 
-        $result = $attach->apply(new StoredTree([]));
+        $result = $attach->apply(new StoredTree([], null, []));
 
         $attached = $result->roots[0];
         static::assertSame([$attached->id, $attached->slots['content'][0]->id], $attach->freshlyScaffolded());
@@ -113,7 +113,7 @@ class AttachElementTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('parent', 'Sw:Block', [], [], [
             'content' => [new StoredElement('first', 'Sw:Card')],
-        ])]);
+        ])], null, []);
 
         $result = $this->attach(new StoredElement('incoming', 'Sw:Card'), 'parent', 'content', 0)->apply($tree);
 
@@ -126,7 +126,7 @@ class AttachElementTest extends TestCase
     #[TestDox('clamps an out-of-range index, appending the supplied subtree to the end of the target list')]
     public function testAttachClampsOutOfRangeIndex(): void
     {
-        $tree = new StoredTree([new StoredElement('block-a', 'Sw:Card'), new StoredElement('block-b', 'Sw:Card')]);
+        $tree = new StoredTree([new StoredElement('block-a', 'Sw:Card'), new StoredElement('block-b', 'Sw:Card')], null, []);
 
         $result = $this->attach(new StoredElement('incoming', 'Sw:Card'), null, null, 99)->apply($tree);
 
@@ -142,7 +142,7 @@ class AttachElementTest extends TestCase
         $translations = [Defaults::LANGUAGE_SYSTEM => 'Autumn sale', $german => 'Herbstschlussverkauf'];
         $incoming = StoredElementBuilder::create('Sw:Card', 'incoming')->withProperty('text', $translations)->build();
 
-        $result = $this->attach($incoming)->apply(new StoredTree([]));
+        $result = $this->attach($incoming)->apply(new StoredTree([], null, []));
 
         $carried = $result->roots[0]->property('text');
         static::assertNotNull($carried);
@@ -180,7 +180,7 @@ class AttachElementTest extends TestCase
             $bindingRegistry,
             new BindingApplicator($serializers, static::createStub(AbstractContentSystemElementTypeRegistry::class)),
         );
-        $result = $attach->apply(new StoredTree([]));
+        $result = $attach->apply(new StoredTree([], null, []));
 
         $attached = $result->roots[0];
         $child = $attached->slots['content'][0];
@@ -217,14 +217,14 @@ class AttachElementTest extends TestCase
         );
 
         $this->expectExceptionObject(ContentSystemException::bindingRootSourceNotScoped('core:Sw:Card', 'media', $expectedElementId, $rootSource));
-        $attach->apply(new StoredTree([], $rootSource));
+        $attach->apply(new StoredTree([], $rootSource, []));
     }
 
     #[TestDox('detaches nothing: orphaned and dropped wiring stay empty')]
     public function testAttachDetachesNothing(): void
     {
         $attach = $this->attach(new StoredElement('incoming', 'Sw:Card'));
-        $attach->apply(new StoredTree([]));
+        $attach->apply(new StoredTree([], null, []));
 
         static::assertSame([], $attach->orphaned());
         static::assertSame([], $attach->droppedWiring());
@@ -236,7 +236,7 @@ class AttachElementTest extends TestCase
         $attach = $this->attach(new StoredElement('incoming', 'Sw:Ghost'));
 
         $this->expectExceptionObject(ContentSystemException::mutationUnknownType('Sw:Ghost'));
-        $attach->apply(new StoredTree([]));
+        $attach->apply(new StoredTree([], null, []));
     }
 
     #[TestDox('rejects attaching into a parent absent from the tree with a 400')]
@@ -245,7 +245,7 @@ class AttachElementTest extends TestCase
         $attach = $this->attach(new StoredElement('incoming', 'Sw:Card'), 'ghost', 'content');
 
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('ghost'));
-        $attach->apply(new StoredTree([new StoredElement('other', 'Sw:Block')]));
+        $attach->apply(new StoredTree([new StoredElement('other', 'Sw:Block')], null, []));
     }
 
     #[TestDox('rejects attaching into a parent without naming a slot with a 400')]
@@ -254,7 +254,7 @@ class AttachElementTest extends TestCase
         $attach = $this->attach(new StoredElement('incoming', 'Sw:Card'), 'parent');
 
         $this->expectExceptionObject(ContentSystemException::mutationSlotRequired());
-        $attach->apply(new StoredTree([new StoredElement('parent', 'Sw:Block')]));
+        $attach->apply(new StoredTree([new StoredElement('parent', 'Sw:Block')], null, []));
     }
 
     private function attach(StoredElement $element, ?string $parentElementId = null, ?string $slot = null, ?int $index = null, bool $isNewScaffold = false): AttachElement

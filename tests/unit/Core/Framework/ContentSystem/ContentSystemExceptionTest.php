@@ -272,6 +272,20 @@ class ContentSystemExceptionTest extends TestCase
         static::assertSame('CONTENT_SYSTEM__ROOT_SOURCE_ASSIGNMENT_MISMATCH', $violation->getCode());
     }
 
+    #[TestDox('builds the unresolvable root association violation from the unresolvable exception')]
+    public function testRootAssociationUnresolvableViolation(): void
+    {
+        $violation = ContentSystemException::rootAssociationUnresolvableViolation('manufacturer.unknown', 'product', '/0/rootAssociations/1');
+
+        static::assertSame(
+            'The root association "manufacturer.unknown" does not resolve against the root source "product".',
+            $violation->getMessage()
+        );
+        static::assertSame('/0/rootAssociations/1', $violation->getPropertyPath());
+        static::assertSame('manufacturer.unknown', $violation->getInvalidValue());
+        static::assertSame('CONTENT_SYSTEM__ROOT_ASSOCIATION_UNRESOLVABLE', $violation->getCode());
+    }
+
     #[TestDox('wraps a decode defect into a single-violation layout write rejection')]
     public function testLayoutWriteRejection(): void
     {
@@ -345,6 +359,8 @@ class ContentSystemExceptionTest extends TestCase
         yield 'an invalid element id as a client defect despite its 500' => [ContentSystemException::invalidElementId('12', 'reads as an integer'), true];
         yield 'a box-spacing input failure as a client defect' => [ContentSystemException::boxSpacingInvalidValue('trim', 'x'), true];
         yield 'a binding root source not scoped as an internal fault' => [ContentSystemException::bindingRootSourceNotScoped('core:Sw:Navigation:Breadcrumb', 'breadcrumb', 'crumb-1', 'none'), false];
+        yield 'an unresolvable root association as no tree client defect' => [ContentSystemException::rootAssociationUnresolvable('media.unknown', 'product'), false];
+        yield 'root associations without an entity requirement as an internal fault' => [ContentSystemException::rootAssociationsWithoutEntityRequirement('product', ['media.media']), false];
         // Only a content-system exception can be a client defect, whatever its message says.
         yield 'a non content-system throwable as an internal fault' => [new \RuntimeException('boom'), false];
     }
@@ -390,6 +406,20 @@ class ContentSystemExceptionTest extends TestCase
      */
     public static function producesCorrectStatusAndErrorCodeProvider(): iterable
     {
+        yield 'an unresolvable root association as a client error' => [
+            ContentSystemException::rootAssociationUnresolvable('manufacturer.unknown', 'product'),
+            Response::HTTP_BAD_REQUEST,
+            'CONTENT_SYSTEM__ROOT_ASSOCIATION_UNRESOLVABLE',
+            'The root association "manufacturer.unknown" does not resolve against the root source "product".',
+        ];
+
+        yield 'root associations without an entity requirement as a server error' => [
+            ContentSystemException::rootAssociationsWithoutEntityRequirement('product', ['manufacturer.media', 'properties.group']),
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            'CONTENT_SYSTEM__ROOT_ASSOCIATIONS_WITHOUT_ENTITY_REQUIREMENT',
+            'The layout lists the root associations "manufacturer.media", "properties.group", but the rendering specification has no entity requirement for the root source "product" to load them on.',
+        ];
+
         yield 'an unbound internal mapping operation' => [
             ContentSystemException::mappingRootSourceMissing('element-1', 'text'),
             Response::HTTP_INTERNAL_SERVER_ERROR,

@@ -69,6 +69,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Serialization\Sty
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Validation\StyleOptionCollisionDetector;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Validation\StyleOptionConstraintDeriver;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
+use Shopware\Core\Framework\ContentSystem\Layout\Field\RootAssociationListFieldSerializer;
 use Shopware\Core\Framework\ContentSystem\Layout\Field\StoredElementListFieldSerializer;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutDefaultSeeder;
@@ -86,6 +87,9 @@ use Shopware\Core\Framework\ContentSystem\Layout\Preset\Serialization\LayoutPres
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Validation\ContentSystemLayoutPresetValidator;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionStore;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationListValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\StoredTreePreparer;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
@@ -102,6 +106,7 @@ use Shopware\Core\Framework\ContentSystem\Mapping\DefaultMappingSeeder;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingInterpolator;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingRuntimeResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingTypeCompatibility;
@@ -214,6 +219,31 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('shopware.field_serializer');
 
+    $services->set(RootAssociationListFieldSerializer::class)
+        ->args([
+            service(ValidatorInterface::class),
+            service(DefinitionInstanceRegistry::class),
+            service(StoredTreeCodec::class),
+            service(RootAssociationPathRule::class),
+        ])
+        ->tag('shopware.field_serializer');
+
+    // Root associations: the path shape, its constraint, and path resolution against the root source's entity
+    $services->set(RootAssociationPathRule::class);
+
+    $services->set(RootAssociationListValidator::class)
+        ->args([
+            service(RootAssociationPathRule::class),
+        ])
+        ->tag('validator.constraint_validator');
+
+    $services->set(RootAssociationResolver::class)
+        ->args([
+            service(RootSourceRegistry::class),
+            service(DefinitionInstanceRegistry::class),
+            service(SalesChannelDefinitionInstanceRegistry::class),
+        ]);
+
     // Both directions of the stored forest's wire shape
     $services->set(StoredElementCodec::class)
         ->args([
@@ -223,6 +253,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(StoredTreeCodec::class)
         ->args([
             service(StoredElementCodec::class),
+            service(RootAssociationPathRule::class),
         ]);
 
     // The write-time constraint descriptor over that same wire shape
@@ -299,6 +330,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     // Config Serializers
     $services->set(EntityLoaderConfigSerializer::class)
+        ->args([
+            service(RootAssociationPathRule::class),
+        ])
         ->tag('content_system.config_serializer');
 
     $services->set(EntityCollectionLoaderConfigSerializer::class)
@@ -789,6 +823,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(LanguageLoader::class),
             service(MappingConsumers::class),
             service(StoredMappingInspector::class),
+            service(MappingAssociationResolver::class),
         ]);
 
     $services->set(LayoutGate::class)
@@ -824,6 +859,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
     $services->alias(AbstractContentSystemMappingCandidateRegistry::class, ContentSystemMappingCandidateRegistry::class)->public();
+
+    $services->set(MappingAssociationResolver::class)
+        ->args([
+            service(AbstractContentSystemMappingCandidateRegistry::class),
+            service(ContentSystemBindingSpecificationRegistry::class),
+        ]);
 
     // Inline mapping: the `{{map:path}}` tokens an author embeds in an inlineMappable string property. The parser
     // is the single source of truth for the syntax and is shared by the render path and the write gate, so the
@@ -880,6 +921,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(RootSourceRegistry::class),
             service(WriteOutcome::class),
             service(StoredMappingValidator::class),
+            service(RootAssociationResolver::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -958,6 +1000,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(LayoutDiagnostics::class),
             service(ContextConsumerMirror::class),
             service(DefaultMappingSeeder::class),
+            service(RootAssociationResolver::class),
+            service(MappingAssociationResolver::class),
         ]);
     $services->set(DefaultMappingSeeder::class)
         ->args([

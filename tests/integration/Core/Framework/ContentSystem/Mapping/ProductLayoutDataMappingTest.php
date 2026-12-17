@@ -397,6 +397,7 @@ class ProductLayoutDataMappingTest extends TestCase
             'name' => 'product-data-mapping',
             'version' => '1.0.0',
             'rootSource' => 'product',
+            'rootAssociations' => [],
             'layout' => [[
                 'id' => $this->ids->create('root-grid'),
                 'component' => 'Sw:Grid:Container',

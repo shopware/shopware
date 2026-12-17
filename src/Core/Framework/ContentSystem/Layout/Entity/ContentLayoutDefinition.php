@@ -6,6 +6,7 @@ use Shopware\Core\Content\Category\Aggregate\CategoryContentLayout\CategoryConte
 use Shopware\Core\Content\LandingPage\Aggregate\LandingPageContentLayout\LandingPageContentLayoutDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductContentLayout\ProductContentLayoutDefinition;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\ContentSystem\Layout\Field\RootAssociationListField;
 use Shopware\Core\Framework\ContentSystem\Layout\Field\StoredElementListField;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\Context;
@@ -36,6 +37,8 @@ class ContentLayoutDefinition extends EntityDefinition
 
     final public const ROOT_SOURCE_FIELD = 'root_source';
 
+    final public const ROOT_ASSOCIATIONS_FIELD = 'root_associations';
+
     public function getEntityName(): string
     {
         return self::ENTITY_NAME;
@@ -64,6 +67,7 @@ class ContentLayoutDefinition extends EntityDefinition
             (new StringField('version', 'version', 20))->addFlags(new ApiAware(AdminApiSource::class), new Required()),
             (new StoredElementListField(self::LAYOUT_FIELD, self::LAYOUT_FIELD))->addFlags(new ApiAware(AdminApiSource::class), new Required(), new WriteProtected(LayoutRevisionService::WRITE_SCOPE, Context::SYSTEM_SCOPE)),
             (new StringField(self::ROOT_SOURCE_FIELD, 'rootSource'))->addFlags(new ApiAware(AdminApiSource::class), new Required(), new Immutable()),
+            (new RootAssociationListField(self::ROOT_ASSOCIATIONS_FIELD, 'rootAssociations'))->addFlags(new ApiAware(AdminApiSource::class), new Required(), new WriteProtected(LayoutRevisionService::WRITE_SCOPE, Context::SYSTEM_SCOPE)),
 
             (new OneToManyAssociationField('productContentLayouts', ProductContentLayoutDefinition::class, 'content_layout_id', 'id'))->addFlags(new RestrictDelete()),
             (new OneToManyAssociationField('categoryContentLayouts', CategoryContentLayoutDefinition::class, 'content_layout_id', 'id'))->addFlags(new RestrictDelete()),

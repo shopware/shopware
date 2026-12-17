@@ -66,7 +66,7 @@ class PersistedLayoutMutatorTest extends TestCase
 
         $pipeline = $this->createMock(MutationPipeline::class);
         $pipeline->expects($this->once())->method('run')
-            ->with(static::identicalTo($mutation), static::equalTo(new StoredTree($tree, 'category')), $rootContext)
+            ->with(static::identicalTo($mutation), static::equalTo(new StoredTree($tree, 'category', [])), $rootContext)
             ->willReturn($this->pipelineResult([$tree[1]], $mutation));
 
         $this->mutate($draft, $this->mutator($this->revisions($tree), $registry, $pipeline, $this->cleanDiagnostics(), $this->categoryLayout()), $mutation, $context);
@@ -86,11 +86,11 @@ class PersistedLayoutMutatorTest extends TestCase
         $pipeline->method('run')->willReturn($this->pipelineResult([new StoredElement('block-b', 'text')], $mutation));
         $analysis = new LayoutAnalysis(new DiagnosticsReport([]), []);
         $diagnostics = $this->createMock(LayoutDiagnostics::class);
-        $diagnostics->expects($this->once())->method('analyze')->with($stored, $rootContext, 'category')->willReturn($analysis);
+        $diagnostics->expects($this->once())->method('analyze')->with(static::equalTo(new StoredTree($stored, 'category', [])), $rootContext)->willReturn($analysis);
 
         $result = $this->mutate($draft, $this->mutator($this->revisions([new StoredElement('block-a', 'text')], $stored), $registry, $pipeline, $diagnostics, $this->categoryLayout()), $mutation, Context::createDefaultContext());
 
-        static::assertEquals(new StoredTree($stored, 'category'), $result->layout);
+        static::assertEquals(new StoredTree($stored, 'category', []), $result->layout);
         static::assertSame(['block-b'], $result->affectedElementIds);
     }
 
@@ -110,15 +110,15 @@ class PersistedLayoutMutatorTest extends TestCase
         $revisions = static::createStub(LayoutRevisionService::class);
         $revisions->method('edit')->willReturnCallback(
             static function (string $layoutId, string $expected, \Closure $derive): array {
-                $derive([new StoredElement('first', 'text')]);
+                $derive([new StoredElement('first', 'text')], []);
                 $derived = self::derive($derive, [new StoredElement('second', 'text')]);
 
-                return ['revisionId' => 'written-revision', 'layout' => $derived->roots];
+                return ['revisionId' => 'written-revision', 'layout' => $derived->roots, 'rootAssociations' => []];
             }
         );
         $pipeline = static::createStub(MutationPipeline::class);
         $pipeline->method('run')->willReturnCallback(static fn (LayoutMutation $mutation, StoredTree $tree): MutationResult => MutationResult::fromParts(
-            new StoredTree($tree->roots, 'category'),
+            new StoredTree($tree->roots, 'category', []),
             [],
             new DiagnosticsReport([]),
             array_map(static fn (StoredElement $element): string => $element->id, $tree->roots),
@@ -148,7 +148,7 @@ class PersistedLayoutMutatorTest extends TestCase
         $revisions->expects($this->once())->method('edit')
             ->with(self::LAYOUT_ID, self::LIVE, static::anything(), $systemScope, static::anything())
             ->willReturnCallback(
-                static fn (string $layoutId, string $expected, \Closure $derive): array => ['revisionId' => 'written-revision', 'layout' => self::derive($derive, [])->roots],
+                static fn (string $layoutId, string $expected, \Closure $derive): array => ['revisionId' => 'written-revision', 'layout' => self::derive($derive, [])->roots, 'rootAssociations' => []],
             );
         $pipeline = static::createStub(MutationPipeline::class);
         $pipeline->method('run')->willReturn($this->pipelineResult([], $mutation));
@@ -239,7 +239,7 @@ class PersistedLayoutMutatorTest extends TestCase
                 static::assertSame(self::LIVE, $expected);
                 $derived = self::derive($derive, $tree)->roots;
 
-                return ['revisionId' => 'written-revision', 'layout' => $stored ?? $derived];
+                return ['revisionId' => 'written-revision', 'layout' => $stored ?? $derived, 'rootAssociations' => []];
             }
         );
         $revisions->method('appendRevision')->willReturnCallback(
@@ -250,6 +250,7 @@ class PersistedLayoutMutatorTest extends TestCase
                     'revision' => new LayoutRevision('appended-revision', $expected, $now, null),
                     'draft' => new LayoutDraft($draftId, 'Draft', 'base', 'appended-revision', 'base', 0, $now, null, $now),
                     'layout' => $stored ?? $derived,
+                    'rootAssociations' => [],
                 ];
             }
         );
@@ -262,7 +263,7 @@ class PersistedLayoutMutatorTest extends TestCase
      */
     private static function derive(\Closure $derive, array $tree): StoredTree
     {
-        $derived = $derive($tree);
+        $derived = $derive($tree, []);
         static::assertInstanceOf(StoredTree::class, $derived);
 
         return $derived;
@@ -332,7 +333,7 @@ class PersistedLayoutMutatorTest extends TestCase
     private function pipelineResult(array $tree, LayoutMutation $mutation): MutationResult
     {
         return MutationResult::fromParts(
-            new StoredTree($tree, 'category'),
+            new StoredTree($tree, 'category', []),
             [],
             new DiagnosticsReport([]),
             array_map(static fn (StoredElement $element): string => $element->id, $tree),
@@ -396,6 +397,16 @@ class PersistedLayoutMutatorTest extends TestCase
             }
 
             public function droppedProperties(): array
+            {
+                return [];
+            }
+
+            public function requestedRootAssociations(): array
+            {
+                return [];
+            }
+
+            public function removedRootAssociations(): array
             {
                 return [];
             }

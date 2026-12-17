@@ -242,6 +242,7 @@ class TabPanelStorefrontRenderTest extends TestCase
             'name' => 'tab-panel-render',
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => $elements,
         ]], $context);
 

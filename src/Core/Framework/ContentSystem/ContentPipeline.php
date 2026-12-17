@@ -154,7 +154,7 @@ class ContentPipeline
      */
     private function rejectRepeatedStoredId(array $forest): void
     {
-        $duplicates = (new StoredTree($forest))->duplicateElementIds();
+        $duplicates = (new StoredTree($forest, null, []))->duplicateElementIds();
 
         if ($duplicates !== []) {
             throw ContentSystemException::duplicateElementId($duplicates[0]);

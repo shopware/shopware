@@ -38,7 +38,7 @@ class MoveElementTest extends TestCase
                 'content' => [new StoredElement('child', 'Sw:Block')],
             ]),
             $target,
-        ]);
+        ], null, []);
 
         $move = new MoveElement('movable', 'target', 'content');
         $result = $move->apply($tree);
@@ -64,7 +64,7 @@ class MoveElementTest extends TestCase
         ]);
 
         $move = new MoveElement('child', 'parent', null, 0);
-        $result = $move->apply(new StoredTree([$parent]));
+        $result = $move->apply(new StoredTree([$parent], null, []));
 
         static::assertSame(['child', 'a'], array_map(static fn (StoredElement $e): string => $e->id, $result->roots[0]->slots['content']));
         static::assertSame([], $move->affected());
@@ -88,7 +88,7 @@ class MoveElementTest extends TestCase
         $parent = new StoredElement('parent', 'Sw:Block', [], [], $slots, $contextDefinitions);
 
         $move = new MoveElement($movedId, 'parent', $newSlot, $newIndex);
-        $result = $move->apply(new StoredTree([$parent]));
+        $result = $move->apply(new StoredTree([$parent], null, []));
 
         static::assertSame(
             $expectedOrder,
@@ -138,7 +138,7 @@ class MoveElementTest extends TestCase
             new StoredElement('parent', 'Sw:Block', [], [], [
                 'content' => [new StoredElement('movable', 'Sw:Block')],
             ]),
-        ]);
+        ], null, []);
 
         $move = new MoveElement('movable');
         $result = $move->apply($tree);
@@ -154,7 +154,7 @@ class MoveElementTest extends TestCase
         $translations = [Defaults::LANGUAGE_SYSTEM => 'Autumn sale', $german => 'Herbstschlussverkauf'];
         $movable = StoredElementBuilder::create('Sw:Block', 'movable')->withProperty('text', $translations)->build();
 
-        $result = (new MoveElement('movable', 'target', 'content'))->apply(new StoredTree([$movable, new StoredElement('target', 'Sw:Block')]));
+        $result = (new MoveElement('movable', 'target', 'content'))->apply(new StoredTree([$movable, new StoredElement('target', 'Sw:Block')], null, []));
 
         $carried = $result->roots[0]->slots['content'][0]->property('text');
         static::assertNotNull($carried);
@@ -172,7 +172,7 @@ class MoveElementTest extends TestCase
             new StoredElement('movable', 'Sw:Block', [], [], [
                 'content' => [new StoredElement('child', 'Sw:Block')],
             ]),
-        ]);
+        ], null, []);
 
         $move = new MoveElement('movable', $newParentId, 'content');
 
@@ -195,7 +195,7 @@ class MoveElementTest extends TestCase
         $move = new MoveElement('ghost', 'target', 'content');
 
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('ghost'));
-        $move->apply(new StoredTree([new StoredElement('target', 'Sw:Block')]));
+        $move->apply(new StoredTree([new StoredElement('target', 'Sw:Block')], null, []));
     }
 
     #[TestDox('rejects moving into a parent absent from the tree with a 400')]
@@ -204,7 +204,7 @@ class MoveElementTest extends TestCase
         $move = new MoveElement('movable', 'ghost', 'content');
 
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('ghost'));
-        $move->apply(new StoredTree([new StoredElement('movable', 'Sw:Block')]));
+        $move->apply(new StoredTree([new StoredElement('movable', 'Sw:Block')], null, []));
     }
 
     #[TestDox('rejects a cross-parent move without a slot with a 400')]
@@ -213,7 +213,7 @@ class MoveElementTest extends TestCase
         $tree = new StoredTree([
             new StoredElement('movable', 'Sw:Block'),
             new StoredElement('target', 'Sw:Block'),
-        ]);
+        ], null, []);
 
         $move = new MoveElement('movable', 'target');
 

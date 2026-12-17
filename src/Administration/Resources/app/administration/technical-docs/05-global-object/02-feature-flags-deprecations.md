@@ -251,10 +251,9 @@ The `deprecated` option is an object literal with a string `version`, so the rul
 A marker counts once it follows the grammar of `valid-api-markers`, which reports any other.
 The inline config of a `Component.register('sw-x', { … })` call is not covered.
 
-Two exceptions are temporary until `@bc-change` markers replace them:
-markers like "Will be private" are skipped, and a deprecation of a single parameter takes an
-`eslint-disable-next-line`. They become `@bc-change BecomesPrivate` and `@bc-change ParameterRemoval`, see
-[the public API snapshot ADR](../../../../../../../adr/2026-11-10-administration-public-api-snapshot.md).
+A `@deprecated tag:vX.Y.Z - Will be private` marker counts as `@bc-change BecomesPrivate` and needs no guard.
+A deprecation of a single parameter takes an `eslint-disable-next-line` until `@bc-change ParameterRemoval`
+replaces it, see [the public API snapshot ADR](../../../../../../../adr/2026-11-10-administration-public-api-snapshot.md).
 
 Pair runtime warnings with an autofixable ESLint rule where the migration is mechanical, like
 `sw-core-rules/no-tc-translation`, and enable it in the extension tooling (`extension-tooling/eslint.mjs`).

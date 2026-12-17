@@ -378,5 +378,6 @@ function createTodoRule(spec) {
 
 module.exports = {
     createTodoRule,
+    mergeVisitors,
     templateAnchor,
 };

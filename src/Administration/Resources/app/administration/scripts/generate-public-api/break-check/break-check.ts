@@ -8,6 +8,7 @@
  * a name that all units share, see `compared-units.ts`.
  */
 import { byCodePoint } from '../helpers/code-point-order';
+import { perState } from '../model/flag-states';
 import type { FlagContext, FlagState } from '../model/flag-states';
 import type { Model } from '../model/model';
 import { buildModel } from '../read/build-model';
@@ -22,7 +23,7 @@ import { RULES } from './rules';
 import type { Detection, Rule } from './rules/rule';
 import { unitFindings } from './unit-changes';
 import { checkedUnits, UNIT_KINDS } from './units';
-import type { CheckedUnit } from './units';
+import type { CheckedUnit, Units } from './units';
 
 /** What a rule found for one element, with the flag states it found it in. */
 interface Found {
@@ -173,6 +174,16 @@ function inSummaryOrder(a: Finding, b: Finding): number {
     );
 }
 
+/** The findings of the rules between two sets of units, each on the unit it is about. */
+function findingsBetween(before: Units, after: Units, flags: FlagContext): UnitFinding[] {
+    return comparedUnits(before, after).flatMap((change) =>
+        RULES.flatMap((rule) => foundBy(rule, change)).map((result) => ({
+            unit: change.unit,
+            finding: findingOf(result, change, flags),
+        })),
+    );
+}
+
 /**
  * @private
  *
@@ -182,14 +193,63 @@ function inSummaryOrder(a: Finding, b: Finding): number {
 export function explainChanges(base: Model, head: Model): ExplainedFinding[] {
     const before = checkedUnits(base);
     const after = checkedUnits(head);
-    const findings = comparedUnits(before, after).flatMap((change) =>
-        RULES.flatMap((rule) => foundBy(rule, change)).map((result) => ({
-            unit: change.unit,
-            finding: findingOf(result, change, head.flags),
-        })),
-    );
 
-    return [...reportedOnce(findings), ...unitFindings(before, after, head.flags)].sort(inSummaryOrder);
+    return [
+        ...reportedOnce(findingsBetween(before, after, head.flags)),
+        ...unitFindings(before, after, head.flags),
+    ].sort(inSummaryOrder);
+}
+
+/**
+ * Every unit as it is in one flag state, placed in the major state. So the change between two of them is a change
+ * behind the major flag, which a marker for the next major announces.
+ */
+function unitsIn(state: FlagState, units: Units): Units {
+    return new Map(
+        [...units].map(([id, unit]): [string, CheckedUnit] => [
+            id,
+            {
+                ...unit,
+                states: perState((slot) => slot === 'major' && unit.states[state]),
+                facts: perState(() => unit.facts[state]),
+            },
+        ]),
+    );
+}
+
+/**
+ * @private
+ *
+ * A finding of the flag delta on the unit it is about. `element` of the finding is the id below the unit, empty
+ * for a finding about the unit as a whole.
+ */
+export interface UnitDeltaFinding {
+    unitId: string;
+    finding: ExplainedFinding;
+}
+
+/**
+ * @private
+ *
+ * What switching the major flags on changes for plugins, by the rules that compare two commits. A finding stays
+ * on the unit it is about, an extend child included: a plugin that overrides the child needs it there.
+ */
+export function explainFlagDelta(model: Model): UnitDeltaFinding[] {
+    const units = checkedUnits(model);
+    const before = unitsIn('current', units);
+    const after = unitsIn('major', units);
+    const elementFindings = findingsBetween(before, after, model.flags).map(({ unit, finding }) => ({
+        unitId: unit.id,
+        finding,
+    }));
+    const wholeUnitFindings = unitFindings(before, after, model.flags).map((finding) => ({
+        unitId: finding.element,
+        finding: { ...finding, element: '' },
+    }));
+
+    return [...elementFindings, ...wholeUnitFindings].sort(
+        (a, b) => byCodePoint(a.unitId, b.unitId) || inSummaryOrder(a.finding, b.finding),
+    );
 }
 
 /**

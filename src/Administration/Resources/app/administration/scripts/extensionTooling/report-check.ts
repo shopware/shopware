@@ -14,10 +14,11 @@ import colors from 'picocolors';
 import type { CheckExtensionsResult, ExtensionCheckResult, ToolRunResult } from './check-types';
 import { describeNextStep } from './report-guidance';
 import { renderSkippedTargetLines } from './report-summary';
-import { collectSkippedTargets } from './check-types';
+import { collectSkippedTargets, toolRan } from './check-types';
 import type { SkippedTarget } from './check-types';
 import { DEFAULT_TOOLING_COMMANDS, deriveExtensionState } from './shared';
 import type { OwnedConfig, ToolingCommands } from './shared';
+import type { EslintFinding } from './baseline';
 
 interface RenderOptions {
     verbose?: boolean;
@@ -96,23 +97,23 @@ function findingBlocks(run: ToolRunResult, verbose: boolean): string[] {
 
 /**
  * Baseline annotations for a tool run: a stale count nudges toward a
- * re-baseline. Empty unless a baseline is in play.
+ * re-baseline. Empty unless a baseline is in play, and for a run that skipped
+ * targets: their entries cannot match, and --update-baseline refuses such an
+ * extension.
  */
 function baselineNotes(run: ToolRunResult): string[] {
-    const notes: string[] = [];
+    const count = run.staleBaseline ?? 0;
 
-    if ((run.staleBaseline ?? 0) > 0) {
-        const count = run.staleBaseline ?? 0;
-
-        notes.push(
-            colors.dim(
-                `      ⚠ ${count} baseline ${count === 1 ? 'entry no longer matches' : 'entries no longer match'} — ` +
-                    'prune with -- --update-baseline',
-            ),
-        );
+    if (count === 0 || run.status === 'unmanaged') {
+        return [];
     }
 
-    return notes;
+    return [
+        colors.dim(
+            `      ⚠ ${count} baseline ${count === 1 ? 'entry no longer matches' : 'entries no longer match'} — ` +
+                'prune with -- --update-baseline',
+        ),
+    ];
 }
 
 function statusLine(tool: string, run: ToolRunResult, resolution: OwnedConfig | null, verbose: boolean): string {
@@ -160,34 +161,69 @@ function indent(text: string, prefix: string): string {
         .join('\n');
 }
 
+/**
+ * `skips` are the targets the row leaves to their own config. `revealsOutput` shows the tool output of a passing
+ * run, as --verbose does for every row.
+ */
 interface ToolRow {
     label: string;
     tool: 'TypeScript' | 'ESLint';
     run: ToolRunResult;
     resolution: OwnedConfig | null;
+    skips: SkippedTarget[];
+    revealsOutput?: boolean;
 }
 
-const SPEC_RUN_STATUSES = ['passed', 'failed', 'tooling-error'];
+type ToolSkips = Record<ToolRow['tool'], SkippedTarget[]>;
 
-/** The per-extension status rows, in print order: TypeScript, its spec companion (only when it ran), ESLint. */
-function toolRows(result: ExtensionCheckResult): ToolRow[] {
+/** The targets each tool left to their own config. */
+function skipsOf(result: ExtensionCheckResult): ToolSkips {
+    const skipped = result.skippedTargets ?? collectSkippedTargets(result.project);
+
+    return {
+        TypeScript: skipped.filter((entry) => entry.tool === 'TypeScript'),
+        ESLint: skipped.filter((entry) => entry.tool === 'ESLint'),
+    };
+}
+
+/**
+ * The per-extension status rows, in print order: TypeScript, its spec companion (only when it ran), ESLint. With
+ * `--target`, a passing ESLint run shows the warnings of the target check, which nothing else prints.
+ */
+function toolRows(result: ExtensionCheckResult, apiTarget: string | undefined, skips: ToolSkips): ToolRow[] {
     const rows: ToolRow[] = [
-        { label: 'TypeScript', tool: 'TypeScript', run: result.typescript, resolution: result.tsResolution },
+        {
+            label: 'TypeScript',
+            tool: 'TypeScript',
+            run: result.typescript,
+            resolution: result.tsResolution,
+            skips: skips.TypeScript,
+        },
     ];
 
     // The spec program is a companion of the TypeScript run — only shown when it
-    // actually ran (a plugin without specs, an unmanaged config, or a blocked
-    // schema is already conveyed by the TypeScript line).
-    if (SPEC_RUN_STATUSES.includes(result.typescriptSpecs.status)) {
+    // actually ran, if only for some targets (a plugin without specs, an
+    // unmanaged config, or a blocked schema is already conveyed by the
+    // TypeScript line).
+    if (toolRan(result.typescriptSpecs) || result.typescriptSpecs.status === 'tooling-error') {
         rows.push({
             label: 'TS (specs)',
             tool: 'TypeScript',
             run: result.typescriptSpecs,
             resolution: result.tsResolution,
+            // The runtime TypeScript row already lists the skips the spec row shares.
+            skips: [],
         });
     }
 
-    rows.push({ label: 'ESLint', tool: 'ESLint', run: result.eslint, resolution: result.eslintResolution });
+    rows.push({
+        label: 'ESLint',
+        tool: 'ESLint',
+        run: result.eslint,
+        resolution: result.eslintResolution,
+        skips: skips.ESLint,
+        revealsOutput: apiTarget !== undefined && targetFindings(result).length > 0,
+    });
 
     return rows;
 }
@@ -207,42 +243,50 @@ function renderCoverageLines(result: ExtensionCheckResult): string[] {
     return lines;
 }
 
+/** A failed run always shows the tool output; a passing one when asked for, as with --verbose. */
+function showsOutput(run: ToolRunResult, wanted: boolean): boolean {
+    return run.status === 'failed' || run.status === 'tooling-error' || (wanted && run.status !== 'no-files');
+}
+
+/**
+ * A vacuous TypeScript pass is not a dead end: point at the one action that
+ * turns it into real coverage instead of leaving green-with-asterisk.
+ */
+function vacuousPassHint({ label, run }: ToolRow): string[] {
+    return label === 'TypeScript' && run.status === 'no-files'
+        ? [colors.dim('      → rename a .js source to .ts (and add types) to enable type-checking, then re-run.')]
+        : [];
+}
+
 /**
  * One tool's status row plus everything hanging off it (skip remediation,
  * baseline notes, raw output). `unmanaged` reports whether this row leaves the
  * extension partially unchecked, which drives the trailing per-extension note.
+ * A run that skipped some targets shows what it found for the others like any
+ * other run.
  */
 function renderToolRow(
     result: ExtensionCheckResult,
     row: ToolRow,
-    skipped: SkippedTarget[],
     verbose: boolean,
 ): { lines: string[]; unmanaged: boolean } {
-    const { label, tool, run, resolution } = row;
-    // The runtime TypeScript row already lists the skips the spec row shares.
-    const toolSkips = label === 'TS (specs)' ? [] : skipped.filter((entry) => entry.tool === tool);
-    const unmanaged = run.status === 'unmanaged' || toolSkips.length > 0;
-    const lines = [`    ${statusLine(label, run, resolution, verbose)}`];
+    const { label, tool, run, resolution, skips } = row;
+    const unmanaged = run.status === 'unmanaged' || skips.length > 0;
+    const lines = [
+        `    ${statusLine(label, run, resolution, verbose)}`,
+        ...vacuousPassHint(row),
+        // Rendered independently of the run status: a failed managed remainder must
+        // not swallow the skip remediation for the targets that were not checked.
+        ...renderSkippedTargetLines(result.project, tool, skips, verbose),
+    ];
 
-    // A vacuous TypeScript pass is not a dead end: point at the one action
-    // that turns it into real coverage instead of leaving green-with-asterisk.
-    if (label === 'TypeScript' && run.status === 'no-files') {
-        lines.push(colors.dim('      → rename a .js source to .ts (and add types) to enable type-checking, then re-run.'));
-    }
-
-    // Rendered independently of the run status: a failed managed remainder must
-    // not swallow the skip remediation for the targets that were not checked.
-    lines.push(...renderSkippedTargetLines(result.project, tool, toolSkips, verbose));
-
-    if (run.status === 'unmanaged') {
+    if (run.status === 'unmanaged' && !toolRan(run)) {
         return { lines, unmanaged };
     }
 
     lines.push(...baselineNotes(run), ...findingBlocks(run, verbose));
 
-    const showOutput = run.status === 'failed' || run.status === 'tooling-error' || (verbose && run.status !== 'no-files');
-
-    if (showOutput && run.output.trim() !== '') {
+    if (showsOutput(run, verbose || row.revealsOutput === true) && run.output.trim() !== '') {
         // Naming what the dump contains keeps it from being read as the fix
         // list: with a baseline in play most of these lines are suppressed.
         if ((run.baselinedFindings ?? 0) > 0) {
@@ -277,8 +321,59 @@ function renderReproductionCommands(result: ExtensionCheckResult): string[] {
         .map((command) => colors.dim(`      $ ${command}`));
 }
 
-function renderExtension(result: ExtensionCheckResult, options: RenderOptions): string[] {
+const PUBLIC_API_RULE = 'sw-deprecation-rules/no-removed-public-api';
+
+/** The findings of the public API rule, which only `--target` switches on. */
+function targetFindings(result: ExtensionCheckResult): EslintFinding[] {
+    return (result.eslint.eslintFindings ?? []).filter((finding) => finding.rule === PUBLIC_API_RULE);
+}
+
+interface TargetVerdict {
+    text: string;
+    tone: 'ok' | 'warning';
+    hint?: string;
+}
+
+/** The count of uses the major removes or changes, or `ok`, partial when ESLint left targets to their own config. */
+function targetVerdict(result: ExtensionCheckResult, skippedTargets: number, commands: ToolingCommands): TargetVerdict {
+    if (!toolRan(result.eslint)) {
+        return { text: 'not checked, ESLint did not run', tone: 'warning' };
+    }
+
+    const partial = skippedTargets > 0 ? ` (partial: ${skippedTargets} target(s) skipped)` : '';
+    const count = targetFindings(result).length;
+
+    if (count > 0) {
+        return {
+            text: `${count} use(s) removed or changed${partial}.`,
+            tone: 'warning',
+            hint: `Automatic fixes: ${commands.upgrade}`,
+        };
+    }
+
+    return { text: `ok${partial}`, tone: partial === '' ? 'ok' : 'warning' };
+}
+
+/** What `--target` found for the extension, after its findings. Nothing without `--target`. */
+function renderTargetVerdict(
+    result: ExtensionCheckResult,
+    apiTarget: string | undefined,
+    skippedTargets: number,
+    commands: ToolingCommands,
+): string[] {
+    if (apiTarget === undefined) {
+        return [];
+    }
+
+    const { text, tone, hint } = targetVerdict(result, skippedTargets, commands);
+    const paint = tone === 'ok' ? colors.green : colors.yellow;
+
+    return [`    ${paint(`${apiTarget}: ${text}`)}${hint === undefined ? '' : colors.dim(` ${hint}`)}`];
+}
+
+function renderExtension(result: ExtensionCheckResult, options: RenderOptions, apiTarget?: string): string[] {
     const verbose = options.verbose === true;
+    const commands = options.commands ?? DEFAULT_TOOLING_COMMANDS;
     const location = result.project.vendor ? 'vendor' : result.project.basePath;
     const moduleCount = result.project.technicalNames.length;
     const moduleNote = moduleCount > 1 ? colors.dim(` (${moduleCount} modules)`) : '';
@@ -288,19 +383,21 @@ function renderExtension(result: ExtensionCheckResult, options: RenderOptions): 
         lines.push(...renderCoverageLines(result));
     }
 
-    const skipped = result.skippedTargets ?? collectSkippedTargets(result.project);
+    const skips = skipsOf(result);
     let anyUnmanaged = false;
 
-    for (const row of toolRows(result)) {
-        const rendered = renderToolRow(result, row, skipped, verbose);
+    for (const row of toolRows(result, apiTarget, skips)) {
+        const rendered = renderToolRow(result, row, verbose);
 
         lines.push(...rendered.lines);
         anyUnmanaged = anyUnmanaged || rendered.unmanaged;
     }
 
     if (anyUnmanaged) {
-        lines.push(...renderUnmanagedNote(result, options.commands ?? DEFAULT_TOOLING_COMMANDS));
+        lines.push(...renderUnmanagedNote(result, commands));
     }
+
+    lines.push(...renderTargetVerdict(result, apiTarget, skips.ESLint.length, commands));
 
     if (options.showCommands === true) {
         lines.push(...renderReproductionCommands(result));
@@ -342,11 +439,11 @@ function renderSummary(results: ExtensionCheckResult[]): string[] {
     const specCell = (run: ToolRunResult): string =>
         ['no-files', 'unmanaged', 'blocked'].includes(run.status) ? '—' : summaryCell(run, 'TypeScript');
     const rows = results.map((result) => {
-        const skipped = result.skippedTargets ?? collectSkippedTargets(result.project);
+        const skips = skipsOf(result);
         // Partial skips get an explicit suffix — a plain "passed"/"N finding(s)"
         // cell would read as full coverage.
-        const withSkipNote = (tool: 'TypeScript' | 'ESLint', cell: string): string => {
-            const count = skipped.filter((entry) => entry.tool === tool).length;
+        const withSkipNote = (tool: ToolRow['tool'], cell: string): string => {
+            const count = skips[tool].length;
 
             return count > 0 && cell !== 'skipped' && cell !== 'blocked' ? `${cell} +${count} skipped` : cell;
         };
@@ -452,7 +549,7 @@ export function renderCheckReport(result: CheckExtensionsResult, options: Render
     }
 
     for (const extension of result.results) {
-        lines.push(...renderExtension(extension, options));
+        lines.push(...renderExtension(extension, options, result.apiTarget));
     }
 
     for (const warning of result.warnings) {

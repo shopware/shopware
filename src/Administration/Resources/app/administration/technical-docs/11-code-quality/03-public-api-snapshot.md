@@ -817,6 +817,7 @@ onDeleteItem(item, itemIndex) {
 The first five kinds have the names of the PHP attributes in `src/Core/Framework/Deprecation/BCChange/`.
 Their keys are shorter than the PHP arguments, for example `parameter` for `parameterName` and `type` for `newType`.
 `BecomesPrivate` is what PHP calls `BecomesInternal`.
+`@deprecated tag:vX.Y.Z - Will be private` counts as `@bc-change BecomesPrivate version:vX.Y.Z`, because the Administration used that spelling before the marker existed.
 The other kinds exist only in the Administration.
 The break check does not use `EmitPayloadChange` and `RouteParentChange` yet, and uses `RegistryGroupChange` for the category of a privilege only.
 They can still change until it uses them.

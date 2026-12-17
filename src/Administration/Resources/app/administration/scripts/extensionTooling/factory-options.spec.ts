@@ -12,13 +12,17 @@
 import { execFileSync } from 'child_process';
 import path from 'path';
 import { pathToFileURL } from 'url';
+import { API_TARGET_ENV } from './shared';
 
 interface BlockSummary {
     name?: string;
     rules?: Record<string, string>;
+    ruleOptions?: Record<string, unknown[]>;
     globals?: string[];
 }
 
+const PUBLIC_API_BLOCK = 'shopware/admin-extension/public-api';
+const PUBLIC_API_RULE = 'sw-deprecation-rules/no-removed-public-api';
 const factoryUrl = pathToFileURL(path.resolve(__dirname, '../../extension-tooling/eslint.mjs')).href;
 
 const probeScript = `
@@ -33,6 +37,8 @@ const variants = {
     },
     umbrella: { internalApiSeverity: 'warn' },
     vite8Off: { vite8DeprecationSeverity: 'off' },
+    apiTarget: { apiTarget: '6.8' },
+    apiTargetError: { apiTarget: '6.8', publicApiTargetSeverity: 'error' },
 };
 
 const { shopwareAdminExtension } = await import(${JSON.stringify(factoryUrl)});
@@ -42,6 +48,13 @@ const summarize = (config) =>
         rules: block.rules
             ? Object.fromEntries(
                   Object.entries(block.rules).map(([rule, entry]) => [rule, Array.isArray(entry) ? entry[0] : entry]),
+              )
+            : undefined,
+        ruleOptions: block.rules
+            ? Object.fromEntries(
+                  Object.entries(block.rules)
+                      .filter(([, entry]) => Array.isArray(entry))
+                      .map(([rule, entry]) => [rule, entry.slice(1)]),
               )
             : undefined,
         globals: block.languageOptions?.globals ? Object.keys(block.languageOptions.globals) : undefined,
@@ -63,6 +76,7 @@ describe('extension-tooling eslint factory host options', () => {
         const output = execFileSync(process.execPath, ['--input-type=module', '-e', probeScript], {
             cwd: path.resolve(__dirname, '../..'),
             encoding: 'utf8',
+            env: { ...process.env, [API_TARGET_ENV]: undefined },
         });
 
         variants = JSON.parse(output) as Record<string, BlockSummary[]>;
@@ -127,6 +141,16 @@ describe('extension-tooling eslint factory host options', () => {
                 'sw-deprecation-rules/no-import-meta-glob-extglob',
             ),
         ).toBe('off');
+    });
+
+    /** @characterization */
+    it('checks the uses of the Administration that the major of apiTarget removes, as warnings', () => {
+        const block = variants.apiTarget.find(({ name }) => name === PUBLIC_API_BLOCK);
+
+        expect(ruleSeverity(variants.apiTarget, PUBLIC_API_BLOCK, PUBLIC_API_RULE)).toBe('warn');
+        expect(block?.ruleOptions?.[PUBLIC_API_RULE]).toEqual([{ target: '6.8' }]);
+        expect(ruleSeverity(variants.defaults, PUBLIC_API_BLOCK, PUBLIC_API_RULE)).toBe('off');
+        expect(ruleSeverity(variants.apiTargetError, PUBLIC_API_BLOCK, PUBLIC_API_RULE)).toBe('error');
     });
 
     it('follows the umbrella severity for the deprecated i18n syntax', () => {

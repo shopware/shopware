@@ -126,6 +126,17 @@ generated configs.
 
 ## Upgrading to a new Shopware major
 
+`administration:check-extensions -- --target=6.8` also warns about every use of the Administration in your extension that the next major removes or changes:
+the components you override or extend, the members your overrides declare or read, the blocks you override, and snippet keys, position identifiers and data sets.
+It looks each use up in the `public-api.json` that setup writes, so it only knows what the installed Administration announces.
+`--target` accepts only the next major of the installed Administration.
+The findings are ESLint warnings of the rule `sw-deprecation-rules/no-removed-public-api`. They never fail the check and never go into the baseline.
+Each extension gets a line such as `6.8: 2 use(s) removed or changed` or `6.8: ok`.
+A use of private API carries the prefix `Private API, no compatibility promise:`.
+To see the warnings in your editor all the time, pass `apiTarget: '6.8'` to `shopwareAdminExtension()` in your ESLint config.
+
+`administration:test-extensions -- --target=6.8` runs your specs with the version flag of that major switched on, and every flag that names it as its major.
+
 `administration:upgrade-extensions` runs the codemods that prepare your Administration code for a Shopware major.
 
 ```bash
@@ -386,6 +397,7 @@ re-running setup restores them.
 | File | Kind | Commit? | Notes |
 | --- | --- | --- | --- |
 | `var/admin-extension-tooling/manifest.json` | disposable host state | no | Rewritten every run; git-ignored in a shop. |
+| `var/admin-extension-tooling/public-api.json` | disposable host state | no | The public API of the installed Administration for `--target`, see below. Rewritten every run. |
 | Project-root `tsconfig.json` / `eslint.config.mjs` / `.vscode/` / `.zed/` | disposable host projections | no | The shop-wide IDE/CLI view; the tsconfig covers whatever no extension config governs. Marker-owned and git-ignored (the platform monorepo commits its own, so setup stands down there). |
 | `<plugin>/…/.shopware/` (`tsconfig.json`, `eslint.mjs`, `jest.mjs`, `.gitignore`, `README.md`) | git-ignored bridge | **no** | Machine-specific paths into the installed Administration; self-ignoring (`*`) and self-explaining. One per directory that owns a config. |
 | `<plugin>/…/tsconfig.json` + `eslint.config.mjs` (scaffolded when absent) | plugin config | **yes** under `custom/plugins/` | Small files that extend/compose the bridge. Edit freely; keep the `extends`/import. |
@@ -400,6 +412,13 @@ line names the generated root `tsconfig.json` / `eslint.config.mjs` and the sour
 roots each one covers, so they are stated even on a re-run that changes nothing.
 With `--check` (or the `:check` alias) you see that whole split before anything is
 written.
+
+`public-api.json` lists the components, services and other units of the installed
+Administration with their blocks, members, snippet keys, position identifiers and
+data sets, and what the next major removes or changes of them.
+Setup builds it from the Administration sources on every run, which takes a few seconds.
+When the sources cannot be read, setup warns, deletes the file of an earlier run
+and goes on, and only `--target` is unavailable.
 
 ## Troubleshooting
 

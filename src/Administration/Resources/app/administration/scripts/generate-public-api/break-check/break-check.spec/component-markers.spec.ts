@@ -53,6 +53,17 @@ describe('scripts/generate-public-api/break-check/break-check markers of a compo
         ]);
     });
 
+    /**
+     * "Will be private" announced the removal of the component, although the component stays.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('keeps it a break when the marker only says that the component will be private', () => {
+        expect(removed(markedAtExport('@deprecated tag:v6.7.0 - Will be private'))).toEqual([
+            'Break  position_missing  sw-example-card/position:sw-example  current, major',
+        ]);
+    });
+
     /** @characterization */
     it('keeps it a break when the marker is a @bc-change', () => {
         expect(removed(markedAtExport('@bc-change BecomesPrivate version:v6.7.0'))).toEqual([

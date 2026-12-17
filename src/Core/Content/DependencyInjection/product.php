@@ -712,6 +712,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('messenger.default_bus'),
             service(StatesUpdater::class)->nullOnInvalid(),
             service(ClockInterface::class),
+            service(EntityIndexerRegistry::class),
         ])
         ->tag('shopware.entity_indexer', ['priority' => 100]);
 

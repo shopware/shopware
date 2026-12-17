@@ -152,14 +152,28 @@ class EntityIndexerRegistry
                 $message->setIndexer($indexer->getName());
                 $message->isFullIndexing = false;
 
-                self::addOnlyAllowedIndexers($message, $indexer->getOptions(), $context);
-                self::addSkips($message, $context);
+                $this->applyIndexingRestrictions($message, $context, $indexer);
 
                 $this->sendOrHandle($message, $useQueue);
             }
         } finally {
             $this->working = false;
         }
+    }
+
+    /**
+     * @internal
+     */
+    public function applyIndexingRestrictions(EntityIndexingMessage $message, Context $context, ?EntityIndexer $indexer = null): void
+    {
+        if ($context->hasExtension(self::EXTENSION_INDEXER_ONLY)) {
+            $indexer ??= $this->getIndexer($message->getIndexer())
+                ?? throw DataAbstractionLayerException::entityIndexerNotFound($message->getIndexer());
+            self::addOnlyAllowedIndexers($message, $indexer->getOptions(), $context);
+        }
+
+        // The allowlist replaces the skip list, so explicit skips must be applied last.
+        self::addSkips($message, $context);
     }
 
     public static function addSkips(EntityIndexingMessage $message, Context $context): void

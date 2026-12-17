@@ -74,6 +74,16 @@ const MUTATION_ERROR_SNIPPETS: Record<string, string> = {
 
 type WorkspaceAction = { type: 'open'; id: string } | { type: 'create'; name: string } | { type: 'delete'; id: string };
 
+// An action that waits for the merchant to save or discard the open layouts with unsaved changes.
+type PendingAction = WorkspaceAction | { type: 'leave'; to: string };
+
+// The routes of this page. A change between them keeps the page and its open layouts.
+const EDITOR_ROUTE_NAMES = [
+    'sw.experience.studio.editor',
+    'sw.experience.studio.workspace',
+    'sw.experience.studio.detail',
+];
+
 type Viewport = 'mobile' | 'tablet-landscape' | 'desktop' | 'custom';
 
 type LayoutMutationResult =
@@ -198,7 +208,8 @@ type ExperienceStudioDetailState = {
     workspaceName: string;
     managedWorkspace: ContentWorkspace | null;
     isDeleteWorkspaceModalOpen: boolean;
-    pendingWorkspaceAction: WorkspaceAction | null;
+    pendingWorkspaceAction: PendingAction | null;
+    isLeaveConfirmed: boolean;
     workspaceCanvasConfiguration: WorkspaceConfiguration | null;
     isRestoringWorkspace: boolean;
     isWorkspaceTransitioning: boolean;
@@ -283,6 +294,7 @@ export default Shopware.Component.wrapComponentConfig({
             managedWorkspace: null,
             isDeleteWorkspaceModalOpen: false,
             pendingWorkspaceAction: null,
+            isLeaveConfirmed: false,
             workspaceCanvasConfiguration: null,
             isRestoringWorkspace: false,
             isWorkspaceTransitioning: false,
@@ -721,9 +733,9 @@ export default Shopware.Component.wrapComponentConfig({
         }
     },
 
-    beforeRouteLeave(_to: RouteLocationNormalized, _from: RouteLocationNormalized, next: NavigationGuardNext): void {
-        void this.scheduleWorkspaceSetup()
-            .then(() => this.workspaceStore.flush())
+    beforeRouteLeave(to: RouteLocationNormalized, _from: RouteLocationNormalized, next: NavigationGuardNext): void {
+        void this.mayLeaveEditor(to)
+            .then((mayLeave) => mayLeave && this.scheduleWorkspaceSetup().then(() => this.workspaceStore.flush()))
             .then(
                 (saved) => next(saved ? undefined : false),
                 () => next(false),
@@ -1143,7 +1155,39 @@ export default Shopware.Component.wrapComponentConfig({
             if (save && !(await this.saveAllOpenLayouts())) {
                 return;
             }
+            if (action.type === 'leave') {
+                await this.leaveEditor(action.to);
+                return;
+            }
             await this.executeWorkspaceAction(action);
+        },
+
+        /**
+         * Asks the merchant to save or discard the open layouts with unsaved changes before the editor closes, like a
+         * switch of the workspace does.
+         */
+        async mayLeaveEditor(to: RouteLocationNormalized): Promise<boolean> {
+            if (this.isLeaveConfirmed || EDITOR_ROUTE_NAMES.includes(String(to.name))) {
+                return true;
+            }
+            await this.mutationQueue;
+            this.syncActiveLayoutState();
+            if (!this.openLayouts.some((item) => this.isLayoutDirty(item))) {
+                return true;
+            }
+            this.pendingWorkspaceAction = { type: 'leave', to: to.fullPath };
+            return false;
+        },
+
+        async leaveEditor(to: string): Promise<void> {
+            this.isWorkspaceTransitioning = true;
+            this.isLeaveConfirmed = true;
+            try {
+                await this.$router.push(to);
+            } finally {
+                this.isLeaveConfirmed = false;
+                this.isWorkspaceTransitioning = false;
+            }
         },
 
         cancelWorkspaceAction(): void {

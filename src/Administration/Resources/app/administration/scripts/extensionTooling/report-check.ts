@@ -10,13 +10,14 @@
  * names are summarized to a count instead of dumping every bundle.
  */
 
+import path from 'path';
 import colors from 'picocolors';
 import type { CheckExtensionsResult, ExtensionCheckResult, ToolRunResult } from './check-types';
 import { describeNextStep } from './report-guidance';
 import { renderSkippedTargetLines } from './report-summary';
 import { collectSkippedTargets, toolRan } from './check-types';
 import type { SkippedTarget } from './check-types';
-import { DEFAULT_TOOLING_COMMANDS, deriveExtensionState } from './shared';
+import { DEFAULT_TOOLING_COMMANDS, deriveExtensionState, toPosix } from './shared';
 import type { OwnedConfig, ToolingCommands } from './shared';
 import type { EslintFinding } from './baseline';
 
@@ -30,6 +31,8 @@ interface RenderOptions {
     fix?: boolean;
     /** Layout-aware command invocations for printed next steps (defaults to the composer scripts). */
     commands?: ToolingCommands;
+    /** The project root, to print an extension named via --extension by its absolute folder. */
+    projectRoot?: string;
 }
 
 function seconds(run: ToolRunResult): string {
@@ -395,7 +398,11 @@ function renderTargetVerdict(
 function renderExtension(result: ExtensionCheckResult, options: RenderOptions, apiTarget?: string): string[] {
     const verbose = options.verbose === true;
     const commands = options.commands ?? DEFAULT_TOOLING_COMMANDS;
-    const location = result.project.vendor ? 'vendor' : result.project.basePath;
+    const location = result.project.vendor
+        ? 'vendor'
+        : result.project.external && options.projectRoot
+          ? toPosix(path.resolve(options.projectRoot, result.project.basePath))
+          : result.project.basePath;
     const moduleCount = result.project.technicalNames.length;
     const moduleNote = moduleCount > 1 ? colors.dim(` (${moduleCount} modules)`) : '';
     const lines = [`\n  ${colors.bold(result.project.name)}${moduleNote}  ${colors.dim(location)}`];

@@ -18,7 +18,8 @@ import { pathToFileURL } from 'url';
 import { globSync } from 'glob';
 import { runMigration } from '../codemods/sfc-migration/run-sfc-migration';
 import { discoverProjects } from './setup';
-import { discoverProjectsFromBundles } from './setup-discovery';
+import { discoverExtensionProjects, discoverProjectsFromBundles } from './setup-discovery';
+import { codemodListJson, failureJson, upgradeReportJson } from './report-json';
 import { isInteractiveTerminal, resolveCliSelection } from './select';
 import {
     filterSelectedProjects,
@@ -31,7 +32,16 @@ import {
     toPosix,
 } from './shared';
 import type { BundleConfig, ExtensionToolingProject } from './shared';
-import { CliUsageError, parseCli, renderHelp } from './cli';
+import {
+    CliUsageError,
+    EXTENSION_FLAG,
+    FORMAT_FLAG,
+    extensionOption,
+    outputFormat,
+    parseCli,
+    renderHelp,
+    resolveExtensionPath,
+} from './cli';
 import type { CommandSpec } from './cli';
 import { CODEMODS, CodemodSelectionError, availableTargets, selectCodemods } from './upgrade-codemods';
 import type { Codemod, EslintCodemod, SfcMigrationCodemod } from './upgrade-codemods';
@@ -80,6 +90,8 @@ export interface UpgradeExtensionsOptions {
     write?: boolean;
     /** Write even when git cannot protect the extension. */
     skipGitCheck?: boolean;
+    /** The one extension to upgrade, named by its folder (`--extension`), instead of var/plugins.json. */
+    extension?: string;
 }
 
 export interface UpgradeExtensionsResult {
@@ -476,7 +488,10 @@ export async function upgradeExtensions(options: UpgradeExtensionsOptions): Prom
         fatalDiagnostics: [],
         exitCode: 0,
     };
-    const discovered = discoverUpgradeProjects(projectRoot, administrationRoot, options.only ?? []);
+    const discovered =
+        options.extension === undefined
+            ? discoverUpgradeProjects(projectRoot, administrationRoot, options.only ?? [])
+            : discoverExtensionProjects(projectRoot, administrationRoot, options.extension);
     const selection = filterSelectedProjects(discovered, options.only ?? []);
 
     if (selection.fatalDiagnostic) {
@@ -580,15 +595,21 @@ const UPGRADE_COMMAND: CommandSpec = {
             valueName: '<path>',
             description: 'Administration app root (defaults to the installed one running this script).',
         },
+        EXTENSION_FLAG,
+        FORMAT_FLAG,
     ],
 };
 
 /** Runs the upgrade command; returns the process exit code (0 ok, 1 blocked/error, 2 usage error). */
 export async function runUpgradeCli(argv: string[]): Promise<number> {
     let parsed;
+    let format;
+    let extension;
 
     try {
         parsed = parseCli(argv, UPGRADE_COMMAND);
+        format = outputFormat(parsed);
+        extension = extensionOption(parsed);
     } catch (error) {
         if (error instanceof CliUsageError) {
             console.error(`${error.message}\n\n${renderHelp(UPGRADE_COMMAND)}`);
@@ -606,7 +627,7 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
     }
 
     if (parsed.flags.has('--list')) {
-        console.log(renderCodemodList(CODEMODS));
+        console.log(format === 'json' ? JSON.stringify(codemodListJson(CODEMODS), null, 2) : renderCodemodList(CODEMODS));
 
         return 0;
     }
@@ -630,18 +651,26 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
         return 2;
     }
 
-    if (write && parsed.values['--only'] === undefined && !all && !isInteractiveTerminal()) {
+    // A JSON run never prompts, so it needs a selection for --write like a run without a terminal.
+    if (
+        write &&
+        parsed.values['--only'] === undefined &&
+        !all &&
+        extension === undefined &&
+        (!isInteractiveTerminal() || format === 'json')
+    ) {
         console.error(
-            'Not an interactive terminal: --write needs --only=<name[,name]> or --all. ' +
+            'Not an interactive terminal or a JSON run: --write needs --only=<name[,name]>, --all or --extension. ' +
                 'Run without --write first to see what would change.',
         );
 
         return 2;
     }
 
+    // A named extension is the whole selection, and a JSON run never prompts (see the --write check above).
     const selection = await resolveCliSelection({
         only: parsed.values['--only'],
-        all,
+        all: all || extension !== undefined || (format === 'json' && !write),
         candidates: () => {
             const resolvedRoot = path.resolve(projectRoot);
 
@@ -670,6 +699,7 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
             optIns: normalizeSelection(parsed.values['--with']),
             write,
             skipGitCheck: parsed.flags.has('--skip-git-check'),
+            extension: resolveExtensionPath(extension, projectRoot),
         });
     } catch (error) {
         if (error instanceof CodemodSelectionError) {
@@ -678,7 +708,20 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
             return 2;
         }
 
+        if (format === 'json') {
+            console.error(error instanceof Error ? error.message : error);
+            console.log(JSON.stringify(failureJson('upgrade', error), null, 2));
+
+            return 1;
+        }
+
         throw error;
+    }
+
+    if (format === 'json') {
+        console.log(JSON.stringify(upgradeReportJson(result, path.resolve(projectRoot)), null, 2));
+
+        return result.exitCode;
     }
 
     console.log(renderUpgradeReport(result, resolveToolingCommands(path.resolve(projectRoot), administrationRoot)));

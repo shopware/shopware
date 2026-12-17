@@ -18,7 +18,17 @@ import path from 'path';
 import colors from 'picocolors';
 import type { StdioOptions } from 'child_process';
 import { selectedSetupWarnings } from './check';
-import { CliUsageError, parseCli, renderHelp } from './cli';
+import {
+    CliUsageError,
+    EXTENSION_FLAG,
+    FORMAT_FLAG,
+    extensionOption,
+    outputFormat,
+    parseCli,
+    renderHelp,
+    resolveExtensionPath,
+} from './cli';
+import { failureJson, testReportJson } from './report-json';
 import type { CommandSpec } from './cli';
 import { promptSelection } from './select';
 import { discoverProjects, setupExtensionTooling } from './setup';
@@ -52,6 +62,17 @@ export interface JestOutcome {
     exitCode: number;
     /** Tests that passed or failed; undefined when counting was skipped (watch, the caller's or the config's own processor) or a passing run wrote no results. */
     testCount?: number;
+    /** The failed tests, when the run was counted. */
+    failures?: JestFailure[];
+}
+
+/** One failed test, or a spec file that failed to load (then without `test`). */
+export interface JestFailure {
+    /** Absolute path of the spec file. */
+    file: string;
+    /** Full name of the test, its describe blocks included. */
+    test?: string;
+    message: string;
 }
 
 /**
@@ -88,6 +109,8 @@ export interface TestExtensionsOptions {
     generateComponentImports?: () => number;
     /** The next major as `--target` names it, e.g. `6.8`: run the specs with its version flag on. */
     target?: string;
+    /** The one extension to test, named by its folder (`--extension`), instead of var/plugins.json. */
+    extension?: string;
 }
 
 export interface JestRun {
@@ -100,6 +123,8 @@ export interface JestRun {
     ownJest?: boolean;
     /** Set when the run failed but does not fail the command: a vendor/ extension without `strictVendor`. */
     nonFatal?: boolean;
+    /** The failed tests, when the run was counted. */
+    failures?: JestFailure[];
 }
 
 /**
@@ -284,9 +309,14 @@ export function createJestRunner(administrationRoot: string, stdio: StdioOptions
 
             // Jest that fails before it reports any result, e.g. on a broken config, ran no test.
             const crashed = exitCode !== 0 && resultsFile !== undefined && !fs.existsSync(resultsFile);
-            const testCount = crashed ? 0 : resultsFile === undefined ? undefined : readTestCount(resultsFile);
+            const results = crashed || resultsFile === undefined ? undefined : readResults(resultsFile);
+            const testCount = crashed ? 0 : results?.testCount;
 
-            return { exitCode: exitCode ?? 1, testCount };
+            return {
+                exitCode: exitCode ?? 1,
+                testCount,
+                ...(results?.failures.length ? { failures: results.failures } : {}),
+            };
         } finally {
             if (resultsDirectory) {
                 fs.rmSync(resultsDirectory, { recursive: true, force: true });
@@ -295,15 +325,19 @@ export function createJestRunner(administrationRoot: string, stdio: StdioOptions
     };
 }
 
-/** The passed and failed tests in the results processor's file, or undefined when Jest wrote none. */
-function readTestCount(resultsFile: string): number | undefined {
+/** The passed and failed tests and the failures in the results processor's file, or undefined when Jest wrote none. */
+function readResults(resultsFile: string): { testCount: number; failures: JestFailure[] } | undefined {
     if (!fs.existsSync(resultsFile)) {
         return undefined;
     }
 
-    const results = JSON.parse(fs.readFileSync(resultsFile, 'utf8')) as { numPassedTests: number; numFailedTests: number };
+    const results = JSON.parse(fs.readFileSync(resultsFile, 'utf8')) as {
+        numPassedTests: number;
+        numFailedTests: number;
+        failures?: JestFailure[];
+    };
 
-    return results.numPassedTests + results.numFailedTests;
+    return { testCount: results.numPassedTests + results.numFailedTests, failures: results.failures ?? [] };
 }
 
 /** Runs the Administration's `unit-setup` generator, which scans its `src/` from the Administration root. */
@@ -644,9 +678,9 @@ export async function testExtensions(options: TestExtensionsOptions): Promise<Te
     const generateComponentImports = options.generateComponentImports ?? createComponentImportsGenerator(administrationRoot);
     const jestArgs = options.jestArgs ?? [];
     const selected = normalizeSelection(options.only);
-    const setupResult = setupExtensionTooling({ projectRoot, administrationRoot });
+    const setupResult = setupExtensionTooling({ projectRoot, administrationRoot, extension: options.extension });
     const selection = filterSelectedProjects(setupResult.manifest.projects, selected);
-    const namedOnPurpose = selected.length > 0;
+    const namedOnPurpose = selected.length > 0 || options.extension !== undefined;
     const strictVendor = options.strictVendor === true;
     const plan = planTestRun(projectRoot, selection.projects, namedOnPurpose, strictVendor);
     const testWarnings = setupResult.warnings.filter((warning) => !warning.typeCheckOrLintOnly);
@@ -693,13 +727,14 @@ export async function testExtensions(options: TestExtensionsOptions): Promise<Te
             const relativeConfig = relativePosix(projectRoot, config);
             const ownJestBin = plan.ownJestBins.get(config);
             options.onJestRun?.(project.name, relativeConfig, ownJestBin !== undefined);
-            const { exitCode, testCount } = await runJest(config, runJestArgs, ownJestBin, jestEnvironment);
+            const { exitCode, testCount, failures } = await runJest(config, runJestArgs, ownJestBin, jestEnvironment);
 
             runs.push({
                 extension: project.name,
                 config: relativeConfig,
                 exitCode,
                 ...(testCount === undefined ? {} : { testCount }),
+                ...(failures === undefined ? {} : { failures }),
                 ...(ownJestBin === undefined ? {} : { ownJest: true }),
                 ...(exitCode !== 0 && project.vendor && !strictVendor ? { nonFatal: true } : {}),
             });
@@ -788,6 +823,8 @@ const TEST_COMMAND: CommandSpec = {
             valueName: '<path>',
             description: 'Administration app root (defaults to the installed one running this script).',
         },
+        EXTENSION_FLAG,
+        FORMAT_FLAG,
     ],
 };
 
@@ -812,6 +849,10 @@ async function runTestCommand(argv: string[]): Promise<number> {
     const toolingArgs = separator === -1 ? argv : argv.slice(0, separator);
     const jestArgs = separator === -1 ? [] : argv.slice(separator + 1);
     const parsed = parseCli(toolingArgs, TEST_COMMAND);
+    const format = outputFormat(parsed);
+    const extension = extensionOption(parsed);
+    // A JSON run keeps stdout for the one document: Jest and the run labels go to stderr.
+    const log = format === 'json' ? console.error : console.log;
 
     if (parsed.help) {
         console.log(renderHelp(TEST_COMMAND));
@@ -828,9 +869,9 @@ async function runTestCommand(argv: string[]): Promise<number> {
 
     let only: string | string[] | undefined = parsed.values['--only'];
 
-    if (only === undefined && !parsed.flags.has('--all')) {
-        if (!process.stdin.isTTY || !process.stdout.isTTY) {
-            console.log(
+    if (only === undefined && !parsed.flags.has('--all') && extension === undefined) {
+        if (!process.stdin.isTTY || !process.stdout.isTTY || format === 'json') {
+            log(
                 'Not an interactive terminal and no selection given — testing all extensions. ' +
                     'Pass --only=<name[,name]> or --all to be explicit.',
             );
@@ -845,16 +886,37 @@ async function runTestCommand(argv: string[]): Promise<number> {
         }
     }
 
-    const result = await testExtensions({
-        projectRoot,
-        administrationRoot,
-        only,
-        strictVendor: parsed.flags.has('--strict-vendor'),
-        target: parsed.values['--target'],
-        jestArgs,
-        onJestRun: (extension, config, ownJest) =>
-            console.log(colors.bold(`\n▶ ${extension} · ${config}${ownJest ? ' (own Jest)' : ''}`)),
-    });
+    let result;
+
+    try {
+        result = await testExtensions({
+            projectRoot,
+            administrationRoot,
+            extension: resolveExtensionPath(extension, projectRoot),
+            only,
+            strictVendor: parsed.flags.has('--strict-vendor'),
+            target: parsed.values['--target'],
+            jestArgs,
+            ...(format === 'json' ? { runJest: createJestRunner(administrationRoot, ['inherit', 2, 2]) } : {}),
+            onJestRun: (name, config, ownJest) =>
+                log(colors.bold(`\n▶ ${name} · ${config}${ownJest ? ' (own Jest)' : ''}`)),
+        });
+    } catch (error) {
+        if (format !== 'json' || error instanceof CliUsageError) {
+            throw error;
+        }
+
+        console.error(error instanceof Error ? error.message : error);
+        console.log(JSON.stringify(failureJson('test', error), null, 2));
+
+        return 1;
+    }
+
+    if (format === 'json') {
+        console.log(JSON.stringify(testReportJson(result, path.resolve(projectRoot)), null, 2));
+
+        return result.exitCode;
+    }
 
     console.log(renderTestReport(result));
 

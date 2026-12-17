@@ -82,7 +82,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
         ]);
 
         expect(exitCode).toBe(2);
-        expect(output.join('\n')).toContain('--write needs --only=<name[,name]> or --all');
+        expect(output.join('\n')).toContain('--write needs --only=<name[,name]>, --all or --extension');
         expect(readSource(projectRoot, 'page/acme-list/acme-list.html.twig')).toContain('<sw-button');
     });
 

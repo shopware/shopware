@@ -141,6 +141,8 @@ export interface ExtensionCheckResult {
 export interface CheckExtensionsOptions {
     projectRoot: string;
     administrationRoot: string;
+    /** The one extension to check, named by its folder (`--extension`), instead of var/plugins.json. */
+    extension?: string;
     only?: string | string[];
     strictVendor?: boolean;
     maxWorkers?: number;

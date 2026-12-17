@@ -130,20 +130,26 @@ export function countEslintFindings(output: string): number {
 /**
  * Structures the TypeScript findings the counter counts — one per
  * `error TSxxxx:` line, in both the compact `file(l,c):` and the pretty
- * `file:l:c -` location formats. Line and column are dropped on purpose: the
- * baseline keys on file + code + message so a recorded finding survives line
- * drift. Indented related-information lines carry no `error TSxxxx:` and are
+ * `file:l:c -` location formats. Line and column are kept for reports and the
+ * de-duplication across programs, never for the baseline key: it is file + code +
+ * message, so a recorded finding survives line drift. Indented related-information lines carry no `error TSxxxx:` and are
  * skipped, so the result length matches countTypeScriptFindings.
  */
 export function parseTypeScriptFindings(output: string): TypeScriptFinding[] {
     const findings: TypeScriptFinding[] = [];
 
     for (const line of output.split(/\r?\n/)) {
-        const compact = line.match(/^(.+?)\(\d+,\d+\): error (TS\d+): (.*)$/);
-        const match = compact ?? line.match(/^(.+?):\d+:\d+ - error (TS\d+): (.*)$/);
+        const compact = line.match(/^(.+?)\((\d+),(\d+)\): error (TS\d+): (.*)$/);
+        const match = compact ?? line.match(/^(.+?):(\d+):(\d+) - error (TS\d+): (.*)$/);
 
         if (match) {
-            findings.push({ file: match[1], code: match[2], message: match[3].trim() });
+            findings.push({
+                file: match[1],
+                code: match[4],
+                message: match[5].trim(),
+                line: Number(match[2]),
+                column: Number(match[3]),
+            });
         }
     }
 
@@ -156,8 +162,8 @@ const ESLINT_FILE_HEADER_PATTERN = /\.(ts|tsx|js|jsx|mjs|cjs|vue|twig|html|json)
 /**
  * Structures ESLint's stylish output — a bare file-header line followed by
  * indented `line:col severity message rule` rows (rule id last, separated from
- * the message by column padding). Line and column are dropped (the baseline
- * keys on file + rule + message). Both severities are returned so the length
+ * the message by column padding). Line and column are kept for reports and the
+ * de-duplication across programs (the baseline keys on file + rule + message). Both severities are returned so the length
  * matches countEslintFindings; callers baseline only error-severity findings,
  * since warnings never fail the check.
  */
@@ -173,15 +179,17 @@ export function parseEslintFindings(output: string): EslintFinding[] {
             continue;
         }
 
-        const row = line.match(/^\s+\d+:\d+\s+(error|warning)\s+(.+)$/);
+        const row = line.match(/^\s+(\d+):(\d+)\s+(error|warning)\s+(.+)$/);
 
         if (row && currentFile) {
-            const ruleMatch = row[2].match(/^(.*?)\s{2,}(\S+)$/);
+            const ruleMatch = row[4].match(/^(.*?)\s{2,}(\S+)$/);
             const finding: EslintFinding = {
                 file: currentFile,
                 rule: ruleMatch ? ruleMatch[2] : '',
-                message: (ruleMatch ? ruleMatch[1] : row[2]).trim(),
-                severity: row[1] as 'error' | 'warning',
+                message: (ruleMatch ? ruleMatch[1] : row[4]).trim(),
+                severity: row[3] as 'error' | 'warning',
+                line: Number(row[1]),
+                column: Number(row[2]),
             };
 
             findings.push(finding);

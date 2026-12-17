@@ -10,7 +10,15 @@
 
 import fs from 'fs';
 import path from 'path';
-import { API_TARGET_ENV, firstDrift, relativePosix, relativizeToolOutput, SHIM_DIR_NAME, toPosix } from './shared';
+import {
+    API_TARGET_ENV,
+    firstDrift,
+    outsideRoots,
+    relativePosix,
+    relativizeToolOutput,
+    SHIM_DIR_NAME,
+    toPosix,
+} from './shared';
 import type { AdministrationTarget, ExtensionToolingProject, OwnedConfig, ToolingCommands } from './shared';
 import { DEFAULT_TOOLING_COMMANDS } from './shared';
 import { PROCESS_TIMEOUT_MS, runCommand } from './probe-command';
@@ -304,7 +312,7 @@ async function runEslintStream(context: {
             const eslintArguments = buildEslintArguments(eslintPath, eslintBaseArguments, sourcePaths, applyFix);
             const command = formatCommand(projectRoot, eslintArguments);
             const run = await limit(() => runCommand(process.execPath, eslintArguments, projectRoot, eslintEnvironment));
-            const output = relativizeToolOutput(run.output, projectRoot);
+            const output = relativizeToolOutput(run.output, projectRoot, outsideRoots(projectRoot, basePath));
             const nativeFindings = countEslintFindings(output);
             const parsedFindings = parseEslintFindings(output);
 
@@ -314,7 +322,8 @@ async function runEslintStream(context: {
     const outputs = runs.map((run) => run.output).filter((output) => output.trim() !== '');
     const parsedFindings = deduplicateByMaximumMultiplicity(
         runs.map((run) => run.parsedFindings),
-        (finding) => `${finding.file}\u0000${finding.rule}\u0000${finding.message}\u0000${finding.severity}`,
+        (finding) =>
+            `${finding.file}\u0000${finding.line}\u0000${finding.column}\u0000${finding.rule}\u0000${finding.message}\u0000${finding.severity}`,
     );
     const parseMismatch = runs.some((run) => run.nativeFindings !== run.parsedFindings.length);
     const split = diffEslint(

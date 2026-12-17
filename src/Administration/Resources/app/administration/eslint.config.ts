@@ -1007,6 +1007,7 @@ export default [
     {
         files: [
             'extension-tooling/**/*.mjs',
+            'extension-tooling-package/**/*.js',
             'scripts/extensionTooling/**/*.ts',
             'scripts/codemods/sfc-migration/**/*.ts',
         ],
@@ -1015,6 +1016,14 @@ export default [
             'import/extensions': 'off',
             'no-console': 'off',
             'sw-deprecation-rules/private-feature-declarations': 'off',
+        },
+    },
+    {
+        // A Node CLI: its event listeners are on child processes, which end with the process, not on DOM elements.
+        files: ['extension-tooling-package/**/*.js'],
+        rules: {
+            'listeners/no-missing-remove-event-listener': 'off',
+            'listeners/no-inline-function-event-listener': 'off',
         },
     },
     {

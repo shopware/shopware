@@ -12,7 +12,7 @@ import path from 'path';
 import { PROCESS_TIMEOUT_MS, runCommand } from './probe-command';
 import { diffTypeScript } from './baseline';
 import type { BaselineTsEntry, TypeScriptFinding } from './baseline';
-import { canonicalizePath, relativePosix, relativizeToolOutput, toPosix, wrapText } from './shared';
+import { canonicalizePath, outsideRoots, relativePosix, relativizeToolOutput, toPosix, wrapText } from './shared';
 import type { AdministrationTarget } from './shared';
 import {
     countTypeScriptFindings,
@@ -45,6 +45,7 @@ async function runTypeScriptProgram(
     vueTscPath: string,
     tsconfigPath: string,
     projectRoot: string,
+    basePath: string,
 ): Promise<{ result: ToolRunResult; command: string }> {
     const vueTscArguments = buildVueTscArguments(vueTscPath, tsconfigPath);
     const command = formatCommand(projectRoot, vueTscArguments);
@@ -53,7 +54,7 @@ async function runTypeScriptProgram(
     // the cwd's form. The runner canonicalizes that path, so under a symlinked
     // root the diagnostics come back absolute — relativize them like the ESLint
     // stream, or the in-root/surface split below misreads every finding.
-    const output = relativizeToolOutput(run.output, projectRoot);
+    const output = relativizeToolOutput(run.output, projectRoot, outsideRoots(projectRoot, basePath));
     const findings = countTypeScriptFindings(output);
 
     if (run.timedOut) {
@@ -194,13 +195,14 @@ export async function runTypeScriptPrograms(
     }
 
     const runs = await Promise.all(
-        groups.map((group) => limit(() => runTypeScriptProgram(vueTscPath, group.configPath, projectRoot))),
+        groups.map((group) => limit(() => runTypeScriptProgram(vueTscPath, group.configPath, projectRoot, basePath))),
     );
     const outputs = runs.map((run) => run.result.output).filter((output) => output.trim() !== '');
     const parsedGroups = runs.map((run) => run.result.typeScriptFindings ?? []);
     const findings = deduplicateByMaximumMultiplicity(
         parsedGroups,
-        (finding) => `${finding.file}\u0000${finding.code}\u0000${finding.message}`,
+        (finding) =>
+            `${finding.file}\u0000${finding.line}\u0000${finding.column}\u0000${finding.code}\u0000${finding.message}`,
     );
     const parseMismatch = runs.some((run) => run.result.parseMismatch === true);
     const durationMs = Date.now() - startedAt;

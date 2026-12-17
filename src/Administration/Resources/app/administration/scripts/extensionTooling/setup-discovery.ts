@@ -8,6 +8,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { globSync } from 'glob';
 import {
     SHIM_DIR_NAME,
     canonicalizePath,
@@ -35,12 +36,82 @@ export function discoverProjects(
     return discoverProjectsFromBundles(projectRoot, administrationRoot, readBundleConfig(bundleDumpPath));
 }
 
+/** The technical name of the plugin in `extensionRoot`: its plugin class from composer.json, else the folder name. */
+function pluginTechnicalName(extensionRoot: string): string {
+    try {
+        const composer = JSON.parse(fs.readFileSync(path.join(extensionRoot, 'composer.json'), 'utf8')) as {
+            extra?: { 'shopware-plugin-class'?: string };
+        };
+        const pluginClass = composer.extra?.['shopware-plugin-class'];
+
+        if (pluginClass) {
+            return pluginClass.split('\\').pop() ?? pluginClass;
+        }
+    } catch {
+        // No readable composer.json: an app or a bare folder.
+    }
+
+    return path.basename(extensionRoot);
+}
+
+/**
+ * The bundles of an extension named by path via `--extension`, read from its folder instead of
+ * var/plugins.json: one per Administration source root below it, so a package with several bundles
+ * like SwagCommercial fits too. A root in the extension folder or its `src/` belongs to the plugin
+ * itself and carries its technical name; any other is named after its bundle folder.
+ *
+ * @example
+ * extensionBundles('/dev/SwagPayPal');
+ * // → [{ technicalName: 'SwagPayPal', basePath: '/dev/SwagPayPal/src', administration: { path: 'Resources/app/administration/src' } }]
+ */
+export function extensionBundles(extensionRoot: string): BundleConfig[] {
+    const root = path.resolve(extensionRoot);
+    const pluginName = pluginTechnicalName(root);
+
+    return globSync('**/Resources/app/administration/src/', {
+        cwd: root,
+        ignore: ['**/node_modules/**', '**/vendor/**', `**/${SHIM_DIR_NAME}/**`],
+    })
+        .sort()
+        .map((sourcePath) => {
+            const bundleRoot = path.resolve(root, sourcePath, '..', '..', '..', '..');
+            const ownBundle = bundleRoot === root || bundleRoot === path.join(root, 'src');
+
+            return {
+                technicalName: ownBundle ? pluginName : path.basename(bundleRoot),
+                basePath: bundleRoot,
+                administration: { path: 'Resources/app/administration/src' },
+            };
+        });
+}
+
+/**
+ * Discovers the one extension named via `--extension`. It may lie outside the project root: its own
+ * folder takes the place of the project root as the boundary its sources must stay in.
+ */
+export function discoverExtensionProjects(
+    projectRoot: string,
+    administrationRoot: string,
+    extensionRoot: string,
+): ExtensionToolingProject[] {
+    const root = path.resolve(extensionRoot);
+
+    if (!fs.existsSync(root)) {
+        throw new Error(`The extension folder ${root} given via --extension does not exist.`);
+    }
+
+    return discoverProjectsFromBundles(projectRoot, administrationRoot, extensionBundles(root), root);
+}
+
 export function discoverProjectsFromBundles(
     projectRoot: string,
     administrationRoot: string,
     bundles: BundleConfig[],
+    /** Set for an extension named via `--extension`: every bundle belongs to it and must lie inside it. */
+    namedExtensionRoot?: string,
 ): ExtensionToolingProject[] {
     const administrationSourcePath = path.resolve(administrationRoot, 'src');
+    const boundary = namedExtensionRoot ?? projectRoot;
     const vendorRoot = path.join(projectRoot, 'vendor');
 
     interface ProjectGroup {
@@ -66,20 +137,21 @@ export function discoverProjectsFromBundles(
         // var/plugins.json is only semi-trusted (it mirrors installed plugin
         // composer data). An absolute or `../`-traversing basePath must not let
         // the checker read, type-check, lint, or print files outside the
-        // project — clamp discovery to the project root. Canonicalize both
+        // project — clamp discovery to the project root, or to the folder named via
+        // --extension. Canonicalize both
         // sides so a symlinked project root (e.g. macOS /var → /private/var)
         // does not reject legitimate in-project targets.
         if (
             !fs.existsSync(sourcePath) ||
             sourcePath === administrationSourcePath ||
-            !isWithin(canonicalizePath(sourcePath), canonicalizePath(projectRoot))
+            !isWithin(canonicalizePath(sourcePath), canonicalizePath(boundary))
         ) {
             continue;
         }
 
-        const extensionRoot = findExtensionRoot(projectRoot, bundleBasePath);
-        const group = groups.get(extensionRoot) ?? {
-            extensionRoot,
+        const ownerRoot = namedExtensionRoot ?? findExtensionRoot(projectRoot, bundleBasePath);
+        const group = groups.get(ownerRoot) ?? {
+            extensionRoot: ownerRoot,
             technicalNames: new Set<string>(),
             targets: new Map<string, { sourcePath: string; technicalNames: Set<string> }>(),
         };
@@ -95,7 +167,7 @@ export function discoverProjectsFromBundles(
 
         target.technicalNames.add(bundle.technicalName);
         group.targets.set(canonicalSourcePath, target);
-        groups.set(extensionRoot, group);
+        groups.set(ownerRoot, group);
     }
 
     const usedNames = new Map<string, number>();
@@ -146,8 +218,9 @@ export function discoverProjectsFromBundles(
                 name,
                 technicalNames: [...group.technicalNames].sort(),
                 basePath: relativePosix(projectRoot, group.extensionRoot),
-                vendor: isWithin(group.extensionRoot, vendorRoot),
+                vendor: namedExtensionRoot === undefined && isWithin(group.extensionRoot, vendorRoot),
                 targets,
+                ...(namedExtensionRoot === undefined ? {} : { external: true as const }),
             };
         });
 }

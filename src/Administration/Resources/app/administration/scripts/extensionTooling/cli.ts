@@ -10,9 +10,10 @@
  * mutating default run.
  */
 
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-interface FlagSpec {
+export interface FlagSpec {
     /** Long option name including dashes, e.g. "--check". */
     name: string;
     /** 'required' when the flag is only meaningful with an `=value`. */
@@ -29,7 +30,7 @@ export interface CommandSpec {
     flags: FlagSpec[];
 }
 
-interface ParsedArgs {
+export interface ParsedArgs {
     /** Values of `--name=value` options, keyed by flag name including dashes. */
     values: Record<string, string | undefined>;
     /** Boolean flags that were present, by flag name including dashes. */
@@ -39,6 +40,70 @@ interface ParsedArgs {
 
 /** Exit code 2 territory: the invocation itself is wrong, nothing was executed. */
 export class CliUsageError extends Error {}
+
+/**
+ * Names the one extension to work on by its folder, also outside the project root, instead of
+ * reading the installed ones from var/plugins.json. Shared by all four commands.
+ */
+export const EXTENSION_FLAG: FlagSpec = {
+    name: '--extension',
+    value: 'required',
+    valueName: '<path>',
+    description:
+        'Work on the extension in this folder instead of the extensions var/plugins.json lists. ' +
+        'It may lie outside the project root; a relative path is read from the project root. ' +
+        'Excludes --only and --all.',
+};
+
+/** Switches the report to one JSON document on stdout, for tools like shopware-cli. Shared by all four commands. */
+export const FORMAT_FLAG: FlagSpec = {
+    name: '--format',
+    value: 'required',
+    valueName: '<text|json>',
+    description: 'Output format. json prints one JSON document on stdout; tool output then goes to stderr.',
+};
+
+export type OutputFormat = 'text' | 'json';
+
+/** The validated `--format` value, `text` when absent. */
+export function outputFormat(parsed: ParsedArgs): OutputFormat {
+    const value = parsed.values['--format'] ?? 'text';
+
+    if (value !== 'text' && value !== 'json') {
+        throw new CliUsageError(`--format must be text or json, got "${value}".`);
+    }
+
+    return value;
+}
+
+/**
+ * The `--extension` value as given, or undefined. Throws when it is combined with a name selection.
+ * Resolve it with {@link resolveExtensionPath}: the commands run in the Administration folder.
+ */
+export function extensionOption(parsed: ParsedArgs): string | undefined {
+    const value = parsed.values['--extension'];
+
+    if (value === undefined) {
+        return undefined;
+    }
+
+    if (parsed.values['--only'] !== undefined || parsed.flags.has('--all')) {
+        throw new CliUsageError('--extension names the extension itself and cannot be combined with --only or --all.');
+    }
+
+    return value;
+}
+
+/**
+ * The absolute `--extension` folder. A relative one is read from the project root, not from the
+ * working directory: bin/console and the composer scripts start the commands in the Administration folder.
+ *
+ * @example
+ * resolveExtensionPath('custom/static-plugins/MyPlugin', '/srv/shop'); // → '/srv/shop/custom/static-plugins/MyPlugin'
+ */
+export function resolveExtensionPath(value: string | undefined, projectRoot: string): string | undefined {
+    return value === undefined ? undefined : path.resolve(projectRoot, value);
+}
 
 export function parseCli(argv: string[], spec: CommandSpec): ParsedArgs {
     // Help wins over everything else: a user asking for help must get it even

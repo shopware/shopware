@@ -176,6 +176,7 @@ const config: Config = shopwareAdminJest({
         '<rootDir>/test/transformer/**/*.spec.ts',
         '!<rootDir>/src/**/*.spec.vue2.js',
         '<rootDir>/scripts/**/*.spec.ts',
+        '<rootDir>/extension-tooling-package/**/*.spec.js',
     ],
 
     testPathIgnorePatterns: [

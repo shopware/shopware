@@ -7,8 +7,9 @@
  * It also reads `@experimental stableVersion:vX.Y.Z [feature:<FLAG>]`, which is no marker of the public API,
  * because an experimental element is outside the backward compatibility promise.
  *
- * Only the format is checked here. Whether a marker sits on an element its kind fits, and whether it
- * describes a real change, needs the snapshot and is not part of this file.
+ * Only the format is checked here, and with a live version whether the version of a marker is released already.
+ * Whether a marker sits on an element its kind fits, and whether it describes a real change, needs the snapshot
+ * and is not part of this file.
  */
 
 /**
@@ -47,16 +48,16 @@ export type Marker =
 /**
  * @private
  *
- * A marker or a near miss of one. `offset` and `length` locate its line in the text that was parsed,
- * starting at the `@`.
+ * A marker, an `@experimental` tag, or a near miss of one. `offset` and `length` locate its line in the text
+ * that was parsed, starting at the `@`.
  */
 export type MarkerMatch = { offset: number; length: number } & ParsedTag;
 
 /** @private */
-export type ExperimentalMarker = { version: string; feature?: string };
+export type ExperimentalTag = { version: string; feature?: string };
 
 /** @private */
-export type ParsedTag = { marker: Marker } | { experimental: ExperimentalMarker } | { errors: string[] };
+export type ParsedTag = { marker: Marker } | { experimental: ExperimentalTag } | { errors: string[] };
 
 // The name has to end at a space, so `@change="onChange"` in commented-out markup is not a tag.
 // It may also end at a stray ":" or ",", which is reported instead of letting `@deprecated:` pass as a plain comment.

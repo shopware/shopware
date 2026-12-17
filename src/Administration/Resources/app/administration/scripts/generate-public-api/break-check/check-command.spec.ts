@@ -87,6 +87,17 @@ describe('scripts/generate-public-api/break-check/check-command', () => {
         expect(jobSummary).toContain(`[Open the findings with their fixes](${page})`);
     });
 
+    /**
+     * @behavior
+     * @see adr/2026-11-10-administration-public-api-snapshot.md
+     */
+    it('links no page when the change has no findings', () => {
+        const { output, jobSummary } = check('--github', '--details', 'https://example.com', withoutTitle, unchanged);
+
+        expect(output).toBe('Public API check passed: no breaks.\n');
+        expect(jobSummary).not.toContain('https://example.com');
+    });
+
     it('still fails with --report-only when it cannot read a commit', () => {
         expect(() => check('--github', '--report-only', base, 'no-such-commit')).toThrow();
     });

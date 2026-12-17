@@ -94,9 +94,11 @@ export function runCheck(args: string[], { repository, checker, now }: CheckCont
         return { output: CHECK_USAGE, exitCode: 2 };
     }
 
-    const { base, head, github, level, json, details } = options;
+    const { base, head, github, level, json } = options;
     const comparison = compareCommits(repository, base, head);
     const { findings } = comparison;
+    // A change without findings has nothing the page could show
+    const details = findings.length > 0 ? options.details : undefined;
     const summary = `${printFindings(findings)}${detailsLine(details)}`;
 
     return {

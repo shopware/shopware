@@ -858,7 +858,7 @@ The `Fix:` line of a break names its change pattern, which [the coding guideline
 `--github` adds a GitHub annotation per break on its line in the head commit and writes the summary to the job summary in `GITHUB_STEP_SUMMARY`.
 `--report-only` keeps the exit code at 0 when the change has breaks and turns the annotations into warnings.
 `--json` also writes the report that the compare page reads.
-`--details` prints a link to the page that shows the findings, below the summary and in the job summary.
+`--details` prints a link to the page that shows the findings, below the summary and in the job summary, when the change has findings.
 A commit the check cannot read still fails the command.
 
 The job `public-api-break-check` in `.github/workflows/admin.yml` runs the check with `--github` on every pull request, between the merge commit and its first parent.

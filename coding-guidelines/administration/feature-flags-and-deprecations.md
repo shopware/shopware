@@ -157,7 +157,9 @@ When no pattern fits, ask the Administration team in the pull request before mak
 - Keep a block even when it is empty.
   An extend child that inherits the block can keep `{% parent %}` instead.
 - Mark a snippet key in the `deprecated.json` of its folder, and an ACL privilege, or a privilege it depends on, in the comment above it, see [Deprecations](#deprecations).
-- Core stops using the element, and the element gets a runtime guard.
+- Core moves to the replacement behind the major flag.
+  While the flag is off, core keeps calling a member that plugins override, see the rules above.
+- The element gets a runtime guard.
 - In the major, remove it.
 
 ### Rename

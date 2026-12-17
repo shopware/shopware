@@ -61,7 +61,11 @@ async function openDetailPage(reload = jest.fn(() => Promise.resolve())) {
     });
 
     await router.push({ name: 'sw.product.detail', params: { id: page.id } });
-    const wrapper = mount({ render: () => h(RouterView) }, { global: { plugins: [router, i18n] } });
+    // The real router instead of the global $router mock of the test setup
+    const wrapper = mount(
+        { render: () => h(RouterView) },
+        { global: { plugins: [router, i18n], mocks: { $router: router } } },
+    );
     unmount = () => wrapper.unmount();
     await flushPromises();
 
@@ -226,5 +230,27 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         await flushPromises();
 
         expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('should mount without an installed router and open the listing through the mocked one', async () => {
+        const $router = { push: jest.fn() };
+        const component = defineComponent({
+            created: () =>
+                useDetailPageEntityChange({
+                    entity: 'product',
+                    getId: () => 'product-1',
+                    reload: () => Promise.resolve(),
+                    hasUnsavedChanges: () => false,
+                    isSaving: () => false,
+                    listingRoute: { name: 'sw.product.index' },
+                }),
+            render: () => h('div'),
+        });
+        const wrapper = mount(component, { global: { plugins: [i18n], mocks: { $router } } });
+        unmount = () => wrapper.unmount();
+
+        await publish([{ ...upsert, operation: 'delete' }]);
+
+        expect($router.push).toHaveBeenCalledWith({ name: 'sw.product.index' });
     });
 });

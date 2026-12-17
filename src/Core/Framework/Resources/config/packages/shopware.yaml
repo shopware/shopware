@@ -348,17 +348,28 @@ shopware:
                       interval: '15 minutes'
                     - limit: 20
                       interval: '30 minutes'
-            user_recovery_token: # guesses against an issued recovery token, per client network
+            # Valid token checks and redemptions also count, including those from customers sharing a network.
+            user_recovery_token:
+                enabled: true
+                policy: 'sliding_window'
+                limit: 60
+                interval: '10 minutes'
+            customer_recovery_token:
+                enabled: true
+                policy: 'sliding_window'
+                limit: 60
+                interval: '10 minutes'
+            customer_password:
                 enabled: true
                 policy: 'time_backoff'
                 reset: '24 hours'
                 limits:
                     - limit: 10
-                      interval: '1 minute'
+                      interval: '10 seconds'
+                    - limit: 15
+                      interval: '30 seconds'
                     - limit: 20
-                      interval: '10 minutes'
-                    - limit: 30
-                      interval: '1 hour'
+                      interval: '60 seconds'
             contact_form:
                 enabled: true
                 policy: 'time_backoff'
@@ -488,6 +499,7 @@ shopware:
 
     translation:
         use_local_filesystem: false
+        enforce_release_package: false
         scheduled_task:
             enabled: true
 

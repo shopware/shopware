@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Adapter\Asset\AssetService;
 use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
 use Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
+use Shopware\Core\Framework\App\AclToken\AppAclTokenIssuer;
 use Shopware\Core\Framework\App\ActionButton\ActionButtonLoader;
 use Shopware\Core\Framework\App\ActionButton\AppActionLoader;
 use Shopware\Core\Framework\App\ActionButton\Executor;
@@ -775,13 +776,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ClockInterface::class),
         ]);
 
-    $services->set(AppAclTokenController::class)
-        ->public()
+    $services->set(AppAclTokenIssuer::class)
         ->args([
             service('app.repository'),
             service(ShopIdProvider::class),
             service(DataValidator::class),
             env('APP_URL'),
+        ]);
+
+    $services->set(AppAclTokenController::class)
+        ->public()
+        ->args([
+            service(AppAclTokenIssuer::class),
         ]);
 
     $services->set(AppSecretRotationController::class)

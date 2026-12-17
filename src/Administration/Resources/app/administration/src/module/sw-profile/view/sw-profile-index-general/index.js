@@ -187,14 +187,14 @@ export default {
             this.mfaBusy = true;
             this.mfaFailed = false;
             try {
-                const request = this.loginService.loginByUsername(this.user.username, this.mfaPassword, true);
+                const username = Shopware.Store.get('session').currentUser?.username ?? this.user.username;
+                const request = this.loginService.loginByUsername(username, this.mfaPassword, true);
                 this.mfaPassword = '';
                 await request;
-                const states = await this.userService.getMfaStates();
-                this.mfaState = states[this.user.id] ?? 'disabled';
-                this.mfaFailed = this.mfaState !== 'enabled';
-            } catch {
-                this.mfaFailed = true;
+                // The password grant only resolves setup after the first code was verified.
+                this.mfaState = 'enabled';
+            } catch (error) {
+                this.mfaFailed = error.name !== 'AbortError';
             } finally {
                 this.mfaBusy = false;
             }

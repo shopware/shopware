@@ -16,6 +16,9 @@
       "invalid": "Set up your own authenticator before requiring MFA for yourself. Enter a whole number from 0 to 365 days or its equivalent."
     },
     "mfa": {
+      "mfa_expired": "Setup expired. Start again or ask your administrator for a new ticket.",
+      "mfa_throttled": "Too many incorrect codes. Wait five minutes and try again.",
+      "mfa_unavailable": "Your authenticator could not be verified. Contact your administrator.",
       "title": "Authenticator app",
       "column": "Local MFA",
       "enabled": "Enabled",

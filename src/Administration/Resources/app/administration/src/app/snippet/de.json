@@ -16,6 +16,9 @@
       "invalid": "Richte Deine Authenticator-App ein, bevor Du MFA für Dich selbst aktivierst. Gib eine ganze Zahl zwischen 0 und 365 Tagen oder den entsprechenden Wert ein."
     },
     "mfa": {
+      "mfa_expired": "Die Einrichtung ist abgelaufen. Starte erneut oder fordere ein neues Ticket bei Deiner Administration an.",
+      "mfa_throttled": "Zu viele falsche Codes. Warte fünf Minuten und versuche es erneut.",
+      "mfa_unavailable": "Deine Authenticator-App konnte nicht überprüft werden. Wende Dich an Deine Administration.",
       "title": "Authenticator-App",
       "column": "Lokale MFA",
       "enabled": "Aktiviert",

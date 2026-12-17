@@ -24096,6 +24096,15 @@
         "global.mfa.manual": [
             "app"
         ],
+        "global.mfa.mfa_expired": [
+            "app"
+        ],
+        "global.mfa.mfa_throttled": [
+            "app"
+        ],
+        "global.mfa.mfa_unavailable": [
+            "app"
+        ],
         "global.mfa.password": [
             "app"
         ],

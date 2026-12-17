@@ -214,6 +214,14 @@ describe('module/sw-login/view/sw-login-login/sw-login-login.spec.js', () => {
         expect(sessionStorage.getItem('sw-login-alert')).toBeNull();
     });
 
+    it('stops loading when verification is cancelled', async () => {
+        const { wrapper } = await createWrapper(false, true, '', new DOMException('Cancelled', 'AbortError'));
+        await wrapper.get('.sw-login-login').trigger('submit');
+        await flushPromises();
+        expect(wrapper.emitted('is-not-loading')).toBeTruthy();
+        expect(wrapper.emitted('login-error')).toBeFalsy();
+    });
+
     it('should show an inline error banner for invalid credentials', async () => {
         const invalidCredentialsError = {
             config: {

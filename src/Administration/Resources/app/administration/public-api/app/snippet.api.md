@@ -237,6 +237,9 @@ keys
   global.mfa.invalid
   global.mfa.invalidTicket
   global.mfa.manual
+  global.mfa.mfa_expired
+  global.mfa.mfa_throttled
+  global.mfa.mfa_unavailable
   global.mfa.password
   global.mfa.qr
   global.mfa.replace

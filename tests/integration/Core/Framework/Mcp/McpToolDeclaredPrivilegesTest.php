@@ -351,6 +351,7 @@ class McpToolDeclaredPrivilegesTest extends TestCase
             $uploadService,
             $container->get(McpContextProvider::class),
             $container->get(DefinitionInstanceRegistry::class),
+            $container->get(McpToolErrorMapper::class),
         );
     }
 

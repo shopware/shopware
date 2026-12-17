@@ -23,7 +23,8 @@ const JEST_TIMEOUT = 180000;
 const stateMessage = 'Shopware.State is deprecated. Use Shopware.Store instead.';
 
 /**
- * An extension baselines the deprecations it uses today and fixes them at its own pace.
+ * A spec of an extension on the shared Jest config fails on a deprecation it does not assert and its baseline does
+ * not list.
  * @behavior
  * @see adr/2026-12-15-administration-extension-deprecation-baseline.md
  */
@@ -94,7 +95,6 @@ describe('extension deprecation baseline (e2e)', () => {
             const run = runJest({});
 
             expect(run.stderr).toContain('The test ran into deprecations it did not assert.');
-            expect(run.stderr).toContain('DEPRECATION_BASELINE=update');
             expect(run.status).not.toBe(0);
         },
         JEST_TIMEOUT,
@@ -112,7 +112,7 @@ describe('extension deprecation baseline (e2e)', () => {
         JEST_TIMEOUT,
     );
 
-    /** @behavior */
+    /** @characterization */
     it(
         'writes the usages of both runs to the baseline beside the Jest config in update runs',
         () => {
@@ -129,7 +129,7 @@ describe('extension deprecation baseline (e2e)', () => {
         JEST_TIMEOUT,
     );
 
-    /** @behavior */
+    /** @characterization */
     it(
         'passes both runs against the baseline',
         () => {

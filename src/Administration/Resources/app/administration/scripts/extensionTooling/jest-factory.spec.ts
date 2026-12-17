@@ -274,11 +274,6 @@ describe('extension-tooling jest factory', () => {
         expect(message).toContain('Accepted options: rootDir, setupFiles,');
     });
 
-    /**
-     * An extension keeps its own deprecation baseline beside its Jest config.
-     * @behavior
-     * @see adr/2026-12-15-administration-extension-deprecation-baseline.md
-     */
     describe('extension deprecation baseline', () => {
         const reporterPath = path.join(realAdministrationRoot, 'test', '_helper_', 'deprecationBaselineReporter.js');
         let extensionRoot: string;
@@ -293,7 +288,7 @@ describe('extension-tooling jest factory', () => {
             cleanupTempProject(extensionRoot);
         });
 
-        /** @behavior */
+        /** @characterization */
         it('checks the baseline beside the config and hands it to the workers', () => {
             writeFile(baselinePath, '{}');
 
@@ -313,7 +308,7 @@ describe('extension-tooling jest factory', () => {
             ]);
         });
 
-        /** @behavior */
+        /** @characterization */
         it('adds its reporter after the reporters of the extension', () => {
             writeFile(baselinePath, '{}');
 
@@ -323,7 +318,7 @@ describe('extension-tooling jest factory', () => {
             expect(config.reporters?.[1]).toEqual([reporterPath, expect.objectContaining({ run: 'default' })]);
         });
 
-        /** @behavior */
+        /** @characterization */
         it('checks an extension without a baseline file against the file its update run creates', () => {
             const { config, workerBaseline } = buildBaselineRun({ rootDir: extensionRoot });
 
@@ -331,7 +326,7 @@ describe('extension-tooling jest factory', () => {
             expect(config.reporters?.[1]).toEqual([reporterPath, expect.objectContaining({ baselinePath })]);
         });
 
-        /** @behavior */
+        /** @characterization */
         it("keeps the Administration's own run on core's baseline", () => {
             const { config, workerBaseline } = buildBaselineRun(
                 { rootDir: realAdministrationRoot },

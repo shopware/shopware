@@ -127,7 +127,7 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
             expect(failureOfEndDeprecationLog()).toContain(`1. ${oldFunctionMessage}`);
         });
 
-        /** @behavior */
+        /** @characterization */
         it('names the update run in the failure', () => {
             useExtensionBaseline({});
 
@@ -136,7 +136,7 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
             expect(failureOfEndDeprecationLog()).toContain('DEPRECATION_BASELINE=update');
         });
 
-        /** @behavior */
+        /** @characterization */
         it('lets a usage pass that the baseline lists by its path in the extension', () => {
             useExtensionBaseline({ [oldFunctionMessage]: { 'caller.js': [currentRun()] } });
 
@@ -146,7 +146,7 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
             expect(usedBaselineEntries()).toEqual([[oldFunctionMessage, 'caller.js']]);
         });
 
-        /** @behavior */
+        /** @characterization */
         it('lets core debt pass without listing it in the extension baseline', () => {
             useExtensionBaseline({});
             useBaselineUpdateRun();
@@ -157,7 +157,7 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
             expect(usedBaselineEntries()).toEqual([]);
         });
 
-        /** @behavior */
+        /** @characterization */
         it('lists every unasserted usage of the extension in an update run', () => {
             useExtensionBaseline();
             useBaselineUpdateRun();
@@ -170,7 +170,7 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
     });
 
     describe('outside a test, once the major is active', () => {
-        /** @behavior */
+        /** @characterization */
         it.activeFeatureFlags(['v7.0.0.0'])('lets a usage the baseline lists pass instead of throwing', () => {
             useExtensionBaseline({ [oldFunctionMessage]: { 'caller.js': [currentRun()] } });
 
@@ -178,14 +178,14 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
             expect(usedBaselineEntries()).toEqual([[oldFunctionMessage, 'caller.js']]);
         });
 
-        /** @behavior */
+        /** @characterization */
         it.activeFeatureFlags(['v7.0.0.0'])('lets a module that uses the deprecation while it is imported load', () => {
             useExtensionBaseline({ [oldFunctionMessage]: { 'import-time-usage.js': [currentRun()] } });
 
             expect(outsideTest(() => jest.requireActual(join(extensionRoot, 'import-time-usage.js')))).toBe('');
         });
 
-        /** @behavior */
+        /** @characterization */
         it.activeFeatureFlags(['v7.0.0.0'])('lists the usage in an update run instead of throwing', () => {
             useExtensionBaseline({});
             useBaselineUpdateRun();
@@ -194,7 +194,7 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
             expect(usedBaselineEntries()).toEqual([[oldFunctionMessage, 'caller.js']]);
         });
 
-        /** @behavior */
+        /** @characterization */
         it.activeFeatureFlags(['v7.0.0.0'])('still throws for a usage the baseline does not list', () => {
             useExtensionBaseline({ [oldFunctionMessage]: { 'other.js': [currentRun()] } });
 

@@ -134,8 +134,7 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
 
         /**
          * An extension updates its own baseline through its own Jest run.
-         * @behavior
-         * @see adr/2026-12-15-administration-extension-deprecation-baseline.md
+         * @characterization
          */
         it('names the update command it is given on a stale usage', () => {
             const updateCommand = 'composer admin:test-extensions -- --only=<extension>';
@@ -245,8 +244,7 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
 
         /**
          * The first update run of an extension creates its baseline.
-         * @behavior
-         * @see adr/2026-12-15-administration-extension-deprecation-baseline.md
+         * @characterization
          */
         it('creates a missing baseline', () => {
             rmSync(baselinePath);

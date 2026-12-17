@@ -5,7 +5,9 @@ export type Command = {
     input: string;
     // fixed inputs of the dispatched run
     inputs?: Record<string, string>;
-    // workflow input that takes the link to the comment, for a command that carries a request
+    // workflow input that takes the request, the text after the command
+    requestInput?: string;
+    // workflow input that takes the link to the comment, which tells where the request was made
     commentInput?: string;
     // also accepted in an inline review comment
     reviewComments?: boolean;
@@ -21,6 +23,7 @@ export const COMMANDS: Record<string, Command> = {
         on: 'pull_request',
         input: 'pr_number',
         inputs: { mode: 'improve-pr' },
+        requestInput: 'instruction',
         commentInput: 'comment_url',
         reviewComments: true,
     },
@@ -144,21 +147,32 @@ export async function dispatchCommand({
         return;
     }
 
-    const { workflow, input, inputs = {}, commentInput } = decision.command;
+    const { workflow, on, input, inputs: fixedInputs = {}, requestInput, commentInput } = decision.command;
     if (commentInput !== undefined && !comment.html_url) {
         throw new Error('The comment has no link to pass on');
     }
 
+    const inputs: Record<string, string> = { ...fixedInputs, [input]: String(number) };
+    if (on === 'pull_request') {
+        // gh aw only replaces the agent config of the pull request head with the one of the base branch for a known pull request
+        inputs.aw_context = JSON.stringify({
+            item_type: 'pull_request',
+            item_number: number,
+            ...(requestInput !== undefined ? { comment_id: comment.id } : {}),
+        });
+    }
+    if (requestInput !== undefined) {
+        // the author was checked above: the agent must not have to find the request among the comments of the pull request
+        inputs[requestInput] = (comment.body ?? '').replace(/^\/[a-z-]+/, '').trim();
+    }
+    if (commentInput !== undefined) {
+        inputs[commentInput] = String(comment.html_url);
+    }
     await github.rest.actions.createWorkflowDispatch({
         ...context.repo,
         workflow_id: workflow,
         ref: repository?.default_branch ?? 'trunk',
-        inputs: {
-            ...inputs,
-            [input]: String(number),
-            // only the link: the agent reads the request itself, as untrusted content
-            ...(commentInput !== undefined ? { [commentInput]: String(comment.html_url) } : {}),
-        },
+        inputs,
     });
     core.info(`Dispatched ${workflow} for #${number}`);
 

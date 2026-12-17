@@ -6,6 +6,7 @@ use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Checkout\Customer\Extension\LoginRouteExtension;
 use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Checkout\Customer\Service\EmailIdnConverter;
+use Shopware\Core\Checkout\Customer\Validation\CustomerValidationFactory;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
@@ -19,8 +20,6 @@ use Shopware\Core\System\SalesChannel\ContextTokenResponse;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Validator\Constraints\Email;
-use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 #[Package('checkout')]
@@ -61,7 +60,7 @@ class LoginRoute extends AbstractLoginRoute
         EmailIdnConverter::encodeDataBag($data, $field);
         $email = (string) $data->get($field);
         $trimmedEmail = mb_trim($email);
-        if ($this->validator->validate($trimmedEmail, [new NotBlank(), new Email()])->count() > 0) {
+        if ($this->validator->validate($trimmedEmail, CustomerValidationFactory::getEmailConstraints())->count() > 0) {
             throw CustomerException::badCredentials();
         }
 

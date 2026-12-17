@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\Plugin;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\Log\Package;
@@ -79,18 +80,27 @@ class ExtensionExtractorTest extends TestCase
         $this->extractor->extract($archive, false, PluginManagementService::APP);
     }
 
-    public function testExtractWithPathTraversal(): void
+    #[DataProvider('pathTraversalEntryProvider')]
+    public function testExtractWithPathTraversal(string $maliciousEntry): void
     {
         $zipPath = __DIR__ . '/_fixtures/DirectoryTraversal.zip';
+        $this->cleanupPaths[] = $zipPath;
 
         $archive = new \ZipArchive();
         $archive->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
         $archive->addEmptyDir('MyPlugin');
-        $archive->addFromString('MyPlugin/../../evil.php', 'This should not exist outside of the MyPlugin directory');
+        $archive->addFromString($maliciousEntry, 'This should not exist outside of the MyPlugin directory');
         $archive->close();
 
         $this->expectExceptionObject(PluginException::pluginExtractionError('Directory Traversal detected'));
         $this->extractor->extract($zipPath, false, PluginManagementService::PLUGIN);
+    }
+
+    public static function pathTraversalEntryProvider(): \Generator
+    {
+        yield 'relative parent traversal' => ['MyPlugin/../../evil.php'];
+        yield 'trailing parent directory segment' => ['MyPlugin/..'];
+        yield 'bare parent directory entry' => ['..'];
     }
 
     public function testExtractRejectsSiblingDirectoryWithSharedPrefix(): void
@@ -124,20 +134,55 @@ class ExtensionExtractorTest extends TestCase
         static::assertStringEqualsFile($siblingMarker, 'original');
     }
 
-    public function testExtractRejectsLeadingSlashEntry(): void
+    #[DataProvider('invalidFirstEntryProvider')]
+    public function testExtractRejectsInvalidFirstEntry(string $entryName): void
     {
-        $zipPath = __DIR__ . '/_fixtures/LeadingSlash.zip';
+        $zipPath = __DIR__ . '/_fixtures/InvalidFirstEntry.zip';
         $this->cleanupPaths[] = $zipPath;
 
         $archive = new \ZipArchive();
         $archive->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
-        $archive->addFromString('/manifest.xml', '<manifest/>');
+        $archive->addFromString($entryName, '<manifest/>');
         $archive->close();
 
         $this->expectExceptionObject(PluginException::pluginExtractionError(
-            'Detected invalid file/directory /manifest.xml in the plugin zip'
+            \sprintf('Detected invalid file/directory %s in the plugin zip', $entryName)
         ));
         $this->extractor->extract($zipPath, false, PluginManagementService::PLUGIN);
+    }
+
+    public static function invalidFirstEntryProvider(): \Generator
+    {
+        yield 'leading slash' => ['/manifest.xml'];
+        yield 'first entry with backslash' => ['Evil\\x.php'];
+    }
+
+    public function testExtractRejectsDotPrefixEntry(): void
+    {
+        $zipPath = __DIR__ . '/_fixtures/DotPrefix.zip';
+        $otherPluginDir = __DIR__ . '/_fixtures/plugins/OtherPlugin';
+        $otherPluginFile = $otherPluginDir . '/x.php';
+        $this->cleanupPaths[] = $zipPath;
+        $this->cleanupPaths[] = $otherPluginDir;
+
+        $archive = new \ZipArchive();
+        $archive->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $archive->addEmptyDir('.');
+        $archive->addFromString('./OtherPlugin/x.php', '<?php');
+        $archive->close();
+
+        $expected = PluginException::pluginExtractionError(
+            'Detected invalid file/directory ./ in the plugin zip'
+        );
+
+        try {
+            $this->extractor->extract($zipPath, false, PluginManagementService::PLUGIN);
+            static::fail('Expected PluginExtractionException to be thrown for dot prefix entry.');
+        } catch (PluginExtractionException $e) {
+            static::assertSame($expected->getMessage(), $e->getMessage());
+        }
+
+        static::assertFileDoesNotExist($otherPluginFile);
     }
 
     public function testExtractRejectsBackslashEntry(): void

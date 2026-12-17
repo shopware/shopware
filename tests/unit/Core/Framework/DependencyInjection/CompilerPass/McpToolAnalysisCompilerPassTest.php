@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\DependencyInjection\CompilerPass;
 
 use Mcp\Capability\Attribute\McpTool;
+use Mcp\Schema\ToolAnnotations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -615,7 +616,7 @@ class McpAnalysisTestDependentTool extends McpToolResponse
 /**
  * @internal
  */
-#[McpTool(name: 'my-analysis-static-priv-tool', description: 'tool with a static privilege')]
+#[McpTool(name: 'my-analysis-static-priv-tool', description: 'tool with a static privilege', annotations: new ToolAnnotations(readOnlyHint: true))]
 #[McpToolRequires('system_config:read')]
 class McpAnalysisTestStaticPrivilegeTool extends McpToolResponse
 {

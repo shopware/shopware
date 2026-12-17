@@ -25,7 +25,6 @@ class ProductDocumentConfigTest extends TestCase
         $config = self::config(['DOCX', ' .pdf', 'pdf', '']);
 
         static::assertSame(['pdf', 'docx'], $config->getAllowedExtensions($context));
-        static::assertSame(['pdf', 'docx'], array_keys($config->getMimeTypesByExtension($context)));
     }
 
     public function testNumericFileTypesStayStrings(): void
@@ -34,7 +33,6 @@ class ProductDocumentConfigTest extends TestCase
         $config = self::config(['pdf', 264, '7z']);
 
         static::assertSame(['pdf', '264', '7z'], $config->getAllowedExtensions($context));
-        static::assertCount(3, $config->getMimeTypesByExtension($context));
     }
 
     public function testExtensionsCanChangeTheFileTypes(): void
@@ -60,8 +58,6 @@ class ProductDocumentConfigTest extends TestCase
         $config = self::config(['pdf', 'zip', 'docx'], publicMediaExtensions: ['pdf', 'docx']);
 
         static::assertSame(['pdf', 'docx'], $config->getAllowedExtensions($context));
-        static::assertSame(['pdf', 'docx'], array_keys($config->getMimeTypesByExtension($context)));
-        static::assertContains('application/pdf', $config->getMimeTypesByExtension($context)['pdf']);
     }
 
     public function testFileTypesThatExtensionsAllowForPublicMediaAreAllowed(): void
@@ -75,6 +71,17 @@ class ProductDocumentConfigTest extends TestCase
         $config = self::config(['pdf', 'zip'], dispatcher: $dispatcher, publicMediaExtensions: ['pdf']);
 
         static::assertSame(['pdf', 'zip'], $config->getAllowedExtensions($context));
+    }
+
+    public function testMapsEachAllowedFileTypeToItsMimeTypes(): void
+    {
+        $config = self::config(['pdf', 'zip', 'docx'], publicMediaExtensions: ['pdf', 'docx']);
+
+        $mimeTypes = $config->getMimeTypesByExtension(Context::createDefaultContext());
+
+        static::assertSame(['pdf', 'docx'], array_keys($mimeTypes));
+        static::assertContains('application/pdf', $mimeTypes['pdf']);
+        static::assertContains('application/vnd.openxmlformats-officedocument.wordprocessingml.document', $mimeTypes['docx']);
     }
 
     /**

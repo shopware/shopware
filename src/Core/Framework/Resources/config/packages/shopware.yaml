@@ -5,6 +5,8 @@ parameters:
     APP_URL: "%env(string:APP_URL)%"
     env(REDIS_PREFIX): ''
     env(SHOPWARE_DISABLE_UPDATE_CHECK): ''
+    env(SHOPWARE_DISABLE_DASHBOARD_NEWS): ''
+    env(SHOPWARE_DASHBOARD_NEWS_URL): ''
 
 shopware:
     http_cache:
@@ -475,6 +477,10 @@ shopware:
     auto_update:
         enabled: '%env(not:bool:default:defaults_bool_false:SHOPWARE_DISABLE_UPDATE_CHECK)%'
         hide_module: '%env(bool:default:defaults_bool_false:SHOPWARE_AUTO_UPDATE_HIDE_MODULE)%'
+
+    dashboard_news:
+        enabled: '%env(not:bool:default:defaults_bool_false:SHOPWARE_DISABLE_DASHBOARD_NEWS)%'
+        feed_url: '%env(string:SHOPWARE_DASHBOARD_NEWS_URL)%'
 
     store:
         frw: false

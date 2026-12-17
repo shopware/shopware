@@ -54,6 +54,9 @@
                 "auto_update": {
                     "$ref": "#/definitions/auto_update"
                 },
+                "dashboard_news": {
+                    "$ref": "#/definitions/dashboard_news"
+                },
                 "store": {
                     "$ref": "#/definitions/shopware_store"
                 },
@@ -728,6 +731,19 @@
                 }
             },
             "title": "Auto update"
+        },
+        "dashboard_news": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "feed_url": {
+                    "type": "string"
+                }
+            },
+            "title": "Dashboard news"
         },
         "cache": {
             "type": "object",

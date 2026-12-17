@@ -18,6 +18,9 @@ use Shopware\Administration\Controller\AdminSearchController;
 use Shopware\Administration\Controller\AdminTagController;
 use Shopware\Administration\Controller\DashboardController;
 use Shopware\Administration\Controller\UserConfigController;
+use Shopware\Administration\Dashboard\News\DashboardNewsFeedClient;
+use Shopware\Administration\Dashboard\News\DashboardNewsItemFilter;
+use Shopware\Administration\Dashboard\News\DashboardNewsService;
 use Shopware\Administration\Dashboard\OrderAmountService;
 use Shopware\Administration\Framework\Adapter\Cache\Http\AdministrationCacheControlListener;
 use Shopware\Administration\Framework\Routing\AdministrationRouteScope;
@@ -48,6 +51,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
 use Shopware\Core\Framework\Notification\Api\NotificationController;
 use Shopware\Core\Framework\Notification\NotificationDefinition;
+use Shopware\Core\Framework\Store\Authentication\LocaleProvider;
 use Shopware\Core\Framework\Store\Services\FirstRunWizardService;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
@@ -259,10 +263,38 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('shopware.dbal.time_zone_support_enabled'),
         ]);
 
+    $services->alias('shopware.dashboard_news.http_client', 'http_client');
+
+    $services->set(DashboardNewsFeedClient::class)
+        ->args([
+            service('shopware.dashboard_news.http_client'),
+            service('cache.object'),
+            service('logger'),
+            param('shopware.dashboard_news.feed_url'),
+        ]);
+
+    $services->set(DashboardNewsItemFilter::class)
+        ->args([
+            param('kernel.shopware_version'),
+            param('kernel.plugin_infos'),
+            service('app.repository'),
+            service(HtmlSanitizer::class),
+        ]);
+
+    $services->set(DashboardNewsService::class)
+        ->args([
+            param('shopware.dashboard_news.enabled'),
+            service(DashboardNewsFeedClient::class),
+            service(DashboardNewsItemFilter::class),
+            service(ClockInterface::class),
+        ]);
+
     $services->set(DashboardController::class)
         ->public()
         ->args([
             service(OrderAmountService::class),
+            service(DashboardNewsService::class),
+            service(LocaleProvider::class),
         ])
         ->call('setContainer', [service('service_container')]);
 

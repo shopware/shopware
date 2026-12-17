@@ -31,6 +31,9 @@ shopware:
     admin_worker:
         poll_interval: 1
 
+    dashboard_news:
+        feed_url: 'https://dashboard-news.shopware.test/feed.json'
+
     media:
         enable_url_upload_feature: true
         enable_url_validation: false

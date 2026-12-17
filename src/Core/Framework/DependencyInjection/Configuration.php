@@ -39,6 +39,7 @@ class Configuration implements ConfigurationInterface
                 ->append($this->createSalesChannelContextSection())
                 ->append($this->createAdminWorkerSection())
                 ->append($this->createAutoUpdateSection())
+                ->append($this->createDashboardNewsSection())
                 ->append($this->createSitemapSection())
                 ->append($this->createDeploymentSection())
                 ->append($this->createMediaSection())
@@ -303,6 +304,18 @@ class Configuration implements ConfigurationInterface
             ->children()
                 ->booleanNode('enabled')->end()
                 ->booleanNode('hide_module')->end()
+            ->end();
+
+        return $rootNode;
+    }
+
+    private function createDashboardNewsSection(): ArrayNodeDefinition
+    {
+        $rootNode = (new TreeBuilder('dashboard_news'))->getRootNode();
+        $rootNode
+            ->children()
+                ->booleanNode('enabled')->end()
+                ->scalarNode('feed_url')->end()
             ->end();
 
         return $rootNode;

@@ -885,10 +885,11 @@ These shared price fields changed also without the flag:
 * `sw-purchase-price-field`: `update:value` emits a new array instead of changing the passed one, and `null` once all purchase prices are cleared.
 * `sw-list-price-field`: the purchase price field only renders when the `purchasePrices` prop is passed.
 
-### Meteor Component Library updated to 5.12.0
+### Meteor Component Library updated to 5.13.0
 
-The Administration now uses Meteor Component Library `5.12.0`, Meteor Admin SDK `6.19.0` and Meteor Icon Kit `5.13.0`.
+The Administration now uses Meteor Component Library `5.13.0`, Meteor Admin SDK `6.20.0` and Meteor Icon Kit `5.13.0`.
 Fields in an `mt-floating-ui` that is opened inside an `mt-modal` can be focused and typed into, because the modal's focus trap no longer pulls the focus back.
+The copy button of fields such as `mt-text-field` now also copies inside an `mt-modal`.
 
 Check your Administration extensions for these changes:
 
@@ -896,7 +897,12 @@ Check your Administration extensions for these changes:
 - `mt-toast` and its `Toast` type are deprecated, use `mt-snackbar` with the `useSnackbar` composable instead.
 - The `link.url` of an `mt-snackbar` is optional, so code that reads it as a `string` has to handle `undefined`.
 - The `new` variant of `mt-promo-badge` no longer shows the party horn icon.
-- New components `mt-file-icon`, `mt-scroll-area` and `mt-stepper`, a new `plainDate` prop on `mt-datepicker` and a new `neutral` variant on `mt-link`.
+- Clicking the trigger of `mt-help-text`, or pressing Enter or Space on it, opens the tooltip instead of closing it. Attributes and listeners passed to `mt-help-text` apply to the trigger only, no longer to the tooltip as well.
+- `mt-banner` is more compact: less padding, smaller gaps and icon, and a semibold title. The icon and the close button are centered on the first line of text.
+- `mt-select`, `mt-tooltip` and `mt-unit-field` call `preventDefault()` on the Escape `keydown` that closes them, so your own Escape handlers can leave that press alone by checking `event.defaultPrevented`.
+- The radio circle of `mt-radio-group-item` is centered on the first line of its label.
+- The components built on `reka-ui`, such as `mt-action-menu`, the dropdown menu components and `mt-collapsible`, use `reka-ui` 2.10.5 or later.
+- New components `mt-file-icon`, `mt-inline-alert`, `mt-scroll-area` and `mt-stepper`, a new `plainDate` prop on `mt-datepicker`, a new `neutral` variant on `mt-link`, a new `label` prop on `mt-help-text` and a new `constrainToViewport` prop on `mt-floating-ui`.
 
 ### Product bulk edit prices card follows the product detail order behind the `v6.8.0.0` feature flag
 

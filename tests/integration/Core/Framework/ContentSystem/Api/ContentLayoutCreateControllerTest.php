@@ -225,10 +225,8 @@ class ContentLayoutCreateControllerTest extends TestCase
     }
 
     /**
-     * The creator and deleter roles of the Experience Studio granted `landing_page:create` and `landing_page:delete`,
-     * which the generic routes of landing pages check, and so allowed any landing page.
-     *
-     * @see https://github.com/shopware/shopware/pull/24358#discussion_r4945932398
+     * The generic routes of landing pages check `landing_page:create` and `landing_page:delete`, which would allow any
+     * landing page. The roles of the Experience Studio grant neither of them.
      */
     #[Group('spec:ES-MANAGE-051')]
     #[TestDox('allows no other landing page through the generic API with the privileges of the creator and deleter roles')]

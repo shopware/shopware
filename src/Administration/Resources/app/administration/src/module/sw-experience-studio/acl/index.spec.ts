@@ -73,11 +73,11 @@ describe('src/module/sw-experience-studio/acl/index.ts', () => {
     });
 
     /**
-     * The deleter role granted the delete privileges of the assignment entities, and so allowed the change of any
-     * assignment through the generic API without the editor role. The server now deletes the assignments of a layout
-     * with the layout.
-     * @regression
-     * @see https://github.com/shopware/shopware/pull/24358#discussion_r4946903288
+     * A privilege of the assignment entities would allow the change of any assignment through the generic API. The
+     * server deletes the assignments of a layout with the layout, so the deleter role needs none.
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
      */
     it('lets only the editor role change assignments @spec:ES-MANAGE-052', () => {
         const changesAssignments = (role: string) =>
@@ -92,11 +92,11 @@ describe('src/module/sw-experience-studio/acl/index.ts', () => {
     });
 
     /**
-     * The creator and deleter roles granted `landing_page:create` and `landing_page:delete` for the landing pages of a
-     * page, and so allowed any landing page through the generic API. The server now creates and deletes the landing
-     * pages of a page itself.
-     * @regression
-     * @see https://github.com/shopware/shopware/pull/24358#discussion_r4945932398
+     * A privilege to create or delete landing pages would allow the change of any landing page through the generic
+     * API. The server creates and deletes the landing pages of a page itself, so no role needs one.
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
      */
     it('grants no privilege that changes landing pages @spec:ES-MANAGE-051', () => {
         const granted = [

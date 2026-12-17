@@ -257,11 +257,9 @@ class LayoutDeleterTest extends TestCase
     }
 
     /**
-     * The roles of the Experience Studio granted `landing_page:delete`, and so the delete of any landing page through
-     * the generic API. The landing pages of a page are deleted in the system scope now, so the delete of a page must
-     * not reach a landing page of the shop that a user assigned the page to.
-     *
-     * @see https://github.com/shopware/shopware/pull/24358#discussion_r4945932398
+     * The roles of the Experience Studio grant no `landing_page:delete`, so the landing pages of a page are deleted in
+     * the system scope. The delete of a page must not reach a landing page of the shop that a user assigned the page
+     * to.
      */
     #[Group('spec:ES-MANAGE-051')]
     #[TestDox('does not delete a landing page of the shop with a Shopping Experiences layout that a user without the privileges for landing pages assigned the page to')]

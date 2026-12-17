@@ -115,10 +115,9 @@ class ContentLayoutManagementControllerTest extends TestCase
     }
 
     /**
-     * The deleter role of the Experience Studio granted the delete privileges of the assignment entities, which the
-     * generic routes of the assignments check, and so allowed the change of any assignment without the editor role.
-     *
-     * @see https://github.com/shopware/shopware/pull/24358#discussion_r4946903288
+     * The generic routes of the assignments check the delete privileges of the assignment entities, which would allow
+     * the change of any assignment without the editor role. The deleter role of the Experience Studio grants none of
+     * them.
      */
     #[Group('spec:ES-MANAGE-052')]
     #[TestDox('deletes a template with its assignments with the privileges of the deleter role, which allow no other assignment through the generic API')]

@@ -33,7 +33,7 @@ class ProductActionControllerTest extends TestCase
         static::assertSame(1024, $this->getDocumentUploadSettings()['maxFileSize']);
     }
 
-    public function testDocumentUploadSettingsDispatchTheFileTypesEventOnlyOnce(): void
+    public function testDocumentUploadSettingsUseOneEventForBothFileTypeLists(): void
     {
         $dispatchCount = 0;
         $this->eventDispatcher->addListener(ProductDocumentAllowedExtensionsEvent::class, static function (ProductDocumentAllowedExtensionsEvent $event) use (&$dispatchCount): void {

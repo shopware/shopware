@@ -55,6 +55,25 @@ final class MfaProof
         $request->attributes->set(self::RESPONSE_COOKIE, $cookie);
     }
 
+    public function bindSso(string $id, string $token, int $expires): void
+    {
+        $this->store($id, 'sso:' . $token, 0, $expires, false);
+    }
+
+    public function origin(string $id, string $token): ?string
+    {
+        $local = Hasher::hashSecretBinary('refresh:' . $token);
+        $hash = $this->connection->fetchOne(
+            'SELECT token_hash FROM mfa_proof WHERE user_id = ? AND token_hash IN (?, ?) FOR UPDATE',
+            [Uuid::fromHexToBytes($id), $local, Hasher::hashSecretBinary('sso:' . $token)]
+        );
+        if ($hash === false) {
+            return null;
+        }
+
+        return $hash === $local ? 'password' : 'sso';
+    }
+
     public function bindRefresh(string $id, string $token, int $verifiedAt, int $expires): void
     {
         $this->store($id, 'refresh:' . $token, $verifiedAt, $expires, false);
@@ -80,14 +99,14 @@ final class MfaProof
         $now = $this->clock->now()->getTimestamp();
         $proof = $this->connection->fetchAssociative(
             'SELECT p.verified_at, u.last_updated_password_at FROM mfa_proof p JOIN user u ON u.id = p.user_id
-             WHERE p.user_id = ? AND p.token_hash = ? AND p.expires_at > ?',
+             WHERE p.user_id = ? AND p.token_hash = ? AND p.expires_at > ? FOR UPDATE',
             [Uuid::fromHexToBytes($id), Hasher::hashSecretBinary($key), $now]
         );
         if (!$proof) {
             return null;
         }
         $time = (int) $proof['verified_at'];
-        if ($time > $now || ($minutes && $time + $minutes * 60 <= $now)) {
+        if ($time === 0 || $time > $now || ($minutes && $time + $minutes * 60 <= $now)) {
             return null;
         }
         if ($proof['last_updated_password_at'] && (new \DateTimeImmutable($proof['last_updated_password_at']))->getTimestamp() > $time) {

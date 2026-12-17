@@ -141,7 +141,7 @@
 
     {% block sw_profile_index_general_password %}
     <mt-card
-        v-if="showPasswordChangeCard"
+        v-if="showLocalMfa"
         position-identifier="sw-profile-index-general-mfa"
         :title="$t('global.mfa.title')"
     >

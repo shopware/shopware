@@ -112,6 +112,16 @@ class LocalMfa
         return $state['active'] ? $now : null;
     }
 
+    public function origin(string $id, string $token): ?string
+    {
+        return $this->proof->origin($id, $token);
+    }
+
+    public function bindSso(string $id, string $token, int $expires): void
+    {
+        $this->proof->bindSso($id, $token, $expires);
+    }
+
     public function refresh(string $id, string $token): ?int
     {
         return $this->proof->refresh($id, $token, $this->policy->maxAge($id));

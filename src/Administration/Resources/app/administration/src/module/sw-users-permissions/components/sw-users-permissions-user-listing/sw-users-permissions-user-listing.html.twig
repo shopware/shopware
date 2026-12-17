@@ -96,7 +96,7 @@
             {% endblock %}
 
             <sw-context-menu-item
-                v-if="!isSso && acl.isAdmin() && item.id !== currentUser?.id"
+                v-if="showLocalMfa && item.id !== currentUser?.id"
                 :disabled="resetBusy || !!resetTicket"
                 @click="resetUser = item"
             >

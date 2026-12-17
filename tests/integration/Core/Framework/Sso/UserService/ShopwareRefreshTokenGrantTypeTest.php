@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use Lcobucci\JWT\Configuration;
 use League\OAuth2\Server\ResponseTypes\BearerTokenResponse;
 use Nyholm\Psr7\Response as Psr7Response;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Mfa\LocalMfa;
 use Shopware\Core\Framework\Api\OAuth\AccessTokenRepository;
@@ -72,7 +73,9 @@ class ShopwareRefreshTokenGrantTypeTest extends TestCase
         static::assertSame($responseBodyData['token_type'], 'Bearer');
     }
 
-    public function testRespondToAccessTokenRequestWithOAuthUser(): void
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testRespondToAccessTokenRequestWithOAuthUser(bool $legacy): void
     {
         $refreshToken = $this->createRefreshToken();
         $request = $this->createRefreshGrantRequest($refreshToken);
@@ -88,6 +91,10 @@ class ShopwareRefreshTokenGrantTypeTest extends TestCase
                 ->fetchOne()
         );
 
+        if ($legacy) {
+            // Simulate tokens issued before Shopware tracked the authentication method.
+            $connection->delete('mfa_proof', ['user_id' => Uuid::fromHexToBytes($userId)]);
+        }
         (new FakeUserInstaller($connection))->installTokenUser($userId, Uuid::randomHex());
 
         $psrHttpFactory = $this->getContainer()->get(PsrHttpFactory::class);
@@ -126,9 +133,9 @@ class ShopwareRefreshTokenGrantTypeTest extends TestCase
         static::assertArrayHasKey('token', $jsonResult);
         static::assertArrayHasKey('refreshToken', $jsonResult);
 
-        // expect updated oauth_user.token
-        static::assertSame('new_access_token', $jsonResult['token']);
-        static::assertSame('new_refresh_token', $jsonResult['refreshToken']);
+        // A password session stays local even if an external account was linked later.
+        static::assertSame($legacy ? 'new_access_token' : 'invalid', $jsonResult['token']);
+        static::assertSame($legacy ? 'new_refresh_token' : 'invalid', $jsonResult['refreshToken']);
     }
 
     public function testRespondToAccessTokenRequestWithOAuthUserWithNullToken(): void

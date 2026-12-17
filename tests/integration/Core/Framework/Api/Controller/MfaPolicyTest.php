@@ -70,6 +70,7 @@ class MfaPolicyTest extends TestCase
         static::assertArrayHasKey('access_token', $refreshed);
         $id = Uuid::fromHexToBytes($user->getUserId());
         static::assertSame(1, (int) $database->fetchOne('SELECT COUNT(DISTINCT verified_at) FROM mfa_proof WHERE user_id = ?', [$id]));
+        $database->update('user', ['last_updated_password_at' => null], ['id' => $id]);
         $database->executeStatement('UPDATE mfa_proof SET verified_at = verified_at - 3600 WHERE user_id = ?', [$id]);
         static::assertSame('mfa_required', $this->login($user, [])['error']);
         static::assertArrayNotHasKey('access_token', $this->login($user, ['grant_type' => 'refresh_token', 'refresh_token' => $refreshed['refresh_token']]));

@@ -61,7 +61,11 @@ final class MfaController
         }
         if ($request->isMethod('POST')) {
             $this->requireVerified($request);
-            $this->policy->save($request->request->all('rules'), $source->getUserId());
+            $rules = $request->request->all()['rules'] ?? null;
+            if (!\is_array($rules) || !array_is_list($rules)) {
+                throw ApiException::invalidMfaRule();
+            }
+            $this->policy->save($rules, $source->getUserId());
         }
 
         return new JsonResponse(['rules' => $this->policy->rules()], 200, ['Cache-Control' => 'no-store']);

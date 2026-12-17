@@ -57,7 +57,7 @@ final class GrantTypeFactory
         );
         $refreshTokenGrant->setRefreshTokenTTL($refreshTokenInterval);
 
-        $shopwareGrant = new ShopwareGrantType($this->refreshTokenRepository, $this->userService, $this->tokenService, $this->clock);
+        $shopwareGrant = new ShopwareGrantType($this->refreshTokenRepository, $this->userService, $this->tokenService, $this->clock, $this->mfa);
         $shopwareGrant->setRefreshTokenTTL($refreshTokenInterval);
 
         $authCodeGrant = new ShopwareAuthCodeGrantType(

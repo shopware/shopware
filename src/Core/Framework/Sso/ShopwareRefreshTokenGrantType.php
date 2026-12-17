@@ -34,6 +34,8 @@ class ShopwareRefreshTokenGrantType extends RefreshTokenGrant
 
     private ?int $verifiedAt = null;
 
+    private bool $sso = false;
+
     public function __construct(
         private readonly RefreshTokenRepository $shopwareRefreshTokenRepository,
         private readonly UserService $userService,
@@ -52,6 +54,7 @@ class ShopwareRefreshTokenGrantType extends RefreshTokenGrant
         $this->refreshTokenFamilyId = null;
         $this->resource = null;
         $this->verifiedAt = null;
+        $this->sso = false;
         $client = $this->validateClient($request);
         $oldRefreshToken = $this->validateOldRefreshToken($request, $client->getIdentifier());
         $this->refreshTokenFamilyId = $this->shopwareRefreshTokenRepository->getRefreshTokenFamilyId($oldRefreshToken['refresh_token_id']);
@@ -68,16 +71,22 @@ class ShopwareRefreshTokenGrantType extends RefreshTokenGrant
 
         $userId = $oldRefreshToken['user_id'];
 
-        $oAuthUser = $this->userService->searchOAuthUserByUserId($userId);
+        $origin = $client->getIdentifier() === 'administration' ? $this->mfa->origin($userId, $oldRefreshToken['refresh_token_id']) : null;
+        if ($client->getIdentifier() === 'administration' && $origin !== 'sso') {
+            // Older tokens without a recorded origin must reauthenticate if a policy applies.
+            $this->verifiedAt = $this->mfa->refresh($userId, $oldRefreshToken['refresh_token_id']) ?? 0;
+        }
+        $oAuthUser = $origin === 'password' ? null : $this->userService->searchOAuthUserByUserId($userId);
         if ($oAuthUser instanceof ExternalAuthUser && $oAuthUser->token instanceof Token) {
+            $this->sso = $client->getIdentifier() === 'administration';
             $newSsoTokenResult = $this->tokenService->getUserTokenByRefreshToken($oAuthUser->token->refreshToken);
             $oAuthUser = $this->userService->updateOAuthUserWithNewToken($oAuthUser, $newSsoTokenResult);
             $this->userService->saveOAuthUser($oAuthUser);
 
             // take the shorter token TTL to avoid that the external token gets invalid
             $accessTokenTTL = TokenTimeToLive::getLowerTTL($accessTokenTTL, new \DateInterval('PT' . $newSsoTokenResult->expiresIn . 'S'));
-        } elseif ($client->getIdentifier() === 'administration') {
-            $this->verifiedAt = $this->mfa->refresh($userId, $oldRefreshToken['refresh_token_id']);
+        } elseif ($origin === 'sso') {
+            throw OAuthServerException::invalidRefreshToken('External login is no longer available.');
         }
 
         return parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL);
@@ -123,7 +132,9 @@ class ShopwareRefreshTokenGrantType extends RefreshTokenGrant
             try {
                 $this->refreshTokenRepository->persistNewRefreshToken($refreshToken);
                 $id = $accessToken->getUserIdentifier();
-                if ($this->verifiedAt !== null && $id !== null) {
+                if ($this->sso && $id !== null) {
+                    $this->mfa->bindSso($id, $refreshToken->getIdentifier(), $refreshToken->getExpiryDateTime()->getTimestamp());
+                } elseif ($this->verifiedAt !== null && $id !== null) {
                     $this->mfa->bindRefresh($id, $refreshToken->getIdentifier(), $this->verifiedAt, $refreshToken->getExpiryDateTime()->getTimestamp());
                 }
 

@@ -64,8 +64,14 @@ final class MfaPolicy
         }
 
         $this->connection->transactional(function () use ($rules, $actor): void {
+            $changed = false;
             foreach ($rules as $rule) {
                 $scope = $rule['scope'];
+                $current = $this->connection->fetchOne('SELECT max_age_minutes FROM mfa_policy WHERE scope_id = ? FOR UPDATE', [$scope]);
+                if (($current === false ? null : (int) $current) === $rule['minutes']) {
+                    continue;
+                }
+                $changed = true;
                 $this->connection->delete('mfa_policy', ['scope_id' => $scope]);
                 if ($rule['minutes'] !== null) {
                     $this->connection->insert('mfa_policy', [
@@ -80,7 +86,9 @@ final class MfaPolicy
             if ($this->maxAge($actor) !== null && !$this->connection->fetchOne('SELECT active FROM user_totp WHERE user_id = ?', [Uuid::fromHexToBytes($actor)])) {
                 throw ApiException::invalidMfaRule();
             }
-            $this->connection->delete('mfa_proof', ['device' => 1]);
+            if ($changed) {
+                $this->connection->delete('mfa_proof', ['device' => 1]);
+            }
         });
         $this->logger->notice('Administration MFA policy changed', ['actor' => $actor, 'scopes' => array_keys($seen)]);
     }

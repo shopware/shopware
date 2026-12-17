@@ -52,6 +52,9 @@ export default {
                 this.isSaveSuccessful = true;
             } catch (error) {
                 this.isLoading = false;
+                if (error?.isCancelled) {
+                    return;
+                }
                 this.createNotificationError({
                     message: error.message,
                 });

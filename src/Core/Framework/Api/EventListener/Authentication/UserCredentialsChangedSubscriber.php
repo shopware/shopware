@@ -54,6 +54,7 @@ class UserCredentialsChangedSubscriber implements EventSubscriberInterface
             if ($this->userCredentialsChanged($payload)) {
                 if ($writeResult->getOperation() !== EntityWriteResult::OPERATION_INSERT) {
                     $this->revokeUserTokens($payload['id']);
+                    $this->connection->delete('mfa_proof', ['user_id' => Uuid::fromHexToBytes($payload['id'])]);
                 }
                 $this->updateLastUpdatedPasswordTimestamp($payload['id']);
             }

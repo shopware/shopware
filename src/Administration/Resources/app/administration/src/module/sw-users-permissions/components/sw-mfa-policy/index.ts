@@ -9,7 +9,7 @@ type Row = Rule & { enabled: boolean; amount: number; unit: number };
  */
 export default Shopware.Component.wrapComponentConfig({
     template,
-    inject: ['userService', 'userVerificationService', 'ssoSettingsService'],
+    inject: ['userService', 'userVerificationService', 'loginService'],
 
     data() {
         return {
@@ -20,8 +20,8 @@ export default Shopware.Component.wrapComponentConfig({
 
     async created() {
         try {
-            const { isSso } = await this.ssoSettingsService.isSso();
-            if (!isSso) {
+            const config = await this.loginService.getLoginTemplateConfig();
+            if (config.useDefault) {
                 this.load((await this.userService.getMfaPolicy()) as Rule[]);
             }
         } catch {

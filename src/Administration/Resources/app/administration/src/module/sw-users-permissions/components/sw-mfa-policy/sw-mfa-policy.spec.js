@@ -47,7 +47,9 @@ async function createWrapper() {
                 provide: {
                     userService,
                     userVerificationService: { verify },
-                    ssoSettingsService: { isSso: async () => ({ isSso: false }) },
+                    loginService: {
+                        getLoginTemplateConfig: async () => ({ useDefault: true, url: 'https://sso.example.com' }),
+                    },
                 },
             },
         },

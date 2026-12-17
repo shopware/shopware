@@ -44,8 +44,8 @@ class ShopwarePasswordGrantType extends PasswordGrant
     {
         $refresh = parent::issueRefreshToken($accessToken);
         $id = $accessToken->getUserIdentifier();
-        if ($refresh !== null && $id !== null && $this->verifiedAt !== null) {
-            $this->mfa->bindRefresh($id, $refresh->getIdentifier(), $this->verifiedAt, $refresh->getExpiryDateTime()->getTimestamp());
+        if ($refresh !== null && $id !== null) {
+            $this->mfa->bindRefresh($id, $refresh->getIdentifier(), $this->verifiedAt ?? 0, $refresh->getExpiryDateTime()->getTimestamp());
         }
 
         return $refresh;

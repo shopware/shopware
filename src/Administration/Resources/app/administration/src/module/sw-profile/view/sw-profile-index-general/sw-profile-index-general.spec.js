@@ -59,7 +59,7 @@ async function createWrapper(privileges = [], isSso = false) {
                     },
                 },
                 userService: { getMfaStates: async () => ({}) },
-                loginService: { loginByUsername: jest.fn() },
+                loginService: { loginByUsername: jest.fn(), getLoginTemplateConfig: async () => ({ useDefault: true }) },
                 ssoSettingsService: {
                     isSso: () => {
                         return Promise.resolve({ isSso: isSso });

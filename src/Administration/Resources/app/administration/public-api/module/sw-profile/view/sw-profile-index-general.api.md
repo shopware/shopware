@@ -12,7 +12,9 @@ component sw-profile-index-general  public  js
 
 inject
   acl
+  loginService
   ssoSettingsService
+  userService
 
 props
   avatarMediaItem?: object  default=null
@@ -38,6 +40,10 @@ emits
   user-theme-change(...args: any[])
 
 data
+  mfaBusy: any
+  mfaFailed: any
+  mfaPassword: any
+  mfaState: any
   showPasswordChangeCard: any
 
 computed
@@ -54,6 +60,7 @@ methods
   onOpenMedia(): any
   onRemoveMedia(): any
   onUploadMedia(media: any): any
+  setupMfa(): Promise<any>
 
 blocks
   sw_profile_index_general
@@ -78,6 +85,9 @@ position-ids
   sw-profile-index-general-image  componentSection  host=sw-extension-component-section  block=sw_profile_index_general
   sw-profile-index-general-image__after  componentSection  host=sw-extension-component-section  block=sw_profile_index_general
   sw-profile-index-general-image__before  componentSection  host=sw-extension-component-section  block=sw_profile_index_general
+  sw-profile-index-general-mfa  card  host=mt-card  block=sw_profile_index_general_password
+  sw-profile-index-general-mfa__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_profile_index_general_password
+  sw-profile-index-general-mfa__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_profile_index_general_password
   sw-profile-index-general-password  card  host=mt-card  block=sw_profile_index_general_password
   sw-profile-index-general-password__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_profile_index_general_password
   sw-profile-index-general-password__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_profile_index_general_password

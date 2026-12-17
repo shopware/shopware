@@ -22,7 +22,9 @@ properties
 methods
   getApiBasePath(id?: string | number, prefix?: any = ''): string
   getBasicHeaders(additionalHeaders?: any = {}): BasicHeaders
+  getMfaStates(): Promise<any>
   getUser(additionalParams?: any = {}, additionalHeaders?: any = {}): Promise<any>
+  resetMfa(userId: any, access: any): Promise<any>
   saveMcpAllowlist(userId: any, allowlist: any, additionalHeaders?: any = {}): Promise<any>
   updateUser(additionalParams?: any = {}, additionalHeaders?: any = {}): Promise<any>
 ```

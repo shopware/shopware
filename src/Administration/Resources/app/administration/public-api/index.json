@@ -8544,6 +8544,12 @@
                 "sw_meteor_single_select_result_list"
             ]
         },
+        "sw-mfa-challenge": {
+            "file": "app/component/structure/sw-mfa-challenge",
+            "visibility": "private",
+            "extends": null,
+            "blocks": []
+        },
         "sw-modal": {
             "file": "app/component/base/sw-modal",
             "visibility": "private",
@@ -20233,6 +20239,15 @@
         "sw-profile-index-general-image__before": [
             "sw-profile-index-general"
         ],
+        "sw-profile-index-general-mfa": [
+            "sw-profile-index-general"
+        ],
+        "sw-profile-index-general-mfa__after": [
+            "sw-profile-index-general"
+        ],
+        "sw-profile-index-general-mfa__before": [
+            "sw-profile-index-general"
+        ],
         "sw-profile-index-general-password": [
             "sw-profile-index-general"
         ],
@@ -24031,6 +24046,75 @@
             "app"
         ],
         "global.error-codes.c1051bb4-d103-4f74-8988-acbcafc7fdc3": [
+            "app"
+        ],
+        "global.mfa.abandon": [
+            "app"
+        ],
+        "global.mfa.code": [
+            "app"
+        ],
+        "global.mfa.column": [
+            "app"
+        ],
+        "global.mfa.deliver": [
+            "app"
+        ],
+        "global.mfa.disabled": [
+            "app"
+        ],
+        "global.mfa.enabled": [
+            "app"
+        ],
+        "global.mfa.failed": [
+            "app"
+        ],
+        "global.mfa.help": [
+            "app"
+        ],
+        "global.mfa.invalid": [
+            "app"
+        ],
+        "global.mfa.invalidTicket": [
+            "app"
+        ],
+        "global.mfa.manual": [
+            "app"
+        ],
+        "global.mfa.password": [
+            "app"
+        ],
+        "global.mfa.qr": [
+            "app"
+        ],
+        "global.mfa.replace": [
+            "app"
+        ],
+        "global.mfa.reset": [
+            "app"
+        ],
+        "global.mfa.resetTitle": [
+            "app"
+        ],
+        "global.mfa.scan": [
+            "app"
+        ],
+        "global.mfa.setup": [
+            "app"
+        ],
+        "global.mfa.ticket": [
+            "app"
+        ],
+        "global.mfa.title": [
+            "app"
+        ],
+        "global.mfa.unknown": [
+            "app"
+        ],
+        "global.mfa.verify": [
+            "app"
+        ],
+        "global.mfa.warning": [
             "app"
         ],
         "global.notification-center.deleteModal.textConfirm": [

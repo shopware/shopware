@@ -22,7 +22,7 @@ Otherwise, all customers behind that server share its network limits.
 Shops with many users on one network may need to adjust their limits.
 
 Under `shopware.api.rate_limiter`, `customer_password` uses the same default backoff as `login` for current-password checks.
-The `customer_recovery_token` and `user_recovery_token` limits each allow 20 requests per client network in a sliding 10-minute window.
+The `customer_recovery_token` and `user_recovery_token` limits each allow 60 requests per client network in a sliding 10-minute window.
 Checking and redeeming a token both count towards the respective limit.
 If you customized `user_recovery_token`, review your settings for the change from `time_backoff` to `sliding_window`.
 API clients should handle HTTP 429 when requesting recovery emails, checking or redeeming tokens, and changing email addresses or passwords.

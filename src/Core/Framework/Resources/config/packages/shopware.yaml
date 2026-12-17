@@ -352,12 +352,12 @@ shopware:
             user_recovery_token:
                 enabled: true
                 policy: 'sliding_window'
-                limit: 20
+                limit: 60
                 interval: '10 minutes'
             customer_recovery_token:
                 enabled: true
                 policy: 'sliding_window'
-                limit: 20
+                limit: 60
                 interval: '10 minutes'
             customer_password:
                 enabled: true

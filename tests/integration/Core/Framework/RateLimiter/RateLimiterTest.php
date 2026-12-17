@@ -196,7 +196,7 @@ class RateLimiterTest extends TestCase
         }
     }
 
-    public function testRecoveryTokenDefaultsAllowTwentyRequestsPerNetwork(): void
+    public function testRecoveryTokenDefaultsAllowSixtyRequestsPerNetwork(): void
     {
         /** @var array<string, array{enabled: bool, policy: string, limit: int, interval: string}> $config */
         $config = static::getContainer()->getParameter('shopware.api.rate_limiter');
@@ -210,7 +210,7 @@ class RateLimiterTest extends TestCase
             $limiter = $factory->create('192.0.2.1');
             static::assertInstanceOf(SlidingWindowLimiter::class, $limiter);
             static::assertSame('10 minutes', $config[$route]['interval']);
-            static::assertTrue($limiter->consume(20)->isAccepted());
+            static::assertTrue($limiter->consume(60)->isAccepted());
             static::assertFalse($limiter->consume()->isAccepted());
             static::assertTrue($factory->create('192.0.2.2')->consume()->isAccepted());
         }

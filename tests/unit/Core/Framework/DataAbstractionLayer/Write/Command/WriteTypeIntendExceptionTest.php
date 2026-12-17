@@ -16,7 +16,6 @@ use Shopware\Tests\Integration\Core\Framework\Api\ApiDefinition\EntityDefinition
  */
 #[Package('framework')]
 #[CoversClass(WriteTypeIntendException::class)]
-#[CoversClass(DataAbstractionLayerException::class)]
 class WriteTypeIntendExceptionTest extends TestCase
 {
     public function testErrorSignalsBadRequest(): void

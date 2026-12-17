@@ -18,6 +18,7 @@ use Shopware\Core\Checkout\Cart\Price\PercentagePriceCalculator;
 use Shopware\Core\Checkout\Cart\Price\Struct\AbsolutePriceDefinition;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Rule\LineItemRule;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
@@ -42,6 +43,7 @@ use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Content\Rule\RuleEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
+use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
@@ -75,7 +77,8 @@ class PromotionCalculatorTest extends TestCase
             static::createStub(PercentagePriceCalculator::class),
             static::createStub(DiscountPackager::class),
             static::createStub(DiscountPackager::class),
-            static::createStub(DiscountPackager::class)
+            static::createStub(DiscountPackager::class),
+            static::createStub(HtmlSanitizer::class)
         );
     }
 
@@ -111,12 +114,12 @@ class PromotionCalculatorTest extends TestCase
         $lineItems->setPriceDefinition(new AbsolutePriceDefinition(50.0));
         $lineItems->setLabel('Product');
 
-        $firstDiscountItem = $this->getDiscountItem('frist-promotion')
+        $firstDiscountItem = $this->getDiscountItem('frist-promotion', 'first-discount')
             ->setPayloadValue('code', 'code-1')
             ->setPayloadValue('exclusions', ['second-promotion'])
             ->setPayloadValue('priority', 2);
 
-        $secondDiscountItem = $this->getDiscountItem('second-promotion')
+        $secondDiscountItem = $this->getDiscountItem('second-promotion', 'second-discount')
             ->setPayloadValue('code', 'code-2')
             ->setPayloadValue('exclusions', ['frist-promotion'])
             ->setPayloadValue('priority', 1)
@@ -137,7 +140,7 @@ class PromotionCalculatorTest extends TestCase
         $error = $cart->getErrors()->first();
 
         static::assertInstanceOf(PromotionExcludedError::class, $error);
-        static::assertSame('Promotion second-promotion was excluded for cart.', $error->getMessage());
+        static::assertSame('Promotion second-discount was excluded for cart.', $error->getMessage());
     }
 
     /**
@@ -146,10 +149,10 @@ class PromotionCalculatorTest extends TestCase
     public function testSamePriorityExclusionsRespectLoadingOrder(): void
     {
         $this->promotionCalculator = $this->getCalculatorWithProductPackage();
-        $firstDiscountItem = $this->getDiscountItem('first-promotion')
+        $firstDiscountItem = $this->getDiscountItem('first-promotion', 'first-discount')
             ->setPayloadValue('code', 'code-1')
             ->setPayloadValue('exclusions', ['second-promotion']);
-        $secondDiscountItem = $this->getDiscountItem('second-promotion')
+        $secondDiscountItem = $this->getDiscountItem('second-promotion', 'second-discount')
             ->setPayloadValue('code', 'code-2')
             ->setPayloadValue('exclusions', ['first-promotion']);
 
@@ -175,11 +178,11 @@ class PromotionCalculatorTest extends TestCase
     public function testHigherPriorityPreventCombinationExcludesOtherPromotion(): void
     {
         $this->promotionCalculator = $this->getCalculatorWithProductPackage();
-        $preventCombinationDiscountItem = $this->getDiscountItem('prevent-combination-promotion')
+        $preventCombinationDiscountItem = $this->getDiscountItem('prevent-combination-promotion', 'prevent-combination-discount')
             ->setPayloadValue('code', 'code-1')
             ->setPayloadValue('preventCombination', true)
             ->setPayloadValue('priority', 2);
-        $otherDiscountItem = $this->getDiscountItem('other-promotion')
+        $otherDiscountItem = $this->getDiscountItem('other-promotion', 'other-discount')
             ->setPayloadValue('code', 'code-2')
             ->setPayloadValue('priority', 1);
 
@@ -204,10 +207,10 @@ class PromotionCalculatorTest extends TestCase
     public function testLowerPriorityPreventCombinationIsExcludedByHigherPriorityPromotion(): void
     {
         $this->promotionCalculator = $this->getCalculatorWithProductPackage();
-        $higherPriorityDiscountItem = $this->getDiscountItem('higher-priority-promotion')
+        $higherPriorityDiscountItem = $this->getDiscountItem('higher-priority-promotion', 'higher-priority-discount')
             ->setPayloadValue('code', 'code-1')
             ->setPayloadValue('priority', 2);
-        $preventCombinationDiscountItem = $this->getDiscountItem('prevent-combination-promotion')
+        $preventCombinationDiscountItem = $this->getDiscountItem('prevent-combination-promotion', 'prevent-combination-discount')
             ->setPayloadValue('code', 'code-2')
             ->setPayloadValue('preventCombination', true)
             ->setPayloadValue('priority', 1);
@@ -232,12 +235,12 @@ class PromotionCalculatorTest extends TestCase
      */
     public function testHigherPriorityDeliveryPromotionExcludesCartPromotion(): void
     {
-        $deliveryDiscountItem = $this->getDiscountItem('delivery-promotion')
+        $deliveryDiscountItem = $this->getDiscountItem('delivery-promotion', 'delivery-discount')
             ->setPayloadValue('code', 'code-1')
             ->setPayloadValue('discountScope', PromotionDiscountEntity::SCOPE_DELIVERY)
             ->setPayloadValue('exclusions', ['cart-promotion'])
             ->setPayloadValue('priority', 2);
-        $cartDiscountItem = $this->getDiscountItem('cart-promotion')
+        $cartDiscountItem = $this->getDiscountItem('cart-promotion', 'cart-discount')
             ->setPayloadValue('code', 'code-2')
             ->setPayloadValue('priority', 1);
 
@@ -262,15 +265,15 @@ class PromotionCalculatorTest extends TestCase
     public function testPromotionFailingItsRequirementDoesNotExcludeLaterPromotions(): void
     {
         $this->promotionCalculator = $this->getCalculatorWithProductPackage();
-        $dependentDiscountItem = $this->getDiscountItem('dependent-promotion')
+        $dependentDiscountItem = $this->getDiscountItem('dependent-promotion', 'dependent-discount')
             ->setPayloadValue('code', 'code-1')
             ->setPayloadValue('exclusions', ['other-promotion'])
             ->setPayloadValue('priority', 3)
             ->setRequirement(new PromotionLineItemRule(Rule::OPERATOR_EQ, ['applied-promotion']));
-        $appliedDiscountItem = $this->getDiscountItem('applied-promotion')
+        $appliedDiscountItem = $this->getDiscountItem('applied-promotion', 'applied-discount')
             ->setPayloadValue('code', 'code-2')
             ->setPayloadValue('priority', 2);
-        $otherDiscountItem = $this->getDiscountItem('other-promotion')
+        $otherDiscountItem = $this->getDiscountItem('other-promotion', 'other-discount')
             ->setPayloadValue('code', 'code-3')
             ->setPayloadValue('priority', 1);
 
@@ -284,7 +287,7 @@ class PromotionCalculatorTest extends TestCase
             new CartBehavior()
         );
 
-        static::assertTrue($cart->getErrors()->has('promotion-not-eligible'));
+        static::assertTrue($cart->getErrors()->has('promotion-not-eligible-dependent-promotion'));
         static::assertFalse($cart->getErrors()->has('promotion-excluded'));
         static::assertNull($cart->getLineItems()->get($dependentDiscountItem->getId()));
         static::assertSame($appliedDiscountItem, $cart->getLineItems()->get($appliedDiscountItem->getId()));
@@ -296,11 +299,11 @@ class PromotionCalculatorTest extends TestCase
     public function testPreventCombinationDoesNotRewriteExclusionsPayload(): void
     {
         $this->promotionCalculator = $this->getCalculatorWithProductPackage();
-        $preventCombinationDiscountItem = $this->getDiscountItem('prevent-combination-promotion')
+        $preventCombinationDiscountItem = $this->getDiscountItem('prevent-combination-promotion', 'prevent-combination-discount')
             ->setPayloadValue('code', 'code-1')
             ->setPayloadValue('preventCombination', true)
             ->setPayloadValue('priority', 2);
-        $restoredDiscountItem = $this->getDiscountItem('restored-promotion')
+        $restoredDiscountItem = $this->getDiscountItem('restored-promotion', 'restored-discount')
             ->setPayloadValue('code', 'code-2')
             ->setPayloadValue('exclusions', ['removed-promotion'])
             ->setPayloadValue('priority', 1);
@@ -324,11 +327,11 @@ class PromotionCalculatorTest extends TestCase
     public function testPreventCombinationExcludesPromotionWithoutExclusionsPayload(): void
     {
         $this->promotionCalculator = $this->getCalculatorWithProductPackage();
-        $preventCombinationDiscountItem = $this->getDiscountItem('prevent-combination-promotion')
+        $preventCombinationDiscountItem = $this->getDiscountItem('prevent-combination-promotion', 'prevent-combination-discount')
             ->setPayloadValue('code', 'code-1')
             ->setPayloadValue('preventCombination', true)
             ->setPayloadValue('priority', 2);
-        $legacyDiscountItem = $this->getDiscountItem('legacy-promotion')
+        $legacyDiscountItem = $this->getDiscountItem('legacy-promotion', 'legacy-discount')
             ->setPayloadValue('code', 'code-2')
             ->setPayloadValue('priority', 1);
         $legacyDiscountItem->removePayloadValue('exclusions');
@@ -406,7 +409,8 @@ class PromotionCalculatorTest extends TestCase
             static::createStub(PercentagePriceCalculator::class),
             $cartPackager,
             static::createStub(DiscountPackager::class),
-            static::createStub(DiscountPackager::class)
+            static::createStub(DiscountPackager::class),
+            static::createStub(HtmlSanitizer::class)
         );
 
         $salesChannelContext = static::createStub(SalesChannelContext::class);
@@ -414,7 +418,7 @@ class PromotionCalculatorTest extends TestCase
         $cart->addLineItems(new LineItemCollection([$lineItem1, $lineItem2]));
         $cart->setPrice(new CartPrice(150, 150, 150, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS));
 
-        $discountItem = $this->getDiscountItem('promotion')
+        $discountItem = $this->getDiscountItem()
             ->setType(PromotionDiscountEntity::TYPE_ABSOLUTE);
         $collection = new LineItemCollection([$discountItem]);
 
@@ -484,7 +488,8 @@ class PromotionCalculatorTest extends TestCase
             static::createStub(PercentagePriceCalculator::class),
             $cartPackager,
             static::createStub(DiscountPackager::class),
-            static::createStub(DiscountPackager::class)
+            static::createStub(DiscountPackager::class),
+            static::createStub(HtmlSanitizer::class)
         );
 
         $cart = new Cart('promotion-test');
@@ -507,7 +512,7 @@ class PromotionCalculatorTest extends TestCase
 
     public function testNotLoggedInAddsSpecificError(): void
     {
-        $discountItem = $this->getDiscountItem('promotion')
+        $discountItem = $this->getDiscountItem()
             ->setPayloadValue('code', 'PROMO10')
             ->setPayloadValue('hasPersonaRestriction', true)
             ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
@@ -534,7 +539,7 @@ class PromotionCalculatorTest extends TestCase
 
     public function testGuestGetsGenericErrorWhenOnlyCartRuleFails(): void
     {
-        $discountItem = $this->getDiscountItem('promotion')
+        $discountItem = $this->getDiscountItem()
             ->setPayloadValue('code', 'PROMO10')
             ->setPayloadValue('hasPersonaRestriction', true)
             ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
@@ -561,7 +566,7 @@ class PromotionCalculatorTest extends TestCase
 
     public function testGuestGetsNotLoggedInErrorWhenPersonaRuleFails(): void
     {
-        $discountItem = $this->getDiscountItem('promotion')
+        $discountItem = $this->getDiscountItem()
             ->setPayloadValue('code', 'PROMO10')
             ->setPayloadValue('hasPersonaRestriction', true)
             ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
@@ -588,7 +593,7 @@ class PromotionCalculatorTest extends TestCase
 
     public function testGuestGetsGenericErrorWhenPersonaCustomersAssignedWithoutRestriction(): void
     {
-        $discountItem = $this->getDiscountItem('promotion')
+        $discountItem = $this->getDiscountItem()
             ->setPayloadValue('code', 'PROMO10')
             ->setPayloadValue('hasPersonaRestriction', true)
             ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
@@ -615,7 +620,7 @@ class PromotionCalculatorTest extends TestCase
 
     public function testRuleIdsPassedToNotEligibleError(): void
     {
-        $discountItem = $this->getDiscountItem('promotion')
+        $discountItem = $this->getDiscountItem()
             ->setPayloadValue('code', 'PROMO10')
             ->setPayloadValue('hasPersonaRestriction', false)
             ->setPayloadValue('conditionRuleIds', ['rule-id-1', 'rule-id-2'])
@@ -643,7 +648,7 @@ class PromotionCalculatorTest extends TestCase
 
     public function testLoggedInCustomerWithPersonaRestrictionUsesRuleIds(): void
     {
-        $discountItem = $this->getDiscountItem('promotion')
+        $discountItem = $this->getDiscountItem()
             ->setPayloadValue('code', 'PROMO10')
             ->setPayloadValue('hasPersonaRestriction', true)
             ->setPayloadValue('conditionRuleIds', ['rule-id-persona'])
@@ -684,6 +689,7 @@ class PromotionCalculatorTest extends TestCase
         static::assertCount(1, $cart->getErrors());
         $error = $cart->getErrors()->first();
         static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible-promotion', $error->getId());
         static::assertSame('promotion-not-eligible-specific-products', $error->getMessageKey());
     }
 
@@ -719,6 +725,61 @@ class PromotionCalculatorTest extends TestCase
         static::assertCount(0, $cart->getErrors());
     }
 
+    public function testNoSpecificProductsErrorWhenAtLeastOneDiscountableProductIsInCart(): void
+    {
+        $cart = $this->getCartWithProduct($this->ids->get('product-1'));
+        $packages = new DiscountPackageCollection([
+            new DiscountPackage(new LineItemQuantityCollection([new LineItemQuantity($this->ids->get('line-item-1'), 1)])),
+        ]);
+
+        $calculator = $this->getCalculatorWithPackages(
+            $packages,
+            fn (DiscountLineItem $discount): DiscountPackageCollection => $this->discountFiltersProduct($discount, $this->ids->get('product-1'))
+                ? $packages
+                : new DiscountPackageCollection([])
+        );
+
+        $calculator->calculate(
+            new LineItemCollection([
+                $this->getProductRestrictedDiscountItem(new LineItemRule(Rule::OPERATOR_EQ, [$this->ids->get('product-1')]), $this->ids->get('promotion-1'), $this->ids->get('discount-1')),
+                $this->getProductRestrictedDiscountItem(new LineItemRule(Rule::OPERATOR_EQ, [$this->ids->get('product-2')]), $this->ids->get('promotion-1'), $this->ids->get('discount-2')),
+            ]),
+            $cart,
+            $cart,
+            static::createStub(SalesChannelContext::class),
+            new CartBehavior()
+        );
+
+        static::assertCount(0, $cart->getErrors());
+    }
+
+    public function testMultipleSpecificProductsErrorsWithMultiplePromotionsAndAllProductsRestricted(): void
+    {
+        $cart = $this->getCartWithProduct($this->ids->get('product-1'));
+
+        $this->getCalculatorWithoutPackages()->calculate(
+            new LineItemCollection([
+                $this->getProductRestrictedDiscountItem(new LineItemRule(Rule::OPERATOR_EQ, [$this->ids->get('product-2')]), $this->ids->get('promotion-1'), $this->ids->get('discount-1')),
+                $this->getProductRestrictedDiscountItem(new LineItemRule(Rule::OPERATOR_EQ, [$this->ids->get('product-3')]), $this->ids->get('promotion-2'), $this->ids->get('discount-2')),
+            ]),
+            $cart,
+            $cart,
+            static::createStub(SalesChannelContext::class),
+            new CartBehavior()
+        );
+
+        static::assertCount(2, $cart->getErrors());
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible-' . $this->ids->get('promotion-1'), $error->getId());
+        static::assertSame('promotion-not-eligible-specific-products', $error->getMessageKey());
+
+        $error = $cart->getErrors()->last();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible-' . $this->ids->get('promotion-2'), $error->getId());
+        static::assertSame('promotion-not-eligible-specific-products', $error->getMessageKey());
+    }
+
     private function getCalculatorWithProductPackage(): PromotionCalculator
     {
         return $this->getCalculatorWithPackages(new DiscountPackageCollection([
@@ -726,15 +787,30 @@ class PromotionCalculatorTest extends TestCase
         ]));
     }
 
+    private function discountFiltersProduct(DiscountLineItem $discount, string $productId): bool
+    {
+        $definition = $discount->getPriceDefinition();
+        $filter = $definition instanceof AbsolutePriceDefinition ? $definition->getFilter() : null;
+
+        return $filter instanceof LineItemRule && $filter->getIdentifiers() === [$productId];
+    }
+
     private function getCalculatorWithoutPackages(): PromotionCalculator
     {
         return $this->getCalculatorWithPackages(new DiscountPackageCollection([]));
     }
 
-    private function getCalculatorWithPackages(DiscountPackageCollection $packages): PromotionCalculator
+    private function getCalculatorWithPackages(DiscountPackageCollection $packages, ?\Closure $packagesByDiscount = null): PromotionCalculator
     {
         $cartPackager = static::createStub(DiscountPackager::class);
-        $cartPackager->method('getMatchingItems')->willReturn($packages);
+        if ($packagesByDiscount === null) {
+            $cartPackager->method('getMatchingItems')->willReturn($packages);
+        } else {
+            $cartPackager->method('getMatchingItems')->willReturnCallback($packagesByDiscount);
+        }
+
+        $compositionBuilder = static::createStub(DiscountCompositionBuilder::class);
+        $compositionBuilder->method('aggregateCompositionItems')->willReturnArgument(0);
 
         $splitter = static::createStub(LineItemQuantitySplitter::class);
         $splitter->method('split')->willReturnCallback(static fn (LineItem $item): LineItem => $item);
@@ -751,7 +827,7 @@ class PromotionCalculatorTest extends TestCase
             static::createStub(AmountCalculator::class),
             $priceCalculator,
             static::createStub(LineItemGroupBuilder::class),
-            static::createStub(DiscountCompositionBuilder::class),
+            $compositionBuilder,
             $filter,
             $picker,
             $rules,
@@ -759,13 +835,14 @@ class PromotionCalculatorTest extends TestCase
             static::createStub(PercentagePriceCalculator::class),
             $cartPackager,
             static::createStub(DiscountPackager::class),
-            static::createStub(DiscountPackager::class)
+            static::createStub(DiscountPackager::class),
+            static::createStub(HtmlSanitizer::class)
         );
     }
 
-    private function getProductRestrictedDiscountItem(Rule $productFilter): LineItem
+    private function getProductRestrictedDiscountItem(Rule $productFilter, string $promotionId = 'promotion', string $discountId = 'discount'): LineItem
     {
-        return $this->getDiscountItem('promotion')
+        return $this->getDiscountItem($promotionId, $discountId)
             ->setPayloadValue('code', 'PROMO10')
             ->setPayloadValue('filter', [
                 'considerAdvancedRules' => true,
@@ -777,12 +854,16 @@ class PromotionCalculatorTest extends TestCase
             ->setPriceDefinition(new AbsolutePriceDefinition(-10.0, $productFilter));
     }
 
-    private function getCartWithProduct(): Cart
+    private function getCartWithProduct(?string $productId = null): Cart
     {
         $product = new LineItem($this->ids->get('line-item-1'), LineItem::PRODUCT_LINE_ITEM_TYPE);
         $product->setLabel('Product');
         $product->setPriceDefinition(new AbsolutePriceDefinition(50.0));
         $product->setPrice(new CalculatedPrice(50.0, 50.0, new CalculatedTaxCollection(), new TaxRuleCollection()));
+
+        if ($productId !== null) {
+            $product->setReferencedId($productId);
+        }
 
         $cart = new Cart('promotion-test');
         $cart->add($product);
@@ -823,9 +904,9 @@ class PromotionCalculatorTest extends TestCase
         return $ruleEntity;
     }
 
-    private function getDiscountItem(string $promotionId): LineItem
+    private function getDiscountItem(string $promotionId = 'promotion', string $discountId = 'discount'): LineItem
     {
-        $discountItemToBeExcluded = new LineItem($promotionId, PromotionProcessor::LINE_ITEM_TYPE);
+        $discountItemToBeExcluded = new LineItem($discountId, PromotionProcessor::LINE_ITEM_TYPE);
         $discountItemToBeExcluded->setRequirement(null);
         $discountItemToBeExcluded->setPayloadValue('discountScope', PromotionDiscountEntity::SCOPE_CART);
         $discountItemToBeExcluded->setPayloadValue('discountType', PromotionDiscountEntity::TYPE_ABSOLUTE);

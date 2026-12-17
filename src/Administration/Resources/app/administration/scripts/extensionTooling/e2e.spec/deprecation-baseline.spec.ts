@@ -154,9 +154,7 @@ describe('extension deprecation baseline (e2e)', () => {
             const run = runJest({});
 
             expect(run.stderr).toContain('The test ran into deprecations it did not assert.');
-            expect(run.stderr).toContain(
-                `used in ${path.relative(realAdministrationRoot, adminFolder)}/src/new-usage.spec.js`,
-            );
+            expect(run.stderr).toContain('used in src/new-usage.spec.js');
             expect(run.status).not.toBe(0);
         },
         JEST_TIMEOUT,

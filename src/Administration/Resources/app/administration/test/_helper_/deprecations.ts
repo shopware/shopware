@@ -7,7 +7,14 @@ import type { DeprecationOptions } from 'src/core/feature';
 import { getDefaultActiveFeatureFlags } from './defaultActiveFeatureFlags';
 import { isSameFlag } from '../../scripts/feature-flags';
 import { location, ownFrames, usageSite } from './deprecationUsageSite';
-import { hasExtensionBaseline, isBaselined, isCoreDebt, isListed, recordUsedBaselineEntry } from './deprecationBaseline';
+import {
+    baselineSite,
+    hasExtensionBaseline,
+    isBaselined,
+    isCoreDebt,
+    isListed,
+    recordUsedBaselineEntry,
+} from './deprecationBaseline';
 import { isBaselineUpdateRun } from './isBaselineUpdateRun';
 import { isPlatformDeprecationRun } from './platformDeprecationRun';
 
@@ -305,7 +312,7 @@ export function endDeprecationLog(): void {
         ...failing.map(({ message: deprecation, error: usage, usageSite: site }, index) =>
             [
                 `\n${index + 1}. ${deprecation}`,
-                `   used in ${site}`,
+                `   used in ${baselineSite(site)}`,
                 ...ownFrames(usage.stack).map((frame) => `   ↳ ${location(frame)}`),
             ].join('\n'),
         ),

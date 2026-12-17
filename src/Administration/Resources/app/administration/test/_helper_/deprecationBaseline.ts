@@ -85,10 +85,11 @@ export function hasExtensionBaseline(): boolean {
  * The usage site as the baseline lists it. An extension's baseline travels with the extension, so a file of the
  * extension is listed relative to its baseline instead of to the Administration.
  *
+ * @private
  * @example
  * baselineSite('../../../../../custom/plugins/MyPlugin/src/Resources/app/administration/src/main.ts'); // 'src/main.ts'
  */
-function baselineSite(usageSite: string): string {
+export function baselineSite(usageSite: string): string {
     const extensionBaseline = extensionDeprecationBaselinePath();
     const isFileOutsideAdministration = usageSite.startsWith('..');
 

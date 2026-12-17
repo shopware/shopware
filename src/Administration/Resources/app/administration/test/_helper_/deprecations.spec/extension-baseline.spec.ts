@@ -136,6 +136,18 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
             expect(failureOfEndDeprecationLog()).toContain('DEPRECATION_BASELINE=update');
         });
 
+        /**
+         * A failure names the usage the way the baseline lists it, so it can be added to the baseline by hand.
+         * @characterization
+         */
+        it('names a file of the extension by its path in the baseline', () => {
+            useExtensionBaseline({});
+
+            callFromExtension();
+
+            expect(failureOfEndDeprecationLog()).toContain(`${oldFunctionMessage}\n   used in caller.js`);
+        });
+
         /** @characterization */
         it('lets a usage pass that the baseline lists by its path in the extension', () => {
             useExtensionBaseline({ [oldFunctionMessage]: { 'caller.js': [currentRun()] } });

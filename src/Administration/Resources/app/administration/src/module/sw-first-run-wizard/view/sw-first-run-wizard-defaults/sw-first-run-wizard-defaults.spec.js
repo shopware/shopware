@@ -62,7 +62,7 @@ async function createWrapper({
     });
     await flushPromises();
 
-    return { wrapper, salesChannelFileRepository };
+    return { wrapper, salesChannelFileRepository, salesChannelRepository };
 }
 
 function nextButton(wrapper) {
@@ -147,6 +147,29 @@ describe('src/module/sw-first-run-wizard/view/sw-first-run-wizard-defaults', () 
         await clickNext(wrapper);
 
         expect(salesChannelFileRepository.sync).not.toHaveBeenCalled();
+        expect(wrapper.emitted('frw-redirect')).toEqual([['sw.first.run.wizard.index.mailer.selection']]);
+    });
+
+    /** @characterization */
+    it('should not reload the sales channels after a successful save', async () => {
+        const { wrapper, salesChannelRepository } = await createWrapper();
+
+        await clickNext(wrapper);
+
+        expect(salesChannelRepository.search).toHaveBeenCalledTimes(1);
+        expect(wrapper.emitted('frw-redirect')).toEqual([['sw.first.run.wizard.index.mailer.selection']]);
+    });
+
+    /** @characterization */
+    it('should not report a load error after a successful save', async () => {
+        const { wrapper, salesChannelRepository } = await createWrapper();
+        const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
+        createNotification.mockClear();
+        salesChannelRepository.search.mockRejectedValue(new Error('load failed'));
+
+        await clickNext(wrapper);
+
+        expect(createNotification).not.toHaveBeenCalled();
         expect(wrapper.emitted('frw-redirect')).toEqual([['sw.first.run.wizard.index.mailer.selection']]);
     });
 

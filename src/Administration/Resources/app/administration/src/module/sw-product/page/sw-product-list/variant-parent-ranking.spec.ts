@@ -18,4 +18,19 @@ describe('module/sw-product/page/sw-product-list/variant-parent-ranking', () => 
 
         expect(criteria.queries).toEqual([]);
     });
+
+    it('ranks the parents of the matching variants higher, each once', async () => {
+        const criteria = new Criteria(1, 25).setTerm('shirt');
+        const variants = [{ parentId: 'shirt-id' }, { parentId: 'shirt-id' }, { parentId: 'jacket-id' }];
+        const productRepository = { search: () => Promise.resolve(variants) } as unknown as Repository<'product'>;
+
+        await rankParentsOfMatchingVariants(productRepository, {
+            criteria,
+            variantCriteria: createVariantCriteria(criteria),
+        });
+
+        expect(criteria.queries).toEqual([
+            expect.objectContaining({ query: Criteria.equalsAny('id', ['shirt-id', 'jacket-id']) }),
+        ]);
+    });
 });

@@ -262,15 +262,22 @@ class ZugferdDocument
         }
 
         $unitCode = $this->getUnitCode($lineItem);
+        $quantity = $lineItem->getQuantity();
+        $unitPrice = \round($totalNet / $quantity, self::UNIT_PRICE_DECIMALS);
+
+        if ($unitPrice < 0) {
+            $unitPrice = abs($unitPrice);
+            $quantity = -$quantity;
+        }
 
         $this->zugferdBuilder
             ->addNewPosition($parentPosition . $lineItem->getPosition())
             ->setDocumentPositionNetPrice(
-                \round($totalNet / $lineItem->getQuantity(), self::UNIT_PRICE_DECIMALS),
+                $unitPrice,
                 self::PRICE_BASIS_QUANTITY,
                 $unitCode
             )
-            ->setDocumentPositionQuantity($lineItem->getQuantity(), $unitCode)
+            ->setDocumentPositionQuantity($quantity, $unitCode)
             ->addDocumentPositionTax($this->getTaxCode($tax), 'VAT', $tax?->getTaxRate() ?? 0.0)
             ->setDocumentPositionLineSummation($totalNet)
             ->setDocumentPositionProductDetails(

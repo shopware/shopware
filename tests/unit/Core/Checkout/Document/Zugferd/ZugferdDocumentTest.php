@@ -100,6 +100,59 @@ class ZugferdDocumentTest extends TestCase
             ->withProductLineItem($this->createNegativePriceLineItem(), '');
     }
 
+    #[DataProvider('negativeUnitPriceProvider')]
+    public function testWithProductLineItemNormalizesNegativeUnitPriceIntoQuantity(
+        float $totalPrice,
+        int $quantity,
+        string $expectedChargeAmount,
+        string $expectedQuantity,
+        string $expectedLineTotal,
+    ): void {
+        $lineItem = new OrderLineItemEntity();
+        $lineItem->setLabel('Goodwill');
+        $lineItem->setUnitPrice($totalPrice / $quantity);
+        $lineItem->setTotalPrice($totalPrice);
+        $lineItem->setPosition(1);
+        $lineItem->setQuantity($quantity);
+        $lineItem->setPrice(new CalculatedPrice(
+            $totalPrice / $quantity,
+            $totalPrice,
+            new CalculatedTaxCollection(),
+            new TaxRuleCollection(),
+            $quantity
+        ));
+
+        $builder = ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3);
+        (new ZugferdDocument($builder))
+            ->allowNegativeProductLineItems()
+            ->withProductLineItem($lineItem, '');
+
+        $xml = $builder->getContent();
+
+        static::assertStringContainsString("ChargeAmount>$expectedChargeAmount<", $xml);
+        static::assertStringContainsString("BilledQuantity unitCode=\"H87\">$expectedQuantity<", $xml);
+        static::assertStringContainsString("LineTotalAmount>$expectedLineTotal<", $xml);
+    }
+
+    public static function negativeUnitPriceProvider(): \Generator
+    {
+        yield 'negative total with positive quantity' => [
+            'totalPrice' => -10.0,
+            'quantity' => 2,
+            'expectedChargeAmount' => '5.0000',
+            'expectedQuantity' => '-2.00',
+            'expectedLineTotal' => '-10.00',
+        ];
+
+        yield 'positive total with negative quantity' => [
+            'totalPrice' => 10.0,
+            'quantity' => -2,
+            'expectedChargeAmount' => '5.0000',
+            'expectedQuantity' => '2.00',
+            'expectedLineTotal' => '10.00',
+        ];
+    }
+
     /**
      * @param string[] $expected
      */

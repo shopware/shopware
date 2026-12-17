@@ -1,7 +1,6 @@
 /**
  * @sw-package framework
  */
-import { data } from '@shopware-ag/meteor-admin-sdk';
 import type { EntityChange } from 'src/app/service/entity-change.service';
 import type { Extension } from 'src/app/store/extensions.store';
 import initializeEntityChange from 'src/app/init/entity-change.init';
@@ -9,10 +8,19 @@ import initializeEntityChange from 'src/app/init/entity-change.init';
 const APP_ORIGIN = 'https://app.example';
 const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };
 
+type EntityChangeHandler = (data: { changes: unknown }, additional: { _event_: { origin: string } }) => unknown;
+
 describe('src/app/init/entity-change.init.ts', () => {
     const listener = jest.fn();
+    let messageType: string;
+    let handler: EntityChangeHandler;
 
     beforeAll(() => {
+        jest.spyOn(Shopware.ExtensionAPI, 'handle').mockImplementationOnce((type, callback) => {
+            messageType = type;
+            handler = callback as unknown as EntityChangeHandler;
+            return () => {};
+        });
         initializeEntityChange();
         Shopware.Service('entityChangeService').subscribe('product', listener);
     });
@@ -32,13 +40,9 @@ describe('src/app/init/entity-change.init.ts', () => {
         });
     }
 
-    // Sends through the SDK channel; jsdom delivers messages without an origin, so they get the given one.
-    function notifyFrom(origin: string, changes: unknown): Promise<void> {
-        jest.spyOn(window, 'postMessage').mockImplementation((message: unknown) => {
-            window.dispatchEvent(new MessageEvent('message', { data: message, origin }));
-        });
-
-        return data.notifyEntitiesChanged({ changes: changes as EntityChange[] });
+    // Calls the registered handler as the Admin SDK channel does for a message from the origin.
+    function notifyFrom(origin: string, changes: unknown): Promise<unknown> {
+        return Promise.resolve(handler({ changes }, { _event_: { origin } }));
     }
 
     /** @characterization */
@@ -47,6 +51,7 @@ describe('src/app/init/entity-change.init.ts', () => {
 
         await notifyFrom(APP_ORIGIN, [productChange]);
 
+        expect(messageType).toBe('dataNotifyEntitiesChanged');
         expect(listener).toHaveBeenCalledWith({
             changes: [productChange],
             extension: Shopware.Store.get('extensions').extensionsState.Copilot,
@@ -58,7 +63,7 @@ describe('src/app/init/entity-change.init.ts', () => {
         registerApp();
         listener.mockReturnValueOnce(new Promise(() => {}));
 
-        await expect(notifyFrom(APP_ORIGIN, [productChange])).resolves.toBeNull();
+        await expect(notifyFrom(APP_ORIGIN, [productChange])).resolves.toBeUndefined();
     });
 
     /** @characterization */

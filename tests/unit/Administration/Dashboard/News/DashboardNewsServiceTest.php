@@ -93,8 +93,10 @@ class DashboardNewsServiceTest extends TestCase
     {
         $item = $this->createItem('a', '2026-12-01T00:00:00Z');
         $item['translations'] = ['de-DE' => ['title' => 'Hallo', 'text' => 'Welt']];
+        $other = $this->createItem('b', '2026-12-01T00:00:00Z');
 
         static::assertSame([], $this->createService($this->createClient([$item]))->getItems('fr-FR'));
+        static::assertSame(['b'], array_column($this->createService($this->createClient([$item, $other]))->getItems('fr-FR'), 'id'));
     }
 
     public function testNewestItemComesFirstAndEqualDatesKeepTheFeedOrder(): void

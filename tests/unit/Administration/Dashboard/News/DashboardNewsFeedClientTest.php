@@ -57,7 +57,7 @@ class DashboardNewsFeedClientTest extends TestCase
 
         $client->getItems();
         $clock->sleep(3599);
-        $client->getItems();
+        static::assertSame([['id' => 'a']], $client->getItems());
         static::assertSame(1, $this->requests);
 
         $clock->sleep(2);

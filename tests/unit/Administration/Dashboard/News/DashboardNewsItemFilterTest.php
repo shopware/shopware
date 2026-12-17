@@ -92,7 +92,7 @@ class DashboardNewsItemFilterTest extends TestCase
         yield 'development version for all shops' => ['6.7.9999999-dev', '*', true];
         yield 'constraint does not parse' => ['6.7.18.0', '>=>6.7', false];
         yield 'empty constraint' => ['6.7.18.0', '', false];
-        yield 'constraint is a number' => ['6.7.18.0', 6.7, false];
+        yield 'constraint is a number' => ['6.7.0.0', 6.7, false];
     }
 
     #[DataProvider('extensionsProvider')]
@@ -172,14 +172,14 @@ class DashboardNewsItemFilterTest extends TestCase
         yield 'empty id' => [self::createItem(['id' => ''])];
         yield 'id with 65 characters' => [self::createItem(['id' => str_repeat('a', 65)])];
         yield 'id with a line break at the end' => [self::createItem(['id' => "news-item\n"])];
-        yield 'type is not a text' => [self::createItem(['type' => ['row']])];
+        yield 'type is not a text' => [self::createItem(['type' => true])];
         yield 'no start date' => [self::createItem(['startDate' => null])];
         yield 'date without time zone' => [self::createItem(['startDate' => '2026-12-01T00:00:00'])];
         yield 'date without time' => [self::createItem(['startDate' => '2026-12-01'])];
         yield 'date with a space instead of T' => [self::createItem(['startDate' => '2026-12-01 00:00:00Z'])];
         yield 'date with a two-digit year' => [self::createItem(['startDate' => '26-12-01T00:00:00Z'])];
         yield 'date with a named time zone' => [self::createItem(['startDate' => '2026-12-01T00:00:00CET'])];
-        yield 'date with a null byte' => [self::createItem(['startDate' => "2026-12-01T00:00:00Z\0"])];
+        yield 'date with a line break at the end' => [self::createItem(['startDate' => "2026-12-01T00:00:00Z\n"])];
         yield 'date that rolls over into the next month' => [self::createItem(['startDate' => '2026-11-31T00:00:00Z'])];
         yield 'date with month 13' => [self::createItem(['startDate' => '2025-13-01T00:00:00Z'])];
         yield 'date with hour 25' => [self::createItem(['startDate' => '2026-12-01T25:00:00Z'])];
@@ -205,9 +205,20 @@ class DashboardNewsItemFilterTest extends TestCase
         yield 'empty translations' => [self::createItem(['translations' => []])];
         yield 'html in title' => [self::createItem(['translations' => ['en-GB' => ['title' => '<b>Hi</b>', 'text' => 'Text']]])];
         yield 'html in cta label' => [self::createItem(['translations' => ['en-GB' => ['title' => 'Hi', 'text' => 'Text', 'ctaLabel' => '<i>Go</i>']]])];
+        yield 'html in image alt' => [self::createItem(['translations' => ['en-GB' => ['title' => 'Hi', 'text' => 'Text', 'imageAlt' => '<i>Logo</i>']]])];
         yield 'empty text' => [self::createItem(['translations' => ['en-GB' => ['title' => 'Hi', 'text' => '']]])];
         yield 'title with only spaces' => [self::createItem(['translations' => ['en-GB' => ['title' => '   ', 'text' => 'Text']]])];
         yield 'title is a number' => [self::createItem(['translations' => ['en-GB' => ['title' => 1, 'text' => 'Text']]])];
+    }
+
+    public function testBrokenItemDoesNotHideTheOthers(): void
+    {
+        $items = $this->createFilter()->filter([
+            self::createItem(['id' => 'broken', 'action' => null]),
+            self::createItem(['id' => 'valid']),
+        ], new \DateTimeImmutable(self::NOW));
+
+        static::assertSame(['valid'], array_column($items, 'id'));
     }
 
     public function testEveryFieldIsPassedOnWithoutTheAudiences(): void
@@ -280,7 +291,7 @@ class DashboardNewsItemFilterTest extends TestCase
     public static function brokenLabelProvider(): iterable
     {
         yield 'unknown category' => ['category', 'video'];
-        yield 'category is a list' => ['category', ['ai']];
+        yield 'category is not a text' => ['category', true];
         yield 'source with html' => ['source', '<b>Shopware AI</b>'];
         yield 'source with only spaces' => ['source', '  '];
         yield 'source is a number' => ['source', 1];
@@ -332,10 +343,10 @@ class DashboardNewsItemFilterTest extends TestCase
     public function testInvalidTranslationIsRemovedAndTheOthersStay(): void
     {
         $item = $this->filterItem(self::createItem(['translations' => [
-            'en-GB' => ['title' => 'Hello', 'text' => 'World', 'ctaLabel' => 'Go', 'imageAlt' => ''],
-            'de-DE' => ['title' => '<b>Hallo</b>', 'text' => 'Welt'],
-            'fr-FR' => ['text' => 'Monde'],
             0 => ['title' => 'No locale', 'text' => 'Dropped'],
+            'de-DE' => ['title' => 'Hallo', 'text' => 'Welt', 'ctaLabel' => '<b>Los</b>'],
+            'fr-FR' => ['text' => 'Monde'],
+            'en-GB' => ['title' => 'Hello', 'text' => 'World', 'ctaLabel' => 'Go', 'imageAlt' => ''],
         ]]));
 
         static::assertSame(['en-GB' => ['title' => 'Hello', 'text' => 'World', 'ctaLabel' => 'Go', 'imageAlt' => '']], $item['translations'] ?? null);

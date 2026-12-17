@@ -555,6 +555,7 @@ shopware:
                 - webhook_stream
                 # @deprecated tag:v6.8.0 - Remove, user recovery is managed outside of the DAL entirely.
                 - user_recovery
+                - system_check_result
 
     mail:
         update_mail_variables_on_send: true

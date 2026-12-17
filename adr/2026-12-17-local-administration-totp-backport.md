@@ -1,8 +1,9 @@
-# Local Administration TOTP in Shopware 6.6
-
-## Status
-
-Proposed
+---
+title: Local Administration TOTP in Shopware 6.6
+date: 2026-12-17
+area: framework
+tags: [authentication, mfa, administration]
+---
 
 ## Context
 

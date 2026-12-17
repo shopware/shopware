@@ -586,6 +586,16 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### MCP entity reads return inherited values of variants
+
+On `/api/_mcp`, `shopware-entity-search`, `shopware-entity-read` and `shopware-entity-aggregate` now consider DAL inheritance, like the Storefront, the Store API and the Administration product module.
+A variant that stores `null` for a field, such as `active`, is returned, filtered, sorted and aggregated with the value of its parent.
+Before, a search for active products skipped such variants and the variant showed `null`.
+There is no parameter to turn it off, and writes are unchanged.
+`shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
+Read tools of plugins and apps keep the context without inheritance.
+A plugin tool that extends `McpToolResponse` can read with inheritance by passing its context through `$this->withInheritance()`.
+
 ### Duplicate input field names inside configuration tabs are deprecated
 
 A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.

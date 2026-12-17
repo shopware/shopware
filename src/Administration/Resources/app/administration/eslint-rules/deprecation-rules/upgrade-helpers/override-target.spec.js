@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { RuleTester } = require('eslint');
-const { targetAt, fileTargets } = require('./override-target');
+const { targetsAt, fileTargets } = require('./override-target');
 
 const plugin = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-override-target-'));
 
@@ -25,8 +25,16 @@ write(
         "Shopware.Component.override('sw-order-detail', () => import('./page/order/detail'));",
         "Shopware.Component.register('sw-acme-card', () => import('./component/sw-acme-card'));",
         "componentOverride('sw-product-list', () => import('./page/sw-product-list'));",
+        "Shopware.Component.extend('acme-importer', 'sw-import-export-importer', () => import('./view/profiles'));",
+        "Shopware.Component.extend('acme-exporter', 'sw-import-export-exporter', () => import('./view/profiles'));",
     ].join('\n'),
 );
+write('src/module/acme-cms/index.ts', [
+    'const { register, extend } = Shopware.Component;',
+    "register('acme-rule-config', () => import('./component/acme-rule-config'));",
+    "extend('acme-rule-select', 'sw-select-rule-create', // @ts-expect-error",
+    "    () => import('./component/acme-rule-select'));",
+].join('\n'));
 
 const OPTIONS = 'export default { methods: { a() { this.probe(); } } };';
 
@@ -40,7 +48,7 @@ const rule = {
             },
             MemberExpression(node) {
                 if (node.object.type === 'ThisExpression' && node.property.name === 'probe') {
-                    context.report({ node, message: `at:${targetAt(context, node) ?? 'none'}` });
+                    context.report({ node, message: `at:${targetsAt(context, node).join(',') || 'none'}` });
                 }
             },
         };
@@ -105,6 +113,44 @@ describe('override-target', () => {
                 filename: write('src/module/acme/page/sw-product-list/index.ts', OPTIONS),
                 code: OPTIONS,
                 errors: [{ message: 'file:sw-product-list' }, { message: 'at:sw-product-list' }],
+            },
+            /**
+             * Options that two lazy calls register belonged only to the first one.
+             * @regression
+             * @see https://github.com/shopware/shopware/issues/22817
+             */
+            {
+                name: 'gives options that two lazy calls register both targets',
+                filename: write('src/module/acme/view/profiles.js', OPTIONS),
+                code: OPTIONS,
+                errors: [
+                    { message: 'file:sw-import-export-importer,sw-import-export-exporter' },
+                    { message: 'at:sw-import-export-importer,sw-import-export-exporter' },
+                ],
+            },
+            /**
+             * Calls through names destructured from Component and lazy calls with a comment between the arguments
+             * were not read.
+             * @regression
+             * @see https://github.com/shopware/shopware/issues/22817
+             */
+            {
+                name: 'follows a lazy extend through a destructured name with a comment between the arguments',
+                filename: write('src/module/acme-cms/component/acme-rule-select/index.ts', OPTIONS),
+                code: OPTIONS,
+                errors: [{ message: 'file:sw-select-rule-create' }, { message: 'at:sw-select-rule-create' }],
+            },
+            /**
+             * @regression
+             * @see https://github.com/shopware/shopware/issues/22817
+             */
+            {
+                name: 'finds an override through a name destructured from Component',
+                code: [
+                    'const { override } = Shopware.Component;',
+                    "override('sw-order-list', { methods: { a() { this.probe(); } } });",
+                ].join('\n'),
+                errors: [{ message: 'file:sw-order-list' }, { message: 'at:sw-order-list' }],
             },
             {
                 name: 'has no target in a plugin folder',

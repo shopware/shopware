@@ -105,6 +105,37 @@ describe('twig-target', () => {
         });
     });
 
+    /**
+     * A template that two overrides in different folders import got only the target of its own folder.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22817
+     */
+    it('takes the targets of every override that imports the template, also from a folder next to its own', () => {
+        write('extension/sw-sales-channel-detail/index.js', "import template from './sw-sales-channel-detail.html.twig';\nShopware.Component.override('sw-sales-channel-detail', { template });");
+        write('extension/sw-sales-channel-create/index.js', "import template from '../sw-sales-channel-detail/sw-sales-channel-detail.html.twig';\nShopware.Component.override('sw-sales-channel-create', { template });");
+        write('extension/sw-sales-channel-detail/sw-sales-channel-detail.html.twig', '');
+
+        expect(templateOwner(contextFor('extension/sw-sales-channel-detail/sw-sales-channel-detail.html.twig'))).toEqual({
+            targets: ['sw-sales-channel-detail', 'sw-sales-channel-create'],
+            ownComponent: false,
+        });
+    });
+
+    /**
+     * A template of a component that a destructured `extend` registers lazily had no target.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22817
+     */
+    it('follows a lazy extend through a name destructured from Component', () => {
+        write('src/main.ts', "import './module/acme';");
+        write('src/module/acme/index.ts', "const { extend } = Shopware.Component;\nextend('acme-rule-select', 'sw-select-rule-create', () => import('./component/acme-rule-select'));");
+        write('src/module/acme/component/acme-rule-select/index.ts', "import template from './acme-rule-select.html.twig';\nexport default { template };");
+
+        expect(twigTargets(contextFor('src/module/acme/component/acme-rule-select/acme-rule-select.html.twig'))).toEqual([
+            'sw-select-rule-create',
+        ]);
+    });
+
     describe('with a lazy registration in a folder above', () => {
         beforeEach(() => {
             write('src/main.ts', "import './module/acme';");

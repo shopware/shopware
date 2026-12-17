@@ -6,8 +6,9 @@
  * Writes the lookup data of the installed Administration below `var/`, which the
  * ESLint rules `no-unknown-public-api` and `no-removed-public-api` read to warn
  * about plugin uses that the installed Administration does not have and that
- * the next major removes or changes. It is rebuilt on every run, so it never
- * needs invalidating.
+ * the next major removes or changes. It also covers the Administration sources
+ * of the installed Storefront, whose components themes override. It is rebuilt
+ * on every run, so it never needs invalidating.
  */
 
 import fs from 'fs';
@@ -16,7 +17,15 @@ import { lookupDataOf } from '../generate-public-api/lookup-data/lookup-data';
 import { buildModel } from '../generate-public-api/read/build-model';
 import { currentSnapshotOptions } from '../generate-public-api/source/checkout';
 import { readSourceTree } from '../generate-public-api/source/source-tree';
-import { relativePosix, STATE_DIR, writeStateFile } from './shared';
+import type { BundleSources } from '../generate-public-api/source/source-tree';
+import {
+    bundleAdministrationSource,
+    pluginsConfigPath,
+    readBundleConfig,
+    relativePosix,
+    STATE_DIR,
+    writeStateFile,
+} from './shared';
 import type { PublicApiTarget } from './shared';
 import { record, warn } from './setup-context';
 import type { GeneratorContext } from './setup-context';
@@ -36,6 +45,19 @@ function removeStaleData(context: GeneratorContext, filePath: string): void {
     context.staleFiles.push(relativePosix(context.projectRoot, filePath));
 }
 
+const STOREFRONT = 'storefront';
+
+/** The Administration sources of the Storefront bundle that `var/plugins.json` lists, when the project has them. */
+function storefrontSources(projectRoot: string): BundleSources[] {
+    const bundleDumpPath = pluginsConfigPath(projectRoot);
+    const bundle = fs.existsSync(bundleDumpPath)
+        ? readBundleConfig(bundleDumpPath).find(({ technicalName }) => technicalName === STOREFRONT)
+        : undefined;
+    const source = bundle === undefined ? null : bundleAdministrationSource(projectRoot, bundle);
+
+    return source === null ? [] : [{ name: 'Storefront', sourcePath: source.sourcePath }];
+}
+
 /**
  * Returns the major the data is about, or `null` when the model of the
  * Administration could not be built. That is a warning: setup and check keep
@@ -46,7 +68,12 @@ export function writePublicApiData(context: GeneratorContext): PublicApiTarget |
     let data;
 
     try {
-        data = lookupDataOf(buildModel(readSourceTree(context.administrationRoot), currentSnapshotOptions()));
+        data = lookupDataOf(
+            buildModel(
+                readSourceTree(context.administrationRoot, storefrontSources(context.projectRoot)),
+                currentSnapshotOptions(),
+            ),
+        );
     } catch (error) {
         warn(
             context,

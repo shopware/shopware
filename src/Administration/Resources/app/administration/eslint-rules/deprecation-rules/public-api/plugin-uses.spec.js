@@ -201,6 +201,30 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
         ]);
     });
 
+    /**
+     * Options that two lazy calls register belonged only to the first one.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22817
+     */
+    it('gives a use in options that several calls register every component they build on', () => {
+        write('src/main.js', '');
+        write(
+            'src/module/acme/index.js',
+            [
+                "Shopware.Component.extend('acme-importer', 'sw-import-export-importer', () => import('./view/profiles'));",
+                "Shopware.Component.extend('acme-exporter', 'sw-import-export-exporter', () => import('./view/profiles'));",
+            ].join('\n'),
+        );
+        const units = ['sw-import-export-importer', 'sw-import-export-exporter'];
+
+        const uses = usesOf('src/module/acme/view/profiles.js', 'export default { computed: { profiles() { return this.selectedProfile; } } };');
+
+        expect(uses.filter(({ kind }) => kind === 'member')).toEqual([
+            { kind: 'member', units, name: 'profiles', via: 'declared', memberKinds: ['computed'], callsSuper: false, line: 1 },
+            { kind: 'member', units, name: 'selectedProfile', via: 'this', line: 1 },
+        ]);
+    });
+
     /** @characterization */
     it('finds no member in a component the file registers itself', () => {
         const uses = usesOf(
@@ -296,6 +320,33 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
 
         const uses = usesOf(
             'src/extension/acme-shared/shared.html.twig',
+            '<template>{% block sw_order_list_grid %}{{ isLoading }}{% endblock %}</template>',
+        );
+
+        expect(uses.filter(({ via }) => via === 'template')).toEqual([
+            { kind: 'member', units: ['sw-order-list'], name: 'isLoading', via: 'template', line: 1 },
+        ]);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24100
+     */
+    it('finds a member of an override template for its own target when an extension in a folder next to it declares it', () => {
+        write(
+            'src/extension/acme-a/index.js',
+            "import template from './shared.html.twig';\nShopware.Component.override('sw-order-list', { template });",
+        );
+        write(
+            'src/extension/acme-b/index.js',
+            [
+                "import template from '../acme-a/shared.html.twig';",
+                "Shopware.Component.extend('acme-b', 'sw-order-detail', { template, data() { return { isLoading: false }; } });",
+            ].join('\n'),
+        );
+
+        const uses = usesOf(
+            'src/extension/acme-a/shared.html.twig',
             '<template>{% block sw_order_list_grid %}{{ isLoading }}{% endblock %}</template>',
         );
 
@@ -418,6 +469,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
                 line: 2,
                 content: '{% block sw_order_detail_content_tabs %}{{ item.id }}{% endblock %}',
                 nested: false,
+                templateBlocks: ['sw_order_detail_content', 'sw_order_detail_content_tabs'],
             },
             {
                 kind: 'block',
@@ -427,6 +479,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
                 line: 3,
                 content: '{{ item.id }}',
                 nested: true,
+                templateBlocks: ['sw_order_detail_content', 'sw_order_detail_content_tabs'],
             },
         ]);
     });
@@ -436,7 +489,7 @@ describe('eslint-rules/deprecation-rules/public-api/plugin-uses', () => {
         const uses = usesOf('src/acme/acme-card.html.twig', '<template>{% block sw_card_title %}{% endblock %}</template>');
 
         expect(uses).toEqual([
-            { kind: 'block', units: [], name: 'sw_card_title', via: 'target', line: 1, nested: false },
+            { kind: 'block', units: [], name: 'sw_card_title', via: 'target', line: 1, nested: false, templateBlocks: ['sw_card_title'] },
         ]);
     });
 

@@ -18,8 +18,6 @@ const { generateCurrentSnapshot } = require('../../scripts/generate-public-api/s
  * not know in the component at all. Each one goes to the owning team as an issue.
  */
 const KNOWN_MARKER_GAPS = [
-    'no-custom-field-set-loaders.data.js: sw-bulk-edit-order/member:customFieldSetRepository',
-    'no-custom-field-set-loaders.data.js: sw-bulk-edit-order/member:customFieldSetCriteria',
     'no-product-advanced-mode.data.js: sw-product-detail/member:showModeSetting',
     'no-product-advanced-mode.data.js: sw-product-detail-base/member:showModeSetting',
     'no-product-advanced-mode.data.js: sw-product-detail-specifications/member:showModeSetting',
@@ -27,29 +25,6 @@ const KNOWN_MARKER_GAPS = [
     'no-product-advanced-mode.data.js: sw-product-deliverability-downloadable-form/member:showModeSetting',
     'no-product-advanced-mode.data.js: sw-product-category-form/member:showModeSetting',
     'no-product-states.data.js: sw-product-list/member:productTypeOptions',
-    'no-removed-twig-blocks.data.js: sw-order-detail-details/block:sw_order_detail_details_order_promotion',
-    'no-removed-twig-blocks.data.js: sw-product-detail-context-prices/block:sw_product_detail_prices_price_empty_state_text',
-    'no-removed-twig-blocks.data.js: sw-product-detail-context-prices/block:sw_product_detail_prices_price_empty_state_text_child',
-    'no-removed-twig-blocks.data.js: sw-product-detail-context-prices/block:sw_product_detail_prices_price_empty_state_text_inherited',
-    'no-removed-twig-blocks.data.js: sw-product-detail-context-prices/block:sw_product_detail_prices_price_empty_state_text_link',
-    'no-removed-twig-blocks.data.js: sw-product-detail-context-prices/block:sw_product_detail_prices_price_empty_state_text_not_inherited',
-    'no-removed-twig-blocks.data.js: sw-product-detail-context-prices/block:sw_product_detail_prices_price_empty_state_text_empty',
-    'no-removed-twig-blocks.data.js: sw-product-detail-cross-selling/block:sw_product_detail_cross_selling_empty_state_icon',
-    'no-removed-twig-blocks.data.js: sw-product-detail-cross-selling/block:sw_product_detail_cross_selling_empty_state_content',
-    'no-removed-twig-blocks.data.js: sw-product-detail-cross-selling/block:sw_product_detail_cross_selling_empty_state_content_child',
-    'no-removed-twig-blocks.data.js: sw-product-detail-cross-selling/block:sw_product_detail_cross_selling_empty_state_content_child_inherited',
-    'no-removed-twig-blocks.data.js: sw-product-detail-cross-selling/block:sw_product_detail_cross_selling_empty_state_content_child_inherited_link',
-    'no-removed-twig-blocks.data.js: sw-product-detail-cross-selling/block:sw_product_detail_cross_selling_empty_state_content_child_not_inherited',
-    'no-removed-twig-blocks.data.js: sw-product-detail-cross-selling/block:sw_product_detail_cross_selling_empty_state_content_empty',
-    'no-removed-twig-blocks.data.js: sw-product-packaging-form/block:sw_product_packaging_form_width_field',
-    'no-removed-twig-blocks.data.js: sw-product-packaging-form/block:sw_product_packaging_form_height_field',
-    'no-removed-twig-blocks.data.js: sw-product-packaging-form/block:sw_product_settings_form_length_field',
-    'no-removed-twig-blocks.data.js: sw-product-packaging-form/block:sw_product_settings_form_weight_field',
-    'no-removed-twig-blocks.data.js: sw-product-properties/block:sw_product_properties_filled_state_body_empty_state_image',
-    'no-removed-twig-blocks.data.js: sw-product-properties/block:sw_product_properties_empty_state_image',
-    'no-removed-twig-blocks.data.js: sw-property-search/block:sw_property_search_empty_image',
-    'no-removed-twig-blocks.data.js: sw-settings-product-feature-sets-values-card/block:sw_product_feature_set_card_empty_state_label',
-    'no-removed-twig-blocks.data.js: sw-tax-rule-card/block:sw_tax_rule_card_empty_state_label',
 ];
 
 /** Components of the Storefront bundle, whose Administration sources the model does not read. */

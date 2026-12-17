@@ -32,7 +32,12 @@ import twigVue from 'eslint-plugin-twig-vue';
 // extensions. pluginVue/swDeprecationRules must be the factory's own objects:
 // ESLint refuses to redefine a plugin key with a different object reference,
 // and the factory blocks register these plugins for overlapping files.
-import shopwareAdminExtension, { pluginVue, swCoreRules, swDeprecationRules } from './extension-tooling/eslint.mjs';
+import shopwareAdminExtension, {
+    pluginVue,
+    swCoreRules,
+    swDeprecationRules,
+    vueRuleOptions,
+} from './extension-tooling/eslint.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -300,6 +305,9 @@ export default [
             'extension-tooling/admin-types.d.ts',
             'extension-tooling/spec-types.d.ts',
             'test/eslint/error-reference.html.twig',
+            // The extension preset also lints Twig templates without `.html`; the Administration's own Twig
+            // pipeline below only covers `.html.twig`, which `filename-rules/match` requires.
+            'src/**/+([!.]).twig',
             '**/*.spec.vue2.js',
             'build/vue-setup-transform/**/*.d.ts',
             '**/*.fixtures.js',
@@ -634,10 +642,7 @@ export default [
                 'error',
                 { 'nested-comment': false },
             ],
-            'vue/valid-v-slot': [
-                'error',
-                { allowModifiers: true },
-            ],
+            ...vueRuleOptions,
             'vue/v-slot-style': 'error',
             'vue/attributes-order': 'error',
             'vue/no-deprecated-slot-attribute': ['error'],
@@ -703,24 +708,6 @@ export default [
 
     // Twig files with known false positives or pre-existing patterns.
     // Inline eslint-disable comments don't work in twig files due to twig-vue processor line shifting.
-    {
-        files: [
-            'src/**/sw-grouped-single-select/sw-grouped-single-select.html.twig',
-            'src/**/sw-sidebar-collapse/sw-sidebar-collapse.html.twig',
-            'src/**/sw-cms-create/sw-cms-create.html.twig',
-            'src/**/sw-mail-header-footer-create/sw-mail-header-footer-create.html.twig',
-            'src/**/sw-mail-template-create/sw-mail-template-create.html.twig',
-            'src/**/sw-property-create/sw-property-create.html.twig',
-            'src/**/sw-sales-channel-create/sw-sales-channel-create.html.twig',
-            'src/**/sw-settings-country-create/sw-settings-country-create.html.twig',
-            'src/**/sw-settings-listing-option-create/sw-settings-listing-option-create.html.twig',
-            'src/**/sw-settings-number-range-create/sw-settings-number-range-create.html.twig',
-            'src/**/sw-settings-payment-create/sw-settings-payment-create.html.twig',
-        ],
-        rules: {
-            'vue/valid-v-slot': 'off',
-        },
-    },
     {
         files: ['src/**/sw-sidebar-media-item/sw-sidebar-media-item.html.twig'],
         rules: {

@@ -13,7 +13,13 @@ import tseslint from 'typescript-eslint';
 import swDeprecationRules from 'eslint-plugin-sw-deprecation-rules';
 import swPluginRules from 'eslint-plugin-plugin-rules';
 import swCoreRules from 'eslint-plugin-sw-core-rules';
-import { legacyTwigConfig, defaultTwigFiles, resolveVueParser } from './legacy-twig.mjs';
+import {
+    legacyTwigConfig,
+    defaultTwigFiles,
+    resolveVueParser,
+    vueRecommendedConfig,
+    vueRuleOptions,
+} from './legacy-twig.mjs';
 
 const javascriptFilePatterns = ['**/*.js', '**/*.mjs', '**/*.cjs'];
 const typescriptFilePatterns = ['**/*.ts', '**/*.tsx'];
@@ -197,11 +203,7 @@ export function shopwareAdminExtension(options = {}) {
                 },
             },
         })),
-        ...pluginVue.configs['flat/recommended'].map((vueConfig, index) => ({
-            ...vueConfig,
-            name: `shopware/admin-extension/vue-${index}`,
-            files: scope(vueFilePatterns),
-        })),
+        ...vueRecommendedConfig(scope(vueFilePatterns), 'shopware/admin-extension/vue'),
         {
             name: 'shopware/admin-extension/vue-typescript',
             files: scope(vueFilePatterns),
@@ -364,6 +366,6 @@ export function shopwareAdminExtension(options = {}) {
     return config;
 }
 
-export { legacyTwigConfig, pluginVue, swCoreRules, swDeprecationRules, swPluginRules, tseslint };
+export { legacyTwigConfig, pluginVue, swCoreRules, swDeprecationRules, swPluginRules, tseslint, vueRuleOptions };
 
 export default shopwareAdminExtension;

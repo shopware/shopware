@@ -19,6 +19,9 @@ use Shopware\Core\System\SalesChannel\ContextTokenResponse;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Validator\Constraints\Email;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 #[Package('checkout')]
 #[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [StoreApiRouteScope::ID]])]
@@ -33,6 +36,7 @@ class LoginRoute extends AbstractLoginRoute
         private readonly RateLimiter $rateLimiter,
         private readonly ExtensionDispatcher $extensions,
         private readonly CustomerAccountLookup $accounts,
+        private readonly ValidatorInterface $validator,
     ) {
     }
 
@@ -53,8 +57,13 @@ class LoginRoute extends AbstractLoginRoute
 
     private function _login(#[\SensitiveParameter] RequestDataBag $data, SalesChannelContext $context): ContextTokenResponse
     {
-        EmailIdnConverter::encodeDataBag($data);
-        $email = (string) $data->get('email', $data->get('username'));
+        $field = $data->has('email') ? 'email' : 'username';
+        EmailIdnConverter::encodeDataBag($data, $field);
+        $email = (string) $data->get($field);
+        $trimmedEmail = mb_trim($email);
+        if ($this->validator->validate($trimmedEmail, [new NotBlank(), new Email()])->count() > 0) {
+            throw CustomerException::badCredentials();
+        }
 
         $combinedKey = null;
         $clientIpKey = null;
@@ -62,7 +71,7 @@ class LoginRoute extends AbstractLoginRoute
 
         if ($this->requestStack->getMainRequest() !== null) {
             $clientIpKey = RateLimitKey::getNetworkKey($this->requestStack->getMainRequest()->getClientIp());
-            $accountKey = $this->accounts->findId(mb_trim($email), $context) ?? 'email-' . RateLimitKey::getIdentifierKey($email);
+            $accountKey = $this->accounts->findId($trimmedEmail, $context) ?? 'email-' . RateLimitKey::getIdentifierKey($email);
             $combinedKey = $accountKey . '-' . $clientIpKey;
 
             try {

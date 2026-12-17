@@ -885,7 +885,7 @@
                     "Login & Registration"
                 ],
                 "summary": "Log in a customer",
-                "description": "Logs in customers given their credentials.",
+                "description": "Logs in customers given their credentials. The selected email address is validated after internationalized domain conversion. Invalid addresses return the same 401 response as incorrect credentials.",
                 "operationId": "loginCustomer",
                 "requestBody": {
                     "required": true,

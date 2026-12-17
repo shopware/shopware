@@ -264,7 +264,7 @@ class RateLimiterTest extends TestCase
                     'POST',
                     '/store-api/account/login',
                     [
-                        'email' => $i === 0 ? $email : str_replace('jose', 'josé', $email),
+                        'email' => $i === 0 ? $email : strtoupper($email),
                         'password' => 'wrongPassword',
                     ],
                     [],
@@ -345,6 +345,7 @@ class RateLimiterTest extends TestCase
             ]),
             new ExtensionDispatcher(new EventDispatcher()),
             new CustomerAccountLookup(static::getContainer()->get('customer.repository')),
+            static::getContainer()->get('validator'),
         );
 
         $this->createCustomer('loginTest@example.com');

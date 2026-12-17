@@ -13,6 +13,8 @@ Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
 ### Authentication and form rate limits
 
 Login and recovery limits now group equivalent identifier spellings and respect sales channel binding for customer accounts.
+Customer login now validates both `email` and the legacy `username` field using the same email format rules as registration.
+Check imported customer addresses for invalid formats, especially non-ASCII characters before the `@` sign.
 OAuth password attempts are counted separately from other grants.
 Authentication and form limits group IPv6 clients by /64 network.
 If a reverse proxy or headless frontend sends requests on behalf of customers, forward the client IP and configure trusted proxies in Shopware.

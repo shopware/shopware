@@ -347,6 +347,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(RateLimiter::class),
             service(ExtensionDispatcher::class),
             service(CustomerAccountLookup::class),
+            service('validator'),
         ]);
 
     $services->set(LogoutRoute::class)

@@ -118,7 +118,7 @@ class McpDryRunSideEffectsTest extends TestCase
         $contextProvider->method('getContext')->willReturn($this->context);
 
         $registry = $container->get(DefinitionInstanceRegistry::class);
-        $this->upsertTool = new EntityUpsertTool($registry, $contextProvider, $this->connection, $container->get(McpWritePayloadValidator::class), $container->get(McpRecordExistence::class));
+        $this->upsertTool = new EntityUpsertTool($registry, $contextProvider, $this->connection, $container->get(McpWritePayloadValidator::class), $container->get(McpRecordExistence::class), $container->get('event_dispatcher'));
         $this->deleteTool = new EntityDeleteTool($registry, $contextProvider, $this->connection);
         $this->syncTool = new EntitySyncTool(
             $container->get(SyncService::class),

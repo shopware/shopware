@@ -87,7 +87,7 @@ abstract class McpScenarioTestCase extends TestCase
         \assert($connection instanceof Connection);
         $payloadValidator = $container->get(McpWritePayloadValidator::class);
         \assert($payloadValidator instanceof McpWritePayloadValidator);
-        $this->entityUpsertTool = new EntityUpsertTool($registry, $contextProvider, $connection, $payloadValidator, $container->get(McpRecordExistence::class));
+        $this->entityUpsertTool = new EntityUpsertTool($registry, $contextProvider, $connection, $payloadValidator, $container->get(McpRecordExistence::class), $container->get('event_dispatcher'));
 
         $systemConfigService = $container->get(SystemConfigService::class);
         \assert($systemConfigService instanceof SystemConfigService);

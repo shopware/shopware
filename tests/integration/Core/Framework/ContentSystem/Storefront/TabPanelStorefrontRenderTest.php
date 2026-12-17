@@ -70,6 +70,27 @@ class TabPanelStorefrontRenderTest extends TestCase
         }
     }
 
+    #[TestDox('names every tab pane after its title for deep links and lets the panel handle them')]
+    public function testTabPanesCarryTheHashDerivedFromTheirTitle(): void
+    {
+        $this->persistTabPanelLayout();
+
+        $xpath = $this->renderedLayout();
+
+        foreach (['description' => 'description', 'reviews' => 'reviews'] as $tab => $hash) {
+            $pane = $this->singleNode($xpath, \sprintf('//div[@id="sw-tab-pane-%s"]', $this->ids->get($tab)));
+
+            static::assertSame($hash, $pane->getAttribute('data-tab-hash'));
+        }
+
+        $panel = $this->singleNode($xpath, '//div[@data-component="Sw:Tabs:Panel"]');
+
+        static::assertSame(
+            ['deepLinking' => true],
+            json_decode($panel->getAttribute('data-component-options'), true, flags: \JSON_THROW_ON_ERROR)
+        );
+    }
+
     #[TestDox('renders the title of each tab as the label of its navigation item')]
     public function testTabTitlesBecomeTheNavigationLabels(): void
     {

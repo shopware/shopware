@@ -20,6 +20,9 @@ Exposes custom SCSS variables of the Storefront as CSS custom properties.
     --icon-review-color: #{$icon-review-color};
     --progress-bar-review: #{$progress-bar-review};
 
+    --sw-rating-color: #{$sw-rating-color};
+    --sw-rating-empty-color: #{$sw-rating-empty-color};
+
     --element-backdrop-bg: #{$element-backdrop-bg};
 
     --spacer-xs: #{$spacer-xs};

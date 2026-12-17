@@ -14,9 +14,16 @@
 
 {% set matrix = reviews ? reviews.matrix : null %}
 {% set productReviewCount = reviews ? reviews.total : 0 %}
+{# All reviews of the product, whatever the language filter leaves of them. #}
+{% set hasReviews = matrix and matrix.totalReviewCount > 0 %}
 {% set currentPage = reviews ? reviews.page : 1 %}
 {% set maxPoints = matrix ? matrix.maxPoints : 5 %}
 {% set totalPages = (productReviewCount / reviewsPerPage)|round(0, 'ceil') %}
+{# Set by the loader for a logged-in customer only, so guests never see a review marked as their own. #}
+{% set customerReviewId = reviews and reviews.customerReview ? reviews.customerReview.id : null %}
+{# The own review is pinned to the top of every page. The loader fetches it on its own, so it is there whatever #}
+{# the page, sorting or filter. The copy from the current page is preferred, because only that one has its language loaded. #}
+{% set ownReview = customerReviewId ? (reviews.entities.get(customerReviewId) ?? reviews.customerReview) : null %}
 
 {% set elementId = attributes.all()['data-element-id'] ?? null %}
 
@@ -41,21 +48,27 @@
         <div class="sw-product-reviews__inner">
             {# Only this region is swapped on sort/filter/paginate; summary and filters are separate elements. #}
             <div class="sw-product-reviews__results">
-                {% block counter %}
-                    {% if productReviewCount > 0 %}
-                        <hr>
-                        <p class="sw-product-reviews__counter text-end">
-                            <small><strong>{{ productReviewCount }}</strong> {{ 'detail.reviewCountAfter'|trans({ '%count%': productReviewCount })|sw_sanitize }}</small>
-                        </p>
-                    {% endif %}
-                {% endblock %}
-
                 {% block list %}
-                    {% if productReviewCount > 0 %}
+                    {# A filter can leave the list empty while the own review still shows. #}
+                    {% if productReviewCount > 0 or ownReview %}
                         <twig:Slot name="list">
                             <div class="sw-product-reviews__list">
+                                {% if ownReview %}
+                                    <twig:Sw:Product:Review
+                                        :review="ownReview"
+                                        :maxPoints="maxPoints"
+                                        :isOwn="true"
+                                    />
+                                {% endif %}
+
+                                {# On the page where the own review falls it is left out, so it never shows twice. #}
                                 {% for review in reviews.entities %}
-                                    <twig:Sw:Product:Review :review="review" :maxPoints="maxPoints" />
+                                    {% if review.id != customerReviewId %}
+                                        <twig:Sw:Product:Review
+                                            :review="review"
+                                            :maxPoints="maxPoints"
+                                        />
+                                    {% endif %}
                                 {% endfor %}
                             </div>
                         </twig:Slot>
@@ -75,7 +88,9 @@
                                 </twig:Slot>
                             {% endif %}
                         {% endblock %}
-                    {% else %}
+                    {# Only a filter can leave an existing list empty. A product without reviews shows nothing here; #}
+                    {# the review form invites to write the first one. The element stays, so a first review can load into it. #}
+                    {% elseif hasReviews %}
                         {% block empty_state %}
                             <twig:Sw:Alert variant="info" class="sw-product-reviews__empty">
                                 {{ 'detail.reviewListEmpty'|trans|sw_sanitize }}

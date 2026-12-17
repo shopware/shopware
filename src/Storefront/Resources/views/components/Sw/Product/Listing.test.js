@@ -69,6 +69,18 @@ describe('Sw:Product:Listing', () => {
         expect(requestedParams(fetchMock)).toEqual({ elementId: 'listing', order: 'name-asc', ...expectedParams });
     });
 
+    it('keeps the hash of the page when it writes the listing state to the URL', async () => {
+        window.location.hash = '#products';
+        createListing();
+
+        listener('Pagination:Change')({ elementId: 'listing', page: 2 });
+
+        await vi.waitFor(() => expect(pushState).toHaveBeenCalledOnce());
+        expect(pushState.mock.calls[0][2]).toBe(`${window.location.pathname}?order=name-asc&p=2#products`);
+
+        window.location.hash = '';
+    });
+
     it('reloads for the filters of the page, which carry no element id', async () => {
         createListing();
 

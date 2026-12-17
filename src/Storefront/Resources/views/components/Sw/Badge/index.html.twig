@@ -5,11 +5,13 @@
 {#
     Bootstrap badge. Renders a short label, or, with `dot`, an empty status indicator.
     Bootstrap hides empty badges, so a dot keeps its size without content.
+    With `subtle`, the badge gets the tinted background of its variant and text in the variant colour.
 #}
 
 {% props
     variant = 'primary',
     text = null,
+    subtle = false,
     pill = false,
     dot = false,
     slots = [],
@@ -18,16 +20,6 @@
 {% set badgeCVA = cva({
     base: 'sw-badge badge',
     variants: {
-        variant: {
-            primary: 'text-bg-primary',
-            secondary: 'text-bg-secondary',
-            success: 'text-bg-success',
-            danger: 'text-bg-danger',
-            warning: 'text-bg-warning',
-            info: 'text-bg-info',
-            light: 'text-bg-light',
-            dark: 'text-bg-dark',
-        },
         pill: {
             true: 'rounded-pill',
         },
@@ -35,10 +27,75 @@
             true: 'is--dot rounded-circle',
         },
     },
+    compoundVariants: [{
+        variant: ['primary'],
+        subtle: [false],
+        class: 'text-bg-primary',
+    }, {
+        variant: ['secondary'],
+        subtle: [false],
+        class: 'text-bg-secondary',
+    }, {
+        variant: ['success'],
+        subtle: [false],
+        class: 'text-bg-success',
+    }, {
+        variant: ['danger'],
+        subtle: [false],
+        class: 'text-bg-danger',
+    }, {
+        variant: ['warning'],
+        subtle: [false],
+        class: 'text-bg-warning',
+    }, {
+        variant: ['info'],
+        subtle: [false],
+        class: 'text-bg-info',
+    }, {
+        variant: ['light'],
+        subtle: [false],
+        class: 'text-bg-light',
+    }, {
+        variant: ['dark'],
+        subtle: [false],
+        class: 'text-bg-dark',
+    }, {
+        variant: ['primary'],
+        subtle: [true],
+        class: 'bg-primary-subtle text-primary',
+    }, {
+        variant: ['secondary'],
+        subtle: [true],
+        class: 'bg-secondary-subtle text-secondary',
+    }, {
+        variant: ['success'],
+        subtle: [true],
+        class: 'bg-success-subtle text-success',
+    }, {
+        variant: ['danger'],
+        subtle: [true],
+        class: 'bg-danger-subtle text-danger',
+    }, {
+        variant: ['warning'],
+        subtle: [true],
+        class: 'bg-warning-subtle text-warning',
+    }, {
+        variant: ['info'],
+        subtle: [true],
+        class: 'bg-info-subtle text-info',
+    }, {
+        variant: ['light'],
+        subtle: [true],
+        class: 'bg-light-subtle text-light-emphasis',
+    }, {
+        variant: ['dark'],
+        subtle: [true],
+        class: 'bg-dark-subtle text-dark',
+    }],
 }) %}
 
 {% set attributeDefaults = {
-    class: badgeCVA.apply({ variant, pill, dot }),
+    class: badgeCVA.apply({ variant, subtle, pill, dot }),
 } %}
 
 <span {{ attributes.defaults(attributeDefaults) }}>

@@ -10,7 +10,7 @@ meta:
     summary: "Tabbed content panel."
     hints:
       - "Only Tab elements can be placed in the tabs slot. Each tab brings its own title and content slot."
-      - "The first tab is opened when the page loads."
+      - "The first tab is opened when the page loads, unless the URL hash names another tab."
 
 properties:
   variant:
@@ -72,6 +72,18 @@ properties:
       panel: "general"
       helpText: "Fill gives every tab the space its title needs, justified gives every tab the same width."
       helpTextSnippet: "sw-experience-studio.elements.tabs-panel.alignment.helpText"
+
+  deepLinking:
+    type: boolean
+    title: "Linkable tabs"
+    titleSnippet: "sw-experience-studio.elements.tabs-panel.deepLinking.title"
+    description: "Keep the open tab in the URL hash, so that a link can open a specific tab."
+    default: true
+    adminUI:
+      component: "switch"
+      panel: "general"
+      helpText: "Adds the open tab to the page URL, for example #reviews, so that a link can open a specific tab. The name is taken from the tab title."
+      helpTextSnippet: "sw-experience-studio.elements.tabs-panel.deepLinking.helpText"
 
 slots:
   - name: tabs

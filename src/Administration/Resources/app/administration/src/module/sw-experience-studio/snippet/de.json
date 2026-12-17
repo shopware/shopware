@@ -973,6 +973,10 @@
               "label": "Gleichmäßig"
             }
           }
+        },
+        "deepLinking": {
+          "title": "Verlinkbare Tabs",
+          "helpText": "Ergänzt die URL der Seite um den geöffneten Tab, zum Beispiel #bewertungen, sodass ein Link einen bestimmten Tab öffnen kann. Der Name ergibt sich aus dem Titel des Tabs."
         }
       },
       "tabs-tab": {

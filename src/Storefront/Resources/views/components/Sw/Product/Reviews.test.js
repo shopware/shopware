@@ -67,6 +67,19 @@ describe('Sw:Product:Reviews', () => {
         component.destroy();
     });
 
+    it('keeps the hash of the page when it writes the page number to the URL', async () => {
+        window.location.hash = '#reviews';
+        const component = createReviews();
+
+        listener('Pagination:Change')({ elementId: 'reviews', page: 2 });
+
+        await vi.waitFor(() => expect(window.history.pushState).toHaveBeenCalledOnce());
+        expect(window.history.pushState.mock.calls[0][2]).toBe(`${window.location.pathname}?p=2#reviews`);
+
+        component.destroy();
+        window.location.hash = '';
+    });
+
     it('reports the review filters together with their product', () => {
         const { component, el } = createReviewFilters();
         const sort = el.querySelector('.js-reviews-sort');
@@ -93,17 +106,134 @@ describe('Sw:Product:Reviews', () => {
         component.destroy();
     });
 
+    it('shows one skeleton per review card while reloading and puts the cards back when the reload fails', async () => {
+        const component = createReviews();
+        component.el.innerHTML = `
+            <article class="sw-product-reviews__item is--own"><h5>First</h5></article>
+            <article class="sw-product-reviews__item"><h5>Second</h5></article>
+        `;
+        let failRequest;
+        fetchReviews.mockReturnValue(new Promise((resolve, reject) => { failRequest = reject; }));
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        listener('ReviewForm:Submitted')({ productId: 'p1' });
+        await vi.waitFor(() => expect(fetchReviews).toHaveBeenCalledOnce());
+
+        const cards = component.el.querySelectorAll('.sw-product-reviews__item');
+        expect(cards).toHaveLength(2);
+        cards.forEach((card) => {
+            expect(card.classList.contains('is--loading')).toBe(true);
+            expect(card.querySelector('.placeholder')).not.toBeNull();
+            expect(card.querySelector('h5')).toBeNull();
+        });
+        // Only the own review keeps its highlight box while loading.
+        expect(cards[0].classList.contains('is--own')).toBe(true);
+        expect(cards[1].classList.contains('is--own')).toBe(false);
+        expect(component.el.getAttribute('aria-busy')).toBe('true');
+
+        failRequest(new Error('offline'));
+
+        await vi.waitFor(() => expect(component.el.hasAttribute('aria-busy')).toBe(false));
+        expect(cards[0].className).toBe('sw-product-reviews__item is--own');
+        expect(cards[0].querySelector('h5').textContent).toBe('First');
+        expect(cards[1].querySelector('.placeholder')).toBeNull();
+
+        component.destroy();
+    });
+
     it('reports a saved review together with its product', () => {
+
         const el = document.createElement('section');
-        el.innerHTML = '<form class="sw-product-review-form__form"><input name="id"></form>';
+        el.innerHTML = `
+            <div class="sw-product-review-form__empty"><p>No reviews yet</p></div>
+            <button class="sw-product-review-form__trigger">Write review</button>
+            <div class="sw-product-review-form__success d-none" hidden></div>
+            <div class="sw-product-review-form__modal">
+                <h2 class="sw-modal__title">Write review</h2>
+                <form class="sw-product-review-form__form"><input name="id"></form>
+            </div>
+        `;
         document.body.append(el);
-        const component = mount(ProductReviewForm, el, { productId: 'p1' });
+        const hide = vi.fn();
+        vi.stubGlobal('bootstrap', { Modal: { getInstance: () => ({ hide }) } });
+        const component = mount(ProductReviewForm, el, { productId: 'p1', editLabel: 'Edit review' });
         const form = el.querySelector('form');
 
         listener('Form:Response')({ form, payload: { id: 'review-1' } });
 
         expect(Shopware.emit).toHaveBeenCalledWith('ReviewForm:Submitted', { productId: 'p1', form });
 
+        // The modal closes, the confirmation shows and a follow-up submit edits the saved review.
+        expect(hide).toHaveBeenCalledOnce();
+        expect(el.querySelector('.sw-product-review-form__success').hidden).toBe(false);
+        expect(el.querySelector('input[name="id"]').value).toBe('review-1');
+        expect(el.querySelector('.sw-product-review-form__trigger').textContent).toBe('Edit review');
+        expect(el.querySelector('.sw-modal__title').textContent).toBe('Edit review');
+
+        // The product has its first review now, so the invitation to write one goes away.
+        expect(el.querySelector('.sw-product-review-form__empty').hidden).toBe(true);
+
         component.destroy();
+    });
+
+    it('hands the current hash to the login, so a guest returns to the place they left', () => {
+        const el = document.createElement('section');
+        el.innerHTML = `
+            <div class="sw-product-review-form__modal">
+                <a class="sw-product-review-form__login-link"
+                   href="/account/login?redirectTo=frontend.detail.page&redirectParameters%5BproductId%5D=p1">Continue</a>
+            </div>
+        `;
+        document.body.append(el);
+        const component = mount(ProductReviewForm, el, { productId: 'p1' });
+        const modal = el.querySelector('.sw-product-review-form__modal');
+        const params = () => new URL(el.querySelector('a').href).searchParams;
+
+        // Without a hash the link stays as rendered.
+        modal.dispatchEvent(new Event('show.bs.modal'));
+        expect(params().has('redirectParameters[_fragment]')).toBe(false);
+
+        window.location.hash = '#reviews';
+        modal.dispatchEvent(new Event('show.bs.modal'));
+
+        expect(params().get('redirectParameters[_fragment]')).toBe('reviews');
+        expect(params().get('redirectParameters[productId]')).toBe('p1');
+        expect(params().get('redirectTo')).toBe('frontend.detail.page');
+
+        component.destroy();
+        window.history.replaceState(null, '', window.location.pathname);
+    });
+
+    it('moves the confirmation above the review list of the same product only', () => {
+        const el = document.createElement('section');
+        el.innerHTML = `
+            <div class="sw-product-review-form__success d-none" hidden></div>
+            <form class="sw-product-review-form__form"><input name="id"></form>
+        `;
+        const otherList = document.createElement('section');
+        otherList.dataset.component = 'Sw:Product:Reviews';
+        otherList.dataset.componentOptions = JSON.stringify({ productId: 'p2' });
+        document.body.append(el, otherList);
+        const component = mount(ProductReviewForm, el, { ...ProductReviewForm.options, productId: 'p1' });
+        const form = el.querySelector('form');
+        const alert = el.querySelector('.sw-product-review-form__success');
+
+        listener('Form:Response')({ form, payload: { id: 'review-1' } });
+
+        // Without a list of its own product the confirmation stays with the form.
+        expect(alert.parentElement).toBe(el);
+
+        const ownList = document.createElement('section');
+        ownList.dataset.component = 'Sw:Product:Reviews';
+        ownList.dataset.componentOptions = JSON.stringify({ productId: 'p1' });
+        document.body.append(ownList);
+
+        listener('Form:Response')({ form, payload: { id: 'review-1' } });
+
+        expect(ownList.previousElementSibling).toBe(alert);
+        expect(alert.hidden).toBe(false);
+
+        component.destroy();
+        expect(alert.isConnected).toBe(false);
     });
 });

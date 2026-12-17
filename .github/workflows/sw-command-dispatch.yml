@@ -29,7 +29,7 @@ jobs:
           sparse-checkout: .github/bin/js
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
-          retries: 3
+          # no retries: a retried dispatch whose first attempt went through starts the agent twice
           script: |
             const { dispatchCommand } = await import('${{ github.workspace }}/.github/bin/js/sw-command-dispatch.ts')
             await dispatchCommand({ github, context, core })

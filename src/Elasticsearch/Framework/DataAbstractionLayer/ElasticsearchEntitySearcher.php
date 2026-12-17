@@ -123,15 +123,15 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
 
     private function canBatchListing(EntityDefinition $definition, Criteria $criteria, Context $context): bool
     {
-        // Custom search listeners can change the query scope or rely on the raw hit total.
+        // Pre-search changes are already in the request. Post-search listeners may need the raw hit total.
         return $definition instanceof ProductDefinition
             && $criteria->hasState(ProductListingLoader::LISTING_AGGREGATIONS)
+            && !$criteria->hasState(Criteria::STATE_DISABLE_ELASTICSEARCH_MULTI_SEARCH)
             && $criteria->getTotalCountMode() === Criteria::TOTAL_COUNT_MODE_EXACT
             && \count($criteria->getGroupFields()) === 1
             && $criteria->getGroupFields()[0]->getField() === 'displayGroup'
             && !$context->hasState(Context::ELASTICSEARCH_EXPLAIN_MODE)
             && $this->eventDispatcher instanceof ListenerProvider
-            && !$this->eventDispatcher->hasListeners(ElasticsearchEntitySearcherSearchEvent::class)
             && !$this->eventDispatcher->hasListeners(ElasticsearchEntitySearcherSearchedEvent::class)
             && !$this->eventDispatcher->hasListeners(ElasticsearchEntityAggregatorSearchEvent::class);
     }

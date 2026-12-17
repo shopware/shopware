@@ -71,6 +71,7 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
             $result = $prefetched?->forRequest($request);
             if ($result === null && $criteria->getLimit() === 0
                 && $criteria->hasState(ProductListingLoader::LISTING_AGGREGATIONS)
+                && !$criteria->hasState(Criteria::STATE_DISABLE_ELASTICSEARCH_MULTI_SEARCH)
                 && $definition instanceof ProductDefinition
                 && $this->eventDispatcher instanceof ListenerProvider
                 && !$this->eventDispatcher->hasListeners(ElasticsearchEntityAggregatorSearchEvent::class)

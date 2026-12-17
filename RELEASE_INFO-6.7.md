@@ -40,6 +40,10 @@ Grouped product listings can now send up to four searches through `_msearch` in 
 Allow this endpoint in OpenSearch proxies and access policies.
 The grouped count, product properties and remaining filters use independent request cache entries.
 Filter-only refreshes can reuse both filter searches.
+Changes made by listeners of `ElasticsearchEntitySearcherSearchEvent` apply before Shopware splits the page and count queries.
+If the matching products can change between executions, for example when filtering by an unseeded random score,
+call `$event->getCriteria()->addState(Criteria::STATE_DISABLE_ELASTICSEARCH_MULTI_SEARCH)` in the listener to keep hits and totals in one search.
+For filter-only refreshes, set the same state on the listing criteria before aggregation.
 
 ### New company address blocks in letter header document template
 

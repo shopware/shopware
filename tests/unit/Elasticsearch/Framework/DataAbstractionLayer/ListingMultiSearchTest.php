@@ -37,6 +37,7 @@ use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntityAgg
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntityAggregatorHydrator;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntitySearcher;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntitySearchHydrator;
+use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEntitySearcherSearchEvent;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ListingAggregations;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -54,6 +55,8 @@ final class ListingMultiSearchTest extends TestCase
 
     private ElasticsearchEntityAggregator $aggregator;
 
+    private EventDispatcher $dispatcher;
+
     protected function setUp(): void
     {
         $this->client = $this->createMock(Client::class);
@@ -70,14 +73,14 @@ final class ListingMultiSearchTest extends TestCase
         $parser = static::createStub(CriteriaParser::class);
         $parser->method('buildAccessor')->willReturn('displayGroup');
         $parser->method('parseFilter')->willReturn(new TermQuery('active', true));
-        $dispatcher = new EventDispatcher();
+        $this->dispatcher = new EventDispatcher();
         $this->searcher = new ElasticsearchEntitySearcher(
             $this->client,
             static::createStub(EntitySearcherInterface::class),
             $helper,
             $parser,
             new ElasticsearchEntitySearchHydrator(),
-            $dispatcher,
+            $this->dispatcher,
             '5s',
             'query_then_fetch',
             3000
@@ -87,10 +90,73 @@ final class ListingMultiSearchTest extends TestCase
             $this->client,
             static::createStub(EntityAggregatorInterface::class),
             new ElasticsearchEntityAggregatorHydrator(static::createStub(DefinitionInstanceRegistry::class)),
-            $dispatcher,
+            $this->dispatcher,
             '5s',
             'query_then_fetch'
         );
+    }
+
+    public function testSearchListenerChangesApplyToPageAndCount(): void
+    {
+        $this->dispatcher->addListener(ElasticsearchEntitySearcherSearchEvent::class, static function (ElasticsearchEntitySearcherSearchEvent $event): void {
+            $event->getSearch()->addQuery(new TermQuery('priority', true));
+            $event->getSearch()->setSize(7);
+        });
+        $this->client->expects($this->never())->method('search');
+        $body = [];
+        $this->client->expects($this->once())->method('msearch')->willReturnCallback(static function (array $params) use (&$body): array {
+            $body = $params['body'];
+
+            return ['responses' => [
+                ['hits' => ['hits' => []]],
+                ['aggregations' => ['total-count' => ['value' => 12]]],
+            ]];
+        });
+
+        $result = $this->searcher->search(new ProductDefinition(), $this->createListing(), Context::createDefaultContext());
+
+        [, $page, , $count] = $body;
+        static::assertSame(['term' => ['priority' => true]], $page['query']);
+        static::assertSame($page['query'], $count['query']);
+        static::assertSame(7, $page['size']);
+        static::assertSame(0, $count['size']);
+        static::assertSame(12, $result->getTotal());
+    }
+
+    public function testSearchListenerCanKeepHitsAndCountInOneSearch(): void
+    {
+        $this->dispatcher->addListener(ElasticsearchEntitySearcherSearchEvent::class, static function (ElasticsearchEntitySearcherSearchEvent $event): void {
+            $event->getCriteria()->addState(Criteria::STATE_DISABLE_ELASTICSEARCH_MULTI_SEARCH);
+        });
+        $this->client->expects($this->never())->method('msearch');
+        $this->client->expects($this->once())->method('search')->willReturn([
+            'hits' => ['hits' => [['_id' => 'p1', '_score' => null]]],
+            'aggregations' => ['total-count' => ['value' => 12]],
+        ]);
+
+        $result = $this->searcher->search(new ProductDefinition(), $this->createListing(), Context::createDefaultContext());
+
+        static::assertSame(['p1'], $result->getIds());
+        static::assertSame(12, $result->getTotal());
+    }
+
+    public function testFilterRefreshRespectsMultiSearchOptOut(): void
+    {
+        $criteria = $this->createListing();
+        $criteria->setLimit(0);
+        $criteria->addState(Criteria::STATE_DISABLE_ELASTICSEARCH_MULTI_SEARCH);
+        $criteria->addAggregation(new TermsAggregation('properties', 'product.properties.id'));
+        $criteria->addAggregation(new MaxAggregation('rating', 'ratingAverage'));
+        $this->client->expects($this->never())->method('msearch');
+        $this->client->expects($this->once())->method('search')->willReturn(['aggregations' => [
+            'properties' => ['buckets' => []],
+            'rating' => ['value' => 4],
+        ]]);
+
+        $result = $this->aggregator->aggregate(new ProductDefinition(), $criteria, Context::createDefaultContext());
+
+        static::assertInstanceOf(TermsResult::class, $result->get('properties'));
+        static::assertInstanceOf(MaxResult::class, $result->get('rating'));
     }
 
     public function testListingReusesFilterBucketsEvenOnAnEmptyPage(): void

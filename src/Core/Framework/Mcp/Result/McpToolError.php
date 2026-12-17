@@ -22,6 +22,11 @@ final readonly class McpToolError
     public const NOT_FOUND = 'not_found';
 
     /**
+     * The app behind an app tool failed: it answered with a non-2xx status or an empty body, could not be reached, or its subrequest threw.
+     */
+    public const APP_ERROR = 'app_error';
+
+    /**
      * @param array<string, mixed> $details
      */
     public function __construct(

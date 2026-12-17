@@ -35,9 +35,9 @@ use Shopware\Core\Framework\Log\Package;
  * words of the query comes first, then the read-only tools, then the tools by name, so the ranking does not depend on
  * the order the tools are registered in.
  *
- * A tool must match more than half of the words of a short query, and at least two words of a longer one. One word in
- * common, such as "mode" of "maintenance mode status", is a chance hit, and no result serves the caller better than a
- * wrong one.
+ * A tool must match more than half of the words of a query of up to five words, and at least two words of a longer
+ * one. One word in common, such as "mode" of "maintenance mode status", is a chance hit, and no result serves the
+ * caller better than a wrong one.
  */
 #[Package('framework')]
 class ToolSearch
@@ -48,7 +48,7 @@ class ToolSearch
     /**
      * Up to this many words, not counting filler words, a tool must match more than half of a query.
      */
-    private const SHORT_QUERY_WORDS = 4;
+    private const SHORT_QUERY_WORDS = 5;
 
     private const NAME_WORD = 3.0;
     private const NAME_WORD_PARTIAL = 1.5;

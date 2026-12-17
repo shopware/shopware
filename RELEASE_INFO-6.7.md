@@ -527,7 +527,8 @@ A verb still matches its past or progressive form, so "cancel" matches "cancelle
 A few everyday verbs match as the verb the tools use, so "remove a customer" finds `shopware-entity-delete` and "rename a category" finds `shopware-entity-upsert`.
 The first sentence of a tool description weighs more than the rest, and "how many" and "number of" read as "count".
 The words of a date range, such as "last month" or "today", are ignored like filler words.
-A tool must match more than half of the words of a query, so "maintenance mode status" no longer returns a tool that only shares the word "status"; it returns no result instead.
+A tool must match more than half of the words of a query of up to five words, so "maintenance mode status" no longer returns a tool that only shares the word "status"; it returns no result instead.
+Of a longer query, a tool must match at least two words.
 If an app or plugin tool relies on a word that only a later sentence of its description names, move that word to the first sentence.
 
 ### Duplicate input field names inside configuration tabs are deprecated

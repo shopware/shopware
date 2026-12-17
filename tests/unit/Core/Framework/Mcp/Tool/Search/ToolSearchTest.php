@@ -311,6 +311,26 @@ class ToolSearchTest extends TestCase
         static::assertSame(['acme-order-summary'], self::names($search->search($tools, 'payment status of an order', 10)));
     }
 
+    public function testDropsAToolThatMatchesTwoWordsOfAQueryOfFiveWords(): void
+    {
+        $tools = [
+            self::tool('acme-order-summary', 'Everything about one order: its payment status and delivery status.'),
+        ];
+
+        static::assertSame([], (new ToolSearch())->search($tools, 'order status of the shop maintenance mode', 10));
+    }
+
+    public function testFindsAToolThatMatchesTwoWordsOfAQueryOfSixWords(): void
+    {
+        $tools = [
+            self::tool('acme-order-summary', 'Everything about one order: its payment status and delivery status.'),
+        ];
+        $search = new ToolSearch();
+
+        static::assertSame(['acme-order-summary'], self::names($search->search($tools, 'order status for our customer service team lead', 10)));
+        static::assertSame([], $search->search($tools, 'order details for our customer service team lead', 10));
+    }
+
     public function testDropsAToolThatMatchesOnlyOneWordOfTheQuery(): void
     {
         $tools = [

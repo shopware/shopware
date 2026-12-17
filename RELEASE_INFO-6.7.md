@@ -114,10 +114,36 @@ A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartL
 Passing numeric strings to rule condition fields that use `RuleConstraints::float()` is deprecated.
 When creating or updating these conditions through an extension or the Admin API, send numbers, for example `12.5` in place of `"12.5"` for a cart amount.
 
+### Time and time zone fields for rule conditions
+
+Two field types were added to `RuleConfig`, so a rule condition can ask for a time or a time zone without its own Administration component:
+
+```php
+public function getConfig(): RuleConfig
+{
+    return (new RuleConfig())
+        ->timeField('openingTime')
+        ->timezoneField('timezone');
+}
+```
+
+The time is stored as `HH:mm`, the time zone as an identifier such as `Europe/Berlin`.
+A cleared field is stored as `null`.
+
+The "Day of the week" condition (`dayOfWeek`) uses the new field and accepts an optional `timezone`.
+
 ### Twig loader cache keys are cached per request
 
 Repeated template loader cache-key lookups are cached until `HierarchyAwareLoader::reset()` when auto-reload is disabled.
 Custom loaders that change their cache keys within the same request must reset `HierarchyAwareLoader` after the change.
+
+### App template priorities are independent of versions
+
+With an active storefront theme, app template precedence now follows `template-load-priority` rather than the app version.
+With an active storefront theme, apps and plugins in the `@Plugins` group use the same precedence rule: higher numeric priority values take precedence, and equal priorities retain their existing relative order.
+Use a higher `template-load-priority` value when an app's storefront templates should take precedence over other extensions in that group.
+Explicit positions in the theme's view inheritance continue to determine their placement.
+App updates still invalidate compiled templates.
 
 ### Company accounts can register without a contact person
 
@@ -144,23 +170,23 @@ See the [DBAL 4.6 upgrade notes](https://github.com/doctrine/dbal/blob/4.6.0/UPG
 
 ### Password recovery tokens are no longer stored in plaintext with `v6.8.0.0`
 
-With the `v6.8.0.0` feature flag active, and by default in 6.8, `customer_recovery.hash` and `user_recovery.hash` hold a keyed digest of the recovery token instead of the token itself.
+With the `v6.8.0.0` feature flag active, and by default in 6.8, `customer_recovery.hash` holds a keyed digest of the recovery token instead of the token itself.
 A copy of the database no longer yields a usable reset link.
-The link the customer or admin user receives is unchanged.
+The link the customer receives is unchanged.
+The recovery of admin users changed with 6.7.17.1 already, see the security fixes of that version.
 
-Nothing changes for shops and extensions that reset passwords through the Store API, the Storefront form or the Administration login.
+Nothing changes for shops and extensions that reset passwords through the Store API or the Storefront form.
 You are affected if your code:
 
-- writes `customer_recovery` or `user_recovery` rows itself, or looks a row up by the token.
+- writes `customer_recovery` rows itself, or looks a row up by the token.
   With the flag active such rows are not accepted and such lookups find nothing.
-  Use the new `CustomerRecoveryService`, or `UserRecoveryService` for admin users; both work with and without the flag, so you can migrate now.
+  Use the new `CustomerRecoveryService`; it works with and without the flag, so you can migrate now.
 - reads `getHash()` of a recovery entity, for example in a custom mail template.
   It returns the digest; build links from `resetUrl` as the core templates do.
 - passes the token to `CustomerException::customerNotFoundByHash()`, `customerRecoveryHashExpired()` or the constructors of these exceptions.
   The `$hash` parameter is deprecated, and the token no longer appears in the message or the parameters.
 
 A reset requested before the flag was enabled, or before a rotation of `APP_SECRET`, has to be requested again.
-`UserRecoveryService::getUserByHash()` now returns `null` for an expired token, as `checkHash()` and `updatePassword()` already did.
 The 6.8 upgrade guide has the details and examples.
 
 ### Locale codes in translations resolve to the system language first
@@ -302,6 +328,15 @@ The PHP class is deprecated and will be removed in 6.8.
 Inline `when@prod` and `when@test` blocks in bundle and plugin configuration now apply in the matching environment.
 PHP configuration files also receive the current environment through `$container->env()`.
 Check existing environment-specific configuration that was previously ignored, including Monolog handler levels.
+
+### Product comparison exports can include inactive products
+
+Product comparison exports have a new switch "Export inactive products", stored in the new `includeInactiveProducts` field of the `product_export` entity.
+When it is on, the export also contains inactive products that are visible in the storefront sales channel, for scheduled, live and CLI generation and for the preview.
+It is off by default, so existing exports do not change.
+The default templates derive availability from stock only, so an inactive product in stock is exported as available; check `product.active` in the template to mark it as unavailable.
+Plugins that add their own `ProductAvailableFilter` in a `ProductExportProductCriteriaEvent` subscriber to export inactive products can use the switch instead.
+The `--include-inactive` option of `product-export:generate` is unchanged: it still only selects exports of inactive sales channels.
 
 ### Regenerating a document keeps its deep link and its stored files
 
@@ -574,6 +609,10 @@ Adjust clients that match this error by the old code or pointer.
 Guest order lookup and document downloads now accept the original Unicode-domain email address used at checkout, alongside its ASCII domain form.
 This applies to `GET /store-api/order`, the Storefront order page, and guest downloads through `/store-api/document/download/{documentId}/{deepLinkCode}`.
 
+### Sync API indexing restrictions across batches
+
+The Sync API now applies `indexing-only` to every product and category batch, including variants and products affected by category moves.
+
 ### Newsletter unsubscribe accepts internationalized domains
 
 `POST /store-api/newsletter/unsubscribe` now accepts the original Unicode-domain email address used to subscribe, so these recipients can unsubscribe through the Store API and Storefront form.
@@ -612,6 +651,11 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### Translation source in the Admin API
+
+`GET /api/_action/translation/meta` returns the new object `source` with `package`, `releasePackage`, `useReleasePackage`, `enforced` and `selectable`.
+The new route `POST /api/_action/translation/source` with the payload `{"useReleasePackage": false}` makes the installation read the newest translations instead of the package of its Shopware release and updates all installed translations, `true` switches back to the package.
+It requires the privilege `system:translation:create`.
 ### Caption files can be linked to videos
 
 `POST /api/_action/media/{mediaId}/video-captions` sets the caption files (WebVTT) of a video.
@@ -670,6 +714,11 @@ It replaces the deprecated `subscriptionId` field.
 
 ## Administration
 
+### "Update all snippets" in the language settings can be a split button
+
+On an installation that can choose its translation source, the "Update all snippets" button of `sw-settings-language-list` is wrapped in a `sw-button-group` and got a dropdown.
+The dropdown is rendered in the new block `sw_settings_language_list_smart_bar_actions_translation_source`.
+`translationService` got the method `setSource(useReleasePackage)`.
 ### User verification before sensitive actions through `userVerificationService`
 
 The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.
@@ -700,6 +749,7 @@ The video player of the sidebar preview offers the linked captions.
 `sw-media-quickinfo`, `sw-media-media-item`, `sw-media-modal-delete` and `sw-media-preview-v2` got new Twig blocks for these parts.
 SubRip files can be linked as well, after a confirmation they are converted to a WebVTT copy.
 `mediaService.assignVideoCaptions(videoId, captions)`, `mediaService.getVideoCaptionFile(captionMediaId)` and `mediaService.convertCaptionFile(subRipMediaId)` call the new API routes.
+
 ### Custom Administration paths are deprecated
 
 Shopware 6.8 hard-codes the path to `/admin` and removes the `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and `shopware_administration.path_name` container parameter.
@@ -956,6 +1006,14 @@ Orders with one shipment see no change.
 
 The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can now be used in Administration templates without importing them, like the other radio group components.
 
+### Radio fields in core screens use the Meteor radio group
+
+These Administration screens render the Meteor radio group instead of `sw-radio-field`:
+the duplicate media modal, the update wizard, the mailer settings and the mailer step of the first run wizard, the promotion discount selection, the search behaviour settings, the product feature set modal, the variant delivery listing, the tax calculation and hreflang settings of sales channels, and the tax display and price basis of customer groups.
+The radio buttons in the rows of the default address columns of customers, the sales channel visibility of products and of the listing settings, and the base currency of currency dependent values use `mt-radio-group-indicator`.
+The Twig blocks around these fields keep their names.
+If your extension overrides one of these blocks or styles the `sw-field__radio-*` classes on these screens, check it against the new markup.
+
 ### Snippet keys are part of the public API snapshot
 
 The Administration now has one `snippet.api.md` report per snippet folder in `public-api/`, for example `public-api/module/sw-order/snippet.api.md`.
@@ -974,6 +1032,19 @@ A filter, a directive or a privilege that is marked `@private` itself is left ou
 Core marks a privilege `@private` or `@deprecated` in the comment above its role, or above the `addPrivilegeMappingEntry` call for all roles of the entry.
 A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
 The format of the files in `public-api/` can still change while the snapshot is being built.
+
+### The time range condition renders with `sw-condition-generic`
+
+The rule builder renders the "Time range" condition (`timeRange`) with `sw-condition-generic`.
+Stored conditions keep their format.
+
+`sw-condition-time-range` is deprecated and will be removed in v6.8.0.
+The core no longer renders it, and extensions have to be adjusted:
+
+- Overrides of `sw-condition-time-range` and its `sw_condition_time_range_*` blocks no longer show up in the rule builder.
+  Override the block `sw_condition_generic_fields` of `sw-condition-generic` and check `condition.type === 'timeRange'` instead.
+- Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
+- Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
 
 ## Storefront
 
@@ -1089,12 +1160,271 @@ To change how the state is fetched, for example to send credentials, override th
 
 The option is experimental and becomes stable with 6.8.0.
 
+### Theme config merges the whole parent chain
+
+The merged theme config contains the fields of every ancestor of a theme, also of a grandparent that only the parent theme names in its `configInheritance`.
+These fields now show up in the compiled SCSS variables and in the theme config of the Administration, so a three-level theme chain compiles without `Undefined variable` errors.
+An ancestor is now always merged before its descendant, even if the `configInheritance` of the main theme names them the other way round, so a theme always overrides its own ancestors.
+
+## Hosting & Configuration
+
+### `translation:download` can load a specific translation package
+
+`bin/console translation:download` got three options to load a specific state of the translations instead of the newest one.
+`--release` loads the package that was published for a Shopware release.
+`--major` loads the newest package of a Shopware major.
+`--package` loads a package by its exact name.
+
+```bash
+bin/console translation:download --release=6.7.16.2
+bin/console translation:download --major=6.7
+bin/console translation:download --package=2026-12-01-c33e3ef
+```
+
+The packages are the releases of the [translations repository](https://github.com/shopware/translations/releases).
+Packages for Shopware releases exist from 6.7.2.0 on.
+When the package cannot be loaded, the command fails and does not download the newest translations instead.
+The base URL of the packages can be changed with `shopware.translation.archive_packages_url`.
+
+### Shopware releases read the translations of their own release
+
+The translations follow the Shopware development, so the newest ones can contain changes a released Shopware version does not know, for example renamed placeholders.
+An installation of a Shopware release now reads the translation package of its own release by default.
+This applies to the Administration, the `translation:*` commands and the scheduled translation update.
+With the next update of the translations, an installation that read the newest translations so far is moved to the package of its release.
+
+The package also holds the plugin translations, fixed at the same point in time as the Shopware translations.
+Translations of snippets that a plugin adds afterwards are missing until the installation is updated to the next Shopware minor, or until it reads the newest translations.
+
+An installation that sets its own `repository_url` or `metadata_url`, or an `archive_manifest_url` outside the releases of the translations repository, keeps reading only those, so a mirror is not bypassed.
+Set `package_files_url`, and `archive_packages_url` for the archive download, to read packages from your mirror.
+
+To keep reading the newest translations, choose "Always use newest translations" in the dropdown of the "Update all snippets" button in the language settings, or call `POST /api/_action/translation/source`.
+Both update all installed translations from the chosen source.
+Without the Administration, set the system config, which applies from the next translation update on:
+
+```bash
+bin/console system:config:set --json core.translation.useReleasePackage false
+```
+
+Set `enforce_release_package` to enforce the package of the installed release.
+The Administration does not offer the dropdown then.
+
+```yaml
+shopware:
+    translation:
+        enforce_release_package: true
+```
+
 ### Main product detail pages can show the URL of the displayed variant
 
 The new listing setting `core.listing.showDisplayedVariantUrl` ("Show URL of displayed variant") is disabled by default.
 When it is enabled, the detail page of a main product that displays a variant, for example the main variant or the best variant, replaces the URL in the address bar with the SEO URL of that variant.
 Query string and hash are kept, and the response itself does not change.
 The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the new block `page_product_detail_displayed_variant_url` in `storefront/page/content/product-detail.html.twig`.
+
+# 6.7.17.1
+
+## Security Fixes
+
+### Twig templates can no longer render arbitrary controllers
+
+Twig `controller()` now accepts only controllers that are explicitly allowed for a template sub-request.
+A template can no longer use `render(controller(...))` to call a PHP function, a service method, or a controller action and thereby skip that action's route checks.
+`render()`, `render_*()`, and `fragment_uri()` check every controller reference again, also one passed as the `alt` option.
+A fragment URL passed to `render()` or `render_esi()`, directly or as the `alt` option, is rejected with `FRAMEWORK__TWIG_FRAGMENT_URI_NOT_ALLOWED`.
+
+Embed a real route with `render_esi(path('route_name'))` or `render(url('route_name'))` instead.
+The profiler query explain action and the Symfony Web Profiler panels remain available in development.
+A plugin that still needs an unrouted template call tags that controller service with `shopware.twig.allowed_controller` and sets the `controller` attribute to `ClassName::method`.
+That call does not pass through the route's access checks, and the template cannot supply the context, cart, sales channel, OAuth, or maintenance attributes of that request, so only tag an action that is safe to render from any template.
+A rejected reference fails template rendering with `FRAMEWORK__TWIG_CONTROLLER_NOT_ALLOWED`.
+
+### Apps publish assets only to their own asset directory
+
+Shopware now publishes the assets of an App only to the App's own directory below `public/bundles`.
+Installing or updating an App fails with status code `400` in these cases:
+
+- `FRAMEWORK__INVALID_ASSET_DIRECTORY`: the App name does not resolve to a directory of its own.
+- `FRAMEWORK__ASSET_DIRECTORY_IN_USE`: a bundle, a plugin or another App already uses that directory.
+  A plugin counts even when it is not installed, so remove it from the shop to install or update the App.
+- `FRAMEWORK__INVALID_ASSET_PATH`: a file in `Resources/public` resolves to a path outside that directory.
+
+`bin/console assets:install` skips an App in these cases and prints a warning.
+
+### App asset validation
+
+Fixed an app vulnerability that could publish executable files and web server configuration to the public filesystem.
+App assets are now validated before publication.
+Apps may publish stylesheets, scripts, source maps, JSON, WebAssembly, web manifests and fonts, and every file type of `shopware.filesystem.allowed_extensions`, which also limits public media uploads.
+Script and server configuration files are rejected regardless of this configuration, also when the script extension is not the last one of the file name.
+Unsupported files are skipped and logged; regenerating the assets of active apps also removes previously published copies.
+Theme asset directories of apps must be located inside the app; other directories are skipped and logged.
+
+App authors must use supported file types.
+HTML is not allowed by default, so apps that ship HTML pages, for example a bundled PDF viewer or an iframe page, must serve them from their own server.
+A shop that changed `shopware.filesystem.allowed_extensions` changes what apps may publish as well.
+Extensions added through `MediaFileExtensionWhitelistEvent` do not apply to app assets.
+If your shop needs HTML files from apps, add `html` to `shopware.filesystem.allowed_extensions` and serve the public filesystem from a separate domain or with a `Content-Security-Policy: sandbox` header.
+
+Operators must clean up files that were published before the update:
+
+- Run `bin/console assets:install --force` and `bin/console theme:compile` without `--keep-assets` after the update.
+- Delete unsupported files from the `bundles/` directories of inactive or removed apps.
+  Asset installation only regenerates active apps.
+- Delete directories in `theme/` that no sales channel uses anymore.
+  Compiling a theme writes a new directory, and the scheduled task `theme.delete_files` removes the old one only after a grace period.
+- Apply the cleanup to every storage that serves the public filesystem, for example a remote bucket, and purge CDN and proxy caches.
+
+### Store API base URL and domain verification are hardened
+
+The system config key `core.store.apiUri` is now part of the static configuration in `shopware.system_config.default`, with the value `https://api.shopware.com`.
+The system config endpoints `POST /api/_action/system-config` and `POST /api/_action/system-config/batch` reject a different value with `400 SYSTEM__MANAGED_SYSTEM_CONFIG_CANNOT_BE_CHANGED`, and a value stored in the database is ignored.
+To use a different Store API host, set it in the `shopware.yaml` of your project:
+
+```yaml
+shopware:
+    system_config:
+        default:
+            core.store.apiUri: 'https://store-api.example.com'
+```
+
+The license domain verification of the First Run Wizard now only writes a verification file with a plain `.html` or `.txt` file name and short alphanumeric content; other files fail the verification.
+
+### Twig restricts unsafe object methods
+
+Twig templates can no longer call magic methods starting with `__`, or `unserialize()`, on objects.
+Move object initialization into PHP and pass the initialized objects to templates.
+Direct calls to `Closure::fromCallable()`, `bind()`, `bindTo()` and `call()` are also restricted.
+Pass arrow functions directly to supported Twig filters or collection methods instead of calling `__invoke()`.
+Direct `uasort()` and `uksort()` calls on `ArrayIterator` and `ArrayObject` are restricted.
+Use the result of the Twig `sort` filter with an arrow function to sort values.
+Sort by key in PHP before passing data to templates.
+Direct `replaceMatches()` calls on Symfony string objects are restricted.
+Move regular-expression replacements into PHP and pass the result to templates.
+
+### Administration password recovery tokens are no longer stored
+
+Shopware stored the raw Administration password reset token in `user_recovery.hash`, so any read of that
+table — a backup, a replica, a support dump — exposed a usable credential for every administrator with a
+reset in progress. Only a SHA-256 verifier of the token is stored now, and the token itself exists only in
+the emailed link.
+
+Two consequences for integrations:
+
+- `UserRecoveryEntity::getHash()` returns an opaque random value unrelated to the reset token. Nothing can
+  reconstruct a reset link from the database any more. The field was never readable through the Admin API or
+  the Sync API, so only PHP code with user or system scope is affected.
+- Recovery links issued before the update stop working, because a verifier cannot be derived from a stored
+  token. Affected administrators request a new link. Every such link was already within two hours of
+  expiring.
+
+An outstanding recovery link is now invalidated when the account's password or email address changes, or
+when the account is deactivated; a deactivated account cannot complete a reset. Reactivation needs a fresh
+request.
+
+If your integration needs to know that a recovery was issued, subscribe to `user.recovery.request` and read
+`UserRecoveryRequestEvent::getRecoveryData()`.
+
+A reset link is valid for 30 minutes instead of two hours. A migration rewrites the shipped
+`user.recovery.request` mail template, which announced two hours, in English and German. Templates that were
+edited in the Administration are left untouched, so adjust their wording yourself.
+
+### Administration password recovery records are protected
+
+The Administration recovery entity permits DAL reads and writes in user and system scope.
+Integrations that initiate recovery should use `POST /api/_action/user/user-recovery`.
+Generic Admin API and Sync API operations denied by the entity protection return HTTP 403 with error code `0`.
+
+### Administration password recovery link validation
+
+Start recovery with `POST /api/_action/user/user-recovery` and the user's `email`.
+
+Check a token with `POST /api/_action/user/user-recovery/token/check`, sending it in the JSON body under
+the `token` key, so that it is not recorded in access logs, proxies or browser history.
+`GET /api/_action/user/user-recovery/hash` still works with its `hash` query parameter but is deprecated and
+is removed in 6.8.
+
+Complete the reset with `PATCH /api/_action/user/user-recovery/password`. Send the token under `token`;
+the `hash` field is still accepted but deprecated.
+
+A rejected reset no longer echoes the submitted value back in the error response, and token check responses
+are sent with `Cache-Control: private, no-store`.
+
+### Recipient details for Administration recovery emails
+
+`UserRecoveryRequestEvent` now carries a `Shopware\Core\System\User\Recovery\UserRecoveryStruct` instead of
+the `user_recovery` DAL entity. Listeners read it with `getRecoveryData()`:
+
+```php
+public function onRecoveryRequested(UserRecoveryRequestEvent $event): void
+{
+    $recovery = $event->getRecoveryData();
+
+    $recovery->getRecoveryId();
+    $recovery->getUserId();
+    $recovery->getUser()->getEmail();
+    $recovery->getUser()->getFirstName();
+    $recovery->getUser()->getLastName();
+}
+```
+
+`getUserRecovery()` is deprecated and removed in 6.8. It keeps working in 6.7 and rebuilds the entity in
+memory, so `getHash()` on it returns an empty string.
+
+Flow mail templates are unaffected: `userRecovery.user.firstName`, `userRecovery.user.lastName` and
+`resetUrl` keep resolving.
+
+### Renamed recovery methods
+
+The reset value is a bearer token, not a hash. These replacements exist now; the old names are deprecated
+and removed in 6.8.
+
+| Deprecated | Replacement |
+| --- | --- |
+| `UserRecoveryService::checkHash()` | `UserRecoveryService::checkToken()` |
+| `UserRecoveryService::getUserByHash()` | `UserRecoveryService::getRecoveryByToken()` |
+| `UserRecoveryService::updatePassword($hash, …)` | same method, parameter renamed to `$token` in 6.8 |
+| `userRecoveryService.checkHash()` (Administration) | `userRecoveryService.checkToken()` |
+| `userRecoveryService.updateUserPassword($hash, …)` (Administration) | same method, first parameter is now the token |
+
+`getUserByHash()` returned a `UserEntity`; `getRecoveryByToken()` returns the recovery struct, which carries
+the account's username and recipient details without loading the entity.
+
+### Administration recovery records are owned by SQL
+
+`Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryDefinition`, `UserRecoveryEntity` and
+`UserRecoveryCollection` are deprecated and are removed in 6.8, together with the `user_recovery.repository`
+service and the DAL events of that entity. The table itself stays and is written only by the recovery
+actions. Move repository reads and writes for the reset workflow to those actions, and listeners that
+detected issuance through DAL write events to `user.recovery.request`.
+
+An expired token, or one whose account was deactivated, now resolves to nothing rather than still
+identifying the account.
+
+Checking and redeeming a recovery token are limited per client network through the new
+`shopware.api.rate_limiter.user_recovery_token` limit, so a token cannot be guessed. Setups behind a proxy
+or a headless frontend must configure trusted proxies to keep the real client IP.
+
+For a rolling deployment, apply the 6.7 database migrations before routing recovery requests to upgraded
+application processes or starting upgraded workers.
+
+### Apps can't change the user in `sw-app-user-id`
+
+An app that sends the `sw-app-user-id` header can't change the user in that header or its access keys.
+These writes are rejected with `403` and `USER__USER_CHANGE_NOT_ALLOWED`, like for any other non-admin caller.
+
+### Administration sales channel proxy routes require order creation privileges
+
+The Administration Store API proxy at `/api/_proxy/store-api/{salesChannelId}/{_path}` now requires `sales_channel:read`.
+Creating an order through `/api/_proxy-order/{salesChannelId}` requires `order:create`.
+Both privileges are already part of the standard "Orders creator" permission.
+Integrations with custom ACL roles must add the corresponding privilege.
+
+When switching the customer for a manual order, requested checkout permissions are now restricted to the permissions supported by the Administration order flow.
+Unsupported permissions are ignored.
+
+Malformed permission values are treated as an empty list.
 
 # 6.7.17.0
 

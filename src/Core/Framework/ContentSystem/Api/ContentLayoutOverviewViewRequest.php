@@ -24,6 +24,12 @@ final readonly class ContentLayoutOverviewViewRequest
      */
     public const MAX_STATE_BYTES = 16384;
 
+    /**
+     * The levels of `state` as JSON that the server stores at most. A view of the Overview has three; the database
+     * rejects a JSON value with too many levels, which would fail the request with a server error.
+     */
+    public const MAX_STATE_DEPTH = 10;
+
     private const MAX_KEY_LENGTH = 64;
 
     private const MAX_LIST_LENGTH = 50;
@@ -53,7 +59,19 @@ final readonly class ContentLayoutOverviewViewRequest
     {
         $context->getValidator()->inContext($context)->atPath('state')->validate($state, self::createStateConstraint());
 
-        if (\strlen(json_encode($state, \JSON_THROW_ON_ERROR)) > self::MAX_STATE_BYTES) {
+        try {
+            $json = json_encode($state, \JSON_THROW_ON_ERROR, self::MAX_STATE_DEPTH);
+        } catch (\JsonException) {
+            // A number too large for JSON, such as `1e999`, which PHP reads as infinite, or too many levels.
+            $context->buildViolation('The state of a saved view is JSON of at most {{ limit }} levels with finite numbers.')
+                ->setParameter('{{ limit }}', (string) self::MAX_STATE_DEPTH)
+                ->atPath('state')
+                ->addViolation();
+
+            return;
+        }
+
+        if (\strlen($json) > self::MAX_STATE_BYTES) {
             $context->buildViolation('The state of a saved view is at most {{ limit }} bytes of JSON.')
                 ->setParameter('{{ limit }}', (string) self::MAX_STATE_BYTES)
                 ->atPath('state')

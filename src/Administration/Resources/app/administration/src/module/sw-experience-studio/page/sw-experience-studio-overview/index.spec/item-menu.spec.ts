@@ -194,7 +194,7 @@ describe('src/module/sw-experience-studio/page/sw-experience-studio-overview (it
 
         await view.click(modal('confirm'));
 
-        expect(view.overviewService.delete).toHaveBeenCalledWith('old-campaign');
+        expect(view.overviewService.delete).toHaveBeenCalledWith('old-campaign', 0);
         expect(view.listedNames()).not.toContain('Old campaign');
         expect(view.wrapper.find('.modal').exists()).toBe(false);
     });
@@ -318,7 +318,7 @@ describe('src/module/sw-experience-studio/page/sw-experience-studio-overview (it
         await view.selectAction('summer-sale', 'delete');
         await view.click(modal('confirm'));
 
-        expect(view.overviewService.delete).toHaveBeenCalledWith('summer-sale');
+        expect(view.overviewService.delete).toHaveBeenCalledWith('summer-sale', 2);
         expect(view.listedNames()).toEqual([]);
     });
 
@@ -404,7 +404,7 @@ describe('src/module/sw-experience-studio/page/sw-experience-studio-overview (it
         await flushPromises();
         await view.click(modal('confirm'));
 
-        expect(view.overviewService.delete).toHaveBeenCalledWith('old-campaign');
+        expect(view.overviewService.delete).toHaveBeenCalledWith('old-campaign', 0);
         expect(view.route.query.selected).toBeUndefined();
         expect(view.details().exists()).toBe(false);
         expect(view.listedNames()).not.toContain('Old campaign');

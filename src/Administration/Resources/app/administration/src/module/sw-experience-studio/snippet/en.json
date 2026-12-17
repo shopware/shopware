@@ -1512,6 +1512,7 @@
         "confirmWithLandingPages": "Delete page and {count} landing page | Delete page and {count} landing pages",
         "deleted": "Deleted \"{name}\".",
         "isDefault": "\"{name}\" is now a default template and cannot be deleted. Make a different template the default first.",
+        "landingPagesChanged": "The landing pages of \"{name}\" changed in the meantime, so nothing was deleted. Check the landing pages and delete it again.",
         "failed": "\"{name}\" could not be deleted. Nothing was changed.",
         "notAllowed": "\"{name}\" could not be deleted because your role does not have permission to delete everything that would be removed. Nothing was changed."
       },

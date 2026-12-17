@@ -8,8 +8,8 @@ use Shopware\Core\Framework\Migration\MigrationStep;
 
 /**
  * The labels of the Layout overview of the Experience Studio and the layouts that have them. The unique index makes a
- * label name unique in the collation of the column, so regardless of case. Both foreign keys of the mapping cascade:
- * the delete of a label or of a layout removes the label from the layout.
+ * label name unique in the binary collation of its column, so "Sale", "sale" and "Säle" are three labels. Both foreign
+ * keys of the mapping cascade: the delete of a label or of a layout removes the label from the layout.
  *
  * @internal
  */
@@ -26,7 +26,7 @@ class Migration1797233815ContentLayoutLabel extends MigrationStep
         $connection->executeStatement(<<<'SQL'
             CREATE TABLE IF NOT EXISTS `content_layout_label` (
                 `id` BINARY(16) NOT NULL,
-                `name` VARCHAR(255) NOT NULL,
+                `name` VARCHAR(255) COLLATE utf8mb4_bin NOT NULL,
                 `color` VARCHAR(32) NOT NULL,
                 `created_at` DATETIME(3) NOT NULL,
                 `updated_at` DATETIME(3) NULL,

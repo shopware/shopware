@@ -128,7 +128,9 @@ Then merchants can find a layout without its name, remove layouts that nothing u
   The merchant can reverse the sort order.
   At first, each view shows the latest edit at the top.
   Unused is different: at first, it shows the oldest edit at the top.
-- **R9** When the merchant selects an item, the Overview shows the details of the item next to the list.
+- **R9** When the merchant selects an item, the Overview shows the details of the item in a panel at the side of the list.
+  The panel floats over the list, and the list keeps its width, so no item moves.
+  Why: A list that changes its width each time the merchant selects an item or closes the details feels restless.
   The list stays visible.
   When the merchant selects a different item, the details show that item.
   The merchant can do all actions with only the keyboard.

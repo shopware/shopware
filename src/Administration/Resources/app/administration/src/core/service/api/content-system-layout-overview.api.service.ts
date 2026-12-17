@@ -260,12 +260,14 @@ class ContentSystemLayoutOverviewApiService extends ApiService {
 
     /**
      * Deletes the layout with its assignments, the landing pages of a page and its frames in all workspaces, or
-     * nothing at all. The server refuses to delete a default template.
+     * nothing at all. The server refuses to delete a default template. With `landingPageCount`, the number of landing
+     * pages the merchant confirmed, it refuses to delete a page that would remove a different number of them.
      */
-    delete(layoutId: string): Promise<void> {
+    delete(layoutId: string, landingPageCount?: number): Promise<void> {
         const headers = this.getBasicHeaders();
+        const params = landingPageCount === undefined ? {} : { landingPageCount };
 
-        return this.httpClient.delete(`${LAYOUT_URL}/${layoutId}`, { headers }).then(() => undefined);
+        return this.httpClient.delete(`${LAYOUT_URL}/${layoutId}`, { headers, params }).then(() => undefined);
     }
 
     /**

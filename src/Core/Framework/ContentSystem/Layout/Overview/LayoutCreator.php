@@ -81,9 +81,12 @@ readonly class LayoutCreator
      * only one entity at a time. The landing page needs no privilege of its own: it is created in the system scope, as
      * part of its page. The roles of the Experience Studio allow the landing page of a new page, but they grant no
      * `landing_page:create`, which would allow any landing page through the generic API, also an active one with any
-     * URL. The landing page created here is always inactive. The transaction is opened here and its first
-     * statement is the lock of {@see LayoutRevisionService::write()}, which finds no row for the new id, so that
-     * write reads no snapshot older than its lock.
+     * URL. The landing page created here is always inactive.
+     *
+     * The transaction is opened here. The check of the name reads before the lock of
+     * {@see LayoutRevisionService::write()}, so the write may read an older snapshot. That is safe only because the
+     * layout is new: no other request can write to it. A transaction that changes an existing layout has to take the
+     * lock first.
      *
      * @param list<string> $salesChannelIds
      *

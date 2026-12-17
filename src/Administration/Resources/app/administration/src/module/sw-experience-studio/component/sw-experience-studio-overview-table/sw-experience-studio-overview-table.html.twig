@@ -120,6 +120,7 @@
                         type="button"
                         class="sw-experience-studio-overview-table__item"
                         :aria-pressed="row.isSelected"
+                        :title="row.item.name"
                         :data-item-id="row.item.id"
                         @click="onItemClick($event, row.item)"
                         @keydown="onItemKeydown($event, row.item)"

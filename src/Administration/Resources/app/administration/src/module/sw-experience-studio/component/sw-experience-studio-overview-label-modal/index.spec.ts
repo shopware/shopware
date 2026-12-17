@@ -175,6 +175,10 @@ describe('module/sw-experience-studio/component/sw-experience-studio-overview-la
 
         await view.nameInput().setValue(' autumn 2026');
 
+        expect(view.canSave()).toBe(true);
+
+        await view.nameInput().setValue(' Autumn 2026');
+
         expect(view.canSave()).toBe(false);
         expect(view.wrapper.get('.field-error').text()).toBe(
             'sw-experience-studio.overview.label.modal.error.nameNotUnique',

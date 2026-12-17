@@ -36,11 +36,12 @@ See the [wire schema](../../../Api/ApiDefinition/Generator/Schema/AdminApi/paths
 
 - `name` has at least one character that is not a space, and at most 255 characters without the spaces around it.
   It is stored without the spaces around it.
-  No two labels have the same name, regardless of case: the unique index of `content_layout_label.name` compares in the collation of the column.
+  No two labels have the same name: the unique index of `content_layout_label.name` compares in the binary collation `utf8mb4_bin`.
+  So names that differ only in case or accents, such as `Sale`, `sale` and `Säle`, are three labels.
 - `color` is one key of the fixed palette `LayoutLabelManager::COLORS`: `grey`, `orange`, `amber`, `yellow`, `green`, `teal`, `purple`, `pink` or `red`.
   The client maps a key to its colours.
 - `PATCH` replaces the name and the colour, so its body carries both.
-- The list is ordered by name and is not paged.
+- The list is ordered by name, regardless of case and accents, and is not paged.
   `itemCount` is the number of layouts that have the label.
   The list does not name these layouts, so its size does not grow with the number of layouts.
   The overview route names the labels of each layout it lists in `labelIds`, see [layout-overview.md](layout-overview.md).

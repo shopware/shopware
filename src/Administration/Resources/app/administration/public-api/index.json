@@ -32511,6 +32511,9 @@
         "sw-experience-studio.overview.deleteModal.landingPages": [
             "sw-experience-studio"
         ],
+        "sw-experience-studio.overview.deleteModal.landingPagesChanged": [
+            "sw-experience-studio"
+        ],
         "sw-experience-studio.overview.deleteModal.noDefaultCategories": [
             "sw-experience-studio"
         ],

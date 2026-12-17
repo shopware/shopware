@@ -597,6 +597,7 @@ keys
   sw-experience-studio.overview.deleteModal.isDefault  {name}
   sw-experience-studio.overview.deleteModal.keptLandingPages  {count, name}  plural/2
   sw-experience-studio.overview.deleteModal.landingPages  {count, name}  plural/2
+  sw-experience-studio.overview.deleteModal.landingPagesChanged  {name}
   sw-experience-studio.overview.deleteModal.noDefaultCategories  {count, name}  plural/2
   sw-experience-studio.overview.deleteModal.noDefaultProducts  {count, name}  plural/2
   sw-experience-studio.overview.deleteModal.notAllowed  {name}

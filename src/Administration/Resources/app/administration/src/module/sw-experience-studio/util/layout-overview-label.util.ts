@@ -82,15 +82,16 @@ export function applyItemLabelChange<T extends LayoutLabelledItem>(item: T, chan
 }
 
 /**
- * The label that has the name. The spaces around the name and its case do not matter, as for the server.
+ * The label that has the name. As for the server, the spaces around the name do not matter, but its case and its
+ * accents do: "Sale", "sale" and "Säle" are three labels.
  *
  * @private
  * @sw-package discovery
  */
 export function findLabelByName(labels: ContentSystemLayoutLabel[], name: string): ContentSystemLayoutLabel | undefined {
-    const wanted = name.trim().toLowerCase();
+    const wanted = name.trim();
 
-    return wanted === '' ? undefined : labels.find((label) => label.name.trim().toLowerCase() === wanted);
+    return wanted === '' ? undefined : labels.find((label) => label.name.trim() === wanted);
 }
 
 /**

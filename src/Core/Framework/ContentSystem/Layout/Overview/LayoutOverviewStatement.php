@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\ContentSystem\Layout\Overview;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionStore;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -31,25 +32,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('framework')]
 final class LayoutOverviewStatement
 {
-    /**
-     * The newest revision of the layout: a draft edit and a live edit each store one, while publishing a draft moves
-     * the live pointer onto the draft head without storing one. A layout that no write through the revision service
-     * touched yet has no revision and dates from its row.
-     */
-    public const LAST_EDITED_AT = 'COALESCE(
-        (SELECT MAX(`revision`.`created_at`) FROM `content_layout_revision` `revision` WHERE `revision`.`content_layout_id` = `layout`.`id`),
-        `layout`.`updated_at`,
-        `layout`.`created_at`
-    )';
-
-    /**
-     * A draft has changes once its head left the revision it was opened from.
-     */
-    public const HAS_UNPUBLISHED_CHANGES = 'EXISTS(
-        SELECT 1 FROM `content_layout_draft` `draft`
-        WHERE `draft`.`content_layout_id` = `layout`.`id` AND `draft`.`head_revision_id` <> `draft`.`base_revision_id`
-    )';
-
     private const LANDING_PAGES = '
         FROM `landing_page_content_layout` `assignment`
         INNER JOIN `landing_page`
@@ -164,10 +146,10 @@ final class LayoutOverviewStatement
         $this->sortKey = match ($field) {
             LayoutOverviewQuery::SORT_NAME => '`layout`.`name`',
             LayoutOverviewQuery::SORT_KIND => $this->buildKindRank(),
-            LayoutOverviewQuery::SORT_STATUS => self::HAS_UNPUBLISHED_CHANGES,
+            LayoutOverviewQuery::SORT_STATUS => LayoutRevisionStore::HAS_UNPUBLISHED_CHANGES,
             // A page and a layout without a kind have no usage, and come before a usage of 0 in the ascending order.
             LayoutOverviewQuery::SORT_USAGE => 'COALESCE(' . $this->usage . ', -1)',
-            default => self::LAST_EDITED_AT,
+            default => LayoutRevisionStore::LAST_EDITED_AT,
         };
 
         // Layouts that are equal in the sort field keep the order of their names, in both directions.
@@ -217,14 +199,14 @@ final class LayoutOverviewStatement
 
         $statuses = array_values(array_unique($query->statuses));
         if (\count($statuses) === 1) {
-            $conditions[] = ($statuses[0] === LayoutOverviewLoader::STATUS_UNPUBLISHED_CHANGES ? '' : 'NOT ') . self::HAS_UNPUBLISHED_CHANGES;
+            $conditions[] = ($statuses[0] === LayoutOverviewLoader::STATUS_UNPUBLISHED_CHANGES ? '' : 'NOT ') . LayoutRevisionStore::HAS_UNPUBLISHED_CHANGES;
         }
 
         if ($query->recent) {
             $editedSince = \DateTimeImmutable::createFromInterface($now)
                 ->setTimezone(new \DateTimeZone('UTC'))
                 ->sub(new \DateInterval(\sprintf('P%dD', LayoutOverviewQuery::RECENT_DAYS)));
-            $conditions[] = self::LAST_EDITED_AT . ' >= ' . $this->bind('editedSince', $editedSince->format('Y-m-d H:i:s.v'));
+            $conditions[] = LayoutRevisionStore::LAST_EDITED_AT . ' >= ' . $this->bind('editedSince', $editedSince->format('Y-m-d H:i:s.v'));
         }
 
         if ($query->unused) {

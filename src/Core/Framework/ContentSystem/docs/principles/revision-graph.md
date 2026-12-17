@@ -12,9 +12,12 @@ A [layout draft](README.md#terms-that-are-easy-to-confuse) is a named set of thr
 `base` names the revision the draft was opened from, `head` its current state, and `liveAtOpen` the revision live when it was opened.
 Each revision stores its full tree, and that tree never changes after insert.
 Revisions and drafts live in `content_layout_revision` and `content_layout_draft`.
-Only `LayoutRevisionStore` reads and writes these tables, over the connection.
+Only `LayoutRevisionStore` writes these tables, over the connection.
+Every read of these tables outside `LayoutRevisionStore` uses SQL that `LayoutRevisionStore` defines.
+The Layout overview reads them that way, because it filters and sorts all layouts by their last edit and their status in one query.
 
 Why: A draft that stores its own tree has no ancestry, so a publish cannot tell whether it contains the live state.
+Why the store defines the reads: The meaning of the pointers lives in one class, so a change of that meaning finds every rule that reads them.
 
 Decided against: The DAL's versioning of the layout row, whose merge of a draft version replaces the whole live tree unchecked, including a change made after the draft was opened. A revision stored as a diff against its parent.
 
@@ -23,10 +26,11 @@ In code:
 - `LayoutRevisionStore::publication()` reads the live pointer of a layout and whether the column still holds its tree.
 - `RevisionGraph` holds the revisions, the drafts and the live pointer of one layout, without any tree.
 - `LayoutRevisionStore::insertRevision()` stores the full tree of a revision.
+- `LayoutRevisionStore::LAST_EDITED_AT` and `LayoutRevisionStore::HAS_UNPUBLISHED_CHANGES` are the SQL that the Layout overview and the copy of a layout read the tables with.
 - The integration test `LayoutRevisionServiceTest::testPublishingADraft` pins that publishing writes the head to the column and moves the live pointer onto it.
 - The integration test `LayoutRevisionServiceTest::testAnOpenDraftKeepsItsLiveAtOpenRevision` pins that a draft opened from an older revision names the revision live at opening as `liveAtOpen`, not as its `base`.
 - The migration test `Migration1793099454AddContentLayoutRevisionTablesTest::testTheLiveKeyAllowsOneLiveRevisionPerLayout` pins a UNIQUE key on `live_content_layout_id`, so no two revisions carry the same live pointer value.
-- No test pins that storefront reads stay on the column, that the column holds the live revision's tree after every locked write, or that one revision always carries the live pointer. No test pins that a live pointer names its revision's own layout, that `base` names the revision a draft was opened from, or that a revision's tree never changes. No test pins that only `LayoutRevisionStore` reads and writes the two tables.
+- No test pins that storefront reads stay on the column, that the column holds the live revision's tree after every locked write, or that one revision always carries the live pointer. No test pins that a live pointer names its revision's own layout, that `base` names the revision a draft was opened from, or that a revision's tree never changes. No test pins that only `LayoutRevisionStore` writes the two tables, or that every read outside it uses its SQL.
 - See [Layout/README.md](../../Layout/README.md) and [persisted-mutation.md](../../Api/docs/persisted-mutation.md#drafts).
 
 ## Every write of the `layout` column goes through the revision service under the layout's row lock

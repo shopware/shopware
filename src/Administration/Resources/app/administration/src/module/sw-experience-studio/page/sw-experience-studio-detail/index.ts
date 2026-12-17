@@ -715,10 +715,12 @@ export default Shopware.Component.wrapComponentConfig({
         this.pendingLinkedLayoutId = (this.$route.params.id as string | undefined) ?? null;
         void this.ensureLayoutTypesLoaded();
         const workspaceId = this.$route.params.workspaceId as string | undefined;
+        // The store still names the workspace of the previous visit, while this canvas is empty. A save until the
+        // workspace of the route is loaded, or after it failed to load, would remove all frames of that workspace.
+        this.workspaceStore.activate(null);
         if (workspaceId) {
             void this.openWorkspace(workspaceId);
         } else {
-            this.workspaceStore.activate(null);
             this.isWorkspacePickerOpen = true;
         }
         void this.loadElementTypes();

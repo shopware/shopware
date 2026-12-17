@@ -1153,6 +1153,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('content_layout.repository'),
             service('landing_page.repository'),
             service('content_workspace.repository'),
+            service(LayoutRowLock::class),
         ]);
 
     $services->set(LayoutAssigner::class)
@@ -1169,6 +1170,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('sales_channel.repository'),
             service(ContentLayoutAssignableIndex::class),
             service(ContentLayoutDefaultReader::class),
+            service(LayoutRowLock::class),
         ]);
 
     $services->set(ContentLayoutManagementController::class)

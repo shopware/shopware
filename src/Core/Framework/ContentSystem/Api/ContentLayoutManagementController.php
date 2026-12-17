@@ -13,6 +13,7 @@ use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
@@ -53,9 +54,13 @@ readonly class ContentLayoutManagementController
     }
 
     #[Route(path: '/api/_action/content-system/layout/{layoutId}', name: 'api.action.content_system.layout.delete', requirements: self::LAYOUT_ID, defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:delete']], methods: [Request::METHOD_DELETE])]
-    public function delete(string $layoutId, Context $context): Response
-    {
-        $this->layoutDeleter->delete($layoutId, $context);
+    public function delete(
+        string $layoutId,
+        Context $context,
+        #[MapQueryParameter(options: ['min_range' => 0], validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]
+        ?int $landingPageCount = null,
+    ): Response {
+        $this->layoutDeleter->delete($layoutId, $context, $landingPageCount);
 
         return new Response(null, Response::HTTP_NO_CONTENT);
     }

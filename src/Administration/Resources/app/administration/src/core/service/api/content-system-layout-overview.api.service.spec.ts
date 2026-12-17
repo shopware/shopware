@@ -110,6 +110,18 @@ describe('contentSystemLayoutOverviewService', () => {
 
         await expect(service.delete('layout-1')).resolves.toBeUndefined();
         expect(clientMock.history.delete).toHaveLength(1);
+        expect(clientMock.history.delete[0].params).toEqual({});
+    });
+
+    /** @characterization */
+    it('sends the number of landing pages the merchant confirmed with the delete of a page', async () => {
+        const { service, clientMock } = createService();
+
+        clientMock.onDelete('/_action/content-system/layout/layout-1').reply(204);
+
+        await service.delete('layout-1', 2);
+
+        expect(clientMock.history.delete[0].params).toEqual({ landingPageCount: 2 });
     });
 
     /** @characterization */

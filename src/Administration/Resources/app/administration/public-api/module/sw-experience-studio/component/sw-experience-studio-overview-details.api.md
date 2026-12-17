@@ -32,7 +32,9 @@ slots
   actions  {}  block=sw_experience_studio_overview_details_item_menu  [private]
 
 data
+  isOpening: any  [private]
   labelsRowElement: any  [private]
+  openingTimer: any  [private]
 
 computed
   created: string  [private]

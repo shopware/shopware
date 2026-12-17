@@ -161,6 +161,30 @@ describe('Experience Studio workspaces', () => {
         await store.flush();
         expect(save.mock.calls[0][0].name).toBe('Renamed elsewhere');
     });
+    /**
+     * The layouts that the Overview adds to a workspace that is open in a different editor stay, also after the next
+     * autosave of that editor, which does not know them.
+     * @characterization
+     */
+    it('keeps the layouts that a different request added to the workspace when it saves the canvas', async () => {
+        const added = addLayoutFrames(createWorkspaceConfiguration(), ['shipping']).configuration;
+        get.mockImplementation((id: string) => Promise.resolve({ ...workspace(id), configuration: added }));
+        const configuration = createWorkspaceConfiguration();
+
+        configuration.canvas.panX = 10;
+        store.schedule(configuration);
+        await store.flush();
+        configuration.canvas.panX = 20;
+        store.schedule(configuration);
+        await store.flush();
+
+        expect(save).toHaveBeenCalledTimes(2);
+        save.mock.calls.forEach(([saved], index) => {
+            expect(saved.configuration.frames.map((frame) => frame.layoutId)).toEqual(['shipping']);
+            expect(saved.configuration.canvas.panX).toBe((index + 1) * 10);
+        });
+    });
+
     it('recovers when another user deletes the workspace during autosave', async () => {
         get.mockResolvedValueOnce(null as unknown as ContentWorkspace);
         const configuration = createWorkspaceConfiguration();

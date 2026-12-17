@@ -12,10 +12,10 @@ use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutDefaultRea
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutRowLock;
 use Shopware\Core\Framework\ContentSystem\Workspace\ContentWorkspaceCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
-use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableWriteTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\Log\Package;
@@ -41,10 +41,16 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * or a different page for all sales channels, and stays.
  *
  * A layout that is the default of its kind, for all sales channels or for one, is not deleted: each product or
- * category without a layout of its own needs the default. The check comes first, so the Overview gets its own error
- * before any row changes; {@see \Shopware\Core\Framework\ContentSystem\Validation\ContentLayoutDefaultValidator}
- * guards every other delete of a layout. The assignment entities are the ones of the
- * {@see ContentLayoutAssignableIndex}, and the defaults are the ones the {@see ContentLayoutDefaultReader} reads.
+ * category without a layout of its own needs the default. The check comes before any row changes, so the Overview gets
+ * its own error; {@see \Shopware\Core\Framework\ContentSystem\Validation\ContentLayoutDefaultValidator} guards every
+ * other delete of a layout. The assignment entities are the ones of the {@see ContentLayoutAssignableIndex}, and the
+ * defaults are the ones the {@see ContentLayoutDefaultReader} reads.
+ *
+ * The delete runs under the {@see LayoutRowLock} of the layout, and so does {@see LayoutDefaultChanger::makeDefault()}:
+ * the one that locks first finishes, and the other one then sees its result. Every check reads after the lock, so a
+ * default or a landing page that a different request saved before is not missed. With the number of landing pages
+ * that the caller confirmed, the delete of a page refuses when it would remove a different number: a different user
+ * assigned the page to a landing page, or removed it from one, after the caller showed the number.
  *
  * The assignments and the landing pages are deleted through the DAL, so the caches of the products, categories and
  * landing pages that showed the layout are invalidated. The frames are removed in the system scope: they belong to the
@@ -92,35 +98,41 @@ readonly class LayoutDeleter
         private EntityRepository $layoutRepository,
         private EntityRepository $landingPageRepository,
         private EntityRepository $workspaceRepository,
+        private LayoutRowLock $rowLock,
     ) {
     }
 
-    public function delete(string $layoutId, Context $context): void
+    /**
+     * @param int|null $landingPageCount the number of landing pages the caller confirmed the delete of a page with, or
+     *                                   `null` for no check
+     */
+    public function delete(string $layoutId, Context $context, ?int $landingPageCount = null): void
     {
-        $rootSource = $this->connection->fetchOne(
-            'SELECT `root_source` FROM `content_layout` WHERE `id` = :id',
-            ['id' => Uuid::fromHexToBytes($layoutId)],
-        );
+        $this->rowLock->run($layoutId, function () use ($layoutId, $context, $landingPageCount): void {
+            $rootSource = (string) $this->connection->fetchOne(
+                'SELECT `root_source` FROM `content_layout` WHERE `id` = :id',
+                ['id' => Uuid::fromHexToBytes($layoutId)],
+            );
 
-        if ($rootSource === false) {
-            throw ContentSystemException::contentLayoutNotFound($layoutId);
-        }
+            if (\in_array(strtolower($layoutId), $this->defaultReader->getDefaultLayoutIds(), true)) {
+                throw ContentSystemException::layoutIsDefault($layoutId);
+            }
 
-        if (\in_array(strtolower($layoutId), $this->defaultReader->getDefaultLayoutIds(), true)) {
-            throw ContentSystemException::layoutIsDefault($layoutId);
-        }
+            $landingPageIds = $rootSource === LayoutOverviewKind::Page->value
+                ? $this->fetchLandingPageIds($layoutId)
+                : [];
 
-        $landingPageIds = $rootSource === LayoutOverviewKind::Page->value
-            ? $this->fetchLandingPageIds($layoutId)
-            : [];
-        $assignments = $this->fetchAssignments($layoutId, $landingPageIds);
+            if ($landingPageCount !== null && $landingPageCount !== \count($landingPageIds)) {
+                throw ContentSystemException::layoutLandingPagesChanged($layoutId, $landingPageCount, \count($landingPageIds));
+            }
 
-        // The DAL checks the privilege too, but only after the assignments, the landing pages and the frames are gone.
-        if (!$context->isAllowed(ContentLayoutDefinition::ENTITY_NAME . ':delete')) {
-            throw ContentSystemException::missingPrivileges([ContentLayoutDefinition::ENTITY_NAME . ':delete']);
-        }
+            $assignments = $this->fetchAssignments($layoutId, $landingPageIds);
 
-        RetryableWriteTransaction::retryable($this->connection, function () use ($layoutId, $assignments, $landingPageIds, $context): void {
+            // The DAL checks the privilege too, but only after the assignments, the landing pages and the frames are gone.
+            if (!$context->isAllowed(ContentLayoutDefinition::ENTITY_NAME . ':delete')) {
+                throw ContentSystemException::missingPrivileges([ContentLayoutDefinition::ENTITY_NAME . ':delete']);
+            }
+
             $context->scope(Context::SYSTEM_SCOPE, function (Context $systemContext) use ($assignments, $landingPageIds): void {
                 foreach ($assignments as $entityName => $ids) {
                     $this->registry->getRepository($entityName)->delete(array_map(static fn (string $id): array => ['id' => $id], $ids), $systemContext);

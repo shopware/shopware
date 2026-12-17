@@ -152,6 +152,10 @@ See the [wire schema](../../../Api/ApiDefinition/Generator/Schema/AdminApi/paths
 - `kind` is the root source of the layout when it is `product`, `category` or `landing_page`, and `null` for every other root source.
 - `status` is `unpublished_changes` when the head of at least one draft is not the revision the draft was opened from, and `published` otherwise.
   A draft without an edit does not count, and neither does a draft opened from an older revision to roll back.
+  Each draft counts only the changes since the revision it was opened from.
+  A draft that an API client opens from the head of a different draft therefore does not count the changes of that draft, also when that draft is discarded and they never went live.
+  The other draft keeps counting its changes after they went live with the publish of this draft.
+  The Administration opens no draft from the head of a different draft.
 - `lastEditedAt` is the creation time of the newest revision of the layout.
   A draft edit and a live edit each store a revision; publishing a draft moves the live pointer onto the draft head and stores none.
   A layout that no write through `LayoutRevisionService` touched yet has no revision and dates from the last write of its row.

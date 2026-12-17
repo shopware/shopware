@@ -2,6 +2,10 @@
 // wide as the table, also when the table is wider than the list and scrolls sideways, so the actions for the checked
 // items cover the whole head.
 .sw-experience-studio-overview-table {
+    // The widest a name or the workspaces of an item get. A longer text ends with an ellipsis and shows whole in its
+    // tooltip, so one long text does not push the other columns out of view.
+    --sw-experience-studio-overview-table-text-max-width: 320px;
+
     width: fit-content;
     min-width: 100%;
     font-size: var(--font-size-xs);
@@ -103,6 +107,10 @@
         outline-offset: var(--scale-size-2);
     }
 
+    &__item {
+        max-width: var(--sw-experience-studio-overview-table-text-max-width);
+    }
+
     &__name {
         min-width: 0;
         overflow: hidden;
@@ -122,6 +130,8 @@
     }
 
     &__workspaces {
+        display: block;
+        max-width: var(--sw-experience-studio-overview-table-text-max-width);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;

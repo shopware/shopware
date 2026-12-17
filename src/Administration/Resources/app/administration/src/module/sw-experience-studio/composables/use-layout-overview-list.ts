@@ -115,8 +115,13 @@ function useListSource({
         }
 
         // Until the items are loaded, the view of the route stays: a reload must not fall back to All. Then the route
-        // names All too.
-        return isLoading.value || getAvailableViews(viewCounts.value).includes(value) ? value : 'all';
+        // names All too. A saved view keeps its view: based on Unused, it lists nothing while no item is unused,
+        // instead of all items under its own name.
+        if (isLoading.value || queryValue(query.value, 'savedView') !== '') {
+            return value;
+        }
+
+        return getAvailableViews(viewCounts.value).includes(value) ? value : 'all';
     });
 
     const activeWorkspace = computed(() => {

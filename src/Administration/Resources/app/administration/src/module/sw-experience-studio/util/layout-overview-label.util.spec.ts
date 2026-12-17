@@ -71,9 +71,14 @@ describe('module/sw-experience-studio/util/layout-overview-label.util', () => {
         expect(applyItemLabelChange(imprint, change).labelIds).toEqual(['label-legal']);
     });
 
-    /** @characterization */
-    it('finds a label by its name without regard to case and to the spaces around it', () => {
-        expect(findLabelByName(labels, '  legal ')).toBe(legal);
+    /**
+     * Names that differ only in case or accents are different labels, as on the server.
+     * @characterization
+     */
+    it('finds a label by its exact name, without regard to the spaces around it', () => {
+        expect(findLabelByName(labels, '  Legal ')).toBe(legal);
+        expect(findLabelByName(labels, 'legal')).toBeUndefined();
+        expect(findLabelByName(labels, 'Légal')).toBeUndefined();
         expect(findLabelByName(labels, 'Leg')).toBeUndefined();
         expect(findLabelByName(labels, '  ')).toBeUndefined();
     });

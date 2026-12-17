@@ -31,6 +31,9 @@ The route requires `content_layout:read` and `content_layout:create`.
 ## Delete
 
 `DELETE /api/_action/content-system/layout/{layoutId}` takes no body and answers HTTP 204.
+The optional query parameter `landingPageCount` is the number of landing pages the caller confirmed the delete of a page with, as `assignedCount` of the overview names it.
+The delete then refuses with HTTP 409 when it would remove a different number, because a different user assigned the page to a landing page, or removed it from one, in the meantime.
+Without the parameter, the delete does not check the number.
 
 The delete removes, all or nothing in one transaction:
 
@@ -51,6 +54,9 @@ A user who may assign a page to any landing page cannot delete a landing page th
 The frames are removed in the system scope: they belong to the layout, and a user who may delete layouts needs no privilege to change workspaces.
 
 A template that is the default of its kind, for all sales channels or for one, is not deleted, because the products or categories without a layout of their own need it.
+The delete and the route that makes a template the default lock the row of the layout first, and check only after the lock.
+So the one that comes first wins: the delete of a template that just became the default answers HTTP 409, and the default of a template that was just deleted answers HTTP 404.
+A default that a different route writes, for example the system settings of a sales channel, takes no lock.
 
 The route requires `content_layout:delete`, and `LayoutDeleter` checks it before it writes.
 The assignments need no privilege of their own: they are deleted in the system scope, as part of the layout.
@@ -125,6 +131,8 @@ The `GET` route requires `content_layout:read`.
 | `layoutId` is not a 32-character lowercase hex id | HTTP 404, no route matches |
 | No layout has the id | HTTP 404, `CONTENT_SYSTEM__CONTENT_LAYOUT_NOT_FOUND` |
 | The layout to delete is a default template, also when it became one while the delete ran | HTTP 409, `CONTENT_SYSTEM__LAYOUT_IS_DEFAULT` |
+| The delete of a page would remove a different number of landing pages than `landingPageCount` | HTTP 409, `CONTENT_SYSTEM__LAYOUT_LANDING_PAGES_CHANGED` |
+| `landingPageCount` is no whole number of at least 0 | HTTP 400 |
 | The assignment body is not valid, for example an id is in both lists or a list has more than 500 ids | HTTP 400 |
 | The layout to assign is no product or category template | HTTP 400, `CONTENT_SYSTEM__LAYOUT_NOT_ASSIGNABLE` |
 | The layout to make the default is no product or category template | HTTP 400, `CONTENT_SYSTEM__LAYOUT_CANNOT_BE_DEFAULT` |

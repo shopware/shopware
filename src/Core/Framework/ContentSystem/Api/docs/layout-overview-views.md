@@ -99,7 +99,7 @@ An update with `shared: true` of such a view keeps it shared.
 
 | Condition | Response |
 | --- | --- |
-| A field fails its validation: a blank or too long `name`, a `state` that has not the shape above, a list of the `state` with more than 50 entries, a `state` of more than 16384 bytes of JSON | HTTP 400 |
+| A field fails its validation: a blank or too long `name`, a `state` that has not the shape above, a list of the `state` with more than 50 entries, a `state` of more than 16384 bytes or 10 levels of JSON, a number of the `state` that JSON cannot encode | HTTP 400 |
 | The body carries a field the route does not declare | HTTP 400, `CONTENT_SYSTEM__UNKNOWN_REQUEST_FIELD` |
 | Missing privilege | HTTP 403, `FRAMEWORK__MISSING_PRIVILEGE_ERROR` |
 | A view is saved by a request that is not made by a user | HTTP 403, `CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_REQUIRES_USER` |

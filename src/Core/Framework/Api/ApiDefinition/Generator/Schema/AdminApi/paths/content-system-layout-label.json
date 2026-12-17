@@ -9,10 +9,10 @@
                 ],
                 "summary": "List the labels of the Layout overview",
                 "operationId": "contentSystemLayoutLabelList",
-                "description": "Lists every label of the Layout overview of the Experience Studio with the layouts that have it. The list is not paged and is ordered by name. All users share these labels; they are not the `tag` entity of products, customers and orders. Requires the `content_layout:read` privilege.",
+                "description": "Lists every label of the Layout overview of the Experience Studio with the number of layouts that have it. The list is not paged and is ordered by name. All users share these labels; they are not the `tag` entity of products, customers and orders. Requires the `content_layout:read` privilege.",
                 "responses": {
                     "200": {
-                        "description": "Every label, with the layouts that have it.",
+                        "description": "Every label, with the number of layouts that have it.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -40,7 +40,7 @@
                                                     },
                                                     "name": {
                                                         "type": "string",
-                                                        "description": "Name of the label, without spaces around it. No other label has this name, regardless of case.",
+                                                        "description": "Name of the label, without spaces around it. No other label has this name. Names that differ only in case or accents are different names.",
                                                         "example": "Legal"
                                                     },
                                                     "color": {
@@ -143,7 +143,7 @@
                                         },
                                         "name": {
                                             "type": "string",
-                                            "description": "Name of the label, without spaces around it. No other label has this name, regardless of case.",
+                                            "description": "Name of the label, without spaces around it. No other label has this name. Names that differ only in case or accents are different names.",
                                             "example": "Legal"
                                         },
                                         "color": {
@@ -174,7 +174,7 @@
                         "description": "Missing privilege, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`. The route requires `content_layout:update`."
                     },
                     "409": {
-                        "description": "Another label has this name already, regardless of case: `CONTENT_SYSTEM__LAYOUT_LABEL_NAME_NOT_UNIQUE`. Nothing changes."
+                        "description": "Another label has exactly this name already: `CONTENT_SYSTEM__LAYOUT_LABEL_NAME_NOT_UNIQUE`. Nothing changes."
                     }
                 }
             }
@@ -259,7 +259,7 @@
                                         },
                                         "name": {
                                             "type": "string",
-                                            "description": "Name of the label, without spaces around it. No other label has this name, regardless of case.",
+                                            "description": "Name of the label, without spaces around it. No other label has this name. Names that differ only in case or accents are different names.",
                                             "example": "Legal"
                                         },
                                         "color": {
@@ -293,7 +293,7 @@
                         "description": "No label has this id, for example because a different user deleted it: `CONTENT_SYSTEM__LAYOUT_LABEL_NOT_FOUND`."
                     },
                     "409": {
-                        "description": "Another label has this name already, regardless of case: `CONTENT_SYSTEM__LAYOUT_LABEL_NAME_NOT_UNIQUE`. Nothing changes."
+                        "description": "Another label has exactly this name already: `CONTENT_SYSTEM__LAYOUT_LABEL_NAME_NOT_UNIQUE`. Nothing changes."
                     }
                 }
             },
@@ -445,7 +445,7 @@
                                                 },
                                                 "name": {
                                                     "type": "string",
-                                                    "description": "Name of the label, without spaces around it. No other label has this name, regardless of case.",
+                                                    "description": "Name of the label, without spaces around it. No other label has this name. Names that differ only in case or accents are different names.",
                                                     "example": "Legal"
                                                 },
                                                 "color": {

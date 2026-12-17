@@ -1512,6 +1512,7 @@
         "confirmWithLandingPages": "Seite und {count} Landingpage löschen | Seite und {count} Landingpages löschen",
         "deleted": "„{name}“ wurde gelöscht.",
         "isDefault": "„{name}“ ist jetzt ein Standard-Template und kann nicht gelöscht werden. Mache zuerst ein anderes Template zum Standard.",
+        "landingPagesChanged": "Die Landingpages von „{name}“ haben sich in der Zwischenzeit geändert, daher wurde nichts gelöscht. Prüfe die Landingpages und lösche die Seite erneut.",
         "failed": "„{name}“ konnte nicht gelöscht werden. Es wurde nichts geändert.",
         "notAllowed": "„{name}“ konnte nicht gelöscht werden, weil Deine Rolle nicht erlaubt, alles zu löschen, was dabei entfernt wird. Es wurde nichts geändert."
       },

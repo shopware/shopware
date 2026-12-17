@@ -18,8 +18,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * `content_layout_label` and `content_layout_label_mapping`, which no entity definition exposes, so only the routes of
  * `ContentLayoutLabelController` read and write them.
  *
- * A name is stored without the spaces around it and is unique in the collation of its column, so regardless of case.
- * The assignment of a label to more than one layout is not all or nothing: a layout that does not exist is counted,
+ * A name is stored without the spaces around it and is unique in the binary collation of its column: names that differ
+ * only in case or accents, such as "Sale" and "Säle", are two labels. The labels are sorted by name regardless of case
+ * and accents. The assignment of a label to more than one layout is not all or nothing: a layout that does not exist is counted,
  * and every other layout still gets the label.
  *
  * @internal
@@ -61,7 +62,7 @@ readonly class LayoutLabelManager
             'SELECT LOWER(HEX(`label`.`id`)) AS `id`, `label`.`name`, `label`.`color`,
                 (SELECT COUNT(*) FROM `content_layout_label_mapping` `mapping` WHERE `mapping`.`content_layout_label_id` = `label`.`id`) AS `item_count`
              FROM `content_layout_label` `label`
-             ORDER BY `label`.`name` ASC, `label`.`id` ASC'
+             ORDER BY `label`.`name` COLLATE utf8mb4_unicode_ci ASC, `label`.`name` ASC, `label`.`id` ASC'
         );
 
         return array_map(

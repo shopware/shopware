@@ -83,19 +83,36 @@ class LayoutLabelManagerTest extends TestCase
         static::assertSame(['Legal'], array_column($this->labelManager->loadLabels(), 'name'));
     }
 
-    #[TestDox('does not create a second label with the name of another, regardless of case')]
+    #[TestDox('does not create a second label with the name of another')]
     public function testCreateRejectsANameThatExists(): void
     {
         $this->labelManager->createLabel('Legal', 'grey');
 
         try {
-            $this->labelManager->createLabel(' legal', 'red');
+            $this->labelManager->createLabel(' Legal', 'red');
             static::fail('A second label with the same name was created.');
         } catch (ContentSystemException $exception) {
             static::assertSame(ContentSystemException::LAYOUT_LABEL_NAME_NOT_UNIQUE, $exception->getErrorCode());
         }
 
         static::assertSame(['grey'], array_column($this->labelManager->loadLabels(), 'color'));
+    }
+
+    #[TestDox('keeps labels apart whose names differ only in case or accents, and lists them by name regardless of case')]
+    public function testNamesThatDifferInCaseOrAccentsAreDifferentLabels(): void
+    {
+        $layoutId = $this->fixtures->createLayout('Summer sale', 'landing_page');
+        $sale = $this->labelManager->createLabel('Sale', 'grey');
+        $lowerSale = $this->labelManager->createLabel('sale', 'red');
+        $accentedSale = $this->labelManager->createLabel('Säle', 'teal');
+        $result = $this->labelManager->createAndAssignLabel('apple', 'green', [$layoutId]);
+
+        static::assertTrue($result['created']);
+        static::assertSame(
+            ['apple', 'Sale', 'Säle', 'sale'],
+            array_column($this->labelManager->loadLabels(), 'name'),
+        );
+        static::assertCount(3, array_unique([$sale['id'], $lowerSale['id'], $accentedSale['id']]));
     }
 
     #[TestDox('changes the name and the colour of a label and keeps its layouts')]
@@ -176,7 +193,7 @@ class LayoutLabelManagerTest extends TestCase
         $layoutId = $this->fixtures->createLayout('Summer sale', 'landing_page');
         $legal = $this->labelManager->createLabel('Legal', 'grey');
 
-        $result = $this->labelManager->createAndAssignLabel(' legal ', 'red', [$layoutId]);
+        $result = $this->labelManager->createAndAssignLabel(' Legal ', 'red', [$layoutId]);
 
         static::assertFalse($result['created']);
         static::assertSame($legal, $result['label']);

@@ -266,7 +266,7 @@
             },
             "ContentLayoutOverviewViewState": {
                 "type": "object",
-                "description": "What a saved view restores in the Layout overview: the view it starts from, the filters, the sort order and the columns. The server checks this shape and stores the values as sent; it does not know the views, kinds, statuses, sort fields and columns of the Overview. As JSON, the state has at most 16384 bytes.",
+                "description": "What a saved view restores in the Layout overview: the view it starts from, the filters, the sort order and the columns. The server checks this shape and stores the values as sent; it does not know the views, kinds, statuses, sort fields and columns of the Overview. As JSON, the state has at most 16384 bytes and at most 10 levels, and only finite numbers.",
                 "additionalProperties": false,
                 "required": [
                     "baseView",

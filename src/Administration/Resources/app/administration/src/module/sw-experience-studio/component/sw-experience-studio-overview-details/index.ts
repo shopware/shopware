@@ -8,6 +8,9 @@ import type { LayoutItemLabelChange } from '../../util/layout-overview-label.uti
 
 type Item = ContentSystemLayoutOverviewItem;
 
+/** The double-click time of Windows by default, which is the longest of the common systems. */
+const DOUBLE_CLICK_TIME = 500;
+
 /**
  * The details of the selected item of the Overview, next to the list: its name, kind and status, the button that
  * opens it in the editor, what uses it, whether it is a default, its labels and workspaces, and when it was edited and
@@ -19,6 +22,10 @@ type Item = ContentSystemLayoutOverviewItem;
  *
  * Escape and the close button close the details. The Overview puts the focus on the heading with `focusHeading()`
  * when the keyboard selected the item, so a screen reader tells which details the focus is in.
+ *
+ * The details lie over the list. The first click of a double click on an item opens them, so they can cover the item
+ * before the second click. For the double-click time after they open, they let clicks through to the list, so the
+ * double click still opens the item in the editor.
  *
  * The details are a side panel of the Experience Studio that Meteor has no component for yet.
  *
@@ -79,7 +86,22 @@ export default Shopware.Component.wrapComponentConfig({
         return {
             /** The row with the labels of the item, below which the label menu opens. */
             labelsRowElement: null as HTMLElement | null,
+            /** Whether the details just opened and let clicks through to the list. */
+            isOpening: true,
+            openingTimer: null as ReturnType<typeof setTimeout> | null,
         };
+    },
+
+    mounted(): void {
+        this.openingTimer = setTimeout(() => {
+            this.isOpening = false;
+        }, DOUBLE_CLICK_TIME);
+    },
+
+    beforeUnmount(): void {
+        if (this.openingTimer !== null) {
+            clearTimeout(this.openingTimer);
+        }
     },
 
     computed: {

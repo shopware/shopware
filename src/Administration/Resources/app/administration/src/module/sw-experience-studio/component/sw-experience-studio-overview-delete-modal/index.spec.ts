@@ -222,11 +222,29 @@ describe('src/module/sw-experience-studio/component/sw-experience-studio-overvie
 
         await view.click('confirm');
 
-        expect(view.overviewService.delete).toHaveBeenCalledWith('layout-1');
+        expect(view.overviewService.delete).toHaveBeenCalledWith('layout-1', 0);
         expect(view.notify).toHaveBeenCalledWith(
             expect.objectContaining({ variant: 'success', message: `${SNIPPETS}.deleted {"name":"Black Week"}` }),
         );
         expect(view.wrapper.emitted('deleted')).toEqual([['layout-1']]);
+    });
+
+    /**
+     * The server deletes a page only with the number of landing pages the modal names, and a template without a check.
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('sends the number of landing pages it names with the delete of a page', async () => {
+        const page = await createWrapper({ item: item({ assignedCount: 3 }) });
+        await page.click('confirm');
+
+        expect(page.overviewService.delete).toHaveBeenCalledWith('layout-1', 3);
+
+        const template = await createWrapper({ item: item({ kind: 'product', usage: 4, assignedCount: 4 }) });
+        await template.click('confirm');
+
+        expect(template.overviewService.delete).toHaveBeenLastCalledWith('layout-1');
     });
 
     /**
@@ -290,6 +308,12 @@ describe('src/module/sw-experience-studio/component/sw-experience-studio-overvie
             409,
             'CONTENT_SYSTEM__LAYOUT_IS_DEFAULT',
             `${SNIPPETS}.isDefault`,
+        ],
+        [
+            'a different user changed the landing pages of the page',
+            409,
+            'CONTENT_SYSTEM__LAYOUT_LANDING_PAGES_CHANGED',
+            `${SNIPPETS}.landingPagesChanged`,
         ],
     ])('says so and shows the current list when %s', async (_, status, code, snippet) => {
         const view = await createWrapper({ item: item({}) });

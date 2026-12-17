@@ -33,6 +33,6 @@ actions
   load(page?: any = 1, term?: any = ''): Promise<void>  [private]
   remove(id: string): Promise<void>  [private]
   rename(id: string, name: string): Promise<void>  [private]
-  saveSnapshot(id: string, snapshot: WorkspaceConfiguration): Promise<boolean>  [private]
+  saveSnapshot(id: string, snapshot: WorkspaceConfiguration, known?: any = ''): Promise<boolean>  [private]
   schedule(configuration: WorkspaceConfiguration): void  [private]
 ```

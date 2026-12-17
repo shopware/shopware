@@ -84,11 +84,24 @@
                             "pattern": "^[0-9a-f]{32}$"
                         },
                         "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    },
+                    {
+                        "name": "landingPageCount",
+                        "in": "query",
+                        "required": false,
+                        "description": "The number of landing pages the caller confirmed the delete of a page with, as `assignedCount` of the overview names it. The delete refuses with `CONTENT_SYSTEM__LAYOUT_LANDING_PAGES_CHANGED` when it would remove a different number. Without it, the delete does not check the number.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 0
+                        }
                     }
                 ],
                 "responses": {
                     "204": {
                         "description": "The layout was deleted, and with it its assignments, frames and, for a page, its landing pages."
+                    },
+                    "400": {
+                        "description": "`landingPageCount` is no whole number of at least 0. Nothing is deleted."
                     },
                     "403": {
                         "description": "Missing privileges, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing deleted. The route requires `content_layout:delete`."
@@ -97,7 +110,7 @@
                         "description": "No layout has this id, for example because a different user deleted it: `CONTENT_SYSTEM__CONTENT_LAYOUT_NOT_FOUND`."
                     },
                     "409": {
-                        "description": "The layout is the default of its kind, for all sales channels or for one, also when it became a default while the delete ran: `CONTENT_SYSTEM__LAYOUT_IS_DEFAULT`. Nothing is deleted."
+                        "description": "The layout is the default of its kind, for all sales channels or for one, also when it became a default while the delete ran: `CONTENT_SYSTEM__LAYOUT_IS_DEFAULT`. Or the delete of a page would remove a different number of landing pages than `landingPageCount`: `CONTENT_SYSTEM__LAYOUT_LANDING_PAGES_CHANGED`. Nothing is deleted."
                     }
                 }
             }

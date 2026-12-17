@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutAssignableIndex;
 use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutDefaultReader;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutRowLock;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -52,6 +53,7 @@ readonly class LayoutDefaultChanger
         private EntityRepository $salesChannelRepository,
         private ContentLayoutAssignableIndex $assignableIndex,
         private ContentLayoutDefaultReader $defaultReader,
+        private LayoutRowLock $rowLock,
     ) {
     }
 
@@ -101,11 +103,18 @@ readonly class LayoutDefaultChanger
         return $kept;
     }
 
+    /**
+     * Runs under the {@see LayoutRowLock} of the layout, as {@see LayoutDeleter::delete()} does: a template that a
+     * different request deletes at the same moment is either deleted before, and is not found here, or after, and the
+     * delete then refuses it as the default.
+     */
     public function makeDefault(string $layoutId): void
     {
-        [, $configKey] = $this->fetchKind($layoutId);
+        $this->rowLock->run($layoutId, function () use ($layoutId): void {
+            [, $configKey] = $this->fetchKind($layoutId);
 
-        $this->systemConfigService->set($configKey, $layoutId);
+            $this->systemConfigService->set($configKey, $layoutId);
+        });
     }
 
     /**

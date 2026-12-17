@@ -1,6 +1,7 @@
 {% block sw_experience_studio_overview_details %}
 <aside
     class="sw-experience-studio-overview-details"
+    :class="{ 'sw-experience-studio-overview-details--opening': isOpening }"
     :aria-label="$t('sw-experience-studio.overview.details.label', { name: item.name })"
     @keydown.esc="$emit('close')"
 >

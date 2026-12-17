@@ -107,6 +107,8 @@ export default Shopware.Component.wrapComponentConfig({
         return {
             /** The request whose page the list shows or loads. */
             loadedRequestKey: '',
+            /** The request of the list that the Overview shows, with the page the server listed. */
+            shownRequestKey: '',
             debouncedLoadPage: null as ReturnType<typeof Shopware.Utils.debounce> | null,
             isSaveViewModalOpen: false,
             isCreateModalOpen: false,
@@ -326,6 +328,7 @@ export default Shopware.Component.wrapComponentConfig({
 
                     await this.leaveUnavailableView(result);
                     await this.followPage(result, revealedId, requestKey);
+                    this.showListFromTop(getOverviewRequestKey({ ...request, page: result.page }));
                 },
             });
         },
@@ -398,9 +401,27 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         /**
-         * A different page adds a step to the browser history, and the list shows the page from its start. The
-         * pagination names the last page by itself when the list gets shorter: the route names the page that the
-         * server listed then already, see `followPage`, so this page adds no step.
+         * A list with different items starts at the top: a different view, workspace, label, search, filter, sort order
+         * or page. The same list loaded again, for example after a change of its items, keeps its place.
+         */
+        showListFromTop(shownRequestKey: string): void {
+            if (shownRequestKey === this.shownRequestKey) {
+                return;
+            }
+
+            this.shownRequestKey = shownRequestKey;
+
+            const listElement = this.$refs.listElement as HTMLElement | undefined;
+
+            if (listElement) {
+                listElement.scrollTop = 0;
+            }
+        },
+
+        /**
+         * A different page adds a step to the browser history, and the list shows the page from its start, see
+         * `showListFromTop`. The pagination names the last page by itself when the list gets shorter: the route names
+         * the page that the server listed then already, see `followPage`, so this page adds no step.
          */
         async onPageChange(pagination: LayoutOverviewPagination): Promise<void> {
             if (pagination.page === this.page.loadedPage && pagination.limit === this.list.pagination.limit) {
@@ -408,12 +429,6 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             await this.overviewRoute.updateQuery(serializePagination(pagination), true);
-
-            const listElement = this.$refs.listElement as HTMLElement | undefined;
-
-            if (listElement) {
-                listElement.scrollTop = 0;
-            }
         },
 
         selectView(view: LayoutOverviewView): Promise<unknown> {

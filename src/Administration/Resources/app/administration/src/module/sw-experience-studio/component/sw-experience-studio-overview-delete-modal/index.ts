@@ -13,9 +13,10 @@ const SNIPPETS = 'sw-experience-studio.overview.deleteModal';
  * the assignments of a template, and the landing pages of a page. A page is deleted only together with its landing
  * pages. A landing page that shows a different page for all sales channels stays, and the modal tells how many do.
  *
- * After the delete it emits `deleted` with the id of the item. When a different user deleted the item or made it a
- * default template in the meantime, it says so and emits `items-changed`, so the Overview shows the current list.
- * Another failure keeps the modal open with the reason, and nothing is deleted.
+ * After the delete it emits `deleted` with the id of the item. When a different user deleted the item, made it a
+ * default template or changed the landing pages of a page in the meantime, it says so and emits `items-changed`, so the
+ * Overview shows the current list with the current numbers. Another failure keeps the modal open with the reason, and
+ * nothing is deleted.
  *
  * @private
  * @sw-package discovery
@@ -105,7 +106,12 @@ export default Shopware.Component.wrapComponentConfig({
             this.isDeleting = true;
 
             try {
-                await Shopware.Service('contentSystemLayoutOverviewService').delete(this.item.id);
+                const service = Shopware.Service('contentSystemLayoutOverviewService');
+
+                // The server refuses the delete of a page when its landing pages are not the ones the modal names.
+                await (this.item.kind === 'landing_page'
+                    ? service.delete(this.item.id, this.landingPageCount)
+                    : service.delete(this.item.id));
 
                 useNotification().createNotificationSuccess({
                     message: this.$t(`${SNIPPETS}.deleted`, { name: this.item.name }),
@@ -123,12 +129,14 @@ export default Shopware.Component.wrapComponentConfig({
          * and the merchant can try again or cancel.
          */
         onDeleteFailed(code: string | null): void {
-            if (code === LAYOUT_OVERVIEW_ERROR.layoutNotFound || code === LAYOUT_OVERVIEW_ERROR.layoutIsDefault) {
-                const snippet =
-                    code === LAYOUT_OVERVIEW_ERROR.layoutNotFound
-                        ? 'sw-experience-studio.overview.itemMenu.notFound'
-                        : `${SNIPPETS}.isDefault`;
+            const changeSnippets: Record<string, string> = {
+                [LAYOUT_OVERVIEW_ERROR.layoutNotFound]: 'sw-experience-studio.overview.itemMenu.notFound',
+                [LAYOUT_OVERVIEW_ERROR.layoutIsDefault]: `${SNIPPETS}.isDefault`,
+                [LAYOUT_OVERVIEW_ERROR.layoutLandingPagesChanged]: `${SNIPPETS}.landingPagesChanged`,
+            };
+            const snippet = code === null ? undefined : changeSnippets[code];
 
+            if (snippet !== undefined) {
                 useNotification().createNotificationWarning({ message: this.$t(snippet, { name: this.item.name }) });
                 this.$emit('items-changed');
 

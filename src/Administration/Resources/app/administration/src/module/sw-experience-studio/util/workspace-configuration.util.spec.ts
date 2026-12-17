@@ -1,4 +1,9 @@
-import { addLayoutFrames, copyWorkspaceConfiguration, createWorkspaceConfiguration } from './workspace-configuration.util';
+import {
+    addLayoutFrames,
+    copyWorkspaceConfiguration,
+    createWorkspaceConfiguration,
+    keepAddedFrames,
+} from './workspace-configuration.util';
 
 describe('workspace configuration serialization', () => {
     it('preserves independent identities and preview states for frames of the same layout', () => {
@@ -132,5 +137,33 @@ describe('workspace configuration serialization', () => {
         expect(configuration.frames).toHaveLength(3);
         expect(configuration.frames[2]).toMatchObject({ layoutId: 'shipping', x: 2000 + (375 + 1480) / 2 + 60, y: 120 });
         expect(workspace.frames).toHaveLength(2);
+    });
+
+    /**
+     * An editor saves its whole configuration. A frame that a different request added since the editor loaded the
+     * workspace, for example from the Overview, stays; a frame that the editor removed stays removed.
+     * @characterization
+     */
+    it('keeps the frames that a different request added since the editor knew the configuration', () => {
+        const known = addLayoutFrames(createWorkspaceConfiguration(), ['community', 'shipping']).configuration;
+        const stored = addLayoutFrames(known, ['returns']).configuration;
+        const edited = copyWorkspaceConfiguration(known);
+        edited.frames = edited.frames.filter((frame) => frame.layoutId !== 'shipping');
+        edited.canvas.panX = 40;
+
+        const saved = keepAddedFrames(edited, stored, known);
+
+        expect(saved.frames.map((frame) => frame.layoutId)).toEqual(['community', 'returns']);
+        expect(saved.frames[1]).toEqual(stored.frames[2]);
+        expect(saved.canvas.panX).toBe(40);
+    });
+
+    /** @characterization */
+    it('adds no second frame for a layout that the editor shows already', () => {
+        const known = createWorkspaceConfiguration();
+        const stored = addLayoutFrames(known, ['returns']).configuration;
+        const edited = addLayoutFrames(known, ['returns']).configuration;
+
+        expect(keepAddedFrames(edited, stored, known).frames).toEqual(edited.frames);
     });
 });

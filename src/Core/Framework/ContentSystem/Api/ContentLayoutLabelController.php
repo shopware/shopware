@@ -14,9 +14,9 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 
 /**
- * The labels of the Layout overview of the Experience Studio: the list of all labels with the layouts that have them,
- * and the actions that create, change, delete, assign and unassign a label, see {@see LayoutLabelManager}. The list
- * needs the privilege to read a layout, every change the privilege to update one.
+ * The labels of the Layout overview of the Experience Studio: the list of all labels with the number of layouts that
+ * have each, and the actions that create, change, delete, assign and unassign a label, see {@see LayoutLabelManager}.
+ * The list needs the privilege to read a layout, every change the privilege to update one.
  *
  * @internal
  *

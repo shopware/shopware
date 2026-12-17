@@ -349,6 +349,38 @@ describe('module/sw-experience-studio/page/sw-experience-studio-overview views',
         expect(view.listedNames()).toEqual(['Product Detail', 'Product Detail Old']);
     });
 
+    /**
+     * A saved view keeps its view. Based on Unused, it lists nothing while no item is unused, so a merchant who cleans
+     * up does not take the other items for unused ones.
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('lists nothing in a saved view based on Unused while no item is unused', async () => {
+        const unusedByName: ContentSystemLayoutOverviewSavedView = {
+            id: 'c'.repeat(32),
+            name: 'Unused by name',
+            shared: false,
+            isOwner: true,
+            state: {
+                baseView: 'unused',
+                filter: { kinds: [], statuses: [], recent: false, unused: false },
+                sort: { field: 'name', direction: 'asc' },
+                columns: null,
+            },
+            createdAt: '2026-12-01T10:00:00.000+00:00',
+            updatedAt: null,
+        };
+        const query = { savedView: unusedByName.id, view: 'unused', sort: 'name', direction: 'asc' };
+
+        view = await mountOverview({ items: [summerSale, productDetail], savedViews: [unusedByName], query });
+
+        expect(view.overviewService.getOverview).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'unused' }));
+        expect(view.listedNames()).toEqual([]);
+        expect(view.route.query).toEqual(query);
+        expect(view.wrapper.get('.sw-experience-studio-overview-header__heading').text()).toContain('Unused by name');
+    });
+
     /** @characterization */
     it('offers to load the items again when the request fails', async () => {
         view = await mountOverview({ items: [summerSale], query: { view: 'landing_page' } });

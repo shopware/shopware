@@ -144,6 +144,7 @@ class ContentSystemException extends HttpException
     public const LAYOUT_OVERVIEW_VIEW_SHARE_NOT_ALLOWED = 'CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_SHARE_NOT_ALLOWED';
     public const INVALID_LAYOUT_OVERVIEW_QUERY = 'CONTENT_SYSTEM__INVALID_LAYOUT_OVERVIEW_QUERY';
     public const LAYOUT_IS_DEFAULT = 'CONTENT_SYSTEM__LAYOUT_IS_DEFAULT';
+    public const LAYOUT_LANDING_PAGES_CHANGED = 'CONTENT_SYSTEM__LAYOUT_LANDING_PAGES_CHANGED';
     public const LAYOUT_NOT_ASSIGNABLE = 'CONTENT_SYSTEM__LAYOUT_NOT_ASSIGNABLE';
     public const LAYOUT_CANNOT_BE_DEFAULT = 'CONTENT_SYSTEM__LAYOUT_CANNOT_BE_DEFAULT';
     public const LAYOUT_NAME_NOT_UNIQUE = 'CONTENT_SYSTEM__LAYOUT_NAME_NOT_UNIQUE';
@@ -1106,6 +1107,20 @@ class ContentSystemException extends HttpException
             self::LAYOUT_IS_DEFAULT,
             'Default content layouts cannot be deleted: "{{ layoutIds }}". Make a different layout the default first.',
             ['layoutIds' => implode(', ', $layoutIds)]
+        );
+    }
+
+    /**
+     * The 409 for the delete of a page whose number of landing pages that the delete removes is not the number the
+     * caller confirmed: a different user assigned the page to a landing page, or removed it from one, in the meantime.
+     */
+    public static function layoutLandingPagesChanged(string $layoutId, int $expected, int $actual): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::LAYOUT_LANDING_PAGES_CHANGED,
+            'The delete of the layout "{{ layoutId }}" removes {{ actual }} landing pages, not {{ expected }}. Confirm the delete again.',
+            ['layoutId' => $layoutId, 'expected' => $expected, 'actual' => $actual]
         );
     }
 

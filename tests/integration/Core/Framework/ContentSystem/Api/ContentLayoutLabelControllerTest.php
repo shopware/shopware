@@ -190,7 +190,7 @@ class ContentLayoutLabelControllerTest extends TestCase
     {
         $this->requestJson('POST', payload: ['name' => 'Legal', 'color' => 'grey']);
 
-        $this->getBrowser()->jsonRequest('POST', self::URL, ['name' => 'legal', 'color' => 'red']);
+        $this->getBrowser()->jsonRequest('POST', self::URL, ['name' => ' Legal ', 'color' => 'red']);
 
         static::assertSame(ContentSystemException::LAYOUT_LABEL_NAME_NOT_UNIQUE, $this->getError(Response::HTTP_CONFLICT)['code']);
         static::assertSame(1, $this->countRows('content_layout_label'));

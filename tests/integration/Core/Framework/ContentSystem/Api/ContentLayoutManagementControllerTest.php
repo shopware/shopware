@@ -155,6 +155,43 @@ class ContentLayoutManagementControllerTest extends TestCase
         static::assertTrue($this->layoutExists($layoutId));
     }
 
+    #[TestDox('deletes a page with the number of landing pages the caller confirmed, and answers a different number with a conflict')]
+    public function testDeleteOfAPageChecksTheConfirmedNumberOfLandingPages(): void
+    {
+        $layoutId = $this->fixtures->createLayout('Summer sale', 'landing_page');
+
+        $this->getBrowser()->request('DELETE', $this->deleteUrl($layoutId) . '?landingPageCount=1');
+
+        static::assertSame(ContentSystemException::LAYOUT_LANDING_PAGES_CHANGED, $this->getError(Response::HTTP_CONFLICT)['code']);
+        static::assertTrue($this->layoutExists($layoutId));
+
+        $this->getBrowser()->request('DELETE', $this->deleteUrl($layoutId) . '?landingPageCount=0');
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $this->getBrowser()->getResponse()->getStatusCode());
+        static::assertFalse($this->layoutExists($layoutId));
+    }
+
+    #[DataProvider('invalidLandingPageCountProvider')]
+    #[TestDox('rejects a number of landing pages that is $_dataName')]
+    public function testDeleteRejectsAnInvalidNumberOfLandingPages(string $landingPageCount): void
+    {
+        $layoutId = $this->fixtures->createLayout('Summer sale', 'landing_page');
+
+        $this->getBrowser()->request('DELETE', $this->deleteUrl($layoutId) . '?landingPageCount=' . $landingPageCount);
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $this->getBrowser()->getResponse()->getStatusCode());
+        static::assertTrue($this->layoutExists($layoutId));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidLandingPageCountProvider(): iterable
+    {
+        yield 'no number' => ['two'];
+        yield 'below zero' => ['-1'];
+    }
+
     #[TestDox('answers the delete of a layout that does not exist with not found')]
     public function testDeleteOfAnUnknownLayoutIsNotFound(): void
     {

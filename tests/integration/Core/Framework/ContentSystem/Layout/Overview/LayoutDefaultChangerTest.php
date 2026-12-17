@@ -2,13 +2,18 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Layout\Overview;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\Aggregate\CategoryContentLayout\CategoryContentLayoutDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductContentLayout\ProductContentLayoutDefinition;
+use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutAssignableIndex;
+use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutDefaultReader;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutRowLock;
 use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutDefaultChanger;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -110,6 +115,41 @@ class LayoutDefaultChangerTest extends TestCase
             ['Atelier' => 'Product Detail Atelier', 'Zebra' => 'Product Detail Zebra'],
             array_column($kept, 'layoutName', 'salesChannelName'),
         );
+    }
+
+    #[TestDox('does not make a template the default that a different request deleted while it waited for the lock of the layout')]
+    public function testDoesNotMakeATemplateTheDefaultThatIsDeletedWhileItWaitsForTheLock(): void
+    {
+        $wideId = $this->fixtures->createLayout('Product Detail Wide', 'product');
+        $container = static::getContainer();
+        $rowLock = $container->get(LayoutRowLock::class);
+        $layoutRepository = $container->get('content_layout.repository');
+        $waitingRowLock = static::createStub(LayoutRowLock::class);
+        $waitingRowLock->method('run')->willReturnCallback(
+            static function (string $layoutId, \Closure $operation) use ($rowLock, $layoutRepository): mixed {
+                // The request that held the lock deleted the template.
+                $layoutRepository->delete([['id' => $layoutId]], Context::createDefaultContext());
+
+                return $rowLock->run($layoutId, static fn (): mixed => $operation());
+            }
+        );
+        $changer = new LayoutDefaultChanger(
+            $container->get(Connection::class),
+            $container->get(SystemConfigService::class),
+            $container->get('sales_channel.repository'),
+            $container->get(ContentLayoutAssignableIndex::class),
+            $container->get(ContentLayoutDefaultReader::class),
+            $waitingRowLock,
+        );
+
+        try {
+            $changer->makeDefault($wideId);
+            static::fail('A deleted template became the default.');
+        } catch (ContentSystemException $exception) {
+            static::assertSame(ContentSystemException::CONTENT_LAYOUT_NOT_FOUND, $exception->getErrorCode());
+        }
+
+        static::assertNull($container->get(SystemConfigService::class)->get(self::PRODUCT_DEFAULT));
     }
 
     #[TestDox('rejects a page, because only products and categories use a default')]

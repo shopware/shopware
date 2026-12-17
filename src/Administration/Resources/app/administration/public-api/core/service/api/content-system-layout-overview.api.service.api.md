@@ -24,7 +24,7 @@ methods
   changeAssignments(layoutId: string, payload: ContentSystemLayoutAssignmentPayload): Promise<void>  [private]
   copy(layoutId: string): Promise<ContentSystemLayoutCopyResponse>  [private]
   create(payload: ContentSystemLayoutCreatePayload): Promise<ContentSystemLayoutCreateResponse>  [private]
-  delete(layoutId: string): Promise<void>  [private]
+  delete(layoutId: string, landingPageCount?: number): Promise<void>  [private]
   getApiBasePath(id?: string | number, prefix?: any = ''): string  [private]
   getBasicHeaders(additionalHeaders?: any = {}): BasicHeaders  [private]
   getKeptDefaults(layoutId: string): Promise<ContentSystemLayoutKeptDefault[]>  [private]

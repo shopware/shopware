@@ -8,6 +8,7 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutAssignableIndex;
 use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutDefaultReader;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionStore;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -278,8 +279,8 @@ readonly class LayoutOverviewLoader
             return [];
         }
 
-        $lastEditedAt = LayoutOverviewStatement::LAST_EDITED_AT;
-        $hasUnpublishedChanges = LayoutOverviewStatement::HAS_UNPUBLISHED_CHANGES;
+        $lastEditedAt = LayoutRevisionStore::LAST_EDITED_AT;
+        $hasUnpublishedChanges = LayoutRevisionStore::HAS_UNPUBLISHED_CHANGES;
         $rows = $this->connection->fetchAllAssociative(
             <<<SQL
                 SELECT LOWER(HEX(`layout`.`id`)) AS `id`,
@@ -351,7 +352,7 @@ readonly class LayoutOverviewLoader
              FROM `content_layout_label_mapping` `mapping`
              INNER JOIN `content_layout_label` `label` ON `label`.`id` = `mapping`.`content_layout_label_id`
              WHERE `mapping`.`content_layout_id` IN (:layoutIds)
-             ORDER BY `label`.`name` ASC, `label`.`id` ASC',
+             ORDER BY `label`.`name` COLLATE utf8mb4_unicode_ci ASC, `label`.`name` ASC, `label`.`id` ASC',
             ['layoutIds' => Uuid::fromHexToBytesList($layoutIds)],
             ['layoutIds' => ArrayParameterType::BINARY],
         );

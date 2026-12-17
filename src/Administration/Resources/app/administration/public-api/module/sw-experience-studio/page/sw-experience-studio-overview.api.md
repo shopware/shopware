@@ -20,6 +20,7 @@ data
   isSaveViewModalOpen: any  [private]
   loadedRequestKey: any  [private]
   pageLimits: any  [private]
+  shownRequestKey: any  [private]
 
 computed
   allowAssign: boolean  [private]
@@ -72,6 +73,7 @@ methods
   showChangedWorkspace(workspaceId: string): Promise<void>  [private]
   showCopiedItem(copyId: string): Promise<void>  [private]
   showDeletedItem(itemId: string): Promise<void>  [private]
+  showListFromTop(shownRequestKey: string): void  [private]
   sortBy(field: LayoutOverviewSortField, direction?: LayoutOverviewSortDirection): Promise<unknown>  [private]
 
 blocks

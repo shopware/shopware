@@ -70,3 +70,29 @@ export function addLayoutFrames(
 
     return { configuration: copy, addedLayoutIds };
 }
+
+/**
+ * The configuration that an editor saves, with the frames that a different request added to the stored configuration
+ * since the editor last loaded or saved it, for example the layouts that the Overview added to the workspace. The
+ * editor saves its whole configuration, so without them its save would remove these frames. A frame that the editor
+ * knew and removed stays removed, and a layout that the editor shows already gets no second frame.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function keepAddedFrames(
+    configuration: WorkspaceConfiguration,
+    stored: WorkspaceConfiguration,
+    known: WorkspaceConfiguration,
+): WorkspaceConfiguration {
+    const copy = copyWorkspaceConfiguration(configuration);
+    const knownFrameIds = new Set(known.frames.map((frame) => frame.id));
+    const shownLayoutIds = new Set(copy.frames.map((frame) => frame.layoutId));
+    const addedFrames = stored.frames.filter((frame) => {
+        return !knownFrameIds.has(frame.id) && !shownLayoutIds.has(frame.layoutId);
+    });
+
+    copy.frames.push(...copyWorkspaceConfiguration({ ...stored, frames: addedFrames }).frames);
+
+    return copy;
+}

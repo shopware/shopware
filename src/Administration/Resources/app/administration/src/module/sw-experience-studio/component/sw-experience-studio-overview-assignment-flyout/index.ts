@@ -36,9 +36,9 @@ interface AssignmentRow {
  * details of the Overview. The merchant selects the products or categories that use the template in all sales
  * channels, and saves the changes together. A product or category of a different template changes to this template.
  *
- * The select loads a limited number of the selected entities, and tells only those in its value. So the flyout takes
- * each product or category the merchant adds or removes from the events of the select, and never the whole value: an
- * assignment that the select did not load stays.
+ * The select loads the selected entities with its criteria, which leaves out the categories that are only a link, and
+ * tells only those in its value. So the flyout takes each product or category the merchant adds or removes from the
+ * events of the select, and never the whole value: an assignment that the select does not show stays.
  *
  * A product or category keeps the template it has in a single sales channel. The flyout names the products or
  * categories of the template that do, with their template and sales channel.
@@ -121,8 +121,9 @@ export default Shopware.Component.wrapComponentConfig({
 
         /** The same choice as the assignment in the editor: a category that is only a link shows no layout. */
         entityCriteria(): CriteriaType {
-            // The standard limit of the select: it loads 25 of the selected entities, and its results 25 at a time.
-            // The criteria does not change with the selection, so the select keeps its search while the merchant picks.
+            // The select loads its results 25 at a time. It loads the selected entities by their ids, which loads
+            // all of them, but with this filter. The criteria does not change with the selection, so the select keeps
+            // its search while the merchant picks.
             const criteria = new Criteria(1, 25);
 
             if (this.entity === 'category') {

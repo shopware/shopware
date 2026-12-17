@@ -18,6 +18,11 @@
     box-shadow: calc(-1 * var(--scale-size-8)) 0 var(--scale-size-24) var(--color-elevation-shadow-default);
     overflow-y: auto;
 
+    // Just opened: the second click of a double click on the item beneath goes to the item, see the component.
+    &--opening {
+        pointer-events: none;
+    }
+
     &__header {
         display: flex;
         flex: 0 0 auto;

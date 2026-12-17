@@ -50,6 +50,32 @@ async function createWrapper(props: Record<string, unknown> = {}, slots: Record<
 }
 
 describe('module/sw-experience-studio/component/sw-experience-studio-overview-details', () => {
+    /**
+     * The first click of a double click on an item opens the details, which can then lie over the item. Until the time
+     * of a double click is over, the second click goes through them to the item, which opens it in the editor.
+     * @characterization
+     */
+    it('lets clicks through to the list until the time of a double click is over', async () => {
+        jest.useFakeTimers();
+        const { wrapper } = await createWrapper();
+        const opening = 'sw-experience-studio-overview-details--opening';
+
+        expect(wrapper.classes()).toContain(opening);
+
+        jest.advanceTimersByTime(499);
+        await flushPromises();
+
+        expect(wrapper.classes()).toContain(opening);
+
+        jest.advanceTimersByTime(1);
+        await flushPromises();
+
+        expect(wrapper.classes()).not.toContain(opening);
+
+        wrapper.unmount();
+        jest.useRealTimers();
+    });
+
     /** @characterization */
     it('emits the closing with the close button', async () => {
         const { wrapper, find } = await createWrapper();

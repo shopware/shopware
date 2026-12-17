@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Migration\Core\V6_7;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -67,13 +68,21 @@ class Migration1797233815ContentLayoutLabelTest extends TestCase
         static::assertSame(['content_layout_id', 'content_layout_label_id', 'created_at'], $this->getColumnNames('content_layout_label_mapping'));
     }
 
-    public function testLabelNameIsUniqueRegardlessOfCase(): void
+    public function testLabelNameIsUniqueWithItsCaseAndAccents(): void
     {
         (new Migration1797233815ContentLayoutLabel())->update($this->connection);
         $this->insertLabel($this->labelId, 'Label migration test');
+        $otherIds = [Uuid::randomBytes(), Uuid::randomBytes()];
 
-        $this->expectException(UniqueConstraintViolationException::class);
-        $this->insertLabel(Uuid::randomBytes(), 'LABEL MIGRATION TEST');
+        try {
+            $this->insertLabel($otherIds[0], 'LABEL MIGRATION TEST');
+            $this->insertLabel($otherIds[1], 'Label migratión test');
+
+            $this->expectException(UniqueConstraintViolationException::class);
+            $this->insertLabel(Uuid::randomBytes(), 'Label migration test');
+        } finally {
+            $this->connection->executeStatement('DELETE FROM `content_layout_label` WHERE `id` IN (?)', [$otherIds], [ArrayParameterType::BINARY]);
+        }
     }
 
     public function testDeleteOfALabelRemovesItFromItsLayouts(): void

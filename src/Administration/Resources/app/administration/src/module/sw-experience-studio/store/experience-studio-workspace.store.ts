@@ -4,6 +4,7 @@ import {
     addLayoutFrames,
     copyWorkspaceConfiguration,
     createWorkspaceConfiguration,
+    keepAddedFrames,
 } from '../util/workspace-configuration.util';
 
 const AUTOSAVE_DELAY = 500;
@@ -158,16 +159,23 @@ const workspaceStore = Shopware.Store.register({
                 return true;
             }
             this.pendingConfiguration = null;
-            this.saveRequest = this.saveSnapshot(workspaceId, snapshot);
+            this.saveRequest = this.saveSnapshot(workspaceId, snapshot, this.savedConfiguration);
             const saved = await this.saveRequest;
             this.saveRequest = null;
             return saved ? this.flush() : false;
         },
-        async saveSnapshot(id: string, snapshot: WorkspaceConfiguration): Promise<boolean> {
+        /**
+         * `known` is the configuration the editor loaded or saved last, as JSON. The frames that a different request
+         * added since then stay, see `keepAddedFrames`.
+         */
+        async saveSnapshot(id: string, snapshot: WorkspaceConfiguration, known = ''): Promise<boolean> {
             try {
                 // Read a fresh entity so this patch changes only configuration, preserving concurrent renames.
                 const entity = await this.get(id);
-                entity.configuration = copyWorkspaceConfiguration(snapshot);
+                entity.configuration =
+                    known === ''
+                        ? copyWorkspaceConfiguration(snapshot)
+                        : keepAddedFrames(snapshot, entity.configuration, JSON.parse(known) as WorkspaceConfiguration);
                 await repository().save(entity, Shopware.Context.api);
                 const saved = await this.get(id);
                 if (this.activeWorkspace?.id === id) {

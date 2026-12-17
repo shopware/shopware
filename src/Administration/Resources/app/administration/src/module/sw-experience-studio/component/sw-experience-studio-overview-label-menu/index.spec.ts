@@ -237,6 +237,25 @@ describe('module/sw-experience-studio/component/sw-experience-studio-overview-la
         ]);
     });
 
+    /**
+     * Names that differ only in case or accents are different labels, as on the server. The search still ignores case.
+     * @characterization
+     */
+    it('offers a new label for a name that differs from a label only in case', async () => {
+        const view = await createWrapper(
+            [
+                legal,
+                summer,
+            ],
+            ['summer-sale'],
+        );
+
+        await view.search().setValue('summer');
+
+        expect(view.shownLabels()).toEqual(['Summer']);
+        expect(view.createItem().exists()).toBe(true);
+    });
+
     /** @behavior */
     it('offers the label that has the name instead of a second label with this name', async () => {
         const view = await createWrapper(
@@ -247,7 +266,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-overview-la
             ['summer-sale'],
         );
 
-        await view.search().setValue(' summer');
+        await view.search().setValue(' Summer');
 
         expect(view.shownLabels()).toEqual(['Summer']);
         expect(view.createItem().exists()).toBe(false);

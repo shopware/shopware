@@ -47,6 +47,7 @@ class ContentLayoutOverviewViewRequestTest extends TestCase
         yield 'a view without a filter value and without a column' => ['Names only', [...self::STATE, 'filter' => [...$filter, 'kinds' => [], 'statuses' => []], 'columns' => []]];
         yield 'a view that sorts downwards' => ['Latest', [...self::STATE, 'sort' => ['field' => 'lastEdit', 'direction' => 'desc']]];
         yield 'a filter the server does not know' => ['Legal', [...self::STATE, 'filter' => [...$filter, 'labels' => ['legal']]]];
+        yield 'a state of 10 levels' => ['Nested', [...self::STATE, 'filter' => [...$filter, 'nested' => self::nest(8)]]];
     }
 
     /**
@@ -95,6 +96,19 @@ class ContentLayoutOverviewViewRequestTest extends TestCase
         yield 'more than 50 statuses' => ['Offline pages', [...self::STATE, 'filter' => [...$filter, 'statuses' => array_fill(0, 51, 'published')]], 'state[filter][statuses]'];
         yield 'a state of more than 16384 bytes' => ['Offline pages', [...self::STATE, 'filter' => [...$filter, 'note' => str_repeat('a', ContentLayoutOverviewViewRequest::MAX_STATE_BYTES)]], 'state'];
         yield 'a state with a field the server does not know' => ['Offline pages', [...self::STATE, 'displayMode' => 'grid'], 'state[displayMode]'];
+        yield 'a filter with a number that JSON cannot encode' => ['Offline pages', [...self::STATE, 'filter' => [...$filter, 'size' => \INF]], 'state'];
+        yield 'a state of more than 10 levels' => ['Offline pages', [...self::STATE, 'filter' => [...$filter, 'nested' => self::nest(9)]], 'state'];
+    }
+
+    /**
+     * @return array<mixed> a list with `$levels` levels, the innermost with one number
+     */
+    private static function nest(int $levels): array
+    {
+        $nested = json_decode(str_repeat('[', $levels) . '1' . str_repeat(']', $levels), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertIsArray($nested);
+
+        return $nested;
     }
 
     /**

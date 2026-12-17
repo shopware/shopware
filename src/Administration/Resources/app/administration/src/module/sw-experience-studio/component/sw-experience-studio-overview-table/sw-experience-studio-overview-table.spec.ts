@@ -309,4 +309,14 @@ describe('module/sw-experience-studio/component/sw-experience-studio-overview-ta
         expect(wrapper.get('[data-item-id="inspiration"]').attributes('aria-pressed')).toBe('true');
         expect(wrapper.findAll('tbody tr')[1].classes()).toContain('is--selected');
     });
+
+    /**
+     * A long name ends with an ellipsis in its column, which has a maximum width, so the tooltip shows it whole.
+     * @characterization
+     */
+    it('shows the whole name of an item in a tooltip', async () => {
+        const { wrapper } = await createWrapper();
+
+        expect(wrapper.get('[data-item-id="summer-sale"]').attributes('title')).toBe('Summer sale');
+    });
 });

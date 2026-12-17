@@ -12,12 +12,16 @@ use Shopware\Core\Content\Category\Aggregate\CategoryContentLayout\CategoryConte
 use Shopware\Core\Content\Product\Aggregate\ProductContentLayout\ProductContentLayoutDefinition;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
+use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutAssignableIndex;
+use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutDefaultReader;
 use Shopware\Core\Framework\ContentSystem\Adapter\FactoryHelper\EntityLayoutResolver;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Label\LayoutLabelManager;
+use Shopware\Core\Framework\ContentSystem\Layout\LayoutRowLock;
 use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutDeleter;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\DeleteCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
@@ -397,6 +401,60 @@ class LayoutDeleterTest extends TestCase
         static::assertSame(1, $this->countRows('product_content_layout', 'product_id', $productId));
     }
 
+    #[TestDox('keeps a template that a different request made the default while the delete waited for the lock of the layout')]
+    public function testKeepsATemplateThatBecomesTheDefaultWhileTheDeleteWaitsForTheLock(): void
+    {
+        $templateId = $this->fixtures->createLayout('Product Detail Wide', 'product');
+        $systemConfigService = $this->systemConfigService;
+        $rowLock = static::getContainer()->get(LayoutRowLock::class);
+        $waitingRowLock = static::createStub(LayoutRowLock::class);
+        $waitingRowLock->method('run')->willReturnCallback(
+            static function (string $layoutId, \Closure $operation) use ($rowLock, $systemConfigService, $templateId): mixed {
+                // The request that held the lock made the template the default.
+                $systemConfigService->set(ProductContentLayoutDefinition::CONFIG_KEY_DEFAULT_CONTENT_LAYOUT, $templateId);
+
+                return $rowLock->run($layoutId, static fn (): mixed => $operation());
+            }
+        );
+
+        try {
+            $this->createDeleter($waitingRowLock)->delete($templateId, $this->context);
+            static::fail('The default template was deleted.');
+        } catch (ContentSystemException $exception) {
+            static::assertSame(ContentSystemException::LAYOUT_IS_DEFAULT, $exception->getErrorCode());
+        }
+
+        static::assertSame(1, $this->countRows('content_layout', 'id', $templateId));
+    }
+
+    #[TestDox('deletes a page only when the number of landing pages it removes is the number the caller confirmed')]
+    public function testRefusesThePageWhenItsNumberOfLandingPagesChanged(): void
+    {
+        $pageId = $this->fixtures->createLayout('Summer sale', 'landing_page');
+        $landingPageIds = [$this->createLandingPage('Summer sale DE'), $this->createLandingPage('Summer sale AT')];
+        static::getContainer()->get('landing_page_content_layout.repository')->create(array_map(
+            static fn (string $landingPageId): array => ['landingPageId' => $landingPageId, 'salesChannelId' => null, 'contentLayoutId' => $pageId],
+            $landingPageIds,
+        ), $this->context);
+
+        try {
+            // The caller showed one landing page, and a different user assigned the page to a second one since.
+            $this->deleter->delete($pageId, $this->context, 1);
+            static::fail('The page was deleted with a landing page the caller did not confirm.');
+        } catch (ContentSystemException $exception) {
+            static::assertSame(ContentSystemException::LAYOUT_LANDING_PAGES_CHANGED, $exception->getErrorCode());
+            static::assertSame(Response::HTTP_CONFLICT, $exception->getStatusCode());
+        }
+
+        static::assertSame(1, $this->countRows('content_layout', 'id', $pageId));
+        static::assertSame(2, $this->countRows('landing_page', 'id', ...$landingPageIds));
+
+        $this->deleter->delete($pageId, $this->context, 2);
+
+        static::assertSame(0, $this->countRows('content_layout', 'id', $pageId));
+        static::assertSame(0, $this->countRows('landing_page', 'id', ...$landingPageIds));
+    }
+
     #[TestDox('deletes nothing and names the missing privilege when the user may not delete layouts, also when the user may delete the assignments')]
     public function testDeletesNothingWithoutThePrivileges(): void
     {
@@ -456,6 +514,22 @@ class LayoutDeleterTest extends TestCase
         $this->expectExceptionObject(ContentSystemException::contentLayoutNotFound($id));
 
         $this->deleter->delete($id, $this->context);
+    }
+
+    private function createDeleter(LayoutRowLock $rowLock): LayoutDeleter
+    {
+        $container = static::getContainer();
+
+        return new LayoutDeleter(
+            $container->get(Connection::class),
+            $container->get(DefinitionInstanceRegistry::class),
+            $container->get(ContentLayoutAssignableIndex::class),
+            $container->get(ContentLayoutDefaultReader::class),
+            $container->get('content_layout.repository'),
+            $container->get('landing_page.repository'),
+            $container->get('content_workspace.repository'),
+            $rowLock,
+        );
     }
 
     /**

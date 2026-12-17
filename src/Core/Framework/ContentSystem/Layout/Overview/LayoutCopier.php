@@ -7,6 +7,7 @@ use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionStore;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -87,17 +88,12 @@ readonly class LayoutCopier
     }
 
     /**
-     * The rule of the overview status: a draft whose head is not the revision it was opened from.
+     * The rule of the overview status, see {@see LayoutRevisionStore::HAS_UNPUBLISHED_CHANGES}.
      */
     private function hasUnpublishedChanges(string $layoutId): bool
     {
         return (bool) $this->connection->fetchOne(
-            <<<'SQL'
-                SELECT EXISTS (
-                    SELECT 1 FROM `content_layout_draft`
-                    WHERE `content_layout_id` = :id AND `head_revision_id` <> `base_revision_id`
-                )
-                SQL,
+            'SELECT ' . LayoutRevisionStore::HAS_UNPUBLISHED_CHANGES . ' FROM `content_layout` `layout` WHERE `layout`.`id` = :id',
             ['id' => Uuid::fromHexToBytes($layoutId)],
         );
     }

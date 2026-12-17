@@ -35,6 +35,8 @@ The route requires `content_layout:read` and `content_layout:create`.
 The optional query parameter `landingPageCount` is the number of landing pages the caller confirmed the delete of a page with, as `assignedCount` of the overview names it.
 The delete then refuses with HTTP 409 when it would remove a different number, because a different user assigned the page to a landing page, or removed it from one, in the meantime.
 Without the parameter, the delete does not check the number.
+A deleted landing page leaves its `landing_page_content_layout` rows, because `landing_page_id` has no foreign key.
+Such a row counts as no landing page, here and in `assignedCount`, and the delete removes it with the other rows of the layout.
 
 The delete removes, all or nothing in one transaction:
 

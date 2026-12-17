@@ -67,6 +67,15 @@ use Shopware\Core\Framework\Uuid\Uuid;
 readonly class LayoutDeleter
 {
     /**
+     * The landing page of the `landing_page_content_layout` row `assignment`, in the live version. A deleted landing
+     * page leaves its rows, because `landing_page_id` has no foreign key, and the join leaves these rows out. The
+     * delete and the Overview count the landing pages of a page with this join, see {@see LayoutOverviewStatement}.
+     */
+    public const JOIN_LANDING_PAGE = 'INNER JOIN `landing_page`
+        ON `landing_page`.`id` = `assignment`.`landing_page_id`
+            AND `landing_page`.`version_id` = UNHEX(\'' . Defaults::LIVE_VERSION . '\')';
+
+    /**
      * Whether the landing page of the `landing_page_content_layout` row `assignment` has something to show without the
      * layout of the row: a different layout, for all sales channels or in a single sales channel, or a Shopping
      * Experiences layout. The delete of the layout of the row then keeps the landing page. The Overview counts the
@@ -148,21 +157,22 @@ readonly class LayoutDeleter
     }
 
     /**
-     * @return list<string> the landing pages the delete removes: they show the page in at least one sales channel, and
-     *                      have nothing else to show
+     * @return list<string> the landing pages the delete removes: they exist, show the page in at least one sales
+     *                      channel, and have nothing else to show
      */
     private function fetchLandingPageIds(string $layoutId): array
     {
         return array_values(array_map('strval', $this->connection->fetchFirstColumn(
             'SELECT DISTINCT LOWER(HEX(`assignment`.`landing_page_id`)) FROM `landing_page_content_layout` `assignment`
+             ' . self::JOIN_LANDING_PAGE . '
              WHERE `assignment`.`content_layout_id` = :id AND NOT ' . self::LANDING_PAGE_HAS_OTHER_CONTENT,
             ['id' => Uuid::fromHexToBytes($layoutId)],
         )));
     }
 
     /**
-     * Every assignment row of the layout, also on a landing page that stays. A landing page that the delete removes
-     * shows only the layout, so these are all of its rows.
+     * Every assignment row of the layout, also on a landing page that stays, and the row that a deleted landing page
+     * left. A landing page that the delete removes shows only the layout, so these are all of its rows.
      *
      * @return array<string, non-empty-list<string>> assignment ids, keyed by assignment entity
      */

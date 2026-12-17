@@ -34,8 +34,7 @@ final class LayoutOverviewStatement
 {
     private const LANDING_PAGES = '
         FROM `landing_page_content_layout` `assignment`
-        INNER JOIN `landing_page`
-            ON `landing_page`.`id` = `assignment`.`landing_page_id` AND `landing_page`.`version_id` = :liveVersion
+        ' . LayoutDeleter::JOIN_LANDING_PAGE . '
         WHERE `assignment`.`content_layout_id` = `layout`.`id`';
 
     /**

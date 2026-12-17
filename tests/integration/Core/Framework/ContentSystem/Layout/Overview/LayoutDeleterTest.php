@@ -461,6 +461,27 @@ class LayoutDeleterTest extends TestCase
         static::assertSame(1, $this->countRows('content_layout', 'id', $templateId));
     }
 
+    /**
+     * A deleted landing page leaves its assignment rows, because `landing_page_id` has no foreign key. The Overview
+     * counts no landing page for such a row, so the delete must count none either.
+     */
+    #[TestDox('deletes a page whose landing page was deleted, with the assignment row the landing page left')]
+    public function testDeletesAPageWhoseLandingPageWasDeleted(): void
+    {
+        $pageId = $this->fixtures->createLayout('Summer sale', 'landing_page');
+        $landingPageId = $this->createLandingPage('Summer sale');
+        static::getContainer()->get('landing_page_content_layout.repository')->create([
+            ['landingPageId' => $landingPageId, 'salesChannelId' => null, 'contentLayoutId' => $pageId],
+        ], $this->context);
+        static::getContainer()->get('landing_page.repository')->delete([['id' => $landingPageId]], $this->context);
+        static::assertSame(1, $this->countRows('landing_page_content_layout', 'content_layout_id', $pageId));
+
+        $this->deleter->delete($pageId, $this->context, 0);
+
+        static::assertSame(0, $this->countRows('content_layout', 'id', $pageId));
+        static::assertSame(0, $this->countRows('landing_page_content_layout', 'content_layout_id', $pageId));
+    }
+
     #[TestDox('deletes a page only when the number of landing pages it removes is the number the caller confirmed')]
     public function testRefusesThePageWhenItsNumberOfLandingPagesChanged(): void
     {

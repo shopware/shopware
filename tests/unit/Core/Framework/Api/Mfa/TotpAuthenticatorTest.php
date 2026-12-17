@@ -14,6 +14,17 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(TotpAuthenticator::class)]
 class TotpAuthenticatorTest extends TestCase
 {
+    public function testEachSetupGeneratesANewSecretAndLocalQrCode(): void
+    {
+        $authenticator = new TotpAuthenticator();
+        $first = $authenticator->create('test:account');
+        $second = $authenticator->create('test:account');
+        static::assertNotSame('', $first['secret']);
+        static::assertNotSame($first['secret'], $second['secret']);
+        static::assertStringStartsWith('data:image/svg+xml;base64,', $first['qr']);
+        static::assertNotSame($first['qr'], $second['qr']);
+    }
+
     public function testRfc6238SixDigitTruncationAndDrift(): void
     {
         $authenticator = new TotpAuthenticator();

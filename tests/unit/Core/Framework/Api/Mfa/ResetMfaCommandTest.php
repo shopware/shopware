@@ -17,6 +17,19 @@ use Symfony\Component\Console\Tester\CommandTester;
 #[CoversClass(ResetMfaCommand::class)]
 class ResetMfaCommandTest extends TestCase
 {
+    public function testConfirmedResetIssuesTicketForTheSelectedUser(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $id = random_bytes(16);
+        $connection->method('fetchOne')->willReturn($id);
+        $mfa = $this->createMock(LocalMfa::class);
+        $mfa->expects($this->once())->method('reset')->with(bin2hex($id), null)->willReturn('one-time-ticket');
+        $command = new CommandTester(new ResetMfaCommand($connection, $mfa));
+        $command->setInputs(['yes']);
+        static::assertSame(0, $command->execute(['username' => 'admin']));
+        static::assertStringContainsString('one-time-ticket', $command->getDisplay());
+    }
+
     public function testAbortedResetLeavesFactorIntact(): void
     {
         $connection = static::createStub(Connection::class);

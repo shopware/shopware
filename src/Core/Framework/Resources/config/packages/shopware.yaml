@@ -535,6 +535,7 @@ shopware:
                 - messenger_stats
                 - payment_token
                 - refresh_token
+                - secret_store
                 - oauth_auth_code
                 - usage_data_entity_deletion
                 - one_time_tasks

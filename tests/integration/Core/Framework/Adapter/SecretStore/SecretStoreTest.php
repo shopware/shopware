@@ -3,6 +3,8 @@
 namespace Shopware\Tests\Integration\Core\Framework\Adapter\SecretStore;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\DeadlockException;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\SecretStore\RotateSecretsCommand;
@@ -51,6 +53,36 @@ class SecretStoreTest extends TestCase
         static::assertSame('key-100', $current->get('test', '100'));
         $current->delete('test', 'alice');
         static::assertNull($current->get('test', 'alice'));
+    }
+
+    public function testTransactionReadsCurrentSecretAfterConcurrentReplacement(): void
+    {
+        $params = static::getContainer()->get(Connection::class)->getParams();
+        $database = DriverManager::getConnection($params);
+        $writer = DriverManager::getConnection($params);
+        $cipher = new SecretCipher(random_bytes(32));
+        $owner = bin2hex(random_bytes(16));
+        $store = new SecretStore($writer, $cipher);
+        try {
+            $store->put('test', $owner, 'original');
+            $database->beginTransaction();
+            $database->fetchOne('SELECT ciphertext FROM secret_store WHERE owner_id = ?', [$owner]);
+            $store->put('test', $owner, 'replacement');
+            $reader = new SecretStore($database, $cipher);
+            try {
+                $value = $reader->get('test', $owner);
+            } catch (DeadlockException $exception) {
+                // MariaDB with snapshot isolation rejects a conflicting locking read instead.
+                static::assertSame(1020, $exception->getCode());
+                $database->rollBack();
+                $value = $reader->get('test', $owner);
+            }
+            static::assertSame('replacement', $value);
+        } finally {
+            $database->close();
+            $store->delete('test', $owner);
+            $writer->close();
+        }
     }
 
     public function testExplicitEmptyKeyIsRejected(): void

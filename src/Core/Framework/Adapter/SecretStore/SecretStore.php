@@ -31,7 +31,9 @@ final class SecretStore
     public function get(string $purpose, string $owner): ?string
     {
         $this->validate($purpose, $owner);
-        $row = $this->connection->fetchAssociative('SELECT key_id, ciphertext FROM secret_store WHERE purpose = ? AND owner_id = ?', [$purpose, $owner]);
+        // A transaction may already have read an older snapshot before locking the owner.
+        $sql = 'SELECT key_id, ciphertext FROM secret_store WHERE purpose = ? AND owner_id = ?';
+        $row = $this->connection->fetchAssociative($this->connection->isTransactionActive() ? $sql . ' FOR UPDATE' : $sql, [$purpose, $owner]);
         if ($row === false) {
             return null;
         }

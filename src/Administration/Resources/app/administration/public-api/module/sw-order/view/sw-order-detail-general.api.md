@@ -87,6 +87,20 @@ blocks
             sw_order_detail_general_line_items_summary_shipping_cost
             sw_order_detail_general_line_items_summary_taxes  [after v-if]
 
+position-ids
+  sw-order-detail-base-line-items__after  componentSection  host=sw-extension-component-section  block=sw_order_detail_general_line_items_card
+  sw-order-detail-base-line-items__before  componentSection  host=sw-extension-component-section  block=sw_order_detail_general_line_items_card
+  sw-order-detail-base-promotions__after  componentSection  host=sw-extension-component-section  block=sw_order_detail_general_line_items_card
+  sw-order-detail-general-info  card  host=mt-card  block=sw_order_detail_general_info_card
+  sw-order-detail-general-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_general_info_card
+  sw-order-detail-general-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_general_info_card
+  sw-order-detail-general-line-items  card  host=mt-card  block=sw_order_detail_general_line_items_card
+  sw-order-detail-general-line-items__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_general_line_items_card
+  sw-order-detail-general-line-items__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_general_line_items_card
+  sw-order-detail-general-promotions  card  host=mt-card  block=sw_order_detail_general_line_items_card
+  sw-order-detail-general-promotions__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_general_line_items_card
+  sw-order-detail-general-promotions__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_general_line_items_card
+
 refs
   editShippingCosts  -> sw-order-saveable-field  block=sw_order_detail_general_line_items_summary_shipping_cost
   sw-order-line-item-grid  -> sw-order-line-items-grid  block=sw_order_detail_general_line_items_grid

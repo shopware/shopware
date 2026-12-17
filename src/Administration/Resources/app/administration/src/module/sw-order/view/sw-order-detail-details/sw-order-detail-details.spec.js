@@ -4,7 +4,7 @@
 
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { allowDeprecation, deprecations } from 'test/_helper_/deprecations';
+import { deprecations } from 'test/_helper_/deprecations';
 
 const orderMock = {
     orderCustomer: {
@@ -103,7 +103,29 @@ function setMultiShipmentOrder() {
     };
 }
 
-async function createWrapper(props = {}) {
+function createTransactions() {
+    const transactions = ['open', 'paid_partially', 'paid'].map((technicalName, index) => ({
+        id: `transaction-${index}`,
+        paymentMethodId: `payment-method-${index}`,
+        stateMachineState: {
+            technicalName,
+            translated: {
+                name: technicalName,
+            },
+        },
+        paymentMethod: {
+            translated: {
+                distinguishableName: 'Payment Method',
+            },
+        },
+    }));
+    transactions.last = () => transactions[transactions.length - 1];
+    transactions.getIds = () => transactions.map((transaction) => transaction.id);
+
+    return transactions;
+}
+
+async function createWrapper(props = {}, provide = {}) {
     orderMock.transactions.last = () => ({
         stateMachineState: {
             translated: {
@@ -161,6 +183,7 @@ async function createWrapper(props = {}) {
                         search: () => Promise.resolve([]),
                     }),
                 },
+                ...provide,
             },
         },
         props: {
@@ -178,17 +201,14 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
         Shopware.Store.get('swOrderDetail').order = orderMock;
     });
 
-    beforeEach(() => {
-        allowDeprecation('sw-order-detail-details.onShippingChargeEdited() is deprecated');
-        allowDeprecation('sw-order-detail-details.shippingCosts is deprecated');
-    });
-
     afterEach(() => {
         Shopware.Store.get('swOrderDetail').order = orderMock;
         Shopware.Store.get('swOrderDetail').setOrderAddressIds(null);
+        Shopware.Component.getOverrideRegistry().delete('sw-order-detail-details');
     });
 
-    it('should report the deprecated isSaveSuccessful prop the order detail page still passes', async () => {
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `isSaveSuccessful` prop.
+    it.deprecated('v6.8.0.0')('should report the deprecated isSaveSuccessful prop', async () => {
         wrapper = await createWrapper({ isSaveSuccessful: true });
 
         expect(deprecations).toHaveTriggered(
@@ -319,6 +339,87 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
         expect(wrapper.emitted('save-and-recalculate')).toBeTruthy();
     });
 
+    describe('core use of the deprecated shipping cost members', () => {
+        // @deprecated tag:v6.8.0 - Test will be removed together with `shippingCosts` and `onShippingChargeEdited`.
+        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
+            const shippingCostsSetter = jest.fn();
+            const onShippingChargeEdited = jest.fn();
+            Shopware.Component.override('sw-order-detail-details', {
+                computed: {
+                    shippingCosts: {
+                        get() {
+                            return 42;
+                        },
+                        set: shippingCostsSetter,
+                    },
+                },
+                methods: {
+                    onShippingChargeEdited,
+                },
+            });
+            global.activeAclRoles = ['order.editor'];
+            wrapper = await createWrapper();
+
+            const shippingCostInput = wrapper.find('.sw-order-detail-details__shipping-cost input');
+            expect(shippingCostInput.element.value).toBe('42');
+
+            shippingCostInput.element.value = '20';
+            await shippingCostInput.trigger('input');
+            await shippingCostInput.trigger('change');
+
+            expect(shippingCostsSetter).toHaveBeenCalledWith(20);
+            expect(onShippingChargeEdited).toHaveBeenCalledWith(20);
+            expect(deprecations).not.toHaveTriggered('sw-order-detail-details.');
+        });
+    });
+
+    describe('core use of the deprecated loading callback of sw-order-detail', () => {
+        /**
+         * @characterization
+         * @deprecated tag:v6.8.0 - Test will be removed together with the `swOrderDetailOnLoadingChange` provide of `sw-order-detail`.
+         */
+        it.deprecated('v6.8.0.0')('reports its loading to the order page without reporting the deprecation', async () => {
+            const onUpdateLoading = jest.fn(() => {
+                Shopware.Feature.triggerDeprecationOrThrow(
+                    'V6_8_0_0',
+                    'sw-order-detail.onUpdateLoading() is deprecated. Use loading.order instead.',
+                );
+            });
+            wrapper = await createWrapper({}, { swOrderDetailOnLoadingChange: onUpdateLoading });
+            await flushPromises();
+
+            expect(onUpdateLoading.mock.calls).toEqual([[true], [false]]);
+            expect(deprecations).not.toHaveTriggered('sw-order-detail.onUpdateLoading() is deprecated');
+        });
+    });
+
+    /**
+     * @characterization
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])('puts the order into loading while the custom field sets load', async () => {
+        let resolveCustomFieldSets = () => {};
+        const getCustomFieldSets = () =>
+            new Promise((resolve) => {
+                resolveCustomFieldSets = resolve;
+            });
+        wrapper = await createWrapper({}, { customFieldDataProviderService: { getCustomFieldSets } });
+
+        expect(Shopware.Store.get('swOrderDetail').loading.order).toBe(true);
+
+        resolveCustomFieldSets([]);
+        await flushPromises();
+
+        expect(Shopware.Store.get('swOrderDetail').loading.order).toBe(false);
+    });
+
+    it.activeFeatureFlags(['v6.8.0.0'])('should render the delivery card without a shipping cost field', async () => {
+        global.activeAclRoles = ['order.editor'];
+        wrapper = await createWrapper();
+
+        expect(wrapper.find('.sw-order-detail-details__shipping-cost').exists()).toBe(false);
+        expect(wrapper.find(deliveryCardSelector).exists()).toBe(true);
+    });
+
     it('should render a single delivery card for an order with one shipment', async () => {
         global.activeAclRoles = ['order.editor'];
         wrapper = await createWrapper();
@@ -429,4 +530,45 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
         expect(wrapper.vm.order.internalComment).toBe('This is a longtext');
         expect(wrapper.emitted('save-and-recalculate')).toBeFalsy();
     });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/3280
+     */
+    it('should use the primary transaction of the order transactions', async () => {
+        const transactions = createTransactions();
+        Shopware.Store.get('swOrderDetail').order = {
+            ...orderMock,
+            transactions,
+            primaryOrderTransactionId: 'transaction-2',
+            primaryOrderTransaction: { ...transactions[2] },
+        };
+        wrapper = await createWrapper();
+
+        expect(wrapper.find('sw-entity-single-select-stub[entity="payment_method"]').attributes('value')).toBe(
+            'payment-method-2',
+        );
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/3280
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should use the primary transaction of the order transactions with v6.8.0.0',
+        async () => {
+            const transactions = createTransactions();
+            Shopware.Store.get('swOrderDetail').order = {
+                ...orderMock,
+                transactions,
+                primaryOrderTransactionId: 'transaction-2',
+                primaryOrderTransaction: { ...transactions[2] },
+            };
+            wrapper = await createWrapper();
+
+            expect(wrapper.find('sw-entity-single-select-stub[entity="payment_method"]').attributes('value')).toBe(
+                'payment-method-2',
+            );
+        },
+    );
 });

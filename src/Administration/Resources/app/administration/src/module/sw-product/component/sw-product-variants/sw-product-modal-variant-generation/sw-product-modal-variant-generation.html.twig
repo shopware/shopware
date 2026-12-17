@@ -164,6 +164,7 @@
     class="sw-product-modal-variant-generation sw-product-modal-variant-generation__upload_files"
     @modal-close="$emit('modal-close')"
 >
+    {% block sw_product_modal_variant_generation_upload_info_box %}
     <div class="sw-product-modal-variant-generation__infoBox">
         {{ $t('sw-product.variations.configuratorModal.uploadInfoBoxHeader') }}
         <div class="sw-product-modal-variant-generation__infoBoxContent">
@@ -178,6 +179,7 @@
             {{ $t('sw-product.variations.configuratorModal.uploadInfoBoxDeleteLabel', { count: variantGenerationQueue.deleteQueue.length }, variantGenerationQueue.deleteQueue.length) }}
         </div>
     </div>
+    {% endblock %}
 
     <template v-if="variantGenerationQueue.createQueue.length > 0">
         <div class="sw-product-modal-variant-generation__upload-card">

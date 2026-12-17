@@ -46,6 +46,8 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
     }
 
     async function createWrapper(additionalOptions = {}, productFeatureSet = {}) {
+        const { provide = {}, ...globalOptions } = additionalOptions;
+
         return mount(
             await wrapTestComponent('sw-settings-product-feature-sets-modal', {
                 sync: true,
@@ -63,9 +65,6 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
                             </div>
                         `,
                         },
-                        'sw-radio-field': await wrapTestComponent('sw-radio-field', {
-                            sync: true,
-                        }),
                         'sw-base-field': await wrapTestComponent('sw-base-field'),
                         'sw-simple-search-field': await wrapTestComponent('sw-simple-search-field'),
                         'sw-data-grid': await wrapTestComponent('sw-data-grid'),
@@ -119,8 +118,9 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
                                 },
                             }),
                         },
+                        ...provide,
                     },
-                    ...additionalOptions,
+                    ...globalOptions,
                 },
                 props: {
                     productFeatureSet: {
@@ -146,19 +146,24 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
         await wrapper.setData(returnPageConfigDataObject({ showPageOne: true }));
         await flushPromises();
 
-        const optionsContainer = wrapper.findComponent('.sw-settings-product-feature-sets-modal__options');
+        const options = wrapper.findAll('.sw-settings-product-feature-sets-modal__options input[type="radio"]');
 
-        expect(optionsContainer.props().options).toHaveLength(4);
-
-        // Check wether all possible feature types are shown
-        [
+        expect(options.map((option) => option.element.value)).toEqual([
             'property',
             'customField',
             'product',
             'referencePrice',
-        ].forEach((type) => {
-            expect(optionsContainer.props().options.filter((option) => option.value === type)).toHaveLength(1);
-        });
+        ]);
+    });
+
+    it('disables the reference price once the feature set contains it', async () => {
+        const wrapper = await createWrapper({}, { features: [{ type: 'referencePrice' }] });
+        await wrapper.setData(returnPageConfigDataObject({ showPageOne: true }));
+        await flushPromises();
+
+        const referencePrice = wrapper.get('.sw-settings-product-feature-sets-modal__options input[value="referencePrice"]');
+
+        expect(referencePrice.element.disabled).toBe(true);
     });
 
     it('contains the custom field list', async () => {
@@ -276,5 +281,192 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
 
         expect(selectItemMock).toHaveBeenCalledTimes(1);
         expect(selectItemMock).toHaveBeenCalledWith(true, { id: 'prop-id-2', name: 'prop-2' });
+    });
+
+    it('should search custom fields by the label shown in the grid', async () => {
+        const search = jest.fn(() => Promise.resolve([]));
+        const wrapper = await createWrapper({
+            provide: {
+                repositoryFactory: {
+                    create: () => ({ search }),
+                },
+            },
+        });
+        await flushPromises();
+
+        await wrapper.setData(returnPageConfigDataObject({ showCustomField: true }));
+        await flushPromises();
+        search.mockClear();
+
+        const searchField = wrapper.findComponent('.sw-simple-search-field');
+        await searchField.vm.$emit('update:value', 'Shown label');
+        await searchField.vm.$emit('search-term-change', 'Shown label');
+        await flushPromises();
+
+        const customFieldSearch = search.mock.calls.find(([criteria]) => criteria.sortings.some((s) => s.field === 'type'));
+        expect(customFieldSearch).toBeDefined();
+
+        const parsed = JSON.stringify(customFieldSearch[0].parse());
+        expect(parsed).toContain('config.label');
+        expect(parsed).toContain('Shown label');
+        expect(customFieldSearch[0].term).toBeNull();
+        expect(customFieldSearch[0].queries).toEqual(
+            expect.arrayContaining([
+                { score: 250, query: { type: 'contains', field: 'name', value: 'Shown label' } },
+                { score: 250, query: { type: 'contains', field: 'type', value: 'Shown label' } },
+            ]),
+        );
+    });
+
+    it('should keep the chosen page size when searching custom fields', async () => {
+        const search = jest.fn((criteria) => {
+            const isCustomFieldSearch = criteria.sortings.some((s) => s.field === 'type');
+            return Promise.resolve(Object.assign([], { total: isCustomFieldSearch ? 50 : 0 }));
+        });
+        const wrapper = await createWrapper({
+            provide: {
+                repositoryFactory: {
+                    create: () => ({ search }),
+                },
+            },
+        });
+        await flushPromises();
+
+        await wrapper.setData(returnPageConfigDataObject({ showCustomField: true }));
+        await flushPromises();
+
+        await wrapper.findComponent({ name: 'sw-pagination' }).vm.$emit('page-change', { page: 3, limit: 25 });
+        await flushPromises();
+        search.mockClear();
+
+        const searchField = wrapper.findComponent('.sw-simple-search-field');
+        await searchField.vm.$emit('update:value', 'Shown label');
+        await searchField.vm.$emit('search-term-change', 'Shown label');
+        await flushPromises();
+
+        const customFieldSearch = search.mock.calls.find(([criteria]) => criteria.sortings.some((s) => s.field === 'type'));
+        expect(customFieldSearch).toBeDefined();
+        expect(customFieldSearch[0].limit).toBe(25);
+        expect(customFieldSearch[0].page).toBe(1);
+    });
+
+    describe('custom field search ranking', () => {
+        const session = Shopware.Store.get('session');
+        let previousLocale;
+        let previousFallbackLocale;
+
+        beforeEach(() => {
+            previousLocale = session.currentLocale;
+            previousFallbackLocale = Shopware.Context.app.fallbackLocale;
+            session.setAdminLocaleState({ locales: ['de-DE', 'en-GB', 'nl-NL'], locale: 'de-DE', languageId: '' });
+            Shopware.Context.app.fallbackLocale = 'en-GB';
+        });
+
+        afterEach(() => {
+            session.setAdminLocaleState({ locales: [previousLocale], locale: previousLocale, languageId: '' });
+            Shopware.Context.app.fallbackLocale = previousFallbackLocale;
+        });
+
+        async function searchCustomFields(term) {
+            const search = jest.fn(() => Promise.resolve([]));
+            const wrapper = await createWrapper({
+                provide: {
+                    repositoryFactory: {
+                        create: () => ({ search }),
+                    },
+                },
+            });
+            await flushPromises();
+
+            await wrapper.setData(returnPageConfigDataObject({ showCustomField: true }));
+            await flushPromises();
+            search.mockClear();
+
+            const searchField = wrapper.findComponent('.sw-simple-search-field');
+            await searchField.vm.$emit('update:value', term);
+            await searchField.vm.$emit('search-term-change', term);
+            await flushPromises();
+
+            const customFieldSearch = search.mock.calls.find(([criteria]) =>
+                criteria.sortings.some((s) => s.field === 'type'),
+            );
+
+            return customFieldSearch[0];
+        }
+
+        const fields = [
+            'name',
+            'type',
+            'config.label.de-DE',
+            'config.label.en-GB',
+        ];
+
+        it('should rank exact matches above partial matches and sort by score first', async () => {
+            const criteria = await searchCustomFields('Material');
+
+            expect(criteria.sortings.map(({ field, order }) => ({ field, order }))).toEqual([
+                { field: '_score', order: 'DESC' },
+                { field: 'type', order: 'DESC' },
+            ]);
+            expect(criteria.queries).toEqual(
+                fields.flatMap((field) => [
+                    { score: 500, query: { type: 'equals', field, value: 'Material' } },
+                    { score: 250, query: { type: 'contains', field, value: 'Material' } },
+                ]),
+            );
+        });
+
+        it('should also match the single words of a multi-word term with a lower score', async () => {
+            const criteria = await searchCustomFields('  Material thickness ');
+
+            expect(criteria.queries).toEqual(
+                fields.flatMap((field) => [
+                    { score: 500, query: { type: 'equals', field, value: 'Material thickness' } },
+                    { score: 250, query: { type: 'contains', field, value: 'Material thickness' } },
+                    { score: 80, query: { type: 'contains', field, value: 'Material' } },
+                    { score: 80, query: { type: 'contains', field, value: 'thickness' } },
+                ]),
+            );
+        });
+
+        it('should not search the labels of other locales', async () => {
+            const criteria = await searchCustomFields('Material');
+
+            expect(JSON.stringify(criteria.parse())).not.toContain('nl-NL');
+        });
+
+        it('should search the label once when the admin locale is the fallback locale', async () => {
+            session.setAdminLocaleState({ locales: ['en-GB'], locale: 'en-GB', languageId: '' });
+
+            const criteria = await searchCustomFields('Material');
+
+            expect(criteria.queries).toEqual(
+                [
+                    'name',
+                    'type',
+                    'config.label.en-GB',
+                ].flatMap((field) => [
+                    { score: 500, query: { type: 'equals', field, value: 'Material' } },
+                    { score: 250, query: { type: 'contains', field, value: 'Material' } },
+                ]),
+            );
+        });
+
+        it('should only search the label of the admin locale when no fallback locale is set', async () => {
+            Shopware.Context.app.fallbackLocale = null;
+
+            const criteria = await searchCustomFields('Material');
+
+            expect(criteria.queries).toEqual(
+                [
+                    'name',
+                    'type',
+                    'config.label.de-DE',
+                ].flatMap((field) => [
+                    { score: 500, query: { type: 'equals', field, value: 'Material' } },
+                    { score: 250, query: { type: 'contains', field, value: 'Material' } },
+                ]),
+            );
+        });
     });
 });

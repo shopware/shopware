@@ -177,7 +177,10 @@ return static function (ContainerConfigurator $container): void {
         ->tag('kernel.event_subscriber');
 
     $services->set(McpExceptionListener::class)
-        ->args([service(McpOAuthMetadata::class)])
+        ->args([
+            service(McpOAuthMetadata::class),
+            param('kernel.debug'),
+        ])
         ->tag('kernel.event_subscriber');
 
     $services->set(McpOAuthMetadata::class)
@@ -577,19 +580,31 @@ return static function (ContainerConfigurator $container): void {
         ->tag('mcp.resource');
 
     $services->set(SalesChannelListResource::class)
-        ->args([service('sales_channel.repository')])
+        ->args([
+            service('sales_channel.repository'),
+            service(McpContextProvider::class),
+        ])
         ->tag('mcp.resource');
 
     $services->set(CurrencyListResource::class)
-        ->args([service('currency.repository')])
+        ->args([
+            service('currency.repository'),
+            service(McpContextProvider::class),
+        ])
         ->tag('mcp.resource');
 
     $services->set(LanguageListResource::class)
-        ->args([service('language.repository')])
+        ->args([
+            service('language.repository'),
+            service(McpContextProvider::class),
+        ])
         ->tag('mcp.resource');
 
     $services->set(StateMachineResource::class)
-        ->args([service('state_machine.repository')])
+        ->args([
+            service('state_machine.repository'),
+            service(McpContextProvider::class),
+        ])
         ->tag('mcp.resource');
 
     $services->set(ExtensionsResource::class)

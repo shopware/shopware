@@ -38,6 +38,9 @@ class ProductCrossSellingHydrator extends EntityHydrator
         if (isset($row[$root . '.productId'])) {
             $entity->productId = Uuid::fromBytesToHex($row[$root . '.productId']);
         }
+        if (isset($row[$root . '.productVersionId'])) {
+            $entity->productVersionId = Uuid::fromBytesToHex($row[$root . '.productVersionId']);
+        }
         if (isset($row[$root . '.productStreamId'])) {
             $entity->productStreamId = Uuid::fromBytesToHex($row[$root . '.productStreamId']);
         }
@@ -50,8 +53,7 @@ class ProductCrossSellingHydrator extends EntityHydrator
         $entity->product = $this->manyToOne($row, $root, $definition->getField('product'), $context);
         $entity->productStream = $this->manyToOne($row, $root, $definition->getField('productStream'), $context);
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context);
 
         return $entity;
     }

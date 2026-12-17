@@ -130,27 +130,24 @@ class CriteriaQueryBuilder
                 continue;
             }
 
+            if ($this->hasGroupBy($criteria, $query)) {
+                if (!\in_array($sorting->getField(), ['product.cheapestPrice', 'cheapestPrice'], true)
+                    || $criteria->hasState(Criteria::STATE_SORTING_RANKED_GROUPING)
+                ) {
+                    if ($sorting->getDirection() === FieldSorting::ASCENDING) {
+                        $accessor = 'MIN(' . $accessor . ')';
+                    } else {
+                        $accessor = 'MAX(' . $accessor . ')';
+                    }
+                } else {
+                    $accessor = 'MIN(' . $accessor . ')';
+                }
+            }
+
             if ($sorting->getNaturalSorting()) {
                 $query->addOrderBy('LENGTH(' . $accessor . ')', $sorting->getDirection());
             }
 
-            if (!$this->hasGroupBy($criteria, $query)) {
-                $query->addOrderBy($accessor, $sorting->getDirection());
-
-                continue;
-            }
-
-            if (!\in_array($sorting->getField(), ['product.cheapestPrice', 'cheapestPrice'], true)
-                || $criteria->hasState(Criteria::STATE_SORTING_RANKED_GROUPING)
-            ) {
-                if ($sorting->getDirection() === FieldSorting::ASCENDING) {
-                    $accessor = 'MIN(' . $accessor . ')';
-                } else {
-                    $accessor = 'MAX(' . $accessor . ')';
-                }
-            } else {
-                $accessor = 'MIN(' . $accessor . ')';
-            }
             $query->addOrderBy($accessor, $sorting->getDirection());
         }
     }
@@ -216,7 +213,7 @@ class CriteriaQueryBuilder
             $criteria->addSorting(new FieldSorting(Criteria::SCORE_FIELD, FieldSorting::DESCENDING));
         }
 
-        $minScore = array_map(static fn (ScoreQuery $query) => $query->getScore(), $criteria->getQueries());
+        $minScore = array_map(static fn (ScoreQuery $query): float => $query->getScore(), $criteria->getQueries());
         \assert($minScore !== []);
 
         $minScore = min($minScore);

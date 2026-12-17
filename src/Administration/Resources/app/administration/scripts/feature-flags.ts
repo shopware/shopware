@@ -17,10 +17,15 @@ const featureRegistryCandidates = ['Core', 'core'].map((coreFolder) =>
 
 const VERSION_FLAG = /^V(\d+)_(\d+)_0_0$/;
 
-/** @private */
+/**
+ * @private
+ *
+ * `major` names the major the flag belongs to. Before #20863, `feature.yaml` said `major: true` for a flag of the
+ * next major, and the break check still reads that format from older commits.
+ */
 export type FeatureFlag = {
     name: string;
-    major?: string;
+    major?: string | boolean;
     default?: boolean;
 };
 
@@ -40,6 +45,18 @@ export type FeatureConfig = {
 };
 
 /**
+ * @private
+ *
+ * Where `feature.yaml` is in the platform repository, for reading it from a commit instead of a checkout.
+ */
+export const FEATURE_REGISTRY_IN_REPOSITORY = 'src/Core/Framework/Resources/config/packages/feature.yaml';
+
+/** @private */
+export function parseFeatureConfig(content: string): FeatureConfig {
+    return parse(content) as FeatureConfig;
+}
+
+/**
  * Loads the feature registry from `feature.yaml`. It reads the file on each call.
  *
  * @private
@@ -51,7 +68,7 @@ export function loadFeatureConfig(): FeatureConfig {
         throw new Error(`Cannot find the feature flag config, looked at:\n${featureRegistryCandidates.join('\n')}`);
     }
 
-    return parse(readFileSync(featureRegistryPath, 'utf8')) as FeatureConfig;
+    return parseFeatureConfig(readFileSync(featureRegistryPath, 'utf8'));
 }
 
 /**
@@ -97,32 +114,89 @@ export function versionOfFlag(flag: string): [major: number, minor: number] | nu
 /**
  * @private
  *
- * The flags that are on in the state of the next major: the version flag of the next major, which is the lowest
- * one that is still off, and every flag that names it as its `major`.
+ * Whether a flag is a version flag such as `v6.8.0.0`.
  */
-export function majorFlagsOf(config: FeatureConfig): string[] {
-    const flags = flagsOf(config);
-    const [nextMajor] = flags
-        .filter((flag) => flag.default !== true)
-        .flatMap(({ name }) => {
-            const version = versionOfFlag(name);
+export function isVersionFlag(flag: string): boolean {
+    return versionOfFlag(flag) !== null;
+}
 
-            return version ? [{ name, version }] : [];
+interface VersionFlag {
+    name: string;
+    version: [major: number, minor: number];
+    isReleased: boolean;
+}
+
+function versionFlagsOf(config: FeatureConfig): VersionFlag[] {
+    return flagsOf(config)
+        .flatMap((flag) => {
+            const version = versionOfFlag(flag.name);
+
+            return version ? [{ name: flag.name, version, isReleased: flag.default === true }] : [];
         })
         .sort((a, b) => a.version[0] - b.version[0] || a.version[1] - b.version[1]);
+}
 
-    if (nextMajor === undefined) {
-        throw new Error('feature.yaml has no version flag that is still off, so the next major is unknown.');
+/**
+ * The lowest version flag that is still off. Once every version flag is on, the flag after the newest one: it names
+ * no flag of `feature.yaml`, so the source checks no such flag yet.
+ */
+function nextMajorFlagOf(config: FeatureConfig): string {
+    const versionFlags = versionFlagsOf(config);
+    const nextMajor = versionFlags.find(({ isReleased }) => !isReleased);
+
+    if (nextMajor !== undefined) {
+        return nextMajor.name;
     }
 
+    const newest = versionFlags.at(-1);
+
+    if (newest === undefined) {
+        throw new Error('feature.yaml has no version flag, so the next major is unknown.');
+    }
+
+    const [major, minor] = newest.version;
+
+    return `v${major}.${minor + 1}.0.0`;
+}
+
+/**
+ * @private
+ *
+ * The flags that are on in the state of the next major: the version flag of the next major, see `nextMajorFlagOf`,
+ * and every flag that names it as its `major`, or that says `major: true` in the older format.
+ */
+export function majorFlagsOf(config: FeatureConfig): string[] {
+    const nextMajor = nextMajorFlagOf(config);
+    const belongsToNextMajor = ({ name, major }: FeatureFlag): boolean =>
+        typeof major === 'string' ? isSameFlag(major, nextMajor) : major === true && !isVersionFlag(name);
+
     return [
-        nextMajor.name,
-        ...flags.filter(({ major }) => major !== undefined && isSameFlag(major, nextMajor.name)).map(({ name }) => name),
+        nextMajor,
+        ...flagsOf(config)
+            .filter(belongsToNextMajor)
+            .map(({ name }) => name),
     ];
 }
 
-function isVersionFlag(flag: string): boolean {
-    return versionOfFlag(flag) !== null;
+/**
+ * @private
+ *
+ * The flags of a released major, which are on in every state: the version flags that are on by default, such as
+ * `v6.7.0.0`, and every flag that names one of them as its `major`, because the PHP side switches it on with it.
+ */
+export function releasedFlagsOf(config: FeatureConfig): string[] {
+    const released = versionFlagsOf(config)
+        .filter(({ isReleased }) => isReleased)
+        .map(({ name }) => name);
+    const belongsToReleasedMajor = ({ major }: FeatureFlag): boolean =>
+        typeof major === 'string' && released.some((flag) => isSameFlag(flag, major));
+
+    return [
+        ...released,
+        ...flagsOf(config)
+            .filter(belongsToReleasedMajor)
+            .map(({ name }) => name),
+    ];
 }
 
 function isTrue(value: string | undefined): boolean {

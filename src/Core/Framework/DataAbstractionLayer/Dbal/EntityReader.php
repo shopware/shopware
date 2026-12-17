@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
@@ -18,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
@@ -27,6 +29,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ParentAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ParentFkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
@@ -70,7 +73,8 @@ class EntityReader implements EntityReaderInterface
         private readonly SqlQueryParser $parser,
         private readonly CriteriaQueryBuilder $criteriaQueryBuilder,
         private readonly LoggerInterface $logger,
-        private readonly CriteriaFieldsResolver $criteriaFieldsResolver
+        private readonly CriteriaFieldsResolver $criteriaFieldsResolver,
+        private readonly ?ContainerInterface $projections = null,
     ) {
     }
 
@@ -134,6 +138,51 @@ class EntityReader implements EntityReaderInterface
     }
 
     /**
+     * @param array<string, mixed> $fieldsForPartialLoading
+     */
+    private function hasInheritedToManyField(EntityDefinition $definition, array $fieldsForPartialLoading): bool
+    {
+        if (!$definition->isInheritanceAware()) {
+            return false;
+        }
+
+        foreach (array_keys($fieldsForPartialLoading) as $propertyName) {
+            $field = $definition->getFields()->get($propertyName);
+
+            if (($field instanceof OneToManyAssociationField || $field instanceof ManyToManyAssociationField) && $field->is(Inherited::class)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<string, mixed> $fieldsForPartialLoading
+     *
+     * @return array<string, mixed>
+     */
+    private function addParentIdForInheritedToManyFields(EntityDefinition $definition, array $fieldsForPartialLoading): array
+    {
+        if ($this->hasInheritedToManyField($definition, $fieldsForPartialLoading)) {
+            $parentFkField = $definition->getFields()->filterInstance(ParentFkField::class)->first();
+            if ($parentFkField instanceof Field) {
+                $fieldsForPartialLoading[$parentFkField->getPropertyName()] = [];
+            }
+        }
+
+        foreach ($fieldsForPartialLoading as $propertyName => $nestedFields) {
+            $field = $definition->getFields()->get($propertyName);
+
+            if (($field instanceof ManyToOneAssociationField || $field instanceof OneToOneAssociationField) && \is_array($nestedFields) && $nestedFields !== []) {
+                $fieldsForPartialLoading[$propertyName] = $this->addParentIdForInheritedToManyFields($field->getReferenceDefinition(), $nestedFields);
+            }
+        }
+
+        return $fieldsForPartialLoading;
+    }
+
+    /**
      * @param EntityCollection<Entity> $collection
      * @param array<string, mixed> $fieldsForPartialLoading
      *
@@ -159,7 +208,11 @@ class EntityReader implements EntityReaderInterface
         // Do not re-use `$isPartialLoading` here, as this method could be called for associations
         // and only the initial call is relevant for marking the whole read as partial
         if ($fieldsForPartialLoading !== []) {
-            $fields = $definition->getFields()->filter(static function (Field $field) use (&$fieldsForPartialLoading) {
+            if ($context->considerInheritance()) {
+                $fieldsForPartialLoading = $this->addParentIdForInheritedToManyFields($definition, $fieldsForPartialLoading);
+            }
+
+            $fields = $definition->getFields()->filter(static function (Field $field) use (&$fieldsForPartialLoading): bool {
                 if ($field->getFlag(PrimaryKey::class)) {
                     $fieldsForPartialLoading[$field->getPropertyName()] = [];
 
@@ -221,7 +274,7 @@ class EntityReader implements EntityReaderInterface
     ): void {
         $isPartial = $fieldsForPartialLoading !== [];
         $excludedFields = $criteria?->getExcludedFields() ?? [];
-        $filtered = $fields->filter(static function (Field $field) use ($isPartial, $fieldsForPartialLoading) {
+        $filtered = $fields->filter(static function (Field $field) use ($isPartial, $fieldsForPartialLoading): bool {
             if ($field->is(Runtime::class)) {
                 return false;
             }
@@ -248,6 +301,19 @@ class EntityReader implements EntityReaderInterface
         foreach ($filtered as $field) {
             // skip fields excluded via Criteria::excludeFields() (primary keys are always kept)
             if ($excludedFields !== [] && !$field->getFlag(PrimaryKey::class) && \in_array($field->getPropertyName(), $excludedFields, true)) {
+                continue;
+            }
+
+            $projected = $field->getFlag(Projected::class);
+            if ($projected !== null) {
+                $projection = $this->projections?->has($projected->serviceId)
+                    ? $this->projections->get($projected->serviceId)
+                    : null;
+                if (!$projection instanceof Projection) {
+                    throw DataAbstractionLayerException::invalidProjection($projected->serviceId);
+                }
+                $projection->project($criteria, $definition, $field, $root, $query, $context);
+
                 continue;
             }
 
@@ -633,7 +699,7 @@ class EntityReader implements EntityReaderInterface
         if ($isInheritanceAware) {
             $parentIds = array_values(\array_filter($collection->map(static fn (Entity $entity) => $entity->get('parentId'))));
 
-            $ids = array_unique([...$ids, ...$parentIds]);
+            $ids = array_values(array_unique([...$ids, ...$parentIds]));
         }
 
         $fieldCriteria->addFilter(new EqualsAnyFilter($propertyAccessor, $ids));
@@ -736,7 +802,7 @@ class EntityReader implements EntityReaderInterface
         if ($isInheritanceAware) {
             $parentIds = array_values(\array_filter($collection->map(static fn (Entity $entity) => $entity->get('parentId'))));
 
-            $ids = array_unique([...$ids, ...$parentIds]);
+            $ids = array_values(array_unique([...$ids, ...$parentIds]));
         }
 
         $fieldCriteria->addFilter(
@@ -995,6 +1061,12 @@ class EntityReader implements EntityReaderInterface
             $orderBy = ' ORDER BY ' . implode(', ', $parts);
             $query->resetOrderBy();
         }
+
+        $limitQuery = null;
+        if ($fieldCriteria->getLimit() !== null) {
+            $limitQuery = $this->buildManyToManyLimitQuery(clone $query, $root, $localColumn, $referenceColumn, $parts);
+        }
+
         // order by is handled in group_concat
         // Order of IDs in criteria will determine result order, when no order by is given
         $fieldCriteria->resetSorting();
@@ -1006,9 +1078,7 @@ class EntityReader implements EntityReaderInterface
 
         $query->addGroupBy($root . '.' . $localColumn);
 
-        if ($fieldCriteria->getLimit() !== null) {
-            $limitQuery = $this->buildManyToManyLimitQuery($association);
-
+        if ($limitQuery !== null) {
             $params = [
                 '#source_column#' => EntityDefinitionQueryHelper::escape($association->getMappingLocalColumn()),
                 '#reference_column#' => EntityDefinitionQueryHelper::escape($association->getMappingReferenceColumn()),
@@ -1027,8 +1097,6 @@ class EntityReader implements EntityReaderInterface
                 )
             );
             $query->setParameter('limit', $fieldCriteria->getLimit());
-
-            $this->connection->executeStatement('SET @n = 0, @c = null');
         }
 
         $mapping = $query->executeQuery()->fetchAllKeyValue();
@@ -1227,7 +1295,7 @@ class EntityReader implements EntityReaderInterface
         $wrapper->andWhere($root . '.id IN (:rootIds)');
 
         $bytes = $collection->map(
-            static fn (Entity $entity) => Uuid::fromHexToBytes($entity->getUniqueIdentifier())
+            static fn (Entity $entity): string => Uuid::fromHexToBytes($entity->getUniqueIdentifier())
         );
 
         if ($definition->isInheritanceAware() && $context->considerInheritance()) {
@@ -1271,32 +1339,37 @@ class EntityReader implements EntityReaderInterface
         return $grouped;
     }
 
-    private function buildManyToManyLimitQuery(ManyToManyAssociationField $association): QueryBuilder
-    {
-        $table = EntityDefinitionQueryHelper::escape($association->getMappingDefinition()->getEntityName());
+    /**
+     * @param array<string> $orderByParts
+     */
+    private function buildManyToManyLimitQuery(
+        QueryBuilder $query,
+        string $table,
+        string $sourceColumn,
+        string $referenceColumn,
+        array $orderByParts
+    ): QueryBuilder {
+        $sourceAccessor = $table . '.' . $sourceColumn;
+        $referenceAccessor = $table . '.' . $referenceColumn;
 
-        $sourceColumn = EntityDefinitionQueryHelper::escape($association->getMappingLocalColumn());
-        $referenceColumn = EntityDefinitionQueryHelper::escape($association->getMappingReferenceColumn());
+        $windowOrderBy = implode(', ', [...$orderByParts, $referenceAccessor]);
 
-        $params = [
-            '#table#' => $table,
-            '#source_column#' => $sourceColumn,
-        ];
-
-        $query = new QueryBuilder($this->connection);
         $query->select(
-            str_replace(
-                array_keys($params),
-                array_values($params),
-                '@n:=IF(@c=#table#.#source_column#, @n+1, IF(@c:=#table#.#source_column#,1,1)) as id_count'
-            ),
-            $table . '.' . $referenceColumn,
-            $table . '.' . $sourceColumn,
+            "ROW_NUMBER() OVER (PARTITION BY {$sourceAccessor} ORDER BY {$windowOrderBy}) as position",
+            $referenceAccessor,
+            $sourceAccessor,
         );
-        $query->from($table, $table);
-        $query->orderBy($table . '.' . $sourceColumn);
 
-        return $query;
+        $limitQuery = new QueryBuilder($this->connection);
+        $limitQuery->select(
+            "ROW_NUMBER() OVER (PARTITION BY ranked.{$sourceColumn} ORDER BY MIN(ranked.position)) as id_count",
+            'ranked.' . $referenceColumn,
+            'ranked.' . $sourceColumn,
+        );
+        $limitQuery->from('(' . $query . ')', 'ranked');
+        $limitQuery->groupBy('ranked.' . $sourceColumn, 'ranked.' . $referenceColumn);
+
+        return $limitQuery;
     }
 
     private function buildOneToManyPropertyAccessor(EntityDefinition $definition, OneToManyAssociationField $association): string

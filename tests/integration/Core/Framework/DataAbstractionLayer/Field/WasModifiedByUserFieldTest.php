@@ -14,13 +14,13 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\VersionManager;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\DataAbstractionLayerFieldTestBehaviour;
 use Shopware\Core\Framework\Test\DataAbstractionLayer\Field\TestDefinition\WasModifiedByUserFieldDefinition;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Assert\WriteViolations;
 
 /**
  * @internal
@@ -216,11 +216,12 @@ class WasModifiedByUserFieldTest extends TestCase
         $id = Uuid::randomHex();
         $context = Context::createDefaultContext();
 
-        $this->expectException(WriteException::class);
-
-        $context->scope(Context::USER_SCOPE, function (Context $context) use ($id): void {
-            $this->entityRepository->create([['id' => $id, 'wasModifiedByUser' => false]], $context);
-        });
+        WriteViolations::assertRejectedAt(
+            ['/0/wasModifiedByUser' => null],
+            fn () => $context->scope(Context::USER_SCOPE, function (Context $context) use ($id): void {
+                $this->entityRepository->create([['id' => $id, 'wasModifiedByUser' => false]], $context);
+            })
+        );
     }
 
     public function testSystemScopeCannotExplicitlyWriteField(): void
@@ -228,10 +229,11 @@ class WasModifiedByUserFieldTest extends TestCase
         $id = Uuid::randomHex();
         $context = Context::createDefaultContext();
 
-        $this->expectException(WriteException::class);
-
-        $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($id): void {
-            $this->entityRepository->create([['id' => $id, 'wasModifiedByUser' => true]], $context);
-        });
+        WriteViolations::assertRejectedAt(
+            ['/0/wasModifiedByUser' => null],
+            fn () => $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($id): void {
+                $this->entityRepository->create([['id' => $id, 'wasModifiedByUser' => true]], $context);
+            })
+        );
     }
 }

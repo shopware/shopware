@@ -14,7 +14,6 @@ use Shopware\Core\Content\MeasurementSystem\Unit\ConvertedUnit;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Generator;
-use Twig\TwigFilter;
 
 /**
  * @internal
@@ -41,7 +40,6 @@ class MeasurementConvertUnitTwigFilterTest extends TestCase
         $filters = $this->filter->getFilters();
 
         static::assertCount(1, $filters);
-        static::assertInstanceOf(TwigFilter::class, $filters[0]);
         static::assertSame('sw_convert_unit', $filters[0]->getName());
     }
 

@@ -122,6 +122,27 @@ describe('withRetry', () => {
         assert.equal(operation.mock.callCount(), 1);
         assert.equal(sleep.mock.callCount(), 0);
     });
+
+    it('leaves the decision to the given predicate', async () => {
+        const operation = mock.fn(async () => {
+            throw networkError();
+        });
+        const sleep = mock.fn(async () => {});
+
+        await assert.rejects(
+            withRetry(
+                'request',
+                operation,
+                sleep,
+                [1, 1, 1],
+                () => {},
+                () => false,
+            ),
+            /failed after 1 attempt/,
+        );
+        assert.equal(operation.mock.callCount(), 1);
+        assert.equal(sleep.mock.callCount(), 0);
+    });
 });
 
 describe('fetchCodecovCommit', () => {

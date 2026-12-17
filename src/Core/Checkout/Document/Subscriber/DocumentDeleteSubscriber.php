@@ -148,7 +148,7 @@ class DocumentDeleteSubscriber implements EventSubscriberInterface
         }
 
         $dependentDocumentInformations = array_values(array_map(
-            function (DocumentEntity $document) {
+            function (DocumentEntity $document): string {
                 $id = $document->getId();
                 $type = Feature::silent('v6.9.0.0', static fn (): ?string => $document->getDocumentType()?->getTechnicalName()) ?? 'unknown';
                 $number = $document->getDocumentNumber() ?? 'unknown';

@@ -123,6 +123,12 @@ blocks
     sw_media_quickinfo_tags  [after v-if]
     sw_media_quickinfo_usage
 
+position-ids
+  sw-media-quickinfo-metadata  componentSection  host=sw-extension-component-section  block=sw_media_quickinfo_metadata_extension
+
+data-sets
+  sw-media-quickinfo__item  path=item
+
 refs
   inlineEditFieldAlt  -> sw-confirm-field  block=sw_media_quickinfo_metadata_content_base
   inlineEditFieldName  -> sw-confirm-field  block=sw_media_quickinfo_metadata_content_base

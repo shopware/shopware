@@ -75,4 +75,9 @@ blocks
 crossings
   v-if  sw_search_bar_results_empty_state -> sw_settings_search_view_live_search_results_search_grid
   v-if  sw_settings_search_view_live_search_results_search_grid -> sw_settings_search_view_live_search_results_no_result
+
+position-ids
+  sw-settings-search-live-search  card  host=mt-card  block=sw_settings_search_view_live_search_card
+  sw-settings-search-live-search__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_view_live_search_card
+  sw-settings-search-live-search__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_view_live_search_card
 ```

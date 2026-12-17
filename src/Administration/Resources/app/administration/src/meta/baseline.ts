@@ -2,9 +2,6 @@
  * @sw-package framework
  */
 
-import positionIdentifiers from './position-identifiers.json';
-import dataSetIds from './data-sets.json';
-
 const missingTests = [
     'src/app/adapter/view/sw-vue-devtools.ts',
     'src/app/component/media/sw-media-add-thumbnail-form/index.js',
@@ -86,7 +83,6 @@ const missingTests = [
     'src/app/component/utils/sw-step-item/index.js',
     'src/app/component/utils/sw-text-preview/index.js',
     'src/app/component/utils/sw-upload-listener/index.js',
-    'src/app/component/utils/sw-verify-user-modal/index.js',
     'src/app/component/utils/sw-vnode-renderer/index.js',
     'src/app/component/wizard/sw-wizard-dot-navigation/index.js',
     'src/app/component/wizard/sw-wizard-page/index.js',
@@ -103,7 +99,6 @@ const missingTests = [
     'src/app/plugin/sanitize.plugin.js',
     'src/app/route/index.js',
     'src/app/service/feature.service.ts',
-    'src/app/service/locale-to-language.service.js',
     'src/app/state/index.js',
     'src/core/adapter/view.adapter.ts',
     'src/core/data/ShopwareError.ts',
@@ -328,7 +323,6 @@ const missingTests = [
     'src/module/sw-first-run-wizard/view/sw-first-run-wizard-defaults/index.js',
     'src/module/sw-first-run-wizard/view/sw-first-run-wizard-finish/index.js',
     'src/module/sw-first-run-wizard/view/sw-first-run-wizard-mailer-base/index.js',
-    'src/module/sw-first-run-wizard/view/sw-first-run-wizard-mailer-local/index.js',
     'src/module/sw-first-run-wizard/view/sw-first-run-wizard-paypal-base/index.js',
     'src/module/sw-first-run-wizard/view/sw-first-run-wizard-paypal-credentials/index.js',
     'src/module/sw-first-run-wizard/view/sw-first-run-wizard-shopware-account/index.js',
@@ -395,7 +389,6 @@ const missingTests = [
     'src/module/sw-profile/extension/sw-admin-menu/index.js',
     'src/module/sw-profile/index.js',
     'src/module/sw-promotion-v2/component/discount/sw-promotion-v2-wizard-description/index.js',
-    'src/module/sw-promotion-v2/component/discount/sw-promotion-v2-wizard-discount-selection/index.js',
     'src/module/sw-promotion-v2/component/sw-promotion-v2-sales-channel-select/index.js',
     'src/module/sw-promotion-v2/default-search-configuration.js',
     'src/module/sw-promotion-v2/helper/promotion.helper.js',
@@ -499,4 +492,4 @@ const missingTests = [
 /**
  * @private
  */
-export { missingTests, positionIdentifiers, dataSetIds };
+export { missingTests };

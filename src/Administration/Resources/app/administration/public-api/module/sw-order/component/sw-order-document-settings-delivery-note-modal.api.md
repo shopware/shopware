@@ -5,7 +5,7 @@
 API report of component `sw-order-document-settings-delivery-note-modal` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-order-document-settings-delivery-note-modal  public  js
+component sw-order-document-settings-delivery-note-modal  public  js  [deprecated tag:v6.9.0]
   extends sw-order-document-settings-modal
   registered src/module/sw-order/index.js
   source src/module/sw-order/component/sw-order-document-settings-delivery-note-modal/index.js
@@ -26,6 +26,8 @@ data
 
 computed
   documentPreconditionsFulfilled: any
+  orderDeliveryId: any
+  shipmentOptions: any
 
 methods
   onCreateDocument(additionalAction?: any = false): any
@@ -48,6 +50,7 @@ blocks
       sw_order_document_settings_modal_form_file_upload_input  [inherited]
       sw_order_document_settings_modal_form_file_upload_toggle  [inherited]
     sw_order_document_settings_modal_form_first_row  [replaced] [deprecated tag:v6.9.0]
+      sw_order_document_settings_delivery_note_modal_shipment
       sw_order_document_settings_modal_form_document_date
       sw_order_document_settings_modal_form_document_delivery_date
       sw_order_document_settings_modal_form_document_number

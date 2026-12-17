@@ -60,7 +60,7 @@ class PresignedMediaUploadServiceTest extends TestCase
         $this->extensionValidator = $this->createMock(MediaFileExtensionValidator::class);
 
         $this->eventDispatcher->method('dispatch')->willReturnCallback(
-            static fn (object $event) => $event,
+            static fn (object $event): object => $event,
         );
     }
 

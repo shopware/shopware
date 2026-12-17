@@ -1,0 +1,35 @@
+{
+  "persona": "architecture",
+  "tier": "balanced",
+  "guides": [
+    "guides/hot-path-writes.md"
+  ],
+  "pr": {
+    "number": null,
+    "head_sha": "guide-hot-path-writes-catch",
+    "title": "fix(core): remove outdated cheapest price of former standalone variants",
+    "body": "A product indexed as a standalone product keeps its own cheapest price after it gets a parent. `CheapestPriceUpdater::update()` now clears the own cheapest price of the variants of every updated parent. Impact: one additional `UPDATE` query per `CheapestPriceUpdater::update()` call, covering all parents of the batch.",
+    "labels": [],
+    "author": "synthetic",
+    "author_association": "MEMBER",
+    "base_ref_name": "trunk",
+    "head_ref_name": "synthetic/guide-hot-path-writes-catch",
+    "additions": 88,
+    "deletions": 0,
+    "changed_files": 2
+  },
+  "diff_path": "diff.patch",
+  "files": [
+    "src/Core/Content/Product/DataAbstractionLayer/CheapestPriceUpdater.php",
+    "tests/integration/Core/Content/Product/DataAbstractionLayer/CheapestPrice/CheapestPriceUpdaterTest.php"
+  ],
+  "change_profile": {
+    "signals": [
+      "php_src",
+      "tests_changed"
+    ],
+    "guides": [
+      "hot-path-writes"
+    ]
+  }
+}

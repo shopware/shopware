@@ -21,7 +21,7 @@ props
   getSlotAddBlocker?: SlotAddBlockerResolver  [private]
   indexInParent?: number  default=null  [private]
   isMoveWithoutEffect?: (payload: MoveElementPayload) => boolean  [private]
-  languageId?: string  default=factory  [private]
+  languageIdChain?: string[]  default=factory  [private]
   mappingCandidates?: ContentSystemMappingCandidate[]  default=factory  [private]
   parentElementId?: string  default=null  [private]
   parentSlotName?: string  default=null  [private]
@@ -116,4 +116,7 @@ blocks
       sw_experience_studio_sidebar_tree_node_label  [after v-if] [private]
       sw_experience_studio_sidebar_tree_node_toggle  [private]
     sw_experience_studio_sidebar_tree_node_pending  [after v-if] [private]
+
+notes
+  unresolved options setup  [private]
 ```

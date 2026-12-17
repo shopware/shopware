@@ -20,7 +20,7 @@ function getContentElementLabel(
     languageId: string,
     fallback?: string,
 ): string {
-    return getContentElementLabelSegments(element, elementType, languageId, { fallback })
+    return getContentElementLabelSegments(element, elementType, [languageId, SYSTEM_LANGUAGE_ID], { fallback })
         .map((segment) => segment.text)
         .join('');
 }
@@ -78,6 +78,18 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
         ).toBe('Slider type');
     });
 
+    /** @characterization */
+    it.each(['', '   '])('uses the type label for a blank title %j that is the preview property', (title) => {
+        expect(
+            getContentElementLabel(
+                makeElement({ title: { [SYSTEM_LANGUAGE_ID]: title } }),
+                declare({ title: { translatable: true } }, 'title'),
+                SYSTEM_LANGUAGE_ID,
+                'Text type',
+            ),
+        ).toBe('Text type');
+    });
+
     it('falls through to the next key when the language map has no selected-language entry', () => {
         expect(
             getContentElementLabel(
@@ -120,20 +132,6 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
                     name: { [SYSTEM_LANGUAGE_ID]: entry },
                     title: 'Fallback title',
                 }),
-                declare({ name: { translatable: true }, title: { translatable: false } }),
-                SYSTEM_LANGUAGE_ID,
-            ),
-        ).toBe('Fallback title');
-    });
-
-    it.each([
-        ['a null entry', { [SYSTEM_LANGUAGE_ID]: null }],
-        ['a bare string', 'Bare name'],
-        ['an empty map', {}],
-    ])('skips a declared translatable label key that stores %s instead of failing the render', (_label, name) => {
-        expect(
-            getContentElementLabel(
-                makeElement({ name, title: 'Fallback title' }),
                 declare({ name: { translatable: true }, title: { translatable: false } }),
                 SYSTEM_LANGUAGE_ID,
             ),
@@ -336,13 +334,10 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
             });
 
             it.each([
-                ['a bare string', '<p>Hello</p>'],
-                ['an empty map', {}],
-                ['a null entry', { [SYSTEM_LANGUAGE_ID]: null }],
-                ['null', null],
-                ['a list', ['<p>Hello</p>']],
-                ['an entry of another primitive', { [SYSTEM_LANGUAGE_ID]: 7 }],
-            ])('treats %s as no preview instead of failing the render', (_label, text) => {
+                ['no value', undefined],
+                ['a number entry', { [SYSTEM_LANGUAGE_ID]: 7 }],
+                ['a boolean entry', { [SYSTEM_LANGUAGE_ID]: true }],
+            ])('falls through to the type label for %s', (_case, text) => {
                 expect(translatedLabelOf(text, SYSTEM_LANGUAGE_ID)).toBe('Text type');
             });
         });

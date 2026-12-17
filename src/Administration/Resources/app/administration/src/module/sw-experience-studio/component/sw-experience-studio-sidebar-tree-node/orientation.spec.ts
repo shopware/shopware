@@ -399,7 +399,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                 },
             } as unknown as ContentElementNode;
             wrapper = mountNode(element('box', 'Sw:Box', { content: [richText] }));
-            await wrapper.setProps({ languageId: Shopware.Context.api.systemLanguageId });
+            await wrapper.setProps({ languageIdChain: [Shopware.Context.api.systemLanguageId] });
 
             expect(nodeOf('rich').get(LABEL).text()).toBe('Welcome to the winter sale');
             expect(tooltipOf(nodeOf('rich').get(TYPE_ICON).element)).toBe('Rich text');

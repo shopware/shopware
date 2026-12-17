@@ -83,6 +83,7 @@ data
 
 computed
   activeLanguageId: string  [private]
+  activeLanguageIdChain: string[]  [private]
   activeLanguageName: string  [private]
   activeLayoutId: string | null  [private]
   allowCreate: boolean  [private]

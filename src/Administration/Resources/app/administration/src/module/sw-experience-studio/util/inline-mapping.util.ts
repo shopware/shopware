@@ -81,35 +81,54 @@ const BLOCK_TAGS = new Set([
  * @private
  */
 export function tokensToEditorHtml(text: string, tokens: ContentSystemInlineMappingToken[]): InlineMappingEditorValue {
-    let substituted = '';
-    let cursor = 0;
-
-    for (const token of tokens) {
+    const substituted = replaceInlineMappingTokens(text, tokens, (token) => {
         if (token.insideMarkup) {
-            continue;
+            return token.match;
         }
 
-        const offset = utf8ByteOffsetToUtf16Index(text, token.offset);
-        if (offset < cursor || text.slice(offset, offset + token.match.length) !== token.match) {
-            continue;
-        }
+        const replacement = document.createElement('span');
 
-        substituted += text.slice(cursor, offset);
         if (token.malformed) {
-            const literal = document.createElement('span');
-            literal.textContent = token.match;
-            substituted += literal.innerHTML;
-        } else {
-            const chip = document.createElement('span');
-            chip.setAttribute(MAPPING_TOKEN_ATTRIBUTE, token.path);
-            substituted += chip.outerHTML;
-        }
-        cursor = offset + token.match.length;
-    }
+            replacement.textContent = token.match;
 
-    substituted += text.slice(cursor);
+            return replacement.innerHTML;
+        }
+
+        replacement.setAttribute(MAPPING_TOKEN_ATTRIBUTE, token.path);
+
+        return replacement.outerHTML;
+    });
 
     return ensureBlockLevel(substituted);
+}
+
+/**
+ * Replaces the server-parsed token spans of a stored text. `replace` receives the token and its index in `tokens`.
+ * A span that does not hold its own `match` belongs to another text and leaves the text as it is.
+ *
+ * @private
+ */
+export function replaceInlineMappingTokens(
+    text: string,
+    tokens: ContentSystemInlineMappingToken[],
+    replace: (token: ContentSystemInlineMappingToken, index: number) => string,
+): string {
+    let replaced = '';
+    let cursor = 0;
+
+    tokens.forEach((token, index) => {
+        const start = utf8ByteOffsetToUtf16Index(text, token.offset);
+        const end = start + token.match.length;
+
+        if (start < cursor || text.slice(start, end) !== token.match) {
+            return;
+        }
+
+        replaced += text.slice(cursor, start) + replace(token, index);
+        cursor = end;
+    });
+
+    return replaced + text.slice(cursor);
 }
 
 /**

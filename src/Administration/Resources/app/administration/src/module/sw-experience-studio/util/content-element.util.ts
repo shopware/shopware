@@ -38,6 +38,21 @@ export function walkContentElements(
 }
 
 /**
+ * Ids of the element and all its descendants, in the order of `walkContentElements`.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function collectContentElementIds(element: ContentElementNode): string[] {
+    const ids: string[] = [];
+    walkContentElements([element], (node) => {
+        ids.push(node.id);
+    });
+
+    return ids;
+}
+
+/**
  * @private
  * @sw-package discovery
  */

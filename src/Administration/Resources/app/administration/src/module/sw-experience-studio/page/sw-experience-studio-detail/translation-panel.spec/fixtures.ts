@@ -91,6 +91,7 @@ export async function createWrapper(role: 'editor' | 'viewer' = 'editor') {
                     defaultLanguageId: english,
                     languageIds: [english, german],
                     languageNames: { [english]: 'English', [german]: 'German' },
+                    languageParentIds: { [english]: null, [german]: null },
                 },
                 frames: [english, german].map((languageId, index) => ({
                     id: index === 0 ? 'english-frame' : 'german-frame',

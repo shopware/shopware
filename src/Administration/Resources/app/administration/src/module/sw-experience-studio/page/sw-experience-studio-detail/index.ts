@@ -248,6 +248,8 @@ type ExperienceStudioDetailState = {
         defaultLanguageId: string;
         languageIds: string[];
         languageNames: Record<string, string>;
+        /** May name a language outside `languageIds`: the storefront inherits from an unassigned or inactive parent too. */
+        languageParentIds: Record<string, string | null>;
     } | null;
     previewLanguageRequestSequence: number;
     isLayoutPickerOpen: boolean;
@@ -417,6 +419,17 @@ export default Shopware.Component.wrapComponentConfig({
         activeLanguageName(): string {
             const languageId = this.activeLanguageId;
             return this.previewLanguageContext?.languageNames[languageId] ?? '';
+        },
+
+        /** The languages the storefront reads a translatable value in, in order, as `ContextFactory` builds them. */
+        activeLanguageIdChain(): string[] {
+            const languageId = this.activeLanguageId;
+            const systemLanguageId = anchorLanguageId();
+            if (languageId === systemLanguageId) {
+                return [systemLanguageId];
+            }
+            const parentLanguageId = this.previewLanguageContext?.languageParentIds[languageId];
+            return parentLanguageId ? [languageId, parentLanguageId, systemLanguageId] : [languageId, systemLanguageId];
         },
 
         previewLanguageOptions(): Array<{ value: string; label: string }> {
@@ -971,6 +984,9 @@ export default Shopware.Component.wrapComponentConfig({
                 defaultLanguageId: defaultLanguage.id,
                 languageIds: languages.map((language) => language.id),
                 languageNames: Object.fromEntries(languages.map((language) => [language.id, language.name] as const)),
+                languageParentIds: Object.fromEntries(
+                    languages.map((language) => [language.id, language.parentId ?? null] as const),
+                ),
             };
         },
 

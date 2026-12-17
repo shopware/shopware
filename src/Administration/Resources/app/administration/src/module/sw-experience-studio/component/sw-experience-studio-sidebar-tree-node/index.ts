@@ -6,9 +6,10 @@ import { type ContentElementLabelSegment, getContentElementLabelSegments } from 
 import { getInlineMappingLabel } from '../../util/element-mapping.util';
 import { countPendingMovesInto, type PendingElementOperation } from '../../util/pending-element-operation.util';
 import { translateContentSystemText } from '../../util/content-system-translation.util';
-import { walkContentElements } from '../../util/content-element.util';
+import { collectContentElementIds } from '../../util/content-element.util';
 import { announceHoveredDropZones, sidebarTreeDragState } from '../../util/sidebar-tree-drag-state.util';
 import type { ExperienceStudioElementTypeStore } from '../../store/experience-studio-element-type.store';
+import { usePreviewTextMappingTokens } from './use-preview-text-mapping-tokens';
 
 import template from './sw-experience-studio-sidebar-tree-node.html.twig';
 import './sw-experience-studio-sidebar-tree-node.scss';
@@ -81,9 +82,11 @@ export default Shopware.Component.wrapComponentConfig({
     ],
 
     props: {
-        languageId: {
-            type: String,
-            default: () => anchorLanguageId(),
+        /** Languages the element labels are read in, the selected one first. */
+        languageIdChain: {
+            type: Array as PropType<string[]>,
+            required: false,
+            default: () => [anchorLanguageId()],
         },
         element: {
             type: Object as PropType<ContentElementNode>,
@@ -154,6 +157,10 @@ export default Shopware.Component.wrapComponentConfig({
         'move-element',
     ],
 
+    setup(props) {
+        return { previewMappingTokens: usePreviewTextMappingTokens(props) };
+    },
+
     data(): {
         /** Set by a manual toggle or by anything that opens the element; `null` follows the default for the node. */
         expandedOverride: boolean | null;
@@ -189,9 +196,10 @@ export default Shopware.Component.wrapComponentConfig({
         labelSegments(): ContentElementLabelSegment[] {
             const type = this.elementTypeStore.getByName(this.contentElement.component);
 
-            return getContentElementLabelSegments(this.contentElement, type, this.languageId, {
+            return getContentElementLabelSegments(this.contentElement, type, this.languageIdChain, {
                 fallback: this.typeLabel,
                 resolveMappingLabel: (path) => getInlineMappingLabel(this.mappingCandidates, path, this.$te, this.$t),
+                tokens: this.previewMappingTokens,
             });
         },
 
@@ -484,12 +492,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         collectSubtreeIds(element: ContentElementNode): string[] {
-            const ids: string[] = [];
-            walkContentElements([element], (node) => {
-                ids.push(node.id);
-            });
-
-            return ids;
+            return collectContentElementIds(element);
         },
 
         /** Whether the element is this element itself or one of its descendants. */

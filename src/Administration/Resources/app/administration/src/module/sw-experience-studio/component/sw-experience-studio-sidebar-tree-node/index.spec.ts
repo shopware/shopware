@@ -4,6 +4,7 @@ import { getContentElementLabelSegments } from '../../util/content-element-label
 
 jest.mock('../../util/content-element-label.util', () => ({
     getContentElementLabelSegments: jest.fn(),
+    getInlineMappingPreviewText: () => null,
 }));
 
 const SYSTEM_LANGUAGE_ID = '2fbb5fe2e29a4d70aa5854ce7ce3e20b';
@@ -21,7 +22,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         labelMock.mockReturnValue([{ kind: 'text', text: 'Label' }]);
     });
 
-    it('labels the node using its selected language and the Administration type-label fallback', () => {
+    it('labels the node using its language chain and the Administration type-label fallback', () => {
         const headline = [{ kind: 'text', text: 'Headline' }];
         labelMock.mockReturnValue(headline);
         const contentElement = {
@@ -45,11 +46,11 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             computed.labelSegments.call({
                 contentElement,
                 elementTypeStore,
-                languageId: 'german',
+                languageIdChain: ['german', 'parent'],
                 typeLabel: 'Fließtext',
             }),
         ).toBe(headline);
-        expect(labelMock).toHaveBeenCalledWith(contentElement, textType, 'german', {
+        expect(labelMock).toHaveBeenCalledWith(contentElement, textType, ['german', 'parent'], {
             fallback: 'Fließtext',
             resolveMappingLabel: expect.any(Function) as unknown,
         });
@@ -59,7 +60,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         computed.labelSegments.call({
             contentElement: { id: 'element-1', component: 'Sw:Content:Text' },
             elementTypeStore: { getByName: () => null },
-            languageId: SYSTEM_LANGUAGE_ID,
+            languageIdChain: [SYSTEM_LANGUAGE_ID],
             typeLabel: 'Text',
             mappingCandidates: [{ path: 'product.name', label: 'mapping.productName' }],
             $te: (key: string) => key === 'mapping.productName',
@@ -92,11 +93,11 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         computed.labelSegments.call({
             contentElement,
             elementTypeStore: { getByName: () => null },
-            languageId: SYSTEM_LANGUAGE_ID,
+            languageIdChain: [SYSTEM_LANGUAGE_ID],
             typeLabel: undefined,
         });
 
-        expect(labelMock).toHaveBeenCalledWith(contentElement, null, SYSTEM_LANGUAGE_ID, {
+        expect(labelMock).toHaveBeenCalledWith(contentElement, null, [SYSTEM_LANGUAGE_ID], {
             fallback: undefined,
             resolveMappingLabel: expect.any(Function) as unknown,
         });

@@ -300,17 +300,45 @@ class ToolSearchTest extends TestCase
         static::assertNotContains('name:token', $search->search($tools, 'orders of last month', 10)[0]->matchedIn);
     }
 
-    public function testDropsAToolThatMatchesOnlyHalfOfTheWords(): void
+    public function testDropsAToolThatMatchesOnlyHalfOfTheWordsOfAShortQuery(): void
+    {
+        $tools = [
+            self::tool('acme-order-summary', 'Everything about one order: its payment status and delivery status.'),
+        ];
+        $search = new ToolSearch();
+
+        static::assertSame([], $search->search($tools, 'payment order maintenance window', 10));
+        static::assertSame(['acme-order-summary'], self::names($search->search($tools, 'payment status of an order', 10)));
+    }
+
+    public function testDropsAToolThatMatchesOnlyOneWordOfTheQuery(): void
     {
         $tools = [
             self::tool('acme-order-summary', 'Everything about one order: its payment status and delivery status.'),
             self::tool('acme-checkout-methods', 'Which payment methods a sales channel offers at checkout.'),
+            self::tool('acme-display-mode', 'Switches the storefront between light and dark display.'),
         ];
         $search = new ToolSearch();
 
         static::assertSame([], $search->search($tools, 'maintenance mode status', 10));
         static::assertSame([], $search->search($tools, 'check maintenance', 10));
         static::assertSame(['acme-order-summary'], self::names($search->search($tools, 'order status', 10)));
+    }
+
+    public function testFindsTheToolOfALongQueryThatMatchesOnlySomeOfItsWords(): void
+    {
+        $tools = [
+            self::tool('get_cart', 'Load a cart by id through the shared UCP cart capability.', ['id' => ['type' => 'string'], 'meta' => ['type' => 'object']]),
+            self::tool('get_order', 'Load an order by id through the shared UCP order capability.', ['id' => ['type' => 'string'], 'meta' => ['type' => 'object']]),
+            self::tool('acme-store-api-context', 'Read the current Store API sales-channel context for this MCP session.'),
+        ];
+        $search = new ToolSearch();
+
+        // Agents write long, keyword-heavy queries. The right tool matches several words of them, but not more than
+        // half: get_order does not match "retrieve", "details", "store" or "api".
+        $results = $search->search($tools, 'retrieve get order details by order id Store API order detail', 10);
+
+        static::assertSame('get_order', $results[0]->tool->name ?? null);
     }
 
     public function testIgnoresNumbers(): void

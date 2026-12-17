@@ -24,12 +24,23 @@ function item(overrides: Partial<ContentSystemLayoutOverviewItem>): ContentSyste
     };
 }
 
-async function createWrapper(props: Record<string, unknown>) {
+async function createWrapper(props: Record<string, unknown>, slots: Record<string, string> = {}) {
     const wrapper = shallowMount(await wrapTestComponent('sw-experience-studio-overview-card', { sync: true }), {
         props,
+        slots,
         global: {
             stubs: {
                 'mt-badge': { template: '<span><slot /></span>' },
+                'mt-checkbox': {
+                    props: ['label', 'modelValue'],
+                    emits: ['update:modelValue'],
+                    template: `<input
+                        type="checkbox"
+                        :aria-label="label"
+                        :checked="modelValue"
+                        @change="$emit('update:modelValue', $event.target.checked)"
+                    />`,
+                },
             },
         },
     });
@@ -89,10 +100,65 @@ describe('module/sw-experience-studio/component/sw-experience-studio-overview-ca
         { state: 'a selected', selected: true, pressed: 'true' },
         { state: 'an unselected', selected: false, pressed: 'false' },
     ])('sets aria-pressed $pressed for $state card', async ({ selected, pressed }) => {
-        const { wrapper } = await createWrapper({ item: item({ id: 'summer-sale' }), selected });
+        const { wrapper, find } = await createWrapper({ item: item({ id: 'summer-sale' }), selected });
 
-        expect(wrapper.attributes('aria-pressed')).toBe(pressed);
-        expect(wrapper.attributes('data-item-id')).toBe('summer-sale');
+        expect(find('body').attributes('aria-pressed')).toBe(pressed);
+        expect(find('body').attributes('data-item-id')).toBe('summer-sale');
         expect(wrapper.classes('is--selected')).toBe(selected);
+    });
+
+    /** @characterization */
+    it('has a checkbox for the actions on more than one item and the menu of the item', async () => {
+        const { wrapper, find } = await createWrapper(
+            { item: item({ id: 'summer-sale', name: 'Summer sale' }), allowCheck: true, checked: true },
+            { actions: '<button class="menu-stub">More</button>' },
+        );
+
+        expect(wrapper.classes('is--checked')).toBe(true);
+        expect(find('check').attributes('aria-label')).toBe('sw-experience-studio.overview.bulk.selectItem');
+        expect(find('check').attributes('data-check-item')).toBe('summer-sale');
+        expect((find('check').element as HTMLInputElement).checked).toBe(true);
+        expect(find('actions').find('.menu-stub').exists()).toBe(true);
+
+        await find('check').setValue(false);
+
+        expect(wrapper.emitted('check')).toEqual([[false]]);
+    });
+
+    /** @characterization */
+    it('has no checkbox and no place for a menu without them', async () => {
+        const { find } = await createWrapper({ item: item({}) });
+
+        expect(find('check').exists()).toBe(false);
+        expect(find('actions').exists()).toBe(false);
+    });
+
+    /**
+     * The grid selects and opens an item with the events of the button. A click on the checkbox or the menu does not
+     * select the item.
+     * @characterization
+     */
+    it('emits the click, double click and keys of its button, and not the ones of the checkbox or the menu', async () => {
+        const { wrapper, find } = await createWrapper(
+            { item: item({}), allowCheck: true },
+            { actions: '<button class="menu-stub">More</button>' },
+        );
+
+        await find('check').trigger('click');
+        await find('check').trigger('dblclick');
+        await find('actions').find('.menu-stub').trigger('click');
+        await find('actions').find('.menu-stub').trigger('keydown', { key: 'ArrowDown' });
+
+        expect(wrapper.emitted('click')).toBeUndefined();
+        expect(wrapper.emitted('dblclick')).toBeUndefined();
+        expect(wrapper.emitted('keydown')).toBeUndefined();
+
+        await find('body').trigger('click');
+        await find('body').trigger('dblclick');
+        await find('body').trigger('keydown', { key: 'ArrowRight' });
+
+        expect(wrapper.emitted('click')).toHaveLength(1);
+        expect(wrapper.emitted('dblclick')).toHaveLength(1);
+        expect((wrapper.emitted('keydown')![0][0] as KeyboardEvent).key).toBe('ArrowRight');
     });
 });

@@ -12,17 +12,28 @@ component sw-experience-studio-overview-grid  private  ts  [private]
   visibility-source export  [private]
 
 props
+  allowCheck?: boolean  default=false  [private]
+  checkedIds?: string[]  default=factory  [private]
+  hasActions?: boolean  default=false  [private]
   items: Item[]  [private]
   labels?: ContentSystemLayoutLabel[]  default=factory  [private]
   selectedId?: string | null  default=null  [private]
 
 emits
+  check(item: Item, checked: boolean)  [private]
+  check-page(checked: boolean)  [private]
   close-details()  [private]
   open(item: Item)  [private]
   select(item: Item, focusDetails: boolean)  [private]
 
+slots
+  bulk-actions  {}  block=sw_experience_studio_overview_grid_bulk  [private]
+  item-actions  { ...{ item } }  block=sw_experience_studio_overview_grid_cards  [private]
+
 blocks
   sw_experience_studio_overview_grid  [private]
+    sw_experience_studio_overview_grid_bulk  [private]
+    sw_experience_studio_overview_grid_cards  [after v-if] [private]
 
 refs
   root  -> div  block=sw_experience_studio_overview_grid  [private]

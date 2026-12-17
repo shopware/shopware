@@ -33,19 +33,50 @@ const summerSale = item('Summer sale');
 const inspiration = item('Inspiration');
 const imprint = item('Imprint', ['legal']);
 
-// The grid listens to the button of the card, see the card.
+// The card emits the events of its button, see the card.
 const cardStub = {
     props: [
         'item',
         'labels',
         'selected',
+        'allowCheck',
+        'checked',
     ],
-    template: `<button
-        type="button"
-        :data-item-id="item.id"
-        :data-labels="labels.map((label) => label.id).join(',')"
-        :aria-pressed="selected"
-    >{{ item.name }}</button>`,
+    emits: [
+        'click',
+        'dblclick',
+        'keydown',
+        'check',
+    ],
+    template: `<div class="card-stub" :data-checked="checked">
+        <button
+            type="button"
+            :data-item-id="item.id"
+            :data-labels="labels.map((label) => label.id).join(',')"
+            :aria-pressed="selected"
+            @click="$emit('click', $event)"
+            @dblclick="$emit('dblclick', $event)"
+            @keydown="$emit('keydown', $event)"
+        >{{ item.name }}</button>
+        <input
+            v-if="allowCheck"
+            type="checkbox"
+            :data-check-item="item.id"
+            :checked="checked"
+            @change="$emit('check', $event.target.checked)"
+        >
+        <slot name="actions" />
+    </div>`,
+};
+
+const checkboxStub = {
+    props: [
+        'modelValue',
+        'partial',
+    ],
+    emits: ['update:modelValue'],
+    template:
+        '<input type="checkbox" :checked="modelValue" :data-partial="partial" @change="$emit(\'update:modelValue\', $event.target.checked)">',
 };
 
 let wrapper: VueWrapper | null = null;
@@ -54,7 +85,7 @@ function focusedItemId(): string | undefined {
     return (document.activeElement as HTMLElement | null)?.dataset.itemId;
 }
 
-async function createWrapper(props: Record<string, unknown> = {}) {
+async function createWrapper(props: Record<string, unknown> = {}, slots: Record<string, string> = {}) {
     const mounted = mount(await wrapTestComponent('sw-experience-studio-overview-grid', { sync: true }), {
         props: {
             items: [
@@ -64,8 +95,9 @@ async function createWrapper(props: Record<string, unknown> = {}) {
             ],
             ...props,
         },
+        slots,
         attachTo: document.body,
-        global: { stubs: { 'sw-experience-studio-overview-card': cardStub } },
+        global: { stubs: { 'sw-experience-studio-overview-card': cardStub, 'mt-checkbox': checkboxStub } },
     });
     wrapper = mounted;
 
@@ -186,6 +218,68 @@ describe('module/sw-experience-studio/component/sw-experience-studio-overview-gr
         await card('summer-sale').trigger('keydown', { key: 'Escape' });
 
         expect(grid.emitted('close-details') ?? []).toHaveLength(closed);
+    });
+
+    /** @characterization */
+    it('shows the actions for the checked items over the cards, with the checkbox of the page', async () => {
+        const slots = { 'bulk-actions': '<span class="bulk-actions-stub">Bulk actions</span>' };
+        const { wrapper: unchecked } = await createWrapper({ allowCheck: true }, slots);
+
+        expect(unchecked.find('.sw-experience-studio-overview-grid__bulk').exists()).toBe(false);
+        expect(unchecked.findAll('[data-check-item]')).toHaveLength(3);
+        unchecked.unmount();
+
+        const { wrapper: grid } = await createWrapper(
+            { allowCheck: true, checkedIds: ['inspiration', 'other-page'] },
+            slots,
+        );
+        const bulk = grid.get('.sw-experience-studio-overview-grid__bulk');
+
+        expect(bulk.find('.bulk-actions-stub').exists()).toBe(true);
+        expect(bulk.get('[data-check-page]').attributes('data-partial')).toBe('true');
+        expect(grid.findAll('.card-stub').map((card) => card.attributes('data-checked'))).toEqual([
+            'false',
+            'true',
+            'false',
+        ]);
+    });
+
+    /** @characterization */
+    it('checks an item with its checkbox and all items of the page with the checkbox of the page', async () => {
+        const { wrapper: grid } = await createWrapper({ allowCheck: true, checkedIds: ['inspiration'] });
+
+        await grid.get<HTMLInputElement>('[data-check-item="imprint"]').setValue(true);
+        await grid.get<HTMLInputElement>('[data-check-page]').setValue(true);
+
+        expect(grid.emitted('check')).toEqual([
+            [
+                imprint,
+                true,
+            ],
+        ]);
+        expect(grid.emitted('check-page')).toEqual([[true]]);
+        expect(grid.emitted('select')).toBeUndefined();
+    });
+
+    /** @characterization */
+    it('puts the actions of each item into its card', async () => {
+        const slots = {
+            'item-actions':
+                '<template #item-actions="{ item }"><span class="item-actions-stub">{{ item.name }}</span></template>',
+        };
+        const { wrapper: withActions } = await createWrapper({ hasActions: true }, slots);
+
+        expect(withActions.findAll('.item-actions-stub').map((actions) => actions.text())).toEqual([
+            'Summer sale',
+            'Inspiration',
+            'Imprint',
+        ]);
+        withActions.unmount();
+
+        const { wrapper: withoutActions } = await createWrapper({}, slots);
+
+        expect(withoutActions.find('.item-actions-stub').exists()).toBe(false);
+        expect(withoutActions.find('[data-check-item]').exists()).toBe(false);
     });
 
     /**

@@ -7,9 +7,14 @@ import type { LayoutOverviewItemDescription } from '../../util/layout-overview-i
 import { getLabelsOfItem } from '../../util/layout-overview-label.util';
 
 /**
- * One item of the Overview in the grid: a button with the picture of the item, its name, whether it is a default, its
- * kind, its status, one more fact and its labels. The grid listens to the button: a click selects the item, a double
- * click opens it.
+ * One item of the Overview in the grid: the picture of the item, its name, whether it is a default, its kind, its
+ * status, one more fact and its labels. A button with the name covers the whole card, and the card emits its `click`,
+ * `dblclick` and `keydown`: the grid selects the item with a click, and opens it with a double click.
+ *
+ * With `allowCheck`, a checkbox at the top left corner checks the item for the actions on more than one item. The
+ * slot `actions` takes the menu of the item, next to the name. The checkbox and the menu are above the button, so a
+ * click on them does not select the item. Both show while the pointer is over the card or the focus is in it, and the
+ * checkbox also while the item is checked.
  *
  * The card is a design of the Experience Studio that Meteor has no component for yet.
  *
@@ -35,6 +40,23 @@ export default Shopware.Component.wrapComponentConfig({
             required: false,
             default: false,
         },
+        allowCheck: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
+        checked: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
+    },
+
+    emits: {
+        click: (event: MouseEvent) => event instanceof MouseEvent,
+        dblclick: (event: MouseEvent) => event instanceof MouseEvent,
+        keydown: (event: KeyboardEvent) => event instanceof KeyboardEvent,
+        check: (checked: boolean) => typeof checked === 'boolean',
     },
 
     computed: {

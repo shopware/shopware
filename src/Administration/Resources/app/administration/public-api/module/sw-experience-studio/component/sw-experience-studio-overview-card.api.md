@@ -12,9 +12,20 @@ component sw-experience-studio-overview-card  private  ts  [private]
   visibility-source export  [private]
 
 props
+  allowCheck?: boolean  default=false  [private]
+  checked?: boolean  default=false  [private]
   item: ContentSystemLayoutOverviewItem  [private]
   labels?: ContentSystemLayoutLabel[]  default=factory  [private]
   selected?: boolean  default=false  [private]
+
+emits
+  check(checked: boolean)  [private]
+  click(event: MouseEvent)  [private]
+  dblclick(event: MouseEvent)  [private]
+  keydown(event: KeyboardEvent)  [private]
+
+slots
+  actions  {}  block=sw_experience_studio_overview_card_actions  [private]
 
 computed
   description: LayoutOverviewItemDescription  [private]
@@ -22,6 +33,8 @@ computed
 
 blocks
   sw_experience_studio_overview_card  [private]
+    sw_experience_studio_overview_card_actions  [private]
     sw_experience_studio_overview_card_body  [private]
+    sw_experience_studio_overview_card_check  [private]
     sw_experience_studio_overview_card_picture  [private]
 ```

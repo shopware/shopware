@@ -163,10 +163,43 @@
                     :items="page.items"
                     :labels="labels"
                     :selected-id="selectedItem?.id ?? null"
+                    :checked-ids="selection.checkedIds"
+                    :allow-check="allowEdit"
+                    :has-actions="hasItemActions"
                     @select="selectItem"
                     @open="openInEditor"
                     @close-details="closeDetailsWithFocus"
-                />
+                    @check="checkItem"
+                    @check-page="checkPage"
+                >
+                    <template #bulk-actions>
+                        <sw-experience-studio-overview-bulk-bar
+                            :items="selection.checkedItems"
+                            :labels="labels"
+                            :workspaces="page.workspaces"
+                            @deselect="selection.clearChecked()"
+                            @item-labels-changed="changeItemLabels"
+                            @labels-changed="loadLabels"
+                            @items-changed="showChangedItems"
+                            @workspace-changed="showChangedWorkspace"
+                        />
+                    </template>
+
+                    <template #item-actions="{ item }">
+                        <sw-experience-studio-overview-item-menu
+                            :item="item"
+                            :workspaces="page.workspaces"
+                            :allow-add-to-workspace="allowEdit"
+                            :allow-copy="allowCreate"
+                            :allow-delete="allowDelete"
+                            :default-exists="hasDefaultOfKind(item)"
+                            @workspace-changed="showChangedWorkspace"
+                            @copied="showCopiedItem"
+                            @deleted="showDeletedItem"
+                            @items-changed="loadItems(false)"
+                        />
+                    </template>
+                </sw-experience-studio-overview-grid>
                 {% endblock %}
 
                 {% block sw_experience_studio_overview_table %}

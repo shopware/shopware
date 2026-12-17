@@ -34,20 +34,13 @@ slots
   item-actions  { ...{ item: row.item } }  block=sw_experience_studio_overview_table_body  [private]
 
 computed
-  checkedCountOfPage: number  [private]
   heads: Head[]  [private]
-  isChecking: boolean  [private]
-  isPageChecked: boolean  [private]
-  isPagePartlyChecked: boolean  [private]
   rows: Row[]  [private]
   sortTabindex: number | undefined  [private]
 
 methods
   getAriaSort(field: LayoutOverviewSortField): 'ascending' | 'descending' | 'none'  [private]
   getSortIcon(field: LayoutOverviewSortField): string | null  [private]
-  onCheck(item: Item, checked: boolean): void  [private]
-  onCheckPage(): void  [private]
-  showCheckedItems(): Promise<void>  [private]
 
 blocks
   sw_experience_studio_overview_table  [private]

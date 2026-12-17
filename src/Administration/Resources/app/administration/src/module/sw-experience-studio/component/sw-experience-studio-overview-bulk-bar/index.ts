@@ -16,8 +16,8 @@ import './sw-experience-studio-overview-bulk-bar.scss';
 const SNIPPETS = 'sw-experience-studio.overview.bulk';
 
 /**
- * The actions for the items that the merchant selected in the table of the Overview: add or remove a label, add the
- * items to a workspace or to a new workspace, and clear the selection.
+ * The actions for the items that the merchant selected in the grid or the table of the Overview: add or remove a
+ * label, add the items to a workspace or to a new workspace, and clear the selection.
  *
  * A label goes to each selected item that still exists, and the bar tells how many items got it and how many did not.
  * When the server changed the labels of the items, it emits `item-labels-changed` with the change.

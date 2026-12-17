@@ -31,9 +31,10 @@ function setAriaDisabled(element: HTMLElement, binding: DirectiveBinding<boolean
 const MENU_TOOLTIP_Z_INDEX = 1310;
 
 /**
- * The actions of one item in the table of the Overview: add it to a workspace or to a new workspace, duplicate it, and
- * delete it. The Overview shows only the actions the merchant has the permission for. Delete is the exception for a
- * default template: the menu shows it, but the merchant cannot use it, and its tooltip gives the reason.
+ * The actions of one item in the grid and the table of the Overview: add it to a workspace or to a new workspace,
+ * duplicate it, and delete it. The Overview shows only the actions the merchant has the permission for. Delete is
+ * the exception for a default template: the menu shows it, but the merchant cannot use it, and its tooltip gives the
+ * reason.
  *
  * After an action it emits what changed: `workspace-changed` with the id of the workspace, `copied` with the id of
  * the copy, `deleted` with the id of the item, or `items-changed` when a different user deleted the item.

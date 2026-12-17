@@ -5538,7 +5538,9 @@
             "extends": null,
             "blocks": [
                 "sw_experience_studio_overview_card",
+                "sw_experience_studio_overview_card_actions",
                 "sw_experience_studio_overview_card_body",
+                "sw_experience_studio_overview_card_check",
                 "sw_experience_studio_overview_card_picture"
             ]
         },
@@ -5642,7 +5644,9 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_grid"
+                "sw_experience_studio_overview_grid",
+                "sw_experience_studio_overview_grid_bulk",
+                "sw_experience_studio_overview_grid_cards"
             ]
         },
         "sw-experience-studio-overview-header": {

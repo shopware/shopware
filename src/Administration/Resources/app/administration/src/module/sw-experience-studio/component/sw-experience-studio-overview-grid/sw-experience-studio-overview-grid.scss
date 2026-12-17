@@ -2,9 +2,46 @@
     // A width that the scale of Meteor has no token for.
     --sw-experience-studio-overview-grid-card-min-width: 280px;
 
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--sw-experience-studio-overview-grid-card-min-width), 1fr));
-    gap: var(--scale-size-24);
-    margin: 0;
-    padding: var(--scale-size-24);
+    // While items are checked, the actions for them lie in a line over the cards, next to the checkbox of the page,
+    // and stay at the top while the list scrolls.
+    &__bulk {
+        display: flex;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        box-sizing: border-box;
+        align-items: center;
+        gap: var(--scale-size-12);
+        height: var(--scale-size-48);
+        padding: 0 var(--scale-size-24);
+        border-bottom: var(--scale-size-1) solid var(--color-border-secondary-default);
+        background: var(--color-elevation-surface-default);
+    }
+
+    &__check-all {
+        flex: 0 0 auto;
+
+        .mt-field--checkbox__container .mt-field--checkbox {
+            margin-bottom: 0;
+        }
+
+        // The field with the label leaves the layout, so only screen readers read it.
+        .mt-field--checkbox__content > .mt-field {
+            position: absolute;
+            width: var(--scale-size-1);
+            height: var(--scale-size-1);
+            margin: 0;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+    }
+
+    &__cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(var(--sw-experience-studio-overview-grid-card-min-width), 1fr));
+        gap: var(--scale-size-24);
+        margin: 0;
+        padding: var(--scale-size-24);
+    }
 }

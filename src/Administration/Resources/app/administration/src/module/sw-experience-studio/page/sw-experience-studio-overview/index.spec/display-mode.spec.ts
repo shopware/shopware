@@ -75,16 +75,73 @@ describe('module/sw-experience-studio/page/sw-experience-studio-overview grid an
         expect(view.wrapper.find('.sw-experience-studio-overview-grid').exists()).toBe(true);
     });
 
-    /**
-     * The table has the actions on an item and on more than one item, the grid does not have them yet.
-     * @characterization
-     */
+    /** @characterization */
     it('shows the table to a user who did not choose between grid and table yet', async () => {
         view = await mountOverview({ items: [summerSale] });
 
         expect(view.wrapper.find('.sw-experience-studio-overview-table').exists()).toBe(true);
         expect(view.wrapper.find('.sw-experience-studio-overview-grid').exists()).toBe(false);
         expect(view.userConfigService.upsert).not.toHaveBeenCalled();
+    });
+
+    /**
+     * The grid and the table show the same selection and the same actions.
+     * @behavior
+     */
+    it('has the same checked items and actions in the grid as in the table', async () => {
+        jest.spyOn(Shopware.Store.get('notification'), 'createNotification').mockReturnValue(null);
+        view = await mountOverview({
+            items: [summerSale, inspiration, productDetail],
+            parts: [
+                'sw-experience-studio-overview-bulk-bar',
+                'sw-experience-studio-overview-label-menu',
+                'sw-experience-studio-overview-label-chip',
+                'sw-experience-studio-overview-item-menu',
+            ],
+        });
+        const check = async (id: string) => {
+            await view.wrapper.get(`[data-check-item="${id}"] input`).setValue(true);
+            await flushPromises();
+        };
+        const checkedCards = () =>
+            view.wrapper
+                .findAll('.sw-experience-studio-overview-card.is--checked .sw-experience-studio-overview-card__name')
+                .map((name) => name.text());
+
+        await check('summer-sale');
+        await view.wrapper.get('[data-display="grid"]').trigger('click');
+        await flushPromises();
+
+        const grid = view.wrapper.get('.sw-experience-studio-overview-grid');
+        expect(grid.find('.sw-experience-studio-overview-grid__bulk .sw-experience-studio-overview-bulk-bar').exists()).toBe(
+            true,
+        );
+        expect(checkedCards()).toEqual(['Summer sale']);
+        expect(grid.findAll('.sw-experience-studio-overview-card .sw-experience-studio-overview-item-menu')).toHaveLength(3);
+
+        await check('inspiration');
+        expect(checkedCards()).toEqual(['Summer sale', 'Inspiration']);
+
+        await view.wrapper.get('[data-display="table"]').trigger('click');
+        await flushPromises();
+        expect(view.wrapper.findAll('.sw-experience-studio-overview-table__row.is--checked')).toHaveLength(2);
+    });
+
+    /**
+     * The Overview does not show an action that the merchant may not use, in the grid as in the table.
+     * @behavior
+     */
+    it('has no checkboxes and no menus in the grid for a merchant who may use none of their actions', async () => {
+        view = await mountOverview({
+            items: [summerSale, inspiration],
+            userConfig: { [DISPLAY_MODE_KEY]: ['grid'] },
+            privileges: ['experience_studio.viewer'],
+            parts: ['sw-experience-studio-overview-item-menu'],
+        });
+
+        expect(view.wrapper.find('.sw-experience-studio-overview-grid').exists()).toBe(true);
+        expect(view.wrapper.find('[data-check-item]').exists()).toBe(false);
+        expect(view.wrapper.find('.sw-experience-studio-overview-item-menu').exists()).toBe(false);
     });
 
     /** @behavior */

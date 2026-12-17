@@ -3,6 +3,7 @@
 namespace Shopware\Core\System\SalesChannel\Context;
 
 use Shopware\Core\Checkout\Cart\AbstractCartPersister;
+use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartCalculator;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Framework\Context;
@@ -90,13 +91,17 @@ class SalesChannelContextService implements SalesChannelContextServiceInterface
 
     public function get(SalesChannelContextServiceParameters $parameters): SalesChannelContext
     {
-        return Profiler::trace('sales-channel-context', function () use ($parameters) {
+        return Profiler::trace('sales-channel-context', function () use ($parameters): SalesChannelContext {
             $token = $parameters->getToken();
+            $isNewToken = $parameters->isNewToken();
 
-            $session = $this->contextPersister->load($token, $parameters->getSalesChannelId());
+            $session = $isNewToken
+                ? []
+                : $this->contextPersister->load($token, $parameters->getSalesChannelId());
 
             if ($session['expired'] ?? false) {
                 $token = Random::getAlphanumericString(32);
+                $isNewToken = true;
             }
 
             if ($parameters->getLanguageId() !== null) {
@@ -157,7 +162,9 @@ class SalesChannelContextService implements SalesChannelContextServiceInterface
                 // @deprecated tag:v6.8.0 - Permission will always be true
                 $cart = $context->withPermissions(
                     [AbstractCartPersister::PERSIST_CART_ERROR_PERMISSION => Feature::isActive('DEFERRED_CART_ERRORS')],
-                    fn (SalesChannelContext $context) => $this->cartCalculator->calculateByToken($token, $context),
+                    fn (SalesChannelContext $context): Cart => $isNewToken
+                        ? $this->cartCalculator->calculateNew($token, $context)
+                        : $this->cartCalculator->calculateByToken($token, $context),
                 );
 
                 $this->cartService->setCart($cart);

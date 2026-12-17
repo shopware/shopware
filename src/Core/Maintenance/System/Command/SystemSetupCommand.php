@@ -116,7 +116,7 @@ class SystemSetupCommand extends Command
             $env['DATABASE_SSL_DONT_VERIFY_SERVER_CERT'] = '1';
         }
 
-        if (empty($env['COMPOSER_HOME'])) {
+        if (\in_array($env['COMPOSER_HOME'], [null, '', '0'], true)) {
             $env['COMPOSER_HOME'] = $this->projectDir . '/var/cache/composer';
         }
 

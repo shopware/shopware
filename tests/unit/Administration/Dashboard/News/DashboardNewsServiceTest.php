@@ -7,8 +7,11 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Administration\Dashboard\News\DashboardNewsFeedClient;
 use Shopware\Administration\Dashboard\News\DashboardNewsItemFilter;
 use Shopware\Administration\Dashboard\News\DashboardNewsService;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Store\Authentication\LocaleProvider;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\Clock\MockClock;
@@ -23,25 +26,28 @@ class DashboardNewsServiceTest extends TestCase
     private const NOW = '2026-12-15T12:00:00+00:00';
 
     #[DisabledFeatures(['DASHBOARD_NEWS'])]
-    public function testFlagOffReturnsNothingAndDoesNotCallTheFeed(): void
+    public function testFlagOffReturnsNothingAndReadsNeitherTheFeedNorTheUser(): void
     {
-        $client = $this->createMock(DashboardNewsFeedClient::class);
-        $client->expects($this->never())->method('getItems');
-
-        static::assertSame([], $this->createService($client)->getItems('en-GB'));
+        static::assertSame([], $this->createServiceThatReadsNothing(enabled: true)->getItems($this->createContext()));
     }
 
-    public function testSettingOffReturnsNothingAndDoesNotCallTheFeed(): void
+    public function testSettingOffReturnsNothingAndReadsNeitherTheFeedNorTheUser(): void
     {
-        $client = $this->createMock(DashboardNewsFeedClient::class);
-        $client->expects($this->never())->method('getItems');
+        static::assertSame([], $this->createServiceThatReadsNothing(enabled: false)->getItems($this->createContext()));
+    }
 
-        static::assertSame([], $this->createService($client, enabled: false)->getItems('en-GB'));
+    public function testUserIsNotReadWhenThereIsNothingToShow(): void
+    {
+        static::assertSame([], $this->createService($this->createClient([]), $this->createUnusedLocaleProvider())->getItems($this->createContext()));
     }
 
     public function testResponseInTheLocaleOfTheUserWithEnglishAsFallback(): void
     {
-        $items = $this->createService($this->createClient($this->loadFixtureItems()))->getItems('de-DE');
+        $context = $this->createContext();
+        $localeProvider = $this->createMock(LocaleProvider::class);
+        $localeProvider->expects($this->once())->method('getLocaleFromContext')->with($context)->willReturn('de-DE');
+
+        $items = $this->createService($this->createClient($this->loadFixtureItems()), $localeProvider)->getItems($context);
 
         static::assertSame([
             [
@@ -95,8 +101,10 @@ class DashboardNewsServiceTest extends TestCase
         $item['translations'] = ['de-DE' => ['title' => 'Hallo', 'text' => 'Welt']];
         $other = $this->createItem('b', '2026-12-01T00:00:00Z');
 
-        static::assertSame([], $this->createService($this->createClient([$item]))->getItems('fr-FR'));
-        static::assertSame(['b'], array_column($this->createService($this->createClient([$item, $other]))->getItems('fr-FR'), 'id'));
+        $localeProvider = $this->createLocaleProvider('fr-FR');
+
+        static::assertSame([], $this->createService($this->createClient([$item]), $localeProvider)->getItems($this->createContext()));
+        static::assertSame(['b'], array_column($this->createService($this->createClient([$item, $other]), $localeProvider)->getItems($this->createContext()), 'id'));
     }
 
     public function testNewestItemComesFirstAndEqualDatesKeepTheFeedOrder(): void
@@ -107,7 +115,7 @@ class DashboardNewsServiceTest extends TestCase
             $this->createItem('new', '2026-12-14T10:00:00+01:00'),
             $this->createItem('tie-second', '2026-12-10T00:00:00Z'),
             $this->createItem('tie-third', '2026-12-10T02:00:00+02:00'),
-        ]))->getItems('en-GB');
+        ]))->getItems($this->createContext());
 
         static::assertSame(['new', 'tie-first', 'tie-second', 'tie-third', 'old'], array_column($items, 'id'));
     }
@@ -118,7 +126,7 @@ class DashboardNewsServiceTest extends TestCase
         $ended['endDate'] = '2020-01-02T00:00:00Z';
         $service = $this->createService($this->createClient([$ended]), now: '2020-01-01T12:00:00+00:00');
 
-        static::assertSame(['ended'], array_column($service->getItems('en-GB'), 'id'));
+        static::assertSame(['ended'], array_column($service->getItems($this->createContext()), 'id'));
     }
 
     /**
@@ -142,8 +150,41 @@ class DashboardNewsServiceTest extends TestCase
         return $client;
     }
 
-    private function createService(DashboardNewsFeedClient $client, bool $enabled = true, string $now = self::NOW): DashboardNewsService
+    private function createContext(): Context
     {
+        return new Context(new AdminApiSource('user-id'));
+    }
+
+    private function createLocaleProvider(string $locale): LocaleProvider
+    {
+        $localeProvider = static::createStub(LocaleProvider::class);
+        $localeProvider->method('getLocaleFromContext')->willReturn($locale);
+
+        return $localeProvider;
+    }
+
+    private function createUnusedLocaleProvider(): LocaleProvider
+    {
+        $localeProvider = $this->createMock(LocaleProvider::class);
+        $localeProvider->expects($this->never())->method('getLocaleFromContext');
+
+        return $localeProvider;
+    }
+
+    private function createServiceThatReadsNothing(bool $enabled): DashboardNewsService
+    {
+        $client = $this->createMock(DashboardNewsFeedClient::class);
+        $client->expects($this->never())->method('getItems');
+
+        return $this->createService($client, $this->createUnusedLocaleProvider(), $enabled);
+    }
+
+    private function createService(
+        DashboardNewsFeedClient $client,
+        ?LocaleProvider $localeProvider = null,
+        bool $enabled = true,
+        string $now = self::NOW,
+    ): DashboardNewsService {
         $filter = new DashboardNewsItemFilter(
             '6.7.18.0',
             [['name' => 'SwagPayPal', 'version' => '10.0.0', 'active' => true]],
@@ -151,7 +192,7 @@ class DashboardNewsServiceTest extends TestCase
             new HtmlSanitizer(),
         );
 
-        return new DashboardNewsService($enabled, $client, $filter, new MockClock($now));
+        return new DashboardNewsService($enabled, $client, $filter, $localeProvider ?? $this->createLocaleProvider('en-GB'), new MockClock($now));
     }
 
     /**

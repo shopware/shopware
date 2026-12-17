@@ -287,6 +287,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('shopware.dashboard_news.enabled'),
             service(DashboardNewsFeedClient::class),
             service(DashboardNewsItemFilter::class),
+            service(LocaleProvider::class),
             service(ClockInterface::class),
         ]);
 
@@ -295,7 +296,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(OrderAmountService::class),
             service(DashboardNewsService::class),
-            service(LocaleProvider::class),
         ])
         ->call('setContainer', [service('service_container')]);
 

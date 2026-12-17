@@ -9,7 +9,6 @@ use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Store\Authentication\LocaleProvider;
 use Shopware\Core\PlatformRequest;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -26,7 +25,6 @@ class DashboardController extends AbstractController
     public function __construct(
         private readonly OrderAmountService $orderAmountService,
         private readonly DashboardNewsService $newsService,
-        private readonly LocaleProvider $localeProvider,
     ) {
     }
 
@@ -54,6 +52,6 @@ class DashboardController extends AbstractController
             throw ApiException::userNotLoggedIn();
         }
 
-        return new JsonResponse(['items' => $this->newsService->getItems($this->localeProvider->getLocaleFromContext($context))]);
+        return new JsonResponse(['items' => $this->newsService->getItems($context)]);
     }
 }

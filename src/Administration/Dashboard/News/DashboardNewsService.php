@@ -3,8 +3,10 @@
 namespace Shopware\Administration\Dashboard\News;
 
 use Psr\Clock\ClockInterface;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Store\Authentication\LocaleProvider;
 
 /**
  * @internal
@@ -22,6 +24,7 @@ readonly class DashboardNewsService
         private bool $enabled,
         private DashboardNewsFeedClient $feedClient,
         private DashboardNewsItemFilter $itemFilter,
+        private LocaleProvider $localeProvider,
         private ClockInterface $clock,
     ) {
     }
@@ -29,14 +32,21 @@ readonly class DashboardNewsService
     /**
      * @return list<NewsItem>
      */
-    public function getItems(string $locale): array
+    public function getItems(Context $context): array
     {
         if (!$this->enabled || !Feature::isActive('DASHBOARD_NEWS')) {
             return [];
         }
 
+        $visibleItems = $this->itemFilter->filter($this->feedClient->getItems(), \DateTimeImmutable::createFromInterface($this->clock->now()));
+        if ($visibleItems === []) {
+            return [];
+        }
+
+        $locale = $this->localeProvider->getLocaleFromContext($context);
+
         $items = [];
-        foreach ($this->itemFilter->filter($this->feedClient->getItems(), \DateTimeImmutable::createFromInterface($this->clock->now())) as $item) {
+        foreach ($visibleItems as $item) {
             $translation = $item['translations'][$locale] ?? $item['translations'][self::FALLBACK_LOCALE] ?? null;
             if ($translation === null) {
                 continue;

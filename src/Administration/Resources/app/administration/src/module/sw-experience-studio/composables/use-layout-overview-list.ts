@@ -72,6 +72,7 @@ export interface UseLayoutOverviewListReturn {
     offeredColumns: ComputedRef<LayoutOverviewColumn[]>;
     tableColumns: ComputedRef<LayoutOverviewColumn[]>;
     isViewChanged: ComputedRef<boolean>;
+    isFilterChanged: ComputedRef<boolean>;
     savedViewState: ComputedRef<LayoutOverviewSavedViewState>;
     request: ComputedRef<ContentSystemLayoutOverviewRequest>;
     requestKey: ComputedRef<string>;
@@ -277,6 +278,16 @@ export default function useLayoutOverviewList(options: UseLayoutOverviewListOpti
                 isLayoutOverviewSortField(queryValue(query.value, 'sort')) ||
                 typeof query.value.columns === 'string'
             );
+        }),
+
+        // Whether the merchant changed which items the view lists. Only then does a reset bring back items to an empty
+        // list: a reset of the sort order or the columns lists the same items.
+        isFilterChanged: computed(() => {
+            if (activeSavedView.value !== null) {
+                return isQueryDifferentFromSavedViewState(query.value, activeSavedView.value.state, true);
+            }
+
+            return listFilter.hasFilter.value;
         }),
 
         // What a new saved view stores: the filters, the sort order and the columns of the route.

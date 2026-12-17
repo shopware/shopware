@@ -8,7 +8,7 @@
                 size="x-small"
                 square
                 :aria-label="$t('sw-experience-studio.overview.itemMenu.label', { name: item.name })"
-                :disabled="isBusy"
+                :disabled="isBusy || isCopying"
             >
                 <mt-icon
                     name="solid-ellipsis-h-s"
@@ -66,7 +66,7 @@
                         v-if="allowCopy"
                         class="sw-experience-studio-overview-item-menu__duplicate"
                         icon="regular-duplicate"
-                        @select="copy"
+                        @select="$emit('copy', item)"
                     >
                         {{ $t('global.default.duplicate') }}
                     </mt-action-menu-item>

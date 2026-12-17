@@ -1384,11 +1384,11 @@
         "description": "Seiten und Templates, die Du erstellst, werden hier aufgelistet.",
         "workspace": {
           "headline": "Noch keine Einträge in diesem Arbeitsbereich",
-          "description": "Füge diesem Arbeitsbereich Seiten und Templates über die Tabelle einer anderen Ansicht hinzu."
+          "description": "Wähle Seiten und Templates in einer anderen Ansicht aus und füge sie diesem Arbeitsbereich hinzu."
         },
         "label": {
           "headline": "Noch keine Einträge mit diesem Label",
-          "description": "Füge dieses Label Seiten und Templates in der Tabelle einer anderen Ansicht hinzu."
+          "description": "Wähle Seiten und Templates in einer anderen Ansicht aus und füge ihnen dieses Label hinzu."
         }
       },
       "loadError": {
@@ -1408,7 +1408,7 @@
         "urlHelpText": "Die URL in der Standardsprache Deines Shops, zum Beispiel „winter-sale“.",
         "salesChannelsLabel": "Verkaufskanäle",
         "salesChannelsPlaceholder": "Verkaufskanäle auswählen",
-        "pageHint": "Die Seite bleibt offline, bis Du sie online stellst.",
+        "pageHint": "Die Landingpage bleibt inaktiv. Aktiviere sie unter Produkte > Kategorien > Landingpages.",
         "created": "„{name}“ wurde erstellt.",
         "nameTooLong": "Gib einen Namen mit höchstens 255 Zeichen ein.",
         "urlTooLong": "Gib eine URL mit höchstens 255 Zeichen ein.",

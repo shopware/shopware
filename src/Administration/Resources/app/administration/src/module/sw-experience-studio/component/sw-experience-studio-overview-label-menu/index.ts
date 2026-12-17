@@ -13,6 +13,12 @@ import { LAYOUT_OVERVIEW_MAX_NAME_LENGTH } from '../../util/layout-overview.util
 import template from './sw-experience-studio-overview-label-menu.html.twig';
 import './sw-experience-studio-overview-label-menu.scss';
 
+const MENU_KEYS = [
+    'Escape',
+    'ArrowDown',
+    'ArrowUp',
+];
+
 /**
  * The label menu of the Overview for one or more items: the merchant ticks and unticks labels, and creates a label by
  * typing a name that no label has. A label is ticked when all items have it. The menu stays open after each action.
@@ -126,8 +132,10 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         // The keys of the search stay with it, so the type-ahead of the menu does not take the focus away.
+        // The menu gets only the keys that close it or move through its items. It would take a typed character as a
+        // jump to an item, and Enter and Space as the choice of the item with the focus.
         onSearchKeydown(event: KeyboardEvent): void {
-            if (event.key === 'Escape') {
+            if (MENU_KEYS.includes(event.key)) {
                 return;
             }
 

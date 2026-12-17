@@ -1,12 +1,10 @@
 import type { DirectiveBinding } from 'vue';
 import useNotification from 'src/app/composables/use-notification';
 import type {
-    ContentSystemLayoutCopyResponse,
     ContentSystemLayoutOverviewItem,
     ContentSystemLayoutOverviewWorkspace,
 } from 'src/core/service/api/content-system-layout-overview.api.service';
 import { getExperienceStudioWorkspaceStore } from '../../store/experience-studio-workspace.store';
-import { LAYOUT_OVERVIEW_ERROR, getLayoutOverviewErrorCode } from '../../util/layout-overview-error.util';
 import { joinSalesChannelNames } from '../../util/layout-overview.util';
 import template from './sw-experience-studio-overview-item-menu.html.twig';
 import './sw-experience-studio-overview-item-menu.scss';
@@ -36,8 +34,10 @@ const MENU_TOOLTIP_Z_INDEX = 1310;
  * Delete is the exception for a default template: the menu shows it, but the merchant cannot use it, and its tooltip
  * gives the reason.
  *
- * After an action it emits what changed: `workspace-changed` with the id of the workspace, `copied` with the id of
- * the copy, `deleted` with the id of the item, or `items-changed` when a different user deleted the item.
+ * After an action it emits what changed: `workspace-changed` with the id of the workspace, `deleted` with the id of
+ * the item, or `items-changed` when a different user deleted the item. For a copy, it emits `copy` with the item, and
+ * the Overview copies it: the menu of the details closes with the details, and the copy has to finish also then. While
+ * the Overview copies the item, `isCopying` disables the menu.
  *
  * @private
  * @sw-package discovery
@@ -76,6 +76,12 @@ export default Shopware.Component.wrapComponentConfig({
             required: false,
             default: false,
         },
+        /** Whether the Overview copies the item. */
+        isCopying: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
         /** Whether a template is the default of the kind of the item for all sales channels. */
         defaultExists: {
             type: Boolean,
@@ -86,7 +92,7 @@ export default Shopware.Component.wrapComponentConfig({
 
     emits: [
         'workspace-changed',
-        'copied',
+        'copy',
         'deleted',
         'items-changed',
     ],
@@ -175,52 +181,6 @@ export default Shopware.Component.wrapComponentConfig({
         onWorkspaceCreated(workspaceId: string): void {
             this.isWorkspaceModalOpen = false;
             this.$emit('workspace-changed', workspaceId);
-        },
-
-        async copy(): Promise<void> {
-            if (this.isBusy) {
-                return;
-            }
-
-            this.isBusy = true;
-
-            try {
-                const copy = await Shopware.Service('contentSystemLayoutOverviewService').copy(this.item.id);
-
-                useNotification().createNotificationSuccess({ message: this.getCopiedMessage(copy) });
-                this.$emit('copied', copy.id);
-            } catch (error) {
-                const isGone = getLayoutOverviewErrorCode(error) === LAYOUT_OVERVIEW_ERROR.layoutNotFound;
-
-                // A different user deleted the item: the Overview warns, as its other actions do, and shows the list.
-                if (isGone) {
-                    useNotification().createNotificationWarning({
-                        message: this.$t(`${SNIPPETS}.notFound`, { name: this.item.name }),
-                    });
-                    this.$emit('items-changed');
-                } else {
-                    useNotification().createNotificationError({
-                        message: this.$t(`${SNIPPETS}.copyFailed`, { name: this.item.name }),
-                    });
-                }
-            } finally {
-                this.isBusy = false;
-            }
-        },
-
-        /** The copy has the published content only, and a copy of a page has no landing page. */
-        getCopiedMessage(copy: ContentSystemLayoutCopyResponse): string {
-            const parts = [this.$t(`${SNIPPETS}.copied`, { name: copy.name })];
-
-            if (copy.originalHasUnpublishedChanges) {
-                parts.push(this.$t(`${SNIPPETS}.copiedWithoutChanges`, { name: this.item.name }));
-            }
-
-            if (this.item.kind === 'landing_page') {
-                parts.push(this.$t(`${SNIPPETS}.copiedWithoutLandingPage`));
-            }
-
-            return parts.join(' ');
         },
 
         onDeleted(id: string): void {

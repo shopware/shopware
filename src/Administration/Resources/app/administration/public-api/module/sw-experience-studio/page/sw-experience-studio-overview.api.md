@@ -15,6 +15,7 @@ inject
   acl  [private]
 
 data
+  copyingItemIds: any  [private]
   debouncedLoadPage: any  [private]
   isCreateModalOpen: any  [private]
   isSaveViewModalOpen: any  [private]
@@ -46,6 +47,7 @@ methods
   checkPage(checked: boolean): void  [private]
   closeDetails(): Promise<unknown>  [private]
   closeDetailsWithFocus(): Promise<void>  [private]
+  copyItem(item: Item): Promise<void>  [private]
   createdComponent(): Promise<void>  [private]
   followPage(result: ContentSystemLayoutOverviewPage, revealedId: string | null, requestKey: string): Promise<void>  [private]
   getViewLabel(view: LayoutOverviewView): string  [private]
@@ -55,6 +57,7 @@ methods
   loadItems(showLoader?: any = true): Promise<void>  [private]
   loadPage(showLoader?: any = false, revealedId?: string | null = null): Promise<void>  [private]
   notifySelectionLimit(): void  [private]
+  onCopyFailed(item: Item, code: string | null): void  [private]
   onItemCreated(id: string): Promise<unknown>  [private]
   onPageChange(pagination: LayoutOverviewPagination): Promise<void>  [private]
   onSavedViewDeleted(view: SavedView): Promise<void>  [private]

@@ -181,6 +181,22 @@ describe('module/sw-experience-studio/component/sw-experience-studio-overview-cr
         expect(view.wrapper.find(`${view.css('sales-channels')} [data-value="de"]`).exists()).toBe(true);
     });
 
+    /**
+     * A page is the layout, and its landing page shows it, so the dialog names the kinds as the Overview does.
+     * @characterization
+     */
+    it('names the kinds as the Overview does', async () => {
+        const view = await createWrapper(null);
+
+        expect(
+            view.wrapper.findAll('.sw-experience-studio-create-wizard__type-option').map((option) => option.text()),
+        ).toEqual([
+            'sw-experience-studio.overview.kind.category',
+            'sw-experience-studio.overview.kind.product',
+            'sw-experience-studio.overview.kind.landingPage',
+        ]);
+    });
+
     /** @behavior */
     it('asks for the kind when the view has more than one kind @spec:ES-MANAGE-004', async () => {
         const view = await createWrapper(null);

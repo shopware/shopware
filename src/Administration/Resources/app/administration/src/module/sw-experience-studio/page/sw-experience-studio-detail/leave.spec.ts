@@ -1,3 +1,4 @@
+import { reactive, watch } from 'vue';
 import type { NavigationGuardNext, RouteLocationNormalized } from 'vue-router';
 import detailComponent from './index';
 
@@ -20,14 +21,15 @@ const workspaceRoute = {
 } as unknown as RouteLocationNormalized;
 
 function createEditor(dirty: boolean) {
-    const editor = {
+    const editor = reactive({
         isLeaveConfirmed: false,
         isWorkspaceTransitioning: false,
+        isSavingAll: false,
         pendingWorkspaceAction: null as unknown,
         mutationQueue: Promise.resolve(),
         openLayouts: [
-            { id: 'clean', dirty: false },
-            { id: 'edited', dirty },
+            { id: 'clean', dirty: false, isSaving: false },
+            { id: 'edited', dirty, isSaving: false },
         ],
         syncActiveLayoutState: jest.fn(),
         isLayoutDirty: (layout: { dirty: boolean }) => layout.dirty,
@@ -36,7 +38,9 @@ function createEditor(dirty: boolean) {
         workspaceStore: { flush: jest.fn().mockResolvedValue(true) },
         executeWorkspaceAction: jest.fn(),
         mayLeaveEditor: methods.mayLeaveEditor,
+        waitForRunningSaves: methods.waitForRunningSaves,
         leaveEditor: methods.leaveEditor,
+        $watch: (source: () => boolean, callback: (value: boolean) => void) => watch(source, callback),
         $router: {
             // Runs the leave guard of the page, like the router does.
             push: jest.fn(
@@ -46,7 +50,7 @@ function createEditor(dirty: boolean) {
                     }),
             ),
         },
-    };
+    });
 
     return editor;
 }
@@ -144,5 +148,43 @@ describe('Experience Studio editor leave', () => {
         editor.workspaceStore.flush.mockResolvedValue(false);
 
         expect(await leave(editor, overview)).toBe(false);
+    });
+
+    /**
+     * A logout, or the end of the session, opens the login. The session is over, so the editor neither asks nor saves.
+     * @characterization
+     */
+    it.each([
+        'sw.login.index.login',
+        'sw.inactivity.login.index',
+    ])('goes to the login route %s without a question', async (name) => {
+        const editor = createEditor(true);
+
+        expect(await leave(editor, { name, fullPath: '/login' })).toBeUndefined();
+
+        expect(editor.pendingWorkspaceAction).toBeNull();
+        expect(editor.workspaceStore.flush).not.toHaveBeenCalled();
+    });
+
+    /**
+     * A click on Save right before the leave stores the changes, so the editor asks nothing about them.
+     * @characterization
+     */
+    it('waits for a running save before it asks about unsaved changes', async () => {
+        const editor = createEditor(true);
+        editor.isSavingAll = true;
+        editor.openLayouts[1].isSaving = true;
+
+        const leaving = leave(editor, overview);
+        await flushPromises();
+
+        expect(editor.syncActiveLayoutState).not.toHaveBeenCalled();
+
+        editor.openLayouts[1].dirty = false;
+        editor.openLayouts[1].isSaving = false;
+        editor.isSavingAll = false;
+
+        expect(await leaving).toBeUndefined();
+        expect(editor.pendingWorkspaceAction).toBeNull();
     });
 });

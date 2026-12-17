@@ -62,7 +62,7 @@ The roles of the Experience Studio grant no `landing_page:create`, because it wo
 | The body carries a field the route does not declare | HTTP 400, `CONTENT_SYSTEM__UNKNOWN_REQUEST_FIELD` |
 | A sales channel of a page does not exist | HTTP 400, `FRAMEWORK__INVALID_FOREIGN_KEY_REFERENCE` |
 | Missing privilege | HTTP 403, `FRAMEWORK__MISSING_PRIVILEGE_ERROR` |
-| A layout has the `name` already, regardless of case and of its version | HTTP 409, `CONTENT_SYSTEM__LAYOUT_NAME_NOT_UNIQUE` |
+| A layout has the `name` already, regardless of case and of its version, also when a different request created it while the create ran | HTTP 409, `CONTENT_SYSTEM__LAYOUT_NAME_NOT_UNIQUE` |
 
 The table `content_layout` has a unique index on `name` and `version`, and every layout of this action has the version `1.0.0`.
 `LayoutCreator` checks the name before it writes, so this index only rejects the second of two requests that create the same name at the same time, with HTTP 500.

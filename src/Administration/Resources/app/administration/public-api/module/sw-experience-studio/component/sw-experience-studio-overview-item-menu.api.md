@@ -16,11 +16,12 @@ props
   allowCopy?: boolean  default=false  [private]
   allowDelete?: boolean  default=false  [private]
   defaultExists?: boolean  default=false  [private]
+  isCopying?: boolean  default=false  [private]
   item: ContentSystemLayoutOverviewItem  [private]
   workspaces: ContentSystemLayoutOverviewWorkspace[]  [private]
 
 emits
-  copied(...args: any[])  [private]
+  copy(...args: any[])  [private]
   deleted(...args: any[])  [private]
   items-changed(...args: any[])  [private]
   workspace-changed(...args: any[])  [private]
@@ -36,8 +37,6 @@ computed
 
 methods
   addToWorkspace(workspace: ContentSystemLayoutOverviewWorkspace): Promise<void>  [private]
-  copy(): Promise<void>  [private]
-  getCopiedMessage(copy: ContentSystemLayoutCopyResponse): string  [private]
   onDeleted(id: string): void  [private]
   onItemsChanged(): void  [private]
   onSelectDelete(event: Event): void  [private]

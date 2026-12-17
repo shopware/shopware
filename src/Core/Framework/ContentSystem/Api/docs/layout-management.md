@@ -24,6 +24,7 @@ Nothing uses the copy: it has no assignment, no landing page and no label, and t
 
 The name is the name of the original with ` (Copy)` at the end.
 When a layout has that name already, in any case and any version, the suffix is ` (Copy 2)`, ` (Copy 3)` and so on.
+When a different request takes the name while the copy runs, the copy takes the next number.
 A name that would be longer than 255 characters is shortened before the suffix.
 
 The route requires `content_layout:read` and `content_layout:create`.

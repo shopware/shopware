@@ -118,7 +118,7 @@
                     :description="$t('sw-experience-studio.overview.nothingFound.description', { view: heading, search: list.search })"
                 >
                     <template
-                        v-if="showSearchAllItems || list.isViewChanged"
+                        v-if="showSearchAllItems || list.isFilterChanged"
                         #button
                     >
                         <div class="sw-experience-studio-overview__empty-actions">
@@ -131,7 +131,7 @@
                                 {{ $t('sw-experience-studio.overview.nothingFound.searchAll') }}
                             </mt-button>
                             <mt-button
-                                v-if="list.isViewChanged"
+                                v-if="list.isFilterChanged"
                                 class="sw-experience-studio-overview__reset"
                                 variant="secondary"
                                 @click="resetView"
@@ -148,10 +148,10 @@
                     class="sw-experience-studio-overview__no-match"
                     icon="regular-filter"
                     :headline="$t('sw-experience-studio.overview.filter.empty.headline')"
-                    :description="$t(`sw-experience-studio.overview.filter.empty.${list.isViewChanged ? 'description' : 'descriptionSavedView'}`)"
+                    :description="$t(`sw-experience-studio.overview.filter.empty.${list.isFilterChanged ? 'description' : 'descriptionSavedView'}`)"
                 >
                     <template
-                        v-if="list.isViewChanged"
+                        v-if="list.isFilterChanged"
                         #button
                     >
                         <mt-button
@@ -210,8 +210,9 @@
                             :allow-copy="allowCreate"
                             :allow-delete="allowDelete"
                             :default-exists="hasDefaultOfKind(item)"
+                            :is-copying="copyingItemIds.includes(item.id)"
                             @workspace-changed="showChangedWorkspace"
-                            @copied="showCopiedItem"
+                            @copy="copyItem"
                             @deleted="showDeletedItem"
                             @items-changed="loadItems(false)"
                         />
@@ -259,8 +260,9 @@
                             :allow-copy="allowCreate"
                             :allow-delete="allowDelete"
                             :default-exists="hasDefaultOfKind(item)"
+                            :is-copying="copyingItemIds.includes(item.id)"
                             @workspace-changed="showChangedWorkspace"
-                            @copied="showCopiedItem"
+                            @copy="copyItem"
                             @deleted="showDeletedItem"
                             @items-changed="loadItems(false)"
                         />
@@ -314,8 +316,9 @@
                         :allow-copy="allowCreate"
                         :allow-delete="allowDelete"
                         :default-exists="hasDefaultOfKind(selectedItem)"
+                        :is-copying="copyingItemIds.includes(selectedItem.id)"
                         @workspace-changed="showChangedWorkspace"
-                        @copied="showCopiedItem"
+                        @copy="copyItem"
                         @deleted="showDeletedItem"
                         @items-changed="loadItems(false)"
                     />

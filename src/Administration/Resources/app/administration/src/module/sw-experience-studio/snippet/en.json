@@ -1384,11 +1384,11 @@
         "description": "Pages and templates you create are listed here.",
         "workspace": {
           "headline": "No items in this workspace yet",
-          "description": "Add pages and templates to this workspace from the table of a different view."
+          "description": "Select pages and templates in a different view and add them to this workspace."
         },
         "label": {
           "headline": "No items with this label yet",
-          "description": "Add this label to pages and templates in the table of a different view."
+          "description": "Select pages and templates in a different view and add this label to them."
         }
       },
       "loadError": {
@@ -1408,7 +1408,7 @@
         "urlHelpText": "The URL in the default language of your shop, for example \"winter-sale\".",
         "salesChannelsLabel": "Sales channels",
         "salesChannelsPlaceholder": "Select sales channels",
-        "pageHint": "The page stays offline until you put it online.",
+        "pageHint": "The landing page stays inactive. Activate it in Products > Categories > Landing pages.",
         "created": "Created \"{name}\".",
         "nameTooLong": "Enter a name with up to 255 characters.",
         "urlTooLong": "Enter a URL with up to 255 characters.",

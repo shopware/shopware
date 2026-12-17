@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\ContentSystem\Layout\Overview;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Shopware\Core\Content\LandingPage\Aggregate\LandingPageContentLayout\LandingPageContentLayoutCollection;
 use Shopware\Core\Content\LandingPage\Aggregate\LandingPageContentLayout\LandingPageContentLayoutDefinition;
 use Shopware\Core\Content\LandingPage\LandingPageCollection;
@@ -132,12 +133,17 @@ readonly class LayoutCreator
 
         $layoutId = Uuid::randomHex();
 
-        $this->revisionService->write([[
-            'id' => $layoutId,
-            'expectedHeadRevisionId' => null,
-            'layout' => new StoredTree([new StoredElement(Uuid::randomHex(), self::ROOT_COMPONENT)]),
-            'fields' => ['name' => $name, 'version' => self::INITIAL_VERSION, 'rootSource' => $rootSource],
-        ]], $context);
+        try {
+            $this->revisionService->write([[
+                'id' => $layoutId,
+                'expectedHeadRevisionId' => null,
+                'layout' => new StoredTree([new StoredElement(Uuid::randomHex(), self::ROOT_COMPONENT)]),
+                'fields' => ['name' => $name, 'version' => self::INITIAL_VERSION, 'rootSource' => $rootSource],
+            ]], $context);
+        } catch (UniqueConstraintViolationException) {
+            // A different request created a layout with the name after the check above.
+            throw ContentSystemException::layoutNameNotUnique($name);
+        }
 
         return $layoutId;
     }

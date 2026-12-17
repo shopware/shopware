@@ -41,21 +41,9 @@ const slotStub = { template: '<div><slot /></div>' };
 /** Whether the menu stayed open after a select. */
 const selectPrevented = jest.fn();
 
-function serverError(status: number, code: string) {
-    return { response: { status, data: { errors: [{ code }] } } };
-}
-
 const ALL_ACTIONS = { allowAddToWorkspace: true, allowCopy: true, allowDelete: true };
 
 async function createWrapper(props: Record<string, unknown> = {}) {
-    const overviewService = {
-        copy: jest.fn(() =>
-            Promise.resolve({ id: 'summer-sale-copy', name: 'Summer sale (Copy)', originalHasUnpublishedChanges: false }),
-        ),
-    };
-    jest.spyOn(Shopware, 'Service').mockImplementation(((name: string) => {
-        return { contentSystemLayoutOverviewService: overviewService }[name];
-    }) as never);
     const notify = jest.spyOn(Shopware.Store.get('notification'), 'createNotification').mockReturnValue(null);
     const store = Shopware.Store.get('experienceStudioWorkspace');
     const addLayouts = jest.spyOn(store, 'addLayouts').mockResolvedValue(['summer-sale']);
@@ -105,7 +93,6 @@ async function createWrapper(props: Record<string, unknown> = {}) {
 
     return {
         wrapper,
-        overviewService,
         notify,
         addLayouts,
         click,
@@ -243,73 +230,22 @@ describe('src/module/sw-experience-studio/component/sw-experience-studio-overvie
     });
 
     /**
-     * @behavior
-     * @see https://github.com/shopware/shopware/issues/23856
-     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     * The Overview copies the item, so the copy also finishes when the details with their menu close.
+     * @characterization
      */
-    it('tells that it added the copy of a page, which has no landing page, and emits the copy @spec:ES-MANAGE-044', async () => {
+    it('asks the Overview to copy the item', async () => {
         const view = await createWrapper();
 
         await view.click(css('duplicate'));
 
-        expect(view.overviewService.copy).toHaveBeenCalledWith('summer-sale');
-        expect(view.messages()).toEqual([
-            `success: ${SNIPPETS}.copied {"name":"Summer sale (Copy)"} ${SNIPPETS}.copiedWithoutLandingPage`,
-        ]);
-        expect(view.wrapper.emitted('copied')).toEqual([['summer-sale-copy']]);
+        expect(view.wrapper.emitted('copy')).toEqual([[item()]]);
     });
 
-    /**
-     * @behavior
-     * @see https://github.com/shopware/shopware/issues/23856
-     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
-     */
-    it('tells that the copy does not have the unpublished changes of the original', async () => {
-        const view = await createWrapper({ item: item({ id: 'product-detail', name: 'Product Detail', kind: 'product' }) });
-        view.overviewService.copy.mockResolvedValueOnce({
-            id: 'product-detail-copy',
-            name: 'Product Detail (Copy)',
-            originalHasUnpublishedChanges: true,
-        });
+    /** @characterization */
+    it('cannot be used while the Overview copies the item', async () => {
+        const view = await createWrapper({ isCopying: true });
 
-        await view.click(css('duplicate'));
-
-        expect(view.messages()).toEqual([
-            `success: ${SNIPPETS}.copied {"name":"Product Detail (Copy)"} ${SNIPPETS}.copiedWithoutChanges {"name":"Product Detail"}`,
-        ]);
-    });
-
-    /**
-     * @behavior
-     * @see https://github.com/shopware/shopware/issues/23856
-     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
-     */
-    it.each([
-        [
-            'a different user deleted the item',
-            404,
-            'CONTENT_SYSTEM__CONTENT_LAYOUT_NOT_FOUND',
-            'notFound',
-            'warning',
-            1,
-        ],
-        [
-            'the copy fails',
-            500,
-            'FRAMEWORK__WRITE_ERROR',
-            'copyFailed',
-            'error',
-            undefined,
-        ],
-    ])('tells which item it could not copy when %s', async (_, status, code, snippet, level, itemsChanged) => {
-        const view = await createWrapper();
-        view.overviewService.copy.mockRejectedValueOnce(serverError(status, code));
-
-        await view.click(css('duplicate'));
-
-        expect(view.messages()).toEqual([`${level}: ${SNIPPETS}.${snippet} {"name":"Summer sale"}`]);
-        expect(view.wrapper.emitted('copied')).toBeUndefined();
-        expect(view.wrapper.emitted('items-changed')?.length).toBe(itemsChanged);
+        expect(view.wrapper.get(css('trigger')).attributes('disabled')).toBeDefined();
     });
 
     /**

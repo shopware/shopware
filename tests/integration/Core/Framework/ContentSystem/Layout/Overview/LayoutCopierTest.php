@@ -40,6 +40,8 @@ class LayoutCopierTest extends TestCase
 
     private LayoutOverviewFixtures $fixtures;
 
+    private bool $isCopyNameTaken = false;
+
     protected function setUp(): void
     {
         $this->context = Context::createDefaultContext();
@@ -97,6 +99,21 @@ class LayoutCopierTest extends TestCase
         static::assertSame('Summer sale (Copy 3)', $this->copier->copy($originalId, $this->context)['name']);
     }
 
+    #[TestDox('takes the next number when a different request takes the name of the copy right before its write')]
+    public function testTakesTheNextNumberWhenTheNameIsTakenBeforeTheWrite(): void
+    {
+        $originalId = $this->fixtures->createLayout('Summer sale', 'landing_page');
+        $container = static::getContainer();
+        $racingRevisionService = static::createStub(LayoutRevisionService::class);
+        $racingRevisionService->method('write')->willReturnCallback($this->writeAfterADifferentRequestTookTheCopyName(...));
+        $copier = new LayoutCopier($container->get(Connection::class), $racingRevisionService, $container->get('content_layout.repository'));
+
+        $copy = $copier->copy($originalId, $this->context);
+
+        static::assertSame('Summer sale (Copy 2)', $copy['name']);
+        static::assertEqualsCanonicalizing(['Summer sale', 'Summer sale (Copy)', 'Summer sale (Copy 2)'], $this->layoutNames());
+    }
+
     #[TestDox('numbers a copy when a layout has the name of the copy already with different accents')]
     public function testNumbersACopyWhoseNameIsTakenWithDifferentAccents(): void
     {
@@ -146,6 +163,31 @@ class LayoutCopierTest extends TestCase
         $this->expectExceptionObject(ContentSystemException::contentLayoutNotFound(Defaults::LANGUAGE_SYSTEM));
 
         $this->copier->copy(Defaults::LANGUAGE_SYSTEM, $this->context);
+    }
+
+    /**
+     * @param list<array{id: string, expectedHeadRevisionId: string|null, layout: StoredTree, fields: array<string, mixed>}> $rows
+     *
+     * @return array<string, string>
+     */
+    private function writeAfterADifferentRequestTookTheCopyName(array $rows, Context $context): array
+    {
+        if (!$this->isCopyNameTaken) {
+            $this->isCopyNameTaken = true;
+            $this->fixtures->createLayout('Summer sale (Copy)', 'landing_page');
+        }
+
+        return static::getContainer()->get(LayoutRevisionService::class)->write($rows, $context);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function layoutNames(): array
+    {
+        return array_values(array_map('strval', static::getContainer()->get(Connection::class)->fetchFirstColumn(
+            'SELECT `name` FROM `content_layout` WHERE `name` LIKE \'Summer sale%\''
+        )));
     }
 
     private function getLayout(string $id): ContentLayoutEntity

@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutCreator;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidForeignKeyReferenceException;
 use Shopware\Core\Framework\Log\Package;
@@ -167,6 +168,30 @@ class LayoutCreatorTest extends TestCase
         static::assertSame($rowCounts, $this->countRows(['content_layout']));
     }
 
+    #[TestDox('answers that the name is taken when a different request creates a layout with it right before the write')]
+    public function testTemplateWhoseNameIsTakenBeforeTheWriteIsRejected(): void
+    {
+        $container = static::getContainer();
+        $racingRevisionService = static::createStub(LayoutRevisionService::class);
+        $racingRevisionService->method('write')->willReturnCallback($this->writeAfterADifferentRequestTookTheName(...));
+        $racingCreator = new LayoutCreator(
+            $container->get(Connection::class),
+            $racingRevisionService,
+            $container->get('landing_page.repository'),
+            $container->get('landing_page_content_layout.repository'),
+        );
+        $rowCounts = $this->countRows(['content_layout']);
+
+        try {
+            $racingCreator->createTemplate('Winter sale', 'product', Context::createDefaultContext());
+            static::fail('The create did not answer that the name is taken.');
+        } catch (ContentSystemException $exception) {
+            static::assertSame(ContentSystemException::LAYOUT_NAME_NOT_UNIQUE, $exception->getErrorCode());
+        }
+
+        static::assertSame($rowCounts['content_layout'] + 1, $this->countRows(['content_layout'])['content_layout']);
+    }
+
     #[Group('spec:ES-MANAGE-033')]
     #[TestDox('creates neither a page nor its landing page with the name of a layout')]
     public function testPageWithTheNameOfALayoutIsRejected(): void
@@ -223,6 +248,18 @@ class LayoutCreatorTest extends TestCase
         $layoutId = $this->creator->createTemplate("\t Sale category ", 'category', Context::createDefaultContext());
 
         static::assertSame('Sale category', $this->connection->fetchOne('SELECT `name` FROM `content_layout` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($layoutId)]));
+    }
+
+    /**
+     * @param list<array{id: string, expectedHeadRevisionId: string|null, layout: StoredTree, fields: array<string, mixed>}> $rows
+     *
+     * @return array<string, string>
+     */
+    private function writeAfterADifferentRequestTookTheName(array $rows, Context $context): array
+    {
+        $this->creator->createTemplate('Winter sale', 'category', $context);
+
+        return static::getContainer()->get(LayoutRevisionService::class)->write($rows, $context);
     }
 
     /**

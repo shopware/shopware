@@ -2,6 +2,7 @@ import useNotification from 'src/app/composables/use-notification';
 import type { ContentSystemLayoutOverviewKind } from 'src/core/service/api/content-system-layout-overview.api.service';
 import { LAYOUT_OVERVIEW_MAX_NAME_LENGTH } from '../../util/layout-overview.util';
 import { LAYOUT_OVERVIEW_ERROR, getLayoutOverviewErrorCode } from '../../util/layout-overview-error.util';
+import { KIND_SNIPPETS } from '../../util/layout-overview-filter.util';
 import template from './sw-experience-studio-overview-create-modal.html.twig';
 import './sw-experience-studio-overview-create-modal.scss';
 
@@ -71,7 +72,8 @@ export default Shopware.Component.wrapComponentConfig({
         typeOptions(): { value: ContentSystemLayoutOverviewKind; label: string; icon: string }[] {
             return KINDS.map((kind) => ({
                 value: kind,
-                label: this.$t(`sw-experience-studio.createWizard.layoutTypes.${kind}`),
+                // The names of the Overview: a page is the layout, and its landing page shows it.
+                label: this.$t(KIND_SNIPPETS[kind]),
                 icon: KIND_ICONS[kind],
             }));
         },

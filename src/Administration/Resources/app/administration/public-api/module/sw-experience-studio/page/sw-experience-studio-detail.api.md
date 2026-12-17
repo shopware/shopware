@@ -253,6 +253,7 @@ methods
   stopElementSettingsResize(): void  [private]
   syncActiveLayoutState(): void  [private]
   validateMoveTarget(payload: MoveElementPayload): boolean  [private]
+  waitForRunningSaves(): Promise<void>  [private]
   writeElementPropertyValue(element: ContentElementNode, propertyKey: string, value: unknown): void  [private]
 
 blocks

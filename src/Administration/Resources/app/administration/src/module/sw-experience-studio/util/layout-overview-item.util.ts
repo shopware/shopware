@@ -1,5 +1,6 @@
 import type { ComponentCustomProperties } from 'vue';
 import type {
+    ContentSystemLayoutCopyResponse,
     ContentSystemLayoutOverviewItem,
     ContentSystemLayoutOverviewStatus,
 } from 'src/core/service/api/content-system-layout-overview.api.service';
@@ -185,4 +186,26 @@ export function describeItem(t: LayoutOverviewTranslate, item: Item): LayoutOver
         defaultLabel: getDefaultLabel(t, item),
         workspacesLabel: getWorkspaceNames(item).join(', '),
     };
+}
+
+/**
+ * The message after the copy of `original`: the copy has only the published content, and the copy of a page has no
+ * landing page.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function getCopiedMessage(t: LayoutOverviewTranslate, copy: ContentSystemLayoutCopyResponse, original: Item): string {
+    const snippets = 'sw-experience-studio.overview.itemMenu';
+    const parts = [t(`${snippets}.copied`, { name: copy.name })];
+
+    if (copy.originalHasUnpublishedChanges) {
+        parts.push(t(`${snippets}.copiedWithoutChanges`, { name: original.name }));
+    }
+
+    if (original.kind === 'landing_page') {
+        parts.push(t(`${snippets}.copiedWithoutLandingPage`));
+    }
+
+    return parts.join(' ');
 }

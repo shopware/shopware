@@ -334,8 +334,11 @@ describe('module/sw-experience-studio/component/sw-experience-studio-overview-la
         expect(view.wrapper.emitted()).not.toHaveProperty('create');
     });
 
-    /** @characterization */
-    it('keeps the keys of the search away from the menu, except Escape', async () => {
+    /**
+     * The arrow keys move from the search to the labels, so the merchant can tick a found label with only the keyboard.
+     * @characterization
+     */
+    it('keeps the keys of the search away from the menu, except Escape and the arrow keys', async () => {
         const view = await createWrapper([legal], ['summer-sale']);
         const menu = view.wrapper.element as HTMLElement;
         const onKeydown = jest.fn();
@@ -343,10 +346,17 @@ describe('module/sw-experience-studio/component/sw-experience-studio-overview-la
         menu.addEventListener('keydown', onKeydown);
 
         await view.search().trigger('keydown', { key: 'l' });
+        await view.search().trigger('keydown', { key: ' ' });
         expect(onKeydown).not.toHaveBeenCalled();
 
         await view.search().trigger('keydown', { key: 'Escape' });
-        expect(onKeydown).toHaveBeenCalledTimes(1);
+        await view.search().trigger('keydown', { key: 'ArrowDown' });
+        await view.search().trigger('keydown', { key: 'ArrowUp' });
+        expect(onKeydown.mock.calls.map(([event]) => (event as KeyboardEvent).key)).toEqual([
+            'Escape',
+            'ArrowDown',
+            'ArrowUp',
+        ]);
 
         menu.removeEventListener('keydown', onKeydown);
     });

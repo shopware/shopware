@@ -41,6 +41,13 @@ export interface LayoutOverviewSavedViewState {
 export type LayoutOverviewSavedViewQuery = ReturnType<typeof serializeFilter> &
     Record<'view' | 'sort' | 'direction' | 'columns', string | undefined>;
 
+// The keys of the query that change the order of the items and the columns, but not which items the list has.
+const ORDER_KEYS: readonly (keyof LayoutOverviewSavedViewQuery)[] = [
+    'sort',
+    'direction',
+    'columns',
+];
+
 function isSameList(a: readonly string[], b: readonly string[]): boolean {
     return a.length === b.length && a.every((entry, index) => entry === b[index]);
 }
@@ -142,7 +149,8 @@ export function getQueryFromSavedViewState(state: ContentSystemLayoutOverviewSav
 
 /**
  * Whether the query of the route shows something else than the saved view: a different filter, sort order or column.
- * The Overview then offers to reset the change or to save it.
+ * The Overview then offers to reset the change or to save it. With `onlyItems`, only a change of the items counts: a
+ * different view or filter, not a different sort order or column.
  *
  * @private
  * @sw-package discovery
@@ -150,9 +158,12 @@ export function getQueryFromSavedViewState(state: ContentSystemLayoutOverviewSav
 export function isQueryDifferentFromSavedViewState(
     query: Record<string, unknown>,
     state: ContentSystemLayoutOverviewSavedViewState,
+    onlyItems = false,
 ): boolean {
     const current = getQueryFromSavedViewState(getSavedViewStateFromQuery(query));
     const saved = getQueryFromSavedViewState(state);
 
-    return (Object.keys(saved) as (keyof LayoutOverviewSavedViewQuery)[]).some((key) => current[key] !== saved[key]);
+    return (Object.keys(saved) as (keyof LayoutOverviewSavedViewQuery)[])
+        .filter((key) => !onlyItems || !ORDER_KEYS.includes(key))
+        .some((key) => current[key] !== saved[key]);
 }

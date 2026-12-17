@@ -83,6 +83,20 @@ describe('module/sw-experience-studio/page/sw-experience-studio-overview empty s
         expect(view.find('reset').exists()).toBe(false);
     });
 
+    /**
+     * A reset of the sort order or the columns lists the same items, so it does not help an empty list.
+     * @behavior
+     */
+    it.each([
+        ['sort order', { sort: 'usage', direction: 'desc' }],
+        ['columns', { columns: 'status,lastEdit' }],
+    ])('offers no reset in a saved view that lists nothing and has only a different %s', async (_, change) => {
+        const view = await mountEmptyList(savedViewQuery(change));
+
+        expect(view.find('no-match').text()).toContain('sw-experience-studio.overview.filter.empty.descriptionSavedView');
+        expect(view.find('reset').exists()).toBe(false);
+    });
+
     /** @behavior */
     it('offers to reset a changed saved view that lists nothing to what it stores', async () => {
         const view = await mountEmptyList(savedViewQuery({ recent: '1' }));

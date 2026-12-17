@@ -3,6 +3,7 @@ import type { LocationQueryRaw } from 'vue-router';
 import useNotification from 'src/app/composables/use-notification';
 import type { ContentSystemLayoutOverviewSavedView } from 'src/core/service/api/content-system-layout-overview-view.api.service';
 import type {
+    ContentSystemLayoutCopyResponse,
     ContentSystemLayoutOverviewItem,
     ContentSystemLayoutOverviewPage,
 } from 'src/core/service/api/content-system-layout-overview.api.service';
@@ -27,6 +28,8 @@ import type {
 } from '../../util/layout-overview.util';
 import { getNextDirection, serializeColumns } from '../../util/layout-overview-column.util';
 import { applyItemLabelChange } from '../../util/layout-overview-label.util';
+import { getCopiedMessage, getTranslate } from '../../util/layout-overview-item.util';
+import { LAYOUT_OVERVIEW_ERROR, getLayoutOverviewErrorCode } from '../../util/layout-overview-error.util';
 import type { LayoutItemLabelChange } from '../../util/layout-overview-label.util';
 import { LAYOUT_OVERVIEW_PAGE_LIMITS, serializePagination } from '../../util/layout-overview-pagination.util';
 import type { LayoutOverviewPagination } from '../../util/layout-overview-pagination.util';
@@ -113,6 +116,8 @@ export default Shopware.Component.wrapComponentConfig({
             isSaveViewModalOpen: false,
             isCreateModalOpen: false,
             pageLimits: LAYOUT_OVERVIEW_PAGE_LIMITS,
+            /** The items the Overview copies. */
+            copyingItemIds: [] as string[],
         };
     },
 
@@ -598,6 +603,53 @@ export default Shopware.Component.wrapComponentConfig({
         /** Whether a template is the default of the kind of the item for all sales channels. */
         hasDefaultOfKind(item: Item): boolean {
             return item.kind !== null && Boolean(this.page.defaults[item.kind]);
+        },
+
+        /**
+         * Copies the item with the menu of a row, a card or the details. The Overview copies it, not the menu, so the
+         * copy is listed also when the merchant closes the details while it runs.
+         */
+        async copyItem(item: Item): Promise<void> {
+            if (this.copyingItemIds.includes(item.id)) {
+                return;
+            }
+
+            this.copyingItemIds = [
+                ...this.copyingItemIds,
+                item.id,
+            ];
+            let copy: ContentSystemLayoutCopyResponse;
+
+            try {
+                copy = await Shopware.Service('contentSystemLayoutOverviewService').copy(item.id);
+            } catch (error) {
+                this.onCopyFailed(item, getLayoutOverviewErrorCode(error));
+
+                return;
+            } finally {
+                this.copyingItemIds = this.copyingItemIds.filter((id) => id !== item.id);
+            }
+
+            useNotification().createNotificationSuccess({ message: getCopiedMessage(getTranslate(this), copy, item) });
+            await this.showCopiedItem(copy.id);
+        },
+
+        /** A different user deleted the item: the Overview warns, as for its other actions, and shows the list. */
+        onCopyFailed(item: Item, code: string | null): void {
+            const names = { name: item.name };
+
+            if (code === LAYOUT_OVERVIEW_ERROR.layoutNotFound) {
+                useNotification().createNotificationWarning({
+                    message: this.$t('sw-experience-studio.overview.itemMenu.notFound', names),
+                });
+                void this.loadItems(false);
+
+                return;
+            }
+
+            useNotification().createNotificationError({
+                message: this.$t('sw-experience-studio.overview.itemMenu.copyFailed', names),
+            });
         },
 
         /** The list shows the page with the copy, and the details show it, when the current list has it. */

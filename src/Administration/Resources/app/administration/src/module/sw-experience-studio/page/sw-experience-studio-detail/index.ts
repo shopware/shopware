@@ -84,6 +84,13 @@ const EDITOR_ROUTE_NAMES = [
     'sw.experience.studio.detail',
 ];
 
+// The routes of the login, which a logout and the end of the session open. The session is over then, so the editor
+// can neither ask about unsaved changes nor save them, and must not keep the merchant from the login.
+const LOGIN_ROUTE_PREFIXES = [
+    'sw.login.',
+    'sw.inactivity.login.',
+];
+
 type Viewport = 'mobile' | 'tablet-landscape' | 'desktop' | 'custom';
 
 type LayoutMutationResult =
@@ -736,6 +743,11 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     beforeRouteLeave(to: RouteLocationNormalized, _from: RouteLocationNormalized, next: NavigationGuardNext): void {
+        if (LOGIN_ROUTE_PREFIXES.some((prefix) => String(to.name).startsWith(prefix))) {
+            next();
+            return;
+        }
+
         void this.mayLeaveEditor(to)
             .then((mayLeave) => mayLeave && this.scheduleWorkspaceSetup().then(() => this.workspaceStore.flush()))
             .then(
@@ -1166,12 +1178,14 @@ export default Shopware.Component.wrapComponentConfig({
 
         /**
          * Asks the merchant to save or discard the open layouts with unsaved changes before the editor closes, like a
-         * switch of the workspace does.
+         * switch of the workspace does. It asks only after a running save, so a click on Save right before the leave
+         * does not lead to a question about changes that the save stores.
          */
         async mayLeaveEditor(to: RouteLocationNormalized): Promise<boolean> {
             if (this.isLeaveConfirmed || EDITOR_ROUTE_NAMES.includes(String(to.name))) {
                 return true;
             }
+            await this.waitForRunningSaves();
             await this.mutationQueue;
             this.syncActiveLayoutState();
             if (!this.openLayouts.some((item) => this.isLayoutDirty(item))) {
@@ -1179,6 +1193,24 @@ export default Shopware.Component.wrapComponentConfig({
             }
             this.pendingWorkspaceAction = { type: 'leave', to: to.fullPath };
             return false;
+        },
+
+        /** Resolves when no layout is saved any more. */
+        waitForRunningSaves(): Promise<void> {
+            const isSaving = () => this.isSavingAll || this.openLayouts.some((item) => item.isSaving);
+
+            if (!isSaving()) {
+                return Promise.resolve();
+            }
+
+            return new Promise((resolve) => {
+                const stop = this.$watch(isSaving, (saving: boolean) => {
+                    if (!saving) {
+                        stop();
+                        resolve();
+                    }
+                });
+            });
         },
 
         async leaveEditor(to: string): Promise<void> {

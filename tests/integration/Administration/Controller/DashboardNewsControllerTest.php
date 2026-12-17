@@ -24,8 +24,6 @@ class DashboardNewsControllerTest extends TestCase
 
     protected function setUp(): void
     {
-        static::getContainer()->get('cache.object')->clear();
-
         $feed = (string) json_encode(['version' => 1, 'items' => [[
             'id' => 'store-tips',
             'type' => 'row',

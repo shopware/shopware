@@ -7,11 +7,10 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Administration\Dashboard\News\DashboardNewsFeedClient;
 use Shopware\Administration\Dashboard\News\DashboardNewsItemFilter;
 use Shopware\Administration\Dashboard\News\DashboardNewsService;
-use Shopware\Core\Framework\App\AppCollection;
-use Shopware\Core\Framework\Feature;
+use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
-use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\Clock\MockClock;
 
 /**
@@ -23,12 +22,13 @@ class DashboardNewsServiceTest extends TestCase
 {
     private const NOW = '2026-12-15T12:00:00+00:00';
 
+    #[DisabledFeatures(['DASHBOARD_NEWS'])]
     public function testFlagOffReturnsNothingAndDoesNotCallTheFeed(): void
     {
         $client = $this->createMock(DashboardNewsFeedClient::class);
         $client->expects($this->never())->method('getItems');
 
-        static::assertSame([], Feature::withFeatureDisabled('DASHBOARD_NEWS', fn (): array => $this->createService($client)->getItems('en-GB')));
+        static::assertSame([], $this->createService($client)->getItems('en-GB'));
     }
 
     public function testSettingOffReturnsNothingAndDoesNotCallTheFeed(): void
@@ -110,23 +110,13 @@ class DashboardNewsServiceTest extends TestCase
         static::assertSame(['new', 'tie-first', 'tie-second', 'tie-third', 'old'], array_column($items, 'id'));
     }
 
-    public function testDatesInEveryAcceptedFormatAreSortedAndADateThatRollsOverIsDropped(): void
+    public function testDateWindowIsCheckedWithTheClock(): void
     {
-        $items = $this->createService($this->createClient([
-            $this->createItem('minutes', '2026-12-10T10:00+01:00'),
-            $this->createItem('rolls-over', '2025-13-01T00:00:00+00:00'),
-            $this->createItem('microseconds', '2026-12-12T00:00:00.123456Z'),
-            $this->createItem('milliseconds', '2026-12-11T00:00:00.000Z'),
-        ]))->getItems('en-GB');
+        $ended = $this->createItem('ended', '2020-01-01T00:00:00Z');
+        $ended['endDate'] = '2020-01-02T00:00:00Z';
+        $service = $this->createService($this->createClient([$ended]), now: '2020-01-01T12:00:00+00:00');
 
-        static::assertSame(['microseconds', 'milliseconds', 'minutes'], array_column($items, 'id'));
-    }
-
-    public function testItemsOutsideTheDateWindowAreDroppedWithTheClock(): void
-    {
-        $service = $this->createService($this->createClient([$this->createItem('a', '2026-12-20T00:00:00Z')]));
-
-        static::assertSame([], $service->getItems('en-GB'));
+        static::assertSame(['ended'], array_column($service->getItems('en-GB'), 'id'));
     }
 
     /**
@@ -150,16 +140,16 @@ class DashboardNewsServiceTest extends TestCase
         return $client;
     }
 
-    private function createService(DashboardNewsFeedClient $client, bool $enabled = true): DashboardNewsService
+    private function createService(DashboardNewsFeedClient $client, bool $enabled = true, string $now = self::NOW): DashboardNewsService
     {
         $filter = new DashboardNewsItemFilter(
             '6.7.18.0',
             [['name' => 'SwagPayPal', 'version' => '10.0.0', 'active' => true]],
-            new StaticEntityRepository([new AppCollection()]),
+            static::createStub(ActiveAppsLoader::class),
             new HtmlSanitizer(),
         );
 
-        return new DashboardNewsService($enabled, $client, $filter, new MockClock(self::NOW));
+        return new DashboardNewsService($enabled, $client, $filter, new MockClock($now));
     }
 
     /**

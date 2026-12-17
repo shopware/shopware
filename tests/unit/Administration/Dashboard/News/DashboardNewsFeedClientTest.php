@@ -28,7 +28,7 @@ class DashboardNewsFeedClientTest extends TestCase
 
     public function testReturnsTheItemsOfTheFeed(): void
     {
-        $client = $this->createClient($this->respondWith($this->feed([['id' => 'a'], ['id' => 'b']])));
+        $client = $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a'], ['id' => 'b']])));
 
         static::assertSame([['id' => 'a'], ['id' => 'b']], $client->getItems());
         static::assertSame(1, $this->requests);
@@ -40,7 +40,7 @@ class DashboardNewsFeedClientTest extends TestCase
         $httpClient = new MockHttpClient(function (string $method, string $url, array $requestOptions) use (&$options): MockResponse {
             $options = $requestOptions;
 
-            return $this->feed([]);
+            return $this->createFeedResponse([]);
         });
 
         $this->createClient($httpClient)->getItems();
@@ -50,14 +50,19 @@ class DashboardNewsFeedClientTest extends TestCase
         static::assertSame(0, $options['max_redirects']);
     }
 
-    public function testServesTheFreshCopyWithoutANewRequest(): void
+    public function testServesTheFreshCopyForOneHour(): void
     {
-        $client = $this->createClient($this->respondWith($this->feed([['id' => 'a']])));
+        $clock = new MockClock();
+        $client = $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a']])), new ArrayAdapter(clock: $clock));
 
         $client->getItems();
+        $clock->sleep(3599);
         $client->getItems();
-
         static::assertSame(1, $this->requests);
+
+        $clock->sleep(2);
+        $client->getItems();
+        static::assertSame(2, $this->requests);
     }
 
     #[DataProvider('failureProvider')]
@@ -72,18 +77,21 @@ class DashboardNewsFeedClientTest extends TestCase
     }
 
     #[DataProvider('failureProvider')]
-    public function testFailureAfterAGoodFetchReturnsTheLastGoodCopy(MockResponse|\Closure $response): void
+    public function testFailureReturnsTheLastGoodCopyForFourteenDays(MockResponse|\Closure $response): void
     {
         $clock = new MockClock();
         $cache = new ArrayAdapter(clock: $clock);
-        $good = $this->createClient($this->respondWith($this->feed([['id' => 'a']])), $cache);
+        $good = $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a']])), $cache);
         static::assertSame([['id' => 'a']], $good->getItems());
 
-        $clock->sleep(3601);
+        $clock->sleep(14 * 86400 - 1);
         $failing = $this->createClient($this->respondWith($response), $cache);
 
         static::assertSame([['id' => 'a']], $failing->getItems());
         static::assertSame(2, $this->requests);
+
+        $clock->sleep(2);
+        static::assertSame([], $failing->getItems());
     }
 
     public function testErrorMarkerPausesRequestsForTenMinutes(): void
@@ -105,11 +113,11 @@ class DashboardNewsFeedClientTest extends TestCase
     {
         $clock = new MockClock();
         $cache = new ArrayAdapter(clock: $clock);
-        $this->createClient($this->respondWith($this->feed([['id' => 'a']])), $cache)->getItems();
+        $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a']])), $cache)->getItems();
         $clock->sleep(3601);
         $this->createClient($this->respondWith(new MockResponse('', ['http_code' => 500])), $cache)->getItems();
 
-        $client = $this->createClient($this->respondWith($this->feed([['id' => 'b']])), $cache);
+        $client = $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'b']])), $cache);
 
         static::assertSame([['id' => 'a']], $client->getItems());
         static::assertSame(2, $this->requests);
@@ -118,7 +126,7 @@ class DashboardNewsFeedClientTest extends TestCase
     public function testChangedUrlDoesNotUseTheCacheOfTheOldUrl(): void
     {
         $cache = new ArrayAdapter();
-        $this->createClient($this->respondWith($this->feed([['id' => 'a']])), $cache)->getItems();
+        $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a']])), $cache)->getItems();
 
         $client = $this->createClient($this->respondWith(new MockResponse('', ['http_code' => 500])), $cache, url: 'https://feed.example.com/other.json');
 
@@ -129,7 +137,7 @@ class DashboardNewsFeedClientTest extends TestCase
     #[DataProvider('forbiddenUrlProvider')]
     public function testForbiddenUrlSendsNoRequest(string $url): void
     {
-        $client = $this->createClient($this->respondWith($this->feed([])), url: $url);
+        $client = $this->createClient($this->respondWith($this->createFeedResponse([])), url: $url);
 
         static::assertSame([], $client->getItems());
         static::assertSame(0, $this->requests);
@@ -138,7 +146,7 @@ class DashboardNewsFeedClientTest extends TestCase
     #[DataProvider('loopbackUrlProvider')]
     public function testPlainHttpIsAllowedForLoopbackHosts(string $url): void
     {
-        $client = $this->createClient($this->respondWith($this->feed([['id' => 'a']])), url: $url);
+        $client = $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a']])), url: $url);
 
         static::assertSame([['id' => 'a']], $client->getItems());
         static::assertSame(1, $this->requests);
@@ -149,19 +157,15 @@ class DashboardNewsFeedClientTest extends TestCase
      */
     public static function failureProvider(): iterable
     {
-        yield 'http error' => [new MockResponse('', ['http_code' => 500])];
-        yield 'redirect' => [new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'http://feed.example.com/news.json']])];
+        yield 'http error with a valid feed' => [new MockResponse('{"version":1,"items":[]}', ['http_code' => 500])];
+        yield 'redirect with a valid feed' => [new MockResponse('{"version":1,"items":[]}', ['http_code' => 302, 'response_headers' => ['Location' => 'http://feed.example.com/news.json']])];
         yield 'timeout' => [static fn () => throw new TransportException('Timeout')];
         yield 'bad json' => [new MockResponse('{not json')];
         yield 'json string' => [new MockResponse('"feed"')];
         yield 'unsupported version' => [new MockResponse((string) json_encode(['version' => 2, 'items' => []]))];
         yield 'items missing' => [new MockResponse((string) json_encode(['version' => 1]))];
         yield 'items are an object' => [new MockResponse((string) json_encode(['version' => 1, 'items' => ['first' => ['id' => 'b']]]))];
-        yield 'body over the limit' => [new MockResponse((static function (): \Generator {
-            for ($i = 0; $i < 40; ++$i) {
-                yield str_repeat('a', 16384);
-            }
-        })())];
+        yield 'valid feed over the size limit' => [new MockResponse(str_pad('{"version":1,"items":[]}', 262145))];
     }
 
     /**
@@ -185,12 +189,13 @@ class DashboardNewsFeedClientTest extends TestCase
         yield 'localhost' => ['http://localhost:8099/news.json'];
         yield 'ipv4' => ['http://127.0.0.1:8099/news.json'];
         yield 'ipv6' => ['http://[::1]:8099/news.json'];
+        yield 'upper case' => ['HTTP://LOCALHOST:8099/news.json'];
     }
 
     /**
      * @param list<array<string, mixed>> $items
      */
-    private function feed(array $items): MockResponse
+    private function createFeedResponse(array $items): MockResponse
     {
         return new MockResponse((string) json_encode(['version' => 1, 'items' => $items]));
     }

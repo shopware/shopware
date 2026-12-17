@@ -44,6 +44,7 @@ use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
 use Shopware\Core\Framework\Api\OAuth\SymfonyBearerTokenValidator;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
 use Shopware\Core\Framework\App\ActionButton\Executor;
+use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\App\Hmac\QuerySigner;
 use Shopware\Core\Framework\App\Payload\AppPayloadServiceHelper;
 use Shopware\Core\Framework\App\Source\SourceResolver;
@@ -277,7 +278,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             param('kernel.shopware_version'),
             param('kernel.plugin_infos'),
-            service('app.repository'),
+            service(ActiveAppsLoader::class),
             service(HtmlSanitizer::class),
         ]);
 

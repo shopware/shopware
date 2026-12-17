@@ -6,12 +6,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Administration\Dashboard\News\DashboardNewsItemFilter;
-use Shopware\Core\Framework\App\AppCollection;
-use Shopware\Core\Framework\App\AppEntity;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
-use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 
 /**
  * @internal
@@ -30,6 +27,11 @@ class DashboardNewsItemFilterTest extends TestCase
         ['name' => 'SwagOddVersion', 'version' => 'latest', 'active' => true],
         ['name' => 'SwagInactive', 'version' => '1.0.0', 'active' => false],
         ['name' => 'SwagMovedToApp', 'version' => '1.0.0', 'active' => false],
+    ];
+
+    private const APPS = [
+        ['name' => 'SwagExampleApp', 'path' => 'custom/apps/SwagExampleApp', 'author' => null, 'selfManaged' => false, 'version' => '2.0.0'],
+        ['name' => 'SwagMovedToApp', 'path' => 'custom/apps/SwagMovedToApp', 'author' => null, 'selfManaged' => false, 'version' => '3.0.0'],
     ];
 
     public function testFixtureShowsExactlyTheValidItems(): void
@@ -152,26 +154,6 @@ class DashboardNewsItemFilterTest extends TestCase
         yield 'object instead of a name' => [[['name' => 'SwagOther']], false];
         yield 'object instead of a list' => [['name' => 'SwagOther'], false];
         yield 'text instead of a list' => ['SwagOther', false];
-    }
-
-    public function testActiveAppsAreLoadedOnceAndOnlyWhenNoPluginMatches(): void
-    {
-        $apps = new StaticEntityRepository([new AppCollection([$this->createApp('SwagExampleApp', '2.0.0')])]);
-        $filter = $this->createFilter(apps: $apps);
-
-        $this->filterItem(self::createItem(['audiences' => [['shopwareVersion' => '*', 'extensions' => [['name' => 'SwagPayPal']]]]]), $filter);
-
-        static::assertCount(0, $apps->searchedCriteria);
-
-        $audiences = [['extensions' => [['name' => 'SwagExampleApp']]]];
-        $items = $filter->filter([
-            self::createItem(['id' => 'first', 'audiences' => $audiences]),
-            self::createItem(['id' => 'second', 'audiences' => $audiences]),
-        ], new \DateTimeImmutable(self::NOW));
-
-        static::assertSame(['first', 'second'], array_column($items, 'id'));
-        static::assertCount(1, $apps->searchedCriteria);
-        static::assertEquals([new EqualsFilter('active', true)], $apps->searchedCriteria[0]->getFilters());
     }
 
     #[DataProvider('invalidItemProvider')]
@@ -403,27 +385,12 @@ class DashboardNewsItemFilterTest extends TestCase
         return ($filter ?? $this->createFilter())->filter([$item], new \DateTimeImmutable(self::NOW))[0] ?? null;
     }
 
-    /**
-     * @param StaticEntityRepository<AppCollection>|null $apps
-     */
-    private function createFilter(string $shopwareVersion = '6.7.18.0', ?StaticEntityRepository $apps = null): DashboardNewsItemFilter
+    private function createFilter(string $shopwareVersion = '6.7.18.0'): DashboardNewsItemFilter
     {
-        $apps ??= new StaticEntityRepository([new AppCollection([
-            $this->createApp('SwagExampleApp', '2.0.0'),
-            $this->createApp('SwagMovedToApp', '3.0.0'),
-        ])]);
+        $activeAppsLoader = static::createStub(ActiveAppsLoader::class);
+        $activeAppsLoader->method('getActiveApps')->willReturn(self::APPS);
 
-        return new DashboardNewsItemFilter($shopwareVersion, self::PLUGINS, $apps, new HtmlSanitizer());
-    }
-
-    private function createApp(string $name, string $version): AppEntity
-    {
-        $app = new AppEntity();
-        $app->setUniqueIdentifier($name);
-        $app->setName($name);
-        $app->setVersion($version);
-
-        return $app;
+        return new DashboardNewsItemFilter($shopwareVersion, self::PLUGINS, $activeAppsLoader, new HtmlSanitizer());
     }
 
     /**

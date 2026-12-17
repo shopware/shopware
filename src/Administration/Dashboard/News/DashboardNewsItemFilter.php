@@ -3,11 +3,7 @@
 namespace Shopware\Administration\Dashboard\News;
 
 use Composer\Semver\Semver;
-use Shopware\Core\Framework\App\AppCollection;
-use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
 
@@ -29,12 +25,11 @@ readonly class DashboardNewsItemFilter
 
     /**
      * @param list<array{name: string, version: string|null, active: bool}> $pluginInfos
-     * @param EntityRepository<AppCollection> $appRepository
      */
     public function __construct(
         private string $shopwareVersion,
         private array $pluginInfos,
-        private EntityRepository $appRepository,
+        private ActiveAppsLoader $activeAppsLoader,
         private HtmlSanitizer $htmlSanitizer,
     ) {
     }
@@ -46,11 +41,6 @@ readonly class DashboardNewsItemFilter
      */
     public function filter(array $rawItems, \DateTimeImmutable $now): array
     {
-        $apps = null;
-        $loadApps = function () use (&$apps): array {
-            return $apps ??= $this->loadActiveApps();
-        };
-
         $items = [];
         $ids = [];
         foreach ($rawItems as $rawItem) {
@@ -59,7 +49,7 @@ readonly class DashboardNewsItemFilter
                 continue;
             }
 
-            if (!$this->isCurrent($item, $now) || !$this->matchesAnyAudience($rawItem['audiences'] ?? null, $loadApps)) {
+            if (!$this->isCurrent($item, $now) || !$this->matchesAnyAudience($rawItem['audiences'] ?? null)) {
                 continue;
             }
 
@@ -259,35 +249,23 @@ readonly class DashboardNewsItemFilter
             && (!isset($item['endDate']) || $now <= new \DateTimeImmutable($item['endDate']));
     }
 
-    /**
-     * @param \Closure(): array<string, string> $loadApps
-     */
-    private function matchesAnyAudience(mixed $audiences, \Closure $loadApps): bool
+    private function matchesAnyAudience(mixed $audiences): bool
     {
-        return $this->isFilledList($audiences)
-            && array_any($audiences, fn (mixed $audience): bool => $this->matchesAudience($audience, $loadApps));
+        return $this->isFilledList($audiences) && array_any($audiences, $this->matchesAudience(...));
     }
 
-    /**
-     * @param \Closure(): array<string, string> $loadApps
-     */
-    private function matchesAudience(mixed $audience, \Closure $loadApps): bool
+    private function matchesAudience(mixed $audience): bool
     {
-        return \is_array($audience) && $audience !== []
-            && array_all($audience, fn (mixed $value, int|string $filter): bool => $this->matchesFilter($filter, $value, $loadApps));
+        return \is_array($audience) && $audience !== [] && array_all($audience, $this->matchesFilter(...));
     }
 
-    /**
-     * @param \Closure(): array<string, string> $loadApps
-     */
-    private function matchesFilter(int|string $filter, mixed $value, \Closure $loadApps): bool
+    private function matchesFilter(mixed $value, int|string $filter): bool
     {
         return match ($filter) {
             'shopwareVersion' => $this->matchesVersion($this->shopwareVersion, $value),
-            'extensions' => $this->isFilledList($value)
-                && array_any($value, fn (mixed $extension): bool => $this->matchesExtension($extension, $loadApps)),
+            'extensions' => $this->isFilledList($value) && array_any($value, $this->matchesExtension(...)),
             'excludedExtensions' => $this->isFilledList($value)
-                && array_all($value, fn (mixed $name): bool => $this->isName($name) && $this->findActiveExtensionVersion($name, $loadApps) === null),
+                && array_all($value, fn (mixed $name): bool => $this->isName($name) && $this->findActiveExtensionVersion($name) === null),
             default => false,
         };
     }
@@ -300,25 +278,19 @@ readonly class DashboardNewsItemFilter
         return \is_array($value) && $value !== [] && array_is_list($value);
     }
 
-    /**
-     * @param \Closure(): array<string, string> $loadApps
-     */
-    private function matchesExtension(mixed $extension, \Closure $loadApps): bool
+    private function matchesExtension(mixed $extension): bool
     {
         if (!\is_array($extension) || array_diff(array_keys($extension), ['name', 'constraint']) !== [] || !$this->isName($extension['name'] ?? null)) {
             return false;
         }
 
-        $version = $this->findActiveExtensionVersion($extension['name'], $loadApps);
+        $version = $this->findActiveExtensionVersion($extension['name']);
 
         return $version !== null
             && (!\array_key_exists('constraint', $extension) || $this->matchesVersion($version, $extension['constraint']));
     }
 
-    /**
-     * @param \Closure(): array<string, string> $loadApps
-     */
-    private function findActiveExtensionVersion(string $name, \Closure $loadApps): ?string
+    private function findActiveExtensionVersion(string $name): ?string
     {
         foreach ($this->pluginInfos as $plugin) {
             if ($plugin['active'] && $plugin['name'] === $name) {
@@ -326,7 +298,13 @@ readonly class DashboardNewsItemFilter
             }
         }
 
-        return $loadApps()[$name] ?? null;
+        foreach ($this->activeAppsLoader->getActiveApps() as $app) {
+            if ($app['name'] === $name) {
+                return $app['version'];
+            }
+        }
+
+        return null;
     }
 
     private function matchesVersion(string $version, mixed $constraint): bool
@@ -336,21 +314,5 @@ readonly class DashboardNewsItemFilter
         } catch (\UnexpectedValueException) {
             return false;
         }
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function loadActiveApps(): array
-    {
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('active', true));
-
-        $apps = [];
-        foreach ($this->appRepository->search($criteria, Context::createDefaultContext())->getEntities() as $app) {
-            $apps[$app->getName()] = $app->getVersion();
-        }
-
-        return $apps;
     }
 }

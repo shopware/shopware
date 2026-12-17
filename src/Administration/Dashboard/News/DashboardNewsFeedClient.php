@@ -21,7 +21,9 @@ readonly class DashboardNewsFeedClient
     private const FRESH_TTL = 3600;
     private const LAST_GOOD_TTL = 1209600;
     private const ERROR_TTL = 600;
+    private const TIMEOUT = 2.0;
     private const MAX_BYTES = 262144;
+    private const MAX_DEPTH = 16;
     // Plain http is only for loopback hosts, so a developer can serve a fixture feed locally
     private const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
@@ -75,7 +77,7 @@ readonly class DashboardNewsFeedClient
      */
     private function fetch(): array
     {
-        $response = $this->httpClient->request('GET', $this->feedUrl, ['timeout' => 2.0, 'max_duration' => 2.0, 'max_redirects' => 0]);
+        $response = $this->httpClient->request('GET', $this->feedUrl, ['timeout' => self::TIMEOUT, 'max_duration' => self::TIMEOUT, 'max_redirects' => 0]);
 
         if ($response->getStatusCode() !== 200) {
             throw DashboardNewsException::unexpectedStatusCode($response->getStatusCode());
@@ -92,7 +94,7 @@ readonly class DashboardNewsFeedClient
             }
         }
 
-        $feed = json_decode($body, true, 16, \JSON_THROW_ON_ERROR);
+        $feed = json_decode($body, true, self::MAX_DEPTH, \JSON_THROW_ON_ERROR);
         if (!\is_array($feed) || ($feed['version'] ?? null) !== 1 || !\is_array($feed['items'] ?? null) || !array_is_list($feed['items'])) {
             throw DashboardNewsException::unsupportedFeed();
         }

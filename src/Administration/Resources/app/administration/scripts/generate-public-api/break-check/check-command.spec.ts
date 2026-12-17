@@ -4,7 +4,7 @@
  * Runs the command behind `composer admin:check-public-api` on the commits of a small repository that the tests
  * create, as a pull request in GitHub Actions does.
  */
-import { WITHOUT_TITLE, cardFile, cardTemplate, createExampleRepository } from '../testing/example-repository';
+import { WITHOUT_TITLE, WITH_TITLE, cardFile, cardTemplate, createExampleRepository } from '../testing/example-repository';
 import type { ExampleRepository } from '../testing/example-repository';
 import { CHECK_USAGE, runCheck } from './check-command';
 import type { CheckResult } from './check-command';
@@ -115,6 +115,82 @@ describe('scripts/generate-public-api/break-check/check-command', () => {
             majorFlags: ['v6.8.0.0'],
             generatedAt: '2026-12-01T10:00:00.000Z',
             findings: [expect.objectContaining({ group: 'Break', rule: 'block_missing' })],
+        });
+    });
+
+    /**
+     * A break made on purpose needs an entry with a reason in a file with a code owner.
+     * @behavior
+     * @see adr/2026-11-10-administration-public-api-snapshot.md
+     */
+    describe('accepted breaks', () => {
+        const TITLE_BLOCK = 'component:sw-example-card/block:sw_example_card_title';
+
+        function acceptedBreaks(entries: unknown): Record<string, string> {
+            return { [`${example.repository.administration}/public-api-accepted-breaks.json`]: JSON.stringify(entries) };
+        }
+
+        /** @behavior */
+        it('lets a break pass that the change accepts, and names the reason', () => {
+            const head = example.commit('feat: remove the title on purpose', {
+                ...cardTemplate(WITHOUT_TITLE),
+                ...acceptedBreaks([{ rule: 'block_missing', element: TITLE_BLOCK, reason: 'Agreed in #1' }]),
+            });
+            const { output, exitCode } = check(base, head);
+
+            expect(exitCode).toBe(0);
+            expect(output).toMatch(/^Public API check passed: no breaks\./);
+            expect(output).toContain(`Allowed (1)\n  block_missing  ${TITLE_BLOCK}  current, major\n`);
+            expect(output).toContain('    Accepted: Agreed in #1\n');
+        });
+
+        /** @behavior */
+        it('keeps the reason in the report that the compare page reads', () => {
+            const head = example.commit('feat: remove the title on purpose', {
+                ...cardTemplate(WITHOUT_TITLE),
+                ...acceptedBreaks([{ rule: 'block_missing', element: TITLE_BLOCK, reason: 'Agreed in #1' }]),
+            });
+            const { report } = check('--json', 'report.json', base, head);
+
+            expect(parseReport(JSON.parse(report?.content ?? '')).findings).toEqual([
+                expect.objectContaining({ group: 'Allowed', rule: 'block_missing', accepted: 'Agreed in #1' }),
+            ]);
+        });
+
+        /** @behavior */
+        it('accepts no break with an entry that an earlier change added', () => {
+            const earlier = example.commit('chore: accept a break', {
+                ...cardTemplate(WITH_TITLE),
+                ...acceptedBreaks([{ rule: 'block_missing', element: TITLE_BLOCK, reason: 'Agreed in #1' }]),
+            });
+            const head = example.commit('feat: remove the title', cardTemplate(WITHOUT_TITLE));
+
+            expect(check(earlier, head).exitCode).toBe(1);
+        });
+
+        /** @behavior */
+        it('fails on an entry that names no break of the change', () => {
+            const head = example.commit('chore: accept a break', {
+                ...cardTemplate(WITH_TITLE),
+                ...acceptedBreaks([{ rule: 'block_missing', element: TITLE_BLOCK, reason: 'Agreed in #1' }]),
+            });
+
+            expect(() => check(base, head)).toThrow(
+                `public-api-accepted-breaks.json accepts block_missing ${TITLE_BLOCK}, which the change does not break.`,
+            );
+        });
+
+        /** @behavior */
+        it.each([
+            [{ rule: 'block_missing', element: TITLE_BLOCK }],
+            [[{ rule: 'block_missing', element: TITLE_BLOCK, reason: ' ' }]],
+            [[{ rule: 'block_missing', element: TITLE_BLOCK, reason: 'Agreed', label: 'accepted' }]],
+        ])('fails on a file that holds %j', (entries) => {
+            const head = example.commit('chore: accept a break', acceptedBreaks(entries));
+
+            expect(() => check(base, head)).toThrow(
+                'public-api-accepted-breaks.json has to be a list of entries with "rule", "element" and "reason".',
+            );
         });
     });
 

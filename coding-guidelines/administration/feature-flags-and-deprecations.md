@@ -150,6 +150,8 @@ The other kinds of `@bc-change`, such as `ParameterDefaultValueChange` or `Retur
 Announce such a change with its marker, which the `Fix:` line of the finding prints, and make it in the major.
 
 When no pattern fits, ask the Administration team in the pull request before making the break.
+Once they agree, a person adds an entry with the reason to `src/Administration/Resources/app/administration/public-api-accepted-breaks.json`, which has a code owner.
+The format is in [the public API snapshot docs](../../src/Administration/Resources/app/administration/technical-docs/11-code-quality/03-public-api-snapshot.md#groups).
 
 ### Removal
 

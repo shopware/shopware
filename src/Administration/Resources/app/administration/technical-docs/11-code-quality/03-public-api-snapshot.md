@@ -1134,7 +1134,22 @@ A public child of a private parent keeps its own finding, because the change is 
 For the same reason a private service keeps its own finding apart from the one of its public class.
 A component that becomes `@private` with the change was public API until then, so its findings keep their group.
 
-An accepted break, which a file in the repository would allow, does not exist yet.
+A break made on purpose needs an entry in `public-api-accepted-breaks.json` beside `public-api/`, which has a code owner:
+
+```json
+[
+    {
+        "rule": "block_missing",
+        "element": "component:sw-example-card/block:sw_example_card_title",
+        "reason": "The card is rebuilt for the new navigation, agreed in https://github.com/shopware/shopware/discussions/1"
+    }
+]
+```
+
+Only the entries a change adds accept its breaks, so an old entry never accepts a later break.
+The check lists an accepted break under `Allowed`, with its reason after `Accepted:`.
+An added entry that names no break of the change fails the check, as does an entry without one of the three keys.
+The compare page only applies the entries when it shows a stored report, not when it compares in the browser.
 
 ### Summary
 

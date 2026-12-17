@@ -62,7 +62,7 @@ Before you commit or hand work back:
 - **Behavioural change, feature, deprecation, or config change? → check `shopware-release-docs`** for RELEASE_INFO / UPGRADE entries.
 - **The Administration public API check reports a break? → follow the change pattern its `Fix:` line names**, see [change patterns](coding-guidelines/administration/feature-flags-and-deprecations.md#change-patterns).
   Never make a finding go away by regenerating the snapshot, removing a marker or changing the check.
-  A break on purpose is a human decision: stop and ask instead of accepting it yourself.
+  A break on purpose is a human decision: stop and ask, and never add an entry to `public-api-accepted-breaks.json` yourself.
 - **Touching `.github/workflows/`, `.github/actions/`, or `.github/bin/`? → follow [`.github/AGENTS.md`](.github/AGENTS.md)** — a CI job must never report success without proving the work ran.
 - **Asked to commit changes? Commit with a conventional message incl. scope**, e.g. `feat(administration): …`. Never commit without explicitly beeing told to do so.
 - **After review feedback or CI failures**, create a follow-up commit; do not amend or force-push unless explicitly asked.

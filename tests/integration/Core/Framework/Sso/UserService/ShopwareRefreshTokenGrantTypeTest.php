@@ -188,7 +188,8 @@ class ShopwareRefreshTokenGrantTypeTest extends TestCase
             $this->getContainer()->get(RefreshTokenRepository::class),
             $this->getContainer()->get(UserService::class),
             $this->createExternalTokenService(),
-            new NativeClock()
+            new NativeClock(),
+            $this->getContainer()->get(LocalMfa::class),
         );
 
         $shopwareRefreshTokenGrantType->setClientRepository($this->getContainer()->get(ClientRepository::class));

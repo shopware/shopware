@@ -49,6 +49,13 @@ Verify the user before sharing the one-time setup ticket privately.
 If upgrading from 6.6 with MFA, keep the same `APP_SECRET` and upgrade directly to an MFA-capable release.
 See the [authentication ADR](adr/2026-12-17-local-administration-totp.md) for key migration and older 6.7 releases.
 
+### Require local MFA by role
+
+Administrators can require an authenticator for all local users, administrators or selected roles in Users & permissions.
+The shortest matching interval applies and zero requests a code on every login.
+Enroll before enabling a rule or issue a setup ticket after independently verifying the user.
+Only the same HTTPS browser can reuse a recent verification.
+
 ### New company address blocks in letter header document template
 
 The following new blocks have been added to the `letter_header.html.twig` document template for easier customization of the company address side info parts:
@@ -582,6 +589,12 @@ Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; wit
 When `/api/oauth/token` returns HTTP 400 with `mfa_required`, repeat the grant with the same scope and a six-digit `totp` string.
 For `mfa_reset_required`, submit the one-time setup ticket as `mfa_ticket`.
 On `mfa_setup`, display the QR code privately and submit `mfa_action=confirm`, the returned ticket and the first code.
+
+### Local MFA policy and enrollment
+
+Administrators can read and update rules at `/api/_action/user/mfa-policy`.
+On `mfa_enrollment_required`, obtain an administrator-issued setup ticket and resubmit the password grant with `mfa_ticket`.
+When the verification interval expires, refresh clients need to start a new login.
 
 ### App template priority requires a value when set explicitly
 

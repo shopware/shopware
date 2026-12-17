@@ -386,12 +386,20 @@ export default function createLoginService(
         if (challenge?.error === 'mfa_invalid' && previous) {
             return { ...previous, invalid: true };
         }
-        if (!challenge || !['mfa_required', 'mfa_setup', 'mfa_reset_required'].includes(challenge.error)) {
+        if (
+            !challenge ||
+            ![
+                'mfa_required',
+                'mfa_setup',
+                'mfa_reset_required',
+                'mfa_enrollment_required',
+            ].includes(challenge.error)
+        ) {
             throw error;
         }
         return {
             ...challenge,
-            invalid: challenge.error === 'mfa_reset_required' && hasTicket,
+            invalid: ['mfa_reset_required', 'mfa_enrollment_required'].includes(challenge.error) && hasTicket,
             recovering: challenge.error === 'mfa_setup' && hasTicket,
         };
     }
@@ -423,7 +431,7 @@ export default function createLoginService(
                 if (!value) {
                     throw error;
                 }
-                if (prompt.error === 'mfa_reset_required') {
+                if (['mfa_reset_required', 'mfa_enrollment_required'].includes(prompt.error)) {
                     fields = { mfa_ticket: value };
                 } else if (prompt.error === 'mfa_setup' && prompt.ticket) {
                     fields = { mfa_action: 'confirm', mfa_ticket: prompt.ticket, totp: value };

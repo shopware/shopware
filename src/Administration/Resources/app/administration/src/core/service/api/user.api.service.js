@@ -12,6 +12,17 @@ class UserApiService extends ApiService {
         this.name = 'userService';
     }
 
+    async getMfaPolicy() {
+        const { data } = await this.httpClient.get('/_action/user/mfa-policy', { headers: this.getBasicHeaders() });
+        return data.rules;
+    }
+
+    async saveMfaPolicy(rules, access) {
+        const headers = this.getBasicHeaders({ Authorization: `Bearer ${access}` });
+        const { data } = await this.httpClient.post('/_action/user/mfa-policy', { rules }, { headers });
+        return data.rules;
+    }
+
     async getMfaStates() {
         const { data } = await this.httpClient.get('/_action/user/mfa', { headers: this.getBasicHeaders() });
         return data.states;

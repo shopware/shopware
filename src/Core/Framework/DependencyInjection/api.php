@@ -62,6 +62,8 @@ use Shopware\Core\Framework\Api\EventListener\JsonRequestTransformerListener;
 use Shopware\Core\Framework\Api\EventListener\ResponseExceptionListener;
 use Shopware\Core\Framework\Api\EventListener\ResponseHeaderListener;
 use Shopware\Core\Framework\Api\Mfa\LocalMfa;
+use Shopware\Core\Framework\Api\Mfa\MfaPolicy;
+use Shopware\Core\Framework\Api\Mfa\MfaProof;
 use Shopware\Core\Framework\Api\Mfa\ResetMfaCommand;
 use Shopware\Core\Framework\Api\Mfa\TotpAuthenticator;
 use Shopware\Core\Framework\Api\Mfa\TotpSecrets;
@@ -491,14 +493,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(TotpSecrets::class)
         ->args([service(Connection::class), service_closure(SecretStore::class), env('APP_SECRET'), env('default::SHOPWARE_PREVIOUS_APP_SECRET')])
         ->tag('kernel.event_listener', ['event' => 'user.deleted', 'method' => 'onUserDeleted']);
+    $services->set(MfaPolicy::class)
+        ->args([service(Connection::class), service('logger')]);
+    $services->set(MfaProof::class)
+        ->args([service(Connection::class), service('request_stack'), service(ClockInterface::class)]);
     $services->set(LocalMfa::class)
-        ->args([service(Connection::class), service(ClockInterface::class), service(TotpAuthenticator::class), service(TotpSecrets::class), service('logger')]);
+        ->args([service(Connection::class), service(ClockInterface::class), service(TotpAuthenticator::class), service(TotpSecrets::class), service('logger'), service(MfaPolicy::class), service(MfaProof::class)]);
     $services->set(ResetMfaCommand::class)
         ->args([service(Connection::class), service(LocalMfa::class)])
         ->tag('console.command');
     $services->set(MfaController::class)
         ->public()
-        ->args([service(LocalMfa::class), service(ClockInterface::class)])
+        ->args([service(LocalMfa::class), service(ClockInterface::class), service(MfaPolicy::class)])
         ->tag('controller.service_arguments');
 
     $services->set(GrantTypeFactory::class)

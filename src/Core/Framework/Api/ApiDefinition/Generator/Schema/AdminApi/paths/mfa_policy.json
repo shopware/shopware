@@ -1,0 +1,163 @@
+{
+    "openapi": "3.2.0",
+    "info": [],
+    "paths": {
+        "/_action/user/mfa-policy": {
+            "get": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "List local MFA rules",
+                "operationId": "getLocalMfaPolicy",
+                "responses": {
+                    "200": {
+                        "description": "Current requirements for local Administration logins.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "rules"
+                                    ],
+                                    "properties": {
+                                        "rules": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": [
+                                                    "scope",
+                                                    "minutes",
+                                                    "name"
+                                                ],
+                                                "properties": {
+                                                    "scope": {
+                                                        "type": "string",
+                                                        "description": "all, admin or an ACL role ID."
+                                                    },
+                                                    "minutes": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ],
+                                                        "minimum": 0,
+                                                        "maximum": 525600,
+                                                        "description": "Null disables the rule. Zero requires a fresh proof per login."
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/403"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Update local MFA rules as a verified administrator",
+                "operationId": "saveLocalMfaPolicy",
+                "responses": {
+                    "200": {
+                        "description": "Current requirements for local Administration logins.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "rules"
+                                    ],
+                                    "properties": {
+                                        "rules": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": [
+                                                    "scope",
+                                                    "minutes",
+                                                    "name"
+                                                ],
+                                                "properties": {
+                                                    "scope": {
+                                                        "type": "string",
+                                                        "description": "all, admin or an ACL role ID."
+                                                    },
+                                                    "minutes": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ],
+                                                        "minimum": 0,
+                                                        "maximum": 525600,
+                                                        "description": "Null disables the rule. Zero requires a fresh proof per login."
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/400"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/403"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "rules"
+                                ],
+                                "properties": {
+                                    "rules": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "required": [
+                                                "scope",
+                                                "minutes"
+                                            ],
+                                            "properties": {
+                                                "scope": {
+                                                    "type": "string",
+                                                    "description": "all, admin or an ACL role ID."
+                                                },
+                                                "minutes": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 0,
+                                                    "maximum": 525600,
+                                                    "description": "Null disables the rule. Zero requires a fresh proof per login."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

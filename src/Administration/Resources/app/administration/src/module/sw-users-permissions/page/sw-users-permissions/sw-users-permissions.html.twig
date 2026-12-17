@@ -36,6 +36,10 @@
                 ref="roleListing"
                 @get-list="reloadUserListing"
             />
+            <sw-mfa-policy
+                v-if="acl.isAdmin()"
+                ref="mfaPolicy"
+            />
             <sw-users-permissions-configuration
                 ref="configuration"
                 @loading-change="onChangeLoading"

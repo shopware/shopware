@@ -46,6 +46,7 @@ export default {
             this.isSaveSuccessful = false;
 
             try {
+                await this.$refs.mfaPolicy?.save();
                 await this.$refs.configuration.$refs.systemConfig.saveAll();
                 this.isLoading = false;
                 this.isSaveSuccessful = true;

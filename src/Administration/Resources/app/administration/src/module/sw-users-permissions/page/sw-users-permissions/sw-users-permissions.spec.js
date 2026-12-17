@@ -13,6 +13,7 @@ describe('modules/sw-users-permissions/page/sw-users-permissions', () => {
             }),
             {
                 global: {
+                    provide: { acl: { can: () => true, isAdmin: () => true } },
                     renderStubDefaultSlot: true,
                     stubs: {
                         'sw-page': {
@@ -20,6 +21,7 @@ describe('modules/sw-users-permissions/page/sw-users-permissions', () => {
                         },
                         'sw-card-view': true,
                         'sw-users-permissions-user-listing': true,
+                        'sw-mfa-policy': true,
                         'sw-users-permissions-role-listing': true,
                         'sw-users-permissions-configuration': true,
                         'sw-button-process': true,

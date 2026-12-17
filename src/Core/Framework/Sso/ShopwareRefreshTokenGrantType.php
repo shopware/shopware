@@ -11,6 +11,7 @@ use League\OAuth2\Server\Grant\RefreshTokenGrant;
 use League\OAuth2\Server\ResponseTypes\ResponseTypeInterface;
 use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Shopware\Core\Framework\Api\Mfa\LocalMfa;
 use Shopware\Core\Framework\Api\OAuth\AccessToken;
 use Shopware\Core\Framework\Api\OAuth\OAuthResource;
 use Shopware\Core\Framework\Api\OAuth\RefreshToken;
@@ -31,11 +32,14 @@ class ShopwareRefreshTokenGrantType extends RefreshTokenGrant
 
     private ?string $resource = null;
 
+    private ?int $verifiedAt = null;
+
     public function __construct(
         private readonly RefreshTokenRepository $shopwareRefreshTokenRepository,
         private readonly UserService $userService,
         private readonly ExternalTokenService $tokenService,
         private readonly ClockInterface $clock,
+        private readonly LocalMfa $mfa,
     ) {
         parent::__construct($shopwareRefreshTokenRepository);
     }
@@ -47,6 +51,7 @@ class ShopwareRefreshTokenGrantType extends RefreshTokenGrant
     ): ResponseTypeInterface {
         $this->refreshTokenFamilyId = null;
         $this->resource = null;
+        $this->verifiedAt = null;
         $client = $this->validateClient($request);
         $oldRefreshToken = $this->validateOldRefreshToken($request, $client->getIdentifier());
         $this->refreshTokenFamilyId = $this->shopwareRefreshTokenRepository->getRefreshTokenFamilyId($oldRefreshToken['refresh_token_id']);
@@ -71,6 +76,8 @@ class ShopwareRefreshTokenGrantType extends RefreshTokenGrant
 
             // take the shorter token TTL to avoid that the external token gets invalid
             $accessTokenTTL = TokenTimeToLive::getLowerTTL($accessTokenTTL, new \DateInterval('PT' . $newSsoTokenResult->expiresIn . 'S'));
+        } elseif ($client->getIdentifier() === 'administration') {
+            $this->verifiedAt = $this->mfa->refresh($userId, $oldRefreshToken['refresh_token_id']);
         }
 
         return parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL);
@@ -115,6 +122,10 @@ class ShopwareRefreshTokenGrantType extends RefreshTokenGrant
 
             try {
                 $this->refreshTokenRepository->persistNewRefreshToken($refreshToken);
+                $id = $accessToken->getUserIdentifier();
+                if ($this->verifiedAt !== null && $id !== null) {
+                    $this->mfa->bindRefresh($id, $refreshToken->getIdentifier(), $this->verifiedAt, $refreshToken->getExpiryDateTime()->getTimestamp());
+                }
 
                 return $refreshToken;
             } catch (UniqueTokenIdentifierConstraintViolationException $exception) {

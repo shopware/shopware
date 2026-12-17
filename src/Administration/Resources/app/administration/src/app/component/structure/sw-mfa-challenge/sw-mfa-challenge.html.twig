@@ -7,6 +7,9 @@
     <p v-if="prompt.error === 'mfa_setup'">
         {{ $t('global.mfa.scan') }}
     </p>
+    <p v-if="prompt.error === 'mfa_enrollment_required'">
+        {{ $t('global.mfaPolicy.enroll') }}
+    </p>
     <p v-if="prompt.recovering">
         {{ $t('global.mfa.abandon') }}
     </p>
@@ -26,11 +29,11 @@
         v-if="prompt.invalid"
         variant="critical"
     >
-        {{ prompt.error === 'mfa_reset_required' ? $t('global.mfa.invalidTicket') : $t('global.mfa.invalid') }}
+        {{ prompt.error === 'mfa_reset_required' || prompt.error === 'mfa_enrollment_required' ? $t('global.mfa.invalidTicket') : $t('global.mfa.invalid') }}
     </mt-banner>
     <mt-text-field
         v-model="value"
-        :label="prompt.error === 'mfa_reset_required' ? $t('global.mfa.ticket') : $t('global.mfa.code')"
+        :label="prompt.error === 'mfa_reset_required' || prompt.error === 'mfa_enrollment_required' ? $t('global.mfa.ticket') : $t('global.mfa.code')"
         autocomplete="one-time-code"
         @keyup.enter="value.trim() && close(value)"
     />

@@ -6,6 +6,7 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Mfa\LocalMfa;
+use Shopware\Core\Framework\Api\Mfa\MfaPolicy;
 use Shopware\Core\Framework\Api\OAuth\Scope\UserVerifiedScope;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -23,7 +24,7 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [ApiRouteScope::ID]])]
 final class MfaController
 {
-    public function __construct(private readonly LocalMfa $mfa, private readonly ClockInterface $clock)
+    public function __construct(private readonly LocalMfa $mfa, private readonly ClockInterface $clock, private readonly MfaPolicy $policy)
     {
     }
 
@@ -46,13 +47,33 @@ final class MfaController
         if (!$source instanceof AdminApiSource || !$source->isAdmin() || !$source->getUserId() || !Uuid::isValid($userId) || strtolower($userId) === $source->getUserId()) {
             throw ApiException::missingPrivileges(['admin']);
         }
+        $this->requireVerified($request);
+
+        return new JsonResponse(['ticket' => $this->mfa->reset(strtolower($userId), $source->getUserId())], 200, ['Cache-Control' => 'no-store']);
+    }
+
+    #[Route(path: '/api/_action/user/mfa-policy', name: 'api.action.user.mfa_policy', methods: ['GET', 'POST'])]
+    public function policy(Context $context, Request $request): JsonResponse
+    {
+        $source = $context->getSource();
+        if (!$source instanceof AdminApiSource || !$source->isAdmin() || !$source->getUserId()) {
+            throw ApiException::missingPrivileges(['admin']);
+        }
+        if ($request->isMethod('POST')) {
+            $this->requireVerified($request);
+            $this->policy->save($request->request->all('rules'), $source->getUserId());
+        }
+
+        return new JsonResponse(['rules' => $this->policy->rules()], 200, ['Cache-Control' => 'no-store']);
+    }
+
+    private function requireVerified(Request $request): void
+    {
         if ($request->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_CLIENT_ID) !== 'administration'
             || !\in_array(UserVerifiedScope::IDENTIFIER, $request->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_SCOPES, []), true)
             || $request->attributes->getInt('oauth_authenticated_at') > $this->clock->now()->getTimestamp()
             || $request->attributes->getInt('oauth_authenticated_at') < $this->clock->now()->getTimestamp() - 300) {
             throw ApiException::invalidScopeAccessToken(UserVerifiedScope::IDENTIFIER);
         }
-
-        return new JsonResponse(['ticket' => $this->mfa->reset(strtolower($userId), $source->getUserId())], 200, ['Cache-Control' => 'no-store']);
     }
 }

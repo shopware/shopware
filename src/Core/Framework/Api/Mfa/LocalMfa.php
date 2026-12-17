@@ -25,6 +25,8 @@ class LocalMfa
         private readonly TotpAuthenticator $authenticator,
         private readonly TotpSecrets $secrets,
         private readonly LoggerInterface $logger,
+        private readonly MfaPolicy $policy,
+        private readonly MfaProof $proof,
     ) {
     }
 
@@ -33,10 +35,16 @@ class LocalMfa
      *
      * @param array<string, mixed> $body
      */
-    public function authenticate(string $id, #[\SensitiveParameter] array $body): void
+    public function authenticate(string $id, #[\SensitiveParameter] array $body): ?int
     {
         $state = $this->lock($id);
+        $minutes = $this->policy->maxAge($id);
+        if ($minutes !== null && !$state['active'] && $state['reset_hash'] === null) {
+            // A password alone must not authorize the first authenticator after enforcement starts.
+            throw ApiException::mfaChallenge('mfa_enrollment_required');
+        }
         $now = $this->clock->now()->getTimestamp();
+        $interactive = ($body['scope'] ?? '') === 'write';
         $action = $body['mfa_action'] ?? null;
         $code = \is_string($body['totp'] ?? null) ? $body['totp'] : '';
         $ticket = \is_string($body['mfa_ticket'] ?? null) ? $body['mfa_ticket'] : '';
@@ -64,7 +72,11 @@ class LocalMfa
             $this->revoke($id);
             $this->logger->notice('Administration authenticator enrolled', ['userId' => $id]);
 
-            return;
+            if ($interactive) {
+                $this->proof->remember($id, $minutes, $now);
+            }
+
+            return $now;
         }
 
         if ($state['reset_hash'] !== null) {
@@ -78,6 +90,9 @@ class LocalMfa
 
         if ($state['active']) {
             if ($code === '') {
+                if ($interactive && $action === null && ($verified = $this->proof->remembered($id, $minutes)) !== null) {
+                    return $verified;
+                }
                 throw ApiException::mfaChallenge('mfa_required');
             }
 
@@ -89,6 +104,22 @@ class LocalMfa
         if ($action === 'setup') {
             $this->begin($id, $state['username'], $now);
         }
+
+        if ($interactive && $state['active']) {
+            $this->proof->remember($id, $minutes, $now);
+        }
+
+        return $state['active'] ? $now : null;
+    }
+
+    public function refresh(string $id, string $token): ?int
+    {
+        return $this->proof->refresh($id, $token, $this->policy->maxAge($id));
+    }
+
+    public function bindRefresh(string $id, string $token, int $verifiedAt, int $expires): void
+    {
+        $this->proof->bindRefresh($id, $token, $verifiedAt, $expires);
     }
 
     public function reset(string $id, ?string $actor): string
@@ -190,6 +221,7 @@ class LocalMfa
 
     private function revoke(string $id): void
     {
+        $this->proof->revoke($id);
         $bytes = Uuid::fromHexToBytes($id);
         $this->connection->update('user', ['last_updated_password_at' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT)], ['id' => $bytes]);
         $this->connection->delete('refresh_token', ['user_id' => $bytes]);

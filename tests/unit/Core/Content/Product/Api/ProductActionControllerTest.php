@@ -29,7 +29,6 @@ class ProductActionControllerTest extends TestCase
 
     public static function setUpBeforeClass(): void
     {
-        // register before the first ini_get(), or the ini mocks of later tests stop working
         IniMock::register(MemorySizeCalculator::class);
     }
 

@@ -7,6 +7,9 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\InsertCommand;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteTypeIntendException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
@@ -150,30 +153,29 @@ class EntityUpsertToolIntegrationTest extends TestCase
     }
 
     /**
-     * The DAL writes every mapping row as an insert, so an update of one fails in the DAL even when the link exists.
-     * The tool says so up front, in a dry run as on commit, and points to what does work.
+     * The DAL writes every mapping row as an insert, so it rejects mode "update" even for an existing link.
+     * The tool leaves that decision to the DAL.
      */
-    public function testModeUpdateOfAMappingEntityIsRefusedBecauseTheDalOnlyInsertsMappingRows(): void
+    public function testModeUpdateOfAnExistingMappingLinkFailsInTheDalAndWritesNothing(): void
     {
         $categoryId = Uuid::randomHex();
         $tagId = Uuid::randomHex();
-        $context = Context::createDefaultContext();
-        static::getContainer()->get('category.repository')->create([['id' => $categoryId, 'name' => 'MCP category', 'tags' => [['id' => $tagId, 'name' => 'MCP tag']]]], $context);
+        static::getContainer()->get('category.repository')->create([['id' => $categoryId, 'name' => 'MCP category', 'tags' => [['id' => $tagId, 'name' => 'MCP tag']]]], Context::createDefaultContext());
 
         $payload = json_encode(['categoryId' => $categoryId, 'tagId' => $tagId], \JSON_THROW_ON_ERROR);
 
-        foreach ([true, false] as $dryRun) {
-            $result = ($this->tool)('category_tag', $payload, $dryRun, 'update');
+        $dryRun = ($this->tool)('category_tag', $payload, true, 'update');
 
-            static::assertTrue($result->isError());
-            static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-            static::assertSame(
-                'Entity "category_tag" is a mapping: its rows link two records and cannot be updated. Use mode "create" or "upsert" to add a link, or shopware-entity-delete to remove one.',
-                $result->error->message,
-            );
-        }
+        static::assertTrue($dryRun->isError());
+        static::assertSame(McpToolError::TOOL_ERROR, $dryRun->error->code);
+        static::assertSame(
+            'Expected command for "category_tag" to be "' . UpdateCommand::class . '". (Got: ' . InsertCommand::class . ')Hint: Use POST method to create new entities.',
+            $dryRun->error->message,
+        );
+        static::assertSame('1', (string) $this->connection->fetchOne('SELECT COUNT(*) FROM category_tag WHERE category_id = :id', ['id' => Uuid::fromHexToBytes($categoryId)]));
 
-        static::assertFalse(($this->tool)('category_tag', $payload, false, 'upsert')->isError());
+        $this->expectException(WriteTypeIntendException::class);
+        ($this->tool)('category_tag', $payload, false, 'update');
     }
 
     public function testModeUpdateMatchesATranslationByItsPrimaryKey(): void

@@ -9,7 +9,6 @@ use Mcp\Schema\ToolAnnotations;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
@@ -82,14 +81,6 @@ class EntityUpsertTool extends McpToolResponse
         }
 
         $repository = $this->registry->getRepository($entity);
-
-        // The DAL writes every mapping row as an insert, so its update() fails even for a link that exists.
-        if ($mode === self::MODE_UPDATE && $repository->getDefinition() instanceof MappingEntityDefinition) {
-            return $this->errorResult(\sprintf(
-                'Entity "%s" is a mapping: its rows link two records and cannot be updated. Use mode "create" or "upsert" to add a link, or shopware-entity-delete to remove one.',
-                $entity,
-            ), McpToolError::INVALID_ARGUMENTS);
-        }
 
         if ($dryRun) {
             return $this->executeWithDryRunResult($this->connection, $context, fn (): McpToolResult => $this->write($repository, $data, $context, $mode, true));

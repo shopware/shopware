@@ -110,14 +110,15 @@ class ExtensionExtractorTest extends TestCase
         $archive->addFromString('MyPluginSibling/marker.txt', 'replacement');
         $archive->close();
 
+        $expected = PluginException::pluginExtractionError(
+            'Detected invalid file/directory MyPluginSibling/marker.txt in the plugin zip: MyPlugin'
+        );
+
         try {
             $this->extractor->extract($zipPath, false, PluginManagementService::PLUGIN);
             static::fail('Expected PluginExtractionException to be thrown for sibling directory entry.');
         } catch (PluginExtractionException $e) {
-            static::assertSame(
-                'Detected invalid file/directory MyPluginSibling/marker.txt in the plugin zip: MyPlugin',
-                $e->getMessage()
-            );
+            static::assertSame($expected->getMessage(), $e->getMessage());
         }
 
         static::assertStringEqualsFile($siblingMarker, 'original');

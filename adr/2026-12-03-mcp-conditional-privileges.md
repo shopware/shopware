@@ -59,6 +59,9 @@ An instance gets one of these optional conditions:
   A caller that holds neither gets both privileges named for any record with an `id`, so the error does not tell it which ids exist in a table it may not even read.
   Clients may generate the id of a new record, which a batch with cross-references needs, so the id alone does not tell the operations apart.
   A record whose key an earlier record of the same call carries needs `update`, as the DAL writes the repeat as an update of the record it queued before.
+- `recordsArgument` with `entityKey` and any operations reads the records from a JSON argument as well, but every record names its own entity under that key, and the call needs each operation for every distinct entity named.
+  `shopware-state-transition` uses it to need `<entity>:read`, and `<entity>:update` outside a dry run, for the entities of its transitions.
+  A record that names no entity, or records that are no valid JSON, name nothing to check, so the tool has to reject such a call before it reads or writes anything.
 
 The privileges an entity rule names follow the ACL checks of the DAL, see `AclWriteValidator`.
 A write to a mapping entity, such as `product_category`, needs only `create`, as the DAL writes a mapping row as an insert whether it exists or not.

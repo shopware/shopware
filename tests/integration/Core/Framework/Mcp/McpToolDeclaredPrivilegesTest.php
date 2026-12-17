@@ -23,20 +23,24 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\EntityAggregateTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityDeleteTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityReadTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySchemaTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySearchTool;
+use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
+use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigWriteTool;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -109,6 +113,11 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     #[DataProvider('callProvider')]
     public function testACallNeedsExactlyTheDeclaredPrivileges(string $toolName, string $toolClass, array $arguments, array $privileges, array $reported = []): void
     {
+        if ($toolName === 'shopware-order-state') {
+            // The deprecated tool is removed with the major flag.
+            Feature::skipTestIfActive('v6.8.0.0', $this);
+        }
+
         $this->useContext($this->contextWith($privileges));
 
         static::assertSame($privileges, $this->enforcer()->requiredPrivileges($toolName, $arguments), 'The declaration of the tool differs from what the call needs.');
@@ -130,6 +139,11 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     #[DataProvider('callProvider')]
     public function testACallWithoutADeclaredPrivilegeNeverReachesTheTool(string $toolName, string $toolClass, array $arguments, array $privileges, array $reported = []): void
     {
+        if ($toolName === 'shopware-order-state') {
+            // The deprecated tool is removed with the major flag.
+            Feature::skipTestIfActive('v6.8.0.0', $this);
+        }
+
         $before = $this->writableState();
 
         foreach ($privileges as $missing) {
@@ -155,6 +169,10 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     {
         $declared = array_keys(static::getContainer()->getParameter('shopware.mcp.tool_privilege_rules'));
         $covered = array_unique(array_column(iterator_to_array(self::callProvider(), false), 0));
+        if (Feature::isActive('v6.8.0.0')) {
+            // The deprecated tool is removed with the major flag.
+            $covered = array_diff($covered, ['shopware-order-state']);
+        }
 
         sort($declared);
         sort($covered);
@@ -206,6 +224,8 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'entity upsert creates with a client generated id' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::MISSING_ID . '","name":"MCP","taxRate":5}'], ['tax:create'], ['tax:create' => ['tax:create', 'tax:update']]];
         yield 'entity upsert updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}'], ['tax:update'], ['tax:update' => ['tax:create', 'tax:update']]];
         yield 'entity upsert creates and updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '[{"name":"MCP","taxRate":5},{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}]'], ['tax:create', 'tax:update']];
+        yield 'entity upsert in create mode with an existing id' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'mode' => 'create', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}'], ['tax:create']];
+        yield 'entity upsert in update mode with a new record' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'mode' => 'update', 'payload' => '[{"name":"MCP","taxRate":5},{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}]'], ['tax:update']];
         yield 'entity upsert commits an update' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}', 'dryRun' => false], ['tax:update'], ['tax:update' => ['tax:create', 'tax:update']]];
         yield 'entity upsert commits a translation by its composite key' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'currency_translation', 'payload' => '{"currencyId":"' . Defaults::CURRENCY . '","languageId":"' . Defaults::LANGUAGE_SYSTEM . '","shortName":"MCP"}', 'dryRun' => false], ['currency:update']];
         yield 'entity upsert commits an existing mapping row' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'sales_channel_currency', 'payload' => '{"salesChannelId":"' . TestDefaults::SALES_CHANNEL . '","currencyId":"' . Defaults::CURRENCY . '"}', 'dryRun' => false], ['sales_channel_currency:create']];
@@ -214,6 +234,15 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'order state preview' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'deliveryAction' => 'ship'], ['order:read']];
         yield 'order state preview with an explicit dryRun' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'deliveryAction' => 'ship', 'dryRun' => true], ['order:read']];
         yield 'order state commit' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'transactionAction' => 'paid', 'deliveryAction' => 'ship', 'dryRun' => false], ['order:read', 'order:update', 'order_transaction:update', 'order_delivery:update']];
+        yield 'entity sync creates' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"name":"MCP","taxRate":5}]}]'], ['tax:create']];
+        yield 'entity sync creates with a client generated id' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"id":"' . self::MISSING_ID . '","name":"MCP","taxRate":5}]}]'], ['tax:create'], ['tax:create' => ['tax:create', 'tax:update']]];
+        yield 'entity sync updates' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}]}]'], ['tax:update'], ['tax:update' => ['tax:create', 'tax:update']]];
+        yield 'entity sync updates a record its id resolver names' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"currency","action":"upsert","payload":[{"id":{"resolver":"currency.iso_code","value":"EUR"},"factor":1}]}]', 'dryRun' => false], ['currency:update'], ['currency:update' => ['currency:create', 'currency:update']]];
+        yield 'entity sync deletes' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"delete","payload":[{"id":"' . self::MISSING_ID . '"}]}]'], ['tax:delete']];
+        yield 'entity sync commits a translation and a new record' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"currency_translation","action":"upsert","payload":[{"currencyId":"' . Defaults::CURRENCY . '","languageId":"' . Defaults::LANGUAGE_SYSTEM . '","shortName":"MCP"}]},{"entity":"tax","action":"upsert","payload":[{"name":"MCP","taxRate":5}]}]', 'dryRun' => false], ['currency:update', 'tax:create']];
+        yield 'entity sync creates, updates and deletes on several entities' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"name":"MCP","taxRate":5}]},{"entity":"currency","action":"upsert","payload":[{"id":"' . Defaults::CURRENCY . '","name":"MCP"}]},{"entity":"tax","action":"delete","payload":[{"id":"' . self::MISSING_ID . '"}]}]'], ['tax:create', 'currency:update', 'tax:delete'], ['currency:update' => ['currency:create', 'currency:update']]];
+        yield 'state transition preview' => ['shopware-state-transition', StateTransitionTool::class, ['transitions' => self::stateTransitions('order', 'order_delivery')], ['order:read', 'order_delivery:read']];
+        yield 'state transition commit' => ['shopware-state-transition', StateTransitionTool::class, ['transitions' => self::stateTransitions('order', 'order_transaction', 'order'), 'dryRun' => false], ['order:read', 'order_transaction:read', 'order:update', 'order_transaction:update']];
         yield 'media upload' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url'], ['media:create']];
         yield 'media upload to a product' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url', 'productId' => self::MISSING_ID], ['media:create', 'product:update', 'product_media:create']];
         yield 'theme config read' => ['shopware-theme-config', ThemeConfigTool::class, ['salesChannelId' => 'No such sales channel'], ['theme:read']];
@@ -230,6 +259,14 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         // test that sends an in-process request (the OAuth token request of authorizeBrowser()) then fails.
         while ($requestStack->pop() !== null) {
         }
+    }
+
+    private static function stateTransitions(string ...$entities): string
+    {
+        return json_encode(array_map(
+            static fn (string $entity): array => ['entity' => $entity, 'id' => self::MISSING_ID, 'action' => 'cancel'],
+            $entities,
+        ), \JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -269,7 +306,14 @@ class McpToolDeclaredPrivilegesTest extends TestCase
 
         $reference = new ToolReference(new Tool($toolName, null, ['type' => 'object', 'properties' => []], null, null), $toolClass);
 
-        $result = $handler->handle($reference, $arguments + ['_session' => new Session(new InMemorySessionStore())]);
+        try {
+            $result = $handler->handle($reference, $arguments + ['_session' => new Session(new InMemorySessionStore())]);
+        } catch (\Throwable $exception) {
+            // What McpToolResultReferenceHandler does in front of this handler on a server
+            $mapper = $container->get(McpToolErrorMapper::class);
+            \assert($mapper instanceof McpToolErrorMapper);
+            $result = new McpToolResult(error: $mapper->map($exception));
+        }
 
         static::assertInstanceOf(McpToolResult::class, $result);
 
@@ -307,6 +351,7 @@ class McpToolDeclaredPrivilegesTest extends TestCase
             $uploadService,
             $container->get(McpContextProvider::class),
             $container->get(DefinitionInstanceRegistry::class),
+            $container->get(McpToolErrorMapper::class),
         );
     }
 

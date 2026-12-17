@@ -1881,6 +1881,33 @@ It also reports a `readOnlyHint: true` tool that declares a privilege that is no
 
 Set `annotations: new ToolAnnotations(readOnlyHint: true)` on a tool that changes nothing, or `readOnlyHint: false` explicitly when it changes session state or other data no privilege covers.
 Add the rule to the `rules` of your PHPStan config before 6.8.0 to fix your tools early.
+## MCP tool `shopware-order-state` deprecated in favor of `shopware-state-transition`
+
+The generic MCP tool `shopware-state-transition` moves records through their state machine for every entity that has a `StateMachineStateField`, for example `order`, `order_transaction`, `order_delivery`, `order_transaction_capture` and `order_transaction_capture_refund`, and for the Commercial entities that use Core state machines.
+It takes a list of transitions, each with `entity`, `id`, `action` and, only when the entity has more than one state field, `stateField`, and applies them in the given order.
+The first action of every record is checked first, and if one is not available, none is applied.
+A later action on the same record is checked when it is applied.
+Then each transition is applied on its own, and the call stops at the first one that fails.
+The result reports every transition with the status `applied`, `failed`, `notAttempted` or `indeterminate`;
+after a failure the call is an error whose `details.transitions` holds these statuses, so a caller knows which records changed.
+`dryRun` stays `true` by default and returns the current state and the available transitions of each record without changing anything.
+The tool declares `<entity>:read` and, outside a dry run, `<entity>:update` for the entities named in `transitions`.
+
+`shopware-order-state` is deprecated and its description says so.
+`shopware-tool-search` no longer returns it, so a search for an order state finds `shopware-state-transition`; the tool stays callable by name.
+The class `Shopware\Core\Framework\Mcp\Tool\OrderStateTool` is deprecated as well and is removed with 6.8.0.0; with the `v6.8.0.0` feature flag active, the tool is no longer registered.
+Switch agents, prompts and integration allowlists that use it to `shopware-state-transition`:
+
+```json
+{
+    "transitions": "[{\"entity\":\"order\",\"id\":\"<order id>\",\"action\":\"process\"},{\"entity\":\"order_transaction\",\"id\":\"<transaction id>\",\"action\":\"paid\"}]",
+    "dryRun": false
+}
+```
+
+Unlike `shopware-order-state`, which reports a transition the record does not offer as `executed: false` and applies the rest, `shopware-state-transition` applies nothing when the first action of a record is not available, and stops at the first transition that fails while applying.
+
+The attribute `#[McpToolRequires]` gained the argument `entityKey` for tools whose records name their own entity, see `adr/2026-12-03-mcp-conditional-privileges.md`.
 
 ## `MediaUploadService::validateExternalUrl()` deprecated
 

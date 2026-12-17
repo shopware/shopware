@@ -739,6 +739,27 @@ It used to count every value, so the result can be smaller than before when valu
 The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
 Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
 
+### MCP tool `shopware-state-transition` and the `state` toolset
+
+The new MCP tool `shopware-state-transition` moves any record with a state machine to another state, for example an order, an order transaction or an order delivery, and replaces `shopware-order-state`, which is deprecated.
+The tool takes a list of transitions with `entity`, `id`, `action` and, for an entity with several state fields, `stateField`; a call takes at most 100 transitions.
+It reads every record first and changes nothing when a record cannot take its first action.
+In a real run the transitions are applied one by one in their own database transactions, and the call stops at the first failure.
+There is no transaction around the whole call, because a transition dispatches its events, for example flows, mails and webhooks, right away and a rollback could not take those back.
+The result lists the status of every transition: `applied`, `failed`, `notAttempted`, or `indeterminate` when a transition failed and it could not be read afterwards whether its state was written.
+Read the record before you retry an `indeterminate` transition: its state may already have been written, and the action may no longer be available.
+A transition counts as `applied` after an error when the record is in the state the action leads to.
+A transition with a key other than `entity`, `id`, `action` and `stateField` is rejected.
+The tool needs `<entity>:read` and `<entity>:update` for every entity named in `transitions`.
+
+The tool belongs to the new `state` toolset, which replaces the `order` toolset of the deprecated tool.
+Add `?toolsets=state` to the MCP endpoint URL to advertise it, or find it with `shopware-tool-search`.
+
+The deprecated tool `shopware-order-state` no longer wraps its transitions in one database transaction, because the flows, mails and webhooks of a transition cannot be rolled back.
+It applies the transitions one by one and still skips a record that does not offer the action.
+It stops at the first transition that fails and returns an error whose `details` lists every transition.
+Each transition carries a `status` of `applied`, `skipped`, `failed`, `notAttempted` or `indeterminate`, and the transitions applied before the failure are kept.
+
 ## API
 
 ### App template priority requires a value when set explicitly

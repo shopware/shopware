@@ -151,10 +151,7 @@ export default {
 
             criteria.getAssociation('media').addSorting(Criteria.sort('position', 'ASC'));
 
-            criteria
-                .getAssociation('documents')
-                .addSorting(Criteria.sort('position', 'ASC'))
-                .addAssociation('translations.media');
+            criteria.getAssociation('documents').addSorting(Criteria.sort('position', 'ASC'));
 
             criteria.getAssociation('properties').addSorting(Criteria.sort('name', 'ASC', true));
 

@@ -400,17 +400,17 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
      * unless it restores the inheritance.
      */
     async _handleAssociationChange(fieldDefinition, change, isOneToOne = false) {
-        if (fieldDefinition.entity === 'product_document' && change.type === 'clear' && change.onlyCurrentLanguage) {
+        if (fieldDefinition.entity !== 'product_document') {
+            await super._handleAssociationChange(fieldDefinition, change, isOneToOne);
+            return;
+        }
+
+        if (change.type === 'clear' && change.onlyCurrentLanguage) {
             await this._clearDocumentTranslations(Shopware.Context.api.languageId);
             return;
         }
 
-        const reachesVariantCopies =
-            fieldDefinition.entity === 'product_document' &&
-            change.includeVariantCopies &&
-            ['overwrite', 'clear'].includes(change.type);
-
-        if (!reachesVariantCopies) {
+        if (!change.includeVariantCopies || !['overwrite', 'clear'].includes(change.type)) {
             await super._handleAssociationChange(fieldDefinition, change, isOneToOne);
             return;
         }
@@ -476,11 +476,9 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
      * Whether variants of the given products hold copies of their parent's documents,
      * which is when the variant option of the documents card makes a difference.
      * Stops at the first page of variant documents that holds a copy.
-     * Sets the handler's edited ids, so call it on a handler of its own: getHandler('product') returns a fresh one.
      */
     async hasVariantDocumentCopies(productIds, page = 1, loaded = 0) {
-        this.entityIds = productIds;
-        const documents = await this._searchVariantDocuments(productIds, page);
+        const documents = await this._searchVariantDocuments(productIds, productIds, page);
         const variants = this._groupDocumentsByVariant(documents);
         const parentDocuments = await this._fetchParentDocuments(variants);
 
@@ -526,27 +524,10 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
     /**
      * @private
      *
-     * The own documents of the variants a bulk edit of their parents can reach:
-     * - children of the edited products,
-     * - that are not selected themselves, as those are handled like any other edited product.
-     * Inheriting variants hold no rows, so they are left out by themselves.
-     */
-    _variantDocumentsCriteria(selectedIds, page) {
-        const criteria = new Criteria(page, 500);
-        criteria.addFilter(Criteria.equalsAny('product.parentId', this.entityIds));
-        criteria.addFilter(Criteria.not('AND', [Criteria.equalsAny('productId', selectedIds)]));
-        criteria.addFields('productId', 'mediaId', 'title', 'position', 'product.parentId');
-
-        return criteria;
-    }
-
-    /**
-     * @private
-     *
      * Loads every page of the variants' own documents, grouped by variant.
      */
     async _fetchVariantsWithDocuments(selectedIds, page = 1, documents = []) {
-        const result = await this._searchVariantDocuments(selectedIds, page);
+        const result = await this._searchVariantDocuments(this.entityIds, selectedIds, page);
         documents.push(...result);
 
         if (result.total > documents.length) {
@@ -559,10 +540,18 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
     /**
      * @private
      *
-     * One page of the variants' own documents.
+     * One page of the own documents of the variants a bulk edit of their parents can reach:
+     * - children of the given parents,
+     * - that are not selected themselves, as those are handled like any other edited product.
+     * Inheriting variants hold no rows, so they are left out by themselves.
      */
-    _searchVariantDocuments(selectedIds, page) {
-        return this.repositoryFactory.create('product_document').search(this._variantDocumentsCriteria(selectedIds, page));
+    _searchVariantDocuments(parentIds, selectedIds, page) {
+        const criteria = new Criteria(page, 500);
+        criteria.addFilter(Criteria.equalsAny('product.parentId', parentIds));
+        criteria.addFilter(Criteria.not('AND', [Criteria.equalsAny('productId', selectedIds)]));
+        criteria.addFields('productId', 'mediaId', 'title', 'position', 'product.parentId');
+
+        return this.repositoryFactory.create('product_document').search(criteria);
     }
 
     /**

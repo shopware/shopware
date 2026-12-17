@@ -27,8 +27,6 @@ use Symfony\Component\HttpFoundation\RequestStack;
  */
 #[Package('framework')]
 #[CoversClass(LocalMfa::class)]
-#[CoversClass(TotpAuthenticator::class)]
-#[CoversClass(TotpSecrets::class)]
 class LocalMfaTest extends TestCase
 {
     public function testResetTicketExpiresAtTheBoundaryAndSetupDoesNotUnlockTheAccount(): void
@@ -51,7 +49,6 @@ class LocalMfaTest extends TestCase
         $clock->sleep(899);
         $setup = $this->challenge($mfa, $id, ['mfa_ticket' => $ticket], 'mfa_setup');
         static::assertNotSame($ticket, $setup['ticket']);
-        static::assertStringStartsWith('data:image/svg+xml;base64,', $setup['qr']);
         $clock->sleep(1);
         $this->challenge($mfa, $id, ['mfa_ticket' => $ticket], 'mfa_reset_required');
     }

@@ -95,4 +95,4 @@ The rollback exception goes to the `mcp` log, and so does the exception of the o
 ## Reporting an error
 
 The code, the pointer and the tool name are enough to describe a failure without free text.
-The feedback tool can report them as they are.
+A bug report or an agent can quote them as they are.

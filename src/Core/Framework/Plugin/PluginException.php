@@ -23,6 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
 class PluginException extends HttpException
 {
     public const CANNOT_DELETE_COMPOSER_MANAGED = 'FRAMEWORK__PLUGIN_CANNOT_DELETE_COMPOSER_MANAGED';
+    public const CANNOT_DELETE_INVALID_PATH = 'FRAMEWORK__PLUGIN_CANNOT_DELETE_INVALID_PATH';
     public const CANNOT_EXTRACT_ZIP_FILE_DOES_NOT_EXIST = 'FRAMEWORK__PLUGIN_EXTRACTION_FAILED_FILE_DOES_NOT_EXIST';
     public const CANNOT_EXTRACT_ZIP_INVALID_ZIP = 'FRAMEWORK__PLUGIN_EXTRACTION_FAILED_INVALID_ZIP';
     public const CANNOT_EXTRACT_ZIP = 'FRAMEWORK__PLUGIN_EXTRACTION_FAILED';
@@ -60,6 +61,16 @@ class PluginException extends HttpException
             Response::HTTP_BAD_REQUEST,
             self::CANNOT_DELETE_COMPOSER_MANAGED,
             'Plugin {{ name }} is managed by Composer and cannot be deleted',
+            ['name' => $pluginName]
+        );
+    }
+
+    public static function cannotDeleteInvalidPath(string $pluginName): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::CANNOT_DELETE_INVALID_PATH,
+            'Plugin {{ name }} has an invalid path and cannot be deleted',
             ['name' => $pluginName]
         );
     }

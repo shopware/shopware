@@ -224,6 +224,80 @@ class PluginManagementServiceTest extends TestCase
         $pluginManagementService->deletePlugin($plugin, Context::createDefaultContext());
     }
 
+    public function testDeleteRejectsNullPath(): void
+    {
+        $fs = $this->createMock(Filesystem::class);
+        $fs->expects($this->never())->method('remove');
+
+        $pluginManagementService = new PluginManagementService(
+            '/var/www/shopware',
+            static::createStub(PluginZipDetector::class),
+            static::createStub(ExtensionExtractor::class),
+            static::createStub(PluginService::class),
+            $fs,
+            static::createStub(CacheClearer::class),
+            new Client(['handler' => new MockHandler()]),
+            static::createStub(EventDispatcherInterface::class)
+        );
+
+        $plugin = new PluginEntity();
+        $plugin->setManagedByComposer(false);
+        $plugin->setName('Test');
+
+        $this->expectExceptionObject(PluginException::cannotDeleteInvalidPath('Test'));
+        $pluginManagementService->deletePlugin($plugin, Context::createDefaultContext());
+    }
+
+    public function testDeleteRejectsEmptyPath(): void
+    {
+        $fs = $this->createMock(Filesystem::class);
+        $fs->expects($this->never())->method('remove');
+
+        $pluginManagementService = new PluginManagementService(
+            '/var/www/shopware',
+            static::createStub(PluginZipDetector::class),
+            static::createStub(ExtensionExtractor::class),
+            static::createStub(PluginService::class),
+            $fs,
+            static::createStub(CacheClearer::class),
+            new Client(['handler' => new MockHandler()]),
+            static::createStub(EventDispatcherInterface::class)
+        );
+
+        $plugin = new PluginEntity();
+        $plugin->setManagedByComposer(false);
+        $plugin->setPath('');
+        $plugin->setName('Test');
+
+        $this->expectExceptionObject(PluginException::cannotDeleteInvalidPath('Test'));
+        $pluginManagementService->deletePlugin($plugin, Context::createDefaultContext());
+    }
+
+    public function testDeleteRejectsPathOutsideProjectDir(): void
+    {
+        $fs = $this->createMock(Filesystem::class);
+        $fs->expects($this->never())->method('remove');
+
+        $pluginManagementService = new PluginManagementService(
+            '/var/www/shopware',
+            static::createStub(PluginZipDetector::class),
+            static::createStub(ExtensionExtractor::class),
+            static::createStub(PluginService::class),
+            $fs,
+            static::createStub(CacheClearer::class),
+            new Client(['handler' => new MockHandler()]),
+            static::createStub(EventDispatcherInterface::class)
+        );
+
+        $plugin = new PluginEntity();
+        $plugin->setManagedByComposer(false);
+        $plugin->setPath('../outside');
+        $plugin->setName('Test');
+
+        $this->expectExceptionObject(PluginException::cannotDeleteInvalidPath('Test'));
+        $pluginManagementService->deletePlugin($plugin, Context::createDefaultContext());
+    }
+
     /**
      * @param list<Response> $responses
      */

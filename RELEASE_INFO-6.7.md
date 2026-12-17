@@ -32,10 +32,12 @@ An entity that a write touches on the side, such as the translation of a product
 MCP clients that read `operation` or compare it with `upsert` must handle `insert` and `update` instead.
 A dry run returns the same list, so a client sees before it writes whether a record is created or updated.
 
-The `shopware-entity-upsert` tool also takes a `mode`.
+The `shopware-entity-upsert` tool also takes a `mode`, which picks the repository method it writes with.
 `upsert` (the default) keeps creating or updating each record.
-`create` fails when a record already exists, and `update` fails when a record does not exist, without writing anything.
-The mode checks only the records at the top level of the payload, so a nested record, such as the tax of a new product, is still created or updated depending on whether it exists.
+`create` fails when a record of the entity already exists, and `update` fails when one does not exist, nested records of the same entity included, without writing anything.
+Nested records of other entities, such as the tax of a new product, are still created or updated depending on whether they exist.
+A link of a mapping entity, such as `category_tag`, can only be created: `update` fails for it, and `create` succeeds for a link that already exists.
+A link that already exists is reported as `update`.
 
 `McpToolResponse::formatWriteEvents()` keeps its signature and the `upsert` label, but it is deprecated and triggers a deprecation notice.
 MCP tools that extend `McpToolResponse` call the new `formatWriteResults()` instead, which takes only the written event and reports the operation per record.

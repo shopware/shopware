@@ -7,9 +7,12 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\InsertCommand;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -81,13 +84,11 @@ class EntityUpsertToolIntegrationTest extends TestCase
             $result = ($this->tool)('tax', $payload, $dryRun, 'create');
 
             static::assertTrue($result->isError());
-            static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-            static::assertStringContainsString('record 1', $result->error->message);
-            static::assertSame([['recordIndex' => 1, 'id' => $existingId, 'problem' => 'already exists, mode "create" would overwrite it']], $result->error->details['records']);
+            $this->assertWriteTypeError($result, 'tax', InsertCommand::class, UpdateCommand::class);
         }
 
         static::assertSame('existing', $this->taxName($existingId));
-        static::assertNull($this->taxName($newId), 'a mismatch must roll the whole call back');
+        static::assertNull($this->taxName($newId), 'a failed mode must write no record of the call');
     }
 
     public function testModeUpdateFailsForAMissingRecordAndWritesNothing(): void
@@ -101,11 +102,13 @@ class EntityUpsertToolIntegrationTest extends TestCase
             ['id' => $missingId, 'name' => 'missing', 'taxRate' => 19.0],
         ], \JSON_THROW_ON_ERROR);
 
-        $result = ($this->tool)('tax', $payload, false, 'update');
+        foreach ([true, false] as $dryRun) {
+            $result = ($this->tool)('tax', $payload, $dryRun, 'update');
 
-        static::assertTrue($result->isError());
-        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-        static::assertStringContainsString('does not exist', $result->error->message);
+            static::assertTrue($result->isError());
+            $this->assertWriteTypeError($result, 'tax', UpdateCommand::class, InsertCommand::class);
+        }
+
         static::assertSame('existing', $this->taxName($existingId));
         static::assertNull($this->taxName($missingId));
     }
@@ -126,7 +129,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
         static::assertSame('renamed', $this->taxName($existingId));
     }
 
-    public function testModeCreateFailsForAnExistingLinkOfAMappingEntityWithoutId(): void
+    public function testModeCreateOfAnExistingLinkOfAMappingEntitySucceedsAndReportsItAsUpdate(): void
     {
         $categoryId = Uuid::randomHex();
         $tagId = Uuid::randomHex();
@@ -138,18 +141,18 @@ class EntityUpsertToolIntegrationTest extends TestCase
 
         $created = ($this->tool)('category_tag', $payload, false, 'create');
         static::assertFalse($created->isError());
+        static::assertEquals(['insert' => [['categoryId' => $categoryId, 'tagId' => $tagId]]], $this->idsByOperation($created->data, 'category_tag'));
 
-        $repeated = ($this->tool)('category_tag', $payload, false, 'create');
-        static::assertTrue($repeated->isError());
-        static::assertSame(McpToolError::INVALID_ARGUMENTS, $repeated->error->code);
-        static::assertSame([[
-            'recordIndex' => 0,
-            'primaryKey' => ['categoryId' => $categoryId, 'categoryVersionId' => Defaults::LIVE_VERSION, 'tagId' => $tagId],
-            'problem' => 'already exists, mode "create" would overwrite it',
-        ]], $repeated->error->details['records']);
+        // The DAL always builds an insert for a link and writes it with ON DUPLICATE KEY UPDATE.
+        foreach ([true, false] as $dryRun) {
+            $repeated = ($this->tool)('category_tag', $payload, $dryRun, 'create');
+
+            static::assertFalse($repeated->isError(), $repeated->error->message ?? '');
+            static::assertEquals(['update' => [['categoryId' => $categoryId, 'tagId' => $tagId]]], $this->idsByOperation($repeated->data, 'category_tag'));
+        }
     }
 
-    public function testModeUpdateAcceptsAnExistingLinkOfAMappingEntityAndReportsItAsUpdate(): void
+    public function testModeUpdateFailsForAnExistingLinkOfAMappingEntity(): void
     {
         $categoryId = Uuid::randomHex();
         $tagId = Uuid::randomHex();
@@ -161,8 +164,8 @@ class EntityUpsertToolIntegrationTest extends TestCase
         foreach ([true, false] as $dryRun) {
             $result = ($this->tool)('category_tag', $payload, $dryRun, 'update');
 
-            static::assertFalse($result->isError(), $result->error->message ?? '');
-            static::assertEquals(['update' => [['categoryId' => $categoryId, 'tagId' => $tagId]]], $this->idsByOperation($result->data, 'category_tag'));
+            static::assertTrue($result->isError());
+            $this->assertWriteTypeError($result, 'category_tag', UpdateCommand::class, InsertCommand::class);
         }
     }
 
@@ -218,53 +221,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
         $result = ($this->tool)('product', $payload, true, 'update');
 
         static::assertTrue($result->isError());
-        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-        static::assertSame([['recordIndex' => 0, 'id' => $productId, 'problem' => 'does not exist, mode "update" would create it']], $result->error->details['records']);
-    }
-
-    public function testModeCreateChecksTheLinkOfAMappingEntityInTheVersionOfThePayload(): void
-    {
-        $productId = Uuid::randomHex();
-        $categoryId = Uuid::randomHex();
-        $this->createProduct($productId);
-        static::getContainer()->get('category.repository')->create([['id' => $categoryId, 'name' => 'MCP category']], Context::createDefaultContext());
-        $versionId = static::getContainer()->get('product.repository')->createVersion($productId, Context::createDefaultContext());
-
-        $live = json_encode(['productId' => $productId, 'categoryId' => $categoryId], \JSON_THROW_ON_ERROR);
-        $draft = json_encode(['productId' => $productId, 'productVersionId' => $versionId, 'categoryId' => $categoryId], \JSON_THROW_ON_ERROR);
-
-        static::assertFalse(($this->tool)('product_category', $draft, false, 'create')->isError());
-        static::assertFalse(
-            ($this->tool)('product_category', $live, true, 'create')->isError(),
-            'the link exists only in the draft version, so creating the live link must pass',
-        );
-        static::assertFalse(($this->tool)('product_category', $live, false, 'create')->isError());
-
-        $repeated = ($this->tool)('product_category', $draft, true, 'create');
-        static::assertTrue($repeated->isError());
-        static::assertSame([[
-            'recordIndex' => 0,
-            'primaryKey' => ['productId' => $productId, 'productVersionId' => $versionId, 'categoryId' => $categoryId, 'categoryVersionId' => Defaults::LIVE_VERSION],
-            'problem' => 'already exists, mode "create" would overwrite it',
-        ]], $repeated->error->details['records']);
-    }
-
-    public function testModeCreateDoesNotTreatTheSameLinkInAnotherVersionAsARepeat(): void
-    {
-        $productId = Uuid::randomHex();
-        $categoryId = Uuid::randomHex();
-        $this->createProduct($productId);
-        static::getContainer()->get('category.repository')->create([['id' => $categoryId, 'name' => 'MCP category']], Context::createDefaultContext());
-        $versionId = static::getContainer()->get('product.repository')->createVersion($productId, Context::createDefaultContext());
-
-        $payload = json_encode([
-            ['productId' => $productId, 'categoryId' => $categoryId],
-            ['productId' => $productId, 'productVersionId' => $versionId, 'categoryId' => $categoryId],
-        ], \JSON_THROW_ON_ERROR);
-
-        $result = ($this->tool)('product_category', $payload, true, 'create');
-
-        static::assertFalse($result->isError(), 'the two links go to different versions, so neither overwrites the other');
+        $this->assertWriteTypeError($result, 'product', UpdateCommand::class, InsertCommand::class);
     }
 
     public function testModeUpdateChecksTheFullPrimaryKeyOfAnEntityWithoutId(): void
@@ -282,11 +239,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
         $result = ($this->tool)('product_translation', $missing, true, 'update');
 
         static::assertTrue($result->isError());
-        static::assertSame([[
-            'recordIndex' => 0,
-            'primaryKey' => ['productId' => $productId, 'languageId' => $missingLanguageId, 'productVersionId' => Defaults::LIVE_VERSION],
-            'problem' => 'does not exist, mode "update" would create it',
-        ]], $result->error->details['records']);
+        $this->assertWriteTypeError($result, 'product_translation', UpdateCommand::class, InsertCommand::class);
     }
 
     public function testReportsAnExistingLinkOfANestedManyToManyAssociationAsUpdate(): void
@@ -315,7 +268,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
         }
     }
 
-    public function testModeCreateNamesANestedRecordOfTheSameEntityThatExists(): void
+    public function testModeCreateFailsForANestedRecordOfTheSameEntityThatExists(): void
     {
         $parentId = Uuid::randomHex();
         $variantId = Uuid::randomHex();
@@ -327,16 +280,13 @@ class EntityUpsertToolIntegrationTest extends TestCase
             $result = ($this->tool)('product', $payload, $dryRun, 'create');
 
             static::assertTrue($result->isError());
-            static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-            static::assertStringContainsString('Nothing was written, mode "create" does not match the stored data', $result->error->message);
-            static::assertStringContainsString(\sprintf('the nested product %s at /0/parent already exists', $parentId), $result->error->message);
-            static::assertSame([['path' => '/0/parent', 'entity' => 'product', 'id' => $parentId, 'problem' => 'already exists, mode "create" would overwrite it']], $result->error->details['records']);
+            $this->assertWriteTypeError($result, 'product', InsertCommand::class, UpdateCommand::class);
         }
 
         static::assertFalse($this->productExists($variantId));
     }
 
-    public function testModeUpdateNamesANestedRecordOfTheSameEntityThatDoesNotExist(): void
+    public function testModeUpdateFailsForANestedRecordOfTheSameEntityThatDoesNotExist(): void
     {
         $parentId = Uuid::randomHex();
         $variantId = Uuid::randomHex();
@@ -348,12 +298,28 @@ class EntityUpsertToolIntegrationTest extends TestCase
             $result = ($this->tool)('product', $payload, $dryRun, 'update');
 
             static::assertTrue($result->isError());
-            static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-            static::assertStringContainsString(\sprintf('the nested product %s at /0/children/0 does not exist', $variantId), $result->error->message);
-            static::assertSame([['path' => '/0/children/0', 'entity' => 'product', 'id' => $variantId, 'problem' => 'does not exist, mode "update" would create it']], $result->error->details['records']);
+            $this->assertWriteTypeError($result, 'product', UpdateCommand::class, InsertCommand::class);
         }
 
         static::assertFalse($this->productExists($variantId));
+    }
+
+    /**
+     * The tool returns the WriteTypeIntendException of the DAL with its message.
+     *
+     * @param class-string $expected
+     * @param class-string $actual
+     */
+    private function assertWriteTypeError(McpToolResult $result, string $entity, string $expected, string $actual): void
+    {
+        static::assertNotNull($result->error);
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+        static::assertSame(['errorCode' => 'FRAMEWORK__WRITE_TYPE_INTEND_ERROR'], $result->error->details);
+        static::assertSame(
+            \sprintf('Expected command for "%s" to be "%s". (Got: %s)', $entity, $expected, $actual)
+            . ($expected === UpdateCommand::class && $actual === InsertCommand::class ? 'Hint: Use POST method to create new entities.' : ''),
+            $result->error->message,
+        );
     }
 
     /**

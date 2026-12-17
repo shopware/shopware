@@ -18,7 +18,6 @@ class McpException extends HttpException
     private const MCP_INVALID_SESSION_ID = 'MCP__INVALID_SESSION_ID';
     private const MCP_OAUTH_PROTECTED_RESOURCE_METADATA_UNAVAILABLE = 'MCP__OAUTH_PROTECTED_RESOURCE_METADATA_UNAVAILABLE';
     private const MCP_MISSING_AUTHENTICATION_CONTEXT = 'MCP__MISSING_AUTHENTICATION_CONTEXT';
-    private const MCP_WRITE_COMMAND_MISMATCH = 'MCP__WRITE_COMMAND_MISMATCH';
 
     public static function missingAuthenticationContext(): self
     {
@@ -75,20 +74,6 @@ class McpException extends HttpException
             'No OAuth protected resource metadata for "{{ resource }}": {{ reason }}',
             ['resource' => $resource, 'reason' => $previous->getMessage()],
             $previous,
-        );
-    }
-
-    /**
-     * A record of the written entity, nested ones included, does not match the mode of an MCP write.
-     * The upsert tool turns it into a tool error that names each such record.
-     */
-    public static function writeCommandMismatch(string $entity, string $mode): self
-    {
-        return new self(
-            Response::HTTP_BAD_REQUEST,
-            self::MCP_WRITE_COMMAND_MISMATCH,
-            'Nothing was written, mode "{{ mode }}" does not match a record of "{{ entity }}" in the payload.',
-            ['entity' => $entity, 'mode' => $mode],
         );
     }
 

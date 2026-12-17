@@ -37,6 +37,17 @@ class SecretCipherTest extends TestCase
         }
     }
 
+    public function testDedicatedKeyWorksWithoutThePreviousApplicationSecret(): void
+    {
+        $key = base64_encode(random_bytes(32));
+        $cipher = new SecretCipher('', $key);
+        $value = $cipher->encrypt('test', 'alice', 'seed');
+        $rotating = new SecretCipher(random_bytes(32), base64_encode(random_bytes(32)), $key);
+        static::assertSame('seed', $rotating->decrypt('test', 'alice', $cipher->currentId, $value));
+        $this->expectException(AdapterException::class);
+        new SecretCipher('too-short');
+    }
+
     public function testInvalidKeyDoesNotFallBack(): void
     {
         $this->expectException(AdapterException::class);

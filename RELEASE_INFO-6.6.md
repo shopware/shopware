@@ -138,6 +138,18 @@ Flow mail templates are unaffected: `userRecovery.user.firstName`, `userRecovery
 `resetUrl` keep resolving. Custom templates that rebuilt the reset link from `userRecovery.hash` must be
 updated — the token is no longer stored.
 
+### Authenticator apps for local Administration users
+
+Set up a second factor in your profile.
+Password clients using `POST /api/oauth/token` must handle HTTP 400 MFA challenges and resubmit the password with the requested proof.
+The new `user_totp` table stores encrypted seeds and verification state.
+Keep the original `APP_SECRET` available for the lifetime of those credentials.
+After verifying the user's identity, another administrator can reset the pairing in Users & permissions or an operator can run `bin/console user:reset-mfa USERNAME`.
+
+Upgrade directly to a 6.7 release with local TOTP support.
+Earlier 6.7 releases accept passwords alone.
+Block Administration and Admin API traffic during intermediate upgrades and follow the [migration instructions](adr/2026-12-17-local-administration-totp-backport.md).
+
 ### Renamed recovery methods
 
 The reset value is a bearer token, not a hash. These replacements exist now; the old names keep working and

@@ -33,6 +33,11 @@ export default {
             user: [],
             isLoading: false,
             itemToDelete: null,
+            mfaStates: null,
+            resetUser: null,
+            resetTicket: null,
+            resetPassword: '',
+            resetBusy: false,
             disableRouteParams: true,
             confirmPassword: '',
             sortBy: 'username',
@@ -97,11 +102,43 @@ export default {
                     property: 'email',
                     label: this.$tc('sw-users-permissions.users.user-grid.labelEmail'),
                 },
+                ...(this.currentUser?.admin
+                    ? [{ property: 'mfa', sortable: false, label: this.$tc('sw-login.mfa.column') }]
+                    : []),
             ];
         },
     },
 
     methods: {
+        closeReset() {
+            this.resetUser = null;
+            this.resetPassword = '';
+            this.resetTicket = null;
+        },
+
+        async confirmReset() {
+            if (this.resetBusy || !this.resetUser || !this.resetPassword) {
+                return;
+            }
+
+            const user = this.resetUser;
+            this.resetBusy = true;
+            try {
+                const verification = this.loginService.verifyUserToken(this.resetPassword);
+                this.closeReset();
+                const token = await verification;
+                const ticket = await this.userService.resetMfa(user.id, token);
+                this.resetTicket = { ticket, username: user.username };
+                if (this.mfaStates) {
+                    this.mfaStates[user.id] = 'reset';
+                }
+            } catch {
+                this.createNotificationError({ message: this.$tc('sw-login.mfa.failed') });
+            } finally {
+                this.resetBusy = false;
+            }
+        },
+
         getItemToDelete(item) {
             if (!this.itemToDelete) {
                 return false;
@@ -116,6 +153,16 @@ export default {
         },
 
         getList() {
+            if (this.currentUser?.admin) {
+                this.userService
+                    .getMfaStates()
+                    .then((states) => {
+                        this.mfaStates = states;
+                    })
+                    .catch(() => {
+                        this.mfaStates = null;
+                    });
+            }
             this.isLoading = true;
             this.user = [];
 

@@ -11,7 +11,20 @@ export default {
 
     compatConfig: Shopware.compatConfig,
 
-    inject: ['acl'],
+    inject: [
+        'acl',
+        'userService',
+        'loginService',
+    ],
+
+    data() {
+        return {
+            mfaState: 'unknown',
+            mfaPassword: '',
+            mfaBusy: false,
+            mfaFailed: false,
+        };
+    },
 
     emits: [
         'new-password-change',
@@ -92,7 +105,33 @@ export default {
         },
     },
 
+    async created() {
+        try {
+            const states = await this.userService.getMfaStates();
+            this.mfaState = states[this.user.id] ?? 'disabled';
+        } catch {
+            this.mfaState = 'unknown';
+        }
+    },
+
     methods: {
+        async setupMfa() {
+            this.mfaBusy = true;
+            this.mfaFailed = false;
+            try {
+                const request = this.loginService.loginByUsername(this.user.username, this.mfaPassword, true);
+                this.mfaPassword = '';
+                await request;
+                const states = await this.userService.getMfaStates();
+                this.mfaState = states[this.user.id] ?? 'disabled';
+                this.mfaFailed = this.mfaState !== 'enabled';
+            } catch {
+                this.mfaFailed = true;
+            } finally {
+                this.mfaBusy = false;
+            }
+        },
+
         onUploadMedia(media) {
             this.$emit('media-upload', { targetId: media.targetId });
         },

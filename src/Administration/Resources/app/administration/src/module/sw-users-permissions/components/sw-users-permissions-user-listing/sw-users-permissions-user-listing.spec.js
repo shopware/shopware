@@ -21,7 +21,7 @@ async function createWrapper(privileges = []) {
                             return privileges.includes(identifier);
                         },
                     },
-                    userService: {},
+                    userService: { getMfaStates: async () => ({}) },
                     repositoryFactory: {
                         create: () => ({
                             search: () => Promise.resolve([]),

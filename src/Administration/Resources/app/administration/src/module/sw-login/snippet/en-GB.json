@@ -1,5 +1,31 @@
 {
   "sw-login": {
+    "mfa": {
+      "cancel": "Cancel",
+      "title": "Authenticator app",
+      "column": "Local MFA",
+      "enabled": "Enabled",
+      "disabled": "Not set up",
+      "unknown": "Status unavailable",
+      "reset": "Setup required",
+      "help": "Use a six-digit code with your password. If you lose your device, ask another administrator to reset your authenticator.",
+      "password": "Current password",
+      "setup": "Set up authenticator",
+      "replace": "Replace authenticator",
+      "code": "Six-digit code from your authenticator",
+      "verify": "Verify",
+      "invalid": "That code is invalid or has already been used. Try the next code.",
+      "ticket": "Setup ticket from your administrator",
+      "scan": "Scan this QR code in your authenticator app. Enter the first code to finish setup within 10 minutes.",
+      "qr": "Authenticator setup QR code",
+      "manual": "Enter a setup key instead",
+      "resetTitle": "Reset authenticator",
+      "warning": "Revoke all sessions for {name} and require a new authenticator? Verify their identity first.",
+      "deliver": "Share this ticket privately with {name}. It works once and expires in 15 minutes.",
+      "invalidTicket": "This ticket is invalid or expired. Ask your administrator for a new one.",
+      "abandon": "If you cancel or let setup expire, ask your administrator for a new ticket.",
+      "failed": "Could not complete verification. Check your password and try again."
+    },
     "general": {
       "mainMenuItemIndex": "Login",
       "description": "Shopware login"

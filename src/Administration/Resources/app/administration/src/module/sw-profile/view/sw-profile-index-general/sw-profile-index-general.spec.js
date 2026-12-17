@@ -65,6 +65,8 @@ async function createWrapper(privileges = []) {
                 'sw-field-error': true,
             },
             provide: {
+                userService: { getMfaStates: async () => ({}) },
+                loginService: { loginByUsername: jest.fn() },
                 acl: {
                     can: (key) => {
                         if (!key) {

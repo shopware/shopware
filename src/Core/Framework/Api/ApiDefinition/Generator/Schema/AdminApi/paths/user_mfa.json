@@ -1,0 +1,86 @@
+{
+    "openapi": "3.0.0",
+    "info": [],
+    "paths": {
+        "/_action/user/mfa": {
+            "get": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Read local authenticator status for yourself or all users as an administrator",
+                "operationId": "userMfaStatus",
+                "responses": {
+                    "200": {
+                        "description": "Status by user ID. Missing entries have no authenticator.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["states"],
+                                    "properties": {
+                                        "states": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "enabled",
+                                                    "reset"
+                                                ]
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/403"
+                    }
+                }
+            }
+        },
+        "/_action/user/{userId}/reset-mfa": {
+            "post": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Revoke another user's authenticator and require setup",
+                "operationId": "resetUserMfa",
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Single-use ticket expiring in 15 minutes. Deliver privately after verifying the user.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["ticket"],
+                                    "properties": {
+                                        "ticket": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/404"
+                    }
+                }
+            }
+        }
+    }
+}

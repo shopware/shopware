@@ -1,10 +1,12 @@
 {% block sw_experience_studio_overview_filter_pills %}
 <span class="sw-experience-studio-overview-filter-pills">
-    <span
+    <mt-badge
         v-for="pill in pills"
         :key="pill.key"
         class="sw-experience-studio-overview-filter-pills__pill"
         :data-pill="pill.key"
+        variant="neutral"
+        size="m"
     >
         {{ pill.label }}
         <button
@@ -20,6 +22,6 @@
                 aria-hidden="true"
             />
         </button>
-    </span>
+    </mt-badge>
 </span>
 {% endblock %}

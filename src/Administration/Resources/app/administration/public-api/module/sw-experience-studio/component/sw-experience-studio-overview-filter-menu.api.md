@@ -21,6 +21,4 @@ emits
 
 blocks
   sw_experience_studio_overview_filter_menu  [private]
-    sw_experience_studio_overview_filter_menu_flags  [private]
-    sw_experience_studio_overview_filter_menu_groups  [private]
 ```

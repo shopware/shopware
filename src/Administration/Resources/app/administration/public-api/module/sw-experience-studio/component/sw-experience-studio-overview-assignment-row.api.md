@@ -29,6 +29,4 @@ methods
 
 blocks
   sw_experience_studio_overview_assignment_row  [private]
-    sw_experience_studio_overview_assignment_row_edit  [private]
-    sw_experience_studio_overview_assignment_row_value  [private]
 ```

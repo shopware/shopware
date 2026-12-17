@@ -36,7 +36,4 @@ methods
 
 blocks
   sw_experience_studio_overview_item_labels  [private]
-    sw_experience_studio_overview_item_labels_chips  [private]
-    sw_experience_studio_overview_item_labels_error  [after v-if] [private]
-    sw_experience_studio_overview_item_labels_menu  [after v-if] [private]
 ```

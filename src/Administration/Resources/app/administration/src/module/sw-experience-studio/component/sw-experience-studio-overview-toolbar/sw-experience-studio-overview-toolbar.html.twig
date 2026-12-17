@@ -1,6 +1,5 @@
 {% block sw_experience_studio_overview_toolbar %}
 <div class="sw-experience-studio-overview-toolbar">
-    {% block sw_experience_studio_overview_toolbar_search %}
     <mt-search
         class="sw-experience-studio-overview-toolbar__search"
         size="small"
@@ -8,9 +7,7 @@
         :placeholder="$t('sw-experience-studio.overview.searchPlaceholder')"
         @update:model-value="$emit('update:search', $event)"
     />
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_toolbar_tools %}
     <div class="sw-experience-studio-overview-toolbar__tools">
         <sw-experience-studio-overview-filter-menu
             :groups="filterGroups"
@@ -51,9 +48,7 @@
             {{ $t('sw-experience-studio.overview.savedView.save') }}
         </mt-button>
     </div>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_toolbar_actions %}
     <div class="sw-experience-studio-overview-toolbar__actions">
         <template v-if="displayMode === 'grid'">
             <!-- The select hands no name to its input, so the group names it. -->
@@ -102,6 +97,5 @@
             </template>
         </mt-segmented-control>
     </div>
-    {% endblock %}
 </div>
 {% endblock %}

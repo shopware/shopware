@@ -69,6 +69,7 @@ async function createWrapper(props: Record<string, unknown> = {}) {
                 'mt-dropdown-menu-root': slotStub,
                 'mt-dropdown-menu-trigger': slotStub,
                 'mt-dropdown-menu-portal': slotStub,
+                'sw-experience-studio-overview-empty-value': { template: '<span class="empty-value-stub" />' },
                 'sw-experience-studio-overview-label-chip': {
                     props: [
                         'name',
@@ -148,15 +149,13 @@ describe('module/sw-experience-studio/component/sw-experience-studio-overview-it
     });
 
     /**
-     * The sign is for the eye, the word for a screen reader.
+     * The empty value of the table, a sign for the eye and a word for a screen reader.
      * @characterization
      */
     it('shows the sign of no value for an item without labels to a user who cannot change them', async () => {
         const { wrapper } = await createWrapper({ item: item([]), allowEdit: false });
-        const none = wrapper.get(css('none'));
 
-        expect(none.get('[aria-hidden="true"]').text()).toBe('sw-experience-studio.overview.emptyValue.sign');
-        expect(none.get('.visually-hidden').text()).toBe('sw-experience-studio.overview.emptyValue.text');
+        expect(wrapper.get(css('none')).classes()).toContain('empty-value-stub');
         expect(wrapper.find(css('add')).exists()).toBe(false);
         expect(wrapper.find('.label-menu-stub').exists()).toBe(false);
     });

@@ -9,16 +9,13 @@
             :title="title"
             width="s"
         >
-            {% block sw_experience_studio_overview_label_modal_delete %}
             <mt-text
                 v-if="isConfirmingDelete"
                 class="sw-experience-studio-overview-label-modal__delete-text"
             >
                 {{ $t('sw-experience-studio.overview.label.modal.deleteText', { name: label.name, count: itemCount }, itemCount) }}
             </mt-text>
-            {% endblock %}
 
-            {% block sw_experience_studio_overview_label_modal_form %}
             <form
                 v-else
                 class="sw-experience-studio-overview-label-modal__form"
@@ -70,9 +67,7 @@
                     />
                 </div>
             </form>
-            {% endblock %}
 
-            {% block sw_experience_studio_overview_label_modal_error %}
             <mt-banner
                 v-if="errorSnippet"
                 class="sw-experience-studio-overview-label-modal__error"
@@ -80,10 +75,8 @@
             >
                 {{ $t(errorSnippet, { name: trimmedName }) }}
             </mt-banner>
-            {% endblock %}
 
             <template #footer>
-                {% block sw_experience_studio_overview_label_modal_footer %}
                 <div
                     v-if="isConfirmingDelete"
                     class="sw-experience-studio-overview-label-modal__footer"
@@ -137,7 +130,6 @@
                         {{ $t(label ? 'global.default.save' : 'sw-experience-studio.overview.label.modal.create') }}
                     </mt-button>
                 </div>
-                {% endblock %}
             </template>
         </mt-modal>
     </mt-modal-root>

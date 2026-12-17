@@ -3,7 +3,6 @@
     class="sw-experience-studio-overview-nav"
     :aria-label="$t('sw-experience-studio.overview.viewsLabel')"
 >
-    {% block sw_experience_studio_overview_nav_header %}
     <div class="sw-experience-studio-overview-nav__header">
         <mt-text
             as="h1"
@@ -13,10 +12,8 @@
             {{ $t('sw-experience-studio.overview.title') }}
         </mt-text>
     </div>
-    {% endblock %}
 
     <div class="sw-experience-studio-overview-nav__sections">
-        {% block sw_experience_studio_overview_nav_views %}
         <sw-experience-studio-overview-nav-group
             class="sw-experience-studio-overview-nav__views"
             :items="viewItems"
@@ -31,9 +28,7 @@
                 />
             </template>
         </sw-experience-studio-overview-nav-group>
-        {% endblock %}
 
-        {% block sw_experience_studio_overview_nav_saved_views %}
         <sw-experience-studio-overview-saved-view-list
             :views="savedViews"
             :active-view-id="activeSavedViewId"
@@ -41,9 +36,7 @@
             @saved="$emit('saved-view-saved', $event)"
             @deleted="$emit('saved-view-deleted', $event)"
         />
-        {% endblock %}
 
-        {% block sw_experience_studio_overview_nav_workspaces %}
         <sw-experience-studio-overview-workspace-list
             :workspaces="workspaces"
             :active-workspace-id="activeWorkspaceId"
@@ -55,9 +48,7 @@
             @renamed="$emit('workspace-renamed', $event)"
             @deleted="$emit('workspace-deleted', $event)"
         />
-        {% endblock %}
 
-        {% block sw_experience_studio_overview_nav_labels %}
         <sw-experience-studio-overview-label-list
             :labels="labels"
             :active-label-id="activeLabelId"
@@ -65,7 +56,6 @@
             @select="$emit('select-label', $event)"
             @changed="$emit('labels-changed')"
         />
-        {% endblock %}
     </div>
 </nav>
 {% endblock %}

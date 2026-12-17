@@ -9,7 +9,6 @@
             :title="$t('sw-experience-studio.overview.deleteModal.title', { name: item.name })"
             width="s"
         >
-            {% block sw_experience_studio_overview_delete_modal_content %}
             <div class="sw-experience-studio-overview-delete-modal__content">
                 <mt-text class="sw-experience-studio-overview-delete-modal__text">
                     {{ $t('sw-experience-studio.overview.deleteModal.text', { name: item.name }) }}
@@ -61,10 +60,8 @@
                     {{ $t(errorSnippet, { name: item.name }) }}
                 </mt-banner>
             </div>
-            {% endblock %}
 
             <template #footer>
-                {% block sw_experience_studio_overview_delete_modal_footer %}
                 <div class="sw-experience-studio-overview-delete-modal__footer">
                     <mt-button
                         class="sw-experience-studio-overview-delete-modal__cancel"
@@ -83,7 +80,6 @@
                         {{ confirmLabel }}
                     </mt-button>
                 </div>
-                {% endblock %}
             </template>
         </mt-modal>
     </mt-modal-root>

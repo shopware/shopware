@@ -41,8 +41,4 @@ methods
 
 blocks
   sw_experience_studio_overview_label_menu  [private]
-    sw_experience_studio_overview_label_menu_create  [after v-if] [private]
-    sw_experience_studio_overview_label_menu_empty  [after v-if] [private]
-    sw_experience_studio_overview_label_menu_labels  [private]
-    sw_experience_studio_overview_label_menu_search  [private]
 ```

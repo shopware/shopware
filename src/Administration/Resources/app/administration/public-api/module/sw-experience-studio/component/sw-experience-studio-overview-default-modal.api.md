@@ -39,6 +39,4 @@ methods
 
 blocks
   sw_experience_studio_overview_default_modal  [private]
-    sw_experience_studio_overview_default_modal_content  [private]
-    sw_experience_studio_overview_default_modal_footer  [private]
 ```

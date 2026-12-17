@@ -44,7 +44,4 @@ methods
 
 blocks
   sw_experience_studio_overview_item_menu  [private]
-    sw_experience_studio_overview_item_menu_change  [private]
-    sw_experience_studio_overview_item_menu_delete  [after v-if] [private]
-    sw_experience_studio_overview_item_menu_modals  [private]
 ```

@@ -15,14 +15,11 @@ props
   area: ShellArea  [private]
 
 slots
-  default  {}  block=sw_experience_studio_shell_content  [private]
+  default  {}  block=sw_experience_studio_shell  [private]
 
 computed
   toolbarItems: ShellToolbarItem[]  [private]
 
 blocks
   sw_experience_studio_shell  [private]
-    sw_experience_studio_shell_content  [private]
-    sw_experience_studio_shell_toolbar  [private]
-      sw_experience_studio_shell_toolbar_items  [private]
 ```

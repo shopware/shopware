@@ -81,28 +81,12 @@ methods
 
 blocks
   sw_experience_studio_overview  [private]
-    sw_experience_studio_overview_create_modal  [after v-if] [private]
-    sw_experience_studio_overview_details  [private]
-    sw_experience_studio_overview_stage  [after v-if] [private]
-      sw_experience_studio_overview_header  [private]
-      sw_experience_studio_overview_list  [private]
-        sw_experience_studio_overview_grid  [after v-if] [private]
-        sw_experience_studio_overview_list_state  [private]
-        sw_experience_studio_overview_table  [after v-if] [private]
-      sw_experience_studio_overview_pagination  [private]
-      sw_experience_studio_overview_toolbar  [private]
-    sw_experience_studio_overview_views  [private]
-      sw_experience_studio_overview_save_view_modal  [private]
-
-crossings
-  v-if  sw_experience_studio_overview_grid -> sw_experience_studio_overview_table  [private]
-  v-if  sw_experience_studio_overview_list_state -> sw_experience_studio_overview_grid  [private]
 
 refs
-  details  -> sw-experience-studio-overview-details  block=sw_experience_studio_overview_details  [private]
-  items  -> sw-experience-studio-overview-grid  block=sw_experience_studio_overview_grid  [private]
-  items  -> sw-experience-studio-overview-table  block=sw_experience_studio_overview_table  [private]
-  listElement  -> div  block=sw_experience_studio_overview_list  [private]
+  details  -> sw-experience-studio-overview-details  block=sw_experience_studio_overview  [private]
+  items  -> sw-experience-studio-overview-grid  block=sw_experience_studio_overview  [private]
+  items  -> sw-experience-studio-overview-table  block=sw_experience_studio_overview  [private]
+  listElement  -> div  block=sw_experience_studio_overview  [private]
 
 notes
   unresolved options setup  [private]

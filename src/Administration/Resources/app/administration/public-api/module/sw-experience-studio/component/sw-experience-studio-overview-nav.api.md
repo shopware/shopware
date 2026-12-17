@@ -43,9 +43,4 @@ methods
 
 blocks
   sw_experience_studio_overview_nav  [private]
-    sw_experience_studio_overview_nav_header  [private]
-    sw_experience_studio_overview_nav_labels  [private]
-    sw_experience_studio_overview_nav_saved_views  [private]
-    sw_experience_studio_overview_nav_views  [private]
-    sw_experience_studio_overview_nav_workspaces  [private]
 ```

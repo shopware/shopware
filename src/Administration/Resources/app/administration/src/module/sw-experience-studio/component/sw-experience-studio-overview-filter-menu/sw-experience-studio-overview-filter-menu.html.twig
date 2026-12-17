@@ -19,7 +19,6 @@
 
     <mt-dropdown-menu-portal>
         <mt-action-menu class="sw-experience-studio-overview-filter-menu">
-            {% block sw_experience_studio_overview_filter_menu_groups %}
             <mt-action-menu-group>
                 <mt-dropdown-menu-sub
                     v-for="group in groups"
@@ -54,9 +53,7 @@
                     </mt-dropdown-menu-portal>
                 </mt-dropdown-menu-sub>
             </mt-action-menu-group>
-            {% endblock %}
 
-            {% block sw_experience_studio_overview_filter_menu_flags %}
             <mt-action-menu-group>
                 <mt-action-menu-item
                     v-for="flag in flags"
@@ -72,7 +69,6 @@
                     {{ flag.label }}
                 </mt-action-menu-item>
             </mt-action-menu-group>
-            {% endblock %}
         </mt-action-menu>
     </mt-dropdown-menu-portal>
 </mt-dropdown-menu-root>

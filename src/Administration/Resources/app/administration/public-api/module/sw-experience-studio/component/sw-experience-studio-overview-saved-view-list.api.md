@@ -37,6 +37,4 @@ methods
 
 blocks
   sw_experience_studio_overview_saved_view_list  [private]
-    sw_experience_studio_overview_saved_view_list_delete_modal  [after v-if] [private]
-    sw_experience_studio_overview_saved_view_list_edit_modal  [private]
 ```

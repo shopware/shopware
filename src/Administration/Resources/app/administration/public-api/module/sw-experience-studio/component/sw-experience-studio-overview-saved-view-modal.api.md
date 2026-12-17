@@ -45,9 +45,4 @@ methods
 
 blocks
   sw_experience_studio_overview_saved_view_modal  [private]
-    sw_experience_studio_overview_saved_view_modal_footer  [private]
-    sw_experience_studio_overview_saved_view_modal_form  [private]
-      sw_experience_studio_overview_saved_view_modal_error  [private]
-      sw_experience_studio_overview_saved_view_modal_name  [private]
-      sw_experience_studio_overview_saved_view_modal_shared  [private]
 ```

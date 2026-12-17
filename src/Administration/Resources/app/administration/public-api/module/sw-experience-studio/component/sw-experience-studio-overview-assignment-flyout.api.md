@@ -60,8 +60,6 @@ methods
 
 blocks
   sw_experience_studio_overview_assignment_flyout  [private]
-    sw_experience_studio_overview_assignment_flyout_content  [private]
-    sw_experience_studio_overview_assignment_flyout_footer  [after v-if] [private]
 
 refs
   panel  -> section  block=sw_experience_studio_overview_assignment_flyout  [private]

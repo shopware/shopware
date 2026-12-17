@@ -36,5 +36,4 @@ methods
 
 blocks
   sw_experience_studio_overview_label_list  [private]
-    sw_experience_studio_overview_label_list_modal  [private]
 ```

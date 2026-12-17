@@ -2,14 +2,11 @@
 <div class="sw-experience-studio-overview-default-row">
     <dt>{{ $t('sw-experience-studio.overview.default.label') }}</dt>
     <dd class="sw-experience-studio-overview-default-row__value">
-        {% block sw_experience_studio_overview_default_row_value %}
         <span
             class="sw-experience-studio-overview-default-row__label"
             data-detail="default"
         >{{ label }}</span>
-        {% endblock %}
 
-        {% block sw_experience_studio_overview_default_row_make_default %}
         <template v-if="!item.default">
             <!-- Locked, the button stays in the tab order, so a keyboard user reaches it and hears the reason. -->
             <mt-button
@@ -34,7 +31,6 @@
             v-else
             class="sw-experience-studio-overview-default-row__replace-hint"
         >{{ $t('sw-experience-studio.overview.default.replaceHint') }}</span>
-        {% endblock %}
 
         <sw-experience-studio-overview-default-modal
             v-if="isModalOpen"

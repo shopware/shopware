@@ -29,7 +29,7 @@ emits
   open-workspace(workspaceId: string)  [private]
 
 slots
-  actions  {}  block=sw_experience_studio_overview_details_item_menu  [private]
+  actions  {}  block=sw_experience_studio_overview_details  [private]
 
 data
   isOpening: any  [private]
@@ -48,12 +48,6 @@ methods
 
 blocks
   sw_experience_studio_overview_details  [private]
-    sw_experience_studio_overview_details_actions  [private]
-    sw_experience_studio_overview_details_activity  [private]
-    sw_experience_studio_overview_details_facts  [private]
-    sw_experience_studio_overview_details_header  [private]
-      sw_experience_studio_overview_details_item_menu  [private]
-    sw_experience_studio_overview_details_picture  [private]
 
 notes
   dynamic-ref setLabelsRowElement  [private]

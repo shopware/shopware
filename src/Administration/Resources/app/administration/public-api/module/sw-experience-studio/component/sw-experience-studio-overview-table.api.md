@@ -30,8 +30,8 @@ emits
   sort(field: LayoutOverviewSortField)  [private]
 
 slots
-  bulk-actions  {}  block=sw_experience_studio_overview_table_bulk  [private]
-  item-actions  { ...{ item: row.item } }  block=sw_experience_studio_overview_table_body  [private]
+  bulk-actions  {}  block=sw_experience_studio_overview_table  [private]
+  item-actions  { ...{ item: row.item } }  block=sw_experience_studio_overview_table  [private]
 
 computed
   heads: Head[]  [private]
@@ -44,9 +44,6 @@ methods
 
 blocks
   sw_experience_studio_overview_table  [private]
-    sw_experience_studio_overview_table_body  [private]
-    sw_experience_studio_overview_table_bulk  [private]
-    sw_experience_studio_overview_table_head  [private]
 
 refs
   root  -> div  block=sw_experience_studio_overview_table  [private]

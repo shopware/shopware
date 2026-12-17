@@ -3,7 +3,6 @@
     ref="root"
     class="sw-experience-studio-overview-grid"
 >
-    {% block sw_experience_studio_overview_grid_bulk %}
     <div
         v-if="isChecking"
         class="sw-experience-studio-overview-grid__bulk"
@@ -18,9 +17,7 @@
         />
         <slot name="bulk-actions"></slot>
     </div>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_grid_cards %}
     <div class="sw-experience-studio-overview-grid__cards">
         <sw-experience-studio-overview-card
             v-for="item in items"
@@ -46,6 +43,5 @@
             </template>
         </sw-experience-studio-overview-card>
     </div>
-    {% endblock %}
 </div>
 {% endblock %}

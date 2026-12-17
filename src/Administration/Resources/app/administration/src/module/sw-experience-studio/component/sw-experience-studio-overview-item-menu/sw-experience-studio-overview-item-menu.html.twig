@@ -20,7 +20,6 @@
 
         <mt-dropdown-menu-portal>
             <mt-action-menu class="sw-experience-studio-overview-item-menu__menu">
-                {% block sw_experience_studio_overview_item_menu_change %}
                 <mt-action-menu-group v-if="allowAddToWorkspace || allowCopy">
                     <mt-dropdown-menu-sub v-if="allowAddToWorkspace">
                         <mt-action-menu-item
@@ -71,9 +70,7 @@
                         {{ $t('global.default.duplicate') }}
                     </mt-action-menu-item>
                 </mt-action-menu-group>
-                {% endblock %}
 
-                {% block sw_experience_studio_overview_item_menu_delete %}
                 <mt-action-menu-group v-if="allowDelete">
                     <!-- Blocked, the item stays in the keyboard navigation of the menu, which skips a disabled item. -->
                     <mt-action-menu-item
@@ -91,12 +88,10 @@
                         >{{ deleteBlockedReason }}</span>
                     </mt-action-menu-item>
                 </mt-action-menu-group>
-                {% endblock %}
             </mt-action-menu>
         </mt-dropdown-menu-portal>
     </mt-dropdown-menu-root>
 
-    {% block sw_experience_studio_overview_item_menu_modals %}
     <sw-experience-studio-overview-workspace-modal
         v-if="isWorkspaceModalOpen"
         :layout-ids="[item.id]"
@@ -112,6 +107,5 @@
         @items-changed="onItemsChanged"
         @close="isDeleteModalOpen = false"
     />
-    {% endblock %}
 </div>
 {% endblock %}

@@ -47,7 +47,4 @@ methods
 
 blocks
   sw_experience_studio_overview_toolbar  [private]
-    sw_experience_studio_overview_toolbar_actions  [private]
-    sw_experience_studio_overview_toolbar_search  [private]
-    sw_experience_studio_overview_toolbar_tools  [private]
 ```

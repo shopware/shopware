@@ -40,8 +40,4 @@ methods
 
 blocks
   sw_experience_studio_overview_workspace_modal  [private]
-    sw_experience_studio_overview_workspace_modal_footer  [private]
-    sw_experience_studio_overview_workspace_modal_form  [private]
-      sw_experience_studio_overview_workspace_modal_error  [private]
-      sw_experience_studio_overview_workspace_modal_name  [private]
 ```

@@ -40,6 +40,4 @@ methods
 
 blocks
   sw_experience_studio_overview_delete_modal  [private]
-    sw_experience_studio_overview_delete_modal_content  [private]
-    sw_experience_studio_overview_delete_modal_footer  [private]
 ```

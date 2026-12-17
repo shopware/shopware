@@ -33,6 +33,4 @@ methods
 
 blocks
   sw_experience_studio_overview_default_row  [private]
-    sw_experience_studio_overview_default_row_make_default  [private]
-    sw_experience_studio_overview_default_row_value  [private]
 ```

@@ -9,12 +9,10 @@
         width="s"
         :title="title"
     >
-        {% block sw_experience_studio_overview_workspace_modal_form %}
         <form
             class="sw-experience-studio-overview-workspace-modal__form"
             @submit.prevent="save"
         >
-            {% block sw_experience_studio_overview_workspace_modal_name %}
             <mt-text-field
                 class="sw-experience-studio-overview-workspace-modal__name"
                 required
@@ -24,9 +22,7 @@
                 :model-value="name"
                 @update:model-value="name = $event ?? ''"
             />
-            {% endblock %}
 
-            {% block sw_experience_studio_overview_workspace_modal_error %}
             <mt-banner
                 v-if="hasSaveError"
                 class="sw-experience-studio-overview-workspace-modal__save-error"
@@ -34,11 +30,8 @@
             >
                 {{ saveErrorText }}
             </mt-banner>
-            {% endblock %}
         </form>
-        {% endblock %}
 
-        {% block sw_experience_studio_overview_workspace_modal_footer %}
         <template #footer>
             <div class="sw-experience-studio-overview-workspace-modal__footer">
                 <mt-button
@@ -61,7 +54,6 @@
                 </mt-button>
             </div>
         </template>
-        {% endblock %}
     </mt-modal>
 </mt-modal-root>
 {% endblock %}

@@ -5484,19 +5484,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview",
-                "sw_experience_studio_overview_create_modal",
-                "sw_experience_studio_overview_details",
-                "sw_experience_studio_overview_grid",
-                "sw_experience_studio_overview_header",
-                "sw_experience_studio_overview_list",
-                "sw_experience_studio_overview_list_state",
-                "sw_experience_studio_overview_pagination",
-                "sw_experience_studio_overview_save_view_modal",
-                "sw_experience_studio_overview_stage",
-                "sw_experience_studio_overview_table",
-                "sw_experience_studio_overview_toolbar",
-                "sw_experience_studio_overview_views"
+                "sw_experience_studio_overview"
             ]
         },
         "sw-experience-studio-overview-assignment-flyout": {
@@ -5504,9 +5492,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_assignment_flyout",
-                "sw_experience_studio_overview_assignment_flyout_content",
-                "sw_experience_studio_overview_assignment_flyout_footer"
+                "sw_experience_studio_overview_assignment_flyout"
             ]
         },
         "sw-experience-studio-overview-assignment-row": {
@@ -5514,9 +5500,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_assignment_row",
-                "sw_experience_studio_overview_assignment_row_edit",
-                "sw_experience_studio_overview_assignment_row_value"
+                "sw_experience_studio_overview_assignment_row"
             ]
         },
         "sw-experience-studio-overview-bulk-bar": {
@@ -5524,12 +5508,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_bulk_bar",
-                "sw_experience_studio_overview_bulk_bar_count",
-                "sw_experience_studio_overview_bulk_bar_deselect",
-                "sw_experience_studio_overview_bulk_bar_label",
-                "sw_experience_studio_overview_bulk_bar_workspace",
-                "sw_experience_studio_overview_bulk_bar_workspace_modal"
+                "sw_experience_studio_overview_bulk_bar"
             ]
         },
         "sw-experience-studio-overview-card": {
@@ -5537,11 +5516,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_card",
-                "sw_experience_studio_overview_card_actions",
-                "sw_experience_studio_overview_card_body",
-                "sw_experience_studio_overview_card_check",
-                "sw_experience_studio_overview_card_picture"
+                "sw_experience_studio_overview_card"
             ]
         },
         "sw-experience-studio-overview-column-menu": {
@@ -5565,9 +5540,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_create_modal",
-                "sw_experience_studio_overview_create_modal_error",
-                "sw_experience_studio_overview_create_modal_page"
+                "sw_experience_studio_overview_create_modal"
             ]
         },
         "sw-experience-studio-overview-default-modal": {
@@ -5575,9 +5548,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_default_modal",
-                "sw_experience_studio_overview_default_modal_content",
-                "sw_experience_studio_overview_default_modal_footer"
+                "sw_experience_studio_overview_default_modal"
             ]
         },
         "sw-experience-studio-overview-default-row": {
@@ -5585,9 +5556,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_default_row",
-                "sw_experience_studio_overview_default_row_make_default",
-                "sw_experience_studio_overview_default_row_value"
+                "sw_experience_studio_overview_default_row"
             ]
         },
         "sw-experience-studio-overview-delete-modal": {
@@ -5595,9 +5564,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_delete_modal",
-                "sw_experience_studio_overview_delete_modal_content",
-                "sw_experience_studio_overview_delete_modal_footer"
+                "sw_experience_studio_overview_delete_modal"
             ]
         },
         "sw-experience-studio-overview-details": {
@@ -5605,13 +5572,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_details",
-                "sw_experience_studio_overview_details_actions",
-                "sw_experience_studio_overview_details_activity",
-                "sw_experience_studio_overview_details_facts",
-                "sw_experience_studio_overview_details_header",
-                "sw_experience_studio_overview_details_item_menu",
-                "sw_experience_studio_overview_details_picture"
+                "sw_experience_studio_overview_details"
             ]
         },
         "sw-experience-studio-overview-empty-value": {
@@ -5627,9 +5588,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_filter_menu",
-                "sw_experience_studio_overview_filter_menu_flags",
-                "sw_experience_studio_overview_filter_menu_groups"
+                "sw_experience_studio_overview_filter_menu"
             ]
         },
         "sw-experience-studio-overview-filter-pills": {
@@ -5645,9 +5604,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_grid",
-                "sw_experience_studio_overview_grid_bulk",
-                "sw_experience_studio_overview_grid_cards"
+                "sw_experience_studio_overview_grid"
             ]
         },
         "sw-experience-studio-overview-header": {
@@ -5655,9 +5612,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_header",
-                "sw_experience_studio_overview_header_actions",
-                "sw_experience_studio_overview_header_title"
+                "sw_experience_studio_overview_header"
             ]
         },
         "sw-experience-studio-overview-item-labels": {
@@ -5665,10 +5620,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_item_labels",
-                "sw_experience_studio_overview_item_labels_chips",
-                "sw_experience_studio_overview_item_labels_error",
-                "sw_experience_studio_overview_item_labels_menu"
+                "sw_experience_studio_overview_item_labels"
             ]
         },
         "sw-experience-studio-overview-item-menu": {
@@ -5676,10 +5628,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_item_menu",
-                "sw_experience_studio_overview_item_menu_change",
-                "sw_experience_studio_overview_item_menu_delete",
-                "sw_experience_studio_overview_item_menu_modals"
+                "sw_experience_studio_overview_item_menu"
             ]
         },
         "sw-experience-studio-overview-item-status": {
@@ -5703,8 +5652,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_label_list",
-                "sw_experience_studio_overview_label_list_modal"
+                "sw_experience_studio_overview_label_list"
             ]
         },
         "sw-experience-studio-overview-label-menu": {
@@ -5712,11 +5660,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_label_menu",
-                "sw_experience_studio_overview_label_menu_create",
-                "sw_experience_studio_overview_label_menu_empty",
-                "sw_experience_studio_overview_label_menu_labels",
-                "sw_experience_studio_overview_label_menu_search"
+                "sw_experience_studio_overview_label_menu"
             ]
         },
         "sw-experience-studio-overview-label-modal": {
@@ -5724,11 +5668,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_label_modal",
-                "sw_experience_studio_overview_label_modal_delete",
-                "sw_experience_studio_overview_label_modal_error",
-                "sw_experience_studio_overview_label_modal_footer",
-                "sw_experience_studio_overview_label_modal_form"
+                "sw_experience_studio_overview_label_modal"
             ]
         },
         "sw-experience-studio-overview-nav": {
@@ -5736,12 +5676,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_nav",
-                "sw_experience_studio_overview_nav_header",
-                "sw_experience_studio_overview_nav_labels",
-                "sw_experience_studio_overview_nav_saved_views",
-                "sw_experience_studio_overview_nav_views",
-                "sw_experience_studio_overview_nav_workspaces"
+                "sw_experience_studio_overview_nav"
             ]
         },
         "sw-experience-studio-overview-nav-group": {
@@ -5749,9 +5684,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_nav_group",
-                "sw_experience_studio_overview_nav_group_header",
-                "sw_experience_studio_overview_nav_group_items"
+                "sw_experience_studio_overview_nav_group"
             ]
         },
         "sw-experience-studio-overview-saved-view-list": {
@@ -5759,9 +5692,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_saved_view_list",
-                "sw_experience_studio_overview_saved_view_list_delete_modal",
-                "sw_experience_studio_overview_saved_view_list_edit_modal"
+                "sw_experience_studio_overview_saved_view_list"
             ]
         },
         "sw-experience-studio-overview-saved-view-modal": {
@@ -5769,12 +5700,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_saved_view_modal",
-                "sw_experience_studio_overview_saved_view_modal_error",
-                "sw_experience_studio_overview_saved_view_modal_footer",
-                "sw_experience_studio_overview_saved_view_modal_form",
-                "sw_experience_studio_overview_saved_view_modal_name",
-                "sw_experience_studio_overview_saved_view_modal_shared"
+                "sw_experience_studio_overview_saved_view_modal"
             ]
         },
         "sw-experience-studio-overview-table": {
@@ -5782,10 +5708,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_table",
-                "sw_experience_studio_overview_table_body",
-                "sw_experience_studio_overview_table_bulk",
-                "sw_experience_studio_overview_table_head"
+                "sw_experience_studio_overview_table"
             ]
         },
         "sw-experience-studio-overview-toolbar": {
@@ -5793,10 +5716,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_toolbar",
-                "sw_experience_studio_overview_toolbar_actions",
-                "sw_experience_studio_overview_toolbar_search",
-                "sw_experience_studio_overview_toolbar_tools"
+                "sw_experience_studio_overview_toolbar"
             ]
         },
         "sw-experience-studio-overview-workspace-list": {
@@ -5804,10 +5724,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_workspace_list",
-                "sw_experience_studio_overview_workspace_list_create_modal",
-                "sw_experience_studio_overview_workspace_list_delete_modal",
-                "sw_experience_studio_overview_workspace_list_rename_modal"
+                "sw_experience_studio_overview_workspace_list"
             ]
         },
         "sw-experience-studio-overview-workspace-modal": {
@@ -5815,11 +5732,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_overview_workspace_modal",
-                "sw_experience_studio_overview_workspace_modal_error",
-                "sw_experience_studio_overview_workspace_modal_footer",
-                "sw_experience_studio_overview_workspace_modal_form",
-                "sw_experience_studio_overview_workspace_modal_name"
+                "sw_experience_studio_overview_workspace_modal"
             ]
         },
         "sw-experience-studio-overview-workspace-note": {
@@ -5859,10 +5772,7 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_shell",
-                "sw_experience_studio_shell_content",
-                "sw_experience_studio_shell_toolbar",
-                "sw_experience_studio_shell_toolbar_items"
+                "sw_experience_studio_shell"
             ]
         },
         "sw-experience-studio-sidebar-tree": {

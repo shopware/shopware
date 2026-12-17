@@ -1,7 +1,6 @@
 {% block sw_experience_studio_overview %}
 <sw-experience-studio-shell area="overview">
     <div class="sw-experience-studio-overview">
-        {% block sw_experience_studio_overview_views %}
         <sw-experience-studio-overview-nav
             :views="viewEntries"
             :active-view="list.markedView"
@@ -25,31 +24,24 @@
             @workspace-deleted="onWorkspaceDeleted"
         />
 
-        {% block sw_experience_studio_overview_save_view_modal %}
         <sw-experience-studio-overview-saved-view-modal
             v-if="isSaveViewModalOpen"
             :state="list.savedViewState"
             @saved="onSavedViewSaved"
             @close="isSaveViewModalOpen = false"
         />
-        {% endblock %}
-        {% endblock %}
 
-        {% block sw_experience_studio_overview_create_modal %}
         <sw-experience-studio-overview-create-modal
             v-if="isCreateModalOpen"
             :kind="list.createKind"
             @created="onItemCreated"
             @close="isCreateModalOpen = false"
         />
-        {% endblock %}
 
-        {% block sw_experience_studio_overview_stage %}
         <section
             class="sw-experience-studio-overview__stage"
             aria-labelledby="sw-experience-studio-overview-heading"
         >
-            {% block sw_experience_studio_overview_header %}
             <sw-experience-studio-overview-header
                 heading-id="sw-experience-studio-overview-heading"
                 :heading="heading"
@@ -60,9 +52,7 @@
                 @create="isCreateModalOpen = true"
                 @open-workspace="overviewRoute.openWorkspace"
             />
-            {% endblock %}
 
-            {% block sw_experience_studio_overview_toolbar %}
             <sw-experience-studio-overview-toolbar
                 :search="list.search"
                 :filter="list.filter"
@@ -82,14 +72,11 @@
                 @reset="resetView"
                 @save-view="isSaveViewModalOpen = true"
             />
-            {% endblock %}
 
-            {% block sw_experience_studio_overview_list %}
             <div
                 ref="listElement"
                 class="sw-experience-studio-overview__list"
             >
-                {% block sw_experience_studio_overview_list_state %}
                 <mt-loader v-if="page.isLoading" />
 
                 <mt-empty-state
@@ -171,9 +158,7 @@
                     :headline="$t(`sw-experience-studio.overview.${emptySnippet}.headline`)"
                     :description="$t(`sw-experience-studio.overview.${emptySnippet}.description`)"
                 />
-                {% endblock %}
 
-                {% block sw_experience_studio_overview_grid %}
                 <sw-experience-studio-overview-grid
                     v-else-if="displayMode === 'grid'"
                     ref="items"
@@ -218,9 +203,7 @@
                         />
                     </template>
                 </sw-experience-studio-overview-grid>
-                {% endblock %}
 
-                {% block sw_experience_studio_overview_table %}
                 <sw-experience-studio-overview-table
                     v-else
                     ref="items"
@@ -268,11 +251,8 @@
                         />
                     </template>
                 </sw-experience-studio-overview-table>
-                {% endblock %}
             </div>
-            {% endblock %}
 
-            {% block sw_experience_studio_overview_pagination %}
             <sw-pagination
                 v-if="!page.isLoading && page.total > 0"
                 class="sw-experience-studio-overview__pagination"
@@ -282,11 +262,8 @@
                 :steps="pageLimits"
                 @page-change="onPageChange"
             />
-            {% endblock %}
         </section>
-        {% endblock %}
 
-        {% block sw_experience_studio_overview_details %}
         <transition name="sw-experience-studio-overview-details">
             <sw-experience-studio-overview-details
                 v-if="selectedItem"
@@ -325,7 +302,6 @@
                 </template>
             </sw-experience-studio-overview-details>
         </transition>
-        {% endblock %}
     </div>
 </sw-experience-studio-shell>
 {% endblock %}

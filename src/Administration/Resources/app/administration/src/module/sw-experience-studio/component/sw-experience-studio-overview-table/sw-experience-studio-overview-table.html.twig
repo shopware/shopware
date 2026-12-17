@@ -3,7 +3,6 @@
     ref="root"
     class="sw-experience-studio-overview-table"
 >
-    {% block sw_experience_studio_overview_table_bulk %}
     <!-- Over the head of the table, outside its cells: the column heads stay the headers of the cells below them. -->
     <div
         v-if="isChecking"
@@ -11,10 +10,8 @@
     >
         <slot name="bulk-actions"></slot>
     </div>
-    {% endblock %}
 
     <table class="sw-experience-studio-overview-table__table">
-        {% block sw_experience_studio_overview_table_head %}
         <thead>
             <tr>
                 <th
@@ -90,9 +87,7 @@
                 </th>
             </tr>
         </thead>
-        {% endblock %}
 
-        {% block sw_experience_studio_overview_table_body %}
         <tbody>
             <tr
                 v-for="row in rows"
@@ -195,7 +190,6 @@
                 </td>
             </tr>
         </tbody>
-        {% endblock %}
     </table>
 </div>
 {% endblock %}

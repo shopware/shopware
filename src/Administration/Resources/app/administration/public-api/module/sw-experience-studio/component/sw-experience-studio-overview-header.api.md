@@ -28,6 +28,4 @@ computed
 
 blocks
   sw_experience_studio_overview_header  [private]
-    sw_experience_studio_overview_header_actions  [private]
-    sw_experience_studio_overview_header_title  [private]
 ```

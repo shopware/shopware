@@ -9,7 +9,6 @@
             :title="$t('sw-experience-studio.overview.defaultModal.title', { name: item.name })"
             width="s"
         >
-            {% block sw_experience_studio_overview_default_modal_content %}
             <div class="sw-experience-studio-overview-default-modal__content">
                 <mt-text class="sw-experience-studio-overview-default-modal__text">
                     {{ $t(textSnippet, { name: item.name }) }}
@@ -45,10 +44,8 @@
                     {{ $t(errorSnippet, { name: item.name }) }}
                 </mt-banner>
             </div>
-            {% endblock %}
 
             <template #footer>
-                {% block sw_experience_studio_overview_default_modal_footer %}
                 <div class="sw-experience-studio-overview-default-modal__footer">
                     <mt-button
                         class="sw-experience-studio-overview-default-modal__cancel"
@@ -68,7 +65,6 @@
                         {{ $t('sw-experience-studio.overview.default.makeDefault') }}
                     </mt-button>
                 </div>
-                {% endblock %}
             </template>
         </mt-modal>
     </mt-modal-root>

@@ -13,7 +13,6 @@
     @cancel="onCancel"
 >
     <template #additional-fields>
-        {% block sw_experience_studio_overview_create_modal_page %}
         <div
             v-if="isPage"
             class="sw-experience-studio-overview-create-modal__page"
@@ -63,9 +62,7 @@
                 {{ $t('sw-experience-studio.overview.create.pageHint') }}
             </mt-text>
         </div>
-        {% endblock %}
 
-        {% block sw_experience_studio_overview_create_modal_error %}
         <mt-banner
             v-if="createErrorSnippet"
             class="sw-experience-studio-overview-create-modal__create-error"
@@ -73,7 +70,6 @@
         >
             {{ $t(createErrorSnippet, { name: name.trim() }) }}
         </mt-banner>
-        {% endblock %}
     </template>
 </sw-experience-studio-create-wizard>
 {% endblock %}

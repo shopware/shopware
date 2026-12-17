@@ -44,6 +44,4 @@ methods
 
 blocks
   sw_experience_studio_overview_create_modal  [private]
-    sw_experience_studio_overview_create_modal_error  [after v-if] [private]
-    sw_experience_studio_overview_create_modal_page  [private]
 ```

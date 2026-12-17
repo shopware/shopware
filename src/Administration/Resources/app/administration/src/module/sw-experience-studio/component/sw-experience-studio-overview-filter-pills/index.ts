@@ -16,7 +16,7 @@ export interface LayoutOverviewFilterPill {
  * The filters that are set, each value as one pill with a button that removes it, so the merchant sees the filters
  * without opening the Filter menu and removes each value separately.
  *
- * The pills are a design of the Experience Studio that Meteor has no component for yet.
+ * Each pill is a badge of Meteor with a remove button of its own, because the badge has no remove action.
  *
  * @private
  * @sw-package discovery

@@ -4,7 +4,6 @@
     :is-sub-menu="isSubMenu"
     @keydown.capture="onMenuKeydown"
 >
-    {% block sw_experience_studio_overview_label_menu_search %}
     <mt-action-menu-group>
         <mt-search
             class="sw-experience-studio-overview-label-menu__search"
@@ -15,9 +14,7 @@
             @keydown="onSearchKeydown"
         />
     </mt-action-menu-group>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_label_menu_labels %}
     <mt-action-menu-group
         v-if="shownLabels.length > 0"
         class="sw-experience-studio-overview-label-menu__labels"
@@ -47,9 +44,7 @@
             </span>
         </mt-action-menu-item>
     </mt-action-menu-group>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_label_menu_create %}
     <mt-action-menu-group v-if="canCreate">
         <mt-action-menu-item
             class="sw-experience-studio-overview-label-menu__create"
@@ -65,9 +60,7 @@
             </span>
         </mt-action-menu-item>
     </mt-action-menu-group>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_label_menu_empty %}
     <mt-text
         v-if="shownLabels.length === 0 && !canCreate"
         class="sw-experience-studio-overview-label-menu__empty"
@@ -75,6 +68,5 @@
     >
         {{ $t(labels.length === 0 ? 'sw-experience-studio.overview.label.menu.empty' : 'sw-experience-studio.overview.label.menu.noResult') }}
     </mt-text>
-    {% endblock %}
 </mt-action-menu>
 {% endblock %}

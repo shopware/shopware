@@ -25,7 +25,7 @@ emits
   keydown(event: KeyboardEvent)  [private]
 
 slots
-  actions  {}  block=sw_experience_studio_overview_card_actions  [private]
+  actions  {}  block=sw_experience_studio_overview_card  [private]
 
 computed
   description: LayoutOverviewItemDescription  [private]
@@ -33,8 +33,4 @@ computed
 
 blocks
   sw_experience_studio_overview_card  [private]
-    sw_experience_studio_overview_card_actions  [private]
-    sw_experience_studio_overview_card_body  [private]
-    sw_experience_studio_overview_card_check  [private]
-    sw_experience_studio_overview_card_picture  [private]
 ```

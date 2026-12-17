@@ -27,13 +27,11 @@ emits
   select(item: Item, focusDetails: boolean)  [private]
 
 slots
-  bulk-actions  {}  block=sw_experience_studio_overview_grid_bulk  [private]
-  item-actions  { ...{ item } }  block=sw_experience_studio_overview_grid_cards  [private]
+  bulk-actions  {}  block=sw_experience_studio_overview_grid  [private]
+  item-actions  { ...{ item } }  block=sw_experience_studio_overview_grid  [private]
 
 blocks
   sw_experience_studio_overview_grid  [private]
-    sw_experience_studio_overview_grid_bulk  [private]
-    sw_experience_studio_overview_grid_cards  [after v-if] [private]
 
 refs
   root  -> div  block=sw_experience_studio_overview_grid  [private]

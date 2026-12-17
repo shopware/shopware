@@ -1,11 +1,9 @@
 {% block sw_experience_studio_shell %}
 <div class="sw-experience-studio-shell">
-    {% block sw_experience_studio_shell_toolbar %}
     <nav
         class="sw-experience-studio-shell__toolbar"
         :aria-label="$t('sw-experience-studio.shell.toolbarLabel')"
     >
-        {% block sw_experience_studio_shell_toolbar_items %}
         <ul class="sw-experience-studio-shell__toolbar-list">
             <li
                 v-for="item in toolbarItems"
@@ -35,14 +33,10 @@
                 </mt-tooltip>
             </li>
         </ul>
-        {% endblock %}
     </nav>
-    {% endblock %}
 
-    {% block sw_experience_studio_shell_content %}
     <div class="sw-experience-studio-shell__content">
         <slot></slot>
     </div>
-    {% endblock %}
 </div>
 {% endblock %}

@@ -4,16 +4,13 @@
     role="toolbar"
     :aria-label="$t('sw-experience-studio.overview.bulk.label')"
 >
-    {% block sw_experience_studio_overview_bulk_bar_count %}
     <span
         class="sw-experience-studio-overview-bulk-bar__count"
         role="status"
     >
         {{ $t('sw-experience-studio.overview.bulk.count', { count: items.length }) }}
     </span>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_bulk_bar_label %}
     <mt-dropdown-menu-root>
         <mt-dropdown-menu-trigger as-child>
             <mt-button
@@ -42,9 +39,7 @@
             />
         </mt-dropdown-menu-portal>
     </mt-dropdown-menu-root>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_bulk_bar_workspace %}
     <mt-dropdown-menu-root>
         <mt-dropdown-menu-trigger as-child>
             <mt-button
@@ -91,9 +86,7 @@
             </mt-action-menu>
         </mt-dropdown-menu-portal>
     </mt-dropdown-menu-root>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_bulk_bar_deselect %}
     <mt-button
         class="sw-experience-studio-overview-bulk-bar__deselect"
         variant="tertiary"
@@ -102,15 +95,12 @@
     >
         {{ $t('sw-experience-studio.overview.bulk.deselect') }}
     </mt-button>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_bulk_bar_workspace_modal %}
     <sw-experience-studio-overview-workspace-modal
         v-if="isWorkspaceModalOpen"
         :layout-ids="layoutIds"
         @created="onWorkspaceCreated"
         @close="isWorkspaceModalOpen = false"
     />
-    {% endblock %}
 </div>
 {% endblock %}

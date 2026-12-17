@@ -39,24 +39,19 @@
         </mt-action-menu-item>
     </template>
 
-    {% block sw_experience_studio_overview_workspace_list_create_modal %}
     <sw-experience-studio-overview-workspace-modal
         v-if="isCreateModalOpen"
         @created="onCreated"
         @close="isCreateModalOpen = false"
     />
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_workspace_list_rename_modal %}
     <sw-experience-studio-overview-workspace-modal
         v-if="renamedWorkspace"
         :workspace="renamedWorkspace"
         @renamed="onRenamed"
         @close="renamedWorkspace = null"
     />
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_workspace_list_delete_modal %}
     <sw-experience-studio-overview-confirm-delete-modal
         v-if="workspaceToDelete"
         :title="$t('sw-experience-studio.overview.workspace.delete.title', { name: workspaceToDelete.name })"
@@ -66,6 +61,5 @@
         @deleted="onDeleted"
         @close="workspaceToDelete = null"
     />
-    {% endblock %}
 </sw-experience-studio-overview-nav-group>
 {% endblock %}

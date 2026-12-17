@@ -36,7 +36,6 @@
         </mt-action-menu-item>
     </template>
 
-    {% block sw_experience_studio_overview_label_list_modal %}
     <sw-experience-studio-overview-label-modal
         v-if="isModalOpen"
         :label="modalLabel"
@@ -46,6 +45,5 @@
         @deleted="onChanged"
         @close="isModalOpen = false"
     />
-    {% endblock %}
 </sw-experience-studio-overview-nav-group>
 {% endblock %}

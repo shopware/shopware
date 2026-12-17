@@ -3,7 +3,6 @@
     class="sw-experience-studio-overview-nav-group"
     :aria-labelledby="title ? titleId : undefined"
 >
-    {% block sw_experience_studio_overview_nav_group_header %}
     <div
         v-if="title"
         class="sw-experience-studio-overview-nav-group__header"
@@ -50,9 +49,7 @@
             />
         </mt-button>
     </div>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_nav_group_items %}
     <ul
         v-if="showsItems"
         class="sw-experience-studio-overview-nav-group__items"
@@ -115,7 +112,6 @@
             </mt-dropdown-menu-root>
         </li>
     </ul>
-    {% endblock %}
 
     <slot></slot>
 </section>

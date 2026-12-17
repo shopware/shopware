@@ -3,15 +3,6 @@
     display: contents;
 
     &__pill {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--scale-size-4);
-        height: var(--scale-size-24);
-        padding: 0 var(--scale-size-4) 0 var(--scale-size-8);
-        border-radius: var(--border-radius-round);
-        background: var(--color-background-tertiary-default);
-        color: var(--color-text-primary-default);
-        font-size: var(--font-size-2xs);
         white-space: nowrap;
     }
 

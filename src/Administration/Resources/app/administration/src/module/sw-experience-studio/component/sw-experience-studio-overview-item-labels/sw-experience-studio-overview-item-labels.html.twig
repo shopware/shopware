@@ -1,6 +1,5 @@
 {% block sw_experience_studio_overview_item_labels %}
 <div class="sw-experience-studio-overview-item-labels">
-    {% block sw_experience_studio_overview_item_labels_chips %}
     <sw-experience-studio-overview-label-chip
         v-for="label in itemLabels"
         :key="label.id"
@@ -9,16 +8,11 @@
         size="m"
     />
 
-    <span
+    <sw-experience-studio-overview-empty-value
         v-if="itemLabels.length === 0 && !allowEdit"
         class="sw-experience-studio-overview-item-labels__none"
-    >
-        <span aria-hidden="true">{{ $t('sw-experience-studio.overview.emptyValue.sign') }}</span>
-        <span class="visually-hidden">{{ $t('sw-experience-studio.overview.emptyValue.text') }}</span>
-    </span>
-    {% endblock %}
+    />
 
-    {% block sw_experience_studio_overview_item_labels_menu %}
     <mt-dropdown-menu-root v-if="allowEdit">
         <mt-dropdown-menu-trigger as-child>
             <mt-button
@@ -50,9 +44,7 @@
             />
         </mt-dropdown-menu-portal>
     </mt-dropdown-menu-root>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_item_labels_error %}
     <mt-text
         v-if="hasError"
         class="sw-experience-studio-overview-item-labels__error"
@@ -62,6 +54,5 @@
     >
         {{ $t('sw-experience-studio.overview.label.changeFailed') }}
     </mt-text>
-    {% endblock %}
 </div>
 {% endblock %}

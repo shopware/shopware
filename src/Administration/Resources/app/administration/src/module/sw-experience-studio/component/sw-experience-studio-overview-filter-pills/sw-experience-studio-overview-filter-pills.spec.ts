@@ -7,6 +7,17 @@ import type { LayoutOverviewFilterPill } from './index';
 async function createWrapper(pills: LayoutOverviewFilterPill[]) {
     return shallowMount(await wrapTestComponent('sw-experience-studio-overview-filter-pills', { sync: true }), {
         props: { pills },
+        global: {
+            stubs: {
+                'mt-badge': {
+                    props: [
+                        'variant',
+                        'size',
+                    ],
+                    template: '<span class="mt-badge-stub" :data-variant="variant" :data-size="size"><slot /></span>',
+                },
+            },
+        },
     });
 }
 
@@ -28,6 +39,18 @@ describe('module/sw-experience-studio/component/sw-experience-studio-overview-fi
             'Edited recently',
         ]);
         expect(pills[0].get('button').attributes('aria-label')).toBe('sw-experience-studio.overview.filter.remove');
+    });
+
+    /**
+     * A neutral badge of Meteor, because a filter is no status.
+     * @characterization
+     */
+    it('shows each pill as a neutral badge of Meteor', async () => {
+        const wrapper = await createWrapper([{ key: 'recent', label: 'Edited recently' }]);
+        const pill = wrapper.get('[data-pill="recent"]');
+
+        expect(pill.classes()).toContain('mt-badge-stub');
+        expect(pill.attributes()).toEqual(expect.objectContaining({ 'data-variant': 'neutral', 'data-size': 'm' }));
     });
 
     /** @characterization */

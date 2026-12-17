@@ -16,7 +16,6 @@
         :aria-label="title"
         @keydown.esc.capture="onEscape"
     >
-        {% block sw_experience_studio_overview_assignment_flyout_content %}
         <mt-text
             class="sw-experience-studio-overview-assignment-flyout__title"
             as="h3"
@@ -78,9 +77,7 @@
                 </li>
             </ul>
         </div>
-        {% endblock %}
 
-        {% block sw_experience_studio_overview_assignment_flyout_footer %}
         <footer class="sw-experience-studio-overview-assignment-flyout__footer">
             <mt-button
                 class="sw-experience-studio-overview-assignment-flyout__cancel"
@@ -103,7 +100,6 @@
                 {{ $t('global.default.save') }}
             </mt-button>
         </footer>
-        {% endblock %}
     </section>
 </mt-floating-ui>
 {% endblock %}

@@ -42,7 +42,4 @@ methods
 
 blocks
   sw_experience_studio_overview_workspace_list  [private]
-    sw_experience_studio_overview_workspace_list_create_modal  [private]
-    sw_experience_studio_overview_workspace_list_delete_modal  [after v-if] [private]
-    sw_experience_studio_overview_workspace_list_rename_modal  [after v-if] [private]
 ```

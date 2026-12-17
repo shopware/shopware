@@ -46,16 +46,13 @@
         </mt-action-menu-item>
     </template>
 
-    {% block sw_experience_studio_overview_saved_view_list_edit_modal %}
     <sw-experience-studio-overview-saved-view-modal
         v-if="editedView"
         :view="editedView"
         @saved="onSaved"
         @close="editedView = null"
     />
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_saved_view_list_delete_modal %}
     <sw-experience-studio-overview-confirm-delete-modal
         v-if="viewToDelete"
         :title="$t('sw-experience-studio.overview.savedView.delete.title', { name: viewToDelete.name })"
@@ -65,6 +62,5 @@
         @deleted="onDeleted"
         @close="viewToDelete = null"
     />
-    {% endblock %}
 </sw-experience-studio-overview-nav-group>
 {% endblock %}

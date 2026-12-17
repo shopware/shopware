@@ -5,7 +5,6 @@
     :aria-label="$t('sw-experience-studio.overview.details.label', { name: item.name })"
     @keydown.esc="$emit('close')"
 >
-    {% block sw_experience_studio_overview_details_header %}
     <header class="sw-experience-studio-overview-details__header">
         <div class="sw-experience-studio-overview-details__title">
             <mt-text
@@ -33,9 +32,7 @@
         </div>
 
         <div class="sw-experience-studio-overview-details__header-actions">
-            {% block sw_experience_studio_overview_details_item_menu %}
             <slot name="actions"></slot>
-            {% endblock %}
 
             <mt-button
                 class="sw-experience-studio-overview-details__close"
@@ -53,9 +50,7 @@
             </mt-button>
         </div>
     </header>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_details_picture %}
     <div class="sw-experience-studio-overview-details__picture">
         <span
             class="sw-experience-studio-overview-details__picture-frame"
@@ -67,9 +62,7 @@
             />
         </span>
     </div>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_details_actions %}
     <div class="sw-experience-studio-overview-details__actions">
         <mt-button
             class="sw-experience-studio-overview-details__edit-design"
@@ -87,9 +80,7 @@
             {{ $t('sw-experience-studio.overview.details.editDesign') }}
         </mt-button>
     </div>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_details_facts %}
     <dl class="sw-experience-studio-overview-details__list">
         <div v-if="description.kindLabel">
             <dt>{{ $t('sw-experience-studio.overview.sort.kind') }}</dt>
@@ -155,9 +146,7 @@
             </dd>
         </div>
     </dl>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_details_activity %}
     <mt-text
         class="sw-experience-studio-overview-details__section"
         as="h3"
@@ -181,6 +170,5 @@
             </dd>
         </div>
     </dl>
-    {% endblock %}
 </aside>
 {% endblock %}

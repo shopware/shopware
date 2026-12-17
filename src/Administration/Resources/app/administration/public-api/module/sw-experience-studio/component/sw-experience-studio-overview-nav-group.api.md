@@ -24,10 +24,10 @@ emits
   select(id: string)  [private]
 
 slots
-  actions  { item }  block=sw_experience_studio_overview_nav_group_items  [private]
+  actions  { item }  block=sw_experience_studio_overview_nav_group  [private]
   default  {}  block=sw_experience_studio_overview_nav_group  [private]
-  icon  { item }  block=sw_experience_studio_overview_nav_group_items  [private]
-  meta  { item }  block=sw_experience_studio_overview_nav_group_items  [private]
+  icon  { item }  block=sw_experience_studio_overview_nav_group  [private]
+  meta  { item }  block=sw_experience_studio_overview_nav_group  [private]
 
 data
   isExpanded: any  [private]
@@ -41,8 +41,6 @@ methods
 
 blocks
   sw_experience_studio_overview_nav_group  [private]
-    sw_experience_studio_overview_nav_group_header  [private]
-    sw_experience_studio_overview_nav_group_items  [after v-if] [private]
 
 notes
   unresolved options setup  [private]

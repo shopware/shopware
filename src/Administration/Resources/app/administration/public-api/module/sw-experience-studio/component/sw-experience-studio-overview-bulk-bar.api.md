@@ -43,9 +43,4 @@ methods
 
 blocks
   sw_experience_studio_overview_bulk_bar  [private]
-    sw_experience_studio_overview_bulk_bar_count  [private]
-    sw_experience_studio_overview_bulk_bar_deselect  [private]
-    sw_experience_studio_overview_bulk_bar_label  [private]
-    sw_experience_studio_overview_bulk_bar_workspace  [private]
-    sw_experience_studio_overview_bulk_bar_workspace_modal  [private]
 ```

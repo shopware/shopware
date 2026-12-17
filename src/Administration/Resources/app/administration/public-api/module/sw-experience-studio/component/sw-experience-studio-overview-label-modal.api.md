@@ -48,11 +48,4 @@ methods
 
 blocks
   sw_experience_studio_overview_label_modal  [private]
-    sw_experience_studio_overview_label_modal_delete  [private]
-    sw_experience_studio_overview_label_modal_error  [private]
-    sw_experience_studio_overview_label_modal_footer  [private]
-    sw_experience_studio_overview_label_modal_form  [after v-if] [private]
-
-crossings
-  v-if  sw_experience_studio_overview_label_modal_delete -> sw_experience_studio_overview_label_modal_form  [private]
 ```

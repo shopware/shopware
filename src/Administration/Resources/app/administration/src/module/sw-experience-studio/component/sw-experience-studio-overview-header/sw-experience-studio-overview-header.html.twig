@@ -1,6 +1,5 @@
 {% block sw_experience_studio_overview_header %}
 <header class="sw-experience-studio-overview-header">
-    {% block sw_experience_studio_overview_header_title %}
     <div class="sw-experience-studio-overview-header__title">
         <mt-text
             :id="headingId"
@@ -28,9 +27,7 @@
             <span class="sw-experience-studio-overview-header__creator">{{ $t('sw-experience-studio.overview.workspace.createdBy', { name: workspace.createdBy.name }) }}</span>
         </span>
     </div>
-    {% endblock %}
 
-    {% block sw_experience_studio_overview_header_actions %}
     <mt-button
         v-if="workspace"
         class="sw-experience-studio-overview-header__open-workspace"
@@ -57,6 +54,5 @@
         </template>
         {{ createLabel }}
     </mt-button>
-    {% endblock %}
 </header>
 {% endblock %}

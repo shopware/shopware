@@ -2,14 +2,11 @@
 <div class="sw-experience-studio-overview-assignment-row">
     <dt>{{ $t('sw-experience-studio.overview.assigned.label') }}</dt>
     <dd class="sw-experience-studio-overview-assignment-row__value">
-        {% block sw_experience_studio_overview_assignment_row_value %}
         <span
             class="sw-experience-studio-overview-assignment-row__label"
             data-detail="assigned"
         >{{ label }}</span>
-        {% endblock %}
 
-        {% block sw_experience_studio_overview_assignment_row_edit %}
         <mt-button
             v-if="allowEdit"
             class="sw-experience-studio-overview-assignment-row__edit"
@@ -28,7 +25,6 @@
             </template>
             {{ $t('sw-experience-studio.overview.assignment.edit') }}
         </mt-button>
-        {% endblock %}
 
         <sw-experience-studio-overview-assignment-flyout
             v-if="anchorElement"

@@ -258,6 +258,10 @@ class UserController extends AbstractController
             throw new PermissionDeniedException();
         }
 
+        if (($data['aclRoles'] ?? []) !== [] && !$this->userRoleAssignmentService->canAssignRolesTo($source, $entityId)) {
+            throw new PermissionDeniedException();
+        }
+
         [$data, $assignedRoleIds] = $this->userRoleAssignmentService->extractAssignableRoleIds($source, $data);
 
         $this->connection->transactional(function () use ($data, $context, $changesAdmin, $admin, $entityId, $assignedRoleIds): void {
@@ -350,9 +354,8 @@ class UserController extends AbstractController
         $this->validateScope($request);
 
         $source = $context->getSource();
-        // user managers remove roles like they deactivate users, other clients need the privilege of the mapping
-        if (!$source instanceof AdminApiSource || (!$source->isAllowed('user:update') && !$source->isAllowed('acl_user_role:delete'))) {
-            throw ApiException::missingPrivileges(['acl_user_role:delete']);
+        if (!$source instanceof AdminApiSource || !$this->userRoleAssignmentService->canRemoveRolesFrom($source, $userId)) {
+            throw new PermissionDeniedException();
         }
 
         $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($roleId, $userId): void {

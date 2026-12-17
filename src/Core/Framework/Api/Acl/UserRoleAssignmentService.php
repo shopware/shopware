@@ -53,7 +53,7 @@ class UserRoleAssignmentService
 
         $payload['aclRoles'] = array_values(array_filter(
             $roles,
-            fn (mixed $role): bool => !$this->isLink($role) || !isset($stored[$role['id']])
+            fn (mixed $role): bool => !$this->isLink($role) || !isset($stored[strtolower($role['id'])])
         ));
 
         if ($payload['aclRoles'] === []) {
@@ -61,6 +61,30 @@ class UserRoleAssignmentService
         }
 
         return [$payload, array_keys($stored)];
+    }
+
+    /**
+     * A non-admin removes roles with the privilege to update users or to delete the mapping, but never from an administrator.
+     */
+    public function canRemoveRolesFrom(AdminApiSource $source, string $userId): bool
+    {
+        if ($source->isAdmin()) {
+            return true;
+        }
+
+        if (!$source->isAllowed('user:update') && !$source->isAllowed('acl_user_role:delete')) {
+            return false;
+        }
+
+        return !$this->isAdministrator($userId);
+    }
+
+    /**
+     * A non-admin never assigns roles to an administrator.
+     */
+    public function canAssignRolesTo(AdminApiSource $source, string $userId): bool
+    {
+        return $source->isAdmin() || !$this->isAdministrator($userId);
     }
 
     /**
@@ -73,11 +97,18 @@ class UserRoleAssignmentService
         $roleIds = [];
         foreach ($roles as $role) {
             if ($this->isLink($role)) {
-                $roleIds[] = $role['id'];
+                $roleIds[] = strtolower($role['id']);
             }
         }
 
         return $roleIds;
+    }
+
+    private function isAdministrator(string $userId): bool
+    {
+        $userId = strtolower($userId);
+
+        return $this->aclRoleLoader->getRoles([$userId], [])->rolesFor($userId, IdentityType::User)?->unrestricted === true;
     }
 
     /**
@@ -87,6 +118,6 @@ class UserRoleAssignmentService
      */
     private function isLink(mixed $role): bool
     {
-        return \is_array($role) && array_keys($role) === ['id'] && \is_string($role['id']) && Uuid::isValid($role['id']);
+        return \is_array($role) && array_keys($role) === ['id'] && \is_string($role['id']) && Uuid::isValid(strtolower($role['id']));
     }
 }

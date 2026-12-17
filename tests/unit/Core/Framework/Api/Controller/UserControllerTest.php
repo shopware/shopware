@@ -153,13 +153,13 @@ class UserControllerTest extends TestCase
         $controller->upsertUser($userId, $request, $context, static::createStub(ResponseFactoryInterface::class));
     }
 
-    public function testDeleteUserRoleDeniesACallerWithoutUserUpdateOrUserRoleDeletePrivilege(): void
+    public function testDeleteUserRoleDeniesACallerWhoMayNotRemoveRoles(): void
     {
         $source = new AdminApiSource(Uuid::randomHex());
         $source->setPermissions(['user:read']);
         $context = Context::createDefaultContext($source);
 
-        $this->expectExceptionObject(ApiException::missingPrivileges(['acl_user_role:delete']));
+        $this->expectExceptionObject(new PermissionDeniedException());
 
         $this->createController()->deleteUserRole(Uuid::randomHex(), Uuid::randomHex(), new Request(), $context, static::createStub(ResponseFactoryInterface::class));
     }

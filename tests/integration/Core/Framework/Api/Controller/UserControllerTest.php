@@ -523,6 +523,61 @@ class UserControllerTest extends TestCase
         static::assertSame([$ids->get('role')], $this->fetchAssignedRoleIds($ids->get('user')));
     }
 
+    public function testUserManagerAssignsARoleTheUserAlreadyHas(): void
+    {
+        $ids = new IdsCollection();
+        $userId = $this->createUser(admin: false);
+        $this->createRole($ids->get('role'), ['product:read']);
+        static::getContainer()->get(Connection::class)->insert('acl_user_role', [
+            'user_id' => Uuid::fromHexToBytes($userId),
+            'acl_role_id' => Uuid::fromHexToBytes($ids->get('role')),
+            'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
+
+        $this->authorizeBrowser($this->getBrowser(), [UserVerifiedScope::IDENTIFIER], ['user:update', 'product:read']);
+        $client = $this->getBrowser();
+
+        $client->jsonRequest('PATCH', '/api/user/' . $userId, ['aclRoles' => [['id' => $ids->get('role')]]]);
+
+        static::assertSame(Response::HTTP_NO_CONTENT, $client->getResponse()->getStatusCode(), (string) $client->getResponse()->getContent());
+        static::assertSame([$ids->get('role')], $this->fetchAssignedRoleIds($userId));
+    }
+
+    public function testNonAdminCannotAssignARoleToAnAdministrator(): void
+    {
+        $ids = new IdsCollection();
+        $userId = $this->createUser(admin: true);
+        $this->createRole($ids->get('role'), ['product:read']);
+
+        $this->authorizeBrowser($this->getBrowser(), [UserVerifiedScope::IDENTIFIER], ['user:update', 'acl_user_role:create', 'product:read']);
+        $client = $this->getBrowser();
+
+        $client->jsonRequest('PATCH', '/api/user/' . $userId, ['aclRoles' => [['id' => $ids->get('role')]]]);
+
+        static::assertSame(Response::HTTP_FORBIDDEN, $client->getResponse()->getStatusCode(), (string) $client->getResponse()->getContent());
+        static::assertSame([], $this->fetchAssignedRoleIds($userId));
+    }
+
+    public function testNonAdminCannotRemoveARoleFromAnAdministrator(): void
+    {
+        $ids = new IdsCollection();
+        $userId = $this->createUser(admin: true);
+        $this->createRole($ids->get('role'), ['product:read']);
+        static::getContainer()->get(Connection::class)->insert('acl_user_role', [
+            'user_id' => Uuid::fromHexToBytes($userId),
+            'acl_role_id' => Uuid::fromHexToBytes($ids->get('role')),
+            'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
+
+        $this->authorizeBrowser($this->getBrowser(), [UserVerifiedScope::IDENTIFIER], ['user:update', 'acl_user_role:delete']);
+        $client = $this->getBrowser();
+
+        $client->jsonRequest('DELETE', '/api/user/' . $userId . '/acl-roles/' . $ids->get('role'));
+
+        static::assertSame(Response::HTTP_FORBIDDEN, $client->getResponse()->getStatusCode(), (string) $client->getResponse()->getContent());
+        static::assertSame([$ids->get('role')], $this->fetchAssignedRoleIds($userId));
+    }
+
     public function testUserManagerRemovesARoleFromAUser(): void
     {
         $ids = new IdsCollection();

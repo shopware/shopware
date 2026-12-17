@@ -6,6 +6,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Acl\AclRoleLoader;
+use Shopware\Core\Framework\Api\Acl\AclRoles;
+use Shopware\Core\Framework\Api\Acl\IdentityRoleMap;
 use Shopware\Core\Framework\Api\Acl\UserRoleAssignmentService;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -23,6 +25,8 @@ class UserRoleAssignmentServiceTest extends TestCase
     private const PRODUCT_ROLE = '0193a2b6c7d87e3f9a4b5c6d7e8f9a0b';
     private const ORDER_ROLE = '0193a2b6c7d87e3f9a4b5c6d7e8f9a0c';
     private const UNKNOWN_ROLE = '0193a2b6c7d87e3f9a4b5c6d7e8f9a0d';
+    private const ADMIN_USER = '0193a2b6c7d87e3f9a4b5c6d7e8f9a0e';
+    private const REGULAR_USER = '0193a2b6c7d87e3f9a4b5c6d7e8f9a0f';
 
     private UserRoleAssignmentService $service;
 
@@ -40,6 +44,11 @@ class UserRoleAssignmentServiceTest extends TestCase
                 array_intersect_key($stored, array_flip($roleIds))
             )
         );
+
+        $loader->method('getRoles')->willReturn(new IdentityRoleMap([
+            self::ADMIN_USER => new AclRoles(unrestricted: true, roleIds: []),
+            self::REGULAR_USER => new AclRoles(unrestricted: false, roleIds: [self::PRODUCT_ROLE]),
+        ], []));
 
         $this->service = new UserRoleAssignmentService($loader);
     }
@@ -72,6 +81,20 @@ class UserRoleAssignmentServiceTest extends TestCase
             'callerPrivileges' => ['user:update', 'product:read', 'product:update'],
             'payload' => ['username' => 'jane', 'aclRoles' => [['id' => self::PRODUCT_ROLE]]],
             'expectedPayload' => ['username' => 'jane'],
+            'expectedRoleIds' => [self::PRODUCT_ROLE],
+        ];
+
+        yield 'a link with an upper case id is matched to its stored role' => [
+            'callerPrivileges' => ['user:update', 'product:read', 'product:update'],
+            'payload' => ['aclRoles' => [['id' => '0193A2B6C7D87E3F9A4B5C6D7E8F9A0B']]],
+            'expectedPayload' => [],
+            'expectedRoleIds' => [self::PRODUCT_ROLE],
+        ];
+
+        yield 'a role that is linked twice is assigned once' => [
+            'callerPrivileges' => ['user:update', 'product:read', 'product:update'],
+            'payload' => ['aclRoles' => [['id' => self::PRODUCT_ROLE], ['id' => self::PRODUCT_ROLE]]],
+            'expectedPayload' => [],
             'expectedRoleIds' => [self::PRODUCT_ROLE],
         ];
 
@@ -121,5 +144,91 @@ class UserRoleAssignmentServiceTest extends TestCase
         $this->expectExceptionObject(ApiException::missingPrivileges(['order:delete']));
 
         $this->service->extractAssignableRoleIds($source, ['aclRoles' => [['id' => self::PRODUCT_ROLE], ['id' => self::ORDER_ROLE]]]);
+    }
+
+    public function testRejectsAnUpperCaseLinkToARoleWithPrivilegesTheCallerLacks(): void
+    {
+        $source = new AdminApiSource(Uuid::randomHex());
+        $source->setPermissions(['user:update']);
+
+        $this->expectExceptionObject(ApiException::missingPrivileges(['order:read', 'order:delete']));
+
+        $this->service->extractAssignableRoleIds($source, ['aclRoles' => [['id' => strtoupper(self::ORDER_ROLE)]]]);
+    }
+
+    #[DataProvider('provideRoleAssignmentTargets')]
+    public function testDecidesWhoMayAssignRolesToAUser(bool $callerIsAdmin, string $userId, bool $expected): void
+    {
+        $source = new AdminApiSource(Uuid::randomHex());
+        $source->setIsAdmin($callerIsAdmin);
+        $source->setPermissions(['user:update', 'acl_user_role:create']);
+
+        static::assertSame($expected, $this->service->canAssignRolesTo($source, $userId));
+    }
+
+    /**
+     * @return \Generator<string, array{callerIsAdmin: bool, userId: string, expected: bool}>
+     */
+    public static function provideRoleAssignmentTargets(): \Generator
+    {
+        yield 'a non-admin assigns roles to a regular user' => ['callerIsAdmin' => false, 'userId' => self::REGULAR_USER, 'expected' => true];
+        yield 'a non-admin assigns roles to a user that is created with the request' => ['callerIsAdmin' => false, 'userId' => self::UNKNOWN_ROLE, 'expected' => true];
+        yield 'a non-admin assigns no roles to an administrator' => ['callerIsAdmin' => false, 'userId' => self::ADMIN_USER, 'expected' => false];
+        yield 'an upper case id still names the administrator' => ['callerIsAdmin' => false, 'userId' => '0193A2B6C7D87E3F9A4B5C6D7E8F9A0E', 'expected' => false];
+        yield 'an administrator assigns roles to an administrator' => ['callerIsAdmin' => true, 'userId' => self::ADMIN_USER, 'expected' => true];
+    }
+
+    /**
+     * @param list<string> $callerPrivileges
+     */
+    #[DataProvider('provideRoleRemovals')]
+    public function testDecidesWhoMayRemoveRolesFromAUser(bool $callerIsAdmin, array $callerPrivileges, string $userId, bool $expected): void
+    {
+        $source = new AdminApiSource(Uuid::randomHex());
+        $source->setIsAdmin($callerIsAdmin);
+        $source->setPermissions($callerPrivileges);
+
+        static::assertSame($expected, $this->service->canRemoveRolesFrom($source, $userId));
+    }
+
+    /**
+     * @return \Generator<string, array{callerIsAdmin: bool, callerPrivileges: list<string>, userId: string, expected: bool}>
+     */
+    public static function provideRoleRemovals(): \Generator
+    {
+        yield 'a user manager removes roles from a regular user' => [
+            'callerIsAdmin' => false,
+            'callerPrivileges' => ['user:update'],
+            'userId' => self::REGULAR_USER,
+            'expected' => true,
+        ];
+
+        yield 'the privilege on the mapping is enough for a regular user' => [
+            'callerIsAdmin' => false,
+            'callerPrivileges' => ['acl_user_role:delete'],
+            'userId' => self::REGULAR_USER,
+            'expected' => true,
+        ];
+
+        yield 'a caller with neither privilege removes no roles' => [
+            'callerIsAdmin' => false,
+            'callerPrivileges' => ['user:read'],
+            'userId' => self::REGULAR_USER,
+            'expected' => false,
+        ];
+
+        yield 'a non-admin removes no roles from an administrator' => [
+            'callerIsAdmin' => false,
+            'callerPrivileges' => ['user:update', 'acl_user_role:delete'],
+            'userId' => self::ADMIN_USER,
+            'expected' => false,
+        ];
+
+        yield 'an administrator removes roles from an administrator' => [
+            'callerIsAdmin' => true,
+            'callerPrivileges' => [],
+            'userId' => self::ADMIN_USER,
+            'expected' => true,
+        ];
     }
 }

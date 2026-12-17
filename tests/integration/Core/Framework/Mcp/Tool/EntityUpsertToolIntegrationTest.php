@@ -7,8 +7,6 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\InsertCommand;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
@@ -84,7 +82,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
             $result = ($this->tool)('tax', $payload, $dryRun, 'create');
 
             static::assertTrue($result->isError());
-            $this->assertWriteTypeError($result, 'tax', InsertCommand::class, UpdateCommand::class);
+            $this->assertModeMismatch($result, 'create', 'tax', \sprintf('the tax %s at record 1', $existingId), '/1', ['id' => $existingId]);
         }
 
         static::assertSame('existing', $this->taxName($existingId));
@@ -106,7 +104,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
             $result = ($this->tool)('tax', $payload, $dryRun, 'update');
 
             static::assertTrue($result->isError());
-            $this->assertWriteTypeError($result, 'tax', UpdateCommand::class, InsertCommand::class);
+            $this->assertModeMismatch($result, 'update', 'tax', \sprintf('the tax %s at record 1', $missingId), '/1', ['id' => $missingId]);
         }
 
         static::assertSame('existing', $this->taxName($existingId));
@@ -165,7 +163,16 @@ class EntityUpsertToolIntegrationTest extends TestCase
             $result = ($this->tool)('category_tag', $payload, $dryRun, 'update');
 
             static::assertTrue($result->isError());
-            $this->assertWriteTypeError($result, 'category_tag', UpdateCommand::class, InsertCommand::class);
+            static::assertNotNull($result->error);
+            static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+            static::assertSame(
+                \sprintf('Nothing was written, mode "update" cannot write the category_tag with categoryId %s and tagId %s at record 0: a link of a mapping entity cannot be updated. Use mode "create" or "upsert" to add it, or shopware-entity-delete to remove it.', $categoryId, $tagId),
+                $result->error->message,
+            );
+            static::assertSame(
+                ['errorCode' => 'FRAMEWORK__WRITE_TYPE_INTEND_ERROR', 'entity' => 'category_tag', 'path' => '/0', 'primaryKey' => ['categoryId' => $categoryId, 'tagId' => $tagId]],
+                $result->error->details,
+            );
         }
     }
 
@@ -221,7 +228,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
         $result = ($this->tool)('product', $payload, true, 'update');
 
         static::assertTrue($result->isError());
-        $this->assertWriteTypeError($result, 'product', UpdateCommand::class, InsertCommand::class);
+        $this->assertModeMismatch($result, 'update', 'product', \sprintf('the product %s at record 0', $productId), '/0', ['id' => $productId]);
     }
 
     public function testModeUpdateChecksTheFullPrimaryKeyOfAnEntityWithoutId(): void
@@ -239,7 +246,14 @@ class EntityUpsertToolIntegrationTest extends TestCase
         $result = ($this->tool)('product_translation', $missing, true, 'update');
 
         static::assertTrue($result->isError());
-        $this->assertWriteTypeError($result, 'product_translation', UpdateCommand::class, InsertCommand::class);
+        $this->assertModeMismatch(
+            $result,
+            'update',
+            'product_translation',
+            \sprintf('the product_translation with productId %s and languageId %s at record 0', $productId, $missingLanguageId),
+            '/0',
+            ['productId' => $productId, 'languageId' => $missingLanguageId],
+        );
     }
 
     public function testReportsAnExistingLinkOfANestedManyToManyAssociationAsUpdate(): void
@@ -280,7 +294,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
             $result = ($this->tool)('product', $payload, $dryRun, 'create');
 
             static::assertTrue($result->isError());
-            $this->assertWriteTypeError($result, 'product', InsertCommand::class, UpdateCommand::class);
+            $this->assertModeMismatch($result, 'create', 'product', \sprintf('the nested product %s at /0/parent of record 0', $parentId), '/0/parent', ['id' => $parentId]);
         }
 
         static::assertFalse($this->productExists($variantId));
@@ -298,27 +312,34 @@ class EntityUpsertToolIntegrationTest extends TestCase
             $result = ($this->tool)('product', $payload, $dryRun, 'update');
 
             static::assertTrue($result->isError());
-            $this->assertWriteTypeError($result, 'product', UpdateCommand::class, InsertCommand::class);
+            $this->assertModeMismatch($result, 'update', 'product', \sprintf('the nested product %s at /0/children/0 of record 0', $variantId), '/0/children/0', ['id' => $variantId]);
         }
 
         static::assertFalse($this->productExists($variantId));
     }
 
     /**
-     * The tool returns the WriteTypeIntendException of the DAL with its message.
+     * The tool names the record the DAL rejected with its WriteTypeIntendException.
      *
-     * @param class-string $expected
-     * @param class-string $actual
+     * @param array<string, string> $primaryKey
      */
-    private function assertWriteTypeError(McpToolResult $result, string $entity, string $expected, string $actual): void
+    private function assertModeMismatch(McpToolResult $result, string $mode, string $entity, string $record, string $path, array $primaryKey): void
     {
         static::assertNotNull($result->error);
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-        static::assertSame(['errorCode' => 'FRAMEWORK__WRITE_TYPE_INTEND_ERROR'], $result->error->details);
         static::assertSame(
-            \sprintf('Expected command for "%s" to be "%s". (Got: %s)', $entity, $expected, $actual)
-            . ($expected === UpdateCommand::class && $actual === InsertCommand::class ? 'Hint: Use POST method to create new entities.' : ''),
+            \sprintf(
+                'Nothing was written, mode "%s" does not match the stored data: %s %s. The mode applies to every %s in the payload, nested ones included. Use mode "upsert" to accept either.',
+                $mode,
+                $record,
+                $mode === 'create' ? 'already exists, mode "create" would overwrite it' : 'does not exist, mode "update" would create it',
+                $entity,
+            ),
             $result->error->message,
+        );
+        static::assertSame(
+            ['errorCode' => 'FRAMEWORK__WRITE_TYPE_INTEND_ERROR', 'entity' => $entity, 'path' => $path, 'primaryKey' => $primaryKey],
+            $result->error->details,
         );
     }
 

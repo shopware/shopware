@@ -11,6 +11,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWriteEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\InsertCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteTypeIntendException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
@@ -116,12 +118,81 @@ class EntityUpsertTool extends McpToolResponse
                 default => $repository->upsert($data, $context),
             };
         } catch (WriteTypeIntendException $e) {
-            return $this->errorResult($e->getMessage(), McpToolError::INVALID_ARGUMENTS, ['errorCode' => $e->getErrorCode()]);
+            return $this->writeTypeErrorResult($e, $mode);
         } finally {
             $this->eventDispatcher->removeListener(EntityWriteEvent::class, $storedLinks);
         }
 
         return $this->successResult($this->reportStoredLinksAsUpdates($this->formatWriteResults($events), $storedLinks), ['dryRun' => $dryRun]);
+    }
+
+    /**
+     * Names the record the DAL rejected, see WriteCommandQueue::ensureIs(), in terms of the tool instead of write commands.
+     * The DAL stops at the first record of the entity that does not match the mode.
+     */
+    private function writeTypeErrorResult(WriteTypeIntendException $e, string $mode): McpToolResult
+    {
+        $entity = $e->getEntityName();
+        $path = $e->getPath();
+        $primaryKey = $e->getPrimaryKey();
+        $details = ['errorCode' => $e->getErrorCode(), 'entity' => $entity, 'path' => $path, 'primaryKey' => $primaryKey];
+
+        $record = $this->describeRecord($entity, $path, $primaryKey);
+
+        if ($e->getExpectedClass() !== InsertCommand::class && $this->registry->getByEntityName($entity) instanceof MappingEntityDefinition) {
+            return $this->errorResult(
+                \sprintf(
+                    'Nothing was written, mode "%s" cannot write %s: a link of a mapping entity cannot be updated. Use mode "create" or "upsert" to add it, or shopware-entity-delete to remove it.',
+                    $mode,
+                    $record,
+                ),
+                McpToolError::INVALID_ARGUMENTS,
+                $details,
+            );
+        }
+
+        return $this->errorResult(
+            \sprintf(
+                'Nothing was written, mode "%s" does not match the stored data: %s %s. The mode applies to every %s in the payload, nested ones included. Use mode "upsert" to accept either.',
+                $mode,
+                $record,
+                $e->getExpectedClass() === InsertCommand::class
+                    ? \sprintf('already exists, mode "%s" would overwrite it', $mode)
+                    : \sprintf('does not exist, mode "%s" would create it', $mode),
+                $entity,
+            ),
+            McpToolError::INVALID_ARGUMENTS,
+            $details,
+        );
+    }
+
+    /**
+     * "the tax <id> at record 1" for a record of the payload, "the nested product <id> at /0/parent of record 0" for a
+     * nested one, "the category_tag with categoryId <id> and tagId <id> at record 0" for an entity without own id.
+     *
+     * @param array<string, string> $primaryKey
+     */
+    private function describeRecord(string $entity, ?string $path, array $primaryKey): string
+    {
+        $identifier = match (true) {
+            $primaryKey === [] => '',
+            array_keys($primaryKey) === ['id'] => ' ' . $primaryKey['id'],
+            default => ' with ' . implode(' and ', array_map(
+                static fn (string $field, string $value): string => \sprintf('%s %s', $field, $value),
+                array_keys($primaryKey),
+                $primaryKey,
+            )),
+        };
+
+        if ($path === null || preg_match('#^/(\d+)(/.+)?\z#', $path, $matches) !== 1) {
+            return \sprintf('the %s%s', $entity, $identifier);
+        }
+
+        if (!isset($matches[2])) {
+            return \sprintf('the %s%s at record %s', $entity, $identifier, $matches[1]);
+        }
+
+        return \sprintf('the nested %s%s at %s of record %s', $entity, $identifier, $path, $matches[1]);
     }
 
     /**

@@ -38,6 +38,7 @@ The `shopware-entity-upsert` tool also takes a `mode`, which picks the repositor
 Nested records of other entities, such as the tax of a new product, are still created or updated depending on whether they exist.
 A link of a mapping entity, such as `category_tag`, can only be created: `update` fails for it, and `create` succeeds for a link that already exists.
 A link that already exists is reported as `update`.
+When a mode does not match, the error names the record by its index in the payload, its id or primary key and, for a nested record, its path, and lists them in `details`.
 
 `McpToolResponse::formatWriteEvents()` keeps its signature and the `upsert` label, but it is deprecated and triggers a deprecation notice.
 MCP tools that extend `McpToolResponse` call the new `formatWriteResults()` instead, which takes only the written event and reports the operation per record.

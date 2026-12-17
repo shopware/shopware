@@ -7,6 +7,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Category\Aggregate\CategoryTag\CategoryTagDefinition;
+use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
@@ -14,6 +16,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
@@ -27,6 +30,7 @@ use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Tax\TaxDefinition;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
@@ -254,34 +258,92 @@ class EntityUpsertToolTest extends TestCase
         static::assertFalse($result->isError());
     }
 
-    public function testReturnsTheWriteTypeErrorOfTheDalAsInvalidArguments(): void
+    public function testModeCreateNamesTheExistingRecordTheDalRejected(): void
     {
-        $definition = new TaxDefinition();
+        $id = Uuid::randomHex();
         $repository = static::createStub(EntityRepository::class);
-        $repository->method('create')->willThrowException(DataAbstractionLayerException::writeTypeIntendError($definition, InsertCommand::class, UpdateCommand::class));
+        $repository->method('create')->willThrowException(
+            DataAbstractionLayerException::writeTypeIntendErrorForRecord(new TaxDefinition(), InsertCommand::class, UpdateCommand::class, '/1', ['id' => $id])
+        );
 
-        $result = ($this->createTool($repository))('tax', '{"id": "' . Defaults::CURRENCY . '", "name": "Test"}', false, 'create');
+        $result = ($this->createTool($repository))('tax', '[{"name": "New"}, {"id": "' . $id . '", "name": "Test"}]', false, 'create');
 
         static::assertTrue($result->isError());
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-        static::assertSame(\sprintf('Expected command for "tax" to be "%s". (Got: %s)', InsertCommand::class, UpdateCommand::class), $result->error->message);
-        static::assertSame(['errorCode' => WriteTypeIntendException::WRITE_TYPE_INTEND_ERROR], $result->error->details);
+        static::assertSame(
+            \sprintf('Nothing was written, mode "create" does not match the stored data: the tax %s at record 1 already exists, mode "create" would overwrite it. The mode applies to every tax in the payload, nested ones included. Use mode "upsert" to accept either.', $id),
+            $result->error->message,
+        );
+        static::assertSame(
+            ['errorCode' => WriteTypeIntendException::WRITE_TYPE_INTEND_ERROR, 'entity' => 'tax', 'path' => '/1', 'primaryKey' => ['id' => $id]],
+            $result->error->details,
+        );
     }
 
-    public function testDryRunReturnsTheWriteTypeErrorOfTheDalAndRollsBack(): void
+    public function testModeUpdateNamesTheNestedRecordThatDoesNotExistAndRollsBackTheDryRun(): void
     {
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('beginTransaction');
         $connection->expects($this->once())->method('rollBack');
 
+        $id = Uuid::randomHex();
         $repository = static::createStub(EntityRepository::class);
-        $repository->method('update')->willThrowException(DataAbstractionLayerException::writeTypeIntendError(new TaxDefinition(), UpdateCommand::class, InsertCommand::class));
+        $repository->method('update')->willThrowException(
+            DataAbstractionLayerException::writeTypeIntendErrorForRecord(new ProductDefinition(), UpdateCommand::class, InsertCommand::class, '/0/children/1', ['id' => $id])
+        );
 
-        $result = ($this->createTool($repository, $connection))('tax', '{"name": "Test"}', true, 'update');
+        $result = ($this->createTool($repository, $connection))('product', '{"id": "' . Defaults::CURRENCY . '"}', true, 'update');
 
         static::assertTrue($result->isError());
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-        static::assertSame(['errorCode' => WriteTypeIntendException::WRITE_TYPE_INTEND_ERROR], $result->error->details);
+        static::assertSame(
+            \sprintf('Nothing was written, mode "update" does not match the stored data: the nested product %s at /0/children/1 of record 0 does not exist, mode "update" would create it. The mode applies to every product in the payload, nested ones included. Use mode "upsert" to accept either.', $id),
+            $result->error->message,
+        );
+        static::assertSame(
+            ['errorCode' => WriteTypeIntendException::WRITE_TYPE_INTEND_ERROR, 'entity' => 'product', 'path' => '/0/children/1', 'primaryKey' => ['id' => $id]],
+            $result->error->details,
+        );
+    }
+
+    public function testModeUpdateOfALinkOfAMappingEntityPointsToCreateAndDelete(): void
+    {
+        $primaryKey = ['categoryId' => Uuid::randomHex(), 'tagId' => Uuid::randomHex()];
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('update')->willThrowException(
+            DataAbstractionLayerException::writeTypeIntendErrorForRecord(new CategoryTagDefinition(), UpdateCommand::class, InsertCommand::class, '/0', $primaryKey)
+        );
+
+        $result = ($this->createTool($repository))('category_tag', (string) json_encode($primaryKey), false, 'update');
+
+        static::assertTrue($result->isError());
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+        static::assertSame(
+            \sprintf('Nothing was written, mode "update" cannot write the category_tag with categoryId %s and tagId %s at record 0: a link of a mapping entity cannot be updated. Use mode "create" or "upsert" to add it, or shopware-entity-delete to remove it.', $primaryKey['categoryId'], $primaryKey['tagId']),
+            $result->error->message,
+        );
+        static::assertSame(
+            ['errorCode' => WriteTypeIntendException::WRITE_TYPE_INTEND_ERROR, 'entity' => 'category_tag', 'path' => '/0', 'primaryKey' => $primaryKey],
+            $result->error->details,
+        );
+    }
+
+    public function testNamesOnlyTheEntityWhenTheDalExceptionHasNoRecord(): void
+    {
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('create')->willThrowException(DataAbstractionLayerException::writeTypeIntendError(new TaxDefinition(), InsertCommand::class, UpdateCommand::class));
+
+        $result = ($this->createTool($repository))('tax', '{"id": "' . Defaults::CURRENCY . '", "name": "Test"}', false, 'create');
+
+        static::assertTrue($result->isError());
+        static::assertSame(
+            'Nothing was written, mode "create" does not match the stored data: the tax already exists, mode "create" would overwrite it. The mode applies to every tax in the payload, nested ones included. Use mode "upsert" to accept either.',
+            $result->error->message,
+        );
+        static::assertSame(
+            ['errorCode' => WriteTypeIntendException::WRITE_TYPE_INTEND_ERROR, 'entity' => 'tax', 'path' => null, 'primaryKey' => []],
+            $result->error->details,
+        );
     }
 
     private function writtenEvents(): EntityWrittenContainerEvent
@@ -310,6 +372,11 @@ class EntityUpsertToolTest extends TestCase
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('has')->willReturn(true);
         $registry->method('getRepository')->willReturn($repository);
+        $registry->method('getByEntityName')->willReturnCallback(static fn (string $entity): EntityDefinition => match ($entity) {
+            'category_tag' => new CategoryTagDefinition(),
+            'product' => new ProductDefinition(),
+            default => new TaxDefinition(),
+        });
 
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());

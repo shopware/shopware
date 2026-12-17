@@ -124,10 +124,36 @@ A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartL
 Passing numeric strings to rule condition fields that use `RuleConstraints::float()` is deprecated.
 When creating or updating these conditions through an extension or the Admin API, send numbers, for example `12.5` in place of `"12.5"` for a cart amount.
 
+### Time and time zone fields for rule conditions
+
+Two field types were added to `RuleConfig`, so a rule condition can ask for a time or a time zone without its own Administration component:
+
+```php
+public function getConfig(): RuleConfig
+{
+    return (new RuleConfig())
+        ->timeField('openingTime')
+        ->timezoneField('timezone');
+}
+```
+
+The time is stored as `HH:mm`, the time zone as an identifier such as `Europe/Berlin`.
+A cleared field is stored as `null`.
+
+The "Day of the week" condition (`dayOfWeek`) uses the new field and accepts an optional `timezone`.
+
 ### Twig loader cache keys are cached per request
 
 Repeated template loader cache-key lookups are cached until `HierarchyAwareLoader::reset()` when auto-reload is disabled.
 Custom loaders that change their cache keys within the same request must reset `HierarchyAwareLoader` after the change.
+
+### App template priorities are independent of versions
+
+With an active storefront theme, app template precedence now follows `template-load-priority` rather than the app version.
+With an active storefront theme, apps and plugins in the `@Plugins` group use the same precedence rule: higher numeric priority values take precedence, and equal priorities retain their existing relative order.
+Use a higher `template-load-priority` value when an app's storefront templates should take precedence over other extensions in that group.
+Explicit positions in the theme's view inheritance continue to determine their placement.
+App updates still invalidate compiled templates.
 
 ### Company accounts can register without a contact person
 
@@ -593,6 +619,10 @@ Adjust clients that match this error by the old code or pointer.
 Guest order lookup and document downloads now accept the original Unicode-domain email address used at checkout, alongside its ASCII domain form.
 This applies to `GET /store-api/order`, the Storefront order page, and guest downloads through `/store-api/document/download/{documentId}/{deepLinkCode}`.
 
+### Sync API indexing restrictions across batches
+
+The Sync API now applies `indexing-only` to every product and category batch, including variants and products affected by category moves.
+
 ### Newsletter unsubscribe accepts internationalized domains
 
 `POST /store-api/newsletter/unsubscribe` now accepts the original Unicode-domain email address used to subscribe, so these recipients can unsubscribe through the Store API and Storefront form.
@@ -631,6 +661,11 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### Translation source in the Admin API
+
+`GET /api/_action/translation/meta` returns the new object `source` with `package`, `releasePackage`, `useReleasePackage`, `enforced` and `selectable`.
+The new route `POST /api/_action/translation/source` with the payload `{"useReleasePackage": false}` makes the installation read the newest translations instead of the package of its Shopware release and updates all installed translations, `true` switches back to the package.
+It requires the privilege `system:translation:create`.
 ### Caption files can be linked to videos
 
 `POST /api/_action/media/{mediaId}/video-captions` sets the caption files (WebVTT) of a video.
@@ -689,6 +724,11 @@ It replaces the deprecated `subscriptionId` field.
 
 ## Administration
 
+### "Update all snippets" in the language settings can be a split button
+
+On an installation that can choose its translation source, the "Update all snippets" button of `sw-settings-language-list` is wrapped in a `sw-button-group` and got a dropdown.
+The dropdown is rendered in the new block `sw_settings_language_list_smart_bar_actions_translation_source`.
+`translationService` got the method `setSource(useReleasePackage)`.
 ### User verification before sensitive actions through `userVerificationService`
 
 The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.
@@ -719,6 +759,7 @@ The video player of the sidebar preview offers the linked captions.
 `sw-media-quickinfo`, `sw-media-media-item`, `sw-media-modal-delete` and `sw-media-preview-v2` got new Twig blocks for these parts.
 SubRip files can be linked as well, after a confirmation they are converted to a WebVTT copy.
 `mediaService.assignVideoCaptions(videoId, captions)`, `mediaService.getVideoCaptionFile(captionMediaId)` and `mediaService.convertCaptionFile(subRipMediaId)` call the new API routes.
+
 ### Custom Administration paths are deprecated
 
 Shopware 6.8 hard-codes the path to `/admin` and removes the `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and `shopware_administration.path_name` container parameter.
@@ -994,6 +1035,19 @@ Core marks a privilege `@private` or `@deprecated` in the comment above its role
 A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
 The format of the files in `public-api/` can still change while the snapshot is being built.
 
+### The time range condition renders with `sw-condition-generic`
+
+The rule builder renders the "Time range" condition (`timeRange`) with `sw-condition-generic`.
+Stored conditions keep their format.
+
+`sw-condition-time-range` is deprecated and will be removed in v6.8.0.
+The core no longer renders it, and extensions have to be adjusted:
+
+- Overrides of `sw-condition-time-range` and its `sw_condition_time_range_*` blocks no longer show up in the rule builder.
+  Override the block `sw_condition_generic_fields` of `sw-condition-generic` and check `condition.type === 'timeRange'` instead.
+- Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
+- Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
+
 ## Storefront
 
 ### Storefront sliders respect reduced motion
@@ -1107,6 +1161,62 @@ The state is loaded in `SpatialBaseViewerPlugin::createQuickView()`, so plugins 
 To change how the state is fetched, for example to send credentials, override the protected method `SpatialBaseViewerPlugin::loadSceneState()`.
 
 The option is experimental and becomes stable with 6.8.0.
+
+### Theme config merges the whole parent chain
+
+The merged theme config contains the fields of every ancestor of a theme, also of a grandparent that only the parent theme names in its `configInheritance`.
+These fields now show up in the compiled SCSS variables and in the theme config of the Administration, so a three-level theme chain compiles without `Undefined variable` errors.
+An ancestor is now always merged before its descendant, even if the `configInheritance` of the main theme names them the other way round, so a theme always overrides its own ancestors.
+
+## Hosting & Configuration
+
+### `translation:download` can load a specific translation package
+
+`bin/console translation:download` got three options to load a specific state of the translations instead of the newest one.
+`--release` loads the package that was published for a Shopware release.
+`--major` loads the newest package of a Shopware major.
+`--package` loads a package by its exact name.
+
+```bash
+bin/console translation:download --release=6.7.16.2
+bin/console translation:download --major=6.7
+bin/console translation:download --package=2026-12-01-c33e3ef
+```
+
+The packages are the releases of the [translations repository](https://github.com/shopware/translations/releases).
+Packages for Shopware releases exist from 6.7.2.0 on.
+When the package cannot be loaded, the command fails and does not download the newest translations instead.
+The base URL of the packages can be changed with `shopware.translation.archive_packages_url`.
+
+### Shopware releases read the translations of their own release
+
+The translations follow the Shopware development, so the newest ones can contain changes a released Shopware version does not know, for example renamed placeholders.
+An installation of a Shopware release now reads the translation package of its own release by default.
+This applies to the Administration, the `translation:*` commands and the scheduled translation update.
+With the next update of the translations, an installation that read the newest translations so far is moved to the package of its release.
+
+The package also holds the plugin translations, fixed at the same point in time as the Shopware translations.
+Translations of snippets that a plugin adds afterwards are missing until the installation is updated to the next Shopware minor, or until it reads the newest translations.
+
+An installation that sets its own `repository_url` or `metadata_url`, or an `archive_manifest_url` outside the releases of the translations repository, keeps reading only those, so a mirror is not bypassed.
+Set `package_files_url`, and `archive_packages_url` for the archive download, to read packages from your mirror.
+
+To keep reading the newest translations, choose "Always use newest translations" in the dropdown of the "Update all snippets" button in the language settings, or call `POST /api/_action/translation/source`.
+Both update all installed translations from the chosen source.
+Without the Administration, set the system config, which applies from the next translation update on:
+
+```bash
+bin/console system:config:set --json core.translation.useReleasePackage false
+```
+
+Set `enforce_release_package` to enforce the package of the installed release.
+The Administration does not offer the dropdown then.
+
+```yaml
+shopware:
+    translation:
+        enforce_release_package: true
+```
 
 ### Main product detail pages can show the URL of the displayed variant
 

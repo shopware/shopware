@@ -11,9 +11,11 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Shopware\Core\Checkout\Customer\SalesChannel\AccountService;
 use Shopware\Core\Checkout\Customer\SalesChannel\LoginRoute;
+use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Content\Newsletter\NewsletterException;
 use Shopware\Core\Framework\Api\Controller\AuthController as AdminAuthController;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\RateLimiter\RateLimiterFactory;
 use Shopware\Core\Framework\Test\RateLimiter\DisableRateLimiterCompilerPass;
@@ -90,6 +92,25 @@ class RateLimiterTest extends TestCase
         KernelLifecycleManager::bootKernel(true, self::$customCacheId);
     }
 
+    public function testRecoveryTokenLimitsAllowSixtyRequestsPerNetworkIndependently(): void
+    {
+        $limiter = static::getContainer()->get(RateLimiter::class);
+        foreach ([RateLimiter::CUSTOMER_RECOVERY_TOKEN, RateLimiter::USER_RECOVERY_TOKEN] as $route) {
+            for ($i = 0; $i < 60; ++$i) {
+                $limiter->ensureAccepted($route, '192.0.2.1');
+            }
+
+            try {
+                $limiter->ensureAccepted($route, '192.0.2.1');
+                static::fail('Expected the 61st token request to be limited.');
+            } catch (RateLimitExceededException $exception) {
+                static::assertGreaterThan(0, $exception->getWaitTime());
+            }
+
+            $limiter->ensureAccepted($route, '192.0.2.2');
+        }
+    }
+
     public function testRateLimitLoginRoute(): void
     {
         $email = Uuid::randomHex() . '@example.com';
@@ -129,7 +150,9 @@ class RateLimiterTest extends TestCase
             static::getContainer()->get('request_stack'),
             $this->mockResetLimiter([
                 RateLimiter::LOGIN_ROUTE => 1,
-            ])
+            ]),
+            new CustomerAccountLookup(static::getContainer()->get('customer.repository')),
+            static::getContainer()->get('validator')
         );
 
         $this->createCustomer('loginTest@example.com');
@@ -270,7 +293,7 @@ class RateLimiterTest extends TestCase
             $this->mockResetLimiter([
                 RateLimiter::OAUTH => 1,
                 RateLimiter::USER_RECOVERY => 1,
-                RateLimiter::USER_RECOVERY_TOKEN => 1,
+                RateLimiter::USER_RECOVERY_TOKEN => 0,
             ]),
         );
 

@@ -39,15 +39,17 @@ class ResetPasswordRouteTest extends TestCase
         $recovery->setId(Uuid::randomHex());
         $recovery->setUniqueIdentifier($recovery->getId());
         $recovery->setCustomer($customer);
+        $recovery->setHash('hash');
         $recovery->setCreatedAt(new \DateTimeImmutable());
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('search')->willReturn(new EntitySearchResult('customer_recovery', 1, new CustomerRecoveryCollection([$recovery]), null, new Criteria(), Context::createDefaultContext()));
         $requestStack = new RequestStack();
         $requestStack->push(new Request(server: ['REMOTE_ADDR' => '10.0.0.1']));
         $rateLimiter = $this->createMock(RateLimiter::class);
-        $rateLimiter->expects($this->exactly(2))->method('reset')->willReturnCallback(static function (string $route, string $key): void {
+        $rateLimiter->expects($this->once())->method('ensureAccepted')->with(RateLimiter::CUSTOMER_RECOVERY_TOKEN, '10.0.0.1');
+        $rateLimiter->expects($this->exactly(2))->method('reset')->willReturnCallback(static function (string $route, string $key) use ($customer): void {
             static::assertContains($route, [RateLimiter::LOGIN_ROUTE, RateLimiter::RESET_PASSWORD]);
-            static::assertSame('user@example.com-10.0.0.1', $key);
+            static::assertSame($customer->getId() . '-10.0.0.1', $key);
         });
         $route = new ResetPasswordRoute(
             $this->createMock(EntityRepository::class),

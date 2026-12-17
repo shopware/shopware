@@ -210,6 +210,10 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/429",
+                        "description": "Too many current password checks for this customer."
                     }
                 },
                 "security": [
@@ -308,6 +312,10 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/429",
+                        "description": "Too many current password checks for this customer."
                     }
                 },
                 "security": [
@@ -369,7 +377,7 @@
                                 "required": ["hash"],
                                 "properties": {
                                     "hash": {
-                                        "description": "Parameter from the link in the confirmation mail sent in Step 1",
+                                        "description": "The exact, case-sensitive token from the password recovery link.",
                                         "type": "string"
                                     }
                                 },
@@ -408,6 +416,10 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/429",
+                        "description": "Too many recovery token checks from this client network."
                     }
                 },
                 "security": [
@@ -605,7 +617,7 @@
             "post": {
                 "tags": ["Login & Registration"],
                 "summary": "Log in a customer",
-                "description": "Logs in customers given their credentials.",
+                "description": "Logs in customers given their credentials. Invalid email addresses return the same 401 response as incorrect credentials after internationalized domain conversion.",
                 "operationId": "loginCustomer",
                 "requestBody": {
                     "required": true,
@@ -641,6 +653,10 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/429",
+                        "description": "Too many login attempts."
                     }
                 },
                 "security": [
@@ -946,7 +962,7 @@
                                 ],
                                 "properties": {
                                     "hash": {
-                                        "description": "Parameter from the link in the confirmation mail sent in Step 1",
+                                        "description": "The exact, case-sensitive token from the password recovery link.",
                                         "type": "string"
                                     },
                                     "newPassword": {
@@ -973,6 +989,10 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/429",
+                        "description": "Too many recovery token checks from this client network."
                     }
                 },
                 "security": [
@@ -1011,7 +1031,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "If email corresponds to an existing customer, a mail will be sent out to that customer containing a link assembled using the following schema:\n\nReturns a success indicating a successful initialisation of the reset flow.",
+                        "description": "The request was accepted. A recovery email is sent only if a matching account exists.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1019,6 +1039,10 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/429",
+                        "description": "Too many recovery email requests."
                     }
                 },
                 "security": [

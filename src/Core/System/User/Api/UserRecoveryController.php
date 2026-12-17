@@ -5,10 +5,10 @@ namespace Shopware\Core\System\User\Api;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\User\Recovery\UserRecoveryService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -33,7 +33,7 @@ class UserRecoveryController extends AbstractController
 
         $this->rateLimiter->ensureAccepted(
             RateLimiter::USER_RECOVERY,
-            strtolower($email) . '-' . $request->getClientIp()
+            RateLimitKey::getIdentifierKey($email) . '-' . RateLimitKey::getNetworkKey($request->getClientIp())
         );
 
         $this->userRecoveryService->generateUserRecovery($email, $context);
@@ -81,26 +81,16 @@ class UserRecoveryController extends AbstractController
             return $this->getErrorResponse();
         }
 
-        $this->rateLimiter->reset(RateLimiter::USER_RECOVERY_TOKEN, $this->clientNetworkKey($request));
-        $this->rateLimiter->reset(RateLimiter::OAUTH, mb_strtolower(mb_trim($recovery->getUsername())) . '-' . $request->getClientIp());
-        $this->rateLimiter->reset(RateLimiter::USER_RECOVERY, strtolower($recovery->getUser()->getEmail()) . '-' . $request->getClientIp());
+        $network = RateLimitKey::getNetworkKey($request->getClientIp());
+        $this->rateLimiter->reset(RateLimiter::OAUTH, RateLimitKey::getIdentifierKey($recovery->getUsername()) . '-' . $network);
+        $this->rateLimiter->reset(RateLimiter::USER_RECOVERY, RateLimitKey::getIdentifierKey($recovery->getUser()->getEmail()) . '-' . $network);
 
         return new Response();
     }
 
     private function ensureTokenGuessingIsLimited(Request $request): void
     {
-        $this->rateLimiter->ensureAccepted(RateLimiter::USER_RECOVERY_TOKEN, $this->clientNetworkKey($request));
-    }
-
-    /**
-     * An IPv6 client can rotate through its whole /64, so the network shares one limit.
-     */
-    private function clientNetworkKey(Request $request): string
-    {
-        $clientIp = (string) $request->getClientIp();
-
-        return $clientIp === '' ? '' : IpUtils::anonymize($clientIp, 0, 8);
+        $this->rateLimiter->ensureAccepted(RateLimiter::USER_RECOVERY_TOKEN, RateLimitKey::getNetworkKey($request->getClientIp()));
     }
 
     private function readToken(#[\SensitiveParameter] Request $request): string

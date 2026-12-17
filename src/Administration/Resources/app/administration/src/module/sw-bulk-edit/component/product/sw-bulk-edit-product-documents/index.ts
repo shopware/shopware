@@ -122,6 +122,18 @@ export default Shopware.Component.wrapComponentConfig({
             return this.hasVariantCopies && this.changeType !== 'add';
         },
 
+        variantOptionLabel(): string {
+            return this.isClear
+                ? this.$t('sw-product.documentForm.removeFromVariants')
+                : this.$t('sw-product.documentForm.applyToVariants');
+        },
+
+        variantOptionHelpText(): string {
+            return this.isClear
+                ? this.$t('sw-product.documentForm.removeFromVariantsHelp')
+                : this.$t('sw-product.documentForm.applyToVariantsHelp');
+        },
+
         hintText(): string {
             if (this.isClear) {
                 return '';

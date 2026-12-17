@@ -35,7 +35,7 @@
                 <div class="sw-bulk-edit-product-documents__file-name">
                     <mt-text-field
                         v-model="document.title"
-                        :aria-label="$t('sw-product.documentForm.columnTitle')"
+                        :label="$t('sw-product.documentForm.columnTitle')"
                         :error="getTitleError(document)"
                         :disabled="disabled"
                         size="small"
@@ -80,8 +80,8 @@
         class="sw-bulk-edit-product-documents__variants"
         :checked="applyToVariantCopies"
         :disabled="disabled"
-        :label="$t('sw-product.documentForm.applyToVariants')"
-        :help-text="$t('sw-product.documentForm.applyToVariantsHelp')"
+        :label="variantOptionLabel"
+        :help-text="variantOptionHelpText"
         @update:checked="$emit('update:applyToVariantCopies', $event)"
     />
     {% endblock %}

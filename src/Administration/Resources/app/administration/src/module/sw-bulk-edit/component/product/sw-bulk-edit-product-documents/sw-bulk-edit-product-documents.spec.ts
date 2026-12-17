@@ -108,6 +108,7 @@ describe('sw-bulk-edit-product-documents', () => {
 
         const files = wrapper.findAll('.sw-bulk-edit-product-documents__file');
         expect(files.map((file) => file.get('input').element.value)).toEqual(['manual', 'warranty-card']);
+        expect(files[0].get('input').attributes('aria-label')).toBe('sw-product.documentForm.columnTitle');
         expect(files[1].get('.sw-bulk-edit-product-documents__file-info').text()).toBe('warranty-card.pdf · PDF · 1.00KB');
 
         await files[0].get('.sw-bulk-edit-product-documents__remove').trigger('click');
@@ -156,7 +157,15 @@ describe('sw-bulk-edit-product-documents', () => {
         const add = await createWrapper({ changeType: 'add', hasVariantCopies: true, applyToVariantCopies: true });
         expect(add.find('.sw-bulk-edit-product-documents__variants').exists()).toBe(false);
 
+        const overwrite = await createWrapper({ changeType: 'overwrite', hasVariantCopies: true });
+        expect(overwrite.get('.sw-bulk-edit-product-documents__variants').text()).toContain(
+            'sw-product.documentForm.applyToVariants',
+        );
+
         const wrapper = await createWrapper({ changeType: 'clear', hasVariantCopies: true, applyToVariantCopies: true });
+        expect(wrapper.get('.sw-bulk-edit-product-documents__variants').text()).toContain(
+            'sw-product.documentForm.removeFromVariants',
+        );
         await wrapper.get('.sw-bulk-edit-product-documents__variants input').setValue(false);
 
         expect(wrapper.emitted('update:applyToVariantCopies')).toEqual([[false]]);

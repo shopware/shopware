@@ -617,8 +617,6 @@ export default {
 
         /** @private */
         documentsFormFields() {
-            const total = this.selectedIds.length;
-
             return [
                 {
                     name: 'documents',
@@ -634,8 +632,8 @@ export default {
                                 ? ''
                                 : this.$t(
                                       'sw-bulk-edit.product.documents.changeSubLabel',
-                                      { withDocuments: this.productsWithDocumentsCount, total },
-                                      total,
+                                      { withDocuments: this.productsWithDocumentsCount, total: this.selectedIds.length },
+                                      this.productsWithDocumentsCount,
                                   ),
                     },
                 },

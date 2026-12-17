@@ -35,14 +35,20 @@ use Shopware\Core\Framework\Log\Package;
  * words of the query comes first, then the read-only tools, then the tools by name, so the ranking does not depend on
  * the order the tools are registered in.
  *
- * A tool must match more than half of the words of a query. One word in common, such as "mode" of "maintenance mode
- * status", is a chance hit, and no result serves the caller better than a wrong one.
+ * A tool must match more than half of the words of a query of up to five words, and at least two words of a longer
+ * one. One word in common, such as "mode" of "maintenance mode status", is a chance hit, and no result serves the
+ * caller better than a wrong one.
  */
 #[Package('framework')]
 class ToolSearch
 {
     private const DEFAULT_MAX_RESULTS = 3;
     private const MIN_SCORE = 1.0;
+
+    /**
+     * Up to this many words, not counting filler words, a tool must match more than half of a query.
+     */
+    private const SHORT_QUERY_WORDS = 5;
 
     private const NAME_WORD = 3.0;
     private const NAME_WORD_PARTIAL = 1.5;
@@ -225,7 +231,12 @@ class ToolSearch
 
         // A tool that matches only some of the words, such as "mode" of "maintenance mode status", is a chance hit.
         // An empty result sends the caller to the toolsets list instead, which serves it better than a wrong tool.
-        if (\count($words) > 1 && $matchedWords * 2 <= \count($words)) {
+        // A short query names one request, so the right tool matches most of its words. Of a longer query, a share of
+        // the words says little: agents write long, keyword-heavy queries such as "retrieve get order details by order
+        // id Store API order detail", and the right tool matches several of their words but rarely more than half.
+        // There, two words in common are enough.
+        $requiredWords = \count($words) <= self::SHORT_QUERY_WORDS ? intdiv(\count($words), 2) + 1 : 2;
+        if (\count($words) > 1 && $matchedWords < $requiredWords) {
             return [0.0, [], null, 0];
         }
 

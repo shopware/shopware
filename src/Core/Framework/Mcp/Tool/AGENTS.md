@@ -41,7 +41,8 @@ The `description` argument on `#[McpTool]` is what the agent reads to pick a too
   Name the operation with these tool verbs; add a verb to `ToolSearch::VERB_SYNONYMS` only when it fixes a query of the evals' tool-search corpus without making another one miss.
   The search ignores numbers in a query, so "import 100 products" matches like "import products".
   It also ignores the words of a date range, such as "last month" or "today".
-  A tool must match more than half of the remaining words of a query; a tool that shares only one word of three is no result.
+  A tool must match more than half of the remaining words of a query of up to five words, and at least two words of a longer one;
+  a tool that shares only one word of three is no result.
 - **Use negative phrasing to break ties.** When two tools share keywords, the description must spell out the contrast: `"Use this — NOT shopware-entity-search — for any 'how many'…"` is more decisive than a positive description alone.
 - **Do not reference other tools as prerequisites unless they truly are.** Phrases like "Use shopware-foo-read to check current values first" train the agent to call the read tool even when the user explicitly asked to write. Declare prerequisites with `#[McpToolDependsOn]`, not in prose.
 - **Mention the use cases the user will name.** If a prompt is "upload this image as a product cover", the description should contain the phrase "product cover" and clarify that no extra parameter is needed for that case. Otherwise the agent often returns no tool selection at all.

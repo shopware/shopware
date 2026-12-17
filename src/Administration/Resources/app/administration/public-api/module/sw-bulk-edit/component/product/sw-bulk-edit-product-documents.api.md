@@ -45,6 +45,8 @@ computed
   showVariantOption: boolean  [private]
   uploadHint: string  [private]
   uploadRules: DocumentUploadRules  [private]
+  variantOptionHelpText: string  [private]
+  variantOptionLabel: string  [private]
 
 methods
   addDocuments(mediaItems: Entity<'media'>[]): void  [private]

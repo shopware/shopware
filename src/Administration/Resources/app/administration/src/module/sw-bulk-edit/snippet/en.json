@@ -147,7 +147,7 @@
       "documents": {
         "cardTitle": "Documents",
         "changeLabel": "Change: Documents",
-        "changeSubLabel": "{withDocuments} of {total} selected product has documents. | {withDocuments} of {total} selected products have documents.",
+        "changeSubLabel": "{withDocuments} of {total} selected products has documents. | {withDocuments} of {total} selected products have documents.",
         "hintAdd": "The files are added after the documents each product already has.",
         "hintOverwrite": "The files replace all documents of the selected products.",
         "bannerClearLanguage": "Removes the version in this language from the documents of the selected products. The fallback values for the name and file will be used instead. To add or replace documents, switch to the default language.",

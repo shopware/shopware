@@ -147,7 +147,7 @@
       "documents": {
         "cardTitle": "Dokumente",
         "changeLabel": "Ändern: Dokumente",
-        "changeSubLabel": "{withDocuments} von {total} ausgewähltem Produkt hat Dokumente. | {withDocuments} von {total} ausgewählten Produkten haben Dokumente.",
+        "changeSubLabel": "{withDocuments} von {total} ausgewählten Produkten hat Dokumente. | {withDocuments} von {total} ausgewählten Produkten haben Dokumente.",
         "hintAdd": "Die Dateien werden nach den Dokumenten eingefügt, die jedes Produkt bereits hat.",
         "hintOverwrite": "Die Dateien ersetzen alle Dokumente der ausgewählten Produkte.",
         "bannerClearLanguage": "Entfernt die Version in dieser Sprache von den Dokumenten der ausgewählten Produkte. Stattdessen werden Name und Datei aus der Fallback-Sprache verwendet. Wechsle zur Standardsprache, um Dokumente hinzuzufügen oder zu ersetzen.",

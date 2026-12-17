@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Checkout\Customer\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\CustomerException;
@@ -21,27 +22,19 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(GuestAuthenticator::class)]
 class GuestAuthenticatorTest extends TestCase
 {
-    #[DataProvider('provideRequestData')]
-    public function testGuestAuthentication(Request $request, ?\Exception $expectedException): void
+    #[DoesNotPerformAssertions]
+    #[DataProvider('provideValidRequestData')]
+    public function testGuestAuthenticationAcceptsMatchingCredentials(Request $request): void
     {
-        $order = new OrderEntity();
-        $orderCustomer = new OrderCustomerEntity();
-        $customer = new CustomerEntity();
-        $customer->setGuest(true);
-        $orderCustomer->setCustomer($customer);
-        $orderCustomer->setEmail('test@example.com');
-        $order->setOrderCustomer($orderCustomer);
-        $billingAddress = new OrderAddressEntity();
-        $billingAddress->setZipcode('12345');
-        $order->setBillingAddress($billingAddress);
+        (new GuestAuthenticator())->validate($this->createGuestOrder('12345'), $request);
+    }
 
-        if ($expectedException !== null) {
-            $this->expectExceptionObject($expectedException);
-        }
-        (new GuestAuthenticator())->validate($order, $request);
-        if ($expectedException === null) {
-            $this->expectNotToPerformAssertions();
-        }
+    #[DataProvider('provideInvalidRequestData')]
+    public function testGuestAuthenticationRejectsOtherCredentials(Request $request, \Exception $expectedException): void
+    {
+        $this->expectExceptionObject($expectedException);
+
+        (new GuestAuthenticator())->validate($this->createGuestOrder('12345'), $request);
     }
 
     public function testGuestAuthenticationWithRegisteredCustomer(): void
@@ -95,19 +88,28 @@ class GuestAuthenticatorTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: Request, 1: \Exception|null}>
+     * @return array<string, array{0: Request}>
      */
-    public static function provideRequestData(): array
+    public static function provideValidRequestData(): array
     {
         return [
             'valid data in query' => [new Request([
                 'email' => 'test@example.com',
                 'zipcode' => '12345',
-            ]), null],
+            ])],
             'valid data in request' => [new Request([], [
                 'email' => 'test@example.com',
                 'zipcode' => '12345',
-            ]), null],
+            ])],
+        ];
+    }
+
+    /**
+     * @return array<string, array{0: Request, 1: \Exception}>
+     */
+    public static function provideInvalidRequestData(): array
+    {
+        return [
             'invalid email in query' => [new Request([
                 'email' => 'foo@bar.com',
                 'zipcode' => '12345',

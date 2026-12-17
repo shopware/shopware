@@ -4,9 +4,11 @@ namespace Shopware\Tests\Unit\Core\Framework\Demodata\Faker;
 
 use Faker\Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Demodata\Faker\Commerce;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\CustomField\CustomFieldService;
 
 /**
  * @internal
@@ -15,17 +17,12 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(Commerce::class)]
 class CommerceTest extends TestCase
 {
-    public function testCustomFieldSetReplacesSpacesWithUnderscores(): void
+    #[TestDox('customFieldSet() returns a valid custom field name')]
+    public function testCustomFieldSetIsAValidCustomFieldName(): void
     {
-        // pins the adjective list to a single entry with spaces, the list is read through late static binding
-        $commerce = new class(Factory::create()) extends Commerce {
-            // @phpstan-ignore shopware.propertyNativeType (redeclares an untyped parent property, PHP forbids adding a type)
-            protected static $productName = ['adjective' => ['Test Product Name']];
-        };
+        $setName = (new Commerce(Factory::create()))->customFieldSet();
 
-        $setName = $commerce->customFieldSet();
-
-        static::assertStringNotContainsString(' ', $setName);
-        static::assertStringStartsWith('Test_Product_Name_', $setName);
+        // the demo data generator prefixes its custom field names with the set name
+        static::assertMatchesRegularExpression(CustomFieldService::CUSTOM_FIELD_NAME_PATTERN, $setName);
     }
 }

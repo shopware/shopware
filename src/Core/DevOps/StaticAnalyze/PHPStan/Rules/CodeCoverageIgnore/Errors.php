@@ -43,4 +43,15 @@ final class Errors
             ->line($line)
             ->build();
     }
+
+    public static function inline(string $annotation, int $line): IdentifierRuleError
+    {
+        return RuleErrorBuilder::message(\sprintf(
+            'Inline %s is not allowed. Cover the code, or extract it to a method that carries @codeCoverageIgnore and a @see pointing to an existing integration test that exercises it.',
+            $annotation,
+        ))
+            ->identifier('shopware.codeCoverageIgnoreInline')
+            ->line($line)
+            ->build();
+    }
 }

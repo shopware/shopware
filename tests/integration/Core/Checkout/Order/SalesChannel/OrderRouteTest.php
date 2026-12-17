@@ -101,7 +101,7 @@ class OrderRouteTest extends TestCase
             'id' => TestDefaults::SALES_CHANNEL,
             'languages' => [],
             'countryId' => $this->defaultCountryId,
-            'countries' => \array_map(static fn (CountryEntity $country) => ['id' => $country->getId()], $validCountries),
+            'countries' => \array_map(static fn (CountryEntity $country): array => ['id' => $country->getId()], $validCountries),
         ]);
 
         $this->assignSalesChannelContext($this->browser);
@@ -515,7 +515,7 @@ class OrderRouteTest extends TestCase
         $this->catchEvent(MailSentEvent::class, $mail);
 
         $defaultPaymentMethodId = $this->defaultPaymentMethodId;
-        $newPaymentMethod = $this->getValidPaymentMethods()->filter(static fn (PaymentMethodEntity $paymentMethod) => $paymentMethod->getId() !== $defaultPaymentMethodId)->first();
+        $newPaymentMethod = $this->getValidPaymentMethods()->filter(static fn (PaymentMethodEntity $paymentMethod): bool => $paymentMethod->getId() !== $defaultPaymentMethodId)->first();
         $newPaymentMethodId = $newPaymentMethod?->getId() ?? '';
 
         $this->browser

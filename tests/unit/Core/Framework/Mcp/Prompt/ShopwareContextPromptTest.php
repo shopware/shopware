@@ -44,6 +44,13 @@ class ShopwareContextPromptTest extends TestCase
         static::assertStringContainsString('allowlist and ACL permissions remain the security boundary', $content);
     }
 
+    public function testContentNamesTheOpenApiEntityResource(): void
+    {
+        foreach ([new ShopwareContextPrompt(), new ShopwareContextPrompt(new RequestStack())] as $prompt) {
+            static::assertStringContainsString('shopware://openapi/admin/entity/{entity}', ($prompt)()[0]['content']);
+        }
+    }
+
     public function testHandshakeRequestKeepsTheToolsetSessionGuidance(): void
     {
         $requestStack = new RequestStack();

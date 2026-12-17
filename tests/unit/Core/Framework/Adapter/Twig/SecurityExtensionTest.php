@@ -169,7 +169,7 @@ class SecurityExtensionTest extends TestCase
 
     public function testSortAllowedFunction(): void
     {
-        set_error_handler(static function () {
+        set_error_handler(static function (): bool {
             return true;
         });
 

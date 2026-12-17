@@ -5,6 +5,7 @@ namespace Shopware\Administration\Framework\SystemCheck;
 use Psr\Clock\ClockInterface;
 use Shopware\Administration\Framework\Twig\ViteFileAccessorDecorator;
 use Shopware\Core\Defaults;
+use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Bundle as ShopwareBundle;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\BaseCheck;
@@ -52,9 +53,9 @@ class AdministrationReadinessCheck extends BaseCheck
 
     public function run(): Result
     {
-        // check index route
-        $indexRoute = $this->router->generate('administration.index');
-        $indexRequest = Request::create($indexRoute);
+        // on APP_URL, as a hosted shop redirects a request for localhost to its real address
+        $appUrl = rtrim((string) EnvironmentHelper::getVariable('APP_URL', ''), '/');
+        $indexRequest = Request::create($appUrl . $this->router->generate('administration.index'));
         $indexRequestStart = (float) $this->clock->now()->format(Defaults::MICROTIME_FORMAT);
         $this->servicesResetter->reset();
         try {

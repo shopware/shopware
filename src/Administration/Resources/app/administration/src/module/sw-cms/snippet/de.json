@@ -240,7 +240,7 @@
           },
           "infoText": {
             "autoSlideTitle": "Bedenken hinsichtlich der Barrierefreiheit",
-            "autoSlide": "Das Aktivieren dieser Funktion kann dazu führen, dass Teile Deiner Storefront für Menschen mit Einschränkungen nicht zugänglich sind. Dies kann eine Nichteinhaltung der in Deiner Gerichtsbarkeit geltenden Barrierefreiheitsgesetze darstellen (z.B. des Europäischen Rechtsakts zur Barrierefreiheit). Mit dem Fortfahren erkennst Du dieses Risiko an und übernimmst die volle Verantwortung.",
+            "autoSlide": "Das Aktivieren dieser Funktion kann dazu führen, dass Teile Deiner Storefront für Menschen mit Einschränkungen nicht zugänglich sind. Automatisch wechselnde Slides lassen sich nicht pausieren. Dadurch kann Deine Storefront das WCAG-Erfolgskriterium 2.2.2 verfehlen. Dies kann eine Nichteinhaltung der in Deiner Gerichtsbarkeit geltenden Barrierefreiheitsgesetze darstellen (z.B. des Europäischen Rechtsakts zur Barrierefreiheit). Mit dem Fortfahren erkennst Du dieses Risiko an und übernimmst die volle Verantwortung. Haben Besucher in ihren Systemeinstellungen „Bewegung reduzieren“ aktiviert, wechseln die Slides nur manuell und ohne Animation.",
             "listingElement": "Die Produktdaten für dieses Element werden automatisiert über die Kategoriezuweisung befüllt. Der Inhalt zeigt nur eine ungefähre Vorschau."
           }
         },
@@ -414,7 +414,7 @@
             "productStreamSorting": "Wähle eine Sortierung ..."
           },
           "helpText": {
-            "minWidth": "Gib die minimale Breite in der gewünschten Einheit an. Zum Beispiel: 200px",
+            "minWidth": "Gib die minimale Breite in Pixeln an. Zum Beispiel: 200px",
             "displayMode": "<ul><li><strong>Original:</strong> Der Inhalt wird auf Höhe oder Breite der Produktbox skaliert, so dass der Inhalt immer komplett in den für ihn vorgesehenen Bereich passt. Der Inhalt wird nie hochskaliert.</li><li><strong>Feste Höhe:</strong> Der Inhalt wird auf Höhe oder Breite der Produktbox skaliert, so dass der Inhalt immer komplett in den für ihn vorgesehenen Bereich passt. Der Inhalt kann hochskaliert werden.</li><li><strong>Zugeschnitten:</strong> Der Inhalt wird auf die Höhe oder Breite der Produktbox skaliert. Jeglicher Überlauf wird entsprechend zugeschnitten.</li></ul>"
           },
           "productAssignmentTypeOptions": {

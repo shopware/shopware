@@ -19,6 +19,7 @@ class AdministrationRouteScope extends AbstractRouteScope implements ApiContextR
      */
     public function __construct(string $administrationPathName = self::ALLOWED_PATH)
     {
+        // @deprecated tag:v6.8.0 - Remove the path argument and use self::ALLOWED_PATH.
         $this->allowedPaths = [$administrationPathName, ApiRouteScope::ALLOWED_PATH];
     }
 

@@ -41,21 +41,72 @@ function stringValue(node) {
     return null;
 }
 
+const destructured = new WeakMap();
+
+function programOf(node) {
+    let root = node;
+
+    while (root.parent) {
+        root = root.parent;
+    }
+
+    return root;
+}
+
 /**
- * Reads a `Component.<method>(…)` call.
+ * The methods a program destructures from the component factory, by their local names, as in
+ * `const { register, extend } = Shopware.Component`.
+ */
+function destructuredMethods(program) {
+    if (!destructured.has(program)) {
+        const methods = new Map();
+
+        walk(program, (node) => {
+            if (node.type !== 'VariableDeclarator' || node.id.type !== 'ObjectPattern' || !node.init || !isComponentFactory(node.init)) {
+                return;
+            }
+
+            node.id.properties
+                .filter(({ type, computed, key, value }) => type === 'Property' && !computed && key.type === 'Identifier' && value.type === 'Identifier')
+                .filter(({ key }) => COMPONENT_METHODS.includes(key.name))
+                .forEach(({ key, value }) => methods.set(value.name, key.name));
+        });
+
+        destructured.set(program, methods);
+    }
+
+    return destructured.get(program);
+}
+
+/**
+ * The method of the component factory that `callee` calls, also through a name the program destructures, or `null`.
+ */
+function calledMethod(callee) {
+    if (callee.type === 'Identifier') {
+        return destructuredMethods(programOf(callee)).get(callee.name) ?? null;
+    }
+
+    const isFactoryMethod =
+        callee.type === 'MemberExpression' &&
+        !callee.computed &&
+        callee.property.type === 'Identifier' &&
+        COMPONENT_METHODS.includes(callee.property.name) &&
+        isComponentFactory(callee.object);
+
+    return isFactoryMethod ? callee.property.name : null;
+}
+
+/**
+ * Reads a `Component.<method>(…)` call, also of a method the program destructures from `Component`.
  *
  * - `override('sw-x', options)`: `name` and `target` are `sw-x`.
  * - `extend('acme-x', 'sw-x', options)`: `name` is `acme-x`, `target` is `sw-x`.
  * - `register('acme-x', options)` and `build('sw-x')`: `name` and `target` are the first argument.
  */
 function readComponentCall(node) {
-    if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression' || node.callee.computed) {
-        return null;
-    }
+    const method = node.type === 'CallExpression' ? calledMethod(node.callee) : null;
 
-    const method = node.callee.property.type === 'Identifier' ? node.callee.property.name : null;
-
-    if (!COMPONENT_METHODS.includes(method) || !isComponentFactory(node.callee.object)) {
+    if (method === null) {
         return null;
     }
 
@@ -137,6 +188,13 @@ function attributeRemovalRange(sourceCode, attribute) {
 }
 
 /**
+ * Whether `node` lies within `outer`.
+ */
+function contains(outer, node) {
+    return outer.range[0] <= node.range[0] && node.range[1] <= outer.range[1];
+}
+
+/**
  * Visits every node below `root` depth-first. Skips `parent` links and token/comment arrays.
  */
 function walk(root, visit) {
@@ -171,6 +229,7 @@ function walk(root, visit) {
 
 module.exports = {
     walk,
+    contains,
     stringValue,
     readComponentCall,
     elementName,

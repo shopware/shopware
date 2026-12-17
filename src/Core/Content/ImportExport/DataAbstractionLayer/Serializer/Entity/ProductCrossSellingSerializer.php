@@ -33,6 +33,10 @@ class ProductCrossSellingSerializer extends EntitySerializer
             $entity = $entity->jsonSerialize();
         }
 
+        if (is_iterable($entity) && !\is_array($entity)) {
+            $entity = iterator_to_array($entity);
+        }
+
         yield from parent::serialize($config, $definition, $entity);
 
         if (!isset($entity['assignedProducts'])) {

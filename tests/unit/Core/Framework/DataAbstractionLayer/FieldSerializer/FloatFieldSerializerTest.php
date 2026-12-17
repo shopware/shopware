@@ -18,11 +18,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\Choice as ChoiceConstraint;
 use Symfony\Component\Validator\Constraints\Range;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Context\ExecutionContextFactory;
 use Symfony\Component\Validator\Mapping\Factory\BlackHoleMetadataFactory;
 use Symfony\Component\Validator\Validator\RecursiveValidator;
@@ -90,13 +89,7 @@ class FloatFieldSerializerTest extends TestCase
         $existence = EntityExistence::createEmpty();
         $kv = new KeyValuePair('test', 1.7, true);
 
-        static::expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation('Invalid choice.', 'Invalid choice.', [], null, '/test', 1.7),
-            ])
-        ));
-
-        iterator_to_array($this->serializer->encode($field, $existence, $kv, $this->createWriteParameterBag()));
+        WriteViolations::assertRejectedAt(['/test' => ChoiceConstraint::NO_SUCH_CHOICE_ERROR], fn (): array => iterator_to_array($this->serializer->encode($field, $existence, $kv, $this->createWriteParameterBag())));
     }
 
     #[DataProvider('provideValuesInRange')]
@@ -128,16 +121,10 @@ class FloatFieldSerializerTest extends TestCase
         $field = new FloatField('test', 'test', $min, $max);
         $field->compile($this->definitionInstanceRegistry);
 
-        try {
-            iterator_to_array($this->serializer->encode($field, EntityExistence::createEmpty(), new KeyValuePair('test', $value, true), $this->createWriteParameterBag()));
-            static::fail('A value outside the range has to be rejected');
-        } catch (WriteConstraintViolationException $exception) {
-            $violations = $exception->getViolations();
-
-            static::assertCount(1, $violations);
-            static::assertSame($expectedCode, $violations->get(0)->getCode());
-            static::assertSame('/test', $violations->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(
+            ['/test' => $expectedCode],
+            fn (): array => iterator_to_array($this->serializer->encode($field, EntityExistence::createEmpty(), new KeyValuePair('test', $value, true), $this->createWriteParameterBag()))
+        );
     }
 
     /**

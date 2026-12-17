@@ -258,6 +258,10 @@ export default {
         isRuleMatrix() {
             this.createdComponent();
         },
+
+        currencies() {
+            this.createdComponent();
+        },
     },
 
     created() {

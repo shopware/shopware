@@ -52,7 +52,7 @@ class ProductCategoryDenormalizerTest extends TestCase
         $this->productRepository->update([
             [
                 'id' => $productFixture['testable-product'],
-                'categories' => \array_map(static fn (string $categoryId) => ['id' => $categoryId], $categoryIds),
+                'categories' => \array_map(static fn (string $categoryId): array => ['id' => $categoryId], $categoryIds),
             ],
         ], $this->context);
 
@@ -177,6 +177,82 @@ class ProductCategoryDenormalizerTest extends TestCase
         yield 'small trees cross the row limit' => [0];
         yield 'category inserts cross the row limit' => [1];
         yield 'large trees reduce the batch size' => [200];
+    }
+
+    public function testUpdateRepairsCategoryTreeColumnWhenItDriftedFromTheRows(): void
+    {
+        ['products' => $productFixture, 'categories' => $categoryIds] = $this->prepareData();
+        $productId = $productFixture['testable-product'];
+
+        $this->productRepository->update([
+            [
+                'id' => $productId,
+                'categories' => \array_map(static fn (string $categoryId): array => ['id' => $categoryId], $categoryIds),
+            ],
+        ], $this->context);
+
+        static::assertSame($categoryIds, $this->getProductCategoryList($productId));
+
+        // the rows stay correct while the denormalized column is lost
+        $this->connection->executeStatement(
+            'UPDATE product SET category_tree = NULL WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes($productId)]
+        );
+
+        static::getContainer()->get(ProductCategoryDenormalizer::class)->update([$productId], $this->context);
+
+        static::assertSame($categoryIds, $this->getProductCategoryList($productId));
+    }
+
+    public function testUpdateRemovesObsoleteTreeRowsInANonLiveVersionContext(): void
+    {
+        $denormalizer = static::getContainer()->get(ProductCategoryDenormalizer::class);
+
+        $versionId = Uuid::randomHex();
+        $versionBytes = Uuid::fromHexToBytes($versionId);
+        $liveBytes = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
+
+        $productId = Uuid::randomHex();
+        $productBytes = Uuid::fromHexToBytes($productId);
+        $categoryBytes = Uuid::randomBytes();
+
+        $this->connection->insert('category', [
+            'id' => $categoryBytes,
+            'version_id' => $liveBytes,
+            'type' => 'page',
+            'product_assignment_type' => 'product',
+            'created_at' => '2000-01-01 00:00:00.000',
+        ]);
+
+        // product living in a draft version, without any category assignment
+        $this->connection->insert('product', [
+            'id' => $productBytes,
+            'version_id' => $versionBytes,
+            'categories' => $productBytes,
+            'product_number' => 'denormalizer-version-' . $productId,
+            'stock' => 1,
+            'created_at' => '2000-01-01 00:00:00.000',
+        ]);
+
+        // tree row left over from an earlier indexing run; the category version is always the live one
+        $this->connection->insert('product_category_tree', [
+            'product_id' => $productBytes,
+            'product_version_id' => $versionBytes,
+            'category_id' => $categoryBytes,
+            'category_version_id' => $liveBytes,
+        ]);
+
+        $denormalizer->update([$productId], $this->context->createWithVersionId($versionId));
+
+        $remaining = $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM product_category_tree WHERE product_id = :productId AND product_version_id = :versionId',
+            ['productId' => $productBytes, 'versionId' => $versionBytes]
+        );
+
+        $this->connection->executeStatement('DELETE FROM product WHERE id = :id', ['id' => $productBytes]);
+        $this->connection->executeStatement('DELETE FROM category WHERE id = :id', ['id' => $categoryBytes]);
+
+        static::assertSame(0, (int) $remaining);
     }
 
     /**

@@ -95,6 +95,9 @@
                 :repository="promotionRepository"
                 :columns="promotionColumns"
                 :data-source="promotions"
+                :sort-by="currentSortBy"
+                :sort-direction="sortDirection"
+                :disable-data-fetching="true"
                 detail-route="sw.promotion.v2.detail"
                 :is-loading="isLoading"
                 :allow-inline-edit="acl.can('promotion.editor') || undefined"
@@ -106,6 +109,8 @@
                 full-page
                 @update-records="updateTotal"
                 @selection-change="updateSelection"
+                @page-change="onPageChange"
+                @column-sort="onSortColumn"
             >
 
                 {% block sw_promotion_v2_list_grid_columns %}

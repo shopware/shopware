@@ -5,6 +5,7 @@ namespace Shopware\Core\Installer\Controller;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\TransferException;
 use Psr\Clock\ClockInterface;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Installer\Finish\SystemLocker;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -18,6 +19,8 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Package('framework')]
 class FinishController extends InstallerController
 {
+    public const DEFAULT_ADMIN_PATH = 'admin';
+
     private const COMPLETION_PARAMETER = 'completed';
 
     public function __construct(
@@ -25,7 +28,7 @@ class FinishController extends InstallerController
         private readonly Client $client,
         private readonly string $appUrl,
         private readonly ClockInterface $clock,
-        private readonly string $adminPathName = 'admin',
+        private readonly string $adminPathName = self::DEFAULT_ADMIN_PATH,
     ) {
     }
 
@@ -52,7 +55,17 @@ class FinishController extends InstallerController
 
         $session->clear();
 
-        $redirect = $this->redirect(\sprintf('%s/%s', $this->appUrl, $this->adminPathName));
+        $adminPath = self::DEFAULT_ADMIN_PATH;
+        /** @deprecated tag:v6.8.0 - Remove this branch and the $adminPathName constructor argument. */
+        if (!Feature::isActive('v6.8.0.0') && $this->adminPathName !== self::DEFAULT_ADMIN_PATH) {
+            Feature::triggerDeprecationOrThrow(
+                'v6.8.0.0',
+                'Custom Administration path configured via SHOPWARE_ADMINISTRATION_PATH_NAME is deprecated. Use /admin before upgrading to Shopware 6.8.',
+            );
+            $adminPath = $this->adminPathName;
+        }
+
+        $redirect = $this->redirect(\sprintf('%s/%s', $this->appUrl, $adminPath));
 
         try {
             $loginResponse = $this->client->post($this->appUrl . '/api/oauth/token', [
@@ -71,7 +84,7 @@ class FinishController extends InstallerController
                 return $redirect;
             }
 
-            $cookiePath = \sprintf('%s/%s', rtrim($appUrlInfo['path'] ?? '', '/'), $this->adminPathName);
+            $cookiePath = \sprintf('%s/%s', rtrim($appUrlInfo['path'] ?? '', '/'), $adminPath);
 
             $redirect->headers->setCookie(
                 Cookie::create(

@@ -1,0 +1,31 @@
+{% block sw_settings_system_check_request %}
+<div class="sw-settings-system-check-request">
+    <div class="sw-settings-system-check-request__line">
+        <mt-badge
+            :variant="badgeVariant"
+            status-indicator
+        >
+            {{ badgeText }}
+        </mt-badge>
+
+        <code
+            class="sw-settings-system-check-request__url"
+            :title="url"
+        >{{ url }}</code>
+
+        <span
+            v-if="durationMs !== null"
+            class="sw-settings-system-check-request__duration"
+        >
+            {{ $t('sw-settings-system-check.request.duration', { ms: Math.round(durationMs) }) }}
+        </span>
+    </div>
+
+    <p
+        v-if="error"
+        class="sw-settings-system-check-request__error"
+    >
+        {{ error }}
+    </p>
+</div>
+{% endblock %}

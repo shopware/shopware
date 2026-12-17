@@ -50,6 +50,46 @@ Shopware.Component.register('sw-settings-system-check-values', () => import('./c
 /**
  * @private
  */
+Shopware.Component.register(
+    'sw-settings-system-check-request',
+    () => import('./component/sw-settings-system-check-request'),
+);
+
+/**
+ * @private
+ */
+
+/**
+ * @private
+ */
+Shopware.Component.register(
+    'sw-settings-system-check-app-url',
+    () => import('./component/sw-settings-system-check-app-url'),
+);
+
+/**
+ * @private
+ */
+Shopware.Component.register(
+    'sw-settings-system-check-administration',
+    () => import('./component/sw-settings-system-check-administration'),
+);
+
+/**
+ * @private
+ */
+Shopware.Component.register(
+    'sw-settings-system-check-storefront-pages',
+    () => import('./component/sw-settings-system-check-storefront-pages'),
+);
+
+/**
+ * @private
+ */
+Shopware.Component.register(
+    'sw-settings-system-check-locales',
+    () => import('./component/sw-settings-system-check-locales'),
+);
 
 /**
  * @private

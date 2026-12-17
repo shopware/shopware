@@ -553,6 +553,12 @@ It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
+### Hidden closeout variants no longer set the "from" price
+
+With `core.listing.hideCloseoutProductsWhenOutOfStock` active, out-of-stock closeout variants no longer set the "from" price of their parent product.
+The new decoratable `AbstractHiddenCloseoutVariantLoader` returns the variants to leave out, per loaded product.
+The default `HiddenCloseoutVariantLoader` reads them from the cheapest price that the product indexer stores.
+Decorate it when your extension also changes `AbstractProductCloseoutFilterFactory`, so the "from" price follows the same rule as the listing.
 ### Elasticsearch counts distinct values in `CountAggregation`
 
 With Elasticsearch or OpenSearch, a `CountAggregation` now counts distinct values, like the database search does.

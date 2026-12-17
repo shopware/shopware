@@ -17,6 +17,7 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPri
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Product\ProductEvents;
+use Shopware\Core\Content\Product\SalesChannel\AbstractHiddenCloseoutVariantLoader;
 use Shopware\Core\Content\Product\SalesChannel\Price\AbstractProductPriceCalculator;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
@@ -51,7 +52,8 @@ class ProductSubscriber implements EventSubscriberInterface
         private readonly ProductMeasurementUnitBuilder $measurementUnitBuilder,
         private readonly AbstractMeasurementUnitConverter $measurementUnitConverter,
         private readonly RequestStack $requestStack,
-        private readonly Connection $connection
+        private readonly Connection $connection,
+        private readonly AbstractHiddenCloseoutVariantLoader $hiddenCloseoutVariantLoader
     ) {
     }
 
@@ -94,12 +96,24 @@ class ProductSubscriber implements EventSubscriberInterface
      */
     public function salesChannelLoaded(SalesChannelEntityLoadedEvent $event): void
     {
+        $salesChannelId = $event->getSalesChannelContext()->getSalesChannelId();
+        $hideCloseoutOutOfStock = $this->systemConfigService->getBool(
+            'core.listing.hideCloseoutProductsWhenOutOfStock',
+            $salesChannelId
+        );
+
+        $hiddenVariantIds = $hideCloseoutOutOfStock ? $this->loadHiddenCloseoutVariantIds($event) : [];
+
         foreach ($event->getEntities() as $product) {
             $price = $product->get('cheapestPrice');
 
             if ($price instanceof CheapestPriceContainer) {
+                $productId = $product->getUniqueIdentifier();
+
                 $product->assign([
-                    'cheapestPrice' => $price->resolve($event->getContext()),
+                    'cheapestPrice' => $hideCloseoutOutOfStock
+                        ? $price->resolveExcludingHiddenCloseoutVariants($event->getContext(), $productId, $hiddenVariantIds[$productId] ?? [])
+                        : $price->resolve($event->getContext()),
                     'cheapestPriceContainer' => $price,
                 ]);
             }
@@ -197,6 +211,30 @@ class ProductSubscriber implements EventSubscriberInterface
         $event->addSuccess(function () use ($parentIds, $versionBytes): void {
             $this->cleanupConfiguratorSettings($parentIds, $versionBytes);
         });
+    }
+
+    /**
+     * @param SalesChannelEntityLoadedEvent<ProductEntity|PartialEntity> $event
+     *
+     * @return array<string, array<string, true>>
+     */
+    private function loadHiddenCloseoutVariantIds(SalesChannelEntityLoadedEvent $event): array
+    {
+        $containers = [];
+
+        foreach ($event->getEntities() as $product) {
+            $price = $product->get('cheapestPrice');
+
+            if ($price instanceof CheapestPriceContainer) {
+                $containers[$product->getUniqueIdentifier()] = $price;
+            }
+        }
+
+        if ($containers === []) {
+            return [];
+        }
+
+        return $this->hiddenCloseoutVariantLoader->load($containers, $event->getSalesChannelContext());
     }
 
     /**

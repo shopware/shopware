@@ -30,6 +30,11 @@ class CheapestPriceContainer extends Struct
     protected ?array $salesChannelIds = null;
 
     /**
+     * @var array<string, true>|null
+     */
+    protected ?array $hiddenCloseoutVariantIds = null;
+
+    /**
      * @var list<string>|null
      */
     private ?array $ruleIds = null;
@@ -49,10 +54,106 @@ class CheapestPriceContainer extends Struct
             unset($value['sales_channel_ids']);
         }
 
+        if (isset($value['hidden_closeout_variant_ids'])) {
+            $this->hiddenCloseoutVariantIds = $value['hidden_closeout_variant_ids'];
+            unset($value['hidden_closeout_variant_ids']);
+        }
+
         $this->value = $value;
     }
 
     public function resolve(Context $context): ?CheapestPrice
+    {
+        return $this->doResolve($context, []);
+    }
+
+    /**
+     * @param array<string, true> $hiddenVariantIds
+     */
+    public function resolveExcludingHiddenCloseoutVariants(Context $context, string $productId, array $hiddenVariantIds): ?CheapestPrice
+    {
+        unset($hiddenVariantIds[$productId]);
+
+        return $this->doResolve($context, $hiddenVariantIds) ?? $this->resolve($context);
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    public function getHiddenCloseoutVariantIds(): array
+    {
+        return $this->hiddenCloseoutVariantIds ?? [];
+    }
+
+    public function getApiAlias(): string
+    {
+        return 'cheapest_price_container';
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function getValue(): array
+    {
+        return $this->value;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function getPricesForVariant(string $variantId): array
+    {
+        return $this->value[$variantId] ?? [];
+    }
+
+    /**
+     * @return array<string>
+     */
+    public function getVariantIds(): array
+    {
+        return \array_keys($this->value);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function getDefault(): ?array
+    {
+        return $this->default;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getRuleIds(): array
+    {
+        if ($this->ruleIds === null) {
+            $ruleIds = [];
+
+            foreach ($this->value as $group) {
+                foreach ($group as $price) {
+                    /** @var string|null $ruleId */
+                    $ruleId = $price['rule_id'] ?? null;
+                    if ($ruleId === null) {
+                        continue;
+                    }
+
+                    $ruleIds[$price['rule_id']] = true;
+                }
+            }
+
+            /** @var list<string> $ruleIds */
+            $ruleIds = array_keys($ruleIds);
+            $this->ruleIds = $ruleIds;
+        }
+
+        return $this->ruleIds;
+    }
+
+    /**
+     * @param array<string, true> $hiddenVariantIds
+     */
+    private function doResolve(Context $context, array $hiddenVariantIds): ?CheapestPrice
     {
         $ruleIds = $context->getRuleIds();
         $ruleIds[] = 'default';
@@ -64,6 +165,10 @@ class CheapestPriceContainer extends Struct
 
         foreach ($this->value as $variantId => $group) {
             if ($currentSalesChannelId && !$this->isVariantAvailableInSalesChannel((string) $variantId, $currentSalesChannelId)) {
+                continue;
+            }
+
+            if (isset($hiddenVariantIds[$variantId])) {
                 continue;
             }
 
@@ -169,71 +274,6 @@ class CheapestPriceContainer extends Struct
         $object->setPrice(new PriceCollection($prices));
 
         return $object;
-    }
-
-    public function getApiAlias(): string
-    {
-        return 'cheapest_price_container';
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    public function getValue(): array
-    {
-        return $this->value;
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    public function getPricesForVariant(string $variantId): array
-    {
-        return $this->value[$variantId] ?? [];
-    }
-
-    /**
-     * @return array<string>
-     */
-    public function getVariantIds(): array
-    {
-        return \array_keys($this->value);
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    public function getDefault(): ?array
-    {
-        return $this->default;
-    }
-
-    /**
-     * @return list<string>
-     */
-    public function getRuleIds(): array
-    {
-        if ($this->ruleIds === null) {
-            $ruleIds = [];
-
-            foreach ($this->value as $group) {
-                foreach ($group as $price) {
-                    /** @var string|null $ruleId */
-                    $ruleId = $price['rule_id'] ?? null;
-                    if ($ruleId === null) {
-                        continue;
-                    }
-
-                    $ruleIds[$price['rule_id']] = true;
-                }
-            }
-
-            /** @var list<string> $ruleIds */
-            $ruleIds = array_keys($ruleIds);
-            $this->ruleIds = $ruleIds;
-        }
-
-        return $this->ruleIds;
     }
 
     /**

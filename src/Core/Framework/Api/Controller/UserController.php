@@ -253,7 +253,12 @@ class UserController extends AbstractController
         }
 
         if (!$source->isAdmin() && $changesAdmin) {
-            throw new PermissionDeniedException();
+            // `admin: false` is a no-op unless it would demote an existing admin
+            if ($admin !== false || $this->isAdminUser($entityId)) {
+                throw new PermissionDeniedException();
+            }
+
+            $changesAdmin = false;
         }
 
         $this->connection->transactional(function () use ($data, $context, $changesAdmin, $admin, $entityId): void {
@@ -395,5 +400,13 @@ class UserController extends AbstractController
         $scopes = array_flip($request->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_SCOPES));
 
         return isset($scopes[UserVerifiedScope::IDENTIFIER]);
+    }
+
+    private function isAdminUser(string $userId): bool
+    {
+        return (bool) $this->connection->fetchOne(
+            'SELECT `admin` FROM `user` WHERE `id` = :id',
+            ['id' => Uuid::fromHexToBytes($userId)]
+        );
     }
 }

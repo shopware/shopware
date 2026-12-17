@@ -184,10 +184,9 @@ class McpToolFeatureDefinitionTest extends TestCase
         static::assertNull($tool->destructive);
     }
 
+    #[DoesNotPerformAssertions]
     public function testAReadOnlyToolMayRequireReadPrivileges(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $manifest = AppFixture::createManifest();
         $manifest->addPermissions(['order' => ['read'], 'product' => ['read']]);
 
@@ -197,20 +196,18 @@ class McpToolFeatureDefinitionTest extends TestCase
         );
     }
 
+    #[DoesNotPerformAssertions]
     public function testAReadOnlyToolWithoutRequiredPrivilegesIsAccepted(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $this->definition->validate(
             [$this->tool([], readOnly: true)],
             AppFixture::createInstallContext(AppFixture::createAppEntity(), AppFixture::createManifest()),
         );
     }
 
+    #[DoesNotPerformAssertions]
     public function testAToolThatIsNotReadOnlyMayRequireWritePrivileges(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $manifest = AppFixture::createManifest();
         $manifest->addPermissions(['order' => ['read', 'update']]);
 
@@ -245,10 +242,9 @@ class McpToolFeatureDefinitionTest extends TestCase
         );
     }
 
+    #[DoesNotPerformAssertions]
     public function testAToolThatOnlyAddsDataMayRequireCreateAndUpdatePrivileges(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $manifest = AppFixture::createManifest();
         $manifest->addPermissions(['product' => ['read', 'create', 'update']]);
 

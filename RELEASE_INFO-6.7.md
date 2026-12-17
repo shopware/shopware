@@ -10,6 +10,25 @@ This restores Administration login when assets are hosted on a separate S3 or CD
 Rebuild custom Administration bundles to apply this fix.
 Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
 
+### Authentication and form rate limits
+
+Login and recovery limits now group equivalent identifier spellings and respect sales channel binding for customer accounts.
+Customer login now validates both `email` and the legacy `username` field using the same email format rules as registration.
+Check imported customer addresses for invalid formats, especially non-ASCII characters before the `@` sign.
+OAuth password attempts are counted separately from other grants.
+Authentication and form limits group IPv6 clients by /64 network.
+If a reverse proxy or headless frontend sends requests on behalf of customers, forward the client IP and configure trusted proxies in Shopware.
+Otherwise, all customers behind that server share its network limits.
+Shops with many users on one network may need to adjust their limits.
+
+Under `shopware.api.rate_limiter`, `customer_password` uses the same default backoff as `login` for current-password checks.
+The `customer_recovery_token` and `user_recovery_token` limits each allow 60 requests per client network in a sliding 10-minute window.
+Checking and redeeming a token both count towards the respective limit.
+If you customized `user_recovery_token`, review your settings for the change from `time_backoff` to `sliding_window`.
+API clients should handle HTTP 429 when requesting recovery emails, checking or redeeming tokens, and changing email addresses or passwords.
+Preserve the exact spelling of customer recovery tokens when checking or redeeming them.
+Completing a password reset leaves the network's token check limit in effect.
+
 ### Escaped `<` and `>` stay text in sanitized HTML again
 
 Since 6.7.6.0, `HtmlSanitizer::sanitize()` decoded all HTML entities before purifying.

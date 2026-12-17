@@ -8,6 +8,7 @@ use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Symfony\Component\Lock\LockFactory;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -32,7 +33,8 @@ class ShopIdProvider implements ResetInterface
         private readonly SystemConfigService $systemConfigService,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly Connection $connection,
-        private readonly FingerprintGenerator $fingerprintGenerator
+        private readonly FingerprintGenerator $fingerprintGenerator,
+        private readonly LockFactory $lockFactory,
     ) {
     }
 
@@ -45,7 +47,7 @@ class ShopIdProvider implements ResetInterface
             return $this->shopId;
         }
 
-        $shopId = $this->fetchShopIdFromSystemConfig() ?? $this->regenerateAndSetShopId();
+        $shopId = $this->getStoredShopId() ?? $this->generateShopId();
 
         $fingerprintsComparison = $this->fingerprintGenerator->matchFingerprints($shopId->fingerprints);
         if (!$fingerprintsComparison->isMatching()) {
@@ -53,9 +55,9 @@ class ShopIdProvider implements ResetInterface
                 throw AppException::shopIdChangeSuggested($shopId, $fingerprintsComparison);
             }
 
-            // if the shop does not have any apps we can update the existing shop id value
-            // with the new APP_URL as no app knows the shop id
-            return $this->regenerateAndSetShopId($shopId->id);
+            // The fingerprints changed and no app knows this shop ID yet, so the installation gets a new one.
+            // Keeping it would let a copy of a shop register with apps under the original shop's ID.
+            return $this->generateShopId();
         }
 
         return $this->shopId = $shopId;
@@ -88,6 +90,34 @@ class ShopIdProvider implements ResetInterface
         $this->shopId = null;
     }
 
+    public function getStoredShopId(): ?ShopId
+    {
+        /** @var ShopIdV2Config|null $shopIdV2 */
+        $shopIdV2 = $this->systemConfigService->get(self::SHOP_ID_SYSTEM_CONFIG_KEY_V2);
+        if (\is_array($shopIdV2)) {
+            return ShopId::fromSystemConfig($shopIdV2);
+        }
+
+        /** @var ShopIdV1Config|null $shopIdV1 */
+        $shopIdV1 = $this->systemConfigService->get(self::SHOP_ID_SYSTEM_CONFIG_KEY);
+        if (\is_array($shopIdV1)) {
+            $shopIdV1 = ShopId::fromSystemConfig($shopIdV1);
+
+            return $this->regenerateAndSetShopId($shopIdV1->id);
+        }
+
+        return null;
+    }
+
+    public function requiresResolution(ShopId $shopId): bool
+    {
+        if ($this->fingerprintGenerator->matchFingerprints($shopId->fingerprints)->isMatching()) {
+            return false;
+        }
+
+        return $this->hasAppsRegisteredAtAppServers();
+    }
+
     private function setShopId(ShopId $shopId): void
     {
         $oldShopId = $this->systemConfigService->get(self::SHOP_ID_SYSTEM_CONFIG_KEY_V2)
@@ -114,22 +144,42 @@ class ShopIdProvider implements ResetInterface
         return (int) $this->connection->fetchOne('SELECT COUNT(id) FROM app WHERE app_secret IS NOT NULL') > 0;
     }
 
-    private function fetchShopIdFromSystemConfig(): ?ShopId
+    private function generateShopId(): ShopId
     {
-        /** @var ShopIdV2Config|null $shopIdV2 */
-        $shopIdV2 = $this->systemConfigService->get(self::SHOP_ID_SYSTEM_CONFIG_KEY_V2);
-        if (\is_array($shopIdV2)) {
-            return ShopId::fromSystemConfig($shopIdV2);
+        $lock = $this->lockFactory->createLock('app-shop-id-generation');
+        $lock->acquire(true);
+
+        try {
+            return $this->findShopIdGeneratedMeanwhile() ?? $this->regenerateAndSetShopId();
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function findShopIdGeneratedMeanwhile(): ?ShopId
+    {
+        $shopId = $this->fetchStoredShopIdFromDatabase();
+        if ($shopId === null || !$this->fingerprintGenerator->matchFingerprints($shopId->fingerprints)->isMatching()) {
+            return null;
         }
 
-        /** @var ShopIdV1Config|null $shopIdV1 */
-        $shopIdV1 = $this->systemConfigService->get(self::SHOP_ID_SYSTEM_CONFIG_KEY);
-        if (\is_array($shopIdV1)) {
-            $shopIdV1 = ShopId::fromSystemConfig($shopIdV1);
+        return $this->shopId = $shopId;
+    }
 
-            return $this->regenerateAndSetShopId($shopIdV1->id);
+    private function fetchStoredShopIdFromDatabase(): ?ShopId
+    {
+        $value = $this->connection->fetchOne(
+            'SELECT configuration_value FROM system_config WHERE configuration_key = :key AND sales_channel_id IS NULL',
+            ['key' => self::SHOP_ID_SYSTEM_CONFIG_KEY_V2],
+        );
+
+        if (!\is_string($value)) {
+            return null;
         }
 
-        return null;
+        /** @var array{_value: ShopIdV2Config} $config */
+        $config = json_decode($value, true, flags: \JSON_THROW_ON_ERROR);
+
+        return ShopId::fromSystemConfig($config['_value']);
     }
 }

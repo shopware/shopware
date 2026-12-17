@@ -9,6 +9,7 @@ use Shopware\Core\Framework\App\ShopId\FingerprintComparisonResult;
 use Shopware\Core\Framework\App\ShopId\FingerprintGenerator;
 use Shopware\Core\Framework\App\ShopId\FingerprintMatch;
 use Shopware\Core\Framework\App\ShopId\FingerprintMismatch;
+use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\Console\Command\Command;
@@ -31,7 +32,7 @@ class CheckShopIdCommandTest extends TestCase
         $fingerprintGenerator = static::createStub(FingerprintGenerator::class);
 
         $commandTester = new CommandTester(
-            new CheckShopIdCommand($systemConfigService, $fingerprintGenerator)
+            new CheckShopIdCommand($systemConfigService, $fingerprintGenerator, static::createStub(ShopIdProvider::class))
         );
 
         $commandTester->execute([]);
@@ -52,8 +53,11 @@ class CheckShopIdCommandTest extends TestCase
             ->method('matchFingerprints')
             ->willReturn(new FingerprintComparisonResult([], [], 75));
 
+        $shopIdProvider = static::createStub(ShopIdProvider::class);
+        $shopIdProvider->method('requiresResolution')->willReturn(false);
+
         $commandTester = new CommandTester(
-            new CheckShopIdCommand($systemConfigService, $fingerprintGenerator)
+            new CheckShopIdCommand($systemConfigService, $fingerprintGenerator, $shopIdProvider)
         );
 
         $commandTester->execute([]);
@@ -88,8 +92,11 @@ class CheckShopIdCommandTest extends TestCase
                 'fingerprint3' => new FingerprintMismatch('fingerprint-3', 'stored-stamp-3', 'expected-stamp-3', 75),
             ], 75));
 
+        $shopIdProvider = static::createStub(ShopIdProvider::class);
+        $shopIdProvider->method('requiresResolution')->willReturn(true);
+
         $commandTester = new CommandTester(
-            new CheckShopIdCommand($systemConfigService, $fingerprintGenerator)
+            new CheckShopIdCommand($systemConfigService, $fingerprintGenerator, $shopIdProvider)
         );
 
         $commandTester->execute([]);
@@ -122,8 +129,42 @@ class CheckShopIdCommandTest extends TestCase
                 'fingerprint3' => new FingerprintMatch('fingerprint-3', 'stored-stamp-3', 75),
             ], [], 75));
 
+        $shopIdProvider = static::createStub(ShopIdProvider::class);
+        $shopIdProvider->method('requiresResolution')->willReturn(false);
+
         $commandTester = new CommandTester(
-            new CheckShopIdCommand($systemConfigService, $fingerprintGenerator)
+            new CheckShopIdCommand($systemConfigService, $fingerprintGenerator, $shopIdProvider)
+        );
+
+        $commandTester->execute([]);
+
+        static::assertSame(Command::SUCCESS, $commandTester->getStatusCode());
+        static::assertStringContainsString('Shop ID change not suggested.', $commandTester->getDisplay());
+    }
+
+    public function testAMismatchWithoutRegisteredAppsIsNotASuggestedChange(): void
+    {
+        $systemConfigService = static::createStub(SystemConfigService::class);
+        $systemConfigService->method('get')
+            ->willReturn([
+                'id' => 'shop-id-v2',
+                'version' => 2,
+                'fingerprints' => [
+                    'fingerprint-1' => 'stored-stamp-1',
+                ],
+            ]);
+
+        $fingerprintGenerator = static::createStub(FingerprintGenerator::class);
+        $fingerprintGenerator->method('matchFingerprints')
+            ->willReturn(new FingerprintComparisonResult([], [
+                'fingerprint1' => new FingerprintMismatch('fingerprint-1', 'stored-stamp-1', 'expected-stamp-1', 100),
+            ], 75));
+
+        $shopIdProvider = static::createStub(ShopIdProvider::class);
+        $shopIdProvider->method('requiresResolution')->willReturn(false);
+
+        $commandTester = new CommandTester(
+            new CheckShopIdCommand($systemConfigService, $fingerprintGenerator, $shopIdProvider)
         );
 
         $commandTester->execute([]);

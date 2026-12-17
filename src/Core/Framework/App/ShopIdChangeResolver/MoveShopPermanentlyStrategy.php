@@ -5,7 +5,6 @@ namespace Shopware\Core\Framework\App\ShopIdChangeResolver;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppException;
-use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
 use Shopware\Core\Framework\App\Lifecycle\AppManager;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\App\Url\AppUrlVerifier;
@@ -54,23 +53,20 @@ class MoveShopPermanentlyStrategy implements ShopIdChangeStrategy
 
     public function resolve(Context $context): void
     {
-        try {
-            $this->shopIdProvider->reset();
-            $this->shopIdProvider->getShopId();
-
-            // no resolution needed
-            return;
-        } catch (ShopIdChangeSuggestedException $e) {
-            // Verify APP_URL before storing it with the shop ID. Once stored, the change counts as
-            // resolved, so a broken APP_URL would be accepted and every re-registration below would fail.
-            $state = $this->appUrlVerifier->forceVerify();
-
-            if (!$state->is(VerificationStatus::PASS)) {
-                throw AppException::appUrlFailedVerification($state);
-            }
-
-            $this->shopIdProvider->regenerateAndSetShopId($e->shopId->id);
+        $shopId = $this->shopIdProvider->getStoredShopId();
+        if ($shopId === null || !$this->shopIdProvider->requiresResolution($shopId)) {
+            throw AppException::shopIdChangeNotSuggested();
         }
+
+        // Verify APP_URL before storing it with the shop ID. Once stored, the change counts as
+        // resolved, so a broken APP_URL would be accepted and every re-registration below would fail.
+        $state = $this->appUrlVerifier->forceVerify();
+
+        if (!$state->is(VerificationStatus::PASS)) {
+            throw AppException::appUrlFailedVerification($state);
+        }
+
+        $this->shopIdProvider->regenerateAndSetShopId($shopId->id);
 
         // Refreshing the registration contacts external app servers. If one app is unreachable we
         // still want the remaining apps to learn about the shop change, then report all failed apps together.

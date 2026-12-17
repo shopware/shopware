@@ -329,4 +329,13 @@ class AppExceptionTest extends TestCase
         static::assertSame('FRAMEWORK__APP_URL_VERIFICATION_UNAVAILABLE', $e->getErrorCode());
         static::assertSame('APP_URL "https://shop.test" could not be reached. Try again later, or run bin/console app:url:verify for details.', $e->getMessage());
     }
+
+    public function testShopIdChangeNotSuggested(): void
+    {
+        $e = AppException::shopIdChangeNotSuggested();
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $e->getStatusCode());
+        static::assertSame(AppException::SHOP_ID_CHANGE_NOT_SUGGESTED, $e->getErrorCode());
+        static::assertSame('No shop ID change is suggested, so there is nothing to resolve.', $e->getMessage());
+    }
 }

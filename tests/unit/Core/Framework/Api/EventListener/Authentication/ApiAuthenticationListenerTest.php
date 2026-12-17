@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\EventListener\Authentication\ApiAuthenticationListener;
+use Shopware\Core\Framework\Api\Mfa\LocalMfa;
 use Shopware\Core\Framework\Api\OAuth\Client\PublicClientRegistry;
 use Shopware\Core\Framework\Api\OAuth\GrantTypeFactory;
 use Shopware\Core\Framework\Api\OAuth\OAuthResource;
@@ -209,6 +210,7 @@ class ApiAuthenticationListenerTest extends TestCase
                 $externalTokenService,
                 $clock,
                 new PublicClientRegistry([], 'prod'),
+                static::createStub(LocalMfa::class),
             ),
             new RouteScopeRegistry([new ApiRouteScope()]),
         );

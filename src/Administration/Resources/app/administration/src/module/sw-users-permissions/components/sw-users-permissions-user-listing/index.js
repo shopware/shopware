@@ -28,12 +28,25 @@ export default {
     created() {
         this.ssoSettingsService.isSso().then((response) => {
             this.isSso = response.isSso;
+            if (!this.isSso && this.acl.isAdmin()) {
+                this.userService
+                    .getMfaStates()
+                    .then((states) => {
+                        this.mfaStates = states;
+                    })
+                    .catch(() => {
+                        this.mfaStates = null;
+                    });
+            }
         });
     },
 
     data() {
         return {
             user: [],
+            mfaStates: null,
+            resetUser: null,
+            resetTicket: '',
             isLoading: false,
             itemToDelete: null,
             disableRouteParams: true,
@@ -119,6 +132,7 @@ export default {
                     property: 'lastName',
                     label: this.$t('sw-users-permissions.users.user-grid.labelLastName'),
                 },
+                ...(this.acl.isAdmin() ? [{ property: 'mfa', sortable: false, label: this.$t('global.mfa.column') }] : []),
                 {
                     property: 'aclRoles',
                     sortable: false,
@@ -137,6 +151,18 @@ export default {
     },
 
     methods: {
+        async confirmReset() {
+            const user = this.resetUser;
+            this.resetUser = null;
+            try {
+                const context = await this.userVerificationService.verify();
+                this.resetTicket = await this.userService.resetMfa(user.id, context.authToken.access);
+                this.mfaStates = await this.userService.getMfaStates();
+            } catch {
+                this.createNotificationError({ message: this.$t('global.mfa.failed') });
+            }
+        },
+
         canDeleteUser(user) {
             return this.acl.can('users_and_permissions.deleter') && this.acl.isAdmin() && user.id !== this.currentUser?.id;
         },

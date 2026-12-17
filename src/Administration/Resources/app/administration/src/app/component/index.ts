@@ -90,6 +90,7 @@ export default () => {
         'sw-sales-channel-config',
         () => import('src/app/component/structure/sw-sales-channel-config/index'),
     );
+    Shopware.Component.register('sw-mfa-challenge', () => import('src/app/component/structure/sw-mfa-challenge/index'));
     Shopware.Component.register('sw-page', () => import('src/app/component/structure/sw-page/index'));
     Shopware.Component.register('sw-modals-renderer', () => import('src/app/component/structure/sw-modals-renderer/index'));
     Shopware.Component.register('sw-language-switch', () => import('src/app/component/structure/sw-language-switch/index'));

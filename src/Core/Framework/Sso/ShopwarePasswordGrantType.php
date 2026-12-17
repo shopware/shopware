@@ -2,11 +2,13 @@
 
 namespace Shopware\Core\Framework\Sso;
 
+use League\OAuth2\Server\Entities\ClientEntityInterface;
+use League\OAuth2\Server\Entities\UserEntityInterface;
 use League\OAuth2\Server\Grant\PasswordGrant;
 use League\OAuth2\Server\Repositories\RefreshTokenRepositoryInterface;
 use League\OAuth2\Server\Repositories\UserRepositoryInterface;
-use League\OAuth2\Server\ResponseTypes\ResponseTypeInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Shopware\Core\Framework\Api\Mfa\LocalMfa;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Sso\UserService\UserService;
 
@@ -20,20 +22,17 @@ class ShopwarePasswordGrantType extends PasswordGrant
         UserRepositoryInterface $userRepository,
         RefreshTokenRepositoryInterface $refreshTokenRepository,
         private readonly UserService $userService,
+        private readonly LocalMfa $mfa,
     ) {
         parent::__construct($userRepository, $refreshTokenRepository);
     }
 
-    public function respondToAccessTokenRequest(
-        ServerRequestInterface $request,
-        ResponseTypeInterface $responseType,
-        \DateInterval $accessTokenTTL
-    ): ResponseTypeInterface {
-        $client = $this->validateClient($request);
-        $user = $this->validateUser($request, $client);
-
+    protected function validateUser(ServerRequestInterface $request, ClientEntityInterface $client): UserEntityInterface
+    {
+        $user = parent::validateUser($request, $client);
+        $this->mfa->authenticate($user->getIdentifier(), (array) $request->getParsedBody());
         $this->userService->removeExternalToken($user->getIdentifier());
 
-        return parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL);
+        return $user;
     }
 }

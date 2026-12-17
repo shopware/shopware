@@ -1,0 +1,49 @@
+<sw-modal
+    v-if="prompt"
+    :title="$t('global.mfa.title')"
+    variant="small"
+    @modal-close="close('')"
+>
+    <p v-if="prompt.error === 'mfa_setup'">
+        {{ $t('global.mfa.scan') }}
+    </p>
+    <template v-if="prompt.qr">
+        <img
+            :src="prompt.qr"
+            :alt="$t('global.mfa.qr')"
+            width="216"
+            height="216"
+        >
+        <details>
+            <summary>{{ $t('global.mfa.manual') }}</summary>
+            <code>{{ prompt.secret }}</code>
+        </details>
+    </template>
+    <mt-banner
+        v-if="prompt.invalid"
+        variant="critical"
+    >
+        {{ $t('global.mfa.invalid') }}
+    </mt-banner>
+    <mt-text-field
+        v-model="value"
+        :label="prompt.error === 'mfa_reset_required' ? $t('global.mfa.ticket') : $t('global.mfa.code')"
+        autocomplete="one-time-code"
+        @keyup.enter="value.trim() && close(value)"
+    />
+    <template #modal-footer>
+        <mt-button
+            variant="secondary"
+            @click="close('')"
+        >
+            {{ $t('global.default.cancel') }}
+        </mt-button>
+        <mt-button
+            variant="primary"
+            :disabled="!value.trim()"
+            @click="close(value)"
+        >
+            {{ $t('global.mfa.verify') }}
+        </mt-button>
+    </template>
+</sw-modal>

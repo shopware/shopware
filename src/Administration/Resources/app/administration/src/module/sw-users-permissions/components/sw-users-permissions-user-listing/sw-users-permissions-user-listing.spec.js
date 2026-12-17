@@ -30,7 +30,7 @@ async function createWrapper(privileges = [], isSso = { isSso: false }, deleteFu
                         },
                         isAdmin: () => !!Shopware.Store.get('session').currentUser?.admin,
                     },
-                    userService: {},
+                    userService: { getMfaStates: async () => ({}) },
                     loginService: {},
                     repositoryFactory: {
                         create: () => ({

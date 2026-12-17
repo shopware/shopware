@@ -7,6 +7,7 @@ use League\OAuth2\Server\Grant\GrantTypeInterface;
 use League\OAuth2\Server\Repositories\AuthCodeRepositoryInterface;
 use League\OAuth2\Server\Repositories\UserRepositoryInterface;
 use Psr\Clock\ClockInterface;
+use Shopware\Core\Framework\Api\Mfa\LocalMfa;
 use Shopware\Core\Framework\Api\OAuth\Client\PublicClientRegistry;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Sso\ShopwareGrantType;
@@ -31,6 +32,7 @@ final class GrantTypeFactory
         private readonly ExternalTokenService $tokenService,
         private readonly ClockInterface $clock,
         private readonly PublicClientRegistry $publicClients,
+        private readonly LocalMfa $mfa,
         private readonly string $refreshTokenTtl = 'P1W',
         private readonly string $authCodeTtl = 'PT5M',
     ) {
@@ -43,7 +45,7 @@ final class GrantTypeFactory
     {
         $refreshTokenInterval = new \DateInterval($this->refreshTokenTtl);
 
-        $passwordGrant = new ShopwarePasswordGrantType($this->userRepository, $this->refreshTokenRepository, $this->userService);
+        $passwordGrant = new ShopwarePasswordGrantType($this->userRepository, $this->refreshTokenRepository, $this->userService, $this->mfa);
         $passwordGrant->setRefreshTokenTTL($refreshTokenInterval);
 
         $refreshTokenGrant = new ShopwareRefreshTokenGrantType(

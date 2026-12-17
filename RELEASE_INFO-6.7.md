@@ -41,6 +41,15 @@ Keep it alongside your other deployment secrets and back it up separately from t
 Installations without this key fall back to `APP_SECRET` and need a dedicated key if the fallback is shorter than 32 bytes.
 Before changing either key, follow the [rotation procedure](adr/2026-12-17-encrypted-secret-store.md) to retain access to encrypted data.
 
+### Authenticator apps for local Administration users
+
+Users can set up or replace a TOTP authenticator in their profile.
+Password clients must handle MFA challenges from `/api/oauth/token` before receiving tokens.
+Another administrator can reset a factor in Users & permissions, or an operator can run `bin/console user:reset-mfa USERNAME`.
+Verify the user before sharing the one-time setup ticket privately.
+If upgrading from 6.6 with MFA, keep the same `APP_SECRET` and upgrade directly to an MFA-capable release.
+See the [authentication ADR](adr/2026-12-17-local-administration-totp.md) for key migration and older 6.7 releases.
+
 ### New company address blocks in letter header document template
 
 The following new blocks have been added to the `letter_header.html.twig` document template for easier customization of the company address side info parts:

@@ -13,6 +13,7 @@ use Shopware\Core\Content\Media\Upload\MediaFileExtensionListProvider;
 use Shopware\Core\Content\Media\Upload\PresignedMediaUploadService;
 use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
+use Shopware\Core\Framework\Adapter\SecretStore\SecretStore;
 use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
 use Shopware\Core\Framework\Api\Acl\AclVersionMergeValidator;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
@@ -45,6 +46,7 @@ use Shopware\Core\Framework\Api\Controller\HealthCheckController;
 use Shopware\Core\Framework\Api\Controller\IndexingController;
 use Shopware\Core\Framework\Api\Controller\InfoController;
 use Shopware\Core\Framework\Api\Controller\IntegrationController;
+use Shopware\Core\Framework\Api\Controller\MfaController;
 use Shopware\Core\Framework\Api\Controller\OAuthAuthorizeController;
 use Shopware\Core\Framework\Api\Controller\SyncController;
 use Shopware\Core\Framework\Api\Controller\UserController;
@@ -59,6 +61,10 @@ use Shopware\Core\Framework\Api\EventListener\ExpectationSubscriber;
 use Shopware\Core\Framework\Api\EventListener\JsonRequestTransformerListener;
 use Shopware\Core\Framework\Api\EventListener\ResponseExceptionListener;
 use Shopware\Core\Framework\Api\EventListener\ResponseHeaderListener;
+use Shopware\Core\Framework\Api\Mfa\LocalMfa;
+use Shopware\Core\Framework\Api\Mfa\ResetMfaCommand;
+use Shopware\Core\Framework\Api\Mfa\TotpAuthenticator;
+use Shopware\Core\Framework\Api\Mfa\TotpSecrets;
 use Shopware\Core\Framework\Api\OAuth\AccessTokenRepository;
 use Shopware\Core\Framework\Api\OAuth\AuthCodeRepository;
 use Shopware\Core\Framework\Api\OAuth\Client\PublicClientRegistry;
@@ -120,6 +126,7 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service_closure;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
@@ -480,6 +487,20 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ClockInterface::class),
         ]);
 
+    $services->set(TotpAuthenticator::class);
+    $services->set(TotpSecrets::class)
+        ->args([service(Connection::class), service_closure(SecretStore::class), env('APP_SECRET'), env('default::SHOPWARE_PREVIOUS_APP_SECRET')])
+        ->tag('kernel.event_listener', ['event' => 'user.deleted', 'method' => 'onUserDeleted']);
+    $services->set(LocalMfa::class)
+        ->args([service(Connection::class), service(ClockInterface::class), service(TotpAuthenticator::class), service(TotpSecrets::class), service('logger')]);
+    $services->set(ResetMfaCommand::class)
+        ->args([service(Connection::class), service(LocalMfa::class)])
+        ->tag('console.command');
+    $services->set(MfaController::class)
+        ->public()
+        ->args([service(LocalMfa::class), service(ClockInterface::class)])
+        ->tag('controller.service_arguments');
+
     $services->set(GrantTypeFactory::class)
         ->args([
             service(UserRepository::class),
@@ -489,6 +510,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ExternalTokenService::class),
             service(ClockInterface::class),
             service(PublicClientRegistry::class),
+            service(LocalMfa::class),
             param('shopware.api.refresh_token_ttl'),
             param('shopware.api.auth_code_ttl'),
         ]);

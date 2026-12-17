@@ -100,7 +100,10 @@ readonly class SymfonyBearerTokenValidator
         // for integrations we get the access key as "sub", we only want to set it when it is the real user id
         if ($userId && Uuid::isValid($userId)) {
             $request->attributes->set(PlatformRequest::ATTRIBUTE_OAUTH_USER_ID, $userId);
-            $this->validateAccessTokenIssuedAt($token->claims()->get('iat', 0), $userId);
+            /** @var \DateTimeImmutable $issued */
+            $issued = $claims->get('iat');
+            $this->validateAccessTokenIssuedAt($issued, $userId);
+            $request->attributes->set('mfa_issued_at', $issued->getTimestamp());
         }
     }
 

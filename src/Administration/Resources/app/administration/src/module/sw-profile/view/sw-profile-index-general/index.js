@@ -10,7 +10,12 @@ const { mapPropertyErrors } = Shopware.Component.getComponentHelper();
 export default {
     template,
 
-    inject: ['acl', 'ssoSettingsService'],
+    inject: [
+        'acl',
+        'ssoSettingsService',
+        'userService',
+        'loginService',
+    ],
 
     emits: [
         'new-password-change',
@@ -25,12 +30,26 @@ export default {
     created() {
         this.ssoSettingsService.isSso().then((isSso) => {
             this.showPasswordChangeCard = !isSso.isSso;
+            if (this.showPasswordChangeCard) {
+                this.userService
+                    .getMfaStates()
+                    .then((states) => {
+                        this.mfaState = states[this.user.id] ?? 'disabled';
+                    })
+                    .catch(() => {
+                        this.mfaState = 'unknown';
+                    });
+            }
         });
     },
 
     data() {
         return {
             showPasswordChangeCard: true,
+            mfaState: 'unknown',
+            mfaPassword: '',
+            mfaBusy: false,
+            mfaFailed: false,
         };
     },
 
@@ -155,6 +174,21 @@ export default {
     },
 
     methods: {
+        async setupMfa() {
+            this.mfaBusy = true;
+            this.mfaFailed = false;
+            try {
+                const request = this.loginService.loginByUsername(this.user.username, this.mfaPassword, true);
+                this.mfaPassword = '';
+                await request;
+                this.mfaState = 'enabled';
+            } catch {
+                this.mfaFailed = true;
+            } finally {
+                this.mfaBusy = false;
+            }
+        },
+
         onUploadMedia(media) {
             this.$emit('media-upload', { targetId: media.targetId });
         },

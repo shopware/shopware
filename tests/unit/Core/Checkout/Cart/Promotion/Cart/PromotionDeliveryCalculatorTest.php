@@ -84,7 +84,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
         $lineItems->setPriceDefinition(new AbsolutePriceDefinition(50.0));
         $lineItems->setLabel('Product');
 
-        $promotion = $this->getDiscountItem('promotion')
+        $promotion = $this->getDiscountItem()
             ->setPayloadValue('code', 'code-1');
 
         $cart = new Cart('promotion-test');
@@ -155,9 +155,9 @@ class PromotionDeliveryCalculatorTest extends TestCase
         static::assertCount(3, $cart->getErrors());
         static::assertSame(26.0, $cart->getShippingCosts()->getTotalPrice());
 
-        static::assertNotNull($cart->getErrors()->get('promotion-discount-added-no-requirement'));
-        static::assertNotNull($cart->getErrors()->get('promotion-discount-added-true-requirement'));
-        static::assertNotNull($cart->getErrors()->get('promotion-not-eligible'));
+        static::assertNotNull($cart->getErrors()->get('promotion-discount-added-no-requirement-discount'));
+        static::assertNotNull($cart->getErrors()->get('promotion-discount-added-true-requirement-discount'));
+        static::assertNotNull($cart->getErrors()->get('promotion-not-eligible-false-requirement'));
     }
 
     public function testDeliveryDiscountWithZeroFixedUnitValueRestoresPriceDefinition(): void
@@ -302,8 +302,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
 
         static::assertCount(2, $cart->getLineItems());
         static::assertCount(2, $cart->getErrors());
-        static::assertTrue($cart->getErrors()->has('promotion-discount-added-second-promotion'));
-        static::assertTrue($cart->getErrors()->has('promotion-not-eligible'));
+        static::assertTrue($cart->getErrors()->has('promotion-discount-added-second-promotion-discount'));
+        static::assertTrue($cart->getErrors()->has('promotion-not-eligible-first-promotion'));
     }
 
     /**
@@ -346,7 +346,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
         );
 
         static::assertSame(100.0, $cart->getShippingCosts()->getTotalPrice());
-        static::assertTrue($cart->getErrors()->has('promotion-not-eligible'));
+        static::assertTrue($cart->getErrors()->has('promotion-not-eligible-excluded-promotion'));
     }
 
     /**
@@ -389,7 +389,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
         );
 
         static::assertSame(90.0, $cart->getShippingCosts()->getTotalPrice());
-        static::assertTrue($cart->getErrors()->has('promotion-not-eligible'));
+        static::assertTrue($cart->getErrors()->has('promotion-not-eligible-other-promotion'));
     }
 
     /**
@@ -461,7 +461,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
         static::assertSame(100.0, $cart->getShippingCosts()->getTotalPrice(), 'Shipping should still be 100 (not free) due to exclusion');
 
         // Check for promotion not eligible error
-        static::assertTrue($cart->getErrors()->has('promotion-not-eligible'), 'Delivery promotion should be marked as not eligible due to exclusion');
+        static::assertTrue($cart->getErrors()->has('promotion-not-eligible-' . self::DELIVERY_PROMOTION), 'Delivery promotion should be marked as not eligible due to exclusion');
     }
 
     /**
@@ -559,7 +559,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
         );
 
         static::assertSame(
-            ['warehouse', 'warehouse-first-fixed'],
+            ['warehouse', 'warehouse-first-fixed-discount'],
             array_values($cart->getDeliveries()->map(static fn (Delivery $delivery): ?string => $delivery->getIdentifier()))
         );
         static::assertSame(20.0, $cart->getShippingCosts()->getTotalPrice());
@@ -941,10 +941,10 @@ class PromotionDeliveryCalculatorTest extends TestCase
             $this->createDelivery('warehouse-2', 10.0),
         ]));
 
-        $spreadOverBothDeliveries = $this->getDiscountItem('discount-a')
+        $spreadOverBothDeliveries = $this->getDiscountItem('promotion-a')
             ->setPayloadValue('code', 'code-a')
             ->setPriceDefinition(new AbsolutePriceDefinition(-15.0));
-        $onTheFirstDelivery = $this->getDiscountItem('discount-b')
+        $onTheFirstDelivery = $this->getDiscountItem('promotion-b')
             ->setPayloadValue('code', 'code-b')
             ->setPriceDefinition(new AbsolutePriceDefinition(-2.0));
 
@@ -956,7 +956,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
         );
 
         static::assertSame(
-            ['warehouse-1', 'warehouse-2', 'warehouse-1-discount-a', 'warehouse-2-discount-a', 'warehouse-1-discount-b'],
+            ['warehouse-1', 'warehouse-2', 'warehouse-1-promotion-a-discount', 'warehouse-2-promotion-a-discount', 'warehouse-1-promotion-b-discount'],
             array_values($cart->getDeliveries()->map(static fn (Delivery $delivery): ?string => $delivery->getIdentifier()))
         );
     }
@@ -1026,9 +1026,13 @@ class PromotionDeliveryCalculatorTest extends TestCase
         return $ruleEntity;
     }
 
-    private function getDiscountItem(string $promotionId): LineItem
+    private function getDiscountItem(string $promotionId = 'promotion', ?string $discountId = null): LineItem
     {
-        $discountItemToBeExcluded = new LineItem($promotionId, PromotionProcessor::LINE_ITEM_TYPE);
+        if ($discountId === null) {
+            $discountId = $promotionId . '-discount';
+        }
+
+        $discountItemToBeExcluded = new LineItem($discountId, PromotionProcessor::LINE_ITEM_TYPE);
         $discountItemToBeExcluded->setRequirement(null);
         $discountItemToBeExcluded->setPayloadValue('discountScope', PromotionDiscountEntity::SCOPE_DELIVERY);
         $discountItemToBeExcluded->setPayloadValue('discountType', PromotionDiscountEntity::TYPE_ABSOLUTE);

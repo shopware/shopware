@@ -6,6 +6,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
 use Shopware\Core\Framework\Context;
@@ -248,7 +249,8 @@ class PluginManagementServiceTest extends TestCase
         $pluginManagementService->deletePlugin($plugin, Context::createDefaultContext());
     }
 
-    public function testDeleteRejectsEmptyPath(): void
+    #[DataProvider('invalidPluginPathProvider')]
+    public function testDeleteRejectsInvalidPath(string $path): void
     {
         $fs = $this->createMock(Filesystem::class);
         $fs->expects($this->never())->method('remove');
@@ -266,17 +268,28 @@ class PluginManagementServiceTest extends TestCase
 
         $plugin = new PluginEntity();
         $plugin->setManagedByComposer(false);
-        $plugin->setPath('');
+        $plugin->setPath($path);
         $plugin->setName('Test');
 
         $this->expectExceptionObject(PluginException::cannotDeleteInvalidPath('Test'));
         $pluginManagementService->deletePlugin($plugin, Context::createDefaultContext());
     }
 
-    public function testDeleteRejectsPathOutsideProjectDir(): void
+    public static function invalidPluginPathProvider(): \Generator
+    {
+        yield 'empty path' => [''];
+        yield 'whitespace-only path' => ['   '];
+        yield 'current directory resolving to project root' => ['.'];
+        yield 'slash resolving to project root' => ['/'];
+        yield 'traversal outside project directory' => ['../outside'];
+    }
+
+    public function testDeleteRemovesOnlyIntendedPluginDirectory(): void
     {
         $fs = $this->createMock(Filesystem::class);
-        $fs->expects($this->never())->method('remove');
+        $fs->expects($this->once())
+            ->method('remove')
+            ->with('/var/www/shopware/custom/plugins/Test');
 
         $pluginManagementService = new PluginManagementService(
             '/var/www/shopware',
@@ -291,10 +304,9 @@ class PluginManagementServiceTest extends TestCase
 
         $plugin = new PluginEntity();
         $plugin->setManagedByComposer(false);
-        $plugin->setPath('../outside');
+        $plugin->setPath('custom/plugins/Test');
         $plugin->setName('Test');
 
-        $this->expectExceptionObject(PluginException::cannotDeleteInvalidPath('Test'));
         $pluginManagementService->deletePlugin($plugin, Context::createDefaultContext());
     }
 

@@ -117,7 +117,7 @@ class PluginManagementService
         }
 
         $pluginPath = $plugin->getPath();
-        if ($pluginPath === null || $pluginPath === '') {
+        if ($pluginPath === null || trim($pluginPath) === '') {
             throw PluginException::cannotDeleteInvalidPath($plugin->getName());
         }
 

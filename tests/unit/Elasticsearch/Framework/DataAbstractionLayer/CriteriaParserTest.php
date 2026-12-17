@@ -272,6 +272,11 @@ class CriteriaParserTest extends TestCase
             ],
         ];
 
+        yield 'no missing bucket for an association ID list' => [
+            new TermsAggregation('agg', 'propertyIds'),
+            ['terms' => ['field' => 'propertyIds', 'size' => 10000]],
+        ];
+
         yield 'sub-aggregation in the missing bucket' => [
             new TermsAggregation('agg', 'manufacturerId', null, null, new SumAggregation('stock', 'stock')),
             [

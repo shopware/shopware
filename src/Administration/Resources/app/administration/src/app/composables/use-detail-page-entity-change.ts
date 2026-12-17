@@ -1,9 +1,8 @@
 /**
  * @sw-package framework
  */
-import { effectScope, onBeforeUnmount, watch } from 'vue';
+import { effectScope, getCurrentInstance, onBeforeUnmount, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
 import type { RouteLocationRaw } from 'vue-router';
 import type { EntityChangeNotification } from 'src/app/service/entity-change.service';
 import type { Extension } from 'src/app/store/extensions.store';
@@ -35,7 +34,8 @@ export interface UseDetailPageEntityChangeOptions {
  * @private
  */
 export default function useDetailPageEntityChange(options: UseDetailPageEntityChangeOptions) {
-    const router = useRouter();
+    // The instance's router, not useRouter(): plugin tests mount detail pages with a mocked $router only.
+    const instance = getCurrentInstance();
     const i18n = useI18n();
     const { createNotificationInfo } = useNotification();
     const scope = effectScope(true);
@@ -105,7 +105,7 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
     async function leaveDeletedRecord(extension: Extension): Promise<void> {
         // Drops the deleted record's queued reload but keeps listening: the listing may render the same page.
         requestJob(() => Promise.resolve());
-        void router.push(options.listingRoute);
+        void instance?.proxy?.$router.push(options.listingRoute);
 
         createNotificationInfo(await notificationTexts(extension, 'Deleted'));
     }

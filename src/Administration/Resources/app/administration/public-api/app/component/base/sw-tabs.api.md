@@ -5,7 +5,7 @@
 API report of component `sw-tabs` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-tabs  private  ts  [private]
+component sw-tabs  private  ts  [deprecated tag:v6.9.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/base/sw-tabs/index.ts  [private]
   template src/app/component/base/sw-tabs/sw-tabs.html.twig  [private]

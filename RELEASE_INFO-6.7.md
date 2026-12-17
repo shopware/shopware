@@ -10,6 +10,25 @@ This restores Administration login when assets are hosted on a separate S3 or CD
 Rebuild custom Administration bundles to apply this fix.
 Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
 
+### Authentication and form rate limits
+
+Login and recovery limits now group equivalent identifier spellings and respect sales channel binding for customer accounts.
+Customer login now validates both `email` and the legacy `username` field using the same email format rules as registration.
+Check imported customer addresses for invalid formats, especially non-ASCII characters before the `@` sign.
+OAuth password attempts are counted separately from other grants.
+Authentication and form limits group IPv6 clients by /64 network.
+If a reverse proxy or headless frontend sends requests on behalf of customers, forward the client IP and configure trusted proxies in Shopware.
+Otherwise, all customers behind that server share its network limits.
+Shops with many users on one network may need to adjust their limits.
+
+Under `shopware.api.rate_limiter`, `customer_password` uses the same default backoff as `login` for current-password checks.
+The `customer_recovery_token` and `user_recovery_token` limits each allow 60 requests per client network in a sliding 10-minute window.
+Checking and redeeming a token both count towards the respective limit.
+If you customized `user_recovery_token`, review your settings for the change from `time_backoff` to `sliding_window`.
+API clients should handle HTTP 429 when requesting recovery emails, checking or redeeming tokens, and changing email addresses or passwords.
+Preserve the exact spelling of customer recovery tokens when checking or redeeming them.
+Completing a password reset leaves the network's token check limit in effect.
+
 ### Escaped `<` and `>` stay text in sanitized HTML again
 
 Since 6.7.6.0, `HtmlSanitizer::sanitize()` decoded all HTML entities before purifying.
@@ -113,6 +132,24 @@ A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartL
 
 Passing numeric strings to rule condition fields that use `RuleConstraints::float()` is deprecated.
 When creating or updating these conditions through an extension or the Admin API, send numbers, for example `12.5` in place of `"12.5"` for a cart amount.
+
+### Time and time zone fields for rule conditions
+
+Two field types were added to `RuleConfig`, so a rule condition can ask for a time or a time zone without its own Administration component:
+
+```php
+public function getConfig(): RuleConfig
+{
+    return (new RuleConfig())
+        ->timeField('openingTime')
+        ->timezoneField('timezone');
+}
+```
+
+The time is stored as `HH:mm`, the time zone as an identifier such as `Europe/Berlin`.
+A cleared field is stored as `null`.
+
+The "Day of the week" condition (`dayOfWeek`) uses the new field and accepts an optional `timezone`.
 
 ### Twig loader cache keys are cached per request
 
@@ -694,6 +731,12 @@ Apps that need such a section should require that version in `<compatibility>`.
 The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
 It replaces the deprecated `subscriptionId` field.
 
+### Recover app registrations a shop copy took over
+
+When a shop copy takes over production's app registrations, for example after "Move shop permanently", production can now take them back with `app:secret:recover`.
+Before a shop gets a new ShopId or removes its apps, it keeps its app secrets for 72 hours, so the copy can hand them to production.
+See [Recovering production after a shop copy took over](https://developer.shopware.com/docs/guides/plugins/apps/lifecycle/app-secret-recovery.html#recovering-production-after-a-shop-copy-took-over).
+
 ## Administration
 
 ### "Update all snippets" in the language settings can be a split button
@@ -811,6 +854,19 @@ Extensions have to be adjusted:
   Scope a rule with `.mt-floating-ui__content` to keep it on the picker.
 - `.sw-category-tree-field__results_base` and `.sw-category-tree-field__results_popover` each match two elements: the wrapper inside the field and the dropdown.
   Scope a rule with `.mt-floating-ui__content` to keep it on the dropdown.
+
+### Product variants: toolbar, filter menu and variant links
+
+The variants table of the product detail page (`sw-product-variants-overview`) and the variant modal of the product list (`sw-product-variant-modal`) place the filter button next to the search field.
+Both wrap the search field and the filter button in a new Twig block: `sw_product_variants_overview_option_list_toolbar_search` and `sw_product_variant_modal_toolbar_search`.
+The filter menus apply a checked option right away, close on a click outside of them and show the number of applied filters on the filter button.
+Their apply button was removed.
+The blocks `sw_product_variants_overview_option_list_toolbar_container_button_update_list` and `sw_product_variant_modal_option_list_toolbar_container_button_update_list` stay as empty blocks.
+
+The variant names in `sw-product-variants-overview` and its bulk edit modal no longer have a link icon in front of them and are underlined on hover.
+`.sw-product-variants-overview__variation-link-icon` was removed.
+
+If your extension overrides the toolbar blocks of these components or styles their filter menus or variant links, check your customization.
 
 ### Core components render the Meteor loaders
 
@@ -954,6 +1010,53 @@ Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement abo
 The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
 `UPGRADE-6.8.md` describes the changes they cover.
 
+### Check an extension against the next major with `--target`
+
+`administration:check-extensions -- --target=6.8` also warns about every use of the Administration in an extension that 6.8 removes or changes: overridden components, members an override declares or reads, overridden Twig blocks, snippet keys, position identifiers and data sets.
+The warnings come from the new ESLint rule `sw-deprecation-rules/no-removed-public-api`. They never fail the check and never go into the baseline.
+Each extension gets a line such as `6.8: 2 use(s) removed or changed` or `6.8: ok`.
+`administration:test-extensions -- --target=6.8` runs the specs of an extension with the 6.8 feature flags switched on.
+
+```bash
+bin/console administration:check-extensions -- --only=MyPlugin --target=6.8
+bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
+```
+
+`--target` accepts only the next major of the installed Administration.
+`administration:setup-extension-tooling` now writes `var/admin-extension-tooling/public-api.json`, which the check reads, so a setup run takes a few seconds longer.
+The check only knows what the installed Administration announces, so a newer 6.7 minor finds more.
+The tooling is experimental, so the terms of [Opt-in TypeScript and ESLint configuration for Administration extensions](#opt-in-typescript-and-eslint-configuration-for-administration-extensions-experimental) apply.
+
+### `check-extensions` warns about uses the installed Administration does not have
+
+`administration:check-extensions` now warns about a Twig block that an override template overrides and that the component does not have, about `$super('<name>')` for a name the component does not have, and about a snippet key in a namespace of the core that neither the core nor the extension defines.
+It also hints at the override of a private component and at the use of a private member of a public component.
+The warnings come from the new ESLint rule `sw-deprecation-rules/no-unknown-public-api`, which the extension preset switches on. They never fail the check and never go into the baseline.
+When an extension has such a warning, the check shows its ESLint output and a line such as `Installed Administration: 2 use(s) not found or private.`
+A block that another extension adds to a core component is reported as not found, because the check only knows the core.
+Pass `publicApiSeverity: 'off'` to `shopwareAdminExtension()` to switch the rule off, or `'error'` to fail on it.
+The hints on private components and members are shown by default. Pass `publicApiPrivateHints: false` to hide them and keep the other warnings:
+
+```js
+export default shopwareAdminExtension({ tsconfigRootDir: import.meta.dirname, publicApiPrivateHints: false });
+```
+
+### More Twig templates in the extension lint preset, at their line
+
+The ESLint preset of the extension tooling and `administration:upgrade-extensions` now also lint Twig component templates whose name has no `.html`, such as `index.twig` or `sw-order-list.twig`.
+A server-side template such as `body.xml.twig` stays out.
+`administration:check-extensions` can therefore report new errors for such templates; if your plugin keeps a baseline, run `--update-baseline` once they are fixed or accepted.
+
+Findings in Twig templates now carry the line of the template; before, each one stood one line above.
+Baselines ignore lines, so they stay valid.
+The report of `administration:upgrade-extensions` lists a template spot at the marked line now, below its `TODO Codemod` comment.
+A fix in a template that starts with its own `<template>` tag now lands at the right place.
+
+### `check-extensions` knows the Administration components of the Storefront
+
+The data that `administration:setup-extension-tooling` writes now also covers the Administration components of the Storefront, such as `sw-theme-manager-detail`, so both public API checks judge theme overrides of them.
+When no block of an override template is in its component, the warning now says that the whole template has no effect.
+
 ### Position identifiers and data sets are part of the public API snapshot
 
 `public-api/index.json` of the Administration now lists the position identifiers and data set ids of the Extension SDK, under `positionIdentifiers` and `dataSets`, each with the components that offer it.
@@ -988,6 +1091,14 @@ Orders with one shipment see no change.
 
 The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can now be used in Administration templates without importing them, like the other radio group components.
 
+### Radio fields in core screens use the Meteor radio group
+
+These Administration screens render the Meteor radio group instead of `sw-radio-field`:
+the duplicate media modal, the update wizard, the mailer settings and the mailer step of the first run wizard, the promotion discount selection, the search behaviour settings, the product feature set modal, the variant delivery listing, the tax calculation and hreflang settings of sales channels, and the tax display and price basis of customer groups.
+The radio buttons in the rows of the default address columns of customers, the sales channel visibility of products and of the listing settings, and the base currency of currency dependent values use `mt-radio-group-indicator`.
+The Twig blocks around these fields keep their names.
+If your extension overrides one of these blocks or styles the `sw-field__radio-*` classes on these screens, check it against the new markup.
+
 ### Snippet keys are part of the public API snapshot
 
 The Administration now has one `snippet.api.md` report per snippet folder in `public-api/`, for example `public-api/module/sw-order/snippet.api.md`.
@@ -1006,6 +1117,25 @@ A filter, a directive or a privilege that is marked `@private` itself is left ou
 Core marks a privilege `@private` or `@deprecated` in the comment above its role, or above the `addPrivilegeMappingEntry` call for all roles of the entry.
 A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
 The format of the files in `public-api/` can still change while the snapshot is being built.
+
+### The public API snapshot shows when a component is deprecated
+
+The report of a component in `public-api/` now shows the `@deprecated` or `@bc-change` marker of the component on its `component` line, for example `component sw-order-user-card  public  js  [deprecated tag:v6.8.0]`.
+Core writes that marker in the comment directly above the `export default` of the component, above the `export { default } from './….vue'` that re-exports its `.vue` file, or above its registration.
+These are the same comments that make a component `@private`.
+The position identifiers and data sets of a deprecated component are announced to go away with it.
+### The time range condition renders with `sw-condition-generic`
+
+The rule builder renders the "Time range" condition (`timeRange`) with `sw-condition-generic`.
+Stored conditions keep their format.
+
+`sw-condition-time-range` is deprecated and will be removed in v6.8.0.
+The core no longer renders it, and extensions have to be adjusted:
+
+- Overrides of `sw-condition-time-range` and its `sw_condition_time_range_*` blocks no longer show up in the rule builder.
+  Override the block `sw_condition_generic_fields` of `sw-condition-generic` and check `condition.type === 'timeRange'` instead.
+- Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
+- Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
 
 ## Storefront
 

@@ -326,6 +326,7 @@ keys
   global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.fixed
   global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.global
   global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.individual
+  global.sw-condition-generic.timezone.placeholder
   global.sw-condition-generic.units.age
   global.sw-condition-generic.units.cm
   global.sw-condition-generic.units.cm3

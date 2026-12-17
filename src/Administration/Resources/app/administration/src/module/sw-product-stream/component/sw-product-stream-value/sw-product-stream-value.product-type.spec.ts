@@ -52,7 +52,10 @@ describe('sw-product-stream-value product type', () => {
         ]);
     });
 
-    // @deprecated tag:v6.8.0 - Test will be removed together with `productStateOptions`.
+    /**
+     * @deprecated tag:v6.8.0 - Test will be removed together with `productStateOptions`.
+     * @characterization
+     */
     it.deprecated('v6.8.0.0')('should offer the product states for the states field', async () => {
         const wrapper = await createWrapper('states', 'json_list');
 

@@ -219,6 +219,7 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
         store.creationType = 'physical';
     });
 
+    /** @characterization */
     it('should not show files card for a physical product', async () => {
         const wrapper = await createWrapper();
 
@@ -234,6 +235,7 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
         expect(cardElement.exists()).toBeFalsy();
     });
 
+    /** @characterization */
     it('should show files card for a digital product', async () => {
         const wrapper = await createWrapper();
 
@@ -409,6 +411,7 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
         expect(cardTitle.text()).toBe('sw-product.detailBase.cardTitleMedia');
     });
 
+    /** @characterization */
     it('should show correct deliverability card for a digital product', async () => {
         const wrapper = await createWrapper();
 

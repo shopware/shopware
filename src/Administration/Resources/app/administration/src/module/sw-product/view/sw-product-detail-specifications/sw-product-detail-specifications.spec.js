@@ -561,6 +561,7 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
         expect(cardStyles).toBe('display: none;');
     });
 
+    /** @characterization */
     it('should show Selling Packaging card for a physical product', async () => {
         const wrapper = await createWrapper();
 
@@ -574,6 +575,7 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
         expect(wrapper.find('.sw-product-detail-specification__selling-packaging').exists()).toBe(true);
     });
 
+    /** @characterization */
     it('should not show Selling Packaging and Measurement cards for a digital product', async () => {
         const wrapper = await createWrapper();
 

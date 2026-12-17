@@ -85,7 +85,7 @@ class ExportController
 
         if (!$this->fileSystem->fileExists($filePath)) {
             $exportNotGeneratedException = new ExportNotGeneratedException();
-            $this->logException($context->getContext(), $exportNotGeneratedException);
+            $this->logException($context->getContext(), $exportNotGeneratedException, Level::Warning);
 
             throw $exportNotGeneratedException;
         }

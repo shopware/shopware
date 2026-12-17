@@ -62,7 +62,7 @@ class ProductExportEventListener implements EventSubscriberInterface
             );
 
             $productExport = $this->productExportRepository->search(new Criteria([$primaryKey]), $event->getContext())->getEntities()->first();
-            if (!$productExport) {
+            if (!$productExport || ($productExport->isGenerateByCronjob() && $productExport->getInterval() !== 0)) {
                 continue;
             }
 

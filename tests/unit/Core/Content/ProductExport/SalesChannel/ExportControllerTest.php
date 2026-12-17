@@ -4,8 +4,10 @@ namespace Shopware\Tests\Unit\Core\Content\ProductExport\SalesChannel;
 
 use League\Flysystem\Filesystem;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
+use Monolog\Level;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\ProductExport\Event\ProductExportLoggingEvent;
 use Shopware\Core\Content\ProductExport\Exception\ExportNotGeneratedException;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
@@ -34,9 +36,12 @@ class ExportControllerTest extends TestCase
 
     private Filesystem $fileSystem;
 
+    private EventDispatcher $eventDispatcher;
+
     protected function setUp(): void
     {
         $this->fileSystem = new Filesystem(new InMemoryFilesystemAdapter());
+        $this->eventDispatcher = new EventDispatcher();
     }
 
     public function testCronjobExportWithoutFileIsNotGeneratedInTheRequest(): void
@@ -46,9 +51,21 @@ class ExportControllerTest extends TestCase
 
         $controller = $this->createController($exporter, $this->createExport(generateByCronjob: true, interval: 3600));
 
-        $this->expectException(ExportNotGeneratedException::class);
+        $logLevels = [];
+        $this->eventDispatcher->addListener(
+            ProductExportLoggingEvent::class,
+            static function (ProductExportLoggingEvent $event) use (&$logLevels): void {
+                $logLevels[] = $event->getLogLevel();
+            }
+        );
 
-        $controller->index($this->createRequest());
+        try {
+            $controller->index($this->createRequest());
+            static::fail('The request should fail while the cron export has no file.');
+        } catch (ExportNotGeneratedException) {
+        }
+
+        static::assertSame([Level::Warning], $logLevels);
     }
 
     public function testCronjobExportServesTheGeneratedFile(): void
@@ -98,7 +115,7 @@ class ExportControllerTest extends TestCase
             $exporter,
             $fileHandler,
             $this->fileSystem,
-            new EventDispatcher(),
+            $this->eventDispatcher,
             new StaticEntityRepository([new ProductExportCollection([$productExport])]),
             $contextFactory,
             new MockClock(),

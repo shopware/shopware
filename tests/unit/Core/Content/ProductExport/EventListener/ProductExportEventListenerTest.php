@@ -26,7 +26,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[CoversClass(ProductExportEventListener::class)]
 class ProductExportEventListenerTest extends TestCase
 {
-    public function testAfterWriteResetsFlagsAndDeletesFileOnEdit(): void
+    #[DataProvider('editedExportProvider')]
+    public function testAfterWriteResetsFlagsAndDeletesTheFileOnlyWhenTheFeedUrlRegeneratesIt(bool $generateByCronjob, int $interval, bool $deletesFile): void
     {
         $id = Uuid::randomHex();
         $context = Context::createDefaultContext();
@@ -35,6 +36,8 @@ class ProductExportEventListenerTest extends TestCase
         $entity->setId($id);
         $entity->setUniqueIdentifier($id);
         $entity->setFileName('UnitTest.csv');
+        $entity->setGenerateByCronjob($generateByCronjob);
+        $entity->setInterval($interval);
 
         $productExportRepository = $this->createMock(EntityRepository::class);
         $productExportRepository
@@ -65,14 +68,14 @@ class ProductExportEventListenerTest extends TestCase
 
         $fileHandler = $this->createMock(ProductExportFileHandlerInterface::class);
         $fileHandler
-            ->expects($this->once())
+            ->expects($deletesFile ? $this->once() : $this->never())
             ->method('getFilePath')
             ->with(static::isInstanceOf(ProductExportEntity::class))
             ->willReturn('/export/UnitTest.csv');
 
         $fs = $this->createMock(FilesystemOperator::class);
-        $fs->expects($this->once())->method('fileExists')->with('/export/UnitTest.csv')->willReturn(true);
-        $fs->expects($this->once())->method('delete')->with('/export/UnitTest.csv');
+        $fs->expects($deletesFile ? $this->once() : $this->never())->method('fileExists')->with('/export/UnitTest.csv')->willReturn(true);
+        $fs->expects($deletesFile ? $this->once() : $this->never())->method('delete')->with('/export/UnitTest.csv');
 
         $listener = new ProductExportEventListener($productExportRepository, $fileHandler, $fs);
 
@@ -142,6 +145,13 @@ class ProductExportEventListenerTest extends TestCase
     public function testSubscribesToTheProductExportWrittenEvent(): void
     {
         static::assertSame(['product_export.written' => 'afterWrite'], ProductExportEventListener::getSubscribedEvents());
+    }
+
+    public static function editedExportProvider(): \Generator
+    {
+        yield 'export without scheduler' => [false, 300, true];
+        yield 'scheduler export with the interval Live' => [true, 0, true];
+        yield 'scheduler export' => [true, 300, false];
     }
 
     public static function skipPayloadProvider(): \Generator

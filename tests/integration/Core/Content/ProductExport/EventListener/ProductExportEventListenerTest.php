@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Content\ProductExport\EventListener;
 
 use Doctrine\DBAL\Connection;
 use League\Flysystem\FilesystemOperator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
@@ -43,9 +44,10 @@ class ProductExportEventListenerTest extends TestCase
         $this->ensureProductStream();
     }
 
-    public function testEditResetsIsRunningAndDeletesFile(): void
+    #[DataProvider('generateByCronjobProvider')]
+    public function testEditResetsIsRunningAndDeletesTheFileOnlyWithoutScheduler(bool $generateByCronjob): void
     {
-        $exportId = $this->createTestEntity('EventListenerTest.csv');
+        $exportId = $this->createTestEntity('EventListenerTest.csv', $generateByCronjob);
 
         // Create an existing export file
         $filePath = \sprintf('%s/%s', static::getContainer()->getParameter('product_export.directory'), 'EventListenerTest.csv');
@@ -64,13 +66,18 @@ class ProductExportEventListenerTest extends TestCase
             'interval' => 999,
         ]], $this->context);
 
-        // Assert file deleted and flags reset
-        static::assertFalse($this->fileSystem->fileExists($filePath));
+        static::assertSame($generateByCronjob, $this->fileSystem->fileExists($filePath));
 
         $entity = $this->productExportRepository->search(new Criteria([$exportId]), $this->context)->getEntities()->first();
         static::assertNotNull($entity);
         static::assertFalse($entity->getIsRunning());
         static::assertNull($entity->getGeneratedAt());
+    }
+
+    public static function generateByCronjobProvider(): \Generator
+    {
+        yield 'scheduler export keeps its file' => [true];
+        yield 'export without scheduler loses its file' => [false];
     }
 
     private function ensureProductStream(): void
@@ -113,7 +120,7 @@ class ProductExportEventListenerTest extends TestCase
         return $domainEntity;
     }
 
-    private function createTestEntity(string $filename): string
+    private function createTestEntity(string $filename, bool $generateByCronjob): string
     {
         $id = Uuid::randomHex();
         $this->productExportRepository->upsert([
@@ -131,7 +138,7 @@ class ProductExportEventListenerTest extends TestCase
                 'salesChannelId' => $this->getSalesChannelId(),
                 'salesChannelDomainId' => $this->getSalesChannelDomain()->getId(),
                 'generatedAt' => null,
-                'generateByCronjob' => true,
+                'generateByCronjob' => $generateByCronjob,
                 'currencyId' => Defaults::CURRENCY,
             ],
         ], $this->context);

@@ -181,7 +181,7 @@ class EntityAggregator implements EntityAggregatorInterface
             $rows = $this->fetchRows($countAggregation, $definition, $criteria, clone $filterCriteria, clone $scoreCriteria, $context, $keys);
             $counts[$depth] = $this->hydrateResult($countAggregation, $definition, $rows, $context);
 
-            if ($depth === 0 && $bucket instanceof TermsAggregation && $bucket->getLimit()) {
+            if ($depth === 0 && $this->isLimited($bucket)) {
                 $keys = array_column($rows, $bucket->getName() . '.key');
             }
         }
@@ -272,7 +272,7 @@ class EntityAggregator implements EntityAggregatorInterface
 
         if ($keys !== null) {
             $this->restrictToKeys($aggregation, $keys, $query, $definition, $context);
-            $query->setMaxResults(null);
+            $query->setMaxResults($this->getNestedLimit($aggregation));
         }
 
         return $query->executeQuery()->fetchAllAssociative();
@@ -291,7 +291,7 @@ class EntityAggregator implements EntityAggregatorInterface
             $groupFields[] = $bucket->getField();
             $child = $this->skipFilters($bucket->getAggregation());
 
-            $limited = $depth === 0 && $bucket instanceof TermsAggregation && $bucket->getLimit();
+            $limited = $depth === 0 && $this->isLimited($bucket);
             if ($this->isBucketing($child) && ($limited || $this->addsToManyAssociation($bucket->getAggregation(), $groupFields, $definition))) {
                 $buckets[$depth] = $bucket;
             }
@@ -387,11 +387,13 @@ class EntityAggregator implements EntityAggregatorInterface
         if ($depth === 0) {
             $nested = [];
             foreach ($result->getBuckets() as $bucket) {
-                $nested[(string) $bucket->getKey()] = $bucket->getResult();
+                $nested[(string) $bucket->getKey()][] = $bucket->getResult();
             }
 
             foreach ($counts->getBuckets() as $bucket) {
-                $buckets[] = new Bucket($bucket->getKey(), $bucket->getCount(), $nested[(string) $bucket->getKey()] ?? null);
+                foreach ($nested[(string) $bucket->getKey()] ?? [] as $nestedResult) {
+                    $buckets[] = new Bucket($bucket->getKey(), $bucket->getCount(), $nestedResult);
+                }
             }
         } else {
             $nestedCounts = [];
@@ -424,6 +426,28 @@ class EntityAggregator implements EntityAggregatorInterface
         }
 
         return $aggregation;
+    }
+
+    /**
+     * @phpstan-assert-if-true TermsAggregation $aggregation
+     */
+    private function isLimited(?Aggregation $aggregation): bool
+    {
+        return $aggregation instanceof TermsAggregation && $aggregation->getLimit();
+    }
+
+    private function getNestedLimit(Aggregation $aggregation): ?int
+    {
+        $limit = null;
+        $bucket = $this->skipFilters($aggregation);
+        while ($bucket instanceof BucketAggregation) {
+            $bucket = $this->skipFilters($bucket->getAggregation());
+            if ($this->isLimited($bucket)) {
+                $limit = $bucket->getLimit();
+            }
+        }
+
+        return $limit;
     }
 
     private function isBucketing(?Aggregation $aggregation): bool

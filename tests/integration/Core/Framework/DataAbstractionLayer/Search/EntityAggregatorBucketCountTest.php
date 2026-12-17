@@ -2,6 +2,8 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Search;
 
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
@@ -37,6 +39,8 @@ class EntityAggregatorBucketCountTest extends TestCase
 
     private const FEBRUARY = '2024-02-01 00:00:00';
 
+    private const PROPERTY_YEAR = '2023-01-01 00:00:00';
+
     private IdsCollection $ids;
 
     protected function setUp(): void
@@ -50,6 +54,12 @@ class EntityAggregatorBucketCountTest extends TestCase
             (new ProductBuilder($this->ids, 'p4'))->price(100)->manufacturer('m2')->releaseDate('2024-02-20 10:00:00')->build(),
             (new ProductBuilder($this->ids, 'p5'))->price(100)->manufacturer('m3')->releaseDate('2024-02-20 10:00:00')->property('blue', 'color')->build(),
         ], Context::createDefaultContext());
+
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE property_group_option SET created_at = :createdAt WHERE id IN (:ids)',
+            ['createdAt' => '2023-06-15 10:00:00.000', 'ids' => $this->ids->getByteList(['red', 'xl', 'blue', 's'])],
+            ['ids' => ArrayParameterType::BINARY],
+        );
     }
 
     /**
@@ -65,7 +75,6 @@ class EntityAggregatorBucketCountTest extends TestCase
     public static function termsProvider(): \Generator
     {
         $all = ['p1', 'p2', 'p3', 'p4', 'p5'];
-        $year = (new \DateTime())->format('Y-01-01 00:00:00');
 
         yield 'to-many metric child' => [
             new TermsAggregation('manufacturers', 'manufacturerId', null, null, new CountAggregation('properties', 'properties.id')),
@@ -104,7 +113,7 @@ class EntityAggregatorBucketCountTest extends TestCase
         yield 'to-many date histogram child' => [
             new TermsAggregation('manufacturers', 'manufacturerId', null, null, new DateHistogramAggregation('created', 'properties.createdAt', DateHistogramAggregation::PER_YEAR)),
             ['p1', 'p2', 'p3', 'p5'],
-            ['m1' => [1, [$year => [2, null]]], 'm2' => [2, [$year => [4, null]]], 'm3' => [1, [$year => [1, null]]]],
+            ['m1' => [1, [self::PROPERTY_YEAR => [2, null]]], 'm2' => [2, [self::PROPERTY_YEAR => [4, null]]], 'm3' => [1, [self::PROPERTY_YEAR => [1, null]]]],
         ];
 
         yield 'same-association child' => [
@@ -214,7 +223,6 @@ class EntityAggregatorBucketCountTest extends TestCase
     public static function dateHistogramProvider(): \Generator
     {
         $all = ['p1', 'p2', 'p3', 'p4', 'p5'];
-        $year = (new \DateTime())->format('Y-01-01 00:00:00');
 
         yield 'to-many metric child' => [
             new DateHistogramAggregation('released', 'releaseDate', DateHistogramAggregation::PER_MONTH, null, new CountAggregation('properties', 'properties.id')),
@@ -240,13 +248,13 @@ class EntityAggregatorBucketCountTest extends TestCase
         yield 'to-many date histogram child' => [
             new DateHistogramAggregation('released', 'releaseDate', DateHistogramAggregation::PER_MONTH, null, new DateHistogramAggregation('created', 'properties.createdAt', DateHistogramAggregation::PER_YEAR)),
             ['p1', 'p2', 'p3', 'p5'],
-            [self::JANUARY => [2, [$year => [3, null]]], self::FEBRUARY => [2, [$year => [4, null]]]],
+            [self::JANUARY => [2, [self::PROPERTY_YEAR => [3, null]]], self::FEBRUARY => [2, [self::PROPERTY_YEAR => [4, null]]]],
         ];
 
         yield 'same-association child' => [
             new DateHistogramAggregation('created', 'properties.createdAt', DateHistogramAggregation::PER_YEAR, null, new CountAggregation('groups', 'properties.groupId')),
             ['p1', 'p2', 'p3', 'p5'],
-            [$year => [7, 2]],
+            [self::PROPERTY_YEAR => [7, 2]],
         ];
 
         yield 'to-one child' => [

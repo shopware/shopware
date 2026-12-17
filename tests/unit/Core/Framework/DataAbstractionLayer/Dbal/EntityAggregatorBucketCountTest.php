@@ -189,6 +189,35 @@ class EntityAggregatorBucketCountTest extends TestCase
         static::assertStringContainsString('(`product`.`product_manufacturer_id` IS NULL OR `product`.`product_manufacturer_id` IN (:bucketKeys))', $this->queries[1]['sql']);
     }
 
+    public function testParentLimitKeepsTheLimitOfANestedTermsAggregation(): void
+    {
+        $this->aggregate(
+            new TermsAggregation('manufacturers', 'manufacturerId', 1, null, new TermsAggregation('categories', 'categories.id', 5)),
+            [
+                [['manufacturers.key' => Uuid::randomHex(), 'manufacturers.count' => '1']],
+                [],
+            ],
+        );
+
+        static::assertStringEndsWith('LIMIT 1', $this->queries[0]['sql']);
+        static::assertStringEndsWith('LIMIT 5', $this->queries[1]['sql']);
+    }
+
+    public function testParentBucketsMissingFromTheLimitedChildRowsAreLeftOut(): void
+    {
+        $manufacturers = $this->aggregate(
+            new TermsAggregation('manufacturers', 'manufacturerId', null, null, new TermsAggregation('categories', 'categories.id', 1)),
+            [
+                [['manufacturers.key' => 'm1', 'manufacturers.count' => '2'], ['manufacturers.key' => 'm2', 'manufacturers.count' => '1']],
+                [['manufacturers.key' => 'm2', 'manufacturers.count' => '1', 'categories.key' => Uuid::randomHex(), 'categories.count' => '1']],
+            ],
+        );
+
+        static::assertStringEndsWith('LIMIT 1', $this->queries[1]['sql']);
+        static::assertInstanceOf(TermsResult::class, $manufacturers);
+        static::assertSame([['m2', 1]], self::bucketCounts($manufacturers));
+    }
+
     /**
      * @param list<list<array<string, string|null>>> $results
      */

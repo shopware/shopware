@@ -162,7 +162,7 @@ See the [wire schema](../../../Api/ApiDefinition/Generator/Schema/AdminApi/paths
 - `usage` is set for the kinds `product` and `category`, and `null` otherwise, see [Usage](#usage).
 - `assignedCount` is the `usage` of a template, and the number of landing pages that show a page and that the delete of the page deletes.
   It is `0` for a layout without a kind.
-- `keptLandingPageCount` is the number of landing pages that show a page in at least one sales channel and have something else to show: a different page for all sales channels, or a Shopping Experiences layout.
+- `keptLandingPageCount` is the number of landing pages that show a page in at least one sales channel and have something else to show: a different page, for all sales channels or in a single sales channel, or a Shopping Experiences layout.
   The delete of the page keeps them, see [layout-management.md](layout-management.md#delete).
   It is `0` for every other kind.
 - `unused` is `true` for a template without assignments that the config names as a default for no sales channel.

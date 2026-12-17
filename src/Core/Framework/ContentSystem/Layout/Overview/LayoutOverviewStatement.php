@@ -50,7 +50,7 @@ final class LayoutOverviewStatement
 
     /**
      * The number of landing pages that show a page in at least one sales channel and have something else to show, a
-     * different page for all sales channels or a Shopping Experiences layout, so the delete of the page keeps them, and
+     * different page in some sales channel or a Shopping Experiences layout, so the delete of the page keeps them, and
      * `null` for every other layout, see {@see LayoutDeleter}.
      */
     public readonly string $keptLandingPageCount;

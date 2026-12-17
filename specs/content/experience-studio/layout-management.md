@@ -114,14 +114,15 @@ It also defines the terms that this spec uses.
   When landing pages show a page, the Overview tells the merchant how many landing pages show it.
   The merchant can delete the page together with these landing pages, or cancel.
   The merchant cannot delete the page and keep its landing pages.
-  A landing page that shows a different page for all sales channels, and this page only in some sales channels, stays.
-  The delete removes the page from it, and these sales channels then show the different page too.
+  A landing page that also shows a different page stays, for all sales channels or in a single sales channel.
+  The delete removes the page from it.
+  The sales channels that showed the page then show the different page for all sales channels, or no page when the landing page has none for all sales channels.
   A landing page that has a Shopping Experiences layout stays too.
   The delete removes the page from it, and it then shows its Shopping Experiences layout.
   The Overview tells the merchant how many landing pages the delete deletes, and how many stay and show something else.
   Why: The delete changes what shoppers see on each page that used the item, so the merchant must know how many pages change.
   A landing page without its page has nothing to show to shoppers.
-  A landing page that still has a page for all sales channels, or a Shopping Experiences layout, has something to show, and the merchant did not ask to delete it.
+  A landing page that still has a different page, or a Shopping Experiences layout, has something to show, and the merchant did not ask to delete it.
 - **R9** The merchant cannot delete a default template.
   The Overview tells the merchant to make a different template the default first.
   This is also true for a template that is the default in only one sales channel, and the Overview names the sales channel.
@@ -533,6 +534,19 @@ Rule: R8
 - When the merchant confirms
 - Then the landing page "Austria offers" does not exist
 - And the landing page "Summer sale" shows the page "Summer sale" in all sales channels, also in "Austria"
+
+### ES-MANAGE-053: A landing page that shows a different page in a single sales channel stays
+
+Rule: R8
+
+- Given the landing page "Summer sale" shows the page "Summer DE" in the sales channel "Madame Pinsel DE", and the page "Summer AT" in the sales channel "Austria"
+- And "Summer sale" shows no page for all sales channels, and it has no Shopping Experiences layout
+- When the merchant deletes "Summer DE"
+- Then the Overview offers to delete only the page, or to cancel
+- And the Overview tells the merchant that 1 landing page stays and shows a different page
+- When the merchant confirms
+- Then the landing page "Summer sale" shows the page "Summer AT" in "Austria"
+- And "Summer sale" shows no page in "Madame Pinsel DE"
 
 ### ES-MANAGE-050: A landing page with a Shopping Experiences layout stays
 

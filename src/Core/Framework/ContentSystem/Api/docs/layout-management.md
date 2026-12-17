@@ -39,12 +39,12 @@ Without the parameter, the delete does not check the number.
 The delete removes, all or nothing in one transaction:
 
 - every `product_content_layout`, `category_content_layout` and `landing_page_content_layout` row of the layout, so the products and categories of a template fall back to the default of their kind;
-- for a page, every landing page that shows it in at least one sales channel and has nothing else to show, with every assignment row of these landing pages, also one that names a different layout for a single sales channel;
+- for a page, every landing page that shows it in at least one sales channel and has nothing else to show;
 - every frame of the layout on the canvas of each workspace;
 - the layout with its revisions, its drafts and its label rows.
 
-A landing page that has something else to show stays: its `landing_page_content_layout` row without a sales channel names a different layout, or it has a Shopping Experiences layout in `cms_page_id`.
-The delete removes only the rows of the page from it, so the sales channels of these rows then show the layout for all sales channels, or the Shopping Experiences layout.
+A landing page that has something else to show stays: one of its `landing_page_content_layout` rows names a different layout, with or without a sales channel, or it has a Shopping Experiences layout in `cms_page_id`.
+The delete removes only the rows of the page from it, so the sales channels of these rows then show the layout for all sales channels, or the Shopping Experiences layout, or nothing when the landing page has neither.
 A landing page without its page has nothing to show, but this landing page still has something to show.
 The `assignedCount` of the page in the overview counts the landing pages the delete deletes, and `keptLandingPageCount` the ones that stay, see [layout-overview.md](layout-overview.md#fields).
 

@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\Aggregate\CategoryContentLayout\CategoryContentLayoutDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductContentLayout\ProductContentLayoutDefinition;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutAssignableIndex;
 use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutDefaultReader;
@@ -28,6 +29,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValida
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -45,6 +47,7 @@ class LayoutDeleterTest extends TestCase
 {
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
+    use SalesChannelApiTestBehaviour;
 
     private IdsCollection $ids;
 
@@ -191,8 +194,12 @@ class LayoutDeleterTest extends TestCase
         static::assertSame([$pageId], $this->frameLayoutIds('Campaigns'));
     }
 
-    #[TestDox('deletes a page together with its landing pages, also with the layout one of them shows in a single sales channel')]
-    public function testDeletesAPageTogetherWithItsLandingPages(): void
+    /**
+     * The landing page has the different page of a single sales channel to show, so the delete of its page for all
+     * sales channels keeps it, as rule R8 says.
+     */
+    #[TestDox('keeps a landing page that shows a different page in a single sales channel when the delete removes its page for all sales channels')]
+    public function testKeepsALandingPageWithADifferentPageInASingleSalesChannel(): void
     {
         $pageId = $this->fixtures->createLayout('Summer sale', 'landing_page');
         $otherPageId = $this->fixtures->createLayout('Winter sale', 'landing_page');
@@ -204,13 +211,13 @@ class LayoutDeleterTest extends TestCase
             ['landingPageId' => $otherLandingPageId, 'salesChannelId' => null, 'contentLayoutId' => $otherPageId],
         ], $this->context);
 
-        $this->deleter->delete($pageId, $this->context);
+        $this->deleter->delete($pageId, LayoutOverviewFixtures::createRestrictedContext(['content_layout:delete']));
 
-        static::assertSame(0, $this->countRows('landing_page', 'id', $landingPageId));
-        static::assertSame(0, $this->countRows('landing_page_content_layout', 'landing_page_id', $landingPageId));
-        static::assertSame(1, $this->countRows('content_layout', 'id', $otherPageId));
-        static::assertSame(1, $this->countRows('landing_page', 'id', $otherLandingPageId));
-        static::assertSame(1, $this->countRows('landing_page_content_layout', 'content_layout_id', $otherPageId));
+        static::assertSame(0, $this->countRows('content_layout', 'id', $pageId));
+        static::assertSame(2, $this->countRows('landing_page', 'id', $landingPageId, $otherLandingPageId));
+        static::assertSame(2, $this->countRows('landing_page_content_layout', 'content_layout_id', $otherPageId));
+        static::assertSame($otherPageId, $this->findShownPage($landingPageId, TestDefaults::SALES_CHANNEL));
+        static::assertNull($this->findShownPage($landingPageId, Uuid::randomHex()));
     }
 
     #[Group('spec:ES-MANAGE-048')]
@@ -238,6 +245,33 @@ class LayoutDeleterTest extends TestCase
         static::assertSame(1, $this->countRows('landing_page_content_layout', 'landing_page_id', $summerSaleId));
         static::assertSame($summerSalePageId, $this->findShownPage($summerSaleId, $austria));
         static::assertSame($summerSalePageId, $this->findShownPage($summerSaleId, Uuid::randomHex()));
+    }
+
+    /**
+     * The roles of the Experience Studio grant no `landing_page:delete`: the delete must not remove a landing page that
+     * still shows a different page, also when a different user assigned the deleted page to it.
+     */
+    #[Group('spec:ES-MANAGE-053')]
+    #[TestDox('keeps a landing page that shows a different page in a single sales channel, and removes only the row of the deleted page')]
+    public function testKeepsALandingPageThatShowsADifferentPageInADifferentSalesChannel(): void
+    {
+        $summerDeId = $this->fixtures->createLayout('Summer DE', 'landing_page');
+        $summerAtId = $this->fixtures->createLayout('Summer AT', 'landing_page');
+        $madamePinselDe = TestDefaults::SALES_CHANNEL;
+        $austria = $this->createStorefront('Austria');
+        $summerSaleId = $this->createLandingPage('Summer sale');
+        static::getContainer()->get('landing_page_content_layout.repository')->create([
+            ['landingPageId' => $summerSaleId, 'salesChannelId' => $madamePinselDe, 'contentLayoutId' => $summerDeId],
+            ['landingPageId' => $summerSaleId, 'salesChannelId' => $austria, 'contentLayoutId' => $summerAtId],
+        ], $this->context);
+
+        $this->deleter->delete($summerDeId, LayoutOverviewFixtures::createRestrictedContext(['content_layout:delete']));
+
+        static::assertSame(0, $this->countRows('content_layout', 'id', $summerDeId));
+        static::assertSame(1, $this->countRows('landing_page', 'id', $summerSaleId));
+        static::assertSame(1, $this->countRows('landing_page_content_layout', 'landing_page_id', $summerSaleId));
+        static::assertSame($summerAtId, $this->findShownPage($summerSaleId, $austria));
+        static::assertNull($this->findShownPage($summerSaleId, $madamePinselDe));
     }
 
     #[Group('spec:ES-MANAGE-050')]
@@ -581,6 +615,24 @@ class LayoutDeleterTest extends TestCase
             'cmsPageId' => $cmsPageId,
             'salesChannels' => [['id' => TestDefaults::SALES_CHANNEL]],
         ]], $this->context);
+
+        return $id;
+    }
+
+    private function createStorefront(string $name): string
+    {
+        $id = Uuid::randomHex();
+
+        $this->createSalesChannel([
+            'id' => $id,
+            'name' => $name,
+            'domains' => [[
+                'languageId' => Defaults::LANGUAGE_SYSTEM,
+                'currencyId' => Defaults::CURRENCY,
+                'snippetSetId' => $this->getSnippetSetIdForLocale('en-GB'),
+                'url' => 'http://' . $id . '.test',
+            ]],
+        ]);
 
         return $id;
     }

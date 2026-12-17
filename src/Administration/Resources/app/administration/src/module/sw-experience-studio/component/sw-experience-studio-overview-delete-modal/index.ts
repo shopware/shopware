@@ -11,7 +11,8 @@ const SNIPPETS = 'sw-experience-studio.overview.deleteModal';
  * Asks the merchant to confirm the delete of an item of the Overview, and deletes it. Before the merchant confirms, it
  * tells what the delete removes: the item in all sales channels, its unpublished changes, its drafts in workspaces,
  * the assignments of a template, and the landing pages of a page. A page is deleted only together with its landing
- * pages. A landing page that shows a different page for all sales channels stays, and the modal tells how many do.
+ * pages. A landing page that also shows a different page, or has a Shopping Experiences layout, stays, and the modal
+ * tells how many do.
  *
  * After the delete it emits `deleted` with the id of the item. When a different user deleted the item, made it a
  * default template or changed the landing pages of a page in the meantime, it says so and emits `items-changed`, so the
@@ -59,7 +60,7 @@ export default Shopware.Component.wrapComponentConfig({
             return this.item.kind === 'landing_page' ? this.item.assignedCount : 0;
         },
 
-        /** The landing pages that show a page and a different page for all sales channels; they stay. */
+        /** The landing pages that show a page and also a different page or a Shopping Experiences layout; they stay. */
         keptLandingPageCount(): number {
             return this.item.kind === 'landing_page' ? this.item.keptLandingPageCount : 0;
         },

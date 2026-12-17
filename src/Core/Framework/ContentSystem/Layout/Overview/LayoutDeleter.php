@@ -2,9 +2,7 @@
 
 namespace Shopware\Core\Framework\ContentSystem\Layout\Overview;
 
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
-use Shopware\Core\Content\LandingPage\Aggregate\LandingPageContentLayout\LandingPageContentLayoutDefinition;
 use Shopware\Core\Content\LandingPage\LandingPageCollection;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutAssignableIndex;
@@ -27,18 +25,19 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * layout with its revisions, drafts and labels commit in one transaction.
  *
  * A landing page without its page has nothing to show, so the delete of a page deletes each landing page that shows
- * it, with all its assignment rows. A landing page that has something else to show stays: the delete removes only the
- * rows of the page from it. It has something else to show when it shows a different page for all sales channels,
- * which the sales channels of these rows then show, or when it has a Shopping Experiences layout, see
- * {@see self::LANDING_PAGE_HAS_OTHER_CONTENT}.
+ * only this page. A landing page that has something else to show stays: the delete removes only the rows of the page
+ * from it. It has something else to show when it shows a different page, for all sales channels or in a single sales
+ * channel, or when it has a Shopping Experiences layout, see {@see self::LANDING_PAGE_HAS_OTHER_CONTENT}. The sales
+ * channels of the removed rows then show the page for all sales channels, or the Shopping Experiences layout, or
+ * nothing.
  *
  * The assignments and the landing pages are deleted in the system scope, after the check of the caller's privilege to
  * delete layouts: they go with the layout. The deleter role of the Experience Studio grants no privilege on assignments
  * or landing pages, because it would allow the change of any assignment or landing page through the generic API, and
  * only the editor role changes assignments. The delete is narrow on purpose. It removes only the assignment rows of the
- * deleted layout and of the landing pages it deletes. A user who may assign a page to any landing page cannot delete a
- * landing page through it that has a life of its own, because such a landing page has a Shopping Experiences layout
- * or a different page for all sales channels, and stays.
+ * deleted layout, which are all rows of the landing pages it deletes. A user who may assign a page to any landing page
+ * cannot delete a landing page through it that has a life of its own, because such a landing page has a Shopping
+ * Experiences layout or a different page in some sales channel, and stays.
  *
  * A layout that is the default of its kind, for all sales channels or for one, is not deleted: each product or
  * category without a layout of its own needs the default. The check comes before any row changes, so the Overview gets
@@ -69,15 +68,14 @@ readonly class LayoutDeleter
 {
     /**
      * Whether the landing page of the `landing_page_content_layout` row `assignment` has something to show without the
-     * layout of the row: a different layout for all sales channels, or a Shopping Experiences layout. The delete of
-     * the layout of the row then keeps the landing page. The Overview counts the landing pages of a page by the same
-     * condition, see {@see LayoutOverviewStatement}.
+     * layout of the row: a different layout, for all sales channels or in a single sales channel, or a Shopping
+     * Experiences layout. The delete of the layout of the row then keeps the landing page. The Overview counts the
+     * landing pages of a page by the same condition, see {@see LayoutOverviewStatement}.
      */
     public const LANDING_PAGE_HAS_OTHER_CONTENT = '(EXISTS(
-        SELECT 1 FROM `landing_page_content_layout` `all_sales_channels`
-        WHERE `all_sales_channels`.`landing_page_id` = `assignment`.`landing_page_id`
-            AND `all_sales_channels`.`sales_channel_id` IS NULL
-            AND `all_sales_channels`.`content_layout_id` <> `assignment`.`content_layout_id`
+        SELECT 1 FROM `landing_page_content_layout` `different_page`
+        WHERE `different_page`.`landing_page_id` = `assignment`.`landing_page_id`
+            AND `different_page`.`content_layout_id` <> `assignment`.`content_layout_id`
     ) OR EXISTS(
         SELECT 1 FROM `landing_page` `shopping_experience`
         WHERE `shopping_experience`.`id` = `assignment`.`landing_page_id`
@@ -126,7 +124,7 @@ readonly class LayoutDeleter
                 throw ContentSystemException::layoutLandingPagesChanged($layoutId, $landingPageCount, \count($landingPageIds));
             }
 
-            $assignments = $this->fetchAssignments($layoutId, $landingPageIds);
+            $assignments = $this->fetchAssignments($layoutId);
 
             // The DAL checks the privilege too, but only after the assignments, the landing pages and the frames are gone.
             if (!$context->isAllowed(ContentLayoutDefinition::ENTITY_NAME . ':delete')) {
@@ -163,15 +161,12 @@ readonly class LayoutDeleter
     }
 
     /**
-     * Every assignment row of the layout, also on a landing page that stays, and every assignment row of the landing
-     * pages the delete removes: a landing page can show a different layout in one sales channel, and a deleted landing
-     * page keeps no assignment.
-     *
-     * @param list<string> $landingPageIds
+     * Every assignment row of the layout, also on a landing page that stays. A landing page that the delete removes
+     * shows only the layout, so these are all of its rows.
      *
      * @return array<string, non-empty-list<string>> assignment ids, keyed by assignment entity
      */
-    private function fetchAssignments(string $layoutId, array $landingPageIds): array
+    private function fetchAssignments(string $layoutId): array
     {
         $assignments = [];
 
@@ -181,14 +176,6 @@ readonly class LayoutDeleter
                 \sprintf('SELECT LOWER(HEX(`id`)) FROM `%s` WHERE `content_layout_id` = :id', $entityName),
                 ['id' => Uuid::fromHexToBytes($layoutId)],
             );
-
-            if ($entityName === LandingPageContentLayoutDefinition::ENTITY_NAME && $landingPageIds !== []) {
-                $ids = array_unique([...$ids, ...$this->connection->fetchFirstColumn(
-                    'SELECT LOWER(HEX(`id`)) FROM `landing_page_content_layout` WHERE `landing_page_id` IN (:ids)',
-                    ['ids' => Uuid::fromHexToBytesList($landingPageIds)],
-                    ['ids' => ArrayParameterType::BINARY],
-                )]);
-            }
 
             if ($ids !== []) {
                 $assignments[$entityName] = array_values(array_map('strval', $ids));

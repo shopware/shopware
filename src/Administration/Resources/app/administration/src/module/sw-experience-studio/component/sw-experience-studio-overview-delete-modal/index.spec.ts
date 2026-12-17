@@ -197,6 +197,24 @@ describe('src/module/sw-experience-studio/component/sw-experience-studio-overvie
      * @see https://github.com/shopware/shopware/issues/23856
      * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
      */
+    it('offers to delete only a page whose landing page stays and shows a different page @spec:ES-MANAGE-053', async () => {
+        const view = await createWrapper({
+            item: item({ name: 'Summer DE', assignedCount: 0, keptLandingPageCount: 1, unused: false }),
+        });
+
+        expect(view.text('landing-pages').exists()).toBe(false);
+        expect(view.text('kept-landing-pages').text()).toBe(`${SNIPPETS}.keptLandingPages {"name":"Summer DE","count":1}`);
+        expect(view.buttons()).toEqual([
+            'global.default.cancel',
+            'global.default.delete',
+        ]);
+    });
+
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
     it('offers to delete only the page when each of its landing pages stays', async () => {
         const view = await createWrapper({
             item: item({ name: 'Austria special', assignedCount: 0, keptLandingPageCount: 2, unused: false }),

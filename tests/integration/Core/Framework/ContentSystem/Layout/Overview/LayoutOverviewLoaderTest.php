@@ -17,6 +17,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
 /**
@@ -200,7 +201,7 @@ class LayoutOverviewLoaderTest extends TestCase
     }
 
     #[Group('spec:ES-MANAGE-048')]
-    #[TestDox('counts the landing pages the delete of a page deletes, and apart from them the landing pages that stay because they show a different page for all sales channels')]
+    #[TestDox('counts the landing pages the delete of a page deletes, and apart from them the landing pages that stay because they show a different page')]
     public function testCountsTheLandingPagesTheDeleteOfAPageDeletesAndKeeps(): void
     {
         $austriaId = $this->createStorefront('Austria');
@@ -215,8 +216,25 @@ class LayoutOverviewLoaderTest extends TestCase
 
         static::assertSame(1, $items['Austria special']['assignedCount']);
         static::assertSame(1, $items['Austria special']['keptLandingPageCount']);
-        static::assertSame(1, $items['Summer sale']['assignedCount']);
-        static::assertSame(0, $items['Summer sale']['keptLandingPageCount']);
+        static::assertSame(0, $items['Summer sale']['assignedCount']);
+        static::assertSame(1, $items['Summer sale']['keptLandingPageCount']);
+    }
+
+    #[Group('spec:ES-MANAGE-053')]
+    #[TestDox('counts a landing page that shows a different page in a single sales channel as one that the delete of its page keeps')]
+    public function testCountsALandingPageWithADifferentPageInASingleSalesChannelAsKept(): void
+    {
+        $austriaId = $this->createStorefront('Austria');
+        $this->fixtures->createLayout('Summer DE', 'landing_page');
+        $this->fixtures->createLayout('Summer AT', 'landing_page');
+        $summerSaleId = $this->createLandingPage('Summer sale', active: true);
+        $this->assignLandingPage($summerSaleId, 'Summer DE', TestDefaults::SALES_CHANNEL);
+        $this->assignLandingPage($summerSaleId, 'Summer AT', $austriaId);
+
+        $items = $this->loadItemsByName();
+
+        static::assertSame(0, $items['Summer DE']['assignedCount']);
+        static::assertSame(1, $items['Summer DE']['keptLandingPageCount']);
     }
 
     #[Group('spec:ES-MANAGE-050')]

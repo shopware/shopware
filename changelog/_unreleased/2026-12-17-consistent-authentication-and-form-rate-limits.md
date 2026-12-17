@@ -15,6 +15,7 @@ title: Apply authentication and form rate limits consistently
   Checking and redeeming tokens both count, including successful requests.
   A successful reset leaves the network limit in effect.
   Review custom settings and adjust limits for shops with many users on one network.
+___
 # API
 * Changed customer password recovery to require the exact, case-sensitive token from the email.
-* Handle HTTP 429 when requesting recovery emails, checking or redeeming tokens, and changing email addresses or passwords.
+* Added HTTP 429 responses to the Store API documentation for recovery email requests, token checks and redemptions, and email and password changes.

@@ -7,6 +7,7 @@ use Mcp\Exception\ResourceNotFoundException;
 use Mcp\Exception\ResourceReadException;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Exception\McpDryRunRollbackFailedException;
 use Symfony\Component\HttpFoundation\Response;
 
 #[Package('framework')]
@@ -90,16 +91,18 @@ class McpException extends HttpException
     }
 
     /**
-     * The message names no cause, as the rollback exception can carry SQL. The cause is the previous exception.
+     * The message names no cause, as both exceptions can carry SQL. The rollback exception is the previous one,
+     * the exception of the operation, if it failed too, is kept next to it.
      */
-    public static function dryRunRollbackFailed(\Throwable $previous): self
+    public static function dryRunRollbackFailed(\Throwable $rollbackException, ?\Throwable $operationException): McpDryRunRollbackFailedException
     {
-        return new self(
+        return new McpDryRunRollbackFailedException(
             Response::HTTP_INTERNAL_SERVER_ERROR,
             self::DRY_RUN_ROLLBACK_FAILED,
             'Dry-run rollback failed: data may have been persisted.',
             [],
-            $previous,
+            $rollbackException,
+            $operationException,
         );
     }
 

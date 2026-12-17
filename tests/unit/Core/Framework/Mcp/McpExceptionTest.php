@@ -49,12 +49,14 @@ class McpExceptionTest extends TestCase
     public function testDryRunRollbackFailedKeepsTheCauseOutOfTheMessage(): void
     {
         $previous = new \RuntimeException('SQLSTATE[HY000]: secret_table');
-        $e = McpException::dryRunRollbackFailed($previous);
+        $operationException = new \RuntimeException('SQLSTATE[23000]: operation failed on secret_table');
+        $e = McpException::dryRunRollbackFailed($previous, $operationException);
 
         static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $e->getStatusCode());
         static::assertSame('MCP__DRY_RUN_ROLLBACK_FAILED', $e->getErrorCode());
         static::assertSame('Dry-run rollback failed: data may have been persisted.', $e->getMessage());
         static::assertSame($previous, $e->getPrevious());
+        static::assertSame($operationException, $e->getOperationException());
     }
 
     public function testStoreApiDisabledIsNotFound(): void

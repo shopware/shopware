@@ -12,54 +12,10 @@
 const fs = require('fs');
 const path = require('path');
 const { lineIndentation } = require('./todo-comment');
-const { physicalFilename, readScripts, overrideTargets, registersComponent, coreComponentNames, twigTargets } = require('./twig-target');
+const { importingScripts, physicalFilename, templateTargets } = require('./twig-target');
+const { escapeRegExp } = require('../utils/escape-reg-exp');
 
 const TEMPLATE_COMMENTS = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
-
-function escapeRegExp(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/**
- * The scripts in the folder of the linted template that import it.
- */
-function importingScripts(context) {
-    const filename = physicalFilename(context);
-    const importsTemplate = new RegExp(`(['"\`])\\./${escapeRegExp(path.basename(filename))}\\1`);
-
-    return readScripts(path.dirname(filename)).filter(({ source }) => importsTemplate.test(source));
-}
-
-/**
- * The core components the linted template overrides.
- *
- * Uses the scripts that import the template: the target of their `Component.override/extend` call, nothing for a
- * script that registers its own component, and the core component name of the file or folder for an
- * `export default {…}` that is passed to an override elsewhere. Without an importing script it falls back to
- * `twigTargets()`.
- */
-function templateTargets(context) {
-    const scripts = importingScripts(context);
-
-    if (scripts.length === 0) {
-        return twigTargets(context);
-    }
-
-    const names = coreComponentNames(physicalFilename(context));
-    const targets = new Set();
-
-    for (const { source } of scripts) {
-        const calls = overrideTargets(source);
-
-        if (calls.length > 0) {
-            calls.forEach((target) => targets.add(target));
-        } else if (!registersComponent(source)) {
-            names.forEach((name) => targets.add(name));
-        }
-    }
-
-    return [...targets];
-}
 
 /**
  * Whether one of the scripts declares a method, computed or data entry `name` itself.

@@ -12,6 +12,7 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingMessage;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Controller\SyncController;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
@@ -21,6 +22,7 @@ use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Messenger\TraceableMessageBus;
 
 /**
  * @internal
@@ -493,6 +495,71 @@ class SyncControllerTest extends TestCase
         $connection = static::getContainer()->get(Connection::class);
         $count = (int) $connection->fetchOne('SELECT COUNT(*) FROM product_search_keyword WHERE product_id = ?', [Uuid::fromHexToBytes($id1)]);
         static::assertSame(0, $count, 'Search keywords should be empty as we skipped it');
+    }
+
+    public static function productBatchProvider(): \Generator
+    {
+        yield 'insert with an explicit skip' => [ProductIndexer::RATING_AVERAGE_UPDATER, false];
+        yield 'change only product numbers and request stock' => [ProductIndexer::STOCK_UPDATER, true];
+    }
+
+    #[DataProvider('productBatchProvider')]
+    public function testIndexingOnlyAppliesToEveryProductBatch(string $updater, bool $update): void
+    {
+        $products = [];
+        $taxId = Uuid::randomHex();
+        $batchSize = static::getContainer()->getParameter('shopware.dal.indexing_batch_size');
+        static::assertIsInt($batchSize);
+        for ($i = 0; $i <= $batchSize; ++$i) {
+            $products[] = [
+                'id' => Uuid::randomHex(),
+                'productNumber' => Uuid::randomHex(),
+                'name' => 'Product ' . $i,
+                'stock' => 1,
+                'tax' => ['id' => $taxId, 'name' => 'test', 'taxRate' => 15],
+                'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 50, 'net' => 25, 'linked' => false]],
+            ];
+        }
+
+        if ($update) {
+            $context = Context::createDefaultContext();
+            $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+            static::getContainer()->get('product.repository')->create($products, $context);
+            $this->clearQueue();
+            $products = array_map(static fn (array $product): array => [
+                'id' => $product['id'],
+                'productNumber' => Uuid::randomHex(),
+            ], $products);
+        }
+
+        $headers = [
+            'HTTP_' . PlatformRequest::HEADER_INDEXING_ONLY => $updater . ',' . ProductIndexer::STREAM_UPDATER,
+            'HTTP_' . PlatformRequest::HEADER_INDEXING_SKIP => ProductIndexer::STREAM_UPDATER,
+            'HTTP_' . PlatformRequest::HEADER_INDEXING_BEHAVIOR => EntityIndexerRegistry::USE_INDEXING_QUEUE,
+        ];
+        $data = [['action' => SyncController::ACTION_UPSERT, 'entity' => ProductDefinition::ENTITY_NAME, 'payload' => $products]];
+        $this->getBrowser()->request('POST', '/api/_action/sync', [], [], $headers, json_encode($data, \JSON_THROW_ON_ERROR));
+        static::assertSame(Response::HTTP_OK, $this->getBrowser()->getResponse()->getStatusCode());
+
+        $bus = static::getContainer()->get('messenger.bus.test_shopware');
+        static::assertInstanceOf(TraceableMessageBus::class, $bus);
+        $ids = [];
+        foreach ($bus->getDispatchedMessages() as $envelope) {
+            $message = $envelope['message'];
+            if (!$message instanceof ProductIndexingMessage) {
+                continue;
+            }
+
+            static::assertTrue($message->allow($updater));
+            static::assertFalse($message->allow(ProductIndexer::STREAM_UPDATER));
+            static::assertFalse($message->allow(ProductIndexer::SEARCH_KEYWORD_UPDATER));
+            $batch = $message->getData();
+            static::assertIsArray($batch);
+            $ids = array_merge($ids, $batch);
+        }
+
+        static::assertSame(2, $this->getDispatchedMessageCount(ProductIndexingMessage::class));
+        static::assertEqualsCanonicalizing(array_column($products, 'id'), array_values($ids));
     }
 
     public function testOnlyIndexer(): void

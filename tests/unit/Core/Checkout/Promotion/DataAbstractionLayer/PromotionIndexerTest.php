@@ -61,7 +61,7 @@ class PromotionIndexerTest extends TestCase
         $query->method('fetch')->willReturn([$promotionId]);
 
         $iteratorFactory = static::createStub(IteratorFactory::class);
-        $iteratorFactory->method('createIterator')->willReturn($query);
+        $iteratorFactory->method('createIndexingIterator')->willReturn($query);
 
         $redemptionUpdater = $this->createMock(PromotionRedemptionUpdater::class);
         $redemptionUpdater->expects($this->once())->method('update')->with([$promotionId]);

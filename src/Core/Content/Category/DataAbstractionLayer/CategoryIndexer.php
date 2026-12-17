@@ -36,7 +36,6 @@ class CategoryIndexer extends EntityIndexer
     final public const CHILD_COUNT_UPDATER = 'category.child-count';
     final public const TREE_UPDATER = 'category.tree';
     final public const BREADCRUMB_UPDATER = 'category.breadcrumb';
-    private const UPDATE_IDS_CHUNK_SIZE = 50;
     private const PRODUCT_UPDATERS_AFTER_MOVE = [
         ProductIndexer::CATEGORY_DENORMALIZER_UPDATER,
         ProductIndexer::STREAM_UPDATER,
@@ -47,6 +46,7 @@ class CategoryIndexer extends EntityIndexer
      * @internal
      *
      * @param EntityRepository<CategoryCollection> $repository
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
@@ -58,6 +58,8 @@ class CategoryIndexer extends EntityIndexer
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly MessageBusInterface $messageBus,
         private readonly EntityIndexer $productIndexer,
+        private readonly EntityIndexerRegistry $indexerRegistry,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
     }
 
@@ -165,7 +167,7 @@ class CategoryIndexer extends EntityIndexer
         $childCountOnlyIds = array_values(array_unique($parentIds));
         $ids = array_unique(array_merge($ids, $children, $parentIds));
 
-        $chunks = \array_chunk($ids, self::UPDATE_IDS_CHUNK_SIZE);
+        $chunks = \array_chunk($ids, $this->indexingBatchSize);
         $idsForReturnedMessage = array_shift($chunks);
 
         $updatersSkips = $this->getSkipUpdaters($runAllUpdaters, $parentIdChanged, $nameChanged);
@@ -175,8 +177,8 @@ class CategoryIndexer extends EntityIndexer
             $childrenIndexingMessage->setIndexer($this->getName());
             $childrenIndexingMessage->addSkip(...$updatersSkips);
             $childrenIndexingMessage->setChildCountOnlyIds($childCountOnlyIds);
-            EntityIndexerRegistry::addSkips($childrenIndexingMessage, $event->getContext());
 
+            $this->indexerRegistry->applyIndexingRestrictions($childrenIndexingMessage, $event->getContext());
             $this->messageBus->dispatch($childrenIndexingMessage);
         }
 
@@ -291,13 +293,14 @@ SQL;
             return;
         }
 
-        $skips = array_values(array_diff($this->productIndexer->getOptions(), self::PRODUCT_UPDATERS_AFTER_MOVE));
+        $options = $this->productIndexer->getOptions();
+        $skips = array_values(array_diff($options, self::PRODUCT_UPDATERS_AFTER_MOVE));
 
-        foreach (\array_chunk($this->fetchProductIds($movedCategoryIds), self::UPDATE_IDS_CHUNK_SIZE) as $chunk) {
+        foreach (\array_chunk($this->fetchProductIds($movedCategoryIds), $this->indexingBatchSize) as $chunk) {
             $message = new ProductIndexingMessage($chunk, null, $context);
             $message->setIndexer('product.indexer');
+            $this->indexerRegistry->applyIndexingRestrictions($message, $context, $this->productIndexer);
             $message->addSkip(...$skips);
-            EntityIndexerRegistry::addSkips($message, $context);
 
             $this->messageBus->dispatch($message);
         }
@@ -334,7 +337,7 @@ SQL;
      */
     private function getIterator(?array $offset): IterableQuery
     {
-        return $this->iteratorFactory->createIterator($this->repository->getDefinition(), $offset);
+        return $this->iteratorFactory->createIndexingIterator($this->repository->getDefinition(), $offset);
     }
 
     /**

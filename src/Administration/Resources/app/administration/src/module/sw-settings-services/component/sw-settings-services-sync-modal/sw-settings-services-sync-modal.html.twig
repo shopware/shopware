@@ -25,19 +25,7 @@
         </template>
     </mt-modal>
 
-    <mt-modal-trigger
-        v-if="asButton"
-        as="mt-button"
-        variant="secondary"
-        size="small"
-    >
-        {{ $t('sw-settings-services.general.sync') }}
-    </mt-modal-trigger>
-
-    <mt-modal-trigger
-        v-else
-        as="button"
-    >
+    <mt-modal-trigger as="button">
         {{ $t('sw-settings-services.general.sync') }}
     </mt-modal-trigger>
 </mt-modal-root>

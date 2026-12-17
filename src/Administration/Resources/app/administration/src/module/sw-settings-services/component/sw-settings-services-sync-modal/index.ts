@@ -10,13 +10,6 @@ export default Shopware.Component.wrapComponentConfig({
     name: 'sw-settings-services-sync-modal',
     template,
 
-    props: {
-        asButton: {
-            type: Boolean,
-            default: false,
-        },
-    },
-
     emits: ['sync-started'],
 
     data() {

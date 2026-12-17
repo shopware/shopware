@@ -30,8 +30,7 @@ keys
   sw-settings-services.grant-permissions.label-link-more-information
   sw-settings-services.grant-permissions.title
   sw-settings-services.index.available-services
-  sw-settings-services.index.installation-stalled.description
-  sw-settings-services.index.installation-stalled.title
+  sw-settings-services.index.installation-stalled  {services}  plural/2
   sw-settings-services.index.installing-services-description
   sw-settings-services.index.installing-services-progress  {installed, total}
   sw-settings-services.index.installing-services-title

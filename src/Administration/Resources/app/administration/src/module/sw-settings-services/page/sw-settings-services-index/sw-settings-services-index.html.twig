@@ -154,14 +154,10 @@
                 </mt-banner>
 
                 <div
-                    v-if="installing"
+                    v-if="installing && !installationStalled"
                     class="sw-settings-services-index__installing-card"
-                    :class="{ 'sw-settings-services-index__installing-card--stalled': installationStalled }"
                 >
-                    <div
-                        v-if="!installationStalled"
-                        class="sw-settings-services-index__installing-card-loader"
-                    >
+                    <div class="sw-settings-services-index__installing-card-loader">
                         <mt-loader
                             size="32px"
                             :backdrop="false"
@@ -169,13 +165,7 @@
                     </div>
 
                     <p class="sw-settings-services-index__installing-card-title">
-                        <template v-if="installationStalled">
-                            {{ $t('sw-settings-services.index.installation-stalled.title') }}
-                        </template>
-
-                        <template v-else>
-                            {{ $t('sw-settings-services.index.installing-services-title') }}
-                        </template>
+                        {{ $t('sw-settings-services.index.installing-services-title') }}
                     </p>
 
                     <p
@@ -185,21 +175,18 @@
                         {{ $t('sw-settings-services.index.installing-services-progress', { installed: installedServicesCount, total: availableServices.length }) }}
                     </p>
 
-                    <template v-if="installationStalled">
-                        <p>{{ $t('sw-settings-services.index.installation-stalled.description') }}</p>
-
-                        <div class="sw-settings-services-index__installing-card-actions">
-                            <sw-settings-services-sync-modal
-                                as-button
-                                @sync-started="startInstallationPolling"
-                            />
-                        </div>
-                    </template>
-
-                    <p v-else>
+                    <p>
                         {{ $t('sw-settings-services.index.installing-services-description') }}
                     </p>
                 </div>
+
+                <mt-banner
+                    v-if="stalledServiceNames.length > 0"
+                    class="sw-settings-services-index__installation-stalled-banner"
+                    variant="info"
+                >
+                    {{ $t('sw-settings-services.index.installation-stalled', { services: stalledServiceNames.join(', ') }, stalledServiceNames.length) }}
+                </mt-banner>
 
                 <mt-banner
                     v-if="noServicesAvailable"

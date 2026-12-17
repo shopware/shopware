@@ -44,10 +44,7 @@
         "option-prod": "Oder betreibe den Shop mit {requiredAppEnv}",
         "install-hint": "Führe danach {command} aus, um die Services sofort zu installieren."
       },
-      "installation-stalled": {
-        "title": "Noch nicht alle Shopware Services sind installiert",
-        "description": "Fehlende Services werden im Hintergrund installiert, das kann eine Weile dauern. Synchronisiere, um ihre Installation jetzt zu starten."
-      },
+      "installation-stalled": "{services} ist noch nicht installiert. Shopware versucht es im Hintergrund erneut, oder nutze Synchronisieren, um es sofort zu versuchen. | {services} sind noch nicht installiert. Shopware versucht es im Hintergrund erneut, oder nutze Synchronisieren, um es sofort zu versuchen.",
       "no-services-available": "Für diesen Shop sind momentan keine Shopware Services verfügbar."
     },
     "service-card": {

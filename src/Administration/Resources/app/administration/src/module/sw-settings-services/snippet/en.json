@@ -44,10 +44,7 @@
         "option-prod": "Or run the shop with {requiredAppEnv}",
         "install-hint": "Afterwards, run {command} to install the services right away."
       },
-      "installation-stalled": {
-        "title": "Not all Shopware Services are installed yet",
-        "description": "Missing services are installed in the background, which can take a while. Sync to start their installation now."
-      },
+      "installation-stalled": "{services} isn't installed yet. Shopware tries again in the background, or use Sync to try right away. | {services} aren't installed yet. Shopware tries again in the background, or use Sync to try right away.",
       "no-services-available": "There are no Shopware Services available for this shop at the moment."
     },
     "service-card": {

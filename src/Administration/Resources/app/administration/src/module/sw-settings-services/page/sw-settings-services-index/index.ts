@@ -121,6 +121,14 @@ export default Shopware.Component.wrapComponentConfig({
             return this.pendingServices.length > 0;
         },
 
+        stalledServiceNames(): string[] {
+            if (!this.installing || !this.installationStalled) {
+                return [];
+            }
+
+            return this.pendingServices.map((service) => service.name);
+        },
+
         noServicesAvailable(): boolean {
             if (this.config?.disabled || this.loadingError !== '') {
                 return false;

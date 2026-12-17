@@ -44044,10 +44044,7 @@
         "sw-settings-services.index.available-services": [
             "sw-settings-services"
         ],
-        "sw-settings-services.index.installation-stalled.description": [
-            "sw-settings-services"
-        ],
-        "sw-settings-services.index.installation-stalled.title": [
+        "sw-settings-services.index.installation-stalled": [
             "sw-settings-services"
         ],
         "sw-settings-services.index.installing-services-description": [

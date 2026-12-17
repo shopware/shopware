@@ -39,7 +39,8 @@
         }
     }
 
-    .sw-settings-services-index__registry-error-banner {
+    .sw-settings-services-index__registry-error-banner,
+    .sw-settings-services-index__installation-stalled-banner {
         margin-bottom: var(--scale-size-24);
     }
 

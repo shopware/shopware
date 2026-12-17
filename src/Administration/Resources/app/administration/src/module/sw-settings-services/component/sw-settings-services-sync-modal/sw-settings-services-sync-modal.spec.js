@@ -1,17 +1,9 @@
 import { mount } from '@vue/test-utils';
-import {
-    MtButton,
-    MtModal,
-    MtModalClose,
-    MtModalAction,
-    MtModalTrigger,
-    MtModalRoot,
-} from '@shopware-ag/meteor-component-library';
+import { MtModal, MtModalClose, MtModalAction, MtModalTrigger, MtModalRoot } from '@shopware-ag/meteor-component-library';
 import SwSettingsServicesSyncModal from './index';
 
-const createWrapper = async (props = {}) => {
+const createWrapper = async () => {
     return mount(SwSettingsServicesSyncModal, {
-        props,
         global: {
             stubs: {
                 'mt-modal': MtModal,
@@ -63,15 +55,6 @@ describe('src/module/sw-settings-services/component/sw-settings-services-sync-mo
             message: 'sw-settings-services.sync-modal.sync-started',
         });
         expect(syncModal.getComponent(MtModal).findComponent(MtModalClose).exists()).toBe(false);
-    });
-
-    it('can open the modal from a button', async () => {
-        const syncModal = await createWrapper({ asButton: true });
-        await flushPromises();
-
-        const trigger = syncModal.getComponent(MtButton);
-        expect(trigger.props('variant')).toBe('secondary');
-        expect(trigger.text()).toBe('sw-settings-services.general.sync');
     });
 
     it('shows a notification and tells the page nothing if the sync cannot be queued', async () => {

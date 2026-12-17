@@ -41,6 +41,7 @@ computed
   servicesEnabled: boolean  [private]
   servicesSetting: string  [private]
   servicesWithAccountRequirement: ServiceWithShopwareAccountRequirement[]  [private]
+  stalledServiceNames: string[]  [private]
 
 methods
   activateServices(): Promise<any>  [private]

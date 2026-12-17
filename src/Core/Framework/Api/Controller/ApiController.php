@@ -544,7 +544,7 @@ class ApiController extends AbstractController
         if ($association instanceof ManyToManyAssociationField) {
             // fetch inverse association definition for filter
             $reverse = $definition->getFields()->firstWhere(
-                static fn (Field $field) => $field instanceof ManyToManyAssociationField && $association->getMappingDefinition() === $field->getMappingDefinition()
+                static fn (Field $field): bool => $field instanceof ManyToManyAssociationField && $association->getMappingDefinition() === $field->getMappingDefinition()
             );
 
             // contains now the inverse side association: category.products

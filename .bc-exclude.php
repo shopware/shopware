@@ -140,6 +140,11 @@ return [
         // Contravariant widening so the filter also accepts PartialEntity media from partial listing loading
         preg_quote('The parameter $media of Shopware\Storefront\Framework\Twig\Extension\UrlEncodingTwigFilter#encodeMediaUrl() changed from', '/'),
 
+        // Contravariant widening: the event now also accepts the UserRecoveryStruct that replaces the
+        // deprecated user_recovery entity. Every existing caller keeps working, the entity arm is
+        // deprecated for v6.8.0 (see the #[ParameterTypeNarrowing] attribute on the constructor).
+        preg_quote('CHANGED: The parameter $userRecovery of Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent#__construct() changed from Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity', '/'),
+
         // Experimental MCP feature (gated behind the MCP_SERVER flag, all MCP classes are
         // @experimental stableVersion:v6.8.0). The MCP rate-limit route was split per API
         // scope, replacing the single RateLimiter::MCP constant with MCP_ADMIN_API /
@@ -205,6 +210,36 @@ return [
         $entityExclusions('Shopware\Core\Content\Cms\CmsPageEntity', [
             ['default', 'NULL', 'false', ['locked']],
             ['association', 'Shopware\Core\Content\Cms\CmsPageCollection', 'Shopware\Core\System\SalesChannel\SalesChannelCollection', ['homeSalesChannels']],
+        ]),
+        $entityExclusions('Shopware\Core\Content\Flow\FlowEntity', [
+            ['property', 'string', null, ['description']],
+        ]),
+        $entityExclusions('Shopware\Core\Content\ImportExport\Aggregate\ImportExportFile\ImportExportFileEntity', [
+            ['property', 'int', null, ['size']],
+        ]),
+        $entityExclusions('Shopware\Core\Content\ImportExport\ImportExportProfileEntity', [
+            ['property', 'string', null, ['label']],
+        ]),
+        $entityExclusions('Shopware\Core\Content\MailTemplate\Aggregate\MailTemplateType\MailTemplateTypeEntity', [
+            ['property', 'string', null, ['name']],
+        ]),
+        $entityExclusions('Shopware\Core\Content\Product\ProductEntity', [
+            ['property', 'Shopware\Core\Content\Product\Aggregate\ProductPrice\ProductPriceCollection', null, ['prices']],
+        ]),
+        $entityExclusions('Shopware\Core\Framework\App\Aggregate\FlowAction\AppFlowActionEntity', [
+            ['property', 'string', null, ['label']],
+            ['property', 'array', null, ['parameters', 'config', 'headers', 'requirements']],
+        ]),
+        $entityExclusions('Shopware\Core\Framework\App\AppEntity', [
+            ['default', 'NULL', 'true', ['allowDisable']],
+            ['default', 'NULL', 'false', ['active', 'configurable']],
+            ['default', 'NULL', var_export([], true), ['modules', 'cookies']],
+            ['default', 'NULL', '0', ['templateLoadPriority']],
+            ['property', 'array', null, ['modules', 'cookies']],
+        ]),
+        $entityExclusions('Shopware\Core\Framework\Plugin\PluginEntity', [
+            ['default', 'NULL', 'false', ['active', 'managedByComposer']],
+            ['property', 'string', null, ['label']],
         ]),
         $entityExclusions('Shopware\Core\System\Country\CountryEntity', [
             ['default', 'NULL', '1', ['position']],

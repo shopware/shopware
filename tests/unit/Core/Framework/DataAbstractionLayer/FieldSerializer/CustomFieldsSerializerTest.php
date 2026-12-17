@@ -175,7 +175,7 @@ class CustomFieldsSerializerTest extends TestCase
             'json' => new JsonField('json', 'json'),
         ];
         $attributeService = static::createStub(CustomFieldService::class);
-        $attributeService->method('getCustomField')->willReturnCallback(static fn (string $name) => $fields[$name]);
+        $attributeService->method('getCustomField')->willReturnCallback(static fn (string $name): IntField|BoolField|DateTimeField|JsonField => $fields[$name]);
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $validator = static::createStub(ValidatorInterface::class);
         $serializers = [
@@ -184,7 +184,7 @@ class CustomFieldsSerializerTest extends TestCase
             DateTimeFieldSerializer::class => new DateTimeFieldSerializer($validator, $registry),
             JsonFieldSerializer::class => new JsonFieldSerializer($validator, $registry),
         ];
-        $registry->method('getSerializer')->willReturnCallback(static fn (string $class) => $serializers[$class]);
+        $registry->method('getSerializer')->willReturnCallback(static fn (string $class): IntFieldSerializer|BoolFieldSerializer|DateTimeFieldSerializer|JsonFieldSerializer => $serializers[$class]);
         $serializer = new CustomFieldsSerializer($registry, $validator, $attributeService);
         $field = $this->customFieldsField();
         $input = ['count' => '12', 'enabled' => 1, 'date' => '2026-01-02T03:04:05+00:00', 'json' => ['fraction' => 1.0, 'null' => null]];

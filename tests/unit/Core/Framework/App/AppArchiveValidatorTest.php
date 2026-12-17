@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\App;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\AppArchiveValidator;
 use Shopware\Core\Framework\App\Exception\AppArchiveValidationFailure;
@@ -59,6 +60,22 @@ class AppArchiveValidatorTest extends TestCase
         $validator->validate($archive, 'TestApp');
     }
 
+    public function testExceptionIsThrownWhenAnEntryOfTheArchiveCannotBeRead(): void
+    {
+        $archive = new class extends \ZipArchive {
+            public function statIndex(int $index, int $flags = 0): array|false
+            {
+                return false;
+            }
+        };
+        $archive->open(__DIR__ . '/_fixtures/FileTraversal.zip', \ZipArchive::RDONLY);
+        static::assertGreaterThan(0, $archive->numFiles);
+
+        $this->expectExceptionObject(AppArchiveValidationFailure::appEmpty());
+
+        (new AppArchiveValidator())->validate($archive);
+    }
+
     public function testExceptionIsThrownOnDirectoryTraversal(): void
     {
         $archive = $this->openArchive('FileTraversal.zip');
@@ -70,22 +87,20 @@ class AppArchiveValidatorTest extends TestCase
         $validator->validate($archive, 'TestApp');
     }
 
+    #[DoesNotPerformAssertions]
     public function testWithValidArchive(): void
     {
         $archive = $this->openArchive('App.zip');
         $validator = new AppArchiveValidator();
 
-        $this->expectNotToPerformAssertions();
-
         $validator->validate($archive, 'TestApp');
     }
 
+    #[DoesNotPerformAssertions]
     public function testWithValidArchiveWithoutExpectedName(): void
     {
         $archive = $this->openArchive('App.zip');
         $validator = new AppArchiveValidator();
-
-        $this->expectNotToPerformAssertions();
 
         $validator->validate($archive);
     }

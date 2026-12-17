@@ -750,7 +750,7 @@ class VersioningTest extends TestCase
         $products = $this->connection->fetchAllAssociative('SELECT * FROM product WHERE id = :id', ['id' => Uuid::fromHexToBytes($productId)]);
         static::assertCount(2, $products);
 
-        $versions = array_map(static fn (array $item) => Uuid::fromBytesToHex($item['version_id']), $products);
+        $versions = array_map(static fn (array $item): string => Uuid::fromBytesToHex($item['version_id']), $products);
 
         static::assertContains(Defaults::LIVE_VERSION, $versions);
         static::assertContains($versionId, $versions);
@@ -804,7 +804,7 @@ class VersioningTest extends TestCase
         );
         static::assertCount(2, $products);
 
-        $versions = array_map(static fn (array $item) => Uuid::fromBytesToHex($item['version_id']), $products);
+        $versions = array_map(static fn (array $item): string => Uuid::fromBytesToHex($item['version_id']), $products);
 
         static::assertContains(Defaults::LIVE_VERSION, $versions);
         static::assertContains($versionId, $versions);
@@ -1032,7 +1032,7 @@ class VersioningTest extends TestCase
         // Merge changelog belongs to the target version.
         $mergeChangelog = array_values(array_filter(
             $changelog,
-            static fn (array $row) => ($row['payload']['ean'] ?? null) === 'source-version'
+            static fn (array $row): bool => ($row['payload']['ean'] ?? null) === 'source-version'
         ));
 
         static::assertCount(1, $mergeChangelog);
@@ -2503,7 +2503,7 @@ class VersioningTest extends TestCase
             ]
         );
 
-        return array_map(static function (array $row) {
+        return array_map(static function (array $row): array {
             $row['entity_id'] = json_decode((string) $row['entity_id'], true, 512, \JSON_THROW_ON_ERROR);
             $row['payload'] = json_decode((string) $row['payload'], true, 512, \JSON_THROW_ON_ERROR);
 
@@ -2532,7 +2532,7 @@ class VersioningTest extends TestCase
             ]
         );
 
-        return array_map(static function (array $row) {
+        return array_map(static function (array $row): array {
             $row['entity_id'] = json_decode((string) $row['entity_id'], true, 512, \JSON_THROW_ON_ERROR);
             $row['payload'] = json_decode((string) $row['payload'], true, 512, \JSON_THROW_ON_ERROR);
 
@@ -2561,7 +2561,7 @@ class VersioningTest extends TestCase
             ]
         );
 
-        return array_map(static function (array $row) {
+        return array_map(static function (array $row): array {
             $row['entity_id'] = json_decode((string) $row['entity_id'], true, 512, \JSON_THROW_ON_ERROR);
             $row['payload'] = json_decode((string) $row['payload'], true, 512, \JSON_THROW_ON_ERROR);
 

@@ -111,4 +111,34 @@ class RuleConfigTest extends TestCase
         static::assertSame('datetime', $field['type']);
         static::assertSame('bar', $field['config']['someConfig']);
     }
+
+    public function testTimeFieldConfig(): void
+    {
+        $ruleConfig = new RuleConfig();
+
+        $ruleConfig->timeField('foo', [
+            'someConfig' => 'bar',
+        ]);
+
+        static::assertSame([
+            'name' => 'foo',
+            'type' => 'time',
+            'config' => ['someConfig' => 'bar'],
+        ], $ruleConfig->getField('foo'));
+    }
+
+    public function testTimezoneFieldConfig(): void
+    {
+        $ruleConfig = new RuleConfig();
+
+        $ruleConfig->timezoneField('foo', [
+            'someConfig' => 'bar',
+        ]);
+
+        static::assertSame([
+            'name' => 'foo',
+            'type' => 'timezone',
+            'config' => ['someConfig' => 'bar'],
+        ], $ruleConfig->getField('foo'));
+    }
 }

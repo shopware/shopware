@@ -1146,6 +1146,7 @@ A break made on purpose needs an entry in `public-api-accepted-breaks.json` besi
 ```
 
 Only the entries a change adds accept its breaks, so an old entry never accepts a later break.
+To break the same element on purpose again, add an entry with a new reason, or replace the old one.
 The check lists an accepted break under `Allowed`, with its reason after `Accepted:`.
 An added entry that names no break of the change fails the check, as does an entry without one of the three keys.
 The compare page only applies the entries when it shows a stored report, not when it compares in the browser.

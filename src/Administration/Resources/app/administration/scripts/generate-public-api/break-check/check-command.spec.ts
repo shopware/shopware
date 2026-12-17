@@ -168,6 +168,29 @@ describe('scripts/generate-public-api/break-check/check-command', () => {
             expect(check(earlier, head).exitCode).toBe(1);
         });
 
+        /**
+         * The old entry on the base hid the new one, because an entry counted as added only for a new rule and element.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/24403
+         */
+        it.each([
+            ['beside the old entry', ['Agreed in #1', 'Agreed in #2']],
+            ['instead of the old entry', ['Agreed in #2']],
+        ])('accepts a second break of the same element with a new reason %s', (_, reasons) => {
+            const earlier = example.commit('feat: bring the title back', {
+                ...cardTemplate(WITH_TITLE),
+                ...acceptedBreaks([{ rule: 'block_missing', element: TITLE_BLOCK, reason: 'Agreed in #1' }]),
+            });
+            const head = example.commit('feat: remove the title again', {
+                ...cardTemplate(WITHOUT_TITLE),
+                ...acceptedBreaks(reasons.map((reason) => ({ rule: 'block_missing', element: TITLE_BLOCK, reason }))),
+            });
+            const { output, exitCode } = check(earlier, head);
+
+            expect(exitCode).toBe(0);
+            expect(output).toContain('    Accepted: Agreed in #2\n');
+        });
+
         /** @behavior */
         it('fails on an entry that names no break of the change', () => {
             const head = example.commit('chore: accept a break', {

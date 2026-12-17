@@ -3,7 +3,8 @@
  *
  * Breaks that a team decided to make on purpose. Each entry of `public-api-accepted-breaks.json` names the rule
  * and the element of one break and says why it is accepted. The file has a code owner, so an entry needs their
- * review. Only entries that the change adds accept a break, so an old entry never accepts a later one.
+ * review. Only entries that the change adds accept a break, so an old entry never accepts a later one. An entry
+ * with a new reason counts as added, so an element can be broken on purpose again.
  */
 import type { CommitComparison, DetailedFinding } from './comparison';
 import type { Finding } from './finding';
@@ -58,10 +59,14 @@ function keyOf({ rule, element }: Pick<Finding, 'rule' | 'element'>): string {
     return `${rule} ${element}`;
 }
 
-function addedReasons(base: AcceptedBreak[], head: AcceptedBreak[]): Map<string, string> {
-    const known = new Set(base.map(keyOf));
+function entryOf(entry: AcceptedBreak): string {
+    return `${keyOf(entry)} ${entry.reason}`;
+}
 
-    return new Map(head.filter((entry) => !known.has(keyOf(entry))).map((entry) => [keyOf(entry), entry.reason]));
+function addedReasons(base: AcceptedBreak[], head: AcceptedBreak[]): Map<string, string> {
+    const known = new Set(base.map(entryOf));
+
+    return new Map(head.filter((entry) => !known.has(entryOf(entry))).map((entry) => [keyOf(entry), entry.reason]));
 }
 
 /**

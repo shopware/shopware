@@ -61,7 +61,7 @@ return $config
     ->ignoreErrorsOnPackage('shopware/conflicts', [ErrorType::UNUSED_DEPENDENCY])
 
     /** Used by 3rd party libraries */
-    ->ignoreErrorsOnExtensions(['ext-sodium', 'ext-xml'], [ErrorType::UNUSED_DEPENDENCY])
+    ->ignoreErrorsOnExtensions(['ext-xml'], [ErrorType::UNUSED_DEPENDENCY])
 
     /** Only used if `function_exists` is successful @see \Shopware\Core\Framework\Plugin\ExtensionExtractor */
     ->ignoreErrorsOnExtension('ext-apcu', [ErrorType::SHADOW_DEPENDENCY])

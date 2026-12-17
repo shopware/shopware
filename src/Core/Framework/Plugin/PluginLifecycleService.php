@@ -702,15 +702,11 @@ class PluginLifecycleService
             throw PluginException::failedKernelReboot();
         }
 
-        // Symfony 8 empties the old container on reboot, so its lazy services that were not used yet cannot be created anymore.
-        // Replace the lazy config service with the one of the new container.
-        // @deprecated tag:v6.8.0 - remove the check, Symfony 8 always empties the old container
-        if (!$this->container->initialized('kernel')) {
-            $this->systemConfigService = $newContainer->get(SystemConfigService::class);
-        }
-
         $this->container = $newContainer;
         $this->eventDispatcher = $newContainer->get('event_dispatcher');
+        // Symfony 8 empties the old container on reboot.
+        // Lazy services that were not used yet and depend on the synthetic kernel can no longer be created from it.
+        $this->systemConfigService = $newContainer->get(SystemConfigService::class);
     }
 
     private function clearEntityExtensions(string $pluginNamespace): void

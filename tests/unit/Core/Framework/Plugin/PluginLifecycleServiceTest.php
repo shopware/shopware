@@ -4,7 +4,6 @@ namespace Shopware\Tests\Unit\Core\Framework\Plugin;
 
 use Composer\Autoload\ClassLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -546,6 +545,7 @@ class PluginLifecycleServiceTest extends TestCase
         // mock replaced event dispatcher like it is during plugin deactivation & kernel reboot
         $replacedEventDispatcher = new CollectingEventDispatcher();
         $this->container->set('event_dispatcher', $replacedEventDispatcher);
+        $this->container->set(SystemConfigService::class, static::createStub(SystemConfigService::class));
 
         $pluginLifecycleService->uninstallPlugin($plugin, Context::createDefaultContext());
 
@@ -740,7 +740,7 @@ class PluginLifecycleServiceTest extends TestCase
         $kernelMock = $this->createMock(Kernel::class);
         $containerMock = static::createStub(Container::class);
         $containerMock->method('getParameter')->willReturn('tmp');
-        $containerMock->method('get')->willReturn($this->eventDispatcher);
+        $containerMock->method('get')->willReturnCallback(fn (string $id): object => $id === SystemConfigService::class ? static::createStub(SystemConfigService::class) : $this->eventDispatcher);
         $kernelMock->method('getContainer')->willReturn($containerMock);
 
         $kernelMock->expects($this->once())->method('reboot');
@@ -929,7 +929,7 @@ class PluginLifecycleServiceTest extends TestCase
         $kernelMock = static::createStub(Kernel::class);
         $containerMock = static::createStub(Container::class);
         $containerMock->method('getParameter')->willReturn('tmp');
-        $containerMock->method('get')->willReturn($this->eventDispatcher);
+        $containerMock->method('get')->willReturnCallback(fn (string $id): object => $id === SystemConfigService::class ? static::createStub(SystemConfigService::class) : $this->eventDispatcher);
         $kernelMock->method('getContainer')->willReturn($containerMock);
         $this->container->set('kernel', $kernelMock);
         $this->container->set(KernelPluginLoader::class, new FakeKernelPluginLoader(
@@ -948,8 +948,7 @@ class PluginLifecycleServiceTest extends TestCase
         static::assertCount(2, $this->eventDispatcher->getEvents());
     }
 
-    #[DataProvider('kernelRebootProvider')]
-    public function testUninstallOfAnActivePluginDeletesThePluginConfigurationAfterTheKernelReboot(bool $rebootEmptiesTheOldContainer): void
+    public function testUninstallOfAnActivePluginDeletesThePluginConfigurationAfterTheKernelReboot(): void
     {
         $pluginEntityMock = $this->getPluginEntityMock();
         $pluginEntityMock->setInstalledAt(new \DateTime());
@@ -959,11 +958,9 @@ class PluginLifecycleServiceTest extends TestCase
         $this->cacheItemPoolInterfaceMock->method('getItem')->willReturn(new CacheItem());
 
         $injectedSystemConfigService = $this->createMock(SystemConfigService::class);
-        $injectedSystemConfigService->expects($rebootEmptiesTheOldContainer ? $this->never() : $this->once())
-            ->method('deletePluginConfiguration');
+        $injectedSystemConfigService->expects($this->never())->method('deletePluginConfiguration');
         $newSystemConfigService = $this->createMock(SystemConfigService::class);
-        $newSystemConfigService->expects($rebootEmptiesTheOldContainer ? $this->once() : $this->never())
-            ->method('deletePluginConfiguration');
+        $newSystemConfigService->expects($this->once())->method('deletePluginConfiguration');
 
         $newContainer = new Container();
         $newContainer->set('event_dispatcher', $this->eventDispatcher);
@@ -976,11 +973,10 @@ class PluginLifecycleServiceTest extends TestCase
         $kernelMock = static::createStub(Kernel::class);
         // the first call reads the plugin dir before the reboot, the second one takes the rebooted container
         $kernelMock->method('getContainer')->willReturn($oldContainer, $newContainer);
-        if ($rebootEmptiesTheOldContainer) {
-            $kernelMock->method('reboot')->willReturnCallback(static function () use ($oldContainer): void {
-                $oldContainer->reset();
-            });
-        }
+        // Symfony 8 empties the old container on reboot
+        $kernelMock->method('reboot')->willReturnCallback(static function () use ($oldContainer): void {
+            $oldContainer->reset();
+        });
         $oldContainer->set('kernel', $kernelMock);
 
         $this->pluginMock->expects($this->once())->method('uninstall');
@@ -988,13 +984,6 @@ class PluginLifecycleServiceTest extends TestCase
         $this->createService(systemConfigService: $injectedSystemConfigService)->uninstallPlugin($pluginEntityMock, $context);
 
         static::assertNull($pluginEntityMock->getInstalledAt());
-    }
-
-    public static function kernelRebootProvider(): \Generator
-    {
-        yield 'reboot that empties the old container, as Symfony 8 does' => [true];
-        // @deprecated tag:v6.8.0 - remove this case, Symfony 8 always empties the old container
-        yield 'reboot that keeps the old container, as Symfony 7 does' => [false];
     }
 
     public function testDeactivatePluginUpdateException(): void
@@ -1140,7 +1129,7 @@ class PluginLifecycleServiceTest extends TestCase
         $kernelMock = $this->createMock(Kernel::class);
         $containerMock = static::createStub(Container::class);
         $containerMock->method('getParameter')->willReturn('tmp');
-        $containerMock->method('get')->willReturn($this->eventDispatcher);
+        $containerMock->method('get')->willReturnCallback(fn (string $id): object => $id === SystemConfigService::class ? static::createStub(SystemConfigService::class) : $this->eventDispatcher);
         $kernelMock->method('getContainer')->willReturn($containerMock);
 
         $this->container->set('kernel', $kernelMock);

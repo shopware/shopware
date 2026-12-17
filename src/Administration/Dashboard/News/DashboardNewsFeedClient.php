@@ -23,7 +23,6 @@ readonly class DashboardNewsFeedClient
     private const ERROR_TTL = 600;
     private const TIMEOUT = 2.0;
     private const MAX_BYTES = 262144;
-    private const MAX_DEPTH = 16;
     // Plain http is only for loopback hosts, so a developer can serve a fixture feed locally
     private const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
@@ -94,7 +93,7 @@ readonly class DashboardNewsFeedClient
             }
         }
 
-        $feed = json_decode($body, true, self::MAX_DEPTH, \JSON_THROW_ON_ERROR);
+        $feed = json_decode($body, true, 512, \JSON_THROW_ON_ERROR);
         if (!\is_array($feed) || ($feed['version'] ?? null) !== 1 || !\is_array($feed['items'] ?? null) || !array_is_list($feed['items'])) {
             throw DashboardNewsException::unsupportedFeed();
         }

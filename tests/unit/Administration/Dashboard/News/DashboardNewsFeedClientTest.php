@@ -34,6 +34,13 @@ class DashboardNewsFeedClientTest extends TestCase
         static::assertSame(1, $this->requests);
     }
 
+    public function testDeeplyNestedUnknownKeyDoesNotLoseTheFeed(): void
+    {
+        $items = [['id' => 'a', 'addedLater' => json_decode(str_repeat('[', 100) . str_repeat(']', 100))], ['id' => 'b']];
+
+        static::assertSame($items, $this->createClient($this->respondWith($this->createFeedResponse($items)))->getItems());
+    }
+
     public function testRequestsTheFeedWithTimeoutAndWithoutRedirects(): void
     {
         $options = [];

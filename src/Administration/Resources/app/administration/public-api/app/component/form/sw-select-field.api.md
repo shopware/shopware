@@ -5,12 +5,28 @@
 API report of component `sw-select-field` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-select-field  private  ts  [private]
+component sw-select-field  private  ts  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/form/sw-select-field/index.ts  [private]
   template src/app/component/form/sw-select-field/sw-select-field.html.twig  [private]
   visibility-source export  [private]
 
+props
+  deprecated?: boolean  default=false  [private]
+  options?: any[]  [private]
+
+slots
+  default  {}  block=(root)  [private]
+
+methods
+  getSlots(): any  [private]
+
 blocks
   sw_select_field  [private]
+
+crossings
+  v-if  sw_select_field -> (root)  [private]
+
+notes
+  dynamic-slot name  [private]
 ```

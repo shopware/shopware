@@ -10,9 +10,28 @@ component sw-settings-search-search-behaviour  public  js
   source src/module/sw-settings-search/component/sw-settings-search-search-behaviour/index.js
   template src/module/sw-settings-search/component/sw-settings-search-search-behaviour/sw-settings-search-search-behaviour.html.twig
 
+inject
+  acl
+
+props
+  isLoading?: boolean  default=false
+  searchBehaviourConfigs?: object  default=factory
+
+data
+  max: any
+  min: any
+
+computed
+  conditionsOptions: any
+
 blocks
   sw_settings_search_search_behaviour
     sw_settings_search_search_behaviour_condition
     sw_settings_search_search_behaviour_search_term_length
     sw_settings_search_search_behaviour_title
+
+position-ids
+  sw-settings-search-search-behaviour  card  host=mt-card  block=sw_settings_search_search_behaviour
+  sw-settings-search-search-behaviour__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_search_behaviour
+  sw-settings-search-search-behaviour__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_search_search_behaviour
 ```

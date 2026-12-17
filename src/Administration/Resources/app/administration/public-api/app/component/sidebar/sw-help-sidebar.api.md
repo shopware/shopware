@@ -5,11 +5,40 @@
 API report of component `sw-help-sidebar` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-help-sidebar  private  ts  [private]
+component sw-help-sidebar  private  ts  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/sidebar/sw-help-sidebar/index.ts  [private]
   template src/app/component/sidebar/sw-help-sidebar/sw-help-sidebar.html.twig  [private]
   visibility-source export  [private]
+
+inject
+  shortcutService  [private]
+
+props
+  focusTrigger?: number  default=0  [private]
+  selector?: string  default='body'  [private]
+
+data
+  viewportWidth: any  [private]
+
+computed
+  shortcutTooltipContent: string  [private]
+  shortcutTooltipKeys: ShortcutKeyLabel[]  [private]
+  showHelpSidebar: boolean  [private]
+  showShortcutButton: boolean  [private]
+
+methods
+  beforeUnmountComponent(): void  [private] [private]
+  closeHelpSidebar(): void  [private]
+  createdComponent(): void  [private]
+  escKey(event: KeyboardEvent): void  [private] [private]
+  getHelpSidebarContainer(): HTMLElement | null  [private]
+  mountedComponent(): void  [private] [private]
+  mouseDown(event: MouseEvent): void  [private] [private]
+  openShortcutModal(): void  [private]
+  setFocusToSidebar(): void  [private]
+  unmountedComponent(): void  [private]
+  updateViewportWidth(): void  [private]
 
 blocks
   sw_help_sidebar  [private]
@@ -17,4 +46,10 @@ blocks
       sw_help_sidebar_support_create_support_request  [private]
       sw_help_sidebar_support_documentation  [private]
       sw_help_sidebar_support_placeholder  [private]
+
+position-ids
+  sw-help-sidebar__navigation  componentSection  host=sw-extension-component-section  block=sw_help_sidebar  [public]
+
+refs
+  container  -> div  block=sw_help_sidebar  [private]
 ```

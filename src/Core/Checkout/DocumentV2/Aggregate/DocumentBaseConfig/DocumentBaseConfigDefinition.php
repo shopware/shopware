@@ -90,6 +90,7 @@ class DocumentBaseConfigDefinition extends EntityDefinition
             (new BoolField('display_company_address', 'displayCompanyAddress'))->setDescription('Whether to display the company address.'),
             (new BoolField('display_return_address', 'displayReturnAddress'))->setDescription('Whether to display the return address.'),
             (new BoolField('display_customer_vat_id', 'displayCustomerVatId'))->setDescription('Whether to display the customer VAT ID.'),
+            (new BoolField('display_in_customer_account', 'displayInCustomerAccount'))->setDescription('Whether documents of this type are shown in the customer account once sent.'),
             (new CustomFields())->addFlags(new ApiAware())->setDescription('Additional fields that offer a possibility to add own fields for the different program-areas.'),
             (new CreatedAtField())->addFlags(new ApiAware()),
 

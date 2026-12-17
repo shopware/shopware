@@ -268,7 +268,7 @@ class AvailableCombinationLoaderTest extends TestCase
             'stock' => 10,
             'active' => true,
             'parentId' => $productId,
-            'options' => array_map(static fn (array $group) => ['id' => $group[0]], $optionIds),
+            'options' => array_map(static fn (array $group): array => ['id' => $group[0]], $optionIds),
         ];
 
         $this->productRepository->create([$product, $variant], $context);

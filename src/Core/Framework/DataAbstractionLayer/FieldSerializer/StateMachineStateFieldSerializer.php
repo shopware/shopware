@@ -5,11 +5,11 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StateMachineStateField;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\InsertCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\DataStack\KeyValuePair;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 
@@ -37,7 +37,7 @@ class StateMachineStateFieldSerializer extends FkFieldSerializer
 
         // Allow the change of the stateMachineState if the scope is one of the allowed ones.
         $scope = $parameters->getContext()->getContext()->getScope();
-        if (\in_array($scope, $field->getAllowedWriteScopes(), true)) {
+        if (\in_array($scope, $field->getAllowedWriteScopes(), true) || $this->isQueuedForInsert($existence, $parameters)) {
             return parent::encode($field, $existence, $data, $parameters);
         }
 
@@ -48,7 +48,7 @@ class StateMachineStateFieldSerializer extends FkFieldSerializer
             '{{ scope }}' => $scope,
         ];
 
-        throw new WriteConstraintViolationException(new ConstraintViolationList([
+        throw DataAbstractionLayerException::invalidWriteConstraintViolation(new ConstraintViolationList([
             new ConstraintViolation(
                 str_replace(array_keys($messageParameters), array_values($messageParameters), $messageTemplate),
                 $messageTemplate,
@@ -58,5 +58,25 @@ class StateMachineStateFieldSerializer extends FkFieldSerializer
                 $data->getValue()
             ),
         ]), $parameters->getPath());
+    }
+
+    /**
+     * An entity whose insert is still queued in the same write is not stored yet, so it is created, not changed.
+     * The clone overwrite validation relies on this, as it extracts the overwrites against the queued clone.
+     */
+    private function isQueuedForInsert(EntityExistence $existence, WriteParameterBag $parameters): bool
+    {
+        $entityName = $existence->getEntityName();
+        if ($entityName === null) {
+            return false;
+        }
+
+        foreach ($parameters->getCommandQueue()->getCommands()[$entityName] ?? [] as $command) {
+            if ($command instanceof InsertCommand && $command->getEntityExistence()->getPrimaryKey() === $existence->getPrimaryKey()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

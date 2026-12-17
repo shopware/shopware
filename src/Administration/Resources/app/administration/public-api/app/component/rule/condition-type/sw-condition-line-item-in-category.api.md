@@ -5,11 +5,32 @@
 API report of component `sw-condition-line-item-in-category` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-condition-line-item-in-category  public  js
+component sw-condition-line-item-in-category  public  js  [deprecated tag:v6.8.0]
   extends sw-condition-base-line-item
   registered src/app/component/index.ts
   source src/app/component/rule/condition-type/sw-condition-line-item-in-category/index.js
   template src/app/component/rule/condition-type/sw-condition-line-item-in-category/sw-condition-line-item-in-category.html.twig
+
+inject
+  feature
+  repositoryFactory
+
+slots
+  result-description-property  { ...{ item } }  block=sw_condition_line_item_in_category_field_description
+
+data
+  categories: any
+  inputKey: any
+
+computed
+  categoryIds: any
+  categoryRepository: any
+  operators: any
+
+methods
+  createdComponent(): Promise<any>
+  getCategoryBreadcrumb(category: any): any
+  setCategoryIds(categories: any): any
 
 blocks
   sw_condition_base  [inherited]
@@ -20,12 +41,12 @@ blocks
         sw_condition_base_field_delete_action  [inherited]
       sw_condition_base_field_condition  [inherited]
       sw_condition_value_before_content  [inherited]
-      sw_condition_value_content  [replaced]
+      sw_condition_value_content  [replaced] [after v-if]
         sw_condition_line_item_in_category_field_identifiers
-          sw_condition_line_item_in_category_field_result_item
-            sw_condition_line_item_in_category_field_description
-              sw_condition_line_item_in_category_field_description_default
-            sw_condition_line_item_in_category_field_result_item_content
+          sw_condition_line_item_in_category_field_result_item  [scope: addItem, descriptionPosition, displayLabelProperty, highlightSearchTerm, index, isSelected, isSelectionDisabled, item, searchTerm]
+            sw_condition_line_item_in_category_field_description  [scope: addItem, descriptionPosition, displayLabelProperty, highlightSearchTerm, index, isSelected, isSelectionDisabled, item, searchTerm]
+              sw_condition_line_item_in_category_field_description_default  [scope: addItem, descriptionPosition, displayLabelProperty, highlightSearchTerm, index, isSelected, isSelectionDisabled, item, searchTerm]
+            sw_condition_line_item_in_category_field_result_item_content  [scope: addItem, descriptionPosition, displayLabelProperty, highlightSearchTerm, index, isSelected, isSelectionDisabled, item, searchTerm]
         sw_condition_line_item_in_category_field_operator
     sw_condition_base_error  [inherited]
 ```

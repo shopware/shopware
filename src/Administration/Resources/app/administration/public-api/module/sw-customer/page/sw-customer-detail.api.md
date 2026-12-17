@@ -10,6 +10,69 @@ component sw-customer-detail  public  js
   source src/module/sw-customer/page/sw-customer-detail/index.js
   template src/module/sw-customer/page/sw-customer-detail/sw-customer-detail.html.twig
 
+mixins
+  notification, salutation, discard-detail-page-changes
+
+inject
+  acl
+  companyAccountNameFieldsService
+  customerGroupRegistrationService
+  customerValidationService
+  customerVatIdService
+  feature
+  repositoryFactory
+
+provide
+  loadCustomer: any
+
+props
+  customerId: string
+
+data
+  companyNamesRequired: any
+  customer: any
+  customerAddressCustomFieldSets: any
+  customerCustomFieldSets: any
+  errorEmailCustomer: any
+  isLoading: any
+  isSaveSuccessful: any
+
+computed
+  addressesRoute: any
+  contactPersonRequired: any
+  customerDetailTabs: any
+  customerRepository: any
+  defaultCriteria: any
+  editMode: any
+  emailHasChanged: any
+  generalRoute: any
+  identifier: any
+  ordersRoute: any
+  salutationCriteria: any
+  salutationRepository: any
+  validCompanyField: any
+  validContactPersonFields: any
+
+methods
+  abortOnLanguageChange(): any
+  acceptCustomerGroupRegistration(): any
+  createErrorMessageForCompanyField(): any
+  createErrorMessageForContactPerson(): any
+  createdComponent(): Promise<any>
+  declineCustomerGroupRegistration(): any
+  getDefaultSalutation(): Promise<any>
+  loadCompanyNamesRequired(): Promise<any>
+  loadCustomer(): Promise<any>
+  onAbortButtonClick(): Promise<any>
+  onActivateCustomerEditMode(): any
+  onChangeLanguage(languageId: any): any
+  onSave(): Promise<any>
+  saveFinish(): any
+  saveOnLanguageChange(): any
+  validPassword(customer: any): Promise<any>
+  validVatIdField(): Promise<any>
+  validateEmail(): Promise<any>
+
 blocks
   sw_customer_detail
     sw_customer_detail_actions
@@ -29,4 +92,19 @@ blocks
         sw_customer_detail_content_tab_order  [until v6.8.0]
       sw_customer_detail_content_view
     sw_customer_detail_header
+
+crossings
+  v-if  sw_customer_detail_actions_edit -> sw_customer_detail_actions
+
+position-ids
+  sw-customer-detail-tabs  tabs  host=sw-tabs>mt-tabs  block=sw_customer_detail_content_tabs  [until v6.8.0]
+  sw-customer-detail-tabs  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_customer_detail_content_tabs  [until v6.8.0]
+  sw-customer-detail-tabs  tabs  host=mt-tabs  block=sw_customer_detail_content_mt_tabs  [from v6.8.0]
+  sw-customer-detail__before-content  componentSection  host=sw-extension-component-section  block=sw_customer_detail_content
+
+data-sets
+  sw-customer-detail__customer  path=customer
+
+notes
+  unresolved computed ...mapPageErrors(errorConfig)
 ```

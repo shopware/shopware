@@ -152,6 +152,24 @@ function writeCodemodConfig(administrationRoot: string, codemods: EslintCodemod[
     return configPath;
 }
 
+const VITE_CONFIG_NAMES = [
+    'js',
+    'mjs',
+    'cjs',
+    'ts',
+    'mts',
+    'cts',
+].map((extension) => `vite.config.${extension}`);
+
+/** An extension's own Vite config sits next to its `src` folder, so the source folders alone would miss it. */
+function viteConfigFiles(sourceDirectories: string[]): string[] {
+    const administrationDirectories = [...new Set(sourceDirectories.map((directory) => path.dirname(directory)))];
+
+    return administrationDirectories.flatMap((directory) =>
+        VITE_CONFIG_NAMES.map((name) => path.join(directory, name)).filter((file) => fs.existsSync(file)),
+    );
+}
+
 function runEslint(options: {
     administrationRoot: string;
     configPath: string;
@@ -177,7 +195,9 @@ function runEslint(options: {
             // A source folder with only snippets or styles must not abort the run for the other folders.
             '--no-error-on-unmatched-pattern',
             ...(options.fix ? ['--fix'] : []),
-            ...options.sourceDirectories.map((directory) => path.relative(options.extensionRoot, directory) || '.'),
+            ...[...options.sourceDirectories, ...viteConfigFiles(options.sourceDirectories)].map(
+                (entry) => path.relative(options.extensionRoot, entry) || '.',
+            ),
         ],
         { cwd: options.extensionRoot, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
     );
@@ -364,10 +384,13 @@ async function upgradeExtension(
     options: { projectRoot: string; administrationRoot: string; codemods: Codemod[]; optIns: string[]; write: boolean },
 ): Promise<ExtensionUpgrade> {
     const upgrade = emptyUpgrade(project);
+    const codemods = options.codemods.filter(
+        (codemod) => !codemod.skipExtensions?.some((name) => matchesProjectName(project, name)),
+    );
     const isEnabled = (codemod: Codemod) => !codemod.optIn || options.optIns.includes(codemod.id);
-    const enabled = options.codemods.filter(isEnabled);
+    const enabled = codemods.filter(isEnabled);
     // Opt-ins nobody requested only run as a dry probe that the report points out; it must never fail the run.
-    const probed = options.codemods.filter((codemod) => !isEnabled(codemod));
+    const probed = codemods.filter((codemod) => !isEnabled(codemod));
     const context = {
         administrationRoot: options.administrationRoot,
         extensionRoot: path.join(options.projectRoot, project.basePath),
@@ -385,7 +408,7 @@ async function upgradeExtension(
         probe.tallies.forEach((tally, id) => tallies.set(id, { ...tally, manual: [] }));
     }
 
-    upgrade.codemods = options.codemods.map((codemod) => {
+    upgrade.codemods = codemods.map((codemod) => {
         const tally = tallies.get(codemod.id);
 
         return {

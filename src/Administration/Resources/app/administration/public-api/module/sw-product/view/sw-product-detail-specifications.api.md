@@ -10,6 +10,30 @@ component sw-product-detail-specifications  public  js
   source src/module/sw-product/view/sw-product-detail-specifications/index.js
   template src/module/sw-product/view/sw-product-detail-specifications/sw-product-detail-specifications.html.twig
 
+inject
+  acl
+  feature
+  repositoryFactory
+
+data
+  showMediaModal: any
+
+computed
+  customFieldSets: any
+  customFieldsExists: any
+  isDigitalProduct: any
+  isLoading: any
+  loading: any
+  parentProduct: any
+  product: any
+  productStates: any  [deprecated tag:v6.8.0]
+  productType: any
+  showCustomFieldsCard: any
+  showModeSetting: any
+
+methods
+  showProductCard(key: any): any
+
 blocks
   sw_product_detail_specifications
     sw_product_detail_specifications_custom_fields
@@ -19,7 +43,21 @@ blocks
       sw_product_detail_specifications_essential_characteristics_content
     sw_product_detail_specifications_measurement
       sw_product_detail_specifications_measurement_content
-    sw_product_detail_specifications_measures_packaging
+    sw_product_detail_specifications_measures_packaging  [after v-if]
       sw_product_detail_specifications_measures_packaging_content
-    sw_product_detail_specifications_property
+    sw_product_detail_specifications_property  [after v-if]
+
+position-ids
+  sw-product-detail-specifications-custom-fields  card  host=mt-card  block=sw_product_detail_specifications_custom_fields
+  sw-product-detail-specifications-custom-fields__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_custom_fields
+  sw-product-detail-specifications-custom-fields__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_custom_fields
+  sw-product-detail-specifications-essential-characteristics  card  host=mt-card  block=sw_product_detail_specifications_essential_characteristics
+  sw-product-detail-specifications-essential-characteristics__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_essential_characteristics
+  sw-product-detail-specifications-essential-characteristics__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_essential_characteristics
+  sw-product-detail-specifications-measurement  card  host=mt-card  block=sw_product_detail_specifications_measurement
+  sw-product-detail-specifications-measurement__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_measurement
+  sw-product-detail-specifications-measurement__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_measurement
+  sw-product-detail-specifications-measures-packaging  card  host=mt-card  block=sw_product_detail_specifications_measures_packaging
+  sw-product-detail-specifications-measures-packaging__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_measures_packaging
+  sw-product-detail-specifications-measures-packaging__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_specifications_measures_packaging
 ```

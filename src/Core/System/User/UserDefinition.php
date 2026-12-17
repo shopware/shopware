@@ -73,6 +73,7 @@ class UserDefinition extends EntityDefinition
     public function getDefaults(): array
     {
         return [
+            'active' => true,
             'admin' => false,
             'timeZone' => 'UTC',
         ];
@@ -101,11 +102,11 @@ class UserDefinition extends EntityDefinition
             // The regular Admin API CRUD endpoint authorizes elevated admin changes in the controller; direct DAL writes remain write-protected.
             // @see \Shopware\Core\Framework\Api\Controller\UserController
             (new BoolField('admin', 'admin'))->addFlags((new WriteProtected(Context::SYSTEM_SCOPE))->allowWriteThroughAdminApi())->setDescription('Parameter that indicates if the user is an admin.'),
-            (new JsonField('mcp_allowlist', 'mcpAllowlist'))->setDescription(
+            (new JsonField('mcp_allowlist', 'mcpAllowlist'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE))->setDescription(
                 'Optional per-type MCP allowlist for this user. Structured as {tools, resources, prompts} '
                 . 'where each key is null (unrestricted) or a list of allowed names/URIs.'
             ),
-            (new DateTimeField('last_updated_password_at', 'lastUpdatedPasswordAt'))->setDescription('Parameter that indicates when the password was last updated by the user.'),
+            (new DateTimeField('last_updated_password_at', 'lastUpdatedPasswordAt'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE))->setDescription('Parameter that indicates when the password was last updated by the user.'),
             (new TimeZoneField('time_zone', 'timeZone'))->addFlags(new Required())->setDescription('Time configuration in the user\'s profile.'),
             (new CustomFields())->setDescription('Additional fields that offer a possibility to add own fields for the different program-areas.'),
             new ManyToOneAssociationField('locale', 'locale_id', LocaleDefinition::class, 'id', false),

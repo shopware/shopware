@@ -14,12 +14,14 @@ use Shopware\Core\Content\Category\Aggregate\CategoryTranslation\CategoryTransla
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Category\DataAbstractionLayer\CategoryBreadcrumbUpdater;
 use Shopware\Core\Content\Category\DataAbstractionLayer\CategoryIndexer;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\TreeUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\Event\NestedEventCollection;
@@ -63,7 +65,9 @@ class CategoryIndexerTest extends TestCase
             self::getContainer()->get(TreeUpdater::class),
             self::getContainer()->get(CategoryBreadcrumbUpdater::class),
             self::getContainer()->get('event_dispatcher'),
-            $this->messageBus
+            $this->messageBus,
+            self::getContainer()->get(ProductIndexer::class),
+            self::getContainer()->get(EntityIndexerRegistry::class),
         );
     }
 
@@ -78,12 +82,10 @@ class CategoryIndexerTest extends TestCase
         static::assertNotNull($message);
         $this->messageBus->dispatch($message);
 
-        $this->runWorker();
-
         static::assertInstanceOf(TraceableMessageBus::class, $this->messageBus);
         $messages = $this->messageBus->getDispatchedMessages();
 
-        $messagesDispatchedInCategoryIndexer = array_filter($messages, static function ($message) {
+        $messagesDispatchedInCategoryIndexer = array_filter($messages, static function (array $message): bool {
             return $message['caller']['name'] === 'CategoryIndexer.php';
         });
 
@@ -111,7 +113,7 @@ class CategoryIndexerTest extends TestCase
         static::assertInstanceOf(TraceableMessageBus::class, $this->messageBus);
         $messages = $this->messageBus->getDispatchedMessages();
 
-        $messagesDispatchedInCategoryIndexer = array_filter($messages, static function ($message) {
+        $messagesDispatchedInCategoryIndexer = array_filter($messages, static function (array $message): bool {
             return $message['caller']['name'] === 'CategoryIndexer.php';
         });
 

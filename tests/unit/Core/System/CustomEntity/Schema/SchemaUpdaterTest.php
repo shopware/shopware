@@ -5,7 +5,6 @@ namespace Shopware\Tests\Unit\Core\System\CustomEntity\Schema;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
-use Doctrine\DBAL\Types\Type;
 use Doctrine\DBAL\Types\Types;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -31,7 +30,7 @@ class SchemaUpdaterTest extends TestCase
         $schema = new Schema();
 
         $updater = new SchemaUpdater(new CustomEntityNameValidator());
-        $updater->applyCustomEntities($schema, [$entity]);
+        $schema = $updater->applyCustomEntities($schema, [$entity]);
 
         $this->assertColumns($schema, 'custom_entity_empty_entity', ['id', 'created_at', 'updated_at']);
     }
@@ -45,7 +44,7 @@ class SchemaUpdaterTest extends TestCase
         $schema = new Schema();
 
         $updater = new SchemaUpdater(new CustomEntityNameValidator());
-        $updater->applyCustomEntities($schema, [$entity]);
+        $schema = $updater->applyCustomEntities($schema, [$entity]);
 
         $this->assertColumns($schema, 'ce_empty_entity', ['id', 'created_at', 'updated_at']);
     }
@@ -66,8 +65,8 @@ class SchemaUpdaterTest extends TestCase
     {
         $schema = new Schema([
             new Table('product', [
-                new Column('id', Type::getType(Types::BINARY)),
-                new Column('version_id', Type::getType(Types::BINARY)),
+                new Column('id', Types::BINARY),
+                new Column('version_id', Types::BINARY),
             ]),
         ]);
 
@@ -77,7 +76,7 @@ class SchemaUpdaterTest extends TestCase
         ];
 
         $updater = new SchemaUpdater(new CustomEntityNameValidator());
-        $updater->applyCustomEntities($schema, [$customEntity]);
+        $schema = $updater->applyCustomEntities($schema, [$customEntity]);
 
         $this->assertColumns($schema, 'product', ['customentityextensionproduct']);
 
@@ -100,15 +99,15 @@ class SchemaUpdaterTest extends TestCase
 
         $schema = new Schema([
             new Table('product', [
-                new Column('id', Type::getType(Types::BINARY)),
-                new Column('version_id', Type::getType(Types::BINARY)),
+                new Column('id', Types::BINARY),
+                new Column('version_id', Types::BINARY),
             ]),
-            new Table('user', [new Column('id', Type::getType(Types::BINARY))]),
-            new Table('language', [new Column('id', Type::getType(Types::BINARY))]),
+            new Table('user', [new Column('id', Types::BINARY)]),
+            new Table('language', [new Column('id', Types::BINARY)]),
         ]);
 
         $updater = new SchemaUpdater(new CustomEntityNameValidator());
-        $updater->applyCustomEntities($schema, $entities);
+        $schema = $updater->applyCustomEntities($schema, $entities);
 
         $this->assertColumns($schema, 'custom_entity_blog', ['id', 'top_seller_id', 'author_id', 'created_at', 'updated_at', 'position', 'rating']);
         $this->assertColumns($schema, 'custom_entity_blog_comment', ['id', 'created_at', 'updated_at']);
@@ -124,7 +123,7 @@ class SchemaUpdaterTest extends TestCase
         $schema = new Schema();
 
         $updater = new SchemaUpdater(new CustomEntityNameValidator());
-        $updater->applyCustomEntities($schema, $entities);
+        $schema = $updater->applyCustomEntities($schema, $entities);
 
         foreach ($expectedSchema as $tableName => $columns) {
             $this->assertColumns($schema, $tableName, $columns);
@@ -212,7 +211,7 @@ class SchemaUpdaterTest extends TestCase
         $schema = new Schema();
 
         $updater = new SchemaUpdater(new CustomEntityNameValidator());
-        $updater->applyCustomEntities($schema, $entities);
+        $schema = $updater->applyCustomEntities($schema, $entities);
 
         foreach ($expectedNonExistTableNames as $nonExistTableName) {
             // the reference table should not be created if the ignoreMissingReference attribute is true

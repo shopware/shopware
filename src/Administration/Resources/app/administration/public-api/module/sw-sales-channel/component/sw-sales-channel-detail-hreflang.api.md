@@ -10,6 +10,13 @@ component sw-sales-channel-detail-hreflang  public  js
   source src/module/sw-sales-channel/component/sw-sales-channel-detail-hreflang/index.js
   template src/module/sw-sales-channel/component/sw-sales-channel-detail-hreflang/sw-sales-channel-detail-hreflang.html.twig
 
+props
+  disabled?: boolean  default=false
+  salesChannel: any
+
+computed
+  domainCriteria: any
+
 blocks
   sw_sales_channel_detail_hreflang
     sw_sales_channel_detail_hreflang_content
@@ -17,4 +24,9 @@ blocks
       sw_sales_channel_detail_hreflang_content_domain
       sw_sales_channel_detail_hreflang_content_enable
     sw_sales_channel_detail_hreflang_title
+
+position-ids
+  sw-sales-channel-detail-hreflang  card  host=mt-card  block=sw_sales_channel_detail_hreflang
+  sw-sales-channel-detail-hreflang__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_hreflang
+  sw-sales-channel-detail-hreflang__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_hreflang
 ```

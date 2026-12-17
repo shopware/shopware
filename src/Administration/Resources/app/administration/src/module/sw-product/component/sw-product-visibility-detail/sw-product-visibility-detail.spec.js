@@ -49,15 +49,10 @@ async function createWrapper() {
             global: {
                 provide: {},
                 stubs: {
-                    'sw-base-field': await wrapTestComponent('sw-base-field'),
-                    'sw-radio-field': await wrapTestComponent('sw-radio-field'),
                     'sw-grid': await wrapTestComponent('sw-grid'),
                     'sw-pagination': await wrapTestComponent('sw-pagination'),
                     'sw-grid-row': await wrapTestComponent('sw-grid-row'),
                     'sw-grid-column': await wrapTestComponent('sw-grid-column'),
-                    'sw-field-error': {
-                        template: '<div></div>',
-                    },
                     'sw-checkbox-field': true,
                     'router-link': true,
                     'sw-loader': true,
@@ -72,19 +67,6 @@ async function createWrapper() {
 }
 
 describe('src/module/sw-settings-listing/component/sw-product-visibility-detail', () => {
-    beforeAll(() => {
-        global.allowedErrors.push({
-            method: 'warn',
-            msgCheck: (msg) => {
-                if (typeof msg !== 'string') {
-                    return false;
-                }
-
-                return msg.includes('does not exist in given options');
-            },
-        });
-    });
-
     it('should change visibility value', async () => {
         createStateMapper();
         const wrapper = await createWrapper();

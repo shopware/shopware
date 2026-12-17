@@ -5,11 +5,22 @@
 API report of component `sw-condition-line-item-purchase-price` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-condition-line-item-purchase-price  public  js
+component sw-condition-line-item-purchase-price  public  js  [deprecated tag:v6.8.0]
   extends sw-condition-base-line-item
   registered src/app/component/index.ts
   source src/app/component/rule/condition-type/sw-condition-line-item-purchase-price/index.js
   template src/app/component/rule/condition-type/sw-condition-line-item-purchase-price/sw-condition-line-item-purchase-price.html.twig
+
+inject
+  feature
+
+data
+  inputKey: any
+
+computed
+  amount: any
+  isNetOperators: any
+  operators: any
 
 blocks
   sw_condition_base  [inherited]
@@ -20,7 +31,7 @@ blocks
         sw_condition_base_field_delete_action  [inherited]
       sw_condition_base_field_condition  [inherited]
       sw_condition_value_before_content  [inherited]
-      sw_condition_value_content  [replaced]
+      sw_condition_value_content  [replaced] [after v-if]
         sw_condition_line_item_purchase_price_field_amount
         sw_condition_line_item_purchase_price_field_gross_net
         sw_condition_line_item_purchase_price_field_operator

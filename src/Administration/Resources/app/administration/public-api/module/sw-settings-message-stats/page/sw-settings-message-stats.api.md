@@ -11,6 +11,35 @@ component sw-settings-message-stats  private  ts  [private]
   template src/module/sw-settings-message-stats/page/sw-settings-message-stats/sw-settings-message-stats.html.twig  [private]
   visibility-source export  [private]
 
+mixins
+  notification  [private]
+
+inject
+  messageStatsService  [private]
+
+data
+  columns: any  [private]
+  isLoading: any  [private]
+  statsResponse: any  [private]
+
+computed
+  formattedAverageTime: string  [private]
+  formattedProcessedSince: string  [private]
+  hasStats: boolean  [private]
+  isStatsDisabled: boolean  [private]
+  sortedMessageTypeStats: any  [private]
+  statBlocks: any  [private]
+  statsData: any  [private]
+
+methods
+  createdComponent(): any  [private]
+  loadStats(): Promise<any>  [private]
+
 blocks
   sw_settings_message_stats  [private]
+
+position-ids
+  sw-settings-message-stats-overview  card  host=mt-card  block=sw_settings_message_stats  [public]
+  sw-settings-message-stats-overview__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_message_stats  [public]
+  sw-settings-message-stats-overview__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_message_stats  [public]
 ```

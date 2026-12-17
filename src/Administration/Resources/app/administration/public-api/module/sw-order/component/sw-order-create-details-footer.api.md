@@ -5,10 +5,38 @@
 API report of component `sw-order-create-details-footer` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-order-create-details-footer  public  js
+component sw-order-create-details-footer  public  js  [deprecated tag:v6.8.0]
   registered src/module/sw-order/index.js
   source src/module/sw-order/component/sw-order-create-details-footer/index.js
   template src/module/sw-order/component/sw-order-create-details-footer/sw-order-create-details-footer.html.twig
+
+inject
+  swOrderDetailOnLoadingChange
+
+props
+  cart: object
+  customer?: object  default=null
+  isCustomerActive?: boolean  default=false
+
+emits
+  loading-change(...args: any[])
+
+computed
+  context: any
+  currencyRepository: any
+  currentCurrencyId: any
+  defaultSalesChannel: any
+  isCartTokenAvailable: any
+  paymentMethodCriteria: any
+  salesChannelCriteria: any
+  salesChannelId: any
+
+methods
+  getCart(): any
+  getCurrency(): Promise<any>
+  updateContext(): any
+  updateCustomerContext(): any
+  updateOrderContext(): any
 
 blocks
   sw_order_create_details_footer

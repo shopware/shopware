@@ -5,12 +5,23 @@
 API report of component `sw-alert` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-alert  private  ts  [private]
+component sw-alert  private  ts  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/base/sw-alert/index.ts  [private]
   template src/app/component/base/sw-alert/sw-alert.html.twig  [private]
   visibility-source export  [private]
 
+props
+  deprecated?: boolean  default=false  [private]
+
+slots
+  actions  {}  block=(root)  [private]
+  default  {}  block=sw_alert  [private]
+  default  {}  block=(root)  [private]
+
 blocks
   sw_alert  [private]
+
+crossings
+  v-if  sw_alert -> (root)  [private]
 ```

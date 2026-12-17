@@ -4,6 +4,8 @@
 import { mount } from '@vue/test-utils';
 import 'src/module/sw-cms/mixin/sw-cms-element.mixin';
 
+const { CMS } = Shopware.Constants;
+
 const productMock = {
     name: 'Lorem Ipsum dolor',
     productNumber: '1234',
@@ -59,7 +61,7 @@ describe('module/sw-cms/elements/buy-box/component', () => {
             state() {
                 return {
                     currentPage: {
-                        type: 'landingpage',
+                        type: CMS.PAGE_TYPES.LANDING,
                     },
                     currentMappingEntity: null,
                     currentDemoEntity: null,
@@ -75,7 +77,7 @@ describe('module/sw-cms/elements/buy-box/component', () => {
     it('should show skeleton if page type is product page', async () => {
         const wrapper = await createWrapper();
 
-        Shopware.Store.get('cmsPage').currentPage.type = 'product_detail';
+        Shopware.Store.get('cmsPage').currentPage.type = CMS.PAGE_TYPES.PRODUCT_DETAIL;
         await flushPromises();
 
         expect(wrapper.find('.sw-cms-el-buy-box__skeleton').exists()).toBeTruthy();
@@ -108,7 +110,7 @@ describe('module/sw-cms/elements/buy-box/component', () => {
         const wrapper = await createWrapper();
 
         const cmsPageState = Shopware.Store.get('cmsPage');
-        cmsPageState.currentPage.type = 'product_detail';
+        cmsPageState.currentPage.type = CMS.PAGE_TYPES.PRODUCT_DETAIL;
         cmsPageState.currentMappingEntity = 'product';
         cmsPageState.currentDemoEntity = productMock;
 
@@ -122,7 +124,7 @@ describe('module/sw-cms/elements/buy-box/component', () => {
         const wrapper = await createWrapper();
 
         const cmsPageState = Shopware.Store.get('cmsPage');
-        cmsPageState.currentPage.type = 'landingpage';
+        cmsPageState.currentPage.type = CMS.PAGE_TYPES.LANDING;
         cmsPageState.currentMappingEntity = null;
         cmsPageState.currentDemoEntity = productMock;
 

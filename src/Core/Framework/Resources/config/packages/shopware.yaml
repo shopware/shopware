@@ -219,23 +219,27 @@ shopware:
 
     increment:
         user_activity:
+            # supported types: mysql, array, redis
+            # for redis also the shopware.increment.user_activity.config.connection is required to point to a valid redis connection
             type: 'mysql'
 
             # type: 'array'
 
             # type: 'redis'
-            #     config:
-            #         url: 'redis://localhost'
+            # config:
+            #     connection: 'persistent' # name of a connection defined under shopware.redis.connections
 
         # @deprecated tag:v6.8.0, will be removed
         message_queue:
+            # supported types: mysql, array, redis
+            # for redis also the shopware.increment.message_queue.config.connection is required to point to a valid redis connection
             type: 'mysql'
 
             # type: 'array'
 
             # type: 'redis'
-            #     config:
-            #         url: 'redis://localhost'
+            # config:
+            #     connection: 'persistent' # name of a connection defined under shopware.redis.connections
 
     api:
         max_limit: 500
@@ -344,6 +348,17 @@ shopware:
                       interval: '15 minutes'
                     - limit: 20
                       interval: '30 minutes'
+            user_recovery_token: # guesses against an issued recovery token, per client network
+                enabled: true
+                policy: 'time_backoff'
+                reset: '24 hours'
+                limits:
+                    - limit: 10
+                      interval: '1 minute'
+                    - limit: 20
+                      interval: '10 minutes'
+                    - limit: 30
+                      interval: '1 hour'
             contact_form:
                 enabled: true
                 policy: 'time_backoff'
@@ -473,6 +488,7 @@ shopware:
 
     translation:
         use_local_filesystem: false
+        enforce_release_package: false
         scheduled_task:
             enabled: true
 
@@ -503,6 +519,42 @@ shopware:
         max_rule_prices: 100
         versioning:
             expire_days: 30
+        validation:
+            ignored_tables:
+                - admin_elasticsearch_index_task
+                - app_config
+                - app_feature
+                - app_recovery
+                - cart
+                - deleted_apps
+                - migration
+                - sales_channel_api_context
+                - elasticsearch_index_task
+                - increment
+                - messenger_messages
+                - messenger_stats
+                - payment_token
+                - refresh_token
+                - oauth_auth_code
+                - usage_data_entity_deletion
+                - one_time_tasks
+                - invalidation_tags
+                - subscription_cart
+                - oauth_user
+                - theme_runtime_config
+                - consent_state
+                - consent_log
+                - mcp_tool_result_cache
+                - mcp_toolset_session
+                - mcp_list_version
+                - cms_page_media_usage
+                - category_translation_media_usage
+                - product_translation_media_usage
+                - landing_page_translation_media_usage
+                - webhook_delivery
+                - webhook_stream
+                # @deprecated tag:v6.8.0 - Remove, user recovery is managed outside of the DAL entirely.
+                - user_recovery
 
     mail:
         update_mail_variables_on_send: true
@@ -770,7 +822,10 @@ shopware:
             check_for_existence: true
 
     system_config:
-        default: []
+        default:
+            # Base URL of the Shopware Store API. It is managed here and cannot be changed via the system config APIs.
+            # Override it in your project's shopware.yaml to use a different Store API host.
+            core.store.apiUri: 'https://api.shopware.com'
 
     messenger:
         message_max_kib_size: 1024 # in KiB
@@ -790,6 +845,9 @@ shopware:
         search_keyword:
             indexing: true
             relevant_keyword_count: 8
+    product_documents:
+        allowed_extensions: ["pdf", "docx", "jpg", "jpeg", "png"]
+        max_file_size: 20M
 
     webhook:
         #@experimental stableVersion:v6.8.0 feature:WEBHOOK_FAILURE_STRATEGY this is a temporary solution until webhooks are refactored with a circuit breaker implementation

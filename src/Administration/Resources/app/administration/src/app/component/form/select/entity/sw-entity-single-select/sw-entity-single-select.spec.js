@@ -1,4 +1,4 @@
-/* eslint-disable sw-test-rules/test-file-max-lines-warning */
+/* eslint-disable sw-test-rules/test-file-max-lines-warning, sw-test-rules/test-file-max-lines-error */
 
 /**
  * @sw-package framework
@@ -129,8 +129,9 @@ async function createEntitySingleSelect(
                 'sw-help-text': true,
                 'mt-loader': true,
                 'sw-loader-deprecated': true,
-                'sw-popover': {
-                    template: '<div><slot></slot></div>',
+                'mt-floating-ui': {
+                    props: ['isOpened'],
+                    template: '<div><slot v-if="isOpened"></slot></div>',
                 },
             },
             provide: {
@@ -166,6 +167,11 @@ async function createEntitySingleSelect(
 }
 
 describe('components/sw-entity-single-select', () => {
+    /**
+     * Exact total counts made entity selects time out on large product sets.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/12922
+     */
     it('should disable exact count mode per default', async () => {
         const swEntitySingleSelect = await createEntitySingleSelect();
         await flushPromises();
@@ -258,6 +264,11 @@ describe('components/sw-entity-single-select', () => {
         expect(singleSelection).toBeNull();
     });
 
+    /**
+     * A disabled select nulled an unresolved value, so every following order save failed.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20030
+     */
     it('does not clear an unresolved selection when disabled', async () => {
         const repository = {
             get: jest.fn().mockResolvedValue(null),
@@ -927,8 +938,9 @@ describe('components/sw-entity-single-select', () => {
                     'sw-inheritance-switch': true,
                     'sw-ai-copilot-badge': true,
                     'sw-help-text': true,
-                    'sw-popover': {
-                        template: '<div><slot></slot></div>',
+                    'mt-floating-ui': {
+                        props: ['isOpened'],
+                        template: '<div><slot v-if="isOpened"></slot></div>',
                     },
                 },
                 provide: {

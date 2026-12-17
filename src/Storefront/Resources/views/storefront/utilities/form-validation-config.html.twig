@@ -9,7 +9,9 @@
         grecaptchaToken: 'error.VIOLATION::RECAPTCHA_TOKEN_REQUIRED'|trans|sw_sanitize,
     }) %}
 
-    <script>
-        window.validationMessages = JSON.parse('{{ validationMessages|json_encode|escape('js') }}');
-    </script>
+    {% block form_validation_config_script %}
+        <script>
+            window.validationMessages = JSON.parse('{{ validationMessages|json_encode|escape('js') }}');
+        </script>
+    {% endblock %}
 {% endblock %}

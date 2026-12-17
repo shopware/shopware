@@ -33,7 +33,19 @@
             :loop="element.config.loop.value"
             :muted="element.config.muted.value"
             :playsinline="element.config.playsInline.value"
-        ></video>
+        >
+            {% block sw_cms_element_video_content_media_captions %}
+            <track
+                v-for="track in captionTracks"
+                :key="track.mediaId"
+                kind="captions"
+                :src="track.src"
+                :srclang="track.language"
+                :label="track.label"
+                :default="track.default"
+            >
+            {% endblock %}
+        </video>
         {% endblock %}
         {% endblock %}
     </div>

@@ -5,12 +5,23 @@
 API report of component `sw-icon` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-icon  private  js  [private]
+component sw-icon  private  js  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/base/sw-icon/index.js  [private]
   template src/app/component/base/sw-icon/sw-icon.html.twig  [private]
   visibility-source export  [private]
 
+props
+  deprecated?: boolean  default=false  [private]
+  name: string  [private]
+
+slots
+  default  {}  block=sw_icon  [private]
+  default  {}  block=(root)  [private]
+
 blocks
   sw_icon  [private]
+
+crossings
+  v-if  sw_icon -> (root)  [private]
 ```

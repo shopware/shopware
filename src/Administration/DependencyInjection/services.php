@@ -20,6 +20,7 @@ use Shopware\Administration\Controller\DashboardController;
 use Shopware\Administration\Controller\UserConfigController;
 use Shopware\Administration\Dashboard\OrderAmountService;
 use Shopware\Administration\Framework\Adapter\Cache\Http\AdministrationCacheControlListener;
+use Shopware\Administration\Framework\Routing\AdministrationRouteScope;
 use Shopware\Administration\Framework\Routing\KnownIps\KnownIpsCollector;
 use Shopware\Administration\Service\AdminSearcher;
 use Shopware\Administration\Snippet\AdministrationSnippetService;
@@ -32,6 +33,7 @@ use Shopware\Administration\System\SalesChannel\Subscriber\SalesChannelUserConfi
 use Shopware\Core\Checkout\Cart\Price\CashRounding;
 use Shopware\Core\Checkout\Customer\Validation\CustomerEmailUniqueChecker;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingLoader;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Cache\Http\Event\BeforeCacheControlEvent;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
@@ -61,7 +63,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     $containerConfigurator->parameters()
-        ->set('env(SHOPWARE_ADMINISTRATION_PATH_NAME)', 'admin')
+        ->set('env(SHOPWARE_ADMINISTRATION_PATH_NAME)', AdministrationRouteScope::ALLOWED_PATH)
         ->set('shopware_administration.path_name', env('SHOPWARE_ADMINISTRATION_PATH_NAME')->resolve());
 
     $services = $containerConfigurator->services();
@@ -136,6 +138,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('language.repository'),
             env('PRODUCT_ANALYTICS_GATEWAY_URL'),
             service(CustomerEmailUniqueChecker::class),
+            service(CacheInvalidator::class),
             param('shopware.api.refresh_token_ttl'),
         ])
         ->call('setContainer', [service('service_container')]);
@@ -169,6 +172,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('sales_channel.product.repository'),
             service(SalesChannelContextService::class),
             service(RequestCriteriaBuilder::class),
+            service(ProductListingLoader::class),
         ])
         ->call('setContainer', [service('service_container')]);
 

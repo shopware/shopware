@@ -4,8 +4,11 @@ namespace Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules;
 
 use PhpParser\Node;
 use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\Node\Stmt\Function_;
 use PhpParser\Node\Stmt\Namespace_;
+use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\IdentifierRuleError;
@@ -35,6 +38,9 @@ class CodeCoverageIgnoreEvaluationRule implements Rule
 {
     private const NOT_CONSTANT = '__not_constant__';
 
+    // the annotation as first token of a comment line, so a prose mention does not count
+    private const INLINE_IGNORE = '/^[ \t]*(?:\/\/|#|\/\*+|\*)?[ \t]*(@codeCoverageIgnore(?:Start)?)(?![A-Za-z])/m';
+
     private readonly ExemptionResolver $exemptions;
 
     public function __construct(private readonly ReflectionProvider $reflectionProvider)
@@ -63,7 +69,35 @@ class CodeCoverageIgnoreEvaluationRule implements Rule
             }
         }
 
-        return $errors;
+        return [...$errors, ...$this->inlineIgnores($node)];
+    }
+
+    /**
+     * An inline `@codeCoverageIgnoreStart` block or `@codeCoverageIgnore` line sits around
+     * statements, so there is no logic-free case to allow: every one is reported.
+     *
+     * @return list<IdentifierRuleError>
+     */
+    private function inlineIgnores(Namespace_ $namespace): array
+    {
+        $finder = new NodeFinder();
+
+        $errors = [];
+        foreach ($finder->find($namespace->stmts, static fn (Node $node): bool => $node instanceof ClassMethod || $node instanceof Function_) as $function) {
+            \assert($function instanceof ClassMethod || $function instanceof Function_);
+
+            foreach ($finder->find($function->stmts ?? [], static fn (Node $node): bool => !$node instanceof ClassLike && !$node instanceof ClassMethod) as $statement) {
+                foreach ($statement->getComments() as $comment) {
+                    if (preg_match(self::INLINE_IGNORE, $comment->getText(), $match) === 1) {
+                        $errors[$comment->getStartLine()] = Errors::inline($match[1], $comment->getStartLine());
+                    }
+                }
+            }
+        }
+
+        ksort($errors);
+
+        return array_values($errors);
     }
 
     /**

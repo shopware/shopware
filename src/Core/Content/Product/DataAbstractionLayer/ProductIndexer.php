@@ -48,7 +48,7 @@ class ProductIndexer extends EntityIndexer
      * @deprecated tag:v6.8.0 - Will be removed, as product states are deprecated.
      */
     final public const STATES_UPDATER = 'product.states';
-    private const UPDATE_IDS_CHUNK_SIZE = 50;
+    final public const UPDATE_IDS_CHUNK_SIZE = 50;
 
     /**
      * @internal
@@ -72,7 +72,8 @@ class ProductIndexer extends EntityIndexer
         private readonly AbstractProductStreamUpdater $streamUpdater,
         private readonly MessageBusInterface $messageBus,
         private readonly ?StatesUpdater $statesUpdater,
-        private readonly ClockInterface $clock
+        private readonly ClockInterface $clock,
+        private readonly EntityIndexerRegistry $indexerRegistry,
     ) {
     }
 
@@ -91,7 +92,10 @@ class ProductIndexer extends EntityIndexer
             return null;
         }
 
-        return new ProductIndexingMessage(array_values($ids), $iterator->getOffset());
+        $message = new ProductIndexingMessage(array_values($ids), $iterator->getOffset());
+        $message->isFullIndexing = true;
+
+        return $message;
     }
 
     public function update(EntityWrittenContainerEvent $event): ?EntityIndexingMessage
@@ -134,7 +138,7 @@ class ProductIndexer extends EntityIndexer
         foreach (\array_chunk($parentAndChildIdsToBeChunked, self::UPDATE_IDS_CHUNK_SIZE) as $chunk) {
             $child = new ProductIndexingMessage($chunk, null, $event->getContext());
             $child->setIndexer($this->getName());
-            EntityIndexerRegistry::addSkips($child, $event->getContext());
+            $this->indexerRegistry->applyIndexingRestrictions($child, $event->getContext());
 
             $this->messageBus->dispatch($child);
         }
@@ -146,12 +150,12 @@ class ProductIndexer extends EntityIndexer
             $message = new ProductIndexingMessage($chunk, null, $event->getContext());
             $message->setIndexer($this->getName());
             $message->addSkip(self::INHERITANCE_UPDATER, self::STOCK_UPDATER);
-            EntityIndexerRegistry::addSkips($message, $event->getContext());
 
             if ($event->isCloned()) {
                 $message->addSkip(self::CHILD_COUNT_UPDATER);
             }
 
+            $this->indexerRegistry->applyIndexingRestrictions($message, $event->getContext());
             $this->messageBus->dispatch($message);
         }
 
@@ -269,7 +273,7 @@ class ProductIndexer extends EntityIndexer
         });
 
         Profiler::trace('product:indexer:event', function () use ($ids, $context, $message): void {
-            $this->eventDispatcher->dispatch(new ProductIndexerEvent($ids, $context, $message->getSkip()));
+            $this->eventDispatcher->dispatch(new ProductIndexerEvent($ids, $context, $message->getSkip(), $message->isFullIndexing));
         });
 
         $this->eventDispatcher->dispatch(new InvalidateProductCache($ids, false));

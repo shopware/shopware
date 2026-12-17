@@ -17,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Demodata\DemodataContext;
 use Shopware\Core\Framework\Demodata\Faker\Commerce;
+use Shopware\Core\Framework\Demodata\Generator\ProductDocumentFileProvider;
 use Shopware\Core\Framework\Demodata\Generator\ProductGenerator;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -57,7 +58,7 @@ class ProductGeneratorTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->tagIds = array_map(static fn () => Uuid::randomHex(), range(1, 9));
+        $this->tagIds = array_map(static fn (): string => Uuid::randomHex(), range(1, 9));
         $this->ruleIds = [Uuid::randomHex()];
         $this->manufacturerIds = [Uuid::randomHex()];
         $this->salesChannelIds = [Uuid::randomHex(), Uuid::randomHex()];
@@ -189,6 +190,8 @@ class ProductGeneratorTest extends TestCase
             foreach ($product['media'] as $media) {
                 static::assertContains($media['mediaId'], $mediaIds);
             }
+
+            static::assertArrayNotHasKey('documents', $product);
 
             static::assertIsArray($product['properties']);
             static::assertIsArray($product['properties'][0]);
@@ -333,7 +336,7 @@ class ProductGeneratorTest extends TestCase
 
     public function testAssignsFourToTenDistinctPropertyOptions(): void
     {
-        $optionIds = array_map(static fn () => Uuid::randomHex(), range(1, 20));
+        $optionIds = array_map(static fn (): string => Uuid::randomHex(), range(1, 20));
 
         $products = $this->generateProducts(41, optionIds: $optionIds);
 
@@ -346,6 +349,42 @@ class ProductGeneratorTest extends TestCase
             static::assertSame(array_values(array_unique($assigned)), $assigned);
             static::assertSame([], array_diff($assigned, $optionIds));
         }
+    }
+
+    public function testProductsGetDocumentsFromTheProvidedFiles(): void
+    {
+        $files = [];
+        for ($i = 0; $i < 10; ++$i) {
+            $files[] = ['title' => 'Document ' . $i, 'mediaId' => Uuid::randomHex()];
+        }
+
+        $documentFileProvider = static::createStub(ProductDocumentFileProvider::class);
+        $documentFileProvider->method('getDocuments')->willReturn($files);
+
+        $products = $this->generateProducts(41, documentFileProvider: $documentFileProvider, fakerSeed: 1);
+        static::assertCount(41, $products);
+
+        $documentCounts = [];
+        foreach ($products as $product) {
+            $documents = $product['documents'];
+            static::assertIsArray($documents);
+            $documentCounts[] = \count($documents);
+            static::assertSame(array_keys($documents), array_column($documents, 'position'));
+
+            foreach ($documents as $document) {
+                static::assertContains(['title' => $document['title'], 'mediaId' => $document['mediaId']], $files);
+                static::assertSame(['shopwareDemoData' => true], $document['customFields']);
+            }
+
+            static::assertIsArray($product['children'] ?? []);
+            foreach ($product['children'] ?? [] as $variant) {
+                static::assertIsArray($variant);
+                static::assertArrayNotHasKey('documents', $variant);
+            }
+        }
+
+        static::assertContains(0, $documentCounts);
+        static::assertGreaterThan(4, max($documentCounts));
     }
 
     /**
@@ -366,6 +405,8 @@ class ProductGeneratorTest extends TestCase
         ?StatesUpdater $statesUpdater = null,
         ?SymfonyStyle $io = null,
         ?\Throwable $firstTransactionError = null,
+        ?ProductDocumentFileProvider $documentFileProvider = null,
+        ?int $fakerSeed = null,
     ): array {
         $propertyGroupId = Uuid::randomHex();
         $salesChannelIds = $this->salesChannelIds;
@@ -373,8 +414,8 @@ class ProductGeneratorTest extends TestCase
         $connection = static::createStub(Connection::class);
         $connection->method('fetchAllAssociative')
             ->willReturnCallback(static fn (string $sql): array => match (true) {
-                \str_contains($sql, 'sales_channel') => array_map(static fn (string $id) => ['id' => $id], $salesChannelIds),
-                \str_contains($sql, 'property_group_option') => array_map(static fn (string $id) => ['id' => $id, 'property_group_id' => $propertyGroupId], $optionIds),
+                \str_contains($sql, 'sales_channel') => array_map(static fn (string $id): array => ['id' => $id], $salesChannelIds),
+                \str_contains($sql, 'property_group_option') => array_map(static fn (string $id): array => ['id' => $id, 'property_group_id' => $propertyGroupId], $optionIds),
                 default => [],
             });
         $connection->method('fetchAllKeyValue')->willReturn($categoryUsage);
@@ -412,7 +453,7 @@ class ProductGeneratorTest extends TestCase
         $productRepository = new StaticEntityRepository([]);
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
-        $registry->method('getRepository')->willReturnCallback(static fn (string $entity) => match ($entity) {
+        $registry->method('getRepository')->willReturnCallback(static fn (string $entity): StaticEntityRepository => match ($entity) {
             'tax' => $taxRepository,
             'media' => $mediaRepository,
             default => $productRepository,
@@ -420,6 +461,9 @@ class ProductGeneratorTest extends TestCase
 
         $faker = Factory::create();
         $faker->addProvider(new Commerce($faker));
+        if ($fakerSeed !== null) {
+            $faker->seed($fakerSeed);
+        }
 
         $context = static::createStub(DemodataContext::class);
         $context->method('getFaker')->willReturn($faker);
@@ -430,6 +474,7 @@ class ProductGeneratorTest extends TestCase
             $registry,
             $inheritanceUpdater ?? static::createStub(InheritanceUpdater::class),
             $statesUpdater ?? static::createStub(StatesUpdater::class),
+            $documentFileProvider,
         );
         $productGenerator->generate($count, $context);
 

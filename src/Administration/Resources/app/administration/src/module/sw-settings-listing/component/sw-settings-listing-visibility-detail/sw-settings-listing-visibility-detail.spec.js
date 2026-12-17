@@ -48,15 +48,10 @@ async function createWrapper(props = defaultProps) {
                     },
                 },
                 stubs: {
-                    'sw-base-field': await wrapTestComponent('sw-base-field'),
-                    'sw-radio-field': await wrapTestComponent('sw-radio-field'),
                     'sw-grid': await wrapTestComponent('sw-grid'),
                     'sw-pagination': await wrapTestComponent('sw-pagination'),
                     'sw-grid-row': await wrapTestComponent('sw-grid-row'),
                     'sw-grid-column': await wrapTestComponent('sw-grid-column'),
-                    'sw-field-error': {
-                        template: '<div></div>',
-                    },
                     'sw-checkbox-field': true,
                     'router-link': true,
                     'sw-loader': true,
@@ -85,7 +80,7 @@ describe('src/module/sw-settings-listing/component/sw-settings-listing-visibilit
         });
         await flushPromises();
 
-        const options = wrapper.findAll('.sw-field__radio-option input');
+        const options = wrapper.findAll('.sw-settings-listing-visibility-detail__visibility input');
 
         expect(options[2].element.checked).toBe(true);
     });
@@ -119,6 +114,11 @@ describe('src/module/sw-settings-listing/component/sw-settings-listing-visibilit
         expect(nameElement.attributes()['tooltip-mock-message']).toBe(name);
     });
 
+    /**
+     * The default sales channel visibility modal showed rows without a name beyond the loaded sales channels.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/22017
+     */
     it('should show the name of every configured sales channel, also beyond the first 500', async () => {
         const salesChannels = Array.from({ length: 501 }, (_, index) => ({
             id: `sales-channel-${index}`,

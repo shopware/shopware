@@ -30,6 +30,9 @@ export default {
             queryIds: this.$route.query.ids,
             page: this.$route.query.page,
             limit: this.$route.query.limit,
+            term: this.$route.query.term,
+            sortBy: this.$route.query.sortBy,
+            sortDirection: this.$route.query.sortDirection,
             moduleData: this.$route.meta.$module,
             translationKey: '',
             translationKeyOrigin: '',
@@ -75,10 +78,23 @@ export default {
                         ids: this.$route.query.ids,
                         limit: this.$route.query.limit,
                         page: this.$route.query.page,
+                        term: this.$route.query.term,
+                        sortBy: this.$route.query.sortBy,
+                        sortDirection: this.$route.query.sortDirection,
                     },
                 };
             }
             return { name: 'sw.settings.snippet.index' };
+        },
+
+        backLabel() {
+            const setIds = [this.$route.query?.ids ?? []].flat();
+
+            if (setIds.length !== 1) {
+                return this.$t('sw-settings-snippet.general.mainMenuItemGeneral');
+            }
+
+            return this.sets.get?.(setIds[0])?.name ?? '';
         },
 
         invalidKeyError() {
@@ -212,6 +228,9 @@ export default {
                     ids: this.queryIds,
                     page: this.page,
                     limit: this.limit,
+                    term: this.term,
+                    sortBy: this.sortBy,
+                    sortDirection: this.sortDirection,
                 },
             });
         },

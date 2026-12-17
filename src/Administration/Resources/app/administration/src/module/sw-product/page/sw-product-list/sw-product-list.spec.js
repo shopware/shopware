@@ -16,6 +16,7 @@ const CURRENCY_ID = {
 };
 
 let lastProductSearchCriteria = null;
+let currencyDataOverride = null;
 
 function mockContext() {
     return {
@@ -220,6 +221,8 @@ function getCurrencyData() {
     ];
 }
 
+const filterFactoryCreate = jest.fn(() => []);
+
 async function createWrapper() {
     // delete global $router and $routes mocks
     delete config.global.mocks.$router;
@@ -277,7 +280,7 @@ async function createWrapper() {
                             }
 
                             return {
-                                search: () => Promise.resolve(getCurrencyData()),
+                                search: () => Promise.resolve(currencyDataOverride ?? getCurrencyData()),
                             };
                         },
                     },
@@ -295,7 +298,7 @@ async function createWrapper() {
                         },
                     },
                     filterFactory: {
-                        create: () => [],
+                        create: filterFactoryCreate,
                     },
                     acl: {
                         can: () => true,
@@ -303,7 +306,7 @@ async function createWrapper() {
                 },
                 stubs: {
                     'sw-page': {
-                        template: '<div><slot name="content"></slot></div>',
+                        template: '<div><slot name="content"></slot><slot name="sidebar"></slot></div>',
                     },
                     'sw-entity-listing': await wrapTestComponent('sw-entity-listing', { sync: true }),
                     'sw-context-button': {
@@ -319,7 +322,7 @@ async function createWrapper() {
                         template: '<div></div>',
                     },
                     'sw-sidebar': {
-                        template: '<div></div>',
+                        template: '<div><slot></slot></div>',
                     },
                     'sw-sidebar-item': {
                         template: '<div></div>',
@@ -384,6 +387,7 @@ describe('module/sw-product/page/sw-product-list', () => {
         allowDeprecation('sw-product-list.dateFilter is deprecated');
         jest.restoreAllMocks();
         lastProductSearchCriteria = null;
+        currencyDataOverride = null;
         jest.spyOn(Shopware.Service('userConfigService'), 'search').mockResolvedValue({ data: {} });
         jest.spyOn(Shopware.Service('userConfigService'), 'upsert').mockResolvedValue();
 
@@ -426,6 +430,30 @@ describe('module/sw-product/page/sw-product-list', () => {
         // verify that grid did not crash when sorting for prices
         const skeletonElement = wrapper.find('.sw-data-grid-skeleton');
         expect(skeletonElement.exists()).toBe(false);
+    });
+
+    /**
+     * The price column header showed "null" when a currency had no translation in the Admin language.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/1519
+     */
+    it('labels price columns with the translated currency name', async () => {
+        currencyDataOverride = [
+            {
+                ...getCurrencyData()[0],
+                name: null,
+                translated: { name: 'Euro' },
+            },
+        ];
+
+        wrapper.unmount();
+        wrapper = (await createWrapper()).wrapper;
+        await flushPromises();
+
+        const headerTexts = wrapper.findAll('.sw-data-grid__cell--header').map((header) => header.text());
+
+        expect(headerTexts).toContain('Euro');
+        expect(headerTexts).not.toContain('null');
     });
 
     it('loads currencies through the shared cache path', async () => {
@@ -720,6 +748,22 @@ describe('module/sw-product/page/sw-product-list', () => {
         expect(wrapper.vm.stockColorVariantFilter).toEqual(expect.any(Function));
     });
 
+    it('should offer a documents filter', async () => {
+        expect(filterFactoryCreate).toHaveBeenCalledWith(
+            'product',
+            expect.objectContaining({
+                'product-documents-filter': {
+                    property: 'documents',
+                    label: 'sw-product.filters.documentsFilter.label',
+                    placeholder: 'sw-product.filters.documentsFilter.placeholder',
+                    optionHasCriteria: 'sw-product.filters.documentsFilter.textHasCriteria',
+                    optionNoCriteria: 'sw-product.filters.documentsFilter.textNoCriteria',
+                },
+            }),
+        );
+        expect(wrapper.find('sw-sidebar-filter-panel-stub').attributes('defaults')).toContain('product-documents-filter');
+    });
+
     it('should not have media and configuratorSettings association when loading product list', async () => {
         await wrapper.vm.getList();
 
@@ -743,6 +787,11 @@ describe('module/sw-product/page/sw-product-list', () => {
         expect(products[0].productNumber).toBe('SW10001');
     });
 
+    /**
+     * Variants inheriting the manufacturer were not found by number with a manufacturer filter.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/6184
+     */
     it('should promote inherited manufacturer variants when searching by product number with a manufacturer filter', async () => {
         const manufacturerId = 'manufacturer-a';
         const parentId = 'parent-product-id';

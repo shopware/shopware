@@ -5,12 +5,33 @@
 API report of component `sw-text-field` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-text-field  private  ts  [private]
+component sw-text-field  private  ts  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/form/sw-text-field/index.ts  [private]
   template src/app/component/form/sw-text-field/sw-text-field.html.twig  [private]
   visibility-source export  [private]
 
+props
+  deprecated?: boolean  default=false  [private]
+  modelValue?: string  default=null  [private]
+  value?: string  default=null  [private]
+
+slots
+  default  {}  block=sw_text_field  [private]
+
+computed
+  compatValue: any  [private]
+
+methods
+  getSlots(): any  [private]
+  handleUpdateModelValue(event: unknown): any  [private]
+
 blocks
   sw_text_field  [private]
+
+crossings
+  v-if  sw_text_field -> (root)  [private]
+
+notes
+  dynamic-slot name  [private]
 ```

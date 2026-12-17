@@ -2,6 +2,7 @@
  * @sw-package checkout
  */
 import { mount } from '@vue/test-utils';
+import { deprecations } from 'test/_helper_/deprecations';
 
 Shopware.Service().register('syncService', () => {
     return {
@@ -16,7 +17,7 @@ Shopware.Service().register('syncService', () => {
     };
 });
 
-async function createWrapper() {
+async function createWrapper({ promotion = {} } = {}) {
     return mount(
         await wrapTestComponent('sw-promotion-v2-cart-condition-form', {
             sync: true,
@@ -27,20 +28,17 @@ async function createWrapper() {
                     'sw-container': {
                         template: '<div class="sw-container"><slot></slot></div>',
                     },
-                    'mt-card': {
-                        template: '<div class="mt-card"><slot></slot></div>',
-                    },
                     'sw-select-rule-create': {
                         template: '<div class="sw-select-rule-create"></div>',
-                        props: ['disabled'],
+                        props: ['disabled', 'ruleFilter'],
                     },
                     'sw-context-menu-item': true,
                     'sw-select-field': true,
                 },
                 provide: {
                     promotionSyncService: {
-                        loadPackagers: () => Promise.resolve(),
-                        loadSorters: () => Promise.resolve(),
+                        loadPackagers: () => Promise.resolve([]),
+                        loadSorters: () => Promise.resolve([]),
                     },
 
                     repositoryFactory: {
@@ -94,6 +92,7 @@ async function createWrapper() {
                     translations: [],
                     hasOrders: false,
                     isNew: () => false,
+                    ...promotion,
                 },
             },
         },
@@ -126,12 +125,77 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-v2-cart-condition-fo
         );
     });
 
-    it('should add conditions association', async () => {
-        global.activeAclRoles = [];
+    /**
+     * The set group cards rendered no header, so their duplicate and delete actions were unreachable.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23643
+     */
+    it('should show the context menu with the title on every set group card', async () => {
+        global.activeAclRoles = ['promotion.editor'];
 
-        const wrapper = await createWrapper();
-        const criteria = wrapper.vm.ruleFilter;
+        const wrapper = await createWrapper({
+            promotion: {
+                useSetGroups: true,
+                setgroups: [
+                    { id: 'setGroup1', packagerKey: 'COUNT', sorterKey: 'PRICE_ASC', value: 1, setGroupRules: [] },
+                    { id: 'setGroup2', packagerKey: 'COUNT', sorterKey: 'PRICE_ASC', value: 1, setGroupRules: [] },
+                ],
+            },
+        });
+        await flushPromises();
 
-        expect(criteria.associations[0].association).toBe('conditions');
+        const cards = wrapper.findAll('.sw-promotion-v2-cart-condition-form__setgroup-card');
+        expect(cards).toHaveLength(2);
+        cards.forEach((card, index) => {
+            expect(card.find('.mt-card__title').text()).toBe(
+                `sw-promotion-v2.detail.conditions.setgroups.titleName ${index + 1}`,
+            );
+            expect(card.find('.mt-card__context-menu').exists()).toBe(true);
+        });
+    });
+
+    describe('rule filter of the cart rule select', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-promotion-v2-cart-condition-form');
+        });
+
+        // @deprecated tag:v6.8.0 - The test will be removed with the ruleFilter computed.
+        it.deprecated('v6.8.0.0')('passes ruleFilter to the rule select without reporting its deprecation', async () => {
+            const wrapper = await createWrapper();
+
+            expect(
+                wrapper
+                    .getComponent('.sw-promotion-v2-cart-condition-form__rule-select-cart')
+                    .props('ruleFilter')
+                    .hasAssociation('conditions'),
+            ).toBe(true);
+            expect(deprecations).not.toHaveTriggered('sw-promotion-v2-cart-condition-form.ruleFilter is deprecated');
+        });
+
+        // @deprecated tag:v6.8.0 - The test will be removed with the ruleFilter computed.
+        it.deprecated('v6.8.0.0')('passes an override of ruleFilter to the rule select', async () => {
+            const overriddenCriteria = new Shopware.Data.Criteria(1, 5);
+            Shopware.Component.override('sw-promotion-v2-cart-condition-form', {
+                computed: {
+                    ruleFilter() {
+                        return overriddenCriteria;
+                    },
+                },
+            });
+
+            const wrapper = await createWrapper();
+
+            expect(wrapper.getComponent('.sw-promotion-v2-cart-condition-form__rule-select-cart').props('ruleFilter')).toBe(
+                overriddenCriteria,
+            );
+        });
+
+        it.activeFeatureFlags(['v6.8.0.0'])('leaves the rule filter to the default of the rule select', async () => {
+            const wrapper = await createWrapper();
+
+            expect(
+                wrapper.getComponent('.sw-promotion-v2-cart-condition-form__rule-select-cart').props('ruleFilter'),
+            ).toBeUndefined();
+        });
     });
 });

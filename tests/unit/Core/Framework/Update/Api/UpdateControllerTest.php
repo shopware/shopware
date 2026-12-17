@@ -21,7 +21,9 @@ use Shopware\Core\System\SalesChannel\NoContentResponse;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * @internal
@@ -402,11 +404,11 @@ class UpdateControllerTest extends TestCase
         );
 
         $endpoints = [
-            'update check' => static fn () => $updateController->updateApiCheck(),
-            'check license' => static fn () => $updateController->checkLicense(),
-            'extension compatibility' => static fn () => $updateController->extensionCompatibility(Context::createDefaultContext()),
-            'download recovery' => static fn () => $updateController->downloadLatestRecovery(),
-            'deactivate extensions' => static fn () => $updateController->deactivateExtensions(new Request(), Context::createDefaultContext()),
+            'update check' => static fn (): JsonResponse => $updateController->updateApiCheck(),
+            'check license' => static fn (): JsonResponse => $updateController->checkLicense(),
+            'extension compatibility' => static fn (): JsonResponse => $updateController->extensionCompatibility(Context::createDefaultContext()),
+            'download recovery' => static fn (): Response => $updateController->downloadLatestRecovery(),
+            'deactivate extensions' => static fn (): JsonResponse => $updateController->deactivateExtensions(new Request(), Context::createDefaultContext()),
         ];
 
         foreach ($endpoints as $name => $endpoint) {

@@ -52,6 +52,8 @@ final class ProductTypeRegistry implements FieldEnumProviderInterface
 
     /**
      * {@inheritDoc}
+     *
+     * @return list<string>
      */
     public function getChoices(): array
     {

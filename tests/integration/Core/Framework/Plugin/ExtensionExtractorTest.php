@@ -139,4 +139,21 @@ class ExtensionExtractorTest extends TestCase
         ));
         $this->extractor->extract($zipPath, false, PluginManagementService::PLUGIN);
     }
+
+    public function testExtractRejectsBackslashEntry(): void
+    {
+        $zipPath = __DIR__ . '/_fixtures/BackslashEntry.zip';
+        $this->cleanupPaths[] = $zipPath;
+
+        $archive = new \ZipArchive();
+        $archive->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $archive->addEmptyDir('MyPlugin');
+        $archive->addFromString('MyPlugin\\marker.txt', 'outside');
+        $archive->close();
+
+        $this->expectExceptionObject(PluginException::pluginExtractionError(
+            'Detected invalid file/directory MyPlugin\\marker.txt in the plugin zip: MyPlugin'
+        ));
+        $this->extractor->extract($zipPath, false, PluginManagementService::PLUGIN);
+    }
 }

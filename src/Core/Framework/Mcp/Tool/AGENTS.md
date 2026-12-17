@@ -15,11 +15,12 @@ Each file in this directory is a single MCP tool -- an action that AI clients ca
 - Place the `#[McpTool]` attribute on the class with `name` and `description`
 - Extend `McpToolResponse`, declare `__invoke(): McpToolResult` and return `$this->successResult()` or `$this->errorResult()`
 - Use `McpContextProvider` to get the authenticated `Context`
+- Entity read tools wrap that context in `$this->withInheritance(...)`, so variants are read with the values they inherit from their parent. It returns a copy; never call `setConsiderInheritance()` on the context from the provider, the request shares it. Write tools keep the unchanged context
 - Write operations must accept a `bool $dryRun = true` parameter. The `executeWithDryRun` helper adds `SKIP_TRIGGER_FLOW` to the context to prevent Flow Builder actions from firing during preview, and rolls back the transaction afterward
 - Entity tools must validate entity existence with `$this->registry->has($entity)` before ACL checks to provide clear "entity not found" messages
 - Entity tools that accept criteria JSON must validate the built `Criteria` with `AclCriteriaValidator` before DAL access — the top-level `requirePrivilegeResult()` check does not cover association reads (see `EntityReadTool`/`EntitySearchTool`/`EntityAggregateTool`)
 - Entity tools that return DAL data must inject `JsonEntityEncoder` and use it instead of `jsonSerialize()` to respect `includes`/`excludes`
-- Entity tools returning DAL data should use the `McpEntityIncludes` trait and call `applyDefaultIncludes()` to keep responses compact (see below)
+- Entity tools returning DAL data should use the `McpEntityIncludes` trait and call `applyDefaultIncludes()` to keep responses compact, then pass each encoded entity through `narrowTranslated()` (see below)
 
 ## Description quality (LLM routing)
 
@@ -133,7 +134,7 @@ Rules:
 - `data` holds the actual result (structure is tool-specific)
 - `meta` is optional, used for pagination (`total`, `page`, `limit`), context (`salesChannelId`), and write metadata (`dryRun`)
 - `summary` is an optional short text for the model next to the data, never a replacement for it
-- A failure has a message, a `McpToolError` code, so clients can match on it instead of the message, and optional `details` the model needs to fix the call; a failed write also carries the `pointer` to the field and the `recordIndex` of the record. `docs/error-codes.md` lists the codes
+- A failure has a message, a `McpToolError` code, so clients can match on it instead of the message, and optional `details` the model needs to fix the call; a failed write also carries the `pointer` to the field and the `recordIndex` of the record. `docs/error-codes.md` lists the codes; a failed app tool call has `app_error`, see `Loader/AGENTS.md`
 - Results at or above 20 KB (measured as the legacy envelope) get `responseSize` in the metadata so the LLM can see the cost of the current call and learn to use tighter `includes`/`limit` next time.
   `successResult()` doesn't decide whether a response is too large to send inline, the renderer does (see below)
 - A tool with an `outputSchema` returns exactly the data the schema describes; metadata the model needs belongs into the data and the schema
@@ -270,19 +271,28 @@ Entity tools (`EntitySearchTool`, `EntityReadTool`, and the plugin's `Storefront
 2. Only associations explicitly requested in the criteria are included
 3. Unrequested auto-loaded associations (thumbnails, extensions, translated duplicates) are stripped
 4. The `translated` pseudo-field is always injected for entities with `TranslatedField` instances, ensuring inherited/resolved values (e.g. variant product names) are never lost
-5. The caller can always override by passing their own `includes` in the criteria -- `translated` is still auto-injected
+5. The caller can always override by passing their own `includes` in the criteria -- `translated` is still auto-injected, but narrowed to the translated fields the caller listed (see below)
 
 **Usage in tools:**
 ```php
 use McpEntityIncludes;
 
 // After building the criteria, before searching -- single call handles everything
-$this->applyDefaultIncludes($definition, $criteriaObj);
+$narrowedEntities = $this->applyDefaultIncludes($definition, $criteriaObj);
+
+// After encoding each row -- narrow the injected `translated` block (see below)
+$encoded = $this->narrowTranslated($encoded, $definition, $criteriaObj, $narrowedEntities);
 ```
 
 `applyDefaultIncludes()` handles two cases:
 - **No includes provided**: builds smart defaults from the definition (scalar fields + requested associations + `translated`)
 - **User-provided includes**: injects `translated` into the includes for any entity with translated fields, recursing into loaded associations
+
+`translated` is a plain array on the entity, so `includes` cannot narrow it inside the encoder. Tools therefore keep the return value of `applyDefaultIncludes()` (the entities whose `translated` was injected) and pass each encoded row through `narrowTranslated()`:
+- `translated` keeps only the keys the caller listed in `includes` for that entity, for the root entity and for every encoded association that has its own `includes` entry
+- Associations with the DAL `Extension` flag are narrowed too; the encoder puts them under `extensions`, so `narrowTranslated()` looks them up there
+- A `translated` block that would be empty is dropped
+- Entities where the caller listed `translated` themselves, associations without an `includes` entry, and calls without caller `includes` are left as they are
 
 All entity read tools use `JsonEntityEncoder` for serialization (not the Store API serializer), so `includes`/`excludes` filtering works consistently regardless of whether the data comes from a regular or sales channel repository.
 

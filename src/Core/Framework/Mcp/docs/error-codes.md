@@ -53,6 +53,7 @@ Its violations get a `pointer` into the request data, for example `/email`, and 
 | `duplicate_value` | A value that has to be unique exists already. A duplicate the DAL reports with an exception of its domain, such as a taken product number, currency ISO code or technical name, keeps its message and has its error code in `details.errorCode`. | no | no |
 | `delete_restricted` | The record cannot be deleted because other records use it; `details.usages` lists them when the DAL knows them. | no | no |
 | `write_failed` | A write failed for several reasons at once, or for a database constraint of no known kind. | no | no |
+| `app_error` | An app tool call failed: the app answered with an error status or an empty response. The message names the HTTP status, and the error body of the app stays in the server log. A failure envelope the app answers with itself keeps its own message and code. | no | no |
 | `internal_error` | An unexpected exception. The message names no cause; the exception is in the server log. | no | no |
 
 ## Several failures in one write

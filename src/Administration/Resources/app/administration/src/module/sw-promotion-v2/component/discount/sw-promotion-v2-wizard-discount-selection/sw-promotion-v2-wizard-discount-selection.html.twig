@@ -6,11 +6,20 @@
 {% endblock %}
 
 {% block sw_wizard_discount_selection_option_selection %}
-<sw-radio-field
-    v-model:value="value"
-    :options="getSelectionOptions()"
-    block
-    @update:value="onChangeSelection"
-/>
+<mt-radio-group-root
+    v-model="value"
+    @update:model-value="onChangeSelection"
+>
+    <mt-radio-group-list>
+        <mt-radio-group-card-item
+            v-for="(option, index) in getSelectionOptions()"
+            :id="`sw-promotion-v2-wizard-discount-selection__option-${index}`"
+            :key="index"
+            :value="option.value"
+            :label="option.name"
+            :description="option.description"
+        />
+    </mt-radio-group-list>
+</mt-radio-group-root>
     {% endblock %}
 {% endblock %}

@@ -52,6 +52,7 @@ A non-2xx status, on the subrequest and the HMAC path alike, makes the call fail
   The status and the `detail` (or `title`) of the first error are logged on the `mcp` channel.
   An app that wants the client to see its message answers with the failure envelope above.
 - An empty or whitespace-only body with a 2xx status fails with `app_error` too.
+  The message names the status, so a `204` and an empty `200` can be told apart.
 - A connection error, timeout or exception from the subrequest fails with `app_error` as well.
   The message is generic (`could not be reached` / `internal execution failed`); the exception message can carry hosts or SQL, so it is only logged.
 - What is logged is sanitized first, because an app decides what its error says: the URL loses user info, query and fragment, URLs inside a message lose them too, bearer and basic credentials, the rest of an `Authorization` or `Cookie` header line, and the value of any key ending in `password`, `secret`, `token`, `api_key`, `private_key`, `signature` and similar (`client_secret=`, `access_token: ` too, a quoted value up to its closing quote) become `[redacted]`, email addresses become `[email]`, control characters become spaces so a message cannot forge a log line, and the message is cut to `AppMcpCapabilityExecutor::MAX_LOGGED_ERROR_LENGTH` (1000) characters.

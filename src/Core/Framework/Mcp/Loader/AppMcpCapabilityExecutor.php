@@ -200,7 +200,7 @@ class AppMcpCapabilityExecutor
                 'statusCode' => $statusCode,
             ]);
 
-            return $this->appFailure(\sprintf('App capability "%s" returned an empty response.', $capabilityName));
+            return $this->appFailure(\sprintf('App capability "%s" returned an empty response with HTTP status %d.', $capabilityName, $statusCode));
         }
 
         if (\is_array($decoded) && !\array_key_exists('success', $decoded)) {

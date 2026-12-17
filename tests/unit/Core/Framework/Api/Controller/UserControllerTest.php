@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Acl\AclRoleLoader;
+use Shopware\Core\Framework\Api\Acl\IdentityRoleMap;
 use Shopware\Core\Framework\Api\Acl\UserRoleAssignmentService;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -19,6 +20,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Sso\SsoService;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Framework\Webhook\AclPrivilegeCollection;
 use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -151,6 +153,26 @@ class UserControllerTest extends TestCase
         $request = Request::create('/', Request::METHOD_PATCH, ['password' => 'new-secret-value']);
 
         $controller->upsertUser($userId, $request, $context, static::createStub(ResponseFactoryInterface::class));
+    }
+
+    public function testUpsertUserWritesNothingWhenARoleHoldsPrivilegesTheCallerLacks(): void
+    {
+        $roleId = '0193a2b6c7d87e3f9a4b5c6d7e8f9a0b';
+        $aclRoleLoader = static::createStub(AclRoleLoader::class);
+        $aclRoleLoader->method('getPrivilegesForRoles')->willReturn([$roleId => new AclPrivilegeCollection(['product:read', 'order:delete'])]);
+        $aclRoleLoader->method('getRoles')->willReturn(new IdentityRoleMap([], []));
+
+        $userRepository = $this->createMock(EntityRepository::class);
+        $userRepository->expects($this->never())->method('upsert');
+
+        $source = new AdminApiSource(Uuid::randomHex());
+        $source->setPermissions(['user:create', 'user:update', 'product:read']);
+        $request = Request::create('/', Request::METHOD_POST, ['username' => 'jane', 'aclRoles' => [['id' => $roleId]]]);
+
+        $this->expectExceptionObject(ApiException::missingPrivileges(['order:delete']));
+
+        $this->createController(userRepository: $userRepository, aclRoleLoader: $aclRoleLoader)
+            ->upsertUser(null, $request, Context::createDefaultContext($source), static::createStub(ResponseFactoryInterface::class));
     }
 
     public function testDeleteUserRoleDeniesACallerWhoMayNotRemoveRoles(): void
@@ -304,6 +326,7 @@ class UserControllerTest extends TestCase
         ?SsoService $ssoService = null,
         ?EntityRepository $userRepository = null,
         ?UserDefinition $userDefinition = null,
+        ?AclRoleLoader $aclRoleLoader = null,
     ): UserController {
         $connection = static::createStub(Connection::class);
         $connection->method('transactional')->willReturnCallback(static fn (\Closure $func) => $func($connection));
@@ -316,7 +339,7 @@ class UserControllerTest extends TestCase
             $userDefinition ?? static::createStub(UserDefinition::class),
             $ssoService ?? static::createStub(SsoService::class),
             $connection,
-            new UserRoleAssignmentService(static::createStub(AclRoleLoader::class)),
+            new UserRoleAssignmentService($aclRoleLoader ?? static::createStub(AclRoleLoader::class)),
         );
     }
 }

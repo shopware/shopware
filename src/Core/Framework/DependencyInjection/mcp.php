@@ -295,6 +295,7 @@ return static function (ContainerConfigurator $container): void {
             service(McpHttpTransportFactory::class),
             service(McpRateLimiter::class),
             service(McpSessionIdValidator::class),
+            service(SystemConfigService::class),
             service('logger'),
             service('mcp.store_api.list_changed_notifier'),
             service('mcp.server.store_api.session.store')->nullOnInvalid(),

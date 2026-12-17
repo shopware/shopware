@@ -169,6 +169,12 @@ The MCP server is **no longer feature-flag gated** — it is always enabled. Cla
 
 The `=== null` null-checks on injected `mcp.*` dependencies in controllers/commands are a safety net for "`symfony/mcp-bundle` truly absent" (they resolve to `null` via `nullOnInvalid()`), **not** a feature-flag substitute. Because the bundle is in `require` and registered unconditionally in `config/bundles.php`, they never resolve to `null` in practice; the guards will be removed once MCP is stable (v6.8.0).
 
+The Store API endpoint is switched on per sales channel with the system config `core.mcp.storeApiEnabled` (`StoreApiMcpServerController::CONFIG_KEY_ENABLED`), off by default.
+A switched off sales channel gets `404` with `MCP__STORE_API_DISABLED` before the session ID check, the rate limiter and the protocol run.
+Keep that order: the access key is public, so a switched off sales channel must not create sessions or use rate limit budget.
+Integration tests that call `/store-api/_mcp` create their browser with `StoreApiMcpTestBehaviour::createStoreApiMcpBrowser()`, which switches the endpoint on for the new sales channel only.
+Details are in `docs/store-api-mcp.md`.
+
 ## Cache hints
 
 The 2026-07-28 revision (SEP-2549) puts `ttlMs` and `cacheScope` on `server/discover`, the four list methods and `resources/read`.

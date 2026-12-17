@@ -97,7 +97,14 @@ readonly class ExtensionExtractor
         $entry = $archive->statIndex(0);
         \assert($entry !== false);
 
-        return explode(\DIRECTORY_SEPARATOR, (string) $entry['name'])[0];
+        $pluginName = explode('/', str_replace('\\', '/', (string) $entry['name']))[0];
+        if ($pluginName === '' || $pluginName === '.' || $pluginName === '..') {
+            throw PluginException::pluginExtractionError(
+                \sprintf('Detected invalid file/directory %s in the plugin zip', (string) $entry['name'])
+            );
+        }
+
+        return $pluginName;
     }
 
     /**
@@ -117,7 +124,8 @@ readonly class ExtensionExtractor
 
     private function assertPrefix(string $filename, string $prefix): void
     {
-        if (!str_starts_with($filename, $prefix)) {
+        $normalized = str_replace('\\', '/', $filename);
+        if ($normalized !== $prefix && !str_starts_with($normalized, $prefix . '/')) {
             throw PluginException::pluginExtractionError(
                 \sprintf(
                     'Detected invalid file/directory %s in the plugin zip: %s',
@@ -130,7 +138,8 @@ readonly class ExtensionExtractor
 
     private function assertNoDirectoryTraversal(string $filename): void
     {
-        if (str_contains($filename, '..' . \DIRECTORY_SEPARATOR)) {
+        $normalized = str_replace('\\', '/', $filename);
+        if (str_contains($normalized, '../') || str_ends_with($normalized, '/..') || $normalized === '..') {
             throw PluginException::pluginExtractionError('Directory Traversal detected');
         }
     }

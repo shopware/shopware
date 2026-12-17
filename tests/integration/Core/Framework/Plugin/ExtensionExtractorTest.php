@@ -26,6 +26,11 @@ class ExtensionExtractorTest extends TestCase
 
     private ExtensionExtractor $extractor;
 
+    /**
+     * @var list<string>
+     */
+    private array $cleanupPaths = [];
+
     protected function setUp(): void
     {
         $this->container = static::getContainer();
@@ -37,6 +42,14 @@ class ExtensionExtractorTest extends TestCase
             ],
             $this->filesystem
         );
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->cleanupPaths !== []) {
+            $this->filesystem->remove($this->cleanupPaths);
+            $this->cleanupPaths = [];
+        }
     }
 
     public function testExtractPlugin(): void
@@ -76,6 +89,39 @@ class ExtensionExtractorTest extends TestCase
         $archive->close();
 
         $this->expectExceptionObject(PluginException::pluginExtractionError('Directory Traversal detected'));
+        $this->extractor->extract($zipPath, false, PluginManagementService::PLUGIN);
+    }
+
+    public function testExtractRejectsSiblingDirectoryWithSharedPrefix(): void
+    {
+        $zipPath = __DIR__ . '/_fixtures/SiblingPrefix.zip';
+        $this->cleanupPaths[] = $zipPath;
+
+        $archive = new \ZipArchive();
+        $archive->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $archive->addEmptyDir('MyPlugin');
+        $archive->addFromString('MyPluginSibling/file.php', '<?php');
+        $archive->close();
+
+        $this->expectExceptionObject(PluginException::pluginExtractionError(
+            'Detected invalid file/directory MyPluginSibling/file.php in the plugin zip: MyPlugin'
+        ));
+        $this->extractor->extract($zipPath, false, PluginManagementService::PLUGIN);
+    }
+
+    public function testExtractRejectsLeadingSlashEntry(): void
+    {
+        $zipPath = __DIR__ . '/_fixtures/LeadingSlash.zip';
+        $this->cleanupPaths[] = $zipPath;
+
+        $archive = new \ZipArchive();
+        $archive->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $archive->addFromString('/manifest.xml', '<manifest/>');
+        $archive->close();
+
+        $this->expectExceptionObject(PluginException::pluginExtractionError(
+            'Detected invalid file/directory /manifest.xml in the plugin zip'
+        ));
         $this->extractor->extract($zipPath, false, PluginManagementService::PLUGIN);
     }
 }

@@ -13,12 +13,11 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
@@ -112,9 +111,12 @@ class CategoryLayoutDataMappingTest extends TestCase
 
         // A real, resolvable category member that the catalogue simply does not vouch for, so the rejection
         // can only come from the allowlist and not from the path failing to resolve.
-        $codes = $this->assertLayoutRejected($this->imageElement(mappedTo: 'category.cmsPageId', mediaId: null));
+        $element = $this->imageElement(mappedTo: 'category.cmsPageId', mediaId: null);
 
-        static::assertSame([ContentSystemException::UNKNOWN_MAPPING_PATH], $codes);
+        WriteViolations::assertRejectedAt(
+            ['/0/' . $this->ids->get('image') . '/media' => ContentSystemException::UNKNOWN_MAPPING_PATH],
+            fn () => $this->persistLayout($element),
+        );
     }
 
     /**
@@ -126,9 +128,12 @@ class CategoryLayoutDataMappingTest extends TestCase
     {
         $this->createCategory();
 
-        $codes = $this->assertLayoutRejected($this->imageElement(mappedTo: 'category.name', mediaId: null));
+        $element = $this->imageElement(mappedTo: 'category.name', mediaId: null);
 
-        static::assertSame([ContentSystemException::MAPPING_TYPE_MISMATCH], $codes);
+        WriteViolations::assertRejectedAt(
+            ['/0/' . $this->ids->get('image') . '/media' => ContentSystemException::MAPPING_TYPE_MISMATCH],
+            fn () => $this->persistLayout($element),
+        );
     }
 
     /**
@@ -337,36 +342,6 @@ class CategoryLayoutDataMappingTest extends TestCase
         static::assertIsString($media['id'] ?? null);
 
         return $media['id'];
-    }
-
-    /**
-     * Writes the layout, expects the write gate to reject it, and returns the codes it raised.
-     *
-     * @param array<string, mixed> $element
-     *
-     * @return list<string>
-     */
-    private function assertLayoutRejected(array $element): array
-    {
-        try {
-            $this->persistLayout($element);
-        } catch (WriteException $exception) {
-            $codes = [];
-
-            foreach ($exception->getExceptions() as $inner) {
-                if (!$inner instanceof WriteConstraintViolationException) {
-                    continue;
-                }
-
-                foreach ($inner->getViolations() as $violation) {
-                    $codes[] = (string) $violation->getCode();
-                }
-            }
-
-            return $codes;
-        }
-
-        static::fail('Expected the content layout write gate to reject the mapping.');
     }
 
     private function createCategory(?string $mediaId = null): void

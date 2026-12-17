@@ -118,23 +118,32 @@ class ElementResolverTest extends TestCase
     }
 
     #[DataProvider('mappedReferenceSources')]
-    public function testMappedReferenceOverridesStoredAndAmbiguousSuggestedSources(MappingSourceReference $source, bool $stored): void
+    public function testMappedReferenceOverridesStoredSource(MappingSourceReference $source): void
     {
-        $builder = StoredElementBuilder::create('Sw:Block', 'el-1')
-            ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Root, source: $source);
-        if ($stored) {
-            $builder->withDataRequirement('product', 'entity', static::createStub(AbstractContentDataLoaderConfig::class));
-        }
-        $element = $builder->build();
-        $loader = static::createStub(AbstractContentDataLoader::class);
-        $loader->method('resolveProducedType')->willReturn(SalesChannelProductEntity::class);
-        $resolver = $this->appliedWiringResolver($loader, mappable: true);
-        $available = [
-            $this->provided(root: false, providerElementId: 'parent-a', contextKey: 'first'),
-            $this->provided(root: false, providerElementId: 'parent-b', contextKey: 'second'),
-        ];
+        $element = StoredElementBuilder::create('Sw:Block', 'el-1')
+            ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Root, source: $source)
+            ->withDataRequirement('product', 'entity', static::createStub(AbstractContentDataLoaderConfig::class))
+            ->build();
 
-        $resolution = $resolver->resolve($element, new ResolutionContext('el-1', $available))[0];
+        $resolution = $this->resolveMappedReferenceBesideTwoParents($element);
+
+        static::assertSame(PropertyKind::Reference, $resolution->kind);
+        static::assertNotNull($resolution->resolved);
+        static::assertSame(CandidateOrigin::Root, $resolution->resolved->origin);
+        static::assertSame($source->displayName(), $resolution->resolved->contextKey);
+        static::assertNull($resolution->resolved->providerElementId);
+        static::assertCount(2, $resolution->candidates);
+        static::assertSame([CandidateOrigin::Parent, CandidateOrigin::Parent], array_column($resolution->candidates, 'origin'));
+    }
+
+    #[DataProvider('mappedReferenceSources')]
+    public function testMappedReferenceOverridesAmbiguousSuggestedSources(MappingSourceReference $source): void
+    {
+        $element = StoredElementBuilder::create('Sw:Block', 'el-1')
+            ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Root, source: $source)
+            ->build();
+
+        $resolution = $this->resolveMappedReferenceBesideTwoParents($element);
 
         static::assertSame(PropertyKind::Reference, $resolution->kind);
         static::assertNotNull($resolution->resolved);
@@ -146,16 +155,12 @@ class ElementResolverTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{MappingSourceReference, bool}>
+     * @return iterable<string, array{MappingSourceReference}>
      */
     public static function mappedReferenceSources(): iterable
     {
-        $root = MappingSourceReference::root('product');
-        $plugin = new MappingSourceReference('AcmePlugin', 'selection', path: 'item');
-        yield 'root mapping over picker' => [$root, true];
-        yield 'root mapping over ambiguous suggestions' => [$root, false];
-        yield 'plugin mapping over picker' => [$plugin, true];
-        yield 'plugin mapping over ambiguous suggestions' => [$plugin, false];
+        yield 'root mapping' => [MappingSourceReference::root('product')];
+        yield 'plugin mapping' => [new MappingSourceReference('AcmePlugin', 'selection', path: 'item')];
     }
 
     /**
@@ -584,6 +589,19 @@ class ElementResolverTest extends TestCase
             $this->loaderProvider($loader),
             new MappingConsumers(),
         );
+    }
+
+    private function resolveMappedReferenceBesideTwoParents(StoredElement $element): PropertyResolution
+    {
+        $loader = static::createStub(AbstractContentDataLoader::class);
+        $loader->method('resolveProducedType')->willReturn(SalesChannelProductEntity::class);
+        $resolver = $this->appliedWiringResolver($loader, mappable: true);
+        $available = [
+            $this->provided(root: false, providerElementId: 'parent-a', contextKey: 'first'),
+            $this->provided(root: false, providerElementId: 'parent-b', contextKey: 'second'),
+        ];
+
+        return $resolver->resolve($element, new ResolutionContext('el-1', $available))[0];
     }
 
     private function serializersDecoding(bool $succeeds): DataLoaderConfigSerializerProvider

@@ -176,7 +176,7 @@ class TypeConsistentBindingSpecificationValidationTest extends TestCase
             // The type is implicit: media/image.yaml under prefix Sw resolves to the registered Sw:Media:Image,
             // whose "media" reference is a MediaEntity, so the entity loader producing a ProductEntity is a
             // produced-type mismatch caught at load time.
-            file_put_contents($directory . '/media/image.yaml', Yaml::dump([
+            $filesystem->dumpFile($directory . '/media/image.yaml', Yaml::dump([
                 'bindings' => [
                     'image-binding' => [
                         'label' => 'Image binding',

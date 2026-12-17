@@ -16,27 +16,34 @@ use Symfony\Component\Validator\Validation;
 #[CoversClass(ContentInlineMappingParseRequest::class)]
 class ContentInlineMappingParseRequestTest extends TestCase
 {
-    #[DataProvider('revisionProvider')]
-    public function testRevisionMustBeNonNegative(int $revision, int $violationCount): void
+    public function testNegativeRevisionIsRejectedAtRevision(): void
+    {
+        $request = new ContentInlineMappingParseRequest('{{map:product.name}}', -1);
+        $validator = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
+
+        $violations = $validator->validate($request);
+
+        static::assertCount(1, $violations);
+        static::assertSame('revision', $violations->get(0)->getPropertyPath());
+    }
+
+    #[DataProvider('validRevisionProvider')]
+    public function testNonNegativeRevisionIsValid(int $revision): void
     {
         $request = new ContentInlineMappingParseRequest('{{map:product.name}}', $revision);
         $validator = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
 
         $violations = $validator->validate($request);
 
-        static::assertCount($violationCount, $violations);
-        if ($violationCount > 0) {
-            static::assertSame('revision', $violations->get(0)->getPropertyPath());
-        }
+        static::assertCount(0, $violations);
     }
 
     /**
-     * @return iterable<string, array{int, int}>
+     * @return iterable<string, array{int}>
      */
-    public static function revisionProvider(): iterable
+    public static function validRevisionProvider(): iterable
     {
-        yield 'negative revision is invalid' => [-1, 1];
-        yield 'initial revision is valid' => [0, 0];
-        yield 'later revision is valid' => [12, 0];
+        yield 'initial revision is valid' => [0];
+        yield 'later revision is valid' => [12];
     }
 }

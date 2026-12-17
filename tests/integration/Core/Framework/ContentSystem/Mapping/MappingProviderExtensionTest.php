@@ -48,14 +48,13 @@ use Shopware\Core\Framework\ContentSystem\RenderingMode;
 use Shopware\Core\Framework\ContentSystem\RenderingSpecification;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestKernel;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\ContentSystem\ContentSystemElementTypeSpecificationBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
@@ -496,20 +495,10 @@ class MappingProviderExtensionTest extends TestCase
         static::assertArrayNotHasKey('text', $rendered[0]);
         static::assertSame('Hi  / Description', $rendered[1]['text']);
 
-        try {
-            $this->save([$elements[0]]);
-            static::fail('The write gate must reject an ambiguous mapping.');
-        } catch (WriteException $exception) {
-            $codes = [];
-            foreach ($exception->getExceptions() as $inner) {
-                if ($inner instanceof WriteConstraintViolationException) {
-                    foreach ($inner->getViolations() as $violation) {
-                        $codes[] = $violation->getCode();
-                    }
-                }
-            }
-            static::assertContains(ContentSystemException::UNKNOWN_MAPPING_PATH, $codes);
-        }
+        WriteViolations::assertRejectedAt(
+            ['/0/whole-field/text' => ContentSystemException::UNKNOWN_MAPPING_PATH],
+            fn (): string => $this->save([$elements[0]]),
+        );
     }
 
     /**

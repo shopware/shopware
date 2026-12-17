@@ -8,6 +8,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestBrowser;
@@ -43,6 +44,8 @@ class ServiceWriteProtectionSubscriberTest extends TestCase
 
     public function testServiceCannotBeDeactivatedThroughTheEntityApi(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $appId = $this->appFixture->createAppFromData(['selfManaged' => true])->getId();
 
         $browser = $this->getBrowser();
@@ -54,6 +57,8 @@ class ServiceWriteProtectionSubscriberTest extends TestCase
 
     public function testServiceCannotBeDeletedThroughTheEntityApi(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $appId = $this->appFixture->createAppFromData(['selfManaged' => true])->getId();
 
         $browser = $this->getBrowser();
@@ -65,6 +70,8 @@ class ServiceWriteProtectionSubscriberTest extends TestCase
 
     public function testAppCannotBeFlaggedAsServiceThroughTheEntityApi(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $appId = $this->appFixture->createAppFromData(['selfManaged' => false])->getId();
 
         $browser = $this->getBrowser();
@@ -76,6 +83,8 @@ class ServiceWriteProtectionSubscriberTest extends TestCase
 
     public function testServiceCannotBeCreatedThroughTheEntityApi(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         // The guard rejects the write during pre-write validation, before the app row (and its foreign
         // keys) are ever persisted, so the referenced ids do not need to exist.
         $name = 'CreatedViaApi' . Uuid::randomHex();
@@ -101,6 +110,8 @@ class ServiceWriteProtectionSubscriberTest extends TestCase
 
     public function testRegularAppCanStillBeModifiedThroughTheEntityApi(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $appId = $this->appFixture->createAppFromData(['selfManaged' => false])->getId();
 
         $browser = $this->getBrowser();

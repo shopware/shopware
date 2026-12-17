@@ -16,7 +16,6 @@ use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEnt
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEntityAggregatorSearchEvent;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\Exception\EmptyQueryException;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface as ListenerProvider;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('framework')]
@@ -73,8 +72,6 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
                 && $criteria->hasState(ProductListingLoader::LISTING_AGGREGATIONS)
                 && !$criteria->hasState(Criteria::STATE_DISABLE_ELASTICSEARCH_MULTI_SEARCH)
                 && $definition instanceof ProductDefinition
-                && $this->eventDispatcher instanceof ListenerProvider
-                && !$this->eventDispatcher->hasListeners(ElasticsearchEntityAggregatorSearchEvent::class)
             ) {
                 $result = ListingMultiSearch::execute($this->client, $header, $criteria, $searchArray)['filters'] ?? null;
             }

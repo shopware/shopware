@@ -19,12 +19,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEntityAggregatorSearchEvent;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEntitySearcherSearchedEvent;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEntitySearcherSearchEvent;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\Exception\EmptyQueryException;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface as ListenerProvider;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('framework')]
@@ -81,15 +79,15 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
                 'body' => $this->convertSearch($criteria, $definition, $context, $search),
             ];
 
+            if ($context->hasState(Context::ELASTICSEARCH_EXPLAIN_MODE)) {
+                $params['include_named_queries_score'] = true;
+                $params['track_scores'] = true;
+            }
+
             $prefetched = null;
-            if ($this->canBatchListing($definition, $criteria, $context)) {
+            if ($this->canBatchListing($definition, $criteria, $context, $params['body'])) {
                 [$response, $prefetched] = $this->searchListing($params, $definition, $criteria, $context);
             } else {
-                if ($context->hasState(Context::ELASTICSEARCH_EXPLAIN_MODE)) {
-                    $params['include_named_queries_score'] = true;
-                    $params['track_scores'] = true;
-                }
-
                 $response = $this->client->search($params);
             }
 
@@ -121,23 +119,26 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
         }
     }
 
-    private function canBatchListing(EntityDefinition $definition, Criteria $criteria, Context $context): bool
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function canBatchListing(EntityDefinition $definition, Criteria $criteria, Context $context, array $body): bool
     {
-        // Pre-search changes are already in the request. Post-search listeners may need the raw hit total.
+        // OpenSearch _msearch returns names without the per-clause scores requested by explain mode.
+        if ($context->hasState(Context::ELASTICSEARCH_EXPLAIN_MODE) && str_contains(json_encode($body, \JSON_THROW_ON_ERROR), '"_name":')) {
+            return false;
+        }
+
         return $definition instanceof ProductDefinition
             && $criteria->hasState(ProductListingLoader::LISTING_AGGREGATIONS)
             && !$criteria->hasState(Criteria::STATE_DISABLE_ELASTICSEARCH_MULTI_SEARCH)
             && $criteria->getTotalCountMode() === Criteria::TOTAL_COUNT_MODE_EXACT
             && \count($criteria->getGroupFields()) === 1
-            && $criteria->getGroupFields()[0]->getField() === 'displayGroup'
-            && !$context->hasState(Context::ELASTICSEARCH_EXPLAIN_MODE)
-            && $this->eventDispatcher instanceof ListenerProvider
-            && !$this->eventDispatcher->hasListeners(ElasticsearchEntitySearcherSearchedEvent::class)
-            && !$this->eventDispatcher->hasListeners(ElasticsearchEntityAggregatorSearchEvent::class);
+            && $criteria->getGroupFields()[0]->getField() === 'displayGroup';
     }
 
     /**
-     * @param array{index: string, search_type: string, body: array<string, mixed>} $params
+     * @param array{index: string, search_type: string, body: array<string, mixed>, track_scores?: bool, include_named_queries_score?: bool} $params
      *
      * @return array{array<string, mixed>, ?ListingAggregations}
      */
@@ -147,10 +148,14 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
         $page = $params['body'];
         $count = $page;
         // Post-filters are already part of the grouped cardinality aggregation.
-        unset($count['from'], $count['sort'], $count['collapse'], $count['post_filter']);
+        unset($count['from'], $count['sort'], $count['collapse'], $count['post_filter'], $count['explain'], $count['track_scores']);
         $count['size'] = 0;
         $count['track_total_hits'] = false;
-        $page['track_total_hits'] = false;
+
+        if (isset($params['track_scores'])) {
+            $page['track_scores'] = $params['track_scores'];
+        }
+
         // Keep concurrent segment search in OpenSearch's auto mode for scripted price sorts.
         $page['aggregations'] = ['parallel_search_trigger' => ['filter' => ['match_none' => new \stdClass()]]];
         $filters = null;

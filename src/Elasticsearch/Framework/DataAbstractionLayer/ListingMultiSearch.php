@@ -84,6 +84,13 @@ final class ListingMultiSearch
         // Keep each property bucket intact, including its group and selection filters.
         $properties = [];
         foreach ($filters['aggregations'] ?? [] as $name => $aggregation) {
+            // A pipeline aggregation can reference a sibling that would end up in the other search.
+            foreach ($aggregation as $options) {
+                if (\is_array($options) && isset($options['buckets_path'])) {
+                    return ['filters' => $filters];
+                }
+            }
+
             if ($criteria->getAggregation($name)?->getField() === 'product.properties.id') {
                 $properties[$name] = $aggregation;
             }

@@ -257,9 +257,7 @@ Invalidate the tag instead.
 
 ### Shared hydration of cheapest-price containers
 
-Hydrated `CheapestPriceContainer` instances share array data through copy-on-write, including instances of subclasses.
-Custom mutators in subclasses must call `releaseHydrationSource()` before changing state.
-Mutable objects in nested arrays are not supported by the inherited copying contract; keep mutable state in Struct extensions or override `copyForHydration()` to return `null` and use normal deserialization.
+Hydrated `CheapestPriceContainer` instances share array data through copy-on-write.
 
 `Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer` will become final in 6.8.
 Use the core container directly instead of subclassing it.

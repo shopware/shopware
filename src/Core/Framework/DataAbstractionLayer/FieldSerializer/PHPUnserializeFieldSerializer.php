@@ -46,10 +46,6 @@ class PHPUnserializeFieldSerializer extends AbstractFieldSerializer
             return null;
         }
 
-        if (!\is_string($value)) {
-            return $this->unserialize($value);
-        }
-
         $bytes = \strlen($value);
         $key = Hasher::hash($value);
 

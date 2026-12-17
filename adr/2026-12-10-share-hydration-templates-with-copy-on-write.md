@@ -18,7 +18,7 @@ Keeping an untouched template permanently would also retain unnecessary data whe
 Only objects implementing the internal `HydrationCopyInterface` participate in reuse.
 The serializer keeps the first decoded object as an untouched template and returns an independent wrapper for every decode.
 `HydrationCopyStruct` shares array storage through PHP's copy-on-write handling: a write separates the affected arrays while siblings retain their original values.
-Other values and instances that decline copying use ordinary deserialization.
+Other values and instances whose `copyForHydration()` returns `null` use ordinary deserialization.
 
 Copies own the cache entry; the serializer's lookup holds only a weak reference:
 
@@ -43,9 +43,9 @@ This avoids retaining both old and modified price data for a unique container.
 - Existing behavior must remain unchanged, including response data and mutation isolation.
   An optimization that changes behavior is not accepted, regardless of improvements in time or memory usage.
 - Copies preserve concrete types and private/readonly state without invoking constructors or clone hooks.
-  Mutable Struct extensions are cloned separately; other object-valued properties are declined, except immutable enums.
+  Mutable Struct extensions are cloned separately; other object-valued properties, except immutable enums, cause copying to return `null` and fall back to ordinary deserialization.
   Participating array state must not contain mutable objects or explicit references.
-- Custom mutators must release ownership before writing; incompatible subclasses can decline copying.
+- Custom mutators must release ownership before writing; incompatible subclasses can return `null` from `copyForHydration()` to use ordinary deserialization.
   The public product container becomes final in 6.8: persisting plugin-defined subclasses makes database data depend on those classes surviving plugin removal.
 - Ordinary clones retain Struct's deep-clone behavior and release only their own template reference.
   Native serialization preserves visibility-qualified property names and omits the runtime entry without changing live ownership.

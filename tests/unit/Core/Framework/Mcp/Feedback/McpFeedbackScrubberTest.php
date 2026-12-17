@@ -230,6 +230,22 @@ class McpFeedbackScrubberTest extends TestCase
             'Sent token=Bearer abc.def-ghi_123 and Authorization: Bearer abc and failed',
             'Sent token=[token] and Authorization: [token] and failed',
         ];
+        yield 'exported array with quoted keys' => [
+            'Payload [\'password\' => \'hunter2\', \'user\' => \'jane\']',
+            'Payload [\'password\' => \'[redacted]\', \'user\' => \'jane\']',
+        ];
+        yield 'printed array' => [
+            'Payload Array ( [password] => hunter2 [user] => jane )',
+            'Payload Array ( [password] => [redacted] [user] => jane )',
+        ];
+        yield 'escaped json' => [
+            'Body {\\"password\\":\\"hunter2\\",\\"user\\":\\"jane\\"}',
+            'Body {\\"password\\":\\"[redacted]\\",\\"user\\":\\"jane\\"}',
+        ];
+        yield 'unclosed quote followed by many backslashes' => [
+            'Got password="' . str_repeat('\\', 400) . 'x',
+            'Got password="[redacted]"',
+        ];
     }
 
     #[DataProvider('technicalContextProvider')]

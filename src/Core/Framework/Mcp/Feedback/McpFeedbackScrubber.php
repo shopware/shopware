@@ -333,11 +333,13 @@ class McpFeedbackScrubber
     }
 
     /**
-     * Replaces the value after `key: ` or `key=` for every key that matches $keyPattern. A quoted value is replaced up
-     * to its closing quote, so spaces and commas inside it cannot leave a part of it behind; a quote that is never
-     * closed, for example because the text was cut, takes the rest of the text. A value that an earlier rule already
-     * replaced by a placeholder is kept, so `Authorization: [token]` stays readable. The whitespace around the
-     * separator is matched possessively, so giving back the space cannot turn ` [token]` into a value.
+     * Replaces the value after `key: `, `key=` or `key => ` for every key that matches $keyPattern, also in a quoted
+     * key, an escaped JSON string (`\"key\":\"value\"`) or a printed array (`[key] => value`). A quoted value is
+     * replaced up to its closing quote, so spaces and commas inside it cannot leave a part of it behind; a quote that
+     * is never closed, for example because the text was cut, takes the rest of the text. Only one branch of the quoted
+     * value can take a backslash, so an unclosed quote cannot make the expression backtrack. A value that an earlier
+     * rule already replaced by a placeholder is kept, so `Authorization: [token]` stays readable. The whitespace
+     * around the separator is matched possessively, so giving back the space cannot turn ` [token]` into a value.
      */
     private function redactCredentialValues(string $text, string $keyPattern, string $unquotedValuePattern): string
     {
@@ -355,7 +357,7 @@ class McpFeedbackScrubber
         ]));
 
         return (string) preg_replace_callback(
-            '~\\b(' . $keyPattern . ')(["\']?\\s*+[:=]\\s*+)(?!(?:' . $placeholders . ')(?![^\\s"\',;&)\\]}]))(?:(["\'])(?:\\\\.|(?!\\3).)*(?:\\3|\\z)|' . $unquotedValuePattern . ')~isu',
+            '~\\b(' . $keyPattern . ')((?:\\\\?["\'])?\\]?\\s*+(?:=>|[:=])\\s*+)(?!(?:' . $placeholders . ')(?![^\\s"\',;&)\\]}]))(?:(\\\\?["\'])(?:\\\\(?:.|\\z)|(?!\\3)[^\\\\])*?(?:\\3|\\z)|' . $unquotedValuePattern . ')~isu',
             static fn (array $match): string => $match[1] . $match[2]
                 . (($match[3] ?? '') !== '' ? $match[3] . self::PLACEHOLDER_REDACTED . $match[3] : self::PLACEHOLDER_REDACTED),
             $text,

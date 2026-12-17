@@ -50,7 +50,7 @@ class ProductExportEventListenerTest extends TestCase
         $exportId = $this->createTestEntity('EventListenerTest.csv', $generateByCronjob);
 
         // Create an existing export file
-        $filePath = \sprintf('%s/%s', static::getContainer()->getParameter('product_export.directory'), 'EventListenerTest.csv');
+        $filePath = $this->getFilePath('EventListenerTest.csv');
         $this->fileSystem->write($filePath, 'dummy');
         static::assertTrue($this->fileSystem->fileExists($filePath));
 
@@ -74,10 +74,40 @@ class ProductExportEventListenerTest extends TestCase
         static::assertNull($entity->getGeneratedAt());
     }
 
+    public function testNewSchedulerExportDeletesALeftoverFileWithItsName(): void
+    {
+        $filePath = $this->getFilePath('EventListenerLeftover.csv');
+        $this->fileSystem->write($filePath, 'deleted export');
+
+        $this->createTestEntity('EventListenerLeftover.csv', true);
+
+        static::assertFalse($this->fileSystem->fileExists($filePath));
+    }
+
+    public function testRenamedSchedulerExportDeletesALeftoverFileWithItsNewName(): void
+    {
+        $exportId = $this->createTestEntity('EventListenerRename.csv', true);
+
+        $filePath = $this->getFilePath('EventListenerLeftover.csv');
+        $this->fileSystem->write($filePath, 'deleted export');
+
+        $this->productExportRepository->update([[
+            'id' => $exportId,
+            'fileName' => 'EventListenerLeftover.csv',
+        ]], $this->context);
+
+        static::assertFalse($this->fileSystem->fileExists($filePath));
+    }
+
     public static function generateByCronjobProvider(): \Generator
     {
         yield 'scheduler export keeps its file' => [true];
         yield 'export without scheduler loses its file' => [false];
+    }
+
+    private function getFilePath(string $fileName): string
+    {
+        return \sprintf('%s/%s', static::getContainer()->getParameter('product_export.directory'), $fileName);
     }
 
     private function ensureProductStream(): void
@@ -137,7 +167,6 @@ class ProductExportEventListenerTest extends TestCase
                 'storefrontSalesChannelId' => $this->getSalesChannelDomain()->getSalesChannelId(),
                 'salesChannelId' => $this->getSalesChannelId(),
                 'salesChannelDomainId' => $this->getSalesChannelDomain()->getId(),
-                'generatedAt' => null,
                 'generateByCronjob' => $generateByCronjob,
                 'currencyId' => Defaults::CURRENCY,
             ],

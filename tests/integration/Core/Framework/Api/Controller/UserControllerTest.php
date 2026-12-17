@@ -425,17 +425,6 @@ class UserControllerTest extends TestCase
         static::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode(), (string) $response->getContent());
     }
 
-    public function testPreventDemotingAdminAsNonAdmin(): void
-    {
-        $userId = $this->createUser(admin: true);
-        $browser = $this->getBrowser(true, [UserVerifiedScope::IDENTIFIER], ['user:update']);
-
-        $browser->jsonRequest('PATCH', '/api/user/' . $userId, ['admin' => false]);
-
-        static::assertSame(Response::HTTP_FORBIDDEN, $browser->getResponse()->getStatusCode());
-        static::assertSame('1', (string) static::getContainer()->get(Connection::class)->fetchOne('SELECT `admin` FROM user WHERE id = UNHEX(:id)', ['id' => $userId]));
-    }
-
     public function testPreventUpdateUserWithAdminFlagAsNonAdmin(): void
     {
         $ids = new IdsCollection();

@@ -22,6 +22,7 @@ use Shopware\Core\Framework\Sso\SsoService;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\User\Aggregate\UserAccessKey\UserAccessKeyCollection;
+use Shopware\Core\System\User\Service\UserValidationService;
 use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserDefinition;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -49,6 +50,7 @@ class UserController extends AbstractController
         private readonly UserDefinition $userDefinition,
         private readonly SsoService $ssoService,
         private readonly Connection $connection,
+        private readonly UserValidationService $userValidationService,
     ) {
     }
 
@@ -254,7 +256,7 @@ class UserController extends AbstractController
 
         if (!$source->isAdmin() && $changesAdmin) {
             // `admin: false` is a no-op unless it would demote an existing admin
-            if ($admin !== false || $this->isAdminUser($entityId)) {
+            if ($admin !== false || $this->userValidationService->isAdminUser($entityId, $context)) {
                 throw new PermissionDeniedException();
             }
 
@@ -400,13 +402,5 @@ class UserController extends AbstractController
         $scopes = array_flip($request->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_SCOPES));
 
         return isset($scopes[UserVerifiedScope::IDENTIFIER]);
-    }
-
-    private function isAdminUser(string $userId): bool
-    {
-        return (bool) $this->connection->fetchOne(
-            'SELECT `admin` FROM `user` WHERE `id` = :id',
-            ['id' => Uuid::fromHexToBytes($userId)]
-        );
     }
 }

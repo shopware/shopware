@@ -56,7 +56,7 @@ export type SlotAddBlockerResolver = (parentElement: ContentElementNode, slotNam
 type SlotEntry = {
     name: string;
     title: string;
-    /** Translated description, empty when the slot has none. */
+    /** Translated description or else the authored one, empty when the slot declares neither. */
     description: string;
     elements: ContentElementNode[];
     /** Translated reason why nothing can be added, `null` when adding is possible. */
@@ -222,17 +222,17 @@ export default Shopware.Component.wrapComponentConfig({
             );
 
             return slotNames.map((name) => {
-                const definition = definedSlots.find((slot) => slot.name === name);
+                const {
+                    title = name,
+                    titleSnippet,
+                    description = '',
+                    descriptionSnippet,
+                } = definedSlots.find((slot) => slot.name === name) ?? {};
 
                 return {
                     name,
-                    title: translateContentSystemText(
-                        definition?.titleSnippet,
-                        definition?.title ?? name,
-                        this.$te,
-                        this.$t,
-                    ),
-                    description: translateContentSystemText(definition?.descriptionSnippet, '', this.$te, this.$t),
+                    title: translateContentSystemText(titleSnippet, title, this.$te, this.$t),
+                    description: translateContentSystemText(descriptionSnippet, description, this.$te, this.$t),
                     elements: Array.isArray(slots[name]) ? slots[name] : [],
                     addBlockedReason: this.resolveAddBlockedReason(name),
                 };

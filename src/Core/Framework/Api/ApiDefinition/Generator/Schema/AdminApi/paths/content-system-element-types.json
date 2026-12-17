@@ -173,10 +173,11 @@
                                                                 },
                                                                 "descriptionSnippet": {
                                                                     "type": "string",
-                                                                    "description": "Optional Administration snippet key for a user-facing slot description."
+                                                                    "description": "Optional Administration snippet key for the slot description."
                                                                 },
                                                                 "description": {
-                                                                    "type": "string"
+                                                                    "type": "string",
+                                                                    "description": "English slot description, shown in the Administration when no translation exists. Empty when the type declares none."
                                                                 }
                                                             }
                                                         }

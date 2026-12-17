@@ -20,9 +20,10 @@ final readonly class SlotSpecification
 {
     /**
      * @param list<string> $allowList
+     * @param string $description English description the Administration shows when no translation exists, empty when not declared
      * @param string|null $title English title the Administration shows instead of the slot name
      * @param string|null $titleSnippet Administration snippet key that translates the title
-     * @param string|null $descriptionSnippet Administration snippet key for a short user-facing description of the slot
+     * @param string|null $descriptionSnippet Administration snippet key that translates the description
      */
     public function __construct(
         private string $name,

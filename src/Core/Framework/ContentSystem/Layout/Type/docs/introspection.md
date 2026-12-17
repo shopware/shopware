@@ -74,6 +74,8 @@ It names a top-level property of the lone type `string` in `properties`; editor 
 For a translatable property the stored value is a language map, which the client resolves for its current language.
 
 A slot carries `title`, `titleSnippet` and `descriptionSnippet` only when its declaration sets them.
+Its `description` is always present and is an empty string when the declaration sets none.
+The Administration shows `description` when `descriptionSnippet` is absent or has no translation.
 
 `mappable` says whether the property may be mapped.
 `contextTypes` derives accepted candidate cardinalities from `type`.

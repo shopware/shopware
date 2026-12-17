@@ -139,8 +139,8 @@ What a mappable property can be mapped to is determined by the mapping catalogue
 **`slots`** (optional): Each slot has a `name`.
 Optional: `maxElements` (cap on child count), `allowList` (restrict allowed child component types), `description`, `title`, `titleSnippet`, `descriptionSnippet`.
 The Administration shows `title` instead of the slot name and keeps the name when `title` is absent.
-`titleSnippet` translates the title, and `descriptionSnippet` names a short user-facing explanation of the slot; see [Administration translations](../../../docs/extending.md#administration-translations).
-`description` stays the technical description for introspection and agents and is not shown in the Administration.
+`description` is a short English explanation of the slot that the Administration shows in tooltips and introspection passes on to agents.
+`titleSnippet` translates the title, and `descriptionSnippet` translates the description; without a translation the authored text is shown, see [Administration translations](../../../docs/extending.md#administration-translations).
 A slot name PHP casts to an integer, such as `12`, is unusable: a stored element rejects an integer slot key (`invalidMapKey`, see [stored-model.md](../../../docs/principles/stored-model.md#every-map-key-is-a-string-and-the-module-rejects-an-integer-castable-key-never-coerces-it)), so no child can be stored under it.
 
 **`bindings`** (optional): Inline binding specifications for this type. See [Custom Binding Specifications](../../../Binding/docs/custom-specifications.md).

@@ -61,18 +61,25 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ]);
     });
 
-    it('describes a slot only through an existing description snippet', () => {
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932#discussion_r4961468932
+     */
+    it('describes a slot by its description snippet, then its authored description', () => {
         const entries = slotEntriesOf(
             [
-                { name: 'header', descriptionSnippet: 'slots.header.description', description: 'Technical text' },
-                { name: 'footer', descriptionSnippet: 'slots.missing.description', description: 'Technical text' },
-                { name: 'aside', description: 'Technical text' },
+                { name: 'header', descriptionSnippet: 'slots.header.description', description: 'Authored header' },
+                { name: 'footer', descriptionSnippet: 'slots.missing.description', description: 'Authored footer' },
+                { name: 'aside', description: 'Authored aside' },
+                { name: 'blank', descriptionSnippet: 'slots.missing.description', description: '' },
             ],
-            {},
+            { unknown: [] },
         );
 
         expect(entries.map((entry) => entry.description)).toEqual([
             'Shown above the content.',
+            'Authored footer',
+            'Authored aside',
             '',
             '',
         ]);
@@ -421,6 +428,21 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                 { newParentElementId: 'parent', newSlotName: 'legacy', newIndex: null },
             ]);
             expect(wrapper.find('.sw-experience-studio-sidebar-tree-node__slot-drop-target').exists()).toBe(false);
+        });
+
+        /**
+         * @behavior
+         * @see https://github.com/shopware/shopware/pull/23932#discussion_r4961468932
+         */
+        it('escapes the authored description of a slot without description snippet', () => {
+            const description = 'Use <b>one</b> image & text';
+            wrapper = mountNode([{ name: 'header', title: 'Header', description }, { name: 'footer' }], {});
+            const slotTitle = wrapper.get('.sw-experience-studio-sidebar-tree-node__slot-title');
+            const addButton = wrapper.get('.sw-experience-studio-sidebar-tree-node__slot-header button');
+
+            expect(tooltipOf(slotTitle)?.textContent).toBe(description);
+            expect(tooltipOf(addButton)?.textContent).toBe(`Header${description}`);
+            expect(tooltipOf(addButton)?.querySelector('b')).toBeNull();
         });
 
         it('shows the full name in a tooltip only once the name is truncated, never as native title', async () => {

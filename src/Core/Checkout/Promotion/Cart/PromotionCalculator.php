@@ -203,7 +203,7 @@ class PromotionCalculator
         }
 
         $specificProductsNotEligibleErrors = $calculated->getErrors()->filter(
-            static fn (Error $error) => $error instanceof PromotionNotEligibleError && $error->getReason() === 'specific-products'
+            static fn (Error $error): bool => $error instanceof PromotionNotEligibleError && $error->getReason() === 'specific-products'
         );
 
         foreach ($specificProductsNotEligibleErrors as $error) {

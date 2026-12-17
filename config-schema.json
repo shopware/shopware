@@ -635,6 +635,12 @@
                 "user_recovery_token": {
                     "$ref": "#/definitions/rate_limiter_config"
                 },
+                "customer_recovery_token": {
+                    "$ref": "#/definitions/rate_limiter_config"
+                },
+                "customer_password": {
+                    "$ref": "#/definitions/rate_limiter_config"
+                },
                 "contact_form": {
                     "$ref": "#/definitions/rate_limiter_config"
                 },
@@ -1703,6 +1709,27 @@
                         "null"
                     ],
                     "default": null
+                },
+                "archive_packages_url": {
+                    "description": "Base URL of the translation packages. `translation:download --package`, `--release` and `--major` read `<url>/<package>/manifest.json`.",
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "default": null
+                },
+                "package_files_url": {
+                    "description": "Base URL of the single files of a translation package. An installation of a Shopware release reads `<url>/<package>/translations` and `<url>/<package>/crowdin-metadata.json`.",
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "default": null
+                },
+                "enforce_release_package": {
+                    "description": "Always read the translation package of the installed Shopware release. The Administration cannot switch to the newest translations then.",
+                    "type": "boolean",
+                    "default": false
                 },
                 "scheduled_task": {
                     "type": "object",

@@ -159,7 +159,7 @@ class DashboardNewsFeedClientTest extends TestCase
     {
         yield 'http error with a valid feed' => [new MockResponse('{"version":1,"items":[]}', ['http_code' => 500])];
         yield 'redirect with a valid feed' => [new MockResponse('{"version":1,"items":[]}', ['http_code' => 302, 'response_headers' => ['Location' => 'http://feed.example.com/news.json']])];
-        yield 'timeout' => [static fn () => throw new TransportException('Timeout')];
+        yield 'timeout' => [static fn (): never => throw new TransportException('Timeout')];
         yield 'bad json' => [new MockResponse('{not json')];
         yield 'json string' => [new MockResponse('"feed"')];
         yield 'unsupported version' => [new MockResponse((string) json_encode(['version' => 2, 'items' => []]))];

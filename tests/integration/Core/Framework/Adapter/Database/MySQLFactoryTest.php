@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Migration\MigrationRuntime;
 use Shopware\Core\Framework\Migration\MigrationSource;
 use Shopware\Core\Framework\Migration\MigrationStep;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 
 /**
@@ -42,6 +43,8 @@ class MySQLFactoryTest extends TestCase
     public function testIndexDiveLimitFollowsTheBatchSizeAfterReconnecting(?string $value, int $batchSize): void
     {
         $this->setEnvVars(['SHOPWARE_DAL_INDEXING_BATCH_SIZE' => $value]);
+        KernelLifecycleManager::bootKernel();
+
         static::assertSame($batchSize, static::getContainer()->getParameter('shopware.dal.indexing_batch_size'));
         $connection = MySQLFactory::create();
 

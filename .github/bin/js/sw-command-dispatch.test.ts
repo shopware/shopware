@@ -152,6 +152,10 @@ test('every command is in the job condition and starts a workflow that takes its
     const dispatcher = parse(readFileSync(new URL('sw-command-dispatch.yml', workflows), 'utf8'));
 
     assert.deepEqual(dispatcher.on, { issue_comment: { types: ['created'] } });
+    for (const step of dispatcher.jobs.dispatch.steps) {
+        // a retried dispatch whose first attempt went through starts the agent twice
+        assert.equal(step.with?.retries, undefined);
+    }
 
     // the condition has one group per kind of item, each listing its commands
     const [issueGroup, pullRequestGroup] = dispatcher.jobs.dispatch.if.split('pull_request != null');
@@ -167,5 +171,10 @@ test('every command is in the job condition and starts a workflow that takes its
         assert.ok(target.on.workflow_dispatch.inputs[input], workflow);
         // the dispatcher is the only comment listener of the workflow
         assert.equal(target.on.issue_comment, undefined, workflow);
+        // gh aw refuses the run of the dispatcher unless its actor is an allowed bot
+        const allowedBots = target.jobs.pre_activation.steps.flatMap((step: { env?: Record<string, string> }) =>
+            (step.env?.GH_AW_ALLOWED_BOTS ?? '').split(','),
+        );
+        assert.ok(allowedBots.includes('github-actions[bot]'), workflow);
     }
 });

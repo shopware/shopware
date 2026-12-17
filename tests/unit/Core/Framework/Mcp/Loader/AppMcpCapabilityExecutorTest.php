@@ -690,6 +690,34 @@ class AppMcpCapabilityExecutorTest extends TestCase
             'secret=\'a\\\'b c\' given',
             'secret=\'[redacted]\' given',
         ];
+        yield 'bearer token outside a header' => [
+            'upstream said: Bearer abc.def',
+            'upstream said: Bearer [redacted]',
+        ];
+        yield 'printed array' => [
+            'Array ( [password] => p-1 [user] => u )',
+            'Array ( [password] => [redacted] [user] => u )',
+        ];
+        yield 'exported array with quoted keys' => [
+            '[\'password\' => \'p 1\', \'user\' => \'u\']',
+            '[\'password\' => \'[redacted]\', \'user\' => \'u\']',
+        ];
+        yield 'escaped json' => [
+            '{\"password\":\"p 1\",\"user\":\"u\"}',
+            '{\"password\":\"[redacted]\",\"user\":\"u\"}',
+        ];
+        yield 'unclosed quote' => [
+            'password="p 1 given',
+            'password="[redacted]"',
+        ];
+        yield 'unclosed quote followed by many backslashes' => [
+            'password="' . str_repeat('\\', 3000) . 'x',
+            'password="[redacted]"',
+        ];
+        yield 'a message longer than the redacted part keeps the truncation marker' => [
+            'Authorization: ' . str_repeat('a', 5000),
+            'Authorization: [redacted] [truncated]',
+        ];
     }
 
     public function testTheLoggedMessageOfAFailedSubrequestKeepsNoCustomerData(): void

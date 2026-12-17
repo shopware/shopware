@@ -33,6 +33,12 @@ class AppMcpCapabilityExecutor
      * An app decides how long its error detail is, so the log keeps only this many characters of it.
      */
     public const MAX_LOGGED_ERROR_LENGTH = 1000;
+
+    /**
+     * The redaction only runs on this many characters of a message, so a large error body (an HTML page) cannot make
+     * the regular expressions slow. It leaves room for redactions that shorten the text before the final cut.
+     */
+    private const MAX_REDACTED_ERROR_LENGTH = 4 * self::MAX_LOGGED_ERROR_LENGTH;
     private const SCRIPT_ROUTE = 'api.script_endpoint';
 
     /**
@@ -272,6 +278,11 @@ class AppMcpCapabilityExecutor
             return null;
         }
 
+        $truncated = mb_strlen($message) > self::MAX_REDACTED_ERROR_LENGTH;
+        if ($truncated) {
+            $message = mb_substr($message, 0, self::MAX_REDACTED_ERROR_LENGTH);
+        }
+
         $message = (string) preg_replace_callback(
             '~\\b[a-z][a-z0-9+.\\-]*://[^\\s"\'<>]+~i',
             fn (array $match): string => $this->loggableUrl($match[0]),
@@ -292,7 +303,7 @@ class AppMcpCapabilityExecutor
         $message = (string) preg_replace('~[A-Z0-9._%+\\-]+@[A-Z0-9.\\-]+\\.[A-Z]{2,}~i', '[email]', $message);
         $message = (string) preg_replace('~[\\x00-\\x1F\\x7F]+~', ' ', $message);
 
-        if (mb_strlen($message) > self::MAX_LOGGED_ERROR_LENGTH) {
+        if ($truncated || mb_strlen($message) > self::MAX_LOGGED_ERROR_LENGTH) {
             $message = mb_substr($message, 0, self::MAX_LOGGED_ERROR_LENGTH) . ' [truncated]';
         }
 
@@ -300,13 +311,16 @@ class AppMcpCapabilityExecutor
     }
 
     /**
-     * Replaces the value after `key: ` or `key=` for every key that matches $keyPattern. A quoted value is replaced up
-     * to its closing quote, so spaces and commas inside it cannot leave a part of it behind.
+     * Replaces the value after `key: `, `key=` or `key => ` for every key that matches $keyPattern, also in a quoted
+     * key, an escaped JSON string (`\"key\":\"value\"`) or a printed array (`[key] => value`). A quoted value is
+     * replaced up to its closing quote, or to the end when the quote is not closed, so spaces and commas inside it
+     * cannot leave a part of it behind. Only one branch of the quoted value can take a backslash, so an unclosed quote
+     * cannot make the expression backtrack.
      */
     private function redactCredentialValues(string $message, string $keyPattern, string $unquotedValuePattern): string
     {
         return (string) preg_replace_callback(
-            '~\\b(' . $keyPattern . ')(["\']?\\s*[:=]\\s*)(?:(["\'])(?:\\\\.|(?!\\3).)*\\3|' . $unquotedValuePattern . ')~is',
+            '~\\b(' . $keyPattern . ')((?:\\\\?["\'])?\\]?\\s*(?:=>|[:=])\\s*)(?:(\\\\?["\'])(?:\\\\(?:.|\\z)|(?!\\3)[^\\\\])*?(?:\\3|\\z)|' . $unquotedValuePattern . ')~is',
             static fn (array $match): string => $match[1] . $match[2]
                 . (($match[3] ?? '') !== '' ? $match[3] . '[redacted]' . $match[3] : '[redacted]'),
             $message,

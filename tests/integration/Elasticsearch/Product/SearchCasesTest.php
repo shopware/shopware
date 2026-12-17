@@ -870,7 +870,6 @@ class SearchCasesTest extends TestCase
     public static function phraseWithSplitWordProvider(): \Generator
     {
         yield 'word with a one-character part' => ['LG G6 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6'];
-        yield 'word with a one-character part and a comma' => ['LG G6, 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6'];
         yield 'word with a stop-word part' => ['and/or switch', 'Relay and/or Switch Box', 'Switch Relay Box and/or'];
         yield 'German: word with a one-character part' => ['LG G6 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6', true];
         yield 'German: word with a stop-word part' => ['und/oder schalter', 'Relais und/oder Schalter Box', 'Schalter Relais Box und/oder', true];

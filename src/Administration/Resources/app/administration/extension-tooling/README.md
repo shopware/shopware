@@ -468,6 +468,8 @@ and goes on, and only `--target` is unavailable.
 | `⊘ blocked (entity schema missing)` | Run `composer admin:generate-entity-schema-types`; TypeScript checks refuse to run against the empty-schema stub. |
 | `Duplicate identifier` errors after bridging | Your plugin's own `global.types.ts` re-declares parts of the preset surface — prune the duplicates. |
 | `Cannot find module 'axios'` (or another host package) | The preset drops the old `"*" → node_modules` fallback. Map the package in `tsconfig.aliases.json` (see above). |
+| `'v-slot' directive must be owned by a custom element, but 'template' is not` on a Twig block override | The linter does not see the core component around a `<template #slot>` at the root of the block. Put `<!-- eslint-disable-next-line vue/valid-v-slot -->` above the `<template>`. |
+| `vue/valid-v-on` or `vue/valid-v-slot` errors on a tag with a Twig comment between its attributes | The linter reads words such as `@deprecated` in the `{# … #}` comment as attributes. Move the comment in front of the tag and name the attribute in it. |
 | Trailing `Script …` lines after a failing check | Composer echoes the script chain on a non-zero exit (the command flattens this to the minimum two lines). The check's own summary line above them is the verdict. |
 
 ## The type surface

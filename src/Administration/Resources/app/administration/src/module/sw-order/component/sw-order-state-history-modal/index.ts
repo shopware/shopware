@@ -2,6 +2,7 @@ import './sw-order-state-history-modal.scss';
 import type RepositoryType from 'src/core/data/repository.data';
 import type CriteriaType from 'src/core/data/criteria.data';
 import template from './sw-order-state-history-modal.html.twig';
+import { getShipments } from '../../order-delivery.helper';
 
 /**
  * @sw-package checkout
@@ -14,6 +15,7 @@ interface StateMachineHistoryData {
     order: Entity<'state_machine_state'>;
     transaction: Entity<'state_machine_state'>;
     delivery: Entity<'state_machine_state'>;
+    shipmentStates: Array<Entity<'state_machine_state'> | undefined>;
     createdAt: string;
     user?: {
         username: string;
@@ -32,6 +34,7 @@ interface CombinedStates {
     order: Entity<'state_machine_state'>;
     ['order_transaction']: Entity<'state_machine_state'>;
     ['order_delivery']: Entity<'state_machine_state'>;
+    shipmentStates: Array<Entity<'state_machine_state'> | undefined>;
 }
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
@@ -152,6 +155,14 @@ export default Component.wrapComponentConfig({
             ];
         },
 
+        shipments(): Entity<'order_delivery'>[] {
+            return getShipments(this.order);
+        },
+
+        hasMultipleShipments(): boolean {
+            return this.shipments.length > 1;
+        },
+
         hasMultipleTransactions(): boolean {
             return (this.order?.transactions?.filter((v, idx, a) => a.indexOf(v) === idx)?.length ?? 0) > 1;
         },
@@ -212,11 +223,19 @@ export default Component.wrapComponentConfig({
                 }
             });
 
+            const followsShipmentsOnly = Shopware.Feature.isActive('v6.8.0.0');
+            const timeline = [
+                ...this.getShipmentCreations(allEntries),
+                ...allEntries,
+            ].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+            const shipmentStates = followsShipmentsOnly ? this.getStartShipmentStates(timeline) : [];
+
             const states = {
                 order: initialStates.get('order') ?? this.order.stateMachineState,
                 order_transaction:
                     initialStates.get('order_transaction') ?? this.order.transactions?.last()?.stateMachineState,
-                order_delivery: initialStates.get('order_delivery') ?? this.order.deliveries?.first()?.stateMachineState,
+                order_delivery: initialStates.get('order_delivery') ?? this.shipments[0]?.stateMachineState,
+                shipmentStates,
             };
 
             const entries = [] as Array<StateMachineHistoryData>;
@@ -226,7 +245,17 @@ export default Component.wrapComponentConfig({
             entries.push(this.createEntry(states, this.order));
 
             const knownTransactionIds: string[] = [];
-            allEntries.forEach((entry: Entity<'state_machine_history'>) => {
+            timeline.forEach((entry: Entity<'state_machine_history'>) => {
+                if (entry.entityName === 'order_delivery' && followsShipmentsOnly) {
+                    const shipmentIndex = this.getShipmentIndex(entry.referencedId);
+
+                    if (shipmentIndex < 0) {
+                        return;
+                    }
+
+                    states.shipmentStates = states.shipmentStates.with(shipmentIndex, entry.toStateMachineState);
+                }
+
                 if (entry.entityName === 'order_transaction' && !knownTransactionIds.includes(entry.referencedId)) {
                     if (knownTransactionIds.length > 0) {
                         const transaction = this.order.transactions?.get(entry.referencedId);
@@ -282,7 +311,8 @@ export default Component.wrapComponentConfig({
             return {
                 order: states.order,
                 transaction: states.order_transaction,
-                delivery: states.order_delivery,
+                delivery: states.shipmentStates[0] ?? states.order_delivery,
+                shipmentStates: states.shipmentStates,
                 createdAt: 'orderDateTime' in entry ? entry.orderDateTime : entry.createdAt,
                 user: !hideUser && 'user' in entry ? entry.user : undefined,
                 integration: 'integration' in entry ? entry.integration : undefined,
@@ -314,6 +344,59 @@ export default Component.wrapComponentConfig({
             const idx = this.order.transactions?.findIndex((transaction) => transaction.id === item.referencedId) ?? -1;
 
             return String(idx >= 0 ? idx + 1 : '');
+        },
+
+        enumerateShipment(item: StateMachineHistoryData): string {
+            if (item.entity !== 'order_delivery' || !this.hasMultipleShipments) {
+                return '';
+            }
+
+            const shipmentIndex = this.getShipmentIndex(item.referencedId);
+
+            return shipmentIndex >= 0 ? String(shipmentIndex + 1) : '';
+        },
+
+        getShipmentIndex(deliveryId?: string): number {
+            return this.shipments.findIndex((shipment) => shipment.id === deliveryId);
+        },
+
+        getShipmentCreations(allEntries: EntityCollection<'state_machine_history'>): Entity<'state_machine_history'>[] {
+            if (!this.hasMultipleShipments) {
+                return [];
+            }
+
+            // Not the order's createdAt: the order detail's draft version resets it
+            const firstStateChange = Date.parse(allEntries[0]?.createdAt);
+
+            return this.shipments.flatMap((shipment) => {
+                const createdAt = Date.parse(shipment.createdAt);
+                const firstOwnChange = allEntries.find((entry) => entry.referencedId === (shipment.id as string));
+                const createdAfterFirstStateChange = createdAt > firstStateChange;
+                const changedBeforeCreation = !!firstOwnChange && Date.parse(firstOwnChange.createdAt) < createdAt;
+
+                if (!createdAfterFirstStateChange || changedBeforeCreation) {
+                    return [];
+                }
+
+                return [
+                    {
+                        entityName: 'order_delivery',
+                        referencedId: shipment.id as string,
+                        createdAt: shipment.createdAt,
+                        toStateMachineState: firstOwnChange?.fromStateMachineState ?? shipment.stateMachineState,
+                    } as Entity<'state_machine_history'>,
+                ];
+            });
+        },
+
+        getStartShipmentStates(
+            entries: Entity<'state_machine_history'>[],
+        ): Array<Entity<'state_machine_state'> | undefined> {
+            return this.shipments.map((shipment) => {
+                const firstEntry = entries.find((entry) => entry.referencedId === (shipment.id as string));
+
+                return firstEntry ? firstEntry.fromStateMachineState : shipment.stateMachineState;
+            });
         },
 
         getStateChangeAuthor(item: StateMachineHistoryData): string {

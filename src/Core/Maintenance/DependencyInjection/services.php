@@ -41,7 +41,6 @@ use Shopware\Core\Maintenance\User\Service\UserProvisioner;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Dotenv\Command\DotenvDumpCommand;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -60,7 +59,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CacheClearer::class),
             service(SystemLocker::class),
             service(ClockInterface::class),
-            service(EventDispatcherInterface::class),
+            service('event_dispatcher'),
         ])
         ->tag('console.command');
 
@@ -123,7 +122,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(ShopConfigurator::class)
         ->args([
             service(Connection::class),
-            service(EventDispatcherInterface::class),
+            service('event_dispatcher'),
             service(ClockInterface::class),
         ]);
 

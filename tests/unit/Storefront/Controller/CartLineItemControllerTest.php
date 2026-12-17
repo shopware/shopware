@@ -810,7 +810,7 @@ class CartLineItemControllerTest extends TestCase
         $session = new Session(new MockArraySessionStorage());
         $stack->method('getSession')->willReturn($session);
         $this->container->method('get')
-            ->willReturnCallback(function ($id) use ($stack) {
+            ->willReturnCallback(function ($id) use ($stack): ?Stub {
                 if ($id === 'translator') {
                     return $this->createStub(TranslatorInterface::class);
                 }
@@ -979,7 +979,7 @@ class CartLineItemControllerTest extends TestCase
         $session = new Session(new MockArraySessionStorage());
         $stack->method('getSession')->willReturn($session);
         $this->container->method('get')
-            ->willReturnCallback(function ($id) use ($stack) {
+            ->willReturnCallback(function ($id) use ($stack): ?Stub {
                 if ($id === 'translator') {
                     return $this->createStub(TranslatorInterface::class);
                 }
@@ -1028,7 +1028,7 @@ class CartLineItemControllerTest extends TestCase
         $stack = static::createStub(RequestStack::class);
         $stack->method('getSession')->willReturn($session);
         $this->container->method('get')
-            ->willReturnCallback(function ($id) use ($stack) {
+            ->willReturnCallback(function ($id) use ($stack): ?Stub {
                 if ($id === 'translator') {
                     return $this->createStub(TranslatorInterface::class);
                 }

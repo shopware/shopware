@@ -46,7 +46,7 @@ class ProductSearchKeywordAnalyzerTest extends TestCase
 
         $tokenizer = new Tokenizer(new HtmlSanitizer(cacheEnabled: false), 3, ['-', '_']);
         $tokenFilter = static::createStub(TokenFilter::class);
-        $tokenFilter->method('filter')->willReturnCallback(static fn (array $tokens) => $tokens);
+        $tokenFilter->method('filter')->willReturnCallback(static fn (array $tokens): array => $tokens);
 
         $configLoader = static::createStub(SearchConfigLoader::class);
         $configLoader->method('load')
@@ -279,7 +279,7 @@ class ProductSearchKeywordAnalyzerTest extends TestCase
     {
         $tokenizer = static::createStub(TokenizerInterface::class);
         $tokenizer->method('tokenize')
-            ->willReturnCallback(static function (string $text) {
+            ->willReturnCallback(static function (string $text): array {
                 return explode(' ', $text);
             });
 
@@ -320,7 +320,7 @@ class ProductSearchKeywordAnalyzerTest extends TestCase
         ]);
 
         $result1 = $analyzer->analyze($product1, Context::createDefaultContext(), $config);
-        $words1 = $result1->map(static fn (AnalyzedKeyword $keyword) => $keyword->getKeyword());
+        $words1 = $result1->map(static fn (AnalyzedKeyword $keyword): string => $keyword->getKeyword());
         sort($words1);
 
         // Test with different order of keys
@@ -334,7 +334,7 @@ class ProductSearchKeywordAnalyzerTest extends TestCase
         ]);
 
         $result2 = $analyzer->analyze($product2, Context::createDefaultContext(), $config);
-        $words2 = $result2->map(static fn (AnalyzedKeyword $keyword) => $keyword->getKeyword());
+        $words2 = $result2->map(static fn (AnalyzedKeyword $keyword): string => $keyword->getKeyword());
         sort($words2);
 
         sort($words1);

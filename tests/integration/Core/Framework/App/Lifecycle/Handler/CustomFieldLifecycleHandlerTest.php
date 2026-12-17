@@ -137,7 +137,7 @@ class CustomFieldLifecycleHandlerTest extends TestCase
         $relations = $customFieldSet->getRelations();
         static::assertNotNull($relations);
 
-        $relatedEntities = array_map(static fn (CustomFieldSetRelationEntity $relation) => $relation->getEntityName(), $relations->getElements());
+        $relatedEntities = array_map(static fn (CustomFieldSetRelationEntity $relation): string => $relation->getEntityName(), $relations->getElements());
         static::assertContains('product', $relatedEntities);
         static::assertContains('customer', $relatedEntities);
 

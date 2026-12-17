@@ -86,6 +86,28 @@ class AbstractToolSearchToolTest extends TestCase
         static::assertSame(1, $data->meta['totalCandidates']);
     }
 
+    public function testSearchFindsDeprecatedToolWhenTheAllowlistLeavesOutItsReplacement(): void
+    {
+        $registry = new Registry();
+        $registry->registerTool(self::tool(OrderStateTool::NAME, 'Deprecated, use shopware-state-transition instead. Change the state of an order.'), 'Acme\\OrderState');
+        $registry->registerTool(self::tool('shopware-state-transition', 'Move records through their state machine, for example set an order to paid.'), 'Acme\\StateTransition');
+
+        $allowlistProvider = static::createStub(McpAllowlistProvider::class);
+        $allowlistProvider->method('forCurrentRequest')->willReturn(new McpAllowlist(
+            tools: [OrderStateTool::NAME],
+            resources: null,
+            prompts: null,
+        ));
+
+        $tool = new ToolSearchTool($registry, new ToolSearch(), $allowlistProvider);
+
+        $data = $tool('order state');
+        $names = array_column(array_column($data->data, 'tool'), 'name');
+
+        static::assertSame([OrderStateTool::NAME], $names);
+        static::assertSame(1, $data->meta['totalCandidates']);
+    }
+
     public function testReturnsErrorWhenRegistryIsUnavailable(): void
     {
         $tool = new ToolSearchTool(null, new ToolSearch());

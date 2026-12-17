@@ -9,7 +9,6 @@
  * patches for plugins that still expose pre-flat-config rule metadata.
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import js from '@eslint/js';
@@ -39,20 +38,9 @@ import shopwareAdminExtension, {
     swDeprecationRules,
     vueRuleOptions,
 } from './extension-tooling/eslint.mjs';
+import { readLiveVersion } from './eslint-rules/deprecation-rules/utils/live-version';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-// `AnnotationTagTest` compares the PHP annotations of a pull request against the same version
-function readShopwareLiveVersion(): string {
-    const kernel = fs.readFileSync(path.resolve(__dirname, '../../../../Core/Kernel.php'), 'utf8');
-    const version = /SHOPWARE_FALLBACK_VERSION = '(?<version>[^']+)'/.exec(kernel)?.groups?.version;
-
-    if (version === undefined) {
-        throw new Error('Kernel.php no longer defines SHOPWARE_FALLBACK_VERSION, which valid-api-markers needs.');
-    }
-
-    return version;
-}
 
 // eslint-plugin-filename-rules doesn't define meta.schema, which ESLint 9 treats
 // as "no options allowed". Patch the rule to accept an option.
@@ -196,7 +184,7 @@ const baseRules = {
     'sw-deprecation-rules/no-manual-deprecation-notices': 'error',
     'sw-deprecation-rules/valid-api-markers': [
         'error',
-        { liveVersion: readShopwareLiveVersion() },
+        { liveVersion: readLiveVersion(path.resolve(__dirname, '../../../../Core/Kernel.php')) },
     ],
     'no-restricted-exports': 'off',
     'filename-rules/match': [

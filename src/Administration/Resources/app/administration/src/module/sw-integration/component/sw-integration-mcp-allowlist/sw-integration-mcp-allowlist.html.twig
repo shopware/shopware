@@ -316,7 +316,7 @@
 
                                             <mt-icon
                                                 v-if="uncoveredTools.some((t) => t.name === item.name)"
-                                                v-tooltip="{ message: $t('sw-integration.mcp.missingPrivilegesTooltip', { privileges: missingPrivilegesForTool(item.name).join(', ') }), showDelay: 0 }"
+                                                v-tooltip="{ message: missingPrivilegesTooltip(item.name), showDelay: 0 }"
                                                 name="regular-exclamation-triangle"
                                                 size="14px"
                                                 class="sw-integration-mcp-allowlist__missing-privileges-icon"

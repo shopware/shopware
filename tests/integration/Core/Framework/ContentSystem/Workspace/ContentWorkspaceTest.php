@@ -26,6 +26,10 @@ class ContentWorkspaceTest extends TestCase
 {
     use AdminFunctionalTestBehaviour;
 
+    private const CONFIGURATION = ['frames' => [], 'previewSalesChannelId' => null, 'canvas' => ['panX' => 0, 'panY' => 0, 'zoom' => 1]];
+
+    private const CHANGED_CONFIGURATION = ['frames' => [], 'previewSalesChannelId' => null, 'canvas' => ['panX' => 100, 'panY' => 0, 'zoom' => 1]];
+
     public function testWorkspaceIsSharedAndCanBeRenamedWithoutChangingConfiguration(): void
     {
         $repository = $this->getContainer()->get('content_workspace.repository');
@@ -147,55 +151,70 @@ class ContentWorkspaceTest extends TestCase
         static::assertSame(403, $browser->getResponse()->getStatusCode());
     }
 
+    /**
+     * @param list<string> $permissions
+     * @param array<string, mixed> $expectedConfiguration
+     */
     #[DataProvider('workspacePermissionProvider')]
-    public function testWorkspaceWritesRequireTheirOwnPrivileges(bool $canCreate, bool $canUpdate, bool $canDelete): void
-    {
+    public function testWorkspaceWritesWithoutDeletePrivilegeRequireTheirOwnPrivilegesAndKeepTheWorkspace(
+        array $permissions,
+        int $expectedWriteStatus,
+        string $expectedName,
+        array $expectedConfiguration,
+    ): void {
         $id = Uuid::randomHex();
-        $configuration = ['frames' => [], 'previewSalesChannelId' => null, 'canvas' => ['panX' => 0, 'panY' => 0, 'zoom' => 1]];
         $repository = $this->getContainer()->get('content_workspace.repository');
-        $repository->create([['id' => $id, 'name' => 'Shared workspace', 'configuration' => $configuration]], Context::createDefaultContext());
-        $permissions = ['content_workspace:read'];
-        foreach (['create' => $canCreate, 'update' => $canUpdate, 'delete' => $canDelete] as $operation => $allowed) {
-            if ($allowed) {
-                $permissions[] = 'content_workspace:' . $operation;
-            }
-        }
+        $repository->create([['id' => $id, 'name' => 'Shared workspace', 'configuration' => self::CONFIGURATION]], Context::createDefaultContext());
         $browser = $this->getBrowser(permissions: $permissions);
         $browser->jsonRequest('POST', '/api/search/content-workspace', ['ids' => [$id]]);
         static::assertSame(200, $browser->getResponse()->getStatusCode());
 
         $browser->jsonRequest('POST', '/api/content-workspace', [
-            'id' => Uuid::randomHex(), 'name' => 'New workspace', 'configuration' => $configuration,
+            'id' => Uuid::randomHex(), 'name' => 'New workspace', 'configuration' => self::CONFIGURATION,
         ]);
-        static::assertSame($canCreate ? 204 : 403, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        static::assertSame($expectedWriteStatus, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
 
-        $changedConfiguration = $configuration;
-        $changedConfiguration['canvas']['panX'] = 100;
-        $browser->jsonRequest('PATCH', '/api/content-workspace/' . $id, ['name' => 'Changed', 'configuration' => $changedConfiguration]);
-        static::assertSame($canUpdate ? 204 : 403, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        $browser->jsonRequest('PATCH', '/api/content-workspace/' . $id, ['name' => 'Changed', 'configuration' => self::CHANGED_CONFIGURATION]);
+        static::assertSame($expectedWriteStatus, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
 
         $browser->jsonRequest('DELETE', '/api/content-workspace/' . $id);
-        static::assertSame($canDelete ? 204 : 403, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        static::assertSame(403, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
         $workspace = $repository->search(new Criteria([$id]), Context::createDefaultContext())->getEntities()->first();
-        if ($canDelete) {
-            static::assertNull($workspace);
-
-            return;
-        }
         static::assertInstanceOf(ContentWorkspaceEntity::class, $workspace);
-        static::assertSame($canUpdate ? 'Changed' : 'Shared workspace', $workspace->getName());
-        static::assertEquals($canUpdate ? $changedConfiguration : $configuration, $workspace->getConfiguration());
+        static::assertSame($expectedName, $workspace->getName());
+        static::assertEquals($expectedConfiguration, $workspace->getConfiguration());
     }
 
     /**
-     * @return \Generator<string, array{bool, bool, bool}>
+     * @return \Generator<string, array{list<string>, int, string, array<string, mixed>}>
      */
     public static function workspacePermissionProvider(): \Generator
     {
-        yield 'viewer can only read' => [false, false, false];
-        yield 'editor can create and update' => [true, true, false];
-        yield 'creator can create and update' => [true, true, false];
-        yield 'deleter can delete' => [false, false, true];
+        yield 'viewer can only read' => [['content_workspace:read'], 403, 'Shared workspace', self::CONFIGURATION];
+        yield 'editor can create and update' => [['content_workspace:read', 'content_workspace:create', 'content_workspace:update'], 204, 'Changed', self::CHANGED_CONFIGURATION];
+        yield 'creator can create and update' => [['content_workspace:read', 'content_workspace:create', 'content_workspace:update'], 204, 'Changed', self::CHANGED_CONFIGURATION];
+    }
+
+    public function testWorkspaceDeletePrivilegeAloneAllowsOnlyTheDelete(): void
+    {
+        $id = Uuid::randomHex();
+        $repository = $this->getContainer()->get('content_workspace.repository');
+        $repository->create([['id' => $id, 'name' => 'Shared workspace', 'configuration' => self::CONFIGURATION]], Context::createDefaultContext());
+        $browser = $this->getBrowser(permissions: ['content_workspace:read', 'content_workspace:delete']);
+        $browser->jsonRequest('POST', '/api/search/content-workspace', ['ids' => [$id]]);
+        static::assertSame(200, $browser->getResponse()->getStatusCode());
+
+        $browser->jsonRequest('POST', '/api/content-workspace', [
+            'id' => Uuid::randomHex(), 'name' => 'New workspace', 'configuration' => self::CONFIGURATION,
+        ]);
+        static::assertSame(403, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+
+        $browser->jsonRequest('PATCH', '/api/content-workspace/' . $id, ['name' => 'Changed', 'configuration' => self::CHANGED_CONFIGURATION]);
+        static::assertSame(403, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+
+        $browser->jsonRequest('DELETE', '/api/content-workspace/' . $id);
+        static::assertSame(204, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        static::assertNull($repository->search(new Criteria([$id]), Context::createDefaultContext())->getEntities()->first());
     }
 
     public function testWorkspaceViewerCannotReadUsersOrPrivateMedia(): void

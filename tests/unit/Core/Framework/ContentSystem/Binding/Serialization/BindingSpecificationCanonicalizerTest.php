@@ -12,7 +12,6 @@ use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
-use Shopware\Core\Framework\ContentSystem\Binding\ResolvedByLoaderBranch;
 use Shopware\Core\Framework\ContentSystem\Binding\Serialization\BindingSpecificationCanonicalizer;
 use Shopware\Core\Framework\ContentSystem\Binding\Specification\Dto\BindingSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
@@ -347,15 +346,16 @@ class BindingSpecificationCanonicalizerTest extends TestCase
 
     /**
      * @param array<string, mixed> $resolves
+     * @param array<string, class-string<Entity>> $definitionEntities
      */
     #[DataProvider('synthesizesInputPerTierProvider')]
     #[TestDox('synthesis: $_dataName synthesizes a required input for its configured primitive property')]
-    public function testSynthesizesInputPerTier(array $resolves, bool $needsDefinitions): void
+    public function testSynthesizesInputPerTier(array $resolves, array $definitionEntities): void
     {
         $canonicalizer = $this->canonicalizer(
             ['image' => $this->imageType()],
             $this->map(['entity' => [$this->capability(MediaEntity::class, ['entity' => 'media'])]], ['entity' => $this->entitySpec()]),
-            $needsDefinitions ? $this->definitions(['media' => MediaEntity::class]) : [],
+            $this->definitions($definitionEntities),
         );
 
         $result = $canonicalizer->canonicalize($this->dto('image', $resolves), 'binding');
@@ -669,14 +669,14 @@ class BindingSpecificationCanonicalizerTest extends TestCase
      */
     #[DataProvider('throwsTierADerivationFailureProvider')]
     #[TestDox('FQCN derivation through tier A: $_dataName is a canonicalization error naming the explicit-entityName fix')]
-    public function testTierADerivationFailureThrows(ResolvedByLoaderBranch $branch, string $referenceFqcn, string $tierAValue, array $producers, string $expectedSubstring): void
+    public function testTierADerivationFailureThrows(string $producerMethod, string $referenceFqcn, string $tierAValue, array $producers, string $expectedSubstring): void
     {
         // An empty data-loader map: tier A no longer consults it, so this alone pins that no loader search runs; the
         // reference FQCN's branch alone selects the entity vs. collection walk.
         $canonicalizer = $this->canonicalizer(
             ['image' => $this->typeSpec('image', ['ref' => $this->reference($referenceFqcn, required: true)])],
             $this->map([], []),
-            $this->branchDefinitions($branch, $producers),
+            $this->producerDefinitions($producerMethod, $producers),
         );
 
         $exception = $this->expectCanonicalizationError($canonicalizer, $this->dto('image', ['ref' => $tierAValue]), 'binding');
@@ -691,17 +691,12 @@ class BindingSpecificationCanonicalizerTest extends TestCase
      */
     #[DataProvider('throwsTierBDerivationFailureProvider')]
     #[TestDox('rejects a tier-B single-key loader form whose $_dataName entity-name derivation fails')]
-    public function testTierBDerivationFailureThrows(ResolvedByLoaderBranch $branch, string $referenceFqcn, string $property, array $producers, string $expectedSubstring): void
+    public function testTierBDerivationFailureThrows(string $producerMethod, string $loaderSource, string $referenceFqcn, string $property, array $producers, string $expectedSubstring): void
     {
-        $loaderSource = match ($branch) {
-            ResolvedByLoaderBranch::Entity => 'entity',
-            ResolvedByLoaderBranch::EntityCollection => 'entity_collection',
-        };
-
         $canonicalizer = $this->canonicalizer(
             ['element' => $this->typeSpec('element', ['media' => $this->reference($referenceFqcn, required: true)])],
             $this->map([], [$loaderSource => $this->entitySpec()]),
-            $this->branchDefinitions($branch, $producers),
+            $this->producerDefinitions($producerMethod, $producers),
         );
 
         $exception = $this->expectCanonicalizationError($canonicalizer, $this->dto('element', ['media' => [$loaderSource => ['property' => $property]]]), 'binding');
@@ -771,13 +766,13 @@ class BindingSpecificationCanonicalizerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{array<string, mixed>, bool}>
+     * @return iterable<string, array{array<string, mixed>, array<string, class-string<Entity>>}>
      */
     public static function synthesizesInputPerTierProvider(): iterable
     {
-        yield 'tier A string' => [['media' => 'mediaId'], true];
-        yield 'tier B single-key map' => [['media' => ['entity' => ['property' => 'mediaId']]], true];
-        yield 'tier C canonical' => [['media' => ['loader' => 'entity', 'config' => ['entity' => 'media', 'property' => 'mediaId']]], false];
+        yield 'tier A string' => [['media' => 'mediaId'], ['media' => MediaEntity::class]];
+        yield 'tier B single-key map' => [['media' => ['entity' => ['property' => 'mediaId']]], ['media' => MediaEntity::class]];
+        yield 'tier C canonical' => [['media' => ['loader' => 'entity', 'config' => ['entity' => 'media', 'property' => 'mediaId']]], []];
     }
 
     /**
@@ -793,12 +788,12 @@ class BindingSpecificationCanonicalizerTest extends TestCase
      * Each row drives the same tier-A bare-string walk; the reference FQCN's branch selects the entity vs. collection
      * variant, and both branches carry the identical zero-match and many-match hard errors.
      *
-     * @return iterable<string, array{ResolvedByLoaderBranch, class-string, string, array<string, class-string>, string}>
+     * @return iterable<string, array{string, class-string, string, array<string, class-string>, string}>
      */
     public static function throwsTierADerivationFailureProvider(): iterable
     {
         yield 'entity branch, no producing entity' => [
-            ResolvedByLoaderBranch::Entity,
+            'getEntityClass',
             MediaEntity::class,
             'mediaId',
             ['product' => ProductEntity::class],
@@ -806,7 +801,7 @@ class BindingSpecificationCanonicalizerTest extends TestCase
         ];
 
         yield 'entity branch, two producing entities' => [
-            ResolvedByLoaderBranch::Entity,
+            'getEntityClass',
             MediaEntity::class,
             'mediaId',
             ['media' => MediaEntity::class, 'media_clone' => MediaEntity::class],
@@ -814,7 +809,7 @@ class BindingSpecificationCanonicalizerTest extends TestCase
         ];
 
         yield 'collection branch, no producing entity' => [
-            ResolvedByLoaderBranch::EntityCollection,
+            'getCollectionClass',
             MediaCollection::class,
             'mediaIds',
             ['product' => ProductCollection::class],
@@ -822,7 +817,7 @@ class BindingSpecificationCanonicalizerTest extends TestCase
         ];
 
         yield 'collection branch, two producing entities' => [
-            ResolvedByLoaderBranch::EntityCollection,
+            'getCollectionClass',
             MediaCollection::class,
             'mediaIds',
             ['media' => MediaCollection::class, 'media_clone' => MediaCollection::class],
@@ -835,12 +830,13 @@ class BindingSpecificationCanonicalizerTest extends TestCase
      * the reference FQCN; the branch selects the entity vs. collection walk, and both walks carry the identical
      * zero-match and many-match hard errors.
      *
-     * @return iterable<string, array{ResolvedByLoaderBranch, class-string, string, array<string, class-string>, string}>
+     * @return iterable<string, array{string, string, class-string, string, array<string, class-string>, string}>
      */
     public static function throwsTierBDerivationFailureProvider(): iterable
     {
         yield 'scalar ambiguity' => [
-            ResolvedByLoaderBranch::Entity,
+            'getEntityClass',
+            'entity',
             MediaEntity::class,
             'mediaId',
             ['media' => MediaEntity::class, 'media_clone' => MediaEntity::class],
@@ -848,7 +844,8 @@ class BindingSpecificationCanonicalizerTest extends TestCase
         ];
 
         yield 'scalar zero' => [
-            ResolvedByLoaderBranch::Entity,
+            'getEntityClass',
+            'entity',
             MediaEntity::class,
             'mediaId',
             ['product' => ProductEntity::class],
@@ -856,7 +853,8 @@ class BindingSpecificationCanonicalizerTest extends TestCase
         ];
 
         yield 'collection ambiguity' => [
-            ResolvedByLoaderBranch::EntityCollection,
+            'getCollectionClass',
+            'entity_collection',
             MediaCollection::class,
             'mediaIds',
             ['media' => MediaCollection::class, 'media_clone' => MediaCollection::class],
@@ -864,7 +862,8 @@ class BindingSpecificationCanonicalizerTest extends TestCase
         ];
 
         yield 'collection zero' => [
-            ResolvedByLoaderBranch::EntityCollection,
+            'getCollectionClass',
+            'entity_collection',
             MediaCollection::class,
             'mediaIds',
             ['product' => ProductCollection::class],
@@ -988,20 +987,15 @@ class BindingSpecificationCanonicalizerTest extends TestCase
     }
 
     /**
-     * Builds definitions that produce the given classes for the branch under test: an entity-class producer for the
-     * entity branch, a collection-class producer for the collection branch, so one provider row can drive either walk.
+     * Builds definitions that produce the given classes through the given method: `getEntityClass` for the entity
+     * branch, `getCollectionClass` for the collection branch, so one provider row can drive either walk.
      *
      * @param array<string, class-string> $producers
      *
      * @return array<string, EntityDefinition>
      */
-    private function branchDefinitions(ResolvedByLoaderBranch $branch, array $producers): array
+    private function producerDefinitions(string $producerMethod, array $producers): array
     {
-        $producerMethod = match ($branch) {
-            ResolvedByLoaderBranch::Entity => 'getEntityClass',
-            ResolvedByLoaderBranch::EntityCollection => 'getCollectionClass',
-        };
-
         $definitions = [];
         foreach ($producers as $name => $class) {
             $definition = static::createStub(EntityDefinition::class);

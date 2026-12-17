@@ -12,11 +12,11 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 
@@ -50,28 +50,12 @@ class MediaImageWriteGateTest extends TestCase
         $context = Context::createDefaultContext();
         $elementId = $this->ids->get('element');
 
-        try {
-            $this->repository()->create([$this->layout($elementId, mediaId: null)], $context);
-            static::fail('Expected the resolvability gate to reject the media image with an unfilled required mediaId input.');
-        } catch (WriteException $exception) {
-            $unfilled = [];
-            foreach ($exception->getExceptions() as $inner) {
-                if (!$inner instanceof WriteConstraintViolationException) {
-                    continue;
-                }
-
-                foreach ($inner->getViolations() as $violation) {
-                    if ($violation->getCode() === ViolationCode::UnfilledRequiredInput->value) {
-                        $unfilled[] = $violation;
-                    }
-                }
-            }
-
-            static::assertCount(1, $unfilled, 'Exactly one unfilled_required_input must be raised for the media wiring.');
-            // mediaId is an undeclared storage key (resolvedBy, not a declared primitive property), so the
-            // undeclared-key branch keys the violation on the reference property "media", not "mediaId".
-            static::assertStringEndsWith('/' . $elementId . '/media', $unfilled[0]->getPropertyPath());
-        }
+        // mediaId is an undeclared storage key (resolvedBy, not a declared primitive property), so the
+        // undeclared-key branch keys the violation on the reference property "media", not "mediaId".
+        WriteViolations::assertRejectedAt(
+            ['/0/' . $elementId . '/media' => ViolationCode::UnfilledRequiredInput->value],
+            fn (): EntityWrittenContainerEvent => $this->repository()->create([$this->layout($elementId, mediaId: null)], $context),
+        );
     }
 
     #[TestDox('persists the same none-rooted image once the wired mediaId input carries a value')]

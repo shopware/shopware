@@ -6,7 +6,6 @@ use Shopware\Core\Content\Media\Upload\MediaFileExtensionListProvider;
 use Shopware\Core\Content\Product\Events\ProductDocumentAllowedExtensionsEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Util\MemorySizeCalculator;
 use Symfony\Component\Mime\MimeTypes;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -58,10 +57,5 @@ readonly class ProductDocumentConfig
         }
 
         return $mimeTypesByExtension;
-    }
-
-    public function getMaxUploadFileSize(): int
-    {
-        return MemorySizeCalculator::getMaxUploadSize($this->maxFileSize);
     }
 }

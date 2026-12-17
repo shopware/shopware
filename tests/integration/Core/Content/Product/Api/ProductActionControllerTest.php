@@ -7,7 +7,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
-use Shopware\Core\Framework\Util\MemorySizeCalculator;
 
 /**
  * @internal
@@ -31,6 +30,6 @@ class ProductActionControllerTest extends TestCase
         static::assertIsArray($settings);
         static::assertSame(['jpg', 'jpeg', 'png', 'pdf', 'docx'], $settings['allowedExtensions']);
         static::assertContains('application/pdf', $settings['allowedMimeTypesByExtension']['pdf']);
-        static::assertSame(MemorySizeCalculator::getMaxUploadSize(20 * 1024 * 1024), $settings['maxFileSize']);
+        static::assertSame(20 * 1024 * 1024, $settings['maxFileSize']);
     }
 }

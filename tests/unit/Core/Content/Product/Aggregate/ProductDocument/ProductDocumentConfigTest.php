@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Content\Product\Aggregate\ProductDocument;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Event\MediaFileExtensionWhitelistEvent;
 use Shopware\Core\Content\Media\Upload\MediaFileExtensionListProvider;
@@ -11,8 +10,6 @@ use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentConfi
 use Shopware\Core\Content\Product\Events\ProductDocumentAllowedExtensionsEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Util\MemorySizeCalculator;
-use Shopware\Tests\Unit\Common\Stubs\IniMock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
@@ -22,16 +19,6 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 #[CoversClass(ProductDocumentConfig::class)]
 class ProductDocumentConfigTest extends TestCase
 {
-    public static function setUpBeforeClass(): void
-    {
-        IniMock::register(MemorySizeCalculator::class);
-    }
-
-    protected function tearDown(): void
-    {
-        IniMock::withIniMock([]);
-    }
-
     public function testFileTypesAreCleanedUp(): void
     {
         $context = Context::createDefaultContext();
@@ -88,22 +75,6 @@ class ProductDocumentConfigTest extends TestCase
         $config = self::config(['pdf', 'zip'], dispatcher: $dispatcher, publicMediaExtensions: ['pdf']);
 
         static::assertSame(['pdf', 'zip'], $config->getAllowedExtensions($context));
-    }
-
-    public static function uploadLimitProvider(): iterable
-    {
-        yield 'PHP limits below the configured size lower it' => [20 * 1024 * 1024, 8 * 1024 * 1024];
-        yield 'a configured size below the PHP limits stays' => [1024, 1024];
-    }
-
-    #[DataProvider('uploadLimitProvider')]
-    public function testTheUploadLimitIsTheConfiguredSizeLoweredByPhpLimits(int $maxFileSize, int $expected): void
-    {
-        IniMock::withIniMock(['upload_max_filesize' => '8M', 'post_max_size' => '16M']);
-
-        $config = self::config(['pdf'], maxFileSize: $maxFileSize);
-
-        static::assertSame($expected, $config->getMaxUploadFileSize());
     }
 
     /**

@@ -40,7 +40,7 @@
                                             }
                                         },
                                         "maxFileSize": {
-                                            "description": "Max upload size in bytes: the configured size, lowered by PHP's upload limits unless uploads are presigned.",
+                                            "description": "Largest file a document can have, in bytes.",
                                             "type": "integer"
                                         }
                                     },

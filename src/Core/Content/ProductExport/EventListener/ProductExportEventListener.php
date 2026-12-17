@@ -76,8 +76,11 @@ class ProductExportEventListener implements EventSubscriberInterface
 
     private function keepsFile(EntityWriteResult $writeResult, ProductExportEntity $productExport): bool
     {
+        $payload = $writeResult->getPayload();
+
         return $writeResult->getOperation() === EntityWriteResult::OPERATION_UPDATE
-            && !\array_key_exists('fileName', $writeResult->getPayload())
+            && !\array_key_exists('fileName', $payload)
+            && !\array_key_exists('accessKey', $payload)
             && $productExport->isGenerateByCronjob()
             && $productExport->getInterval() !== 0;
     }

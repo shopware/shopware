@@ -30,7 +30,7 @@ class ProductExportEventListenerTest extends TestCase
      * @param array<string, mixed> $payload
      */
     #[DataProvider('editedExportProvider')]
-    public function testAfterWriteResetsFlagsAndKeepsTheFileOnlyForUnrenamedSchedulerExports(bool $generateByCronjob, int $interval, string $operation, array $payload, bool $deletesFile): void
+    public function testAfterWriteResetsFlagsAndKeepsTheFileOnlyWhileTheSchedulerFeedUrlStaysTheSame(bool $generateByCronjob, int $interval, string $operation, array $payload, bool $deletesFile): void
     {
         $id = Uuid::randomHex();
         $context = Context::createDefaultContext();
@@ -158,6 +158,7 @@ class ProductExportEventListenerTest extends TestCase
         yield 'edited scheduler export with the interval Live' => [true, 0, $update, ['interval' => 0], true];
         yield 'edited scheduler export' => [true, 300, $update, ['interval' => 300], false];
         yield 'renamed scheduler export' => [true, 300, $update, ['fileName' => 'UnitTest.csv'], true];
+        yield 'scheduler export with a new access key' => [true, 300, $update, ['accessKey' => 'new-access-key'], true];
         yield 'new scheduler export' => [true, 300, EntityWriteResult::OPERATION_INSERT, ['fileName' => 'UnitTest.csv', 'interval' => 300], true];
     }
 

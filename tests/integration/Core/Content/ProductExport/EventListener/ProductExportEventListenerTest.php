@@ -99,6 +99,21 @@ class ProductExportEventListenerTest extends TestCase
         static::assertFalse($this->fileSystem->fileExists($filePath));
     }
 
+    public function testSchedulerExportWithANewAccessKeyDeletesItsFile(): void
+    {
+        $exportId = $this->createTestEntity('EventListenerAccessKey.csv', true);
+
+        $filePath = $this->getFilePath('EventListenerAccessKey.csv');
+        $this->fileSystem->write($filePath, 'feed for the previous access key');
+
+        $this->productExportRepository->update([[
+            'id' => $exportId,
+            'accessKey' => Uuid::randomHex(),
+        ]], $this->context);
+
+        static::assertFalse($this->fileSystem->fileExists($filePath));
+    }
+
     public static function generateByCronjobProvider(): \Generator
     {
         yield 'scheduler export keeps its file' => [true];

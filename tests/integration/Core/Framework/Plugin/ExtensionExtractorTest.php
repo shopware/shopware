@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Plugin;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Plugin\Exception\PluginExtractionException;
 use Shopware\Core\Framework\Plugin\ExtensionExtractor;
 use Shopware\Core\Framework\Plugin\PluginException;
 use Shopware\Core\Framework\Plugin\PluginManagementService;
@@ -95,18 +96,31 @@ class ExtensionExtractorTest extends TestCase
     public function testExtractRejectsSiblingDirectoryWithSharedPrefix(): void
     {
         $zipPath = __DIR__ . '/_fixtures/SiblingPrefix.zip';
+        $siblingDir = __DIR__ . '/_fixtures/plugins/MyPluginSibling';
+        $siblingMarker = $siblingDir . '/marker.txt';
         $this->cleanupPaths[] = $zipPath;
+        $this->cleanupPaths[] = $siblingDir;
+
+        $this->filesystem->dumpFile($siblingMarker, 'original');
 
         $archive = new \ZipArchive();
         $archive->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
         $archive->addEmptyDir('MyPlugin');
-        $archive->addFromString('MyPluginSibling/file.php', '<?php');
+        $archive->addFromString('MyPlugin/readme.txt', 'hello');
+        $archive->addFromString('MyPluginSibling/marker.txt', 'replacement');
         $archive->close();
 
-        $this->expectExceptionObject(PluginException::pluginExtractionError(
-            'Detected invalid file/directory MyPluginSibling/file.php in the plugin zip: MyPlugin'
-        ));
-        $this->extractor->extract($zipPath, false, PluginManagementService::PLUGIN);
+        try {
+            $this->extractor->extract($zipPath, false, PluginManagementService::PLUGIN);
+            static::fail('Expected PluginExtractionException to be thrown for sibling directory entry.');
+        } catch (PluginExtractionException $e) {
+            static::assertSame(
+                'Detected invalid file/directory MyPluginSibling/marker.txt in the plugin zip: MyPlugin',
+                $e->getMessage()
+            );
+        }
+
+        static::assertStringEqualsFile($siblingMarker, 'original');
     }
 
     public function testExtractRejectsLeadingSlashEntry(): void

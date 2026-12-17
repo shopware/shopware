@@ -39,6 +39,7 @@ describe('contentSystemLayoutWriteService', () => {
                 id: 'layout-1',
                 expectedHeadRevisionId: 'live-1',
                 layout: [{ id: 'text-1', component: 'Sw:Content:Text' }],
+                rootAssociations: ['manufacturer.media'],
                 fields: { name: 'Landing page' },
             },
         ];

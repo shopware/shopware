@@ -17,7 +17,7 @@ describe('Experience Studio structural draft mutations', () => {
             id: 'element-2',
             component: 'Sw:Content:Text',
         };
-        const layout = { id: 'layout-1', layout: previousLayout };
+        const layout = { id: 'layout-1', layout: previousLayout, rootAssociations: ['media'] };
         const vm = {
             layout,
             openLayouts: [{ layout }],
@@ -35,6 +35,10 @@ describe('Experience Studio structural draft mutations', () => {
             },
             requestDraftMutation: jest.fn().mockResolvedValue({
                 layout: [respondedElement],
+                rootAssociations: [
+                    'media',
+                    'manufacturer.media',
+                ],
                 resolutions: {},
                 diagnostics: {
                     wellFormed: true,
@@ -56,10 +60,19 @@ describe('Experience Studio structural draft mutations', () => {
             (response: ContentLayoutDraftMutationResponse) => response.affectedElementIds[0] ?? null,
         );
 
-        expect(vm.requestDraftMutation).toHaveBeenCalledWith('insert', previousLayout, { type: 'Sw:Content:Text' }, null);
+        expect(vm.requestDraftMutation).toHaveBeenCalledWith(
+            'insert',
+            { layout: previousLayout, rootAssociations: ['media'] },
+            { type: 'Sw:Content:Text' },
+            null,
+        );
         expect(pushToHistory).toHaveBeenCalledWith(previousLayout, 'element-1', 'layout-1');
         expect(vm.selectedElementId).toBe('element-2');
         expect(vm.layout.layout).toEqual([respondedElement]);
+        expect(vm.layout.rootAssociations).toEqual([
+            'media',
+            'manufacturer.media',
+        ]);
         expect(vm.isLoading).toBe(false);
     });
 
@@ -76,21 +89,26 @@ describe('Experience Studio structural draft mutations', () => {
                         resolveFirstRequest = resolve;
                     }),
             )
-            .mockImplementationOnce((_operation: string, layout: ContentElementNode[]) =>
-                Promise.resolve({
-                    layout: [
-                        ...layout,
-                        secondMapping,
-                    ],
-                    resolutions: {},
-                    diagnostics: { wellFormed: true, resolvable: true, violations: [] },
-                    affectedElementIds: ['second-mapping'],
-                    orphaned: [],
-                    droppedWiring: [],
-                    droppedProperties: {},
-                }),
+            .mockImplementationOnce(
+                (_operation: string, draft: { layout: ContentElementNode[]; rootAssociations: string[] }) =>
+                    Promise.resolve({
+                        layout: [
+                            ...draft.layout,
+                            secondMapping,
+                        ],
+                        rootAssociations: [
+                            ...draft.rootAssociations,
+                            'cover',
+                        ],
+                        resolutions: {},
+                        diagnostics: { wellFormed: true, resolvable: true, violations: [] },
+                        affectedElementIds: ['second-mapping'],
+                        orphaned: [],
+                        droppedWiring: [],
+                        droppedProperties: {},
+                    }),
             );
-        const layout = { id: 'layout-1', layout: initialLayout };
+        const layout = { id: 'layout-1', layout: initialLayout, rootAssociations: ['media'] };
         const vm = {
             layout,
             openLayouts: [{ layout }],
@@ -127,6 +145,7 @@ describe('Experience Studio structural draft mutations', () => {
         expect(requestDraftMutation).toHaveBeenCalledTimes(1);
         resolveFirstRequest({
             layout: [firstMapping],
+            rootAssociations: ['manufacturer'],
             resolutions: {},
             diagnostics: { wellFormed: true, resolvable: true, violations: [] },
             affectedElementIds: ['first-mapping'],
@@ -142,7 +161,7 @@ describe('Experience Studio structural draft mutations', () => {
         expect(requestDraftMutation).toHaveBeenNthCalledWith(
             1,
             'map-property',
-            initialLayout,
+            { layout: initialLayout, rootAssociations: ['media'] },
             {
                 propertyKey: 'first',
                 source: { type: 'context', id: 'first' },
@@ -152,7 +171,7 @@ describe('Experience Studio structural draft mutations', () => {
         expect(requestDraftMutation).toHaveBeenNthCalledWith(
             2,
             'map-property',
-            [firstMapping],
+            { layout: [firstMapping], rootAssociations: ['manufacturer'] },
             {
                 propertyKey: 'second',
                 source: { type: 'context', id: 'second' },
@@ -162,6 +181,10 @@ describe('Experience Studio structural draft mutations', () => {
         expect(vm.layout.layout).toEqual([
             firstMapping,
             secondMapping,
+        ]);
+        expect(vm.layout.rootAssociations).toEqual([
+            'manufacturer',
+            'cover',
         ]);
         expect(vm.isLoading).toBe(false);
     });

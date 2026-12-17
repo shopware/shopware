@@ -28,6 +28,7 @@ function createEditor(elements: ContentElementNode[] = []) {
         name: 'Layout',
         rootSource: 'category',
         layout: elements,
+        rootAssociations: ['manufacturer.media'],
     });
     const diagnose = jest.fn().mockResolvedValue({ diagnostics: { violations: [] } });
     return {
@@ -82,6 +83,7 @@ describe('workspace layout save errors and reload', () => {
         expect(methods.serializeLayoutState.call(editor, editor.layout)).toBe(authored);
         expect(editor.draftMutationService().diagnose).toHaveBeenCalledWith({
             layout: [{ id: 'image', component: 'Sw:Media:Image', properties: {} }],
+            rootAssociations: ['manufacturer.media'],
             rootSource: 'category',
         });
         expect(editor.showDiagnostics).toBe(true);
@@ -134,6 +136,7 @@ describe('workspace layout save errors and reload', () => {
 
             expect(editor.draftMutationService().diagnose).toHaveBeenCalledWith({
                 layout: [{ id: 'image', component: 'Sw:Media:Image', properties: {} }],
+                rootAssociations: ['manufacturer.media'],
                 rootSource: 'category',
             });
             expect(editor.layout).toBe(active);
@@ -180,7 +183,7 @@ describe('workspace layout save errors and reload', () => {
         expect(editor.layoutRepository.save).toHaveBeenCalledTimes(1);
         expect(editor.openLayouts[0].isNew).toBe(false);
         expect(editor.openLayouts[0].savedState).toBe(
-            JSON.stringify({ name: 'Layout', rootSource: 'category', layout: [] }),
+            JSON.stringify({ name: 'Layout', rootSource: 'category', layout: [], rootAssociations: ['manufacturer.media'] }),
         );
         expect(editor.openLayouts[0].isSaving).toBe(false);
         expect(editor.openLayouts[0].saveError).toBeNull();
@@ -214,7 +217,12 @@ describe('workspace layout save errors and reload', () => {
         expect(editor.openLayouts[0].layout).toBe(reloaded);
         expect(editor.layout.layout[0]).toBe(canonicalElement);
         expect(editor.openLayouts[0].savedState).toBe(
-            JSON.stringify({ name: reloaded.name, rootSource: reloaded.rootSource, layout: [canonicalElement] }),
+            JSON.stringify({
+                name: reloaded.name,
+                rootSource: reloaded.rootSource,
+                layout: [canonicalElement],
+                rootAssociations: reloaded.rootAssociations,
+            }),
         );
     });
 
@@ -248,6 +256,7 @@ describe('workspace layout save errors and reload', () => {
             name: 'Layout',
             rootSource: 'category',
             layout: canonicalElements,
+            rootAssociations: ['manufacturer.media'],
         });
         expect(methods.isLayoutDirty.call(editor, openLayout)).toBe(true);
     });

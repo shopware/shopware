@@ -11,6 +11,7 @@ type Viewport = 'mobile' | 'tablet-landscape' | 'desktop' | 'custom';
 type ContentSystemPreviewService = {
     previewEntityUrl: (payload: {
         layout: unknown[];
+        rootAssociations: string[];
         entityType: string;
         entityId: string;
         salesChannelId: string;
@@ -133,6 +134,14 @@ export default Shopware.Component.wrapComponentConfig({
             this.schedulePreviewReload();
         },
         'layout.layout': {
+            handler() {
+                this.latestRequestId += 1;
+                this.schedulePreviewReload();
+            },
+            deep: true,
+        },
+
+        'layout.rootAssociations': {
             handler() {
                 this.latestRequestId += 1;
                 this.schedulePreviewReload();
@@ -487,7 +496,7 @@ export default Shopware.Component.wrapComponentConfig({
             const entityId = this.entityId as string | null;
             const serializedLayout = Array.isArray(layout?.layout) ? layout.layout : null;
 
-            if (!serializedLayout || !salesChannelId || !entityType || !entityId) {
+            if (!layout || !serializedLayout || !salesChannelId || !entityType || !entityId) {
                 this.latestRequestId += 1;
                 this.resetPreviewFrames();
                 this.previewLoadError = null;
@@ -507,6 +516,7 @@ export default Shopware.Component.wrapComponentConfig({
 
                 const previewUrl = await previewService.previewEntityUrl({
                     layout: previewLayout,
+                    rootAssociations: cloneDeep(layout.rootAssociations),
                     entityType,
                     entityId,
                     salesChannelId,

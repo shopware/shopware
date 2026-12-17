@@ -4,15 +4,16 @@ import type { ContentElementNode } from 'src/core/service/content-element.types'
 import type ContentSystemLayoutWriteApiService from 'src/core/service/api/content-system-layout-write.api.service';
 
 /**
- * A `content_layout` entity whose `layout` field carries the canonical element type. `liveRevisionId` is the live
- * revision the next save replaces, read before the entity so a write in between is a conflict rather than lost;
- * without one the save creates the layout.
+ * A `content_layout` entity whose `layout` field carries the canonical element type and whose `rootAssociations`
+ * field is a list of association paths. `liveRevisionId` is the live revision the next save replaces, read before
+ * the entity so a write in between is a conflict rather than lost; without one the save creates the layout.
  *
  * @private
  * @sw-package discovery
  */
-export type ContentLayoutEntity = Omit<Entity<'content_layout'>, 'layout'> & {
+export type ContentLayoutEntity = Omit<Entity<'content_layout'>, 'layout' | 'rootAssociations'> & {
     layout: ContentElementNode[];
+    rootAssociations: string[];
     liveRevisionId?: string | null;
 };
 
@@ -28,8 +29,8 @@ export type ContentLayoutRepository = {
 };
 
 /**
- * The single typed entry point for `content_layout`. The generated entity schema types the `layout` field as
- * `Array<unknown>`; this wrapper is the one place that names it as element nodes, so no caller has to cast.
+ * The single typed entry point for `content_layout`. The generated entity schema types the `layout` and `rootAssociations` fields
+ * as `Array<unknown>`; this wrapper is the one place that names them, so no caller has to cast.
  * It saves through the layout write route, because the entity repository cannot write the `layout` field.
  * A search must name its ids, because only a layout read with its live revision can be saved.
  *
@@ -67,6 +68,7 @@ export function createContentLayoutRepository(
                     id: layout.id,
                     expectedHeadRevisionId,
                     layout: layout.layout,
+                    rootAssociations: layout.rootAssociations,
                     fields:
                         expectedHeadRevisionId === null
                             ? { name: layout.name, version: layout.version, rootSource: layout.rootSource }
@@ -83,6 +85,12 @@ function validateContentLayout(entity: Entity<'content_layout'>): ContentLayoutE
     if (entity.layout !== undefined && entity.layout !== null && !Array.isArray(entity.layout)) {
         throw new Error(
             `content_layout entity "${entity.id}" has a non-array layout: expected an array, received ${typeof entity.layout}.`,
+        );
+    }
+
+    if (!Array.isArray(entity.rootAssociations)) {
+        throw new Error(
+            `content_layout entity "${entity.id}" has no rootAssociations list: expected an array, received ${typeof entity.rootAssociations}.`,
         );
     }
 

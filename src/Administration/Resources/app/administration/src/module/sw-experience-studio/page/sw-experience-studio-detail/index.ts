@@ -1379,6 +1379,7 @@ export default Shopware.Component.wrapComponentConfig({
                 name: layout.name,
                 rootSource: this.getLayoutRootSource(layout),
                 layout: layout.layout,
+                rootAssociations: layout.rootAssociations,
             });
         },
 
@@ -1813,6 +1814,7 @@ export default Shopware.Component.wrapComponentConfig({
             layout.rootSource = payload.type;
             layout.version = '1.0.0';
             layout.layout = [];
+            layout.rootAssociations = [];
             const openLayout = this.createOpenLayoutState(layout, true);
             this.openLayouts.push(openLayout);
             this.frames.push(this.createPreviewFrame(layout.id));
@@ -2117,7 +2119,7 @@ export default Shopware.Component.wrapComponentConfig({
                 }
             }
 
-            const insertPayload: Omit<ContentLayoutDraftInsertPayload, 'layout' | 'rootSource'> = {
+            const insertPayload: Omit<ContentLayoutDraftInsertPayload, 'layout' | 'rootAssociations' | 'rootSource'> = {
                 type: component,
             };
 
@@ -2143,7 +2145,10 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            const insertPresetPayload: Omit<ContentLayoutDraftInsertPresetPayload, 'layout' | 'rootSource'> = {
+            const insertPresetPayload: Omit<
+                ContentLayoutDraftInsertPresetPayload,
+                'layout' | 'rootAssociations' | 'rootSource'
+            > = {
                 presetId,
             };
 
@@ -2450,6 +2455,7 @@ export default Shopware.Component.wrapComponentConfig({
             try {
                 const response = await this.draftMutationService().diagnose({
                     layout: cloneDeep(layout.layout),
+                    rootAssociations: cloneDeep(layout.rootAssociations),
                     rootSource: this.getLayoutRootSource(layout),
                 });
 
@@ -2519,12 +2525,14 @@ export default Shopware.Component.wrapComponentConfig({
 
         createDraftMutationPayload(
             layout: ContentElementNode[],
+            rootAssociations: string[],
             operationPayload: Record<string, unknown>,
             rootSource?: string | null,
         ): Record<string, unknown> {
             return {
                 // Working-tree layout data crossing an outbound boundary is cloned at the call site.
                 layout: cloneDeep(layout),
+                rootAssociations: cloneDeep(rootAssociations),
                 rootSource: rootSource === undefined ? this.resolveMutationRootSource() : rootSource,
                 ...operationPayload,
             };
@@ -2532,12 +2540,17 @@ export default Shopware.Component.wrapComponentConfig({
 
         async requestDraftMutation(
             operation: DraftMutationOperation,
-            layout: ContentElementNode[],
+            draft: { layout: ContentElementNode[]; rootAssociations: string[] },
             operationPayload: Record<string, unknown>,
             rootSource?: string | null,
         ): Promise<ContentLayoutDraftMutationResponse> {
             const service = this.draftMutationService();
-            const payload = this.createDraftMutationPayload(layout, operationPayload, rootSource);
+            const payload = this.createDraftMutationPayload(
+                draft.layout,
+                draft.rootAssociations,
+                operationPayload,
+                rootSource,
+            );
 
             if (operation === 'insert') {
                 return service.insertElement(payload as ContentLayoutDraftInsertPayload);
@@ -2588,19 +2601,26 @@ export default Shopware.Component.wrapComponentConfig({
                 }
 
                 const currentLayout = cloneDeep(layout.layout);
+                const currentRootAssociations = cloneDeep(layout.rootAssociations);
                 const previousSelectedElementId =
                     this.activeFrameId === frameId
                         ? this.selectedElementId
                         : (this.frames.find((frame) => frame.id === frameId)?.selectedElementId ?? null);
 
                 try {
-                    const response = await this.requestDraftMutation(operation, currentLayout, operationPayload, rootSource);
+                    const response = await this.requestDraftMutation(
+                        operation,
+                        { layout: currentLayout, rootAssociations: currentRootAssociations },
+                        operationPayload,
+                        rootSource,
+                    );
                     if (!this.openLayouts.includes(openLayout)) {
                         return;
                     }
 
                     this.editorStore.pushToHistory(currentLayout, previousSelectedElementId, layout.id);
                     layout.layout = response.layout;
+                    layout.rootAssociations = response.rootAssociations;
                     this.clearInvalidFrameSelections(layout);
                     if (this.layout !== layout) {
                         return;
@@ -2879,7 +2899,7 @@ export default Shopware.Component.wrapComponentConfig({
             } else {
                 const savedLayout = JSON.parse(openLayout.savedState) as Pick<
                     ContentLayoutEntity,
-                    'name' | 'rootSource' | 'layout'
+                    'name' | 'rootSource' | 'layout' | 'rootAssociations'
                 >;
                 Object.assign(openLayout.layout, savedLayout);
             }
@@ -3037,10 +3057,18 @@ export default Shopware.Component.wrapComponentConfig({
                     await this.mutationQueue;
                 }
 
-                const saved = JSON.parse(savedState) as Pick<ContentLayoutEntity, 'name' | 'rootSource' | 'layout'>;
+                const saved = JSON.parse(savedState) as Pick<
+                    ContentLayoutEntity,
+                    'name' | 'rootSource' | 'layout' | 'rootAssociations'
+                >;
                 const current = JSON.parse(this.serializeLayoutState(openLayout.layout)) as typeof saved;
                 openLayout.savedState = this.serializeLayoutState(reloaded);
-                for (const key of ['name', 'rootSource', 'layout'] as const) {
+                for (const key of [
+                    'name',
+                    'rootSource',
+                    'layout',
+                    'rootAssociations',
+                ] as const) {
                     if (JSON.stringify(current[key]) !== JSON.stringify(saved[key])) {
                         Object.assign(reloaded, { [key]: current[key] });
                     }

@@ -127,7 +127,13 @@ describe('Experience Studio workspace entry', () => {
         component.methods.onCreateWizardComplete.call(editor, { name: 'New layout', type: 'category' });
         await flushPromises();
 
-        expect(layout).toMatchObject({ name: 'New layout', rootSource: 'category', version: '1.0.0', layout: [] });
+        expect(layout).toMatchObject({
+            name: 'New layout',
+            rootSource: 'category',
+            version: '1.0.0',
+            layout: [],
+            rootAssociations: [],
+        });
         expect(editor.openLayouts).toEqual([expect.objectContaining({ id: 'new-layout', layout, isNew: true })]);
         expect(editor.activateLayout).toHaveBeenCalledWith('new-layout');
         expect(editor.isCreateLayoutModalOpen).toBe(false);

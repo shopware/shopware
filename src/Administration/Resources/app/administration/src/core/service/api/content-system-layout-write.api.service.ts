@@ -17,6 +17,7 @@ export type ContentLayoutWriteRow = {
     id: string;
     expectedHeadRevisionId: string | null;
     layout: ContentElementNode[];
+    rootAssociations: string[];
     fields?: Record<string, unknown>;
 };
 

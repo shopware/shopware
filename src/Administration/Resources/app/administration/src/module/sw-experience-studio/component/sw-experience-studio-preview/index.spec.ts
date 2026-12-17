@@ -147,9 +147,9 @@ describe('module/sw-experience-studio/component/sw-experience-studio-preview', (
         });
     });
 
-    it('carries attributed specification values into the preview request body', async () => {
-        const requestBodies: { layout: ContentElementNode[] }[] = [];
-        const previewEntityUrl = jest.fn((payload: { layout: ContentElementNode[] }) => {
+    it('carries attributed specification values and root associations into the preview request body', async () => {
+        const requestBodies: { layout: ContentElementNode[]; rootAssociations: string[] }[] = [];
+        const previewEntityUrl = jest.fn((payload: { layout: ContentElementNode[]; rootAssociations: string[] }) => {
             requestBodies.push(payload);
 
             return Promise.resolve('https://storefront.local/preview');
@@ -172,6 +172,10 @@ describe('module/sw-experience-studio/component/sw-experience-studio-preview', (
         const vm = {
             layout: {
                 layout: [element],
+                rootAssociations: [
+                    'manufacturer.media',
+                    'cover',
+                ],
             },
             salesChannelId: 'sales-channel-1',
             entityType: 'product',
@@ -193,5 +197,20 @@ describe('module/sw-experience-studio/component/sw-experience-studio-preview', (
             'Sw:Content:Text': 'SwagBlog',
             headline: 'SwagPromotion',
         });
+        expect(requestBodies[0].rootAssociations).toEqual([
+            'manufacturer.media',
+            'cover',
+        ]);
+    });
+
+    /** @characterization */
+    it('reloads the preview when the layout root associations change', () => {
+        const watchers = (previewComponent as unknown as { watch: Record<string, { handler: () => void }> }).watch;
+        const vm = { latestRequestId: 0, schedulePreviewReload: jest.fn() };
+
+        watchers['layout.rootAssociations'].handler.call(vm);
+
+        expect(vm.latestRequestId).toBe(1);
+        expect(vm.schedulePreviewReload).toHaveBeenCalledTimes(1);
     });
 });

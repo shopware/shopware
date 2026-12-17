@@ -35,6 +35,7 @@ keys
   sw-settings-system-check.check.ProductDetailReadiness
   sw-settings-system-check.check.ProductListingReadiness
   sw-settings-system-check.check.SalesChannelsReadiness
+  sw-settings-system-check.check.ShopId
   sw-settings-system-check.general.description
   sw-settings-system-check.general.title
   sw-settings-system-check.group.attention
@@ -84,6 +85,10 @@ keys
   sw-settings-system-check.section.details
   sw-settings-system-check.section.what-happened
   sw-settings-system-check.section.what-to-do
+  sw-settings-system-check.shop-id.apps-on-hold  {apps}
+  sw-settings-system-check.shop-id.changed.app_url  {current, stored}
+  sw-settings-system-check.shop-id.changed.installation_path  {current, stored}
+  sw-settings-system-check.shop-id.changed.other
   sw-settings-system-check.status.FAILURE
   sw-settings-system-check.status.NOT_RUN
   sw-settings-system-check.status.OK

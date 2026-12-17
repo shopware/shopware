@@ -51,6 +51,39 @@ class MfaControllerTest extends TestCase
         $controller->reset($target, $context, $request);
     }
 
+    public function testPolicyRequiresAnAdministratorAndFreshVerificationToWrite(): void
+    {
+        $source = new AdminApiSource(Uuid::randomHex());
+        $context = new Context($source);
+        $source->setIsAdmin(true);
+        $clock = new MockClock();
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllKeyValue')->willReturn([]);
+        $controller = new MfaController(static::createStub(LocalMfa::class), $clock, new MfaPolicy($connection, new NullLogger()));
+        $request = new Request();
+        $before = $controller->policy($context, $request);
+        static::assertSame(200, $before->getStatusCode());
+
+        $request->setMethod('POST');
+        $request->request->set('rules', []);
+        $request->attributes->add([
+            'oauth_client_id' => 'administration',
+            'oauth_scopes' => ['user-verified'],
+            'oauth_authenticated_at' => $clock->now()->getTimestamp(),
+        ]);
+        static::assertSame($before->getContent(), $controller->policy($context, $request)->getContent());
+        $clock->sleep(301);
+        $this->expectException(ApiException::class);
+        $controller->policy($context, $request);
+    }
+
+    public function testNonAdministratorCannotReadPolicy(): void
+    {
+        $controller = new MfaController(static::createStub(LocalMfa::class), new MockClock(), new MfaPolicy(static::createStub(Connection::class), new NullLogger()));
+        $this->expectException(MissingPrivilegeException::class);
+        $controller->policy(new Context(new AdminApiSource(Uuid::randomHex())), new Request());
+    }
+
     public function testSystemContextCannotIssueResetTickets(): void
     {
         $mfa = $this->createMock(LocalMfa::class);

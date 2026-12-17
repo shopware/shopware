@@ -606,6 +606,16 @@ There is no parameter to turn it off, and writes are unchanged.
 Read tools of plugins and apps keep the context without inheritance.
 A plugin tool that extends `McpToolResponse` can read with inheritance by passing its context through `$this->withInheritance()`.
 
+### MCP tools: the privileges declared with `#[McpToolRequires]` are enforced
+
+The MCP tool executor of the Admin API server now checks the privileges a tool declares before it calls the tool.
+This covers `#[McpToolRequires]` of plugin and bundle tools and `<required-privileges>` in the `mcp.xml` of app tools, which were only shown to operators before.
+A call that lacks one of them fails with the error code `missing_privilege` and the privileges in `details.privileges`, and the tool does not run.
+Check that your tool declares every privilege it needs and no privilege it does not need, as an integration whose role lacks a declared privilege can no longer call the tool.
+A privilege that not every call needs can be declared with `whenArgument`, `exceptDryRun` or `recordsArgument`.
+A condition that names an argument the tool method does not have fails the container build.
+See the 6.8 upgrade notes for details.
+
 ### Duplicate input field names inside configuration tabs are deprecated
 
 A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.

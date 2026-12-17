@@ -232,9 +232,8 @@ class ElasticsearchHelper
             return;
         }
 
-        $flatFields = $this->registry->get($definition->getEntityName())?->getFlatAggregationFields() ?? [];
         foreach ($aggregations as $aggregation) {
-            $agg = $this->parser->parseRootAggregation($aggregation, $definition, $context, $flatFields);
+            $agg = $this->parser->parseRootAggregation($aggregation, $definition, $context);
 
             if (!$agg) {
                 continue;

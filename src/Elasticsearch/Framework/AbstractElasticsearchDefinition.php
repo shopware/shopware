@@ -70,16 +70,6 @@ abstract class AbstractElasticsearchDefinition
     abstract public function getEntityDefinition(): EntityDefinition;
 
     /**
-     * Only opt in indexed keyword lists that contain the same IDs as their nested association.
-     *
-     * @return list<string> Property names of ManyToManyIdField fields
-     */
-    public function getFlatAggregationFields(): array
-    {
-        return [];
-    }
-
-    /**
      * @return array{_source?: array{includes: string[]}, properties: array<mixed>, dynamic_templates?: list<array<string, mixed>>}
      */
     abstract public function getMapping(Context $context): array;

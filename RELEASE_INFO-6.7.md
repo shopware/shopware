@@ -36,9 +36,10 @@ This also applies when the association is read through a to-one association, for
 
 ### Flat ID aggregations for Elasticsearch
 
-Custom Elasticsearch definitions can override `getFlatAggregationFields()` to list `ManyToManyIdField` property names for simple top-level terms aggregations.
+Elasticsearch criteria parsers can override `getFlatAggregationFields()` to list `ManyToManyIdField` property names for simple top-level terms aggregations.
 Only opt in keyword fields that contain the same IDs as the nested association for every document, including inherited values.
-Product properties, options and tags use existing fields and require no reindex.
+`ProductCriteriaParser` uses the existing ID fields for properties, options and tags without requiring a reindex.
+If a custom product index omits or changes these fields, exclude them in the parser override.
 
 ### New company address blocks in letter header document template
 

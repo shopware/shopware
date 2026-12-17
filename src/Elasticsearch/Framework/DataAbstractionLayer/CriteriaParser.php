@@ -158,17 +158,15 @@ class CriteriaParser
 
     /**
      * @internal
-     *
-     * @param list<string> $flatFields
      */
-    public function parseRootAggregation(Aggregation $aggregation, EntityDefinition $definition, Context $context, array $flatFields): ?AbstractAggregation
+    public function parseRootAggregation(Aggregation $aggregation, EntityDefinition $definition, Context $context): ?AbstractAggregation
     {
         // Filter aggregations must keep the ID and its restrictions on the same nested document.
         if (!$aggregation instanceof TermsAggregation || $aggregation->getSorting() !== null || $aggregation->getAggregation() !== null) {
             return $this->parseAggregation($aggregation, $definition, $context);
         }
 
-        foreach ($flatFields as $name) {
+        foreach ($this->getFlatAggregationFields($definition) as $name) {
             $field = $definition->getField($name);
             if (!$field instanceof ManyToManyIdField) {
                 continue;
@@ -221,6 +219,16 @@ class CriteriaParser
             $filter instanceof RangeFilter => $this->parseRangeFilter($filter, $definition, $context),
             default => throw ElasticsearchException::unsupportedFilter($filter::class),
         };
+    }
+
+    /**
+     * Only opt in indexed keyword lists that contain the same IDs as their nested association.
+     *
+     * @return list<string> Property names of ManyToManyIdField fields
+     */
+    protected function getFlatAggregationFields(EntityDefinition $definition): array
+    {
+        return [];
     }
 
     protected function parseFilterAggregation(FilterAggregation $aggregation, EntityDefinition $definition, Context $context): AbstractAggregation

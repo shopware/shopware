@@ -104,4 +104,9 @@ class ProductCriteriaParser extends CriteriaParser
 
         return parent::parseFilter($filter, $definition, $root, $context);
     }
+
+    protected function getFlatAggregationFields(EntityDefinition $definition): array
+    {
+        return $definition instanceof ProductDefinition ? ['propertyIds', 'optionIds', 'tagIds'] : [];
+    }
 }

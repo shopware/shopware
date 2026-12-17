@@ -62,17 +62,17 @@ class CriteriaParserTest extends TestCase
 
     public function testFlatAggregationUsesAssociationMetadataOutsideProducts(): void
     {
-        $parser = new CriteriaParser(
-            new EntityDefinitionQueryHelper(),
-            static::createStub(CustomFieldService::class),
-            new ArrayKeyValueStorage(),
-        );
+        $parser = new class(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage()) extends CriteriaParser {
+            protected function getFlatAggregationFields(EntityDefinition $definition): array
+            {
+                return ['unknown', 'name', 'paymentMethodIds'];
+            }
+        };
 
         $bucket = $parser->parseRootAggregation(
             new TermsAggregation('payments', 'sales_channel.paymentMethods.id'),
             $this->getDefinition('sales_channel'),
             Context::createDefaultContext(),
-            ['paymentMethodIds'],
         );
 
         static::assertNotNull($bucket);

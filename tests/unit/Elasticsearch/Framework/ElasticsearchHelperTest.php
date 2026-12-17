@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Content\Category\CategoryDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductCategory\ProductCategoryDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductProperty\ProductPropertyDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Property\Aggregate\PropertyGroupOption\PropertyGroupOptionDefinition;
@@ -36,6 +37,7 @@ use Shopware\Elasticsearch\Framework\DataAbstractionLayer\CriteriaParser;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchTokenizer;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\ElasticsearchRegistry;
+use Shopware\Elasticsearch\Product\ProductCriteriaParser;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -47,7 +49,7 @@ class ElasticsearchHelperTest extends TestCase
 {
     public function testOnlyUnrestrictedProductBucketsUseFlatIds(): void
     {
-        $buckets = $this->buildBuckets(['propertyIds', 'optionIds', 'tagIds'], [
+        $buckets = $this->buildBuckets([
             new TermsAggregation('properties', 'product.properties.id', 25),
             new TermsAggregation('options', 'product.options.id'),
             new TermsAggregation('tags', 'tags.id'),
@@ -61,15 +63,15 @@ class ElasticsearchHelperTest extends TestCase
 
     public function testAssociationRequiresExplicitOptIn(): void
     {
-        $buckets = $this->buildBuckets(['optionIds', 'name', 'unknown'], [new TermsAggregation('properties', 'product.properties.id')]);
+        $buckets = $this->buildBuckets([new TermsAggregation('categories', 'product.categories.id')]);
 
-        static::assertSame('properties', $buckets['properties']['nested']['path']);
+        static::assertSame('categories', $buckets['categories']['nested']['path']);
     }
 
     public function testRestrictedAndComplexBucketsKeepTheirNestedScope(): void
     {
         $properties = new TermsAggregation('properties', 'product.properties.id');
-        $buckets = $this->buildBuckets(['propertyIds'], [
+        $buckets = $this->buildBuckets([
             $properties,
             new FilterAggregation('restricted', $properties, [new EqualsFilter('product.properties.groupId', 'group')]),
             new TermsAggregation('sorted', 'product.properties.id', sorting: new FieldSorting('product.properties.id')),
@@ -412,21 +414,20 @@ class ElasticsearchHelperTest extends TestCase
     }
 
     /**
-     * @param list<string> $flatFields
      * @param list<TermsAggregation|FilterAggregation> $aggregations
      *
      * @return array<string, mixed>
      */
-    private function buildBuckets(array $flatFields, array $aggregations): array
+    private function buildBuckets(array $aggregations): array
     {
         $registry = new StaticDefinitionInstanceRegistry(
-            [ProductDefinition::class, ProductPropertyDefinition::class, PropertyGroupOptionDefinition::class],
+            [ProductDefinition::class, ProductPropertyDefinition::class, PropertyGroupOptionDefinition::class, ProductCategoryDefinition::class, CategoryDefinition::class],
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class)
         );
-        $index = static::createStub(AbstractElasticsearchDefinition::class);
-        $index->method('getFlatAggregationFields')->willReturn($flatFields);
-        $index->method('getEntityDefinition')->willReturn($registry->getByEntityName('product'));
+        $queryHelper = new EntityDefinitionQueryHelper();
+        $customFields = static::createStub(CustomFieldService::class);
+        $storage = new ArrayKeyValueStorage();
         $helper = new ElasticsearchHelper(
             'test',
             true,
@@ -434,8 +435,8 @@ class ElasticsearchHelperTest extends TestCase
             'prefix',
             true,
             static::createStub(Client::class),
-            new ElasticsearchRegistry([$index]),
-            new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage()),
+            new ElasticsearchRegistry([]),
+            new ProductCriteriaParser($queryHelper, $customFields, $storage, new CriteriaParser($queryHelper, $customFields, $storage)),
             static::createStub(LoggerInterface::class),
             static::createStub(SystemConfigService::class),
             10,

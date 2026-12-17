@@ -11,6 +11,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Customer\Aggregate\CustomerTag\CustomerTagDefinition;
+use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Content\Category\Aggregate\CategoryTranslation\CategoryTranslationDefinition;
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
@@ -20,6 +22,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -28,6 +31,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\CustomField\CustomFieldService;
+use Shopware\Core\System\Tag\TagDefinition;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
@@ -65,6 +69,25 @@ class ProductCriteriaParserTest extends TestCase
         $this->productDefinition = $registry->getByEntityName(ProductDefinition::ENTITY_NAME);
         $this->categoryDefinition = $registry->getByEntityName(CategoryDefinition::ENTITY_NAME);
         $this->context = new Context(new SystemSource());
+    }
+
+    public function testProductTagOptInDoesNotFlattenCustomerTags(): void
+    {
+        $storage = new ArrayKeyValueStorage();
+        $parser = new ProductCriteriaParser(
+            $this->helper,
+            $this->customFieldService,
+            $storage,
+            $this->decoratedParser
+        );
+        $this->decoratedParser->expects($this->never())->method('parseAggregation');
+        $customer = $this->getRegistry()->getByEntityName(CustomerDefinition::ENTITY_NAME);
+        $aggregation = new TermsAggregation('tags', 'customer.tags.id');
+
+        $bucket = $parser->parseRootAggregation($aggregation, $customer, $this->context);
+
+        static::assertNotNull($bucket);
+        static::assertSame('tags', $bucket->toArray()['nested']['path']);
     }
 
     public function testParseFilterWithNonProductDefinition(): void
@@ -379,6 +402,9 @@ class ProductCriteriaParserTest extends TestCase
                 ProductDefinition::class,
                 CategoryDefinition::class,
                 CategoryTranslationDefinition::class,
+                CustomerDefinition::class,
+                CustomerTagDefinition::class,
+                TagDefinition::class,
             ],
             static::createStub(ValidatorInterface::class),
             static::createStub(EntityWriteGatewayInterface::class)

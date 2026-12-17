@@ -52,7 +52,6 @@ class ProductActionController extends AbstractController
         return new JsonResponse([
             'allowedExtensions' => array_map(strval(...), array_keys($mimeTypesByExtension)),
             'allowedMimeTypesByExtension' => $mimeTypesByExtension,
-            // presigned uploads go straight to the storage, past PHP's limits
             'maxFileSize' => $presignedUploadSupported ? $this->productDocumentConfig->maxFileSize : $this->productDocumentConfig->getMaxUploadFileSize(),
         ]);
     }

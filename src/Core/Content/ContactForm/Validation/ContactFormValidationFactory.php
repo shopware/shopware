@@ -8,9 +8,9 @@ use Shopware\Core\Framework\Validation\BuildValidationEvent;
 use Shopware\Core\Framework\Validation\DataBag\DataBag;
 use Shopware\Core\Framework\Validation\DataValidationDefinition;
 use Shopware\Core\Framework\Validation\DataValidationFactoryInterface;
+use Shopware\Core\Framework\Validation\Email\EmailConstraints;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
-use Symfony\Component\Validator\Constraints\Email;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Regex;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -48,7 +48,7 @@ class ContactFormValidationFactory implements DataValidationFactoryInterface
 
         $definition
             ->add('salutationId', new NotBlank(), new EntityExists(entity: 'salutation', context: $context->getContext()))
-            ->add('email', new NotBlank(), new Email())
+            ->add('email', ...EmailConstraints::required())
             ->add('subject', new NotBlank())
             ->add('comment', new NotBlank())
             ->add('firstName', new Regex(pattern: self::DOMAIN_NAME_REGEX, match: false))

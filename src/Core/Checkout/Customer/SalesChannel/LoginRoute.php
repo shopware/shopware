@@ -6,7 +6,6 @@ use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Checkout\Customer\Extension\LoginRouteExtension;
 use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Checkout\Customer\Service\EmailIdnConverter;
-use Shopware\Core\Checkout\Customer\Validation\CustomerValidationFactory;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
@@ -15,6 +14,7 @@ use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
+use Shopware\Core\Framework\Validation\Email\EmailConstraints;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\ContextTokenResponse;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -60,7 +60,7 @@ class LoginRoute extends AbstractLoginRoute
         EmailIdnConverter::encodeDataBag($data, $field);
         $email = (string) $data->get($field);
         $trimmedEmail = mb_trim($email);
-        if ($this->validator->validate($trimmedEmail, CustomerValidationFactory::getEmailConstraints())->count() > 0) {
+        if ($this->validator->validate($trimmedEmail, EmailConstraints::required())->count() > 0) {
             throw CustomerException::badCredentials();
         }
 

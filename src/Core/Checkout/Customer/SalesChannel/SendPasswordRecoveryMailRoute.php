@@ -6,7 +6,6 @@ use Shopware\Core\Checkout\Customer\Extension\SendPasswordRecoveryMailRouteExten
 use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService;
 use Shopware\Core\Checkout\Customer\Service\EmailIdnConverter;
-use Shopware\Core\Checkout\Customer\Validation\CustomerValidationFactory;
 use Shopware\Core\Checkout\Customer\Validation\FieldEqualityValidator;
 use Shopware\Core\Framework\Api\Context\AdminSalesChannelApiSource;
 use Shopware\Core\Framework\Context;
@@ -21,6 +20,7 @@ use Shopware\Core\Framework\Validation\DataBag\DataBag;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\DataValidationDefinition;
 use Shopware\Core\Framework\Validation\DataValidator;
+use Shopware\Core\Framework\Validation\Email\EmailConstraints;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -99,7 +99,7 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
     {
         $validation = new DataValidationDefinition('customer.email.recover');
 
-        $validation->add('email', ...CustomerValidationFactory::getEmailConstraints());
+        $validation->add('email', ...EmailConstraints::required());
 
         if ($validateStorefrontUrl) {
             $validation

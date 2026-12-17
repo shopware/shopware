@@ -197,7 +197,7 @@ The hints are fields of the JSON-RPC result, not HTTP headers, and every request
 - Entity tools validate entity existence with `registry->has()` before ACL checks to provide clear error messages
 - Service IDs use FQCN; tags include `mcp.tool` for SDK discovery
 - Tools declare prerequisites with `#[McpToolDependsOn('other-tool-name')]` (repeatable) — the allowlist UI auto-expands these when a user enables a tool; `debug:mcp` shows them in the Dependencies column
-- Tools declare required ACL privileges with `#[McpToolRequires]` (repeatable) — **declarative only**; runtime enforcement still depends on `requirePrivilegeResult()` calls and DAL ACL checks. The attribute is used by `debug:mcp` (Privileges column), the API (`/_action/mcp/tools`), and the Admin UI to help operators configure roles correctly
+- Tools declare required ACL privileges with `#[McpToolRequires]` (repeatable) — **enforced** by the tool executor (`McpToolPrivilegeReferenceHandler`) before `__invoke()`, so a tool does not check a privilege it declares; the DAL still checks the ACL of every repository call. A privilege that is not needed by every call is declared with `whenArgument`, `exceptDryRun` or `recordsArgument`, see `adr/2026-12-03-mcp-conditional-privileges.md`. The attribute is used by `debug:mcp` (Privileges column), the API (`/_action/mcp/tools`), and the Admin UI to help operators configure roles correctly
 - Privileges are declared, see "Declaring privileges" below
 
 ### Declaring privileges
@@ -205,7 +205,7 @@ The hints are fields of the JSON-RPC result, not HTTP headers, and every request
 Every Admin API tool declares exactly one of two attributes on its class.
 `#[McpToolRequires]` lists the ACL privileges it needs.
 `#[McpToolRequiresNoPrivilege(reason: '...')]` is the explicit opt-out for a tool that reads no shop data, such as `shopware-entity-schema` and the three discovery meta-tools.
-Both are informational and grant nothing: the opt-out is not shown in `debug:mcp` or the capabilities API, a tool with it simply has no privileges listed, and the DAL still checks the ACL of every repository call.
+Only `#[McpToolRequires]` is enforced. The opt-out grants nothing: it is not shown in `debug:mcp` or the capabilities API, a tool with it simply has no privileges listed and nothing to check, and the DAL still checks the ACL of every repository call.
 
 Store API tools declare neither ACL attribute nor call `requirePrivilege()` or `requirePrivilegeResult()`, because Admin ACL privileges do not exist in a sales channel context.
 
@@ -304,7 +304,7 @@ Create the Twig script at `Resources/scripts/api-my-app-my-tool/script.twig`:
 
 ### Required privileges (`<required-privileges>`)
 
-`<required-privileges>` in `mcp.xml` is the app-side equivalent of `#[McpToolRequires]` for plugins. It is **informational** — the Admin UI shows the declared privileges as chips in the integration allowlist and warns when the integration role is missing them. Actual enforcement happens via DAL ACL inside the script.
+`<required-privileges>` in `mcp.xml` is the app-side equivalent of `#[McpToolRequires]` for plugins. It is **enforced** like the attribute: `McpToolPrivilegeReferenceHandler` reads it through `AppMcpPrivilegeProvider` before the app endpoint is called, and a call without a listed privilege fails with `missing_privilege`. The Admin UI also shows the declared privileges as chips in the integration allowlist and warns when the integration role is missing them. The DAL ACL inside the script applies on top.
 
 `McpToolFeatureDefinition` validates at install/update time that every declared privilege appears in the app's manifest `<permissions>`. An app that declares `product:read` as a required privilege but does not have `<read>product</read>` in `<permissions>` will fail to install with a clear error message. An app without a `<permissions>` block has no privileges, so any required privilege fails the same way.
 
@@ -438,7 +438,7 @@ Every MCP request passes through three layers in order:
    **Scope**: resolved for every auth mode `McpAllowlistProvider::forCurrentRequest()` recognises — integration access key, user access key, bearer token from either grant, and a delegated `sw-app-user-id` request, where the integration and user allowlists are intersected. A request whose principal cannot be resolved at all is treated as having no selection, so the endpoint fails closed.
    **Exception**: the discovery meta-tools `shopware-tool-search`, `shopware-toolsets-list` and `shopware-toolset-enable` stay advertised and callable for every principal (`McpAllowlistListRequestHandler::DISCOVERY_META_TOOLS`). They surface only capability names the effective allowlist already permits, so for a principal with no selection they resolve to nothing.
    Parsing rules are pinned by `tests/unit/Core/Framework/Mcp/AllowList/`; the end-to-end behaviour per auth mode by `tests/integration/Core/Framework/Mcp/McpAllowlistEnforcementTest.php`.
-3. **ACL / Privileges** — tools call `requirePrivilegeResult()` before touching data. Missing privileges return a failure with the message `Missing privilege: ...` and the code `missing_privilege` (single canonical prefix, use `McpToolResponse::missingPrivilegesResult()`, never a hand-rolled message). Entity tools that accept criteria JSON additionally validate the built `Criteria` with `AclCriteriaValidator` (same association ACL model as the Admin API), so reading, filtering, or aggregating over an association also requires the associated entity's `:read` privilege. Tools may also annotate their static requirements with `#[McpToolRequires]` so operators can configure roles correctly upfront — but this is informational only and does not replace the `requirePrivilegeResult()` check.
+3. **ACL / Privileges** — tools declare their privileges with `#[McpToolRequires]` and the tool executor checks them before `__invoke()`, so a tool never calls `requirePrivilegeResult()` for a privilege it declares. Missing privileges return a failure with the code `missing_privilege`, the message `Missing privilege: ...` and the list in `details.privileges` (built by `McpToolResult::missingPrivileges()`; use `McpToolResponse::missingPrivilegesResult()` for a check inside a tool, never a hand-rolled message). Entity tools that accept criteria JSON additionally validate the built `Criteria` with `AclCriteriaValidator` (same association ACL model as the Admin API), so reading, filtering, or aggregating over an association also requires the associated entity's `:read` privilege.
 
 Additional safeguards:
 - **Rate limiting**: every request passes through `McpRateLimiter` before the protocol runs. Separate per-scope buckets (`mcp_admin_api`, `mcp_store_api`); exceeding the limit returns HTTP 429 via `McpException::throttled()`. See the Rate limiting section under "Future ideas / backlog" for the keying details and open improvements.

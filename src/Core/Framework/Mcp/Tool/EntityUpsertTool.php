@@ -27,7 +27,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 )]
 #[McpToolDependsOn('shopware-entity-schema')]
 #[McpToolGroup('entity')]
-#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'])]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
 class EntityUpsertTool extends McpToolResponse
 {
     /**
@@ -61,31 +61,6 @@ class EntityUpsertTool extends McpToolResponse
 
         if (!\array_is_list($data)) {
             $data = [$data];
-        }
-
-        $needsCreate = false;
-        $needsUpdate = false;
-        foreach ($data as $item) {
-            if (isset($item['id'])) {
-                $needsUpdate = true;
-            } else {
-                $needsCreate = true;
-            }
-        }
-
-        $privileges = [];
-        if ($needsCreate) {
-            $privileges[] = $entity . ':create';
-        }
-        if ($needsUpdate) {
-            $privileges[] = $entity . ':update';
-        }
-        if ($privileges === []) {
-            $privileges[] = $entity . ':create';
-        }
-
-        if ($error = $this->requirePrivilegeResult($context, ...$privileges)) {
-            return $error;
         }
 
         $repository = $this->registry->getRepository($entity);

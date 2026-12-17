@@ -310,7 +310,7 @@ jobs:
       - markdown-only-changes
     if: ${{ github.event_name == 'pull_request' && needs.markdown-only-changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
-    name: "Public API break check (report only)"
+    name: "Public API break check"
     timeout-minutes: 5
     env:
       NODE_VERSION: '26'
@@ -336,7 +336,19 @@ jobs:
 
       - name: Check the public API of the pull request
         working-directory: src/Administration/Resources/app/administration
-        run: npm run check-public-api -- --github --report-only HEAD^1 HEAD
+        env:
+          PAGE: https://public-admin-api-compare.shopware-team.workers.dev
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+        # public-api-report.yml stores the report of a pull request into trunk, for other branches the page compares
+        # the two commits in the browser
+        run: |
+          if [[ "$BASE_BRANCH" == trunk ]]; then
+            details="${PAGE}/?pr=${PULL_REQUEST}"
+          else
+            details="${PAGE}/?base=$(git rev-parse HEAD^1)&head=$(git rev-parse HEAD)"
+          fi
+          npm run check-public-api -- --github --details "$details" HEAD^1 HEAD
 
   license-check:
     needs:
@@ -375,6 +387,7 @@ jobs:
       - admin-deprecation-baseline
       - build-vite-8
       - license-check
+      - public-api-break-check
 
     runs-on: Ubuntu-latest
     steps:
@@ -382,6 +395,6 @@ jobs:
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           # allowed-failures: docs, linters
-          # baseline-growth only runs for pull requests and merge queue entries
-          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, admin, admin-deprecation-baseline, build-vite-8, license-check, baseline-growth' || 'baseline-growth' }}
+          # baseline-growth only runs for pull requests and merge queue entries, public-api-break-check only for pull requests
+          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, admin, admin-deprecation-baseline, build-vite-8, license-check, baseline-growth, public-api-break-check' || 'baseline-growth, public-api-break-check' }}
           jobs: ${{ toJSON(needs) }}

@@ -74,6 +74,19 @@ describe('scripts/generate-public-api/break-check/check-command', () => {
         expect(jobSummary).toContain('Report only: unannounced breaks do not fail this check yet.');
     });
 
+    /**
+     * A failing check links the compare page, which shows each break with its fix.
+     * @behavior
+     * @see adr/2026-11-10-administration-public-api-snapshot.md
+     */
+    it('links the page with the findings in the output and in the summary of the job', () => {
+        const page = 'https://public-admin-api-compare.shopware-team.workers.dev/?pr=1';
+        const { output, jobSummary } = check('--github', '--details', page, base, withoutTitle);
+
+        expect(output).toContain(`\nThe findings with their fixes: ${page}\n`);
+        expect(jobSummary).toContain(`[Open the findings with their fixes](${page})`);
+    });
+
     it('still fails with --report-only when it cannot read a commit', () => {
         expect(() => check('--github', '--report-only', base, 'no-such-commit')).toThrow();
     });

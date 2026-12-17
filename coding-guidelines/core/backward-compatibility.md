@@ -312,7 +312,7 @@ Do not re-check by hand what they catch.
 | `AnnotationTagTest` (`tests/devops`) | Malformed or stale `@deprecated` tags, BC-change versions and `silentUntil` markers; `@experimental` without `stableVersion`. Skips the Administration scripts and templates that `valid-api-markers` checks. |
 | ESLint `valid-api-markers` | Malformed or stale `@deprecated`, `@bc-change` and `@experimental` markers in Administration scripts and templates. |
 | Administration snapshot drift check (`committed-snapshot.spec.ts`) | A public API snapshot in `src/Administration/Resources/app/administration/public-api/` that does not match the code. |
-| `public-api-break-check` job ([admin.yml](https://github.com/shopware/shopware/blob/trunk/.github/workflows/admin.yml)) | Unannounced breaks of the Administration public API, as annotations that name the [change pattern](../administration/feature-flags-and-deprecations.md#change-patterns). Fails no PR yet. |
+| `public-api-break-check` job ([admin.yml](https://github.com/shopware/shopware/blob/trunk/.github/workflows/admin.yml)) | Unannounced breaks of the Administration public API, as annotations that name the [change pattern](../administration/feature-flags-and-deprecations.md#change-patterns), with a link to the compare page. |
 | Danger `RemovedTwigBlocks` | Warns on moved or removed Storefront Twig blocks. |
 | Danger `RouteSnapshotExtension` | Fails on new entries in the routes-without-schema snapshot. |
 | Danger `MissingReleaseInfo`, `ShopwareYamlConfigSchemaHint` | Missing release notes; `shopware.yaml` changes without a `config-schema.json` update. |
@@ -321,7 +321,6 @@ Do not re-check by hand what they catch.
 | ESLint `require-position-identifier` | Administration components without a required Meteor SDK position identifier. |
 
 CI does not catch behaviour changes, changed defaults, Twig variable scope, Storefront JS API changes, or HTTP response semantics.
-Breaks of the Administration public API are reported, but do not fail the PR yet.
 Review those by hand.
 
 ## Documenting a break

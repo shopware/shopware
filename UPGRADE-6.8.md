@@ -126,25 +126,25 @@ Events are opted out of webhook delivery with the `#[Shopware\Core\Framework\Web
 
 ## Password recovery tokens are no longer stored in plaintext
 
-`customer_recovery.hash` and `user_recovery.hash` hold a keyed HMAC-SHA256 digest of the recovery token instead of the token itself, so a copy of the database no longer yields a usable reset link.
-The link the customer or admin user receives is unchanged.
+`customer_recovery.hash` holds a keyed HMAC-SHA256 digest of the recovery token instead of the token itself, so a copy of the database no longer yields a usable reset link.
+The link the customer receives is unchanged.
+For admin users see "Administration password recovery" and "The Administration `user_recovery` DAL entity was removed".
 A reset requested before the update, or before a rotation of `APP_SECRET`, has to be requested again.
 
-Nothing changes for code that resets passwords through the Store API, the Storefront form or the Administration login.
+Nothing changes for code that resets passwords through the Store API or the Storefront form.
 Code that works with the recovery rows directly has to change:
 
 - **Rows written with the plaintext token are not accepted, and a lookup by the submitted token finds nothing.**
-  Use `Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService` for customers and `Shopware\Core\System\User\Recovery\UserRecoveryService` for admin users.
-  `CustomerRecoveryService` exists since 6.7.18.0; both services work with and without the digest, so you can migrate before updating.
+  Use `Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService`.
+  It exists since 6.7.18.0 and works with and without the digest, so you can migrate before updating.
   To support older versions from the same plugin build, inject `CustomerRecoveryService` as optional (`on-invalid="null"`) and keep the previous code as the fallback while it is `null`.
-- **`CustomerRecoveryEntity::getHash()` and `UserRecoveryEntity::getHash()` return the digest.**
-  A custom mail template that builds its own link from `customerRecovery.hash` or `userRecovery.hash` gets the digest; use `resetUrl` as the core templates do.
+- **`CustomerRecoveryEntity::getHash()` returns the digest.**
+  A custom mail template that builds its own link from `customerRecovery.hash` gets the digest; use `resetUrl` as the core templates do.
 
 `CustomerRecoveryService::generateRecovery($customerId, $salesChannelContext, $storefrontUrl)` replaces writing the row, building the URL and dispatching `CustomerAccountRecoverRequestEvent`;
 `$storefrontUrl` is the sales channel domain the link is built on.
 `resetPassword($token, $newPassword, $context)` redeems the token and returns the customer; `isTokenExpired($token, $context)` checks it.
 To mail a customer that passes the Store API checks (active, no guest, bound to the sales channel), `AbstractSendPasswordRecoveryMailRoute::sendRecoveryMail()` exists on all supported versions.
-For admin users, `UserRecoveryService::generateUserRecovery($email, $context)` issues the token and `updatePassword($token, $password, $context)` redeems it.
 
 <details>
 <summary>Example: replacing a self-written customer recovery row</summary>
@@ -476,6 +476,22 @@ Send `billingAddress.company` when you register a business account, or `shipping
 
 <details>
 
+## Administration password recovery
+
+`GET /api/_action/user/user-recovery/hash` was removed, because it carried the reset token in the query
+string where proxies, access logs and browser history record it.
+Use `POST /api/_action/user/user-recovery/token/check` with the token in the JSON body's `token` field.
+
+`PATCH /api/_action/user/user-recovery/password` no longer accepts the token under `hash`; send it under
+`token` alongside `password` and `passwordConfirm`.
+
+Start recovery with `POST /api/_action/user/user-recovery` and the user's email address. If your integration
+created recovery records through the Admin API or Sync API, use that route instead; the 6.7 security update
+already restricted direct DAL access to user and system scope.
+
+The class `Shopware\Core\System\User\Recovery\UserRecoveryService` is now marked as internal and is supposed
+to be used for internal purposes only. Use the recovery routes above instead.
+
 ## Plain JSON is the default Admin API response format
 
 Admin API entity responses switched to plain JSON when the `Accept` header is missing or contains only `*/*`.
@@ -610,6 +626,54 @@ Remove direct calls to `CacheInvalidationSubscriber::invalidateMedia()`; DAL med
 
 `UserEntity::getRecoveryUser()`, `UserEntity::setRecoveryUser()`, `CustomerEntity::getRecoveryCustomer()`, and `CustomerEntity::setRecoveryCustomer()` were removed.
 Remove criteria using the `user.recoveryUser` or `customer.recoveryCustomer` associations, which were removed in a security update.
+
+## The Administration `user_recovery` DAL entity was removed
+
+`UserRecoveryDefinition`, `UserRecoveryEntity` and `UserRecoveryCollection` were removed, together with the
+`user_recovery.repository` service, the `user_recovery` DAL events, and the mail data provider for that
+entity. The table remains and is written only by `UserRecoveryService`, which stores a SHA-256 verifier of
+the reset token rather than the token.
+
+Keep subscribing to `user.recovery.request`. `UserRecoveryRequestEvent::getUserRecovery()` was removed; read
+`getRecoveryData()` instead, which returns a `Shopware\Core\System\User\Recovery\UserRecoveryStruct`:
+
+```php
+$recovery = $event->getRecoveryData();
+
+$recovery->getRecoveryId();          // identifies the record a queued flow refers to
+$recovery->getUserId();
+$recovery->getUsername();
+$recovery->getUser()->getEmail();
+$recovery->getUser()->getFirstName();
+$recovery->getUser()->getLastName();
+```
+
+The event constructor now takes that struct as its first argument instead of the entity.
+
+`UserRecoveryRequestEvent::getUserId()` returns the user's id. It previously returned the recovery record's
+id, which never matched the `UserAware` contract. Use `getRecoveryId()` where the record id is what you need.
+
+Listeners that detected issuance through DAL write events must move to `user.recovery.request`. Extensions
+relying on DAL searches, hydration or deletion hooks for this entity need to be reviewed separately, because
+the issuance event only covers new requests.
+
+Flow mail templates need no change: `userRecovery.user.firstName`, `userRecovery.user.lastName` and
+`resetUrl` keep resolving. Custom templates that referenced other fields of the removed entity, or that
+rebuilt the reset link from `userRecovery.hash`, must be updated — the token is no longer stored.
+
+### Renamed recovery methods
+
+All of these were deprecated in 6.7.
+
+| Removed | Replacement |
+| --- | --- |
+| `UserRecoveryService::checkHash()` | `UserRecoveryService::checkToken()` |
+| `UserRecoveryService::getUserByHash()` | `UserRecoveryService::getRecoveryByToken()` |
+| `UserRecoveryService::updatePassword($hash, …)` | `UserRecoveryService::updatePassword($token, …)` |
+| `userRecoveryService.checkHash()` (Administration) | `userRecoveryService.checkToken()` |
+
+`getUserByHash()` returned a `UserEntity`; `getRecoveryByToken()` returns the recovery struct. Only callers
+using named arguments are affected by the `updatePassword()` parameter rename.
 
 <details>
 
@@ -2152,8 +2216,8 @@ Overrides must no longer hide content based on it.
 
 ## Legacy rule condition components are removed
 
-The rule builder condition components `sw-condition-line-item-in-category`, `sw-condition-line-item-purchase-price` and `sw-condition-is-net-select` were removed.
-The core renders `cartLineItemInCategory` and `cartLineItemPurchasePrice` with `sw-condition-generic-line-item`, configured by `Rule::getConfig()` of the PHP rule.
+The rule builder condition components `sw-condition-line-item-in-category`, `sw-condition-line-item-purchase-price`, `sw-condition-time-range` and `sw-condition-is-net-select` were removed.
+The core renders `cartLineItemInCategory` and `cartLineItemPurchasePrice` with `sw-condition-generic-line-item` and `timeRange` with `sw-condition-generic`, configured by `Rule::getConfig()` of the PHP rule.
 Since 6.7.13.0 `cartLineItemPurchasePrice` stores `type` (`gross` or `net`) instead of `isNet`.
 
 Extensions that extend or override these components, render `<sw-condition-is-net-select>` or register them with `ruleConditionDataProviderService.addCondition(type, { component })` must use `sw-condition-generic-line-item` for line item conditions and `sw-condition-generic` otherwise, and describe their fields in `Rule::getConfig()`.
@@ -3185,6 +3249,8 @@ The following Administration Twig blocks were deprecated in 6.7 and have been re
   - `sw-product-properties`: `sw_product_properties_filled_state_body_empty_state_image` -> `sw_product_properties_filled_state_body_empty_state` and `sw_product_properties_empty_state_image` -> `sw_product_properties_empty_state`
   - `sw-sales-channel-detail-products`: `sw_sales_channel_detail_products_card_section_primary_image` -> `sw_sales_channel_detail_products_card_section_primary_empty_state` and `sw_sales_channel_detail_products_empty_state_image` -> `sw_sales_channel_detail_products_empty_state`
   - `sw-promotion-v2-list`: `sw_promotion_v2_list_empty_state_actions` -> `sw_promotion_v2_list_empty_state`
+- `sw-promotion-v2-cart-condition-form`: `sw_promotion_v2_cart_condition_setgroup_card_title`, without replacement, because the set group title is the `title` property of the card.
+  Extend `sw_promotion_v2_cart_condition_setgroup_card` instead.
 - `sw-product-detail`: `sw_product_settings_mode`, without replacement.
   The `sw-product-settings-mode` component and its blocks are removed as well.
 - `sw-promotion-v2-empty-state-hero`: the component and its blocks are removed without replacement.

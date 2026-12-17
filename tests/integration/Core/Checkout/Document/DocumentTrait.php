@@ -108,7 +108,10 @@ trait DocumentTrait
 
         $customer = \array_merge($customer, $options);
 
-        static::getContainer()->get('customer.repository')->upsert([$customer], $this->context);
+        $this->context->state(
+            fn () => static::getContainer()->get('customer.repository')->upsert([$customer], $this->context),
+            Context::SKIP_TRIGGER_FLOW,
+        );
 
         return $customerId;
     }

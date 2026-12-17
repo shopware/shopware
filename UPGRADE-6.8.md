@@ -1863,7 +1863,7 @@ A privilege that not every call needs is declared on the attribute:
 #[McpToolRequires('media:create')]
 #[McpToolRequires('product:update', whenArgument: 'productId')]
 #[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
-#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
 ```
 
 A condition reads an argument the call leaves out with the PHP default of the `__invoke()` parameter, as the tool receives it.

@@ -39,7 +39,7 @@ The DAL keeps checking the ACL of every repository operation on top.
 ### Declaring a condition
 
 `#[McpToolRequires]` stays repeatable, and a call needs every instance that applies to it.
-An instance gets one of these optional conditions:
+An instance gets these optional conditions:
 
 - `whenArgument` needs the privilege only when the call sets that argument, `whenArgumentEquals` narrows it to one string value.
   An argument that is missing, `null`, `false`, an empty string or an empty array is not set, so a boolean flag needs the privilege only while it is `true`.
@@ -62,6 +62,13 @@ An instance gets one of these optional conditions:
 - `recordsArgument` with `entityKey` and any operations reads the records from a JSON argument as well, but every record names its own entity under that key, and the call needs each operation for every distinct entity named.
   `shopware-state-transition` uses it to need `<entity>:read`, and `<entity>:update` outside a dry run, for the entities of its transitions.
   A record that names no entity, or records that are no valid JSON, name nothing to check, so the tool has to reject such a call before it reads or writes anything.
+- `modeArgument` with `entityParam` names the argument that tells the one operation the call performs, as the `mode` of `shopware-entity-upsert` does.
+  A value that is one of the operations of the instance needs only that operation, as the tool then performs only that operation and fails for a record that does not fit it.
+  `mode=create` with an existing `id` therefore needs only `create`, and `mode=update` only `update`.
+  The enforcer looks no ids up for such a call.
+  `upsert`, or leaving out an argument without a default, leaves the decision to `recordsArgument`, or to every operation without it.
+  A call that leaves out an argument with a default gets the default, see below.
+  Any other value needs every operation of the instance, like any value the enforcer cannot interpret.
 
 The privileges an entity rule names follow the ACL checks of the DAL, see `AclWriteValidator`.
 A write to a mapping entity, such as `product_category`, needs only `create`, as the DAL writes a mapping row as an insert whether it exists or not.

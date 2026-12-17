@@ -49,12 +49,4 @@ describe('src/module/sw-users-permissions/acl/index.js', () => {
             expect.arrayContaining(['api_acl_privileges_additional_get', 'media_folder:read']),
         );
     });
-
-    it('should let the users and permissions editor assign and remove the roles of a user', () => {
-        const registeredRoles = addPrivilegeMappingEntryMock.mock.calls[0][0].roles;
-
-        expect(registeredRoles.editor.privileges).toEqual(
-            expect.arrayContaining(['acl_user_role:create', 'acl_user_role:delete']),
-        );
-    });
 });

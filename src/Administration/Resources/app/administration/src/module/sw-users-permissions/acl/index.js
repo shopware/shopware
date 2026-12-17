@@ -29,8 +29,6 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
             privileges: [
                 'user:update',
                 'acl_role:update',
-                'acl_user_role:create',
-                'acl_user_role:delete',
                 'user_access_key:create',
                 'user_access_key:update',
                 'user_access_key:delete',

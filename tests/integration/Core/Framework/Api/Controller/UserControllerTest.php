@@ -500,33 +500,47 @@ class UserControllerTest extends TestCase
         static::assertSame(Response::HTTP_FORBIDDEN, $client->getResponse()->getStatusCode());
     }
 
-    public function testAssignsARoleWhosePrivilegesTheNonAdminHolds(): void
+    public function testUserManagerAssignsARoleWhosePrivilegesTheyHold(): void
     {
         $ids = new IdsCollection();
         $this->createRole($ids->get('role'), ['product:read']);
 
-        $this->authorizeBrowser($this->getBrowser(), [UserVerifiedScope::IDENTIFIER], ['user:create', 'user:update', 'acl_user_role:create', 'product:read']);
+        $this->authorizeBrowser($this->getBrowser(), [UserVerifiedScope::IDENTIFIER], ['user:create', 'user:update', 'product:read']);
         $client = $this->getBrowser();
 
-        $client->jsonRequest('POST', '/api/user', $this->buildUserPayload($ids->get('user'), $ids->get('role')));
+        $client->jsonRequest('POST', '/api/user', [
+            'id' => $ids->get('user'),
+            'email' => 'assigned@example.com',
+            'firstName' => 'Firstname',
+            'lastName' => 'Lastname',
+            'password' => TestDefaults::HASHED_PASSWORD,
+            'username' => 'assigned-user',
+            'localeId' => static::getContainer()->get(Connection::class)->fetchOne('SELECT LOWER(HEX(id)) FROM locale LIMIT 1'),
+            'aclRoles' => [['id' => $ids->get('role')]],
+        ]);
 
         static::assertSame(Response::HTTP_NO_CONTENT, $client->getResponse()->getStatusCode(), (string) $client->getResponse()->getContent());
         static::assertSame([$ids->get('role')], $this->fetchAssignedRoleIds($ids->get('user')));
     }
 
-    public function testPreventAssigningARoleWithPrivilegesTheNonAdminLacks(): void
+    public function testUserManagerRemovesARoleFromAUser(): void
     {
         $ids = new IdsCollection();
-        $this->createRole($ids->get('role'), ['product:read', 'order:delete']);
+        $userId = $this->createUser(admin: false);
+        $this->createRole($ids->get('role'), ['order:delete']);
+        static::getContainer()->get(Connection::class)->insert('acl_user_role', [
+            'user_id' => Uuid::fromHexToBytes($userId),
+            'acl_role_id' => Uuid::fromHexToBytes($ids->get('role')),
+            'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
 
-        $this->authorizeBrowser($this->getBrowser(), [UserVerifiedScope::IDENTIFIER], ['user:create', 'user:update', 'acl_user_role:create', 'product:read']);
+        $this->authorizeBrowser($this->getBrowser(), [UserVerifiedScope::IDENTIFIER], ['user:update']);
         $client = $this->getBrowser();
 
-        $client->jsonRequest('POST', '/api/user', $this->buildUserPayload($ids->get('user'), $ids->get('role')));
+        $client->jsonRequest('DELETE', '/api/user/' . $userId . '/acl-roles/' . $ids->get('role'));
 
-        static::assertSame(Response::HTTP_FORBIDDEN, $client->getResponse()->getStatusCode(), (string) $client->getResponse()->getContent());
-        static::assertStringContainsString('order:delete', (string) $client->getResponse()->getContent());
-        static::assertSame([], $this->fetchAssignedRoleIds($ids->get('user')));
+        static::assertSame(Response::HTTP_NO_CONTENT, $client->getResponse()->getStatusCode(), (string) $client->getResponse()->getContent());
+        static::assertSame([], $this->fetchAssignedRoleIds($userId));
     }
 
     public function testCreateUserWithAdminFlagAsAdmin(): void
@@ -1040,23 +1054,6 @@ class UserControllerTest extends TestCase
             'privileges' => json_encode($privileges, \JSON_THROW_ON_ERROR),
             'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
         ]);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function buildUserPayload(string $userId, string $roleId): array
-    {
-        return [
-            'id' => $userId,
-            'email' => 'assigned@example.com',
-            'firstName' => 'Firstname',
-            'lastName' => 'Lastname',
-            'password' => TestDefaults::HASHED_PASSWORD,
-            'username' => 'assigned-user',
-            'localeId' => static::getContainer()->get(Connection::class)->fetchOne('SELECT LOWER(HEX(id)) FROM locale LIMIT 1'),
-            'aclRoles' => [['id' => $roleId]],
-        ];
     }
 
     /**

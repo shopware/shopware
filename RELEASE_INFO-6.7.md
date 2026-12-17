@@ -761,15 +761,6 @@ A `translated` block without any listed field is dropped, and listing `translate
 MCP tools in extensions that use the experimental `McpEntityIncludes` trait get the same behaviour by passing the return value of `applyDefaultIncludes()` and each encoded entity to `narrowTranslated()`.
 A tool that only calls `applyDefaultIncludes()` keeps returning the whole `translated` block.
 
-### Non-admin users assign only roles whose privileges they hold
-
-A non-admin user or integration can assign a role to a user only when it holds every privilege of that role.
-Otherwise the write fails with `FRAMEWORK__MISSING_PRIVILEGE_ERROR` and lists the privileges it lacks.
-Before, the `acl_user_role:create` privilege alone allowed assigning any role.
-
-The "Users & permissions" editor permission of the Administration now includes `acl_user_role:create` and `acl_user_role:delete`, so that users with this permission can assign and remove roles.
-A migration adds both privileges to existing roles with this permission.
-
 ## App System
 
 ### Send mails from custom flow events triggered through the API

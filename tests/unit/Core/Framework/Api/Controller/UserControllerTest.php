@@ -6,6 +6,8 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Api\Acl\AclRoleLoader;
+use Shopware\Core\Framework\Api\Acl\UserRoleAssignmentService;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Context\ShopApiSource;
@@ -149,6 +151,17 @@ class UserControllerTest extends TestCase
         $request = Request::create('/', Request::METHOD_PATCH, ['password' => 'new-secret-value']);
 
         $controller->upsertUser($userId, $request, $context, static::createStub(ResponseFactoryInterface::class));
+    }
+
+    public function testDeleteUserRoleDeniesACallerWithoutUserUpdateOrUserRoleDeletePrivilege(): void
+    {
+        $source = new AdminApiSource(Uuid::randomHex());
+        $source->setPermissions(['user:read']);
+        $context = Context::createDefaultContext($source);
+
+        $this->expectExceptionObject(ApiException::missingPrivileges(['acl_user_role:delete']));
+
+        $this->createController()->deleteUserRole(Uuid::randomHex(), Uuid::randomHex(), new Request(), $context, static::createStub(ResponseFactoryInterface::class));
     }
 
     public function testUpdateMeAllowsChangingTimezone(): void
@@ -303,6 +316,7 @@ class UserControllerTest extends TestCase
             $userDefinition ?? static::createStub(UserDefinition::class),
             $ssoService ?? static::createStub(SsoService::class),
             $connection,
+            new UserRoleAssignmentService(static::createStub(AclRoleLoader::class)),
         );
     }
 }

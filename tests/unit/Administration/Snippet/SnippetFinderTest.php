@@ -32,6 +32,7 @@ use Shopware\Core\System\Snippet\DataTransfer\Language\Language as LanguageDto;
 use Shopware\Core\System\Snippet\DataTransfer\Language\LanguageCollection as LanguageDtoCollection;
 use Shopware\Core\System\Snippet\DataTransfer\PluginMapping\PluginMappingCollection;
 use Shopware\Core\System\Snippet\Service\TranslationLoader;
+use Shopware\Core\System\Snippet\Service\TranslationSourceResolver;
 use Shopware\Core\System\Snippet\SnippetDefinition;
 use Shopware\Core\System\Snippet\Struct\TranslationConfig;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -621,6 +622,7 @@ class SnippetFinderTest extends TestCase
             client: static::createStub(ClientInterface::class),
             config: $translationConfig,
             eventDispatcher: new EventDispatcher(),
+            sourceResolver: static::createStub(TranslationSourceResolver::class),
         );
     }
 }

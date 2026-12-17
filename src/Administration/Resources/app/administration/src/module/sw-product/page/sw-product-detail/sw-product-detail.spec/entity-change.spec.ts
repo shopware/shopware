@@ -93,6 +93,17 @@ describe('module/sw-product/page/sw-product-detail entity changes', () => {
         expect(productDetailStore().product.name).toBe('Shirt by Copilot');
     });
 
+    it('should show the changed product while the SEO URLs of the page are not loaded', async () => {
+        const stores = Shopware.Store.list().filter((id) => id !== 'swSeoUrl');
+        jest.spyOn(Shopware.Store, 'list').mockReturnValue(stores);
+        await openProductDetail();
+        serverProduct('Shirt by Copilot');
+
+        await publish(productChange);
+
+        expect(productDetailStore().product.name).toBe('Shirt by Copilot');
+    });
+
     /** @characterization */
     it('should show the page loader while the changed product reloads', async () => {
         await openProductDetail();

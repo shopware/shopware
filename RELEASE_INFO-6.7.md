@@ -1033,6 +1033,12 @@ Core marks a privilege `@private` or `@deprecated` in the comment above its role
 A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
 The format of the files in `public-api/` can still change while the snapshot is being built.
 
+### The public API snapshot shows when a component is deprecated
+
+The report of a component in `public-api/` now shows the `@deprecated` or `@bc-change` marker of the component on its `component` line, for example `component sw-order-user-card  public  js  [deprecated tag:v6.8.0]`.
+Core writes that marker in the comment directly above the `export default` of the component, above the `export { default } from './….vue'` that re-exports its `.vue` file, or above its registration.
+These are the same comments that make a component `@private`.
+The position identifiers and data sets of a deprecated component are announced to go away with it.
 ### The time range condition renders with `sw-condition-generic`
 
 The rule builder renders the "Time range" condition (`timeRange`) with `sw-condition-generic`.

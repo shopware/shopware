@@ -8795,9 +8795,6 @@
     }
   },
   "src/module/sw-order/component/sw-order-state-history-card/index.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "filename-rules/not-match": {
       "count": 1
     }

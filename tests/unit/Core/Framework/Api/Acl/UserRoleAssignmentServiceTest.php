@@ -6,14 +6,14 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Acl\AclRoleLoader;
-use Shopware\Core\Framework\Api\Acl\AclRoles;
-use Shopware\Core\Framework\Api\Acl\IdentityRoleMap;
 use Shopware\Core\Framework\Api\Acl\UserRoleAssignmentService;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\AclPrivilegeCollection;
+use Shopware\Core\System\User\Service\UserValidationService;
 
 /**
  * @internal
@@ -45,12 +45,10 @@ class UserRoleAssignmentServiceTest extends TestCase
             )
         );
 
-        $loader->method('getRoles')->willReturn(new IdentityRoleMap([
-            self::ADMIN_USER => new AclRoles(unrestricted: true, roleIds: []),
-            self::REGULAR_USER => new AclRoles(unrestricted: false, roleIds: [self::PRODUCT_ROLE]),
-        ], []));
+        $userValidationService = static::createStub(UserValidationService::class);
+        $userValidationService->method('isAdminUser')->willReturnCallback(static fn (string $userId): bool => $userId === self::ADMIN_USER);
 
-        $this->service = new UserRoleAssignmentService($loader);
+        $this->service = new UserRoleAssignmentService($loader, $userValidationService);
     }
 
     /**
@@ -163,7 +161,7 @@ class UserRoleAssignmentServiceTest extends TestCase
         $source->setIsAdmin($callerIsAdmin);
         $source->setPermissions(['user:update', 'acl_user_role:create']);
 
-        static::assertSame($expected, $this->service->canAssignRolesTo($source, $userId));
+        static::assertSame($expected, $this->service->canAssignRolesTo($source, $userId, Context::createDefaultContext($source)));
     }
 
     /**
@@ -188,7 +186,7 @@ class UserRoleAssignmentServiceTest extends TestCase
         $source->setIsAdmin($callerIsAdmin);
         $source->setPermissions($callerPrivileges);
 
-        static::assertSame($expected, $this->service->canRemoveRolesFrom($source, $userId));
+        static::assertSame($expected, $this->service->canRemoveRolesFrom($source, $userId, Context::createDefaultContext($source)));
     }
 
     /**

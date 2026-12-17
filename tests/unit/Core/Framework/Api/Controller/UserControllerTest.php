@@ -7,7 +7,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Acl\AclRoleLoader;
-use Shopware\Core\Framework\Api\Acl\IdentityRoleMap;
 use Shopware\Core\Framework\Api\Acl\UserRoleAssignmentService;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -21,6 +20,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Sso\SsoService;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\AclPrivilegeCollection;
+use Shopware\Core\System\User\Service\UserValidationService;
 use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -160,7 +160,6 @@ class UserControllerTest extends TestCase
         $roleId = '0193a2b6c7d87e3f9a4b5c6d7e8f9a0b';
         $aclRoleLoader = static::createStub(AclRoleLoader::class);
         $aclRoleLoader->method('getPrivilegesForRoles')->willReturn([$roleId => new AclPrivilegeCollection(['product:read', 'order:delete'])]);
-        $aclRoleLoader->method('getRoles')->willReturn(new IdentityRoleMap([], []));
 
         $userRepository = $this->createMock(EntityRepository::class);
         $userRepository->expects($this->never())->method('upsert');
@@ -339,7 +338,7 @@ class UserControllerTest extends TestCase
             $userDefinition ?? static::createStub(UserDefinition::class),
             $ssoService ?? static::createStub(SsoService::class),
             $connection,
-            new UserRoleAssignmentService($aclRoleLoader ?? static::createStub(AclRoleLoader::class)),
+            new UserRoleAssignmentService($aclRoleLoader ?? static::createStub(AclRoleLoader::class), static::createStub(UserValidationService::class)),
         );
     }
 }

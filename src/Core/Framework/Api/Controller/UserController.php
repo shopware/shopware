@@ -258,7 +258,7 @@ class UserController extends AbstractController
             throw new PermissionDeniedException();
         }
 
-        if (($data['aclRoles'] ?? []) !== [] && !$this->userRoleAssignmentService->canAssignRolesTo($source, $entityId)) {
+        if (($data['aclRoles'] ?? []) !== [] && !$this->userRoleAssignmentService->canAssignRolesTo($source, $entityId, $context)) {
             throw new PermissionDeniedException();
         }
 
@@ -354,7 +354,7 @@ class UserController extends AbstractController
         $this->validateScope($request);
 
         $source = $context->getSource();
-        if (!$source instanceof AdminApiSource || !$this->userRoleAssignmentService->canRemoveRolesFrom($source, $userId)) {
+        if (!$source instanceof AdminApiSource || !$this->userRoleAssignmentService->canRemoveRolesFrom($source, $userId, $context)) {
             throw new PermissionDeniedException();
         }
 

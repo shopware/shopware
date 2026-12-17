@@ -4,8 +4,10 @@ namespace Shopware\Core\Framework\Api\Acl;
 
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\User\Service\UserValidationService;
 
 /**
  * @internal
@@ -13,8 +15,10 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('fundamentals@framework')]
 class UserRoleAssignmentService
 {
-    public function __construct(private readonly AclRoleLoader $aclRoleLoader)
-    {
+    public function __construct(
+        private readonly AclRoleLoader $aclRoleLoader,
+        private readonly UserValidationService $userValidationService,
+    ) {
     }
 
     /**
@@ -66,7 +70,7 @@ class UserRoleAssignmentService
     /**
      * A non-admin removes roles with the privilege to update users or to delete the mapping, but never from an administrator.
      */
-    public function canRemoveRolesFrom(AdminApiSource $source, string $userId): bool
+    public function canRemoveRolesFrom(AdminApiSource $source, string $userId, Context $context): bool
     {
         if ($source->isAdmin()) {
             return true;
@@ -76,15 +80,15 @@ class UserRoleAssignmentService
             return false;
         }
 
-        return !$this->isAdministrator($userId);
+        return !$this->userValidationService->isAdminUser(strtolower($userId), $context);
     }
 
     /**
      * A non-admin never assigns roles to an administrator.
      */
-    public function canAssignRolesTo(AdminApiSource $source, string $userId): bool
+    public function canAssignRolesTo(AdminApiSource $source, string $userId, Context $context): bool
     {
-        return $source->isAdmin() || !$this->isAdministrator($userId);
+        return $source->isAdmin() || !$this->userValidationService->isAdminUser(strtolower($userId), $context);
     }
 
     /**
@@ -102,13 +106,6 @@ class UserRoleAssignmentService
         }
 
         return $roleIds;
-    }
-
-    private function isAdministrator(string $userId): bool
-    {
-        $userId = strtolower($userId);
-
-        return $this->aclRoleLoader->getRoles([$userId], [])->rolesFor($userId, IdentityType::User)?->unrestricted === true;
     }
 
     /**

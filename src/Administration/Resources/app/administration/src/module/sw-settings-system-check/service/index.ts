@@ -42,3 +42,7 @@ registry.register('LocalesReadiness', {
     resolveRoute: 'sw.settings.language.index',
 });
 registry.register('ShopId', { component: 'sw-settings-system-check-shop-id' });
+registry.register('AppSystem', {
+    component: 'sw-settings-system-check-app-system',
+    resolveRoute: 'sw.extension.my-extensions.listing.app',
+});

@@ -382,11 +382,6 @@ class McpToolAnalysisCompilerPassTest extends TestCase
 
     public function testEntityParameterOfAToolWhoseEntityPrivilegeIsConditionalIsStoredOutsideThePrivilegeMapToo(): void
     {
-        // `whenArgument` arrives with the enforcement of the declared privileges; remove this guard and the phpstan ignore of the fixture once it is on trunk.
-        if (!property_exists(McpToolRequires::class, 'whenArgument')) {
-            static::markTestSkipped('McpToolRequires has no whenArgument yet.');
-        }
-
         $container = $this->createContainer();
 
         $def = new Definition(McpAnalysisTestConditionalEntityPrivilegeTool::class);
@@ -404,11 +399,6 @@ class McpToolAnalysisCompilerPassTest extends TestCase
 
     public function testEntityParameterOfAToolWithAConditionalAndAnUnconditionalEntityPrivilegeIsNotStoredAsWithoutPrivilege(): void
     {
-        // `whenArgument` arrives with the enforcement of the declared privileges; remove this guard and the phpstan ignore of the fixture once it is on trunk.
-        if (!property_exists(McpToolRequires::class, 'whenArgument')) {
-            static::markTestSkipped('McpToolRequires has no whenArgument yet.');
-        }
-
         $container = $this->createContainer();
 
         $def = new Definition(McpAnalysisTestMixedEntityPrivilegeTool::class);
@@ -836,7 +826,7 @@ class McpAnalysisTestConditionalPrivilegeTool extends McpToolResponse
 /**
  * @internal
  */
-#[McpTool(description: 'tool without a name')]
+#[McpTool(description: 'tool without a name', annotations: new ToolAnnotations(readOnlyHint: true))]
 #[McpToolRequires('system_config:read')]
 class McpAnalysisTestNameLessTool extends McpToolResponse
 {
@@ -1109,8 +1099,8 @@ class McpAnalysisTestNoPrivilegeTool extends McpToolResponse
 /**
  * @internal
  */
-#[McpTool(name: 'my-analysis-conditional-entity-tool', description: 'tool that needs the entity privilege only for an argument')]
-#[McpToolRequires(entityParam: 'entity', operations: ['read'], whenArgument: 'includeStored')] // @phpstan-ignore argument.unknown (remove with the guard above once whenArgument is on trunk)
+#[McpTool(name: 'my-analysis-conditional-entity-tool', description: 'tool that needs the entity privilege only for an argument', annotations: new ToolAnnotations(readOnlyHint: true))]
+#[McpToolRequires(entityParam: 'entity', operations: ['read'], whenArgument: 'includeStored')]
 class McpAnalysisTestConditionalEntityPrivilegeTool extends McpToolResponse
 {
     public function __invoke(string $entity, bool $includeStored = false): McpToolResult
@@ -1123,7 +1113,7 @@ class McpAnalysisTestConditionalEntityPrivilegeTool extends McpToolResponse
  * @internal
  */
 #[McpTool(name: 'my-analysis-mixed-entity-tool', description: 'tool that needs one entity privilege only for an argument and another one always')]
-#[McpToolRequires(entityParam: 'entity', operations: ['read'], whenArgument: 'includeStored')] // @phpstan-ignore argument.unknown (remove with the guard above once whenArgument is on trunk)
+#[McpToolRequires(entityParam: 'entity', operations: ['read'], whenArgument: 'includeStored')]
 #[McpToolRequires(entityParam: 'entity', operations: ['update'])]
 class McpAnalysisTestMixedEntityPrivilegeTool extends McpToolResponse
 {

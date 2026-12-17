@@ -37,9 +37,10 @@ const stubs = {
     },
 };
 
-async function createWrapper(props: Record<string, unknown> = {}) {
+async function createWrapper(props: Record<string, unknown> = {}, slots: Record<string, string> = {}) {
     const wrapper = shallowMount(await wrapTestComponent('sw-experience-studio-overview-details', { sync: true }), {
         props: { item: item(), ...props },
+        slots,
         global: { stubs },
     });
 
@@ -120,6 +121,17 @@ describe('module/sw-experience-studio/component/sw-experience-studio-overview-de
         expect(document.activeElement).toBe(heading.element);
         expect(heading.element.tagName).toBe('H2');
         expect(heading.text()).toBe('Summer sale');
+    });
+
+    /** @characterization */
+    it('puts the menu of the item next to the close button in its header', async () => {
+        const { find } = await createWrapper({}, { actions: '<button class="menu-stub">More</button>' });
+
+        const actions = find('header-actions').element.children;
+
+        expect(actions).toHaveLength(2);
+        expect(actions[0].classList.contains('menu-stub')).toBe(true);
+        expect(actions[1].classList.contains('sw-experience-studio-overview-details__close')).toBe(true);
     });
 
     /**

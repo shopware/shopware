@@ -285,7 +285,25 @@
                 @items-changed="showChangedItems"
                 @labels-changed="loadLabels"
                 @open-workspace="overviewRoute.openWorkspace"
-            />
+            >
+                <template
+                    v-if="hasItemActions"
+                    #actions
+                >
+                    <sw-experience-studio-overview-item-menu
+                        :item="selectedItem"
+                        :workspaces="page.workspaces"
+                        :allow-add-to-workspace="allowEdit"
+                        :allow-copy="allowCreate"
+                        :allow-delete="allowDelete"
+                        :default-exists="hasDefaultOfKind(selectedItem)"
+                        @workspace-changed="showChangedWorkspace"
+                        @copied="showCopiedItem"
+                        @deleted="showDeletedItem"
+                        @items-changed="loadItems(false)"
+                    />
+                </template>
+            </sw-experience-studio-overview-details>
         </transition>
         {% endblock %}
     </div>

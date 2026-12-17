@@ -15,6 +15,8 @@ type Item = ContentSystemLayoutOverviewItem;
  * changes its labels here. The details name the assigned products or categories only with `allowAssign`; without it,
  * they show only their number.
  *
+ * The slot `actions` takes the menu of the item, next to the close button in the header.
+ *
  * Escape and the close button close the details. The Overview puts the focus on the heading with `focusHeading()`
  * when the keyboard selected the item, so a screen reader tells which details the focus is in.
  *

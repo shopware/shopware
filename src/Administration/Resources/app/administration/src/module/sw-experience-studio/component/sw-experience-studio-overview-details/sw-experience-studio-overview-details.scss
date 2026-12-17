@@ -32,6 +32,14 @@
         border-bottom: var(--scale-size-1) solid var(--color-border-primary-default);
     }
 
+    // The menu of the item and the close button, side by side at the right.
+    &__header-actions {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: var(--scale-size-4);
+    }
+
     &__title {
         display: flex;
         flex-direction: column;

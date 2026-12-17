@@ -31,20 +31,26 @@
             </span>
         </div>
 
-        <mt-button
-            class="sw-experience-studio-overview-details__close"
-            variant="tertiary"
-            size="small"
-            square
-            :aria-label="$t('sw-experience-studio.overview.details.close')"
-            @click="$emit('close')"
-        >
-            <mt-icon
-                name="regular-times-s"
-                size="16"
-                aria-hidden="true"
-            />
-        </mt-button>
+        <div class="sw-experience-studio-overview-details__header-actions">
+            {% block sw_experience_studio_overview_details_item_menu %}
+            <slot name="actions"></slot>
+            {% endblock %}
+
+            <mt-button
+                class="sw-experience-studio-overview-details__close"
+                variant="tertiary"
+                size="x-small"
+                square
+                :aria-label="$t('sw-experience-studio.overview.details.close')"
+                @click="$emit('close')"
+            >
+                <mt-icon
+                    name="regular-times-s"
+                    size="10"
+                    aria-hidden="true"
+                />
+            </mt-button>
+        </div>
     </header>
     {% endblock %}
 

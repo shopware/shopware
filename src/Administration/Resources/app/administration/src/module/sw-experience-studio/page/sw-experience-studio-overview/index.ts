@@ -224,7 +224,9 @@ export default Shopware.Component.wrapComponentConfig({
             return this.acl.can('experience_studio.deleter');
         },
 
-        /** Each item has the menu in the grid and in the table when the merchant may use one of its actions. */
+        /**
+         * Each item has the menu in the grid, the table and the details when the merchant may use one of its actions.
+         */
         hasItemActions(): boolean {
             return this.allowEdit || this.allowCreate || this.allowDelete;
         },

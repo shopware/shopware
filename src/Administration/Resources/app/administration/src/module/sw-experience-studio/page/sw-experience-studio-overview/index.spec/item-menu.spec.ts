@@ -84,6 +84,13 @@ async function mountWithItemMenu(
                 'duplicate',
                 'delete',
             ].filter((action) => rowOf(itemId).querySelector(menu(action)) !== null),
+        /** The actions of the menu in the details of the selected item. */
+        actionsInDetails: () =>
+            [
+                'add-to-workspace',
+                'duplicate',
+                'delete',
+            ].filter((action) => view.details().find(menu(action)).exists()),
         modalText: (element: string) => view.wrapper.find(modal(element)),
         usageOf: (itemId: string) => rowOf(itemId).querySelector('[data-column="usage"]')!.textContent!.trim(),
     };
@@ -349,5 +356,72 @@ describe('src/module/sw-experience-studio/page/sw-experience-studio-overview (it
 
         expect(view.route.query.selected).toBeUndefined();
         expect(view.listedNames()).not.toContain('Old campaign');
+    });
+
+    /**
+     * Each item has the same actions in the grid, in the table and in its details.
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('shows the actions of the roles of the merchant also in the menu of the details', async () => {
+        const viewer = await mountWithItemMenu({ selected: 'black-week' }, ['experience_studio.viewer']);
+
+        expect(viewer.details().exists()).toBe(true);
+        expect(viewer.details().find('.sw-experience-studio-overview-item-menu').exists()).toBe(false);
+        viewer.wrapper.unmount();
+        jest.restoreAllMocks();
+
+        const deleter = await mountWithItemMenu({ selected: 'black-week' }, [
+            'experience_studio.viewer',
+            'experience_studio.deleter',
+        ]);
+
+        expect(deleter.actionsInDetails()).toEqual(deleter.actionsOf('black-week'));
+        expect(deleter.actionsInDetails()).toEqual(['delete']);
+        deleter.wrapper.unmount();
+        jest.restoreAllMocks();
+
+        const everyone = await mountWithItemMenu({ selected: 'black-week' });
+
+        expect(everyone.actionsInDetails()).toEqual(everyone.actionsOf('black-week'));
+        expect(everyone.actionsInDetails()).toEqual([
+            'add-to-workspace',
+            'duplicate',
+            'delete',
+        ]);
+    });
+
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('deletes the item with the menu of its details and closes them', async () => {
+        const view = await mountWithItemMenu({ selected: 'old-campaign' });
+
+        (view.details().find(menu('delete')).element as HTMLElement).click();
+        await flushPromises();
+        await view.click(modal('confirm'));
+
+        expect(view.overviewService.delete).toHaveBeenCalledWith('old-campaign');
+        expect(view.route.query.selected).toBeUndefined();
+        expect(view.details().exists()).toBe(false);
+        expect(view.listedNames()).not.toContain('Old campaign');
+    });
+
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('shows the details of the copy after a copy with the menu of the details', async () => {
+        const view = await mountWithItemMenu({ selected: 'black-week' });
+
+        (view.details().find(menu('duplicate')).element as HTMLElement).click();
+        await flushPromises();
+
+        expect(view.details().text()).toContain('Black Week (Copy)');
+        expect(view.listedNames()).toContain('Black Week (Copy)');
     });
 });

@@ -152,17 +152,16 @@ class UserControllerTest extends TestCase
         $controller->upsertUser($userId, $request, $context, static::createStub(ResponseFactoryInterface::class));
     }
 
-    #[DataProvider('upsertUserAdminFlagAsNonAdminProvider')]
-    public function testUpsertUserAdminFlagAsNonAdmin(bool $adminFlag, bool $targetIsAdmin, bool $expectAllowed): void
+    public function testUpsertUserAllowsNonAdminSettingAdminFalseForNonAdminUser(): void
     {
         $targetUserId = Uuid::randomHex();
         $source = new AdminApiSource(Uuid::randomHex());
         $source->setPermissions(['user:update']);
         $context = Context::createDefaultContext($source);
-        $request = Request::create('/api/user', Request::METHOD_POST, ['admin' => $adminFlag]);
+        $request = Request::create('/api/user', Request::METHOD_POST, ['admin' => false]);
 
         $userValidationService = static::createStub(UserValidationService::class);
-        $userValidationService->method('isAdminUser')->willReturn($targetIsAdmin);
+        $userValidationService->method('isAdminUser')->willReturn(false);
 
         $userDefinition = new UserDefinition();
         $userRepository = StaticEntityRepository::of(UserCollection::class, [], $userDefinition);
@@ -176,27 +175,40 @@ class UserControllerTest extends TestCase
             userValidationService: $userValidationService,
         );
 
-        if (!$expectAllowed) {
-            static::expectExceptionObject(new PermissionDeniedException());
-        }
-
         $result = $controller->upsertUser($targetUserId, $request, $context, $responseFactory);
 
         static::assertSame($response, $result);
         static::assertSame([['id' => $targetUserId]], $userRepository->upserts[0]);
-        static::assertEmpty($userRepository->updates);
+        static::assertSame([], $userRepository->updates);
+    }
+
+    #[DataProvider('upsertUserDeniedAdminFlagAsNonAdminProvider')]
+    public function testUpsertUserDeniesNonAdminChangingAdminFlag(bool $adminFlag, bool $targetIsAdmin): void
+    {
+        $targetUserId = Uuid::randomHex();
+        $source = new AdminApiSource(Uuid::randomHex());
+        $source->setPermissions(['user:update']);
+        $context = Context::createDefaultContext($source);
+        $request = Request::create('/api/user', Request::METHOD_POST, ['admin' => $adminFlag]);
+
+        $userValidationService = static::createStub(UserValidationService::class);
+        $userValidationService->method('isAdminUser')->willReturn($targetIsAdmin);
+
+        $controller = $this->createController(userValidationService: $userValidationService);
+
+        static::expectExceptionObject(new PermissionDeniedException());
+
+        $controller->upsertUser($targetUserId, $request, $context, static::createStub(ResponseFactoryInterface::class));
     }
 
     /**
-     * @return iterable<string, array{bool, bool, bool}>
+     * @return iterable<string, array{bool, bool}>
      */
-    public static function upsertUserAdminFlagAsNonAdminProvider(): iterable
+    public static function upsertUserDeniedAdminFlagAsNonAdminProvider(): iterable
     {
-        yield 'admin false for non-admin user is allowed' => [false, false, true];
+        yield 'admin false for existing admin is denied' => [false, true];
 
-        yield 'admin false for existing admin is denied' => [false, true, false];
-
-        yield 'admin true for non-admin user is denied' => [true, false, false];
+        yield 'admin true for non-admin user is denied' => [true, false];
     }
 
     public function testUpdateMeAllowsChangingTimezone(): void

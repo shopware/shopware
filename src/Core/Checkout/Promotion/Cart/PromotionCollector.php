@@ -191,7 +191,7 @@ class PromotionCollector implements CartDataCollectorInterface
                 if ($code !== '' && \array_key_exists($promotionId, $appliedPromotionCodes) && $appliedPromotionCodes[$promotionId] !== $code) {
                     $foundCodes[] = $code;
                     $cartExtension->removeCode($code);
-                    $this->addPromotionAlreadyAddedError($this->htmlSanitizer->sanitize($code, null, true), $original);
+                    $this->addPromotionAlreadyAddedError($this->htmlSanitizer->sanitize($code, null, true), $original, $promotionId);
 
                     continue;
                 }

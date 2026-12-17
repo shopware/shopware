@@ -60,6 +60,7 @@ icon: "regular-align-left"
 illustration: "content-text"
 category: "content"
 priority: 100
+rootAssociations: []
 layout:
   - component: Sw:Content:Text
 ```
@@ -76,7 +77,15 @@ Custom category headings use the `sw-experience-studio.detail.elementPicker.cate
 Negative values are allowed; equal priorities sort by display name, then by the unique preset id.
 Use gaps such as `100`, `200`, and `300` to leave space for other presets.
 
+`rootAssociations` is required: a top-level list of the association paths, relative to the page entity, that the preset's tree needs.
+Declare the complete set the elements need, an empty list included.
+A path is one or more non-empty segments joined by `.`, for example `manufacturer.media`.
+The loader checks the list's shape and fails the load for an omitted key, a value that is not a list, or a malformed path; it does not resolve the paths.
+A preset names no root source, so its paths are resolved where the preset reaches a layout, on preset insertion and on provisioning, and a path that does not resolve fails there, unless the layout's list already holds it.
+A preset that references other presets with `preset:` lists the paths their elements need itself: the list of a referenced preset is ignored.
+Provisioning a layout from a preset inserts the preset into an empty tree and an empty list, and stores the resulting list with the tree.
+
 Both YAML declarations and app declarations persisted as JSON preserve these fields.
-`GET /api/_info/content-system-layout-presets.json` always returns `category`, `priority`, and `illustration` alongside each preset's metadata and compiled `payload`.
+`GET /api/_info/content-system-layout-presets.json` always returns `category`, `priority`, `illustration`, and `rootAssociations` alongside each preset's metadata and compiled `payload`.
 Each preset also carries `defaultBindingRootSources`, described under [`defaultBindingRootSources`](../Layout/Type/docs/introspection.md#defaultbindingrootsources).
-Existing declarations can omit these optional authoring fields.
+Existing declarations can omit the optional authoring fields, but not `rootAssociations`.

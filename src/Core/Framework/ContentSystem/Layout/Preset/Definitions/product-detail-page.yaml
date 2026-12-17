@@ -6,7 +6,10 @@ icon: "regular-box-alt"
 illustration: "preset-product-detail-page"
 category: "commerce"
 priority: 300
-rootAssociations: []
+rootAssociations:
+  - manufacturer.media
+  - properties.group
+  - media.media
 layout:
   - component: Sw:Grid:Container
     slots:

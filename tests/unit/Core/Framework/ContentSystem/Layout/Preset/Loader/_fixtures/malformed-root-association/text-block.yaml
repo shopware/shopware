@@ -1,0 +1,7 @@
+name: 'Text block'
+description: 'A preset.'
+icon: regular-circle
+rootAssociations:
+  - manufacturer
+  - media.
+layout: []

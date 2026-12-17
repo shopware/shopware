@@ -37,6 +37,7 @@
                           "category",
                           "priority",
                           "payload",
+                          "rootAssociations",
                           "defaultBindingRootSources"
                         ],
                         "properties": {
@@ -94,6 +95,15 @@
                             "items": {
                               "type": "object"
                             }
+                          },
+                          "rootAssociations": {
+                            "type": "array",
+                            "description": "The complete set of association paths, relative to the page entity, that the preset's tree needs. A preset that references other presets declares the paths of the referenced presets' elements itself. The paths are resolved against the layout's root source where the preset reaches a layout, on insertion and on provisioning.",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[^.]+(\\.[^.]+)*$"
+                            },
+                            "example": ["manufacturer.media"]
                           },
                           "defaultBindingRootSources": {
                             "type": [

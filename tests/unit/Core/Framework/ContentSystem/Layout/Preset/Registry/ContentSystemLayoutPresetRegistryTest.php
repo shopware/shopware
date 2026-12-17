@@ -187,6 +187,24 @@ class ContentSystemLayoutPresetRegistryTest extends TestCase
         static::assertSame('preset-media-and-text', $preset->toArray()['illustration']);
     }
 
+    #[TestDox('serves the root associations the preset declares and ignores the list of a preset it references')]
+    public function testServesOnlyTheOwnRootAssociationsOfAPresetThatReferencesAnother(): void
+    {
+        $loader = static::createStub(AbstractContentSystemLayoutPresetLoader::class);
+        $loader->method('load')->willReturn([
+            'Sw:Inner' => new LayoutPresetSpecificationDto('Inner', 'A preset.', 'regular-box', [['component' => 'Sw:Content:Text']], ['manufacturer.media']),
+            'Sw:Outer' => new LayoutPresetSpecificationDto('Outer', 'A preset.', 'regular-box', [['preset' => 'Sw:Inner']], ['media.media', 'properties.group']),
+            'Sw:Bare' => new LayoutPresetSpecificationDto('Bare', 'A preset.', 'regular-box', [['preset' => 'Sw:Inner']], []),
+        ]);
+
+        $registry = $this->registry([$loader]);
+
+        static::assertSame(['manufacturer.media'], $registry->get('Sw:Inner')->rootAssociations);
+        static::assertSame(['media.media', 'properties.group'], $registry->get('Sw:Outer')->rootAssociations);
+        static::assertSame([], $registry->get('Sw:Bare')->rootAssociations);
+        static::assertSame(['media.media', 'properties.group'], $registry->get('Sw:Outer')->toArray()['rootAssociations']);
+    }
+
     /**
      * @param iterable<AbstractContentSystemLayoutPresetLoader> $loaders
      */

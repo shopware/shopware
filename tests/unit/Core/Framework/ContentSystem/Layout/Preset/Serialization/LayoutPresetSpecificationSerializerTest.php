@@ -92,6 +92,19 @@ class LayoutPresetSpecificationSerializerTest extends TestCase
         static::assertSame(RootAssociationList::INVALID_ERROR, $violations->get(0)->getCode());
     }
 
+    #[TestDox('keeps an empty root association list through the JSON an app preset is stored as, and validates it')]
+    public function testEmptyRootAssociationListSurvivesAppJson(): void
+    {
+        $serializer = $this->serializer();
+        $dto = $serializer->denormalize(['name' => 'Text', 'description' => 'Text preset.', 'icon' => 'regular-star', 'layout' => [], 'rootAssociations' => []]);
+
+        $stored = json_decode(json_encode($serializer->normalize($dto), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
+        $restored = $serializer->denormalize($stored);
+
+        static::assertSame([], $restored->rootAssociations);
+        static::assertCount(0, $this->validator()->validate($restored));
+    }
+
     #[TestDox('denormalizes the raw authoring form into a dto without compiling')]
     public function testDenormalizeMapsRawToDto(): void
     {

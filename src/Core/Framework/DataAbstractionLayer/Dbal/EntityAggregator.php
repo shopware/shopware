@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
@@ -34,6 +35,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\SumAg
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\Bucket;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\BucketResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\DateHistogramResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\TermsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\AvgResult;
@@ -52,6 +54,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\EntityScoreQueryBui
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchTermInterpreter;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * Allows to execute aggregated queries for all entities in the system
@@ -171,6 +174,42 @@ class EntityAggregator implements EntityAggregatorInterface
     ): AggregationResult {
         $this->validateAggregation($aggregation);
 
+        $counts = [];
+        $keys = null;
+        foreach ($this->getBucketsCountedSeparately($aggregation, $definition) as $depth => $bucket) {
+            $countAggregation = $this->withoutChildren($aggregation, $bucket);
+            $rows = $this->fetchRows($countAggregation, $definition, $criteria, clone $filterCriteria, clone $scoreCriteria, $context, $keys);
+            $counts[$depth] = $this->hydrateResult($countAggregation, $definition, $rows, $context);
+
+            if ($depth === 0 && $bucket instanceof TermsAggregation && $bucket->getLimit()) {
+                $keys = array_column($rows, $bucket->getName() . '.key');
+            }
+        }
+
+        $rows = $this->fetchRows($aggregation, $definition, $criteria, $filterCriteria, $scoreCriteria, $context, $keys);
+        $result = $this->hydrateResult($aggregation, $definition, $rows, $context);
+
+        foreach ($counts as $depth => $countResult) {
+            $result = $this->mergeCounts($result, $countResult, $depth);
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param list<mixed>|null $keys
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function fetchRows(
+        Aggregation $aggregation,
+        EntityDefinition $definition,
+        Criteria $criteria,
+        Criteria $filterCriteria,
+        Criteria $scoreCriteria,
+        Context $context,
+        ?array $keys
+    ): array {
         $query = new QueryBuilder($this->connection);
 
         // If an aggregation is to be created on a to-many association that is already stored as a filter.
@@ -231,9 +270,232 @@ class EntityAggregator implements EntityAggregatorInterface
 
         $this->extendQuery($aggregation, $query, $definition, $context);
 
-        $rows = $query->executeQuery()->fetchAllAssociative();
+        if ($keys !== null) {
+            $this->restrictToKeys($aggregation, $keys, $query, $definition, $context);
+            $query->setMaxResults(null);
+        }
 
-        return $this->hydrateResult($aggregation, $definition, $rows, $context);
+        return $query->executeQuery()->fetchAllAssociative();
+    }
+
+    /**
+     * @return array<int, TermsAggregation|DateHistogramAggregation>
+     */
+    private function getBucketsCountedSeparately(Aggregation $aggregation, EntityDefinition $definition): array
+    {
+        $buckets = [];
+        $groupFields = [];
+        $bucket = $this->skipFilters($aggregation);
+
+        for ($depth = 0; $bucket instanceof TermsAggregation || $bucket instanceof DateHistogramAggregation; ++$depth) {
+            $groupFields[] = $bucket->getField();
+            $child = $this->skipFilters($bucket->getAggregation());
+
+            $limited = $depth === 0 && $bucket instanceof TermsAggregation && $bucket->getLimit();
+            if ($this->isBucketing($child) && ($limited || $this->addsToManyAssociation($bucket->getAggregation(), $groupFields, $definition))) {
+                $buckets[$depth] = $bucket;
+            }
+
+            $bucket = $child;
+        }
+
+        return $buckets;
+    }
+
+    private function withoutChildren(Aggregation $aggregation, BucketAggregation $bucket): Aggregation
+    {
+        \assert($aggregation instanceof BucketAggregation);
+
+        if ($aggregation !== $bucket) {
+            $child = $aggregation->getAggregation();
+            \assert($child !== null);
+
+            return $this->copyBucket($aggregation, $this->withoutChildren($child, $bucket));
+        }
+
+        $filters = [];
+        $child = $bucket->getAggregation();
+        while ($child instanceof BucketAggregation) {
+            if ($child instanceof FilterAggregation) {
+                $filters = [...$filters, ...$child->getFilter()];
+            }
+
+            $child = $child->getAggregation();
+        }
+
+        $copy = $this->copyBucket($bucket, null);
+
+        return $filters === [] ? $copy : new FilterAggregation($bucket->getName(), $copy, $filters);
+    }
+
+    private function copyBucket(BucketAggregation $aggregation, ?Aggregation $child): BucketAggregation
+    {
+        return match (true) {
+            $aggregation instanceof TermsAggregation => new TermsAggregation($aggregation->getName(), $aggregation->getField(), $aggregation->getLimit(), $aggregation->getSorting(), $child),
+            $aggregation instanceof DateHistogramAggregation => new DateHistogramAggregation($aggregation->getName(), $aggregation->getField(), $aggregation->getInterval(), $aggregation->getSorting(), $child, $aggregation->getFormat(), $aggregation->getTimeZone()),
+            $aggregation instanceof FilterAggregation && $child !== null => new FilterAggregation($aggregation->getName(), $child, $aggregation->getFilter()),
+            default => throw DataAbstractionLayerException::invalidAggregationQuery(\sprintf('Aggregation of type %s not supported', $aggregation::class)),
+        };
+    }
+
+    /**
+     * @param list<mixed> $keys
+     */
+    private function restrictToKeys(Aggregation $aggregation, array $keys, QueryBuilder $query, EntityDefinition $definition, Context $context): void
+    {
+        $bucket = $this->skipFilters($aggregation);
+        \assert($bucket !== null);
+
+        $accessor = $this->queryHelper->getFieldAccessor($bucket->getField(), $definition, $definition->getEntityName(), $context);
+
+        $values = [];
+        $conditions = [];
+        foreach ($keys as $key) {
+            if ($key === null) {
+                $conditions[] = $accessor . ' IS NULL';
+
+                continue;
+            }
+
+            \assert(\is_scalar($key));
+            $values[] = (string) $key;
+        }
+
+        if ($values !== []) {
+            $field = $this->queryHelper::getField($bucket->getField(), $definition, $definition->getEntityName());
+            if ($field instanceof FkField || $field instanceof IdField) {
+                $query->setParameter('bucketKeys', Uuid::fromHexToBytesList($values), ArrayParameterType::BINARY);
+            } else {
+                $query->setParameter('bucketKeys', $values, ArrayParameterType::STRING);
+            }
+
+            $conditions[] = $accessor . ' IN (:bucketKeys)';
+        }
+
+        if ($conditions !== []) {
+            $query->andWhere('(' . implode(' OR ', $conditions) . ')');
+        }
+    }
+
+    private function mergeCounts(AggregationResult $result, AggregationResult $counts, int $depth): AggregationResult
+    {
+        if (!$result instanceof BucketResult || !$counts instanceof BucketResult) {
+            return $result;
+        }
+
+        $buckets = [];
+        if ($depth === 0) {
+            $nested = [];
+            foreach ($result->getBuckets() as $bucket) {
+                $nested[(string) $bucket->getKey()] = $bucket->getResult();
+            }
+
+            foreach ($counts->getBuckets() as $bucket) {
+                $buckets[] = new Bucket($bucket->getKey(), $bucket->getCount(), $nested[(string) $bucket->getKey()] ?? null);
+            }
+        } else {
+            $nestedCounts = [];
+            foreach ($counts->getBuckets() as $bucket) {
+                $nestedCounts[(string) $bucket->getKey()] = $bucket->getResult();
+            }
+
+            foreach ($result->getBuckets() as $bucket) {
+                $nested = $bucket->getResult();
+                $nestedCount = $nestedCounts[(string) $bucket->getKey()] ?? null;
+                if ($nested !== null && $nestedCount !== null) {
+                    $nested = $this->mergeCounts($nested, $nestedCount, $depth - 1);
+                }
+
+                $buckets[] = new Bucket($bucket->getKey(), $bucket->getCount(), $nested);
+            }
+        }
+
+        if ($result instanceof DateHistogramResult) {
+            return new DateHistogramResult($result->getName(), $buckets);
+        }
+
+        return new TermsResult($result->getName(), $buckets);
+    }
+
+    private function skipFilters(?Aggregation $aggregation): ?Aggregation
+    {
+        while ($aggregation instanceof FilterAggregation) {
+            $aggregation = $aggregation->getAggregation();
+        }
+
+        return $aggregation;
+    }
+
+    private function isBucketing(?Aggregation $aggregation): bool
+    {
+        return $aggregation instanceof TermsAggregation
+            || $aggregation instanceof DateHistogramAggregation
+            || $aggregation instanceof EntityAggregation;
+    }
+
+    /**
+     * @param list<string> $groupFields
+     */
+    private function addsToManyAssociation(?Aggregation $child, array $groupFields, EntityDefinition $definition): bool
+    {
+        if ($child === null) {
+            return false;
+        }
+
+        $added = array_diff_key(
+            $this->getToManyAssociations(array_values($child->getFields()), $definition),
+            $this->getToManyAssociations($groupFields, $definition)
+        );
+
+        return $added !== [];
+    }
+
+    /**
+     * @param list<string> $fields
+     *
+     * @return array<string, ManyToManyAssociationField|OneToManyAssociationField>
+     */
+    private function getToManyAssociations(array $fields, EntityDefinition $definition): array
+    {
+        $associations = [];
+        foreach ($fields as $field) {
+            $path = $definition->getEntityName();
+            foreach (EntityDefinitionQueryHelper::getFieldsOfAccessor($definition, $field, false) as $part) {
+                if (!$part instanceof AssociationField) {
+                    break;
+                }
+
+                $path .= '.' . $part->getPropertyName();
+                if ($part instanceof ManyToManyAssociationField || $part instanceof OneToManyAssociationField) {
+                    $associations[$path] = $part;
+                }
+            }
+        }
+
+        return $associations;
+    }
+
+    /**
+     * @param list<string> $groupFields
+     */
+    private function getCountAccessor(BucketAggregation $aggregation, array $groupFields, EntityDefinition $definition, Context $context): string
+    {
+        $root = $definition->getEntityName();
+        $accessors = [$this->queryHelper->getFieldAccessor('id', $definition, $root, $context)];
+
+        $child = $aggregation->getAggregation();
+        if ($this->isBucketing($this->skipFilters($child)) || !$this->addsToManyAssociation($child, $groupFields, $definition)) {
+            return \sprintf('COUNT(%s)', $accessors[0]);
+        }
+
+        foreach ($this->getToManyAssociations($groupFields, $definition) as $path => $association) {
+            $reference = $association instanceof ManyToManyAssociationField ? $association->getToManyReferenceDefinition() : $association->getReferenceDefinition();
+            foreach ($reference->getPrimaryKeys() as $primaryKey) {
+                $accessors[] = \sprintf('IFNULL(%s, \'\')', $this->queryHelper->getFieldAccessor($path . '.' . $primaryKey->getPropertyName(), $definition, $root, $context));
+            }
+        }
+
+        return \sprintf('COUNT(DISTINCT %s)', implode(', ', $accessors));
     }
 
     private function findToManyPath(Aggregation $aggregation, EntityDefinition $definition): ?string
@@ -269,16 +531,20 @@ class EntityAggregator implements EntityAggregatorInterface
         return null;
     }
 
+    /**
+     * @param list<string> $groupFields
+     */
     private function extendQuery(
         Aggregation $aggregation,
         QueryBuilder $query,
         EntityDefinition $definition,
-        Context $context
+        Context $context,
+        array $groupFields = []
     ): void {
         match (true) {
-            $aggregation instanceof DateHistogramAggregation => $this->parseDateHistogramAggregation($aggregation, $query, $definition, $context),
-            $aggregation instanceof TermsAggregation => $this->parseTermsAggregation($aggregation, $query, $definition, $context),
-            $aggregation instanceof FilterAggregation => $this->parseFilterAggregation($aggregation, $query, $definition, $context),
+            $aggregation instanceof DateHistogramAggregation => $this->parseDateHistogramAggregation($aggregation, $query, $definition, $context, $groupFields),
+            $aggregation instanceof TermsAggregation => $this->parseTermsAggregation($aggregation, $query, $definition, $context, $groupFields),
+            $aggregation instanceof FilterAggregation => $this->parseFilterAggregation($aggregation, $query, $definition, $context, $groupFields),
             $aggregation instanceof AvgAggregation => $this->parseAvgAggregation($aggregation, $query, $definition, $context),
             $aggregation instanceof SumAggregation => $this->parseSumAggregation($aggregation, $query, $definition, $context),
             $aggregation instanceof MaxAggregation => $this->parseMaxAggregation($aggregation, $query, $definition, $context),
@@ -291,11 +557,15 @@ class EntityAggregator implements EntityAggregatorInterface
         };
     }
 
+    /**
+     * @param list<string> $groupFields
+     */
     private function parseFilterAggregation(
         FilterAggregation $aggregation,
         QueryBuilder $query,
         EntityDefinition $definition,
-        Context $context
+        Context $context,
+        array $groupFields
     ): void {
         if ($aggregation->getFilter() !== []) {
             $this->criteriaQueryBuilder->addFilter($definition, new MultiFilter(MultiFilter::CONNECTION_AND, $aggregation->getFilter()), $query, $context);
@@ -304,15 +574,20 @@ class EntityAggregator implements EntityAggregatorInterface
         $aggregationStruct = $aggregation->getAggregation();
         \assert($aggregationStruct !== null, 'FilterAggregation always have an aggregation');
 
-        $this->extendQuery($aggregationStruct, $query, $definition, $context);
+        $this->extendQuery($aggregationStruct, $query, $definition, $context, $groupFields);
     }
 
+    /**
+     * @param list<string> $groupFields
+     */
     private function parseDateHistogramAggregation(
         DateHistogramAggregation $aggregation,
         QueryBuilder $query,
         EntityDefinition $definition,
-        Context $context
+        Context $context,
+        array $groupFields
     ): void {
+        $groupFields[] = $aggregation->getField();
         $accessor = $this->queryHelper->getFieldAccessor($aggregation->getField(), $definition, $definition->getEntityName(), $context);
 
         // @deprecated tag:v6.8.0 - time zone support always enabled, remove if, but keep content
@@ -336,26 +611,31 @@ class EntityAggregator implements EntityAggregatorInterface
         $query->addSelect(\sprintf('MIN(%s) as %s', $accessor, EntityDefinitionQueryHelper::escape($key)));
 
         $key = $aggregation->getName() . '.count';
-        $countAccessor = $this->queryHelper->getFieldAccessor('id', $definition, $definition->getEntityName(), $context);
-        $query->addSelect(\sprintf('COUNT(%s) as %s', $countAccessor, EntityDefinitionQueryHelper::escape($key)));
+        $countAccessor = $this->getCountAccessor($aggregation, $groupFields, $definition, $context);
+        $query->addSelect(\sprintf('%s as %s', $countAccessor, EntityDefinitionQueryHelper::escape($key)));
 
         if ($aggregation->getSorting()) {
-            $this->addSorting($aggregation->getSorting(), $definition, $query, $context);
+            $this->addSorting($aggregation->getSorting(), $countAccessor, $definition, $query, $context);
         } else {
             $query->addOrderBy($accessor);
         }
 
         if ($aggregation->getAggregation()) {
-            $this->extendQuery($aggregation->getAggregation(), $query, $definition, $context);
+            $this->extendQuery($aggregation->getAggregation(), $query, $definition, $context, $groupFields);
         }
     }
 
+    /**
+     * @param list<string> $groupFields
+     */
     private function parseTermsAggregation(
         TermsAggregation $aggregation,
         QueryBuilder $query,
         EntityDefinition $definition,
-        Context $context
+        Context $context,
+        array $groupFields
     ): void {
+        $groupFields[] = $aggregation->getField();
         $keyAccessor = $this->queryHelper->getFieldAccessor($aggregation->getField(), $definition, $definition->getEntityName(), $context);
         $query->addGroupBy($keyAccessor);
 
@@ -370,19 +650,19 @@ class EntityAggregator implements EntityAggregatorInterface
 
         $key = $aggregation->getName() . '.count';
 
-        $countAccessor = $this->queryHelper->getFieldAccessor('id', $definition, $definition->getEntityName(), $context);
-        $query->addSelect(\sprintf('COUNT(%s) as %s', $countAccessor, EntityDefinitionQueryHelper::escape($key)));
+        $countAccessor = $this->getCountAccessor($aggregation, $groupFields, $definition, $context);
+        $query->addSelect(\sprintf('%s as %s', $countAccessor, EntityDefinitionQueryHelper::escape($key)));
 
         if ($aggregation->getLimit()) {
             $query->setMaxResults($aggregation->getLimit());
         }
 
         if ($aggregation->getSorting()) {
-            $this->addSorting($aggregation->getSorting(), $definition, $query, $context);
+            $this->addSorting($aggregation->getSorting(), $countAccessor, $definition, $query, $context);
         }
 
         if ($aggregation->getAggregation()) {
-            $this->extendQuery($aggregation->getAggregation(), $query, $definition, $context);
+            $this->extendQuery($aggregation->getAggregation(), $query, $definition, $context, $groupFields);
         }
     }
 
@@ -668,6 +948,7 @@ class EntityAggregator implements EntityAggregatorInterface
 
     private function addSorting(
         FieldSorting $sorting,
+        string $countAccessor,
         EntityDefinition $definition,
         QueryBuilder $query,
         Context $context
@@ -677,9 +958,6 @@ class EntityAggregator implements EntityAggregatorInterface
 
             return;
         }
-
-        $countAccessor = $this->queryHelper->getFieldAccessor('id', $definition, $definition->getEntityName(), $context);
-        $countAccessor = \sprintf('COUNT(%s)', $countAccessor);
 
         $direction = $sorting->getDirection() === FieldSorting::ASCENDING ? FieldSorting::ASCENDING : FieldSorting::DESCENDING;
 

@@ -1,6 +1,7 @@
 /**
  * @sw-package inventory
  */
+import type { ComponentPublicInstance } from 'vue';
 import createWrapper, { sent } from './create-wrapper';
 
 const { EntityCollection } = Shopware.Data;
@@ -135,6 +136,68 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product documents', () => {
         expect(sent.changes).toEqual([
             expect.objectContaining({ field: 'documents', type: 'clear', value: null, onlyCurrentLanguage: false }),
         ]);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24275
+     */
+    it('restores the inheritance of variants even when adding is selected', async () => {
+        Shopware.Store.get('swBulkEdit').selectedIds = ['variant-1'];
+        const wrapper = await createWrapper({
+            product: { documents: [warranty] },
+            params: { parentId: 'parent_id', includesDigital: '0' },
+        });
+        await flushPromises();
+
+        const documentsField = wrapper.find('.sw-bulk-edit-change-field-documents');
+        await documentsField.find('.sw-bulk-edit-change-field__change input').setValue('checked');
+        documentsField
+            .findComponent<ComponentPublicInstance>('.sw-bulk-edit-change-type__selection')
+            .vm.$emit('update:value', 'add');
+        await flushPromises();
+
+        expect(wrapper.find('sw-bulk-edit-product-documents-stub').attributes('change-type')).toBe('add');
+
+        await wrapper.find('.sw-bulk-edit-product__save-action').trigger('click');
+        await flushPromises();
+        await wrapper.find('.footer-right button').trigger('click');
+        await flushPromises();
+
+        expect(sent.changes).toEqual([expect.objectContaining({ field: 'documents', type: 'clear', value: null })]);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24275
+     */
+    it('adds only the chosen files to variants, not the documents of their parent', async () => {
+        Shopware.Store.get('swBulkEdit').selectedIds = ['variant-1'];
+        const wrapper = await createWrapper({
+            product: {
+                documents: new EntityCollection('/product-document', 'product_document', Shopware.Context.api, null, [
+                    warranty as unknown as Entity<'product_document'>,
+                ]),
+            },
+            params: { parentId: 'parent_id', includesDigital: '0' },
+        });
+        await flushPromises();
+
+        const documentsField = wrapper.find('.sw-bulk-edit-change-field-documents');
+        await documentsField.find('.sw-bulk-edit-change-field__change input').setValue('checked');
+        await documentsField.findComponent('sw-inheritance-switch-stub').trigger('inheritance-remove');
+        documentsField
+            .findComponent<ComponentPublicInstance>('.sw-bulk-edit-change-type__selection')
+            .vm.$emit('update:value', 'add');
+        await flushPromises();
+
+        await wrapper.find('.sw-bulk-edit-product__save-action').trigger('click');
+        await flushPromises();
+        await wrapper.find('.footer-right button').trigger('click');
+        await flushPromises();
+
+        expect(sent.changes).toEqual([expect.objectContaining({ field: 'documents', type: 'add' })]);
+        expect((sent.changes[0] as { value: unknown[] }).value).toHaveLength(0);
     });
 
     /**

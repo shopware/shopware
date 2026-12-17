@@ -17,12 +17,13 @@ import { API_TARGET_ENV } from './shared';
 interface BlockSummary {
     name?: string;
     rules?: Record<string, string>;
-    ruleOptions?: Record<string, unknown[]>;
     globals?: string[];
+    ruleOptions?: Record<string, unknown>;
 }
 
 const PUBLIC_API_BLOCK = 'shopware/admin-extension/public-api';
-const PUBLIC_API_RULE = 'sw-deprecation-rules/no-removed-public-api';
+const INSTALLED_RULE = 'sw-deprecation-rules/no-unknown-public-api';
+const TARGET_RULE = 'sw-deprecation-rules/no-removed-public-api';
 const factoryUrl = pathToFileURL(path.resolve(__dirname, '../../extension-tooling/eslint.mjs')).href;
 
 const probeScript = `
@@ -37,6 +38,9 @@ const variants = {
     },
     umbrella: { internalApiSeverity: 'warn' },
     vite8Off: { vite8DeprecationSeverity: 'off' },
+    publicApiOff: { publicApiSeverity: 'off' },
+    publicApiError: { publicApiSeverity: 'error' },
+    privateHintsOff: { publicApiPrivateHints: false },
     apiTarget: { apiTarget: '6.8' },
     apiTargetError: { apiTarget: '6.8', publicApiTargetSeverity: 'error' },
 };
@@ -50,14 +54,14 @@ const summarize = (config) =>
                   Object.entries(block.rules).map(([rule, entry]) => [rule, Array.isArray(entry) ? entry[0] : entry]),
               )
             : undefined,
+        globals: block.languageOptions?.globals ? Object.keys(block.languageOptions.globals) : undefined,
         ruleOptions: block.rules
             ? Object.fromEntries(
                   Object.entries(block.rules)
                       .filter(([, entry]) => Array.isArray(entry))
-                      .map(([rule, entry]) => [rule, entry.slice(1)]),
+                      .map(([rule, entry]) => [rule, entry[1]]),
               )
             : undefined,
-        globals: block.languageOptions?.globals ? Object.keys(block.languageOptions.globals) : undefined,
     }));
 const result = Object.fromEntries(
     Object.entries(variants).map(([key, options]) => [
@@ -84,6 +88,10 @@ describe('extension-tooling eslint factory host options', () => {
 
     function ruleSeverity(blocks: BlockSummary[], blockName: string, rule: string): string | undefined {
         return blocks.find((block) => block.name === blockName)?.rules?.[rule];
+    }
+
+    function ruleOptions(blocks: BlockSummary[], blockName: string, rule: string): unknown {
+        return blocks.find((block) => block.name === blockName)?.ruleOptions?.[rule];
     }
 
     it('reproduces the extension behavior exactly with the extension-facing options alone', () => {
@@ -143,14 +151,24 @@ describe('extension-tooling eslint factory host options', () => {
         ).toBe('off');
     });
 
+    it('warns about uses the installed Administration does not have by default, as publicApiSeverity says', () => {
+        expect(ruleSeverity(variants.defaults, PUBLIC_API_BLOCK, INSTALLED_RULE)).toBe('warn');
+        expect(ruleSeverity(variants.publicApiOff, PUBLIC_API_BLOCK, INSTALLED_RULE)).toBe('off');
+        expect(ruleSeverity(variants.publicApiError, PUBLIC_API_BLOCK, INSTALLED_RULE)).toBe('error');
+    });
+
+    it('keeps the private hints of the installed check by default and hides them with publicApiPrivateHints', () => {
+        expect(ruleOptions(variants.defaults, PUBLIC_API_BLOCK, INSTALLED_RULE)).toEqual({ privateHints: true });
+        expect(ruleOptions(variants.privateHintsOff, PUBLIC_API_BLOCK, INSTALLED_RULE)).toEqual({ privateHints: false });
+        expect(ruleSeverity(variants.privateHintsOff, PUBLIC_API_BLOCK, INSTALLED_RULE)).toBe('warn');
+    });
+
     /** @characterization */
     it('checks the uses of the Administration that the major of apiTarget removes, as warnings', () => {
-        const block = variants.apiTarget.find(({ name }) => name === PUBLIC_API_BLOCK);
-
-        expect(ruleSeverity(variants.apiTarget, PUBLIC_API_BLOCK, PUBLIC_API_RULE)).toBe('warn');
-        expect(block?.ruleOptions?.[PUBLIC_API_RULE]).toEqual([{ target: '6.8' }]);
-        expect(ruleSeverity(variants.defaults, PUBLIC_API_BLOCK, PUBLIC_API_RULE)).toBe('off');
-        expect(ruleSeverity(variants.apiTargetError, PUBLIC_API_BLOCK, PUBLIC_API_RULE)).toBe('error');
+        expect(ruleSeverity(variants.apiTarget, PUBLIC_API_BLOCK, TARGET_RULE)).toBe('warn');
+        expect(ruleOptions(variants.apiTarget, PUBLIC_API_BLOCK, TARGET_RULE)).toEqual({ target: '6.8' });
+        expect(ruleSeverity(variants.defaults, PUBLIC_API_BLOCK, TARGET_RULE)).toBe('off');
+        expect(ruleSeverity(variants.apiTargetError, PUBLIC_API_BLOCK, TARGET_RULE)).toBe('error');
     });
 
     it('follows the umbrella severity for the deprecated i18n syntax', () => {

@@ -4,8 +4,9 @@
  * @experimental stableVersion:v6.8.0 feature:ADMIN_EXTENSION_TOOLING
  *
  * Writes the lookup data of the installed Administration below `var/`, which the
- * ESLint rule `no-removed-public-api` reads to warn about plugin uses that the
- * next major removes or changes. It is rebuilt on every run, so it never
+ * ESLint rules `no-unknown-public-api` and `no-removed-public-api` read to warn
+ * about plugin uses that the installed Administration does not have and that
+ * the next major removes or changes. It is rebuilt on every run, so it never
  * needs invalidating.
  */
 

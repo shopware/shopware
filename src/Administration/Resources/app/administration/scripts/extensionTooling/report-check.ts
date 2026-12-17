@@ -186,11 +186,21 @@ function skipsOf(result: ExtensionCheckResult): ToolSkips {
     };
 }
 
+/** The rule of the check against the installed Administration, and the one only `--target` switches on. */
+const PUBLIC_API_RULES = {
+    installed: 'sw-deprecation-rules/no-unknown-public-api',
+    target: 'sw-deprecation-rules/no-removed-public-api',
+};
+
+function findingsOf(result: ExtensionCheckResult, rule: string): EslintFinding[] {
+    return (result.eslint.eslintFindings ?? []).filter((finding) => finding.rule === rule);
+}
+
 /**
- * The per-extension status rows, in print order: TypeScript, its spec companion (only when it ran), ESLint. With
- * `--target`, a passing ESLint run shows the warnings of the target check, which nothing else prints.
+ * The per-extension status rows, in print order: TypeScript, its spec companion (only when it ran), ESLint. A
+ * passing ESLint run shows the warnings of the public API checks, which nothing else prints.
  */
-function toolRows(result: ExtensionCheckResult, apiTarget: string | undefined, skips: ToolSkips): ToolRow[] {
+function toolRows(result: ExtensionCheckResult, skips: ToolSkips): ToolRow[] {
     const rows: ToolRow[] = [
         {
             label: 'TypeScript',
@@ -222,7 +232,7 @@ function toolRows(result: ExtensionCheckResult, apiTarget: string | undefined, s
         run: result.eslint,
         resolution: result.eslintResolution,
         skips: skips.ESLint,
-        revealsOutput: apiTarget !== undefined && targetFindings(result).length > 0,
+        revealsOutput: Object.values(PUBLIC_API_RULES).some((rule) => findingsOf(result, rule).length > 0),
     });
 
     return rows;
@@ -321,11 +331,22 @@ function renderReproductionCommands(result: ExtensionCheckResult): string[] {
         .map((command) => colors.dim(`      $ ${command}`));
 }
 
-const PUBLIC_API_RULE = 'sw-deprecation-rules/no-removed-public-api';
+/** The note for a verdict on findings that only cover the targets ESLint did not leave to their own config. */
+function partialNote(skippedTargets: number): string {
+    return skippedTargets > 0 ? ` (partial: ${skippedTargets} target(s) skipped)` : '';
+}
 
-/** The findings of the public API rule, which only `--target` switches on. */
-function targetFindings(result: ExtensionCheckResult): EslintFinding[] {
-    return (result.eslint.eslintFindings ?? []).filter((finding) => finding.rule === PUBLIC_API_RULE);
+/** What the check against the installed Administration found for the extension, after its findings, if anything. */
+function renderInstalledVerdict(result: ExtensionCheckResult, skippedTargets: number): string[] {
+    const findings = findingsOf(result, PUBLIC_API_RULES.installed);
+
+    return findings.length === 0
+        ? []
+        : [
+              colors.yellow(
+                  `    Installed Administration: ${findings.length} use(s) not found or private${partialNote(skippedTargets)}.`,
+              ),
+          ];
 }
 
 interface TargetVerdict {
@@ -340,8 +361,8 @@ function targetVerdict(result: ExtensionCheckResult, skippedTargets: number, com
         return { text: 'not checked, ESLint did not run', tone: 'warning' };
     }
 
-    const partial = skippedTargets > 0 ? ` (partial: ${skippedTargets} target(s) skipped)` : '';
-    const count = targetFindings(result).length;
+    const partial = partialNote(skippedTargets);
+    const count = findingsOf(result, PUBLIC_API_RULES.target).length;
 
     if (count > 0) {
         return {
@@ -386,7 +407,7 @@ function renderExtension(result: ExtensionCheckResult, options: RenderOptions, a
     const skips = skipsOf(result);
     let anyUnmanaged = false;
 
-    for (const row of toolRows(result, apiTarget, skips)) {
+    for (const row of toolRows(result, skips)) {
         const rendered = renderToolRow(result, row, verbose);
 
         lines.push(...rendered.lines);
@@ -397,7 +418,10 @@ function renderExtension(result: ExtensionCheckResult, options: RenderOptions, a
         lines.push(...renderUnmanagedNote(result, commands));
     }
 
-    lines.push(...renderTargetVerdict(result, apiTarget, skips.ESLint.length, commands));
+    lines.push(
+        ...renderInstalledVerdict(result, skips.ESLint.length),
+        ...renderTargetVerdict(result, apiTarget, skips.ESLint.length, commands),
+    );
 
     if (options.showCommands === true) {
         lines.push(...renderReproductionCommands(result));

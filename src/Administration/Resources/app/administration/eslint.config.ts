@@ -335,6 +335,7 @@ export default [
         srcImportBoundary: false,
         deprecatedApiSeverity: 'off',
         vite8DeprecationSeverity: 'off',
+        publicApiSeverity: 'off',
         specFiles: 'typed',
     }),
 

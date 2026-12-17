@@ -172,6 +172,30 @@ class AdapterException extends HttpException
         );
     }
 
+    /**
+     * @internal
+     */
+    public static function invalidSecretKey(): self
+    {
+        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, 'FRAMEWORK__SECRET_STORE_INVALID_KEY', 'Configure a base64-encoded 32-byte encryption key or a sufficiently long application secret.');
+    }
+
+    /**
+     * @internal
+     */
+    public static function secretAuthenticationFailed(): self
+    {
+        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, 'FRAMEWORK__SECRET_STORE_AUTHENTICATION_FAILED', 'Secret store authentication failed. Check the configured keys and stored data.');
+    }
+
+    /**
+     * @internal
+     */
+    public static function invalidSecretIdentifier(): self
+    {
+        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, 'FRAMEWORK__SECRET_STORE_INVALID_IDENTIFIER', 'Secret purpose and owner must each contain 1 to 128 bytes.');
+    }
+
     public static function invalidAssetUrl(InvalidArgumentException $previous): self
     {
         return new self(

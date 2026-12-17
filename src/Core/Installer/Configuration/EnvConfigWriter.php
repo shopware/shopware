@@ -95,6 +95,7 @@ EOT;
         $newEnv = [];
 
         $newEnv[] = 'APP_SECRET=' . $secret;
+        $newEnv[] = 'SHOPWARE_ENCRYPTION_KEY=' . base64_encode(random_bytes(32));
         $newEnv[] = 'APP_URL=' . $shop['schema'] . '://' . $shop['host'] . $shop['basePath'];
         $newEnv[] = 'DATABASE_URL=' . $info->asDsn();
 

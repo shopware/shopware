@@ -25,6 +25,9 @@ use Shopware\Core\Framework\Adapter\Kernel\EnvIntOrNullProcessor;
 use Shopware\Core\Framework\Adapter\Kernel\HttpCacheKernel;
 use Shopware\Core\Framework\Adapter\Kernel\HttpKernel;
 use Shopware\Core\Framework\Adapter\Redis\RedisConnectionProvider;
+use Shopware\Core\Framework\Adapter\SecretStore\RotateSecretsCommand;
+use Shopware\Core\Framework\Adapter\SecretStore\SecretCipher;
+use Shopware\Core\Framework\Adapter\SecretStore\SecretStore;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Adapter\Storage\MySQLKeyValueStorage;
 use Shopware\Core\Framework\Adapter\Translation\ConstraintViolationTranslator;
@@ -1010,6 +1013,19 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('request_stack'),
         ]);
+
+    $services->set(SecretCipher::class)
+        ->args([
+            env('APP_SECRET'),
+            env('default::SHOPWARE_ENCRYPTION_KEY'),
+            env('default::SHOPWARE_PREVIOUS_ENCRYPTION_KEY'),
+            env('default::SHOPWARE_PREVIOUS_APP_SECRET'),
+        ]);
+    $services->set(SecretStore::class)
+        ->args([service(Connection::class), service(SecretCipher::class)]);
+    $services->set(RotateSecretsCommand::class)
+        ->args([service(SecretStore::class)])
+        ->tag('console.command');
 
     $services->set(AbstractKeyValueStorage::class, MySQLKeyValueStorage::class)
         ->public()

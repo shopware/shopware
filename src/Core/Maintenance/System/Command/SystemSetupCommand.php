@@ -269,6 +269,7 @@ class SystemSetupCommand extends Command
 
         $output->note('Writing into ' . $envFile);
 
+        $envVars .= 'SHOPWARE_ENCRYPTION_KEY="' . base64_encode(random_bytes(32)) . '"' . \PHP_EOL;
         file_put_contents($envFile, $envVars);
 
         if (!$input->getOption('dump-env')) {

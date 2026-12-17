@@ -34,6 +34,13 @@ A partial read with `Criteria::addFields()` of a variant returned an empty inher
 When a partial read requests such an association with inheritance enabled, `parentId` is now loaded as well, and it is part of the partial result.
 This also applies when the association is read through a to-one association, for example `product.prices.quantityStart` on an order line item.
 
+### Encrypted storage for credentials
+
+New installations generate a base64-encoded 32-byte `SHOPWARE_ENCRYPTION_KEY`.
+Keep it alongside your other deployment secrets and back it up separately from the database.
+Existing installations fall back to `APP_SECRET` and need a dedicated key if the fallback is shorter than 32 bytes.
+Before changing either key, follow the [rotation procedure](adr/2026-12-17-encrypted-secret-store.md) to retain access to encrypted data.
+
 ### New company address blocks in letter header document template
 
 The following new blocks have been added to the `letter_header.html.twig` document template for easier customization of the company address side info parts:

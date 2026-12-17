@@ -64,6 +64,7 @@ class EnvConfigWriterTest extends TestCase
         static::assertStringContainsString('APP_URL=https://localhost/shop', $content);
         static::assertStringContainsString('BLUE_GREEN_DEPLOYMENT=1', $content);
         static::assertMatchesRegularExpression('/^INSTANCE_ID=[0-9a-zA-Z]{32}$/m', $content);
+        static::assertMatchesRegularExpression('/^SHOPWARE_ENCRYPTION_KEY=[a-zA-Z0-9+\/]{43}=$/m', $content);
 
         static::assertFileExists($this->projectDir . '/public/.htaccess');
         static::assertFileEquals($this->projectDir . '/public/.htaccess.dist', $this->projectDir . '/public/.htaccess');

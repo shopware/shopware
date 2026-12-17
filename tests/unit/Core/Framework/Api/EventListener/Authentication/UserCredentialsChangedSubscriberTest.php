@@ -214,9 +214,9 @@ class UserCredentialsChangedSubscriberTest extends TestCase
                 ['id' => Uuid::fromHexToBytes(self::USER_ID)]
             );
         $connection
-            ->expects($this->exactly(2))
+            ->expects($this->once())
             ->method('delete')
-            ->with(static::logicalOr(static::equalTo('user_recovery'), static::equalTo('mfa_proof')), ['user_id' => Uuid::fromHexToBytes(self::USER_ID)]);
+            ->with('user_recovery', ['user_id' => Uuid::fromHexToBytes(self::USER_ID)]);
 
         return $connection;
     }

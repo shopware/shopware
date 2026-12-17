@@ -22,11 +22,10 @@ class Migration1797488760CreateMfaPolicyTest extends TestCase
         static::assertSame(1797488760, $migration->getCreationTimestamp());
 
         $connection->executeStatement('DROP TABLE IF EXISTS mfa_policy');
-        $connection->executeStatement('DROP TABLE IF EXISTS mfa_proof');
         $migration->update($connection);
         $migration->update($connection);
 
-        static::assertContains('max_age_minutes', $connection->fetchFirstColumn('SHOW COLUMNS FROM mfa_policy'));
-        static::assertContains('verified_at', $connection->fetchFirstColumn('SHOW COLUMNS FROM mfa_proof'));
+        static::assertSame(['scope_id', 'role_id'], $connection->fetchFirstColumn('SHOW COLUMNS FROM mfa_policy'));
+        static::assertContains('login_method', $connection->fetchFirstColumn('SHOW COLUMNS FROM refresh_token'));
     }
 }

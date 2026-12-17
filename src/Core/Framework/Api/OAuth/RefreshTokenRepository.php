@@ -57,6 +57,7 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface
                     'issued_at' => ':issuedAt',
                     'expires_at' => ':expiresAt',
                     'resource' => ':resource',
+                    'login_method' => ':loginMethod',
                 ])
                 ->setParameters([
                     'id' => Uuid::randomBytes(),
@@ -66,6 +67,7 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface
                     'issuedAt' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
                     'expiresAt' => $refreshTokenEntity->getExpiryDateTime()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
                     'resource' => $accessToken instanceof AccessToken ? $accessToken->getResource() : null,
+                    'loginMethod' => $accessToken instanceof AccessToken ? $accessToken->getLoginMethod() : null,
                 ])
                 ->executeStatement();
         }
@@ -150,6 +152,16 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface
         );
 
         return \is_string($resource) ? $resource : null;
+    }
+
+    /**
+     * @internal
+     */
+    public function getRefreshTokenLoginMethod(string $tokenId): ?string
+    {
+        $method = $this->connection->fetchOne('SELECT login_method FROM refresh_token WHERE token_id = ?', [$tokenId]);
+
+        return \is_string($method) ? $method : null;
     }
 
     public function revokeRefreshTokensForUser(string $userId): void

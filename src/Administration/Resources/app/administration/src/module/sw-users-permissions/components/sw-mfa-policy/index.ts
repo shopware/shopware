@@ -1,7 +1,7 @@
 import template from './sw-mfa-policy.html.twig';
 
-type Rule = { scope: string; name: string; minutes: number | null };
-type Row = Rule & { enabled: boolean; amount: number; unit: number };
+type Rule = { scope: string; name: string; enabled: boolean };
+type Row = Rule & { originalEnabled: boolean };
 
 /**
  * @sw-package fundamentals@framework
@@ -29,33 +29,15 @@ export default Shopware.Component.wrapComponentConfig({
         }
     },
 
-    computed: {
-        units() {
-            return [
-                { value: 1, label: this.$t('global.mfaPolicy.minutes') },
-                { value: 60, label: this.$t('global.mfaPolicy.hours') },
-                { value: 1440, label: this.$t('global.mfaPolicy.days') },
-            ];
-        },
-    },
-
     methods: {
         load(rules: Rule[]) {
-            this.rows = rules.map((rule) => {
-                const minutes = rule.minutes ?? 0;
-                const unit = minutes > 0 && minutes % 1440 === 0 ? 1440 : minutes > 0 && minutes % 60 === 0 ? 60 : 1;
-                return { ...rule, enabled: rule.minutes !== null, amount: minutes / unit, unit };
-            });
+            this.rows = rules.map((rule) => ({ ...rule, originalEnabled: rule.enabled }));
         },
 
         async save() {
-            const changes = this.rows.flatMap(({ scope, minutes, enabled, amount, unit }) => {
-                const value = enabled ? amount * unit : null;
-                if (enabled && (!Number.isInteger(amount) || amount < 0 || amount * unit > 525600)) {
-                    throw new Error(this.$t('global.mfaPolicy.invalid'));
-                }
-                return value === minutes ? [] : [{ scope, minutes: value }];
-            });
+            const changes = this.rows
+                .filter((row) => row.enabled !== row.originalEnabled)
+                .map(({ scope, enabled }) => ({ scope, enabled }));
             if (!changes.length) {
                 return;
             }

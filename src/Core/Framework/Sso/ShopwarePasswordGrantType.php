@@ -11,6 +11,7 @@ use League\OAuth2\Server\Repositories\RefreshTokenRepositoryInterface;
 use League\OAuth2\Server\Repositories\UserRepositoryInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Shopware\Core\Framework\Api\Mfa\LocalMfa;
+use Shopware\Core\Framework\Api\OAuth\AccessToken;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Sso\UserService\UserService;
 
@@ -20,7 +21,7 @@ use Shopware\Core\Framework\Sso\UserService\UserService;
 #[Package('framework')]
 class ShopwarePasswordGrantType extends PasswordGrant
 {
-    private ?int $verifiedAt = null;
+    private bool $totpVerified = false;
 
     public function __construct(
         UserRepositoryInterface $userRepository,
@@ -34,7 +35,7 @@ class ShopwarePasswordGrantType extends PasswordGrant
     protected function validateUser(ServerRequestInterface $request, ClientEntityInterface $client): UserEntityInterface
     {
         $user = parent::validateUser($request, $client);
-        $this->verifiedAt = $this->mfa->authenticate($user->getIdentifier(), (array) $request->getParsedBody());
+        $this->totpVerified = $this->mfa->authenticate($user->getIdentifier(), (array) $request->getParsedBody());
         $this->userService->removeExternalToken($user->getIdentifier());
 
         return $user;
@@ -42,12 +43,10 @@ class ShopwarePasswordGrantType extends PasswordGrant
 
     protected function issueRefreshToken(AccessTokenEntityInterface $accessToken): ?RefreshTokenEntityInterface
     {
-        $refresh = parent::issueRefreshToken($accessToken);
-        $id = $accessToken->getUserIdentifier();
-        if ($refresh !== null && $id !== null) {
-            $this->mfa->bindRefresh($id, $refresh->getIdentifier(), $this->verifiedAt ?? 0, $refresh->getExpiryDateTime()->getTimestamp());
+        if ($accessToken instanceof AccessToken) {
+            $accessToken->setLoginMethod($this->totpVerified ? 'totp' : 'password');
         }
 
-        return $refresh;
+        return parent::issueRefreshToken($accessToken);
     }
 }

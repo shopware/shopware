@@ -4,16 +4,11 @@
       "title": "Require MFA for local logins",
       "all": "All users",
       "admin": "Administrators",
-      "age": "Maximum age",
-      "unit": "Time unit",
-      "minutes": "Minutes",
-      "hours": "Hours",
-      "days": "Days",
-      "help": "Enter 0 to ask for a code at every login. A positive value lets this browser reuse the last verification over HTTPS. The shortest applicable interval wins.",
+      "help": "Users covered by any enabled rule must enter an authenticator code at every local login.",
       "onboarding": "Set up your own authenticator first. Users without one will need a setup ticket. Verify each user, then choose Reset authenticator in the user list.",
       "enroll": "Your role requires an authenticator. Ask your administrator for a setup ticket before signing in.",
       "failed": "Could not load the MFA rules.",
-      "invalid": "Set up your own authenticator before requiring MFA for yourself. Enter a whole number from 0 to 365 days or its equivalent."
+      "invalid": "Could not save the MFA rules. Set up your own authenticator before requiring MFA for yourself."
     },
     "mfa": {
       "mfa_expired": "Setup expired. Start again or ask your administrator for a new ticket.",

@@ -4,16 +4,11 @@
       "title": "MFA für lokale Anmeldungen verlangen",
       "all": "Alle Benutzer",
       "admin": "Administratoren",
-      "age": "Maximales Alter",
-      "unit": "Zeiteinheit",
-      "minutes": "Minuten",
-      "hours": "Stunden",
-      "days": "Tage",
-      "help": "Bei 0 wird bei jeder Anmeldung ein Code verlangt. Bei höheren Werten kann dieser Browser die letzte Bestätigung über HTTPS wiederverwenden. Das kürzeste zutreffende Intervall gilt.",
+      "help": "Benutzer, für die mindestens eine aktive Regel gilt, müssen bei jeder lokalen Anmeldung einen Code aus ihrer Authenticator-App eingeben.",
       "onboarding": "Richte zuerst Deine eigene Authenticator-App ein. Benutzer ohne App benötigen einen Einrichtungscode. Prüfe ihre Identität und wähle in der Benutzerliste „Authenticator-App zurücksetzen“.",
       "enroll": "Deine Rolle erfordert eine Authenticator-App. Bitte Deinen Administrator um einen Einrichtungscode, bevor Du Dich anmeldest.",
       "failed": "Die MFA-Regeln konnten nicht geladen werden.",
-      "invalid": "Richte Deine Authenticator-App ein, bevor Du MFA für Dich selbst aktivierst. Gib eine ganze Zahl zwischen 0 und 365 Tagen oder den entsprechenden Wert ein."
+      "invalid": "Die MFA-Regeln konnten nicht gespeichert werden. Richte Deine Authenticator-App ein, bevor Du MFA für Dich selbst aktivierst."
     },
     "mfa": {
       "mfa_expired": "Die Einrichtung ist abgelaufen. Starte erneut oder fordere ein neues Ticket bei Deiner Administration an.",

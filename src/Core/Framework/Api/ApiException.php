@@ -86,13 +86,13 @@ class ApiException extends HttpException
      */
     public static function invalidMfaRule(): self
     {
-        return new self(Response::HTTP_BAD_REQUEST, self::INVALID_MFA_RULE, 'Select an existing role and a maximum age from 0 to 525600 minutes. Set up your own authenticator before requiring it for yourself.');
+        return new self(Response::HTTP_BAD_REQUEST, self::INVALID_MFA_RULE, 'Select a valid MFA scope and specify whether it is enabled. Set up your own authenticator before requiring it for yourself.');
     }
 
     /**
      * @internal
      */
-    public static function expiredMfaProof(): OAuthServerException
+    public static function mfaLoginRequired(): OAuthServerException
     {
         return OAuthServerException::invalidRefreshToken('Sign in again to verify your second factor.');
     }

@@ -19,70 +19,62 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[CoversClass(MfaPolicy::class)]
 class MfaPolicyTest extends TestCase
 {
-    public function testRulesDistinguishOptionalFromRequiredAtEveryLogin(): void
+    public function testRulesListTheConfiguredScopes(): void
     {
         $role = Uuid::randomHex();
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchAllKeyValue')->willReturn(['admin' => 0, $role => '1440'], [$role => 'Support']);
+        $connection->method('fetchAllKeyValue')->willReturn(['admin' => 1, $role => 1], [$role => 'Support']);
         $policy = new MfaPolicy($connection, new NullLogger());
         static::assertSame([
-            ['scope' => 'all', 'name' => '', 'minutes' => null],
-            ['scope' => 'admin', 'name' => '', 'minutes' => 0],
-            ['scope' => $role, 'name' => 'Support', 'minutes' => 1440],
+            ['scope' => 'all', 'name' => '', 'enabled' => false],
+            ['scope' => 'admin', 'name' => '', 'enabled' => true],
+            ['scope' => $role, 'name' => 'Support', 'enabled' => true],
         ], $policy->rules());
     }
 
-    public function testOnlyChangedRulesRevokeRememberedBrowsers(): void
+    public function testOnlySubmittedRulesAreUpdated(): void
     {
         $role = Uuid::randomHex();
         $connection = $this->createMock(Connection::class);
         $connection->method('fetchAllKeyValue')->willReturn([$role => 'Support']);
-        $connection->method('fetchOne')->willReturn(false, null, '1440', null);
+        $connection->method('fetchOne')->willReturn(false);
         $connection->method('transactional')->willReturnCallback(static function (\Closure $callback): void {
             $callback();
         });
-        $deletes = [];
-        $connection->method('delete')->willReturnCallback(static function (string $table, array $criteria) use (&$deletes): int {
-            $deletes[] = [$table, $criteria];
-
-            return 1;
-        });
-        $connection->expects($this->once())->method('insert')->with('mfa_policy', [
-            'scope_id' => $role,
-            'role_id' => Uuid::fromHexToBytes($role),
-            'max_age_minutes' => 1440,
-        ]);
+        $connection->expects($this->once())->method('delete')->with('mfa_policy', ['scope_id' => 'admin']);
+        $connection->expects($this->once())->method('executeStatement')->with(static::anything(), [$role, Uuid::fromHexToBytes($role)]);
         $policy = new MfaPolicy($connection, new NullLogger());
-        $actor = Uuid::randomHex();
-        $rules = [['scope' => $role, 'minutes' => 1440]];
-        $policy->save($rules, $actor);
-        $policy->save($rules, $actor);
-        static::assertSame([['mfa_policy', ['scope_id' => $role]], ['mfa_proof', ['device' => 1]]], $deletes);
+        $policy->save([['scope' => $role, 'enabled' => true], ['scope' => 'admin', 'enabled' => false]], Uuid::randomHex());
     }
 
     public function testUnenrolledActorCannotRequireTheirOwnEnrollment(): void
     {
         $connection = static::createStub(Connection::class);
         $connection->method('fetchAllKeyValue')->willReturn([]);
-        $connection->method('fetchOne')->willReturn(false, 0, false);
+        $connection->method('fetchOne')->willReturn(1, false);
         $connection->method('transactional')->willReturnCallback(static function (\Closure $callback): void {
             $callback();
         });
         $policy = new MfaPolicy($connection, new NullLogger());
         $this->expectException(ApiException::class);
-        $policy->save([['scope' => 'admin', 'minutes' => 0]], Uuid::randomHex());
+        $policy->save([['scope' => 'admin', 'enabled' => true]], Uuid::randomHex());
     }
 
-    #[TestWith([-1])]
-    #[TestWith([525601])]
-    #[TestWith(['0'])]
-    public function testInvalidAgeCannotChangePolicy(int|string $minutes): void
+    /**
+     * @param array<mixed> $rules
+     */
+    #[TestWith([[['scope' => 'all', 'enabled' => 1]]])]
+    #[TestWith([[['scope' => 'all', 'enabled' => 'false']]])]
+    #[TestWith([[['scope' => 'admin']]])]
+    #[TestWith([[['scope' => 'unknown', 'enabled' => true]]])]
+    #[TestWith([[['scope' => 'all', 'enabled' => true], ['scope' => 'all', 'enabled' => false]]])]
+    public function testInvalidRulesCannotChangePolicy(array $rules): void
     {
         $connection = $this->createMock(Connection::class);
         $connection->method('fetchAllKeyValue')->willReturn([]);
         $connection->expects($this->never())->method('transactional');
         $policy = new MfaPolicy($connection, new NullLogger());
         $this->expectException(ApiException::class);
-        $policy->save([['scope' => 'all', 'minutes' => $minutes]], Uuid::randomHex());
+        $policy->save($rules, Uuid::randomHex());
     }
 }

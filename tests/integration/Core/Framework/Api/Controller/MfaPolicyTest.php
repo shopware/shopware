@@ -11,8 +11,6 @@ use Shopware\Core\Framework\Api\Mfa\MfaPolicy;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
-use Shopware\Core\Framework\Uuid\Uuid;
-use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -32,7 +30,7 @@ class MfaPolicyTest extends TestCase
         $client = $this->getBrowser(false);
         $admin = TestUser::createNewAdminTestUser($database);
         $url = '/api/_action/user/mfa-policy';
-        $body = ['rules' => [['scope' => $role, 'minutes' => 1440]]];
+        $body = ['rules' => [['scope' => $role, 'enabled' => true]]];
         $client->jsonRequest('POST', $url, $body, ['HTTP_AUTHORIZATION' => 'Bearer ' . $previous['access_token']]);
         static::assertSame(Response::HTTP_FORBIDDEN, $client->getResponse()->getStatusCode());
 
@@ -48,36 +46,28 @@ class MfaPolicyTest extends TestCase
         $this->confirm($user, $setup);
     }
 
-    public function testBrowserProofIsBoundToUserAndDoesNotSlideOnLoginOrRefresh(): void
+    public function testEachPasswordLoginRequiresTotpAndAnAuthenticatedSessionCanRefresh(): void
     {
         $database = static::getContainer()->get(Connection::class);
         $user = TestUser::createNewTestUser($database, ['product:read']);
+        $admin = TestUser::createNewAdminTestUser($database);
         $policy = static::getContainer()->get(MfaPolicy::class);
-        $policy->save([['scope' => $user->getAclRoleId(), 'minutes' => 60]], TestUser::createNewAdminTestUser($database)->getUserId());
+        $policy->save([['scope' => $user->getAclRoleId(), 'enabled' => true]], $admin->getUserId());
         $ticket = static::getContainer()->get(LocalMfa::class)->reset($user->getUserId(), null);
         $setup = $this->login($user, ['mfa_ticket' => $ticket]);
-        $this->confirm($user, $setup);
-        $client = $this->getBrowser(false);
-        $cookies = array_filter($client->getResponse()->headers->getCookies(), static fn (Cookie $cookie): bool => $cookie->getName() === '__Host-sw-admin-mfa');
-        static::assertCount(1, $cookies);
-        $cookie = array_values($cookies)[0];
-        static::assertTrue($cookie->isHttpOnly());
-        static::assertTrue($cookie->isSecure());
-        $remembered = $this->login($user, []);
-        static::assertArrayHasKey('access_token', $remembered);
+        $session = $this->confirm($user, $setup);
+        static::assertSame([], $this->getBrowser(false)->getResponse()->headers->getCookies());
+        static::assertSame('mfa_required', $this->login($user, [])['error']);
         static::assertSame('mfa_required', $this->login($user, ['scope' => 'user-verified'])['error']);
         static::assertSame('mfa_required', $this->login($user, ['mfa_action' => 'setup'])['error']);
-        $refreshed = $this->login($user, ['grant_type' => 'refresh_token', 'refresh_token' => $remembered['refresh_token']]);
-        static::assertArrayHasKey('access_token', $refreshed);
-        $id = Uuid::fromHexToBytes($user->getUserId());
-        static::assertSame(1, (int) $database->fetchOne('SELECT COUNT(DISTINCT verified_at) FROM mfa_proof WHERE user_id = ?', [$id]));
-        $database->update('user', ['last_updated_password_at' => null], ['id' => $id]);
-        $database->executeStatement('UPDATE mfa_proof SET verified_at = verified_at - 3600 WHERE user_id = ?', [$id]);
+        for ($i = 0; $i < 2; ++$i) {
+            $session = $this->login($user, ['grant_type' => 'refresh_token', 'refresh_token' => $session['refresh_token']]);
+            static::assertArrayHasKey('access_token', $session);
+        }
         static::assertSame('mfa_required', $this->login($user, [])['error']);
-        static::assertArrayNotHasKey('access_token', $this->login($user, ['grant_type' => 'refresh_token', 'refresh_token' => $refreshed['refresh_token']]));
     }
 
-    public function testShortestRuleWinsIncludingZero(): void
+    public function testAnyMatchingRuleRequiresAnAuthenticator(): void
     {
         $database = static::getContainer()->get(Connection::class);
         $user = TestUser::createNewTestUser($database, ['product:read']);
@@ -85,17 +75,19 @@ class MfaPolicyTest extends TestCase
         $admin = TestUser::createNewAdminTestUser($database);
         $this->confirm($admin, $this->login($admin, ['mfa_action' => 'setup']));
         $policy = static::getContainer()->get(MfaPolicy::class);
-        static::assertNull($policy->maxAge($id));
+        static::assertFalse($policy->isRequired($id));
         $policy->save([
-            ['scope' => 'all', 'minutes' => 10080],
-            ['scope' => 'admin', 'minutes' => 0],
-            ['scope' => $user->getAclRoleId(), 'minutes' => 60],
+            ['scope' => 'admin', 'enabled' => true],
+            ['scope' => $user->getAclRoleId(), 'enabled' => true],
         ], $admin->getUserId());
-        static::assertSame(60, $policy->maxAge($id));
-        static::assertSame(0, $policy->maxAge($admin->getUserId()));
-        static::assertSame('mfa_required', $this->login($admin, [])['error']);
-        $policy->save([['scope' => $user->getAclRoleId(), 'minutes' => null]], $admin->getUserId());
-        static::assertSame(10080, $policy->maxAge($id));
+        static::assertTrue($policy->isRequired($id));
+        static::assertTrue($policy->isRequired($admin->getUserId()));
+        $policy->save([['scope' => 'all', 'enabled' => true]], $admin->getUserId());
+        $policy->save([['scope' => $user->getAclRoleId(), 'enabled' => false]], $admin->getUserId());
+        static::assertTrue($policy->isRequired($id));
+        $policy->save([['scope' => 'all', 'enabled' => false]], $admin->getUserId());
+        static::assertFalse($policy->isRequired($id));
+        static::assertTrue($policy->isRequired($admin->getUserId()));
     }
 
     public function testUnenrolledAdministratorCannotLockThemselvesOut(): void
@@ -104,13 +96,15 @@ class MfaPolicyTest extends TestCase
         $admin = TestUser::createNewAdminTestUser($database);
         $policy = static::getContainer()->get(MfaPolicy::class);
         $this->expectException(ApiException::class);
-        $policy->save([['scope' => 'admin', 'minutes' => 0]], $admin->getUserId());
+        $policy->save([['scope' => 'admin', 'enabled' => true]], $admin->getUserId());
     }
 
     /**
      * @param array<string, string> $setup
+     *
+     * @return array<string, string>
      */
-    private function confirm(TestUser $user, array $setup): void
+    private function confirm(TestUser $user, array $setup): array
     {
         static::assertNotSame('', $setup['secret']);
         $response = $this->login($user, [
@@ -119,6 +113,8 @@ class MfaPolicyTest extends TestCase
             'totp' => TOTP::createFromSecret($setup['secret'])->now(),
         ]);
         static::assertArrayHasKey('access_token', $response);
+
+        return $response;
     }
 
     /**

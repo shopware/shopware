@@ -93,7 +93,7 @@ class ShopwareRefreshTokenGrantTypeTest extends TestCase
 
         if ($legacy) {
             // Simulate tokens issued before Shopware tracked the authentication method.
-            $connection->delete('mfa_proof', ['user_id' => Uuid::fromHexToBytes($userId)]);
+            $connection->update('refresh_token', ['login_method' => null], ['user_id' => Uuid::fromHexToBytes($userId)]);
         }
         (new FakeUserInstaller($connection))->installTokenUser($userId, Uuid::randomHex());
 

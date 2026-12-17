@@ -538,7 +538,6 @@ shopware:
                 - secret_store
                 - user_totp
                 - mfa_policy
-                - mfa_proof
                 - oauth_auth_code
                 - usage_data_entity_deletion
                 - one_time_tasks

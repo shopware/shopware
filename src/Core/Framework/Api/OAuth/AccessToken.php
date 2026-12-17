@@ -28,6 +28,8 @@ class AccessToken implements AccessTokenEntityInterface
 
     private ?int $authenticatedAt = null;
 
+    private ?string $loginMethod = null;
+
     /**
      * @internal
      *
@@ -47,6 +49,22 @@ class AccessToken implements AccessTokenEntityInterface
     public function setAuthenticatedAt(int $authenticatedAt): void
     {
         $this->authenticatedAt = $authenticatedAt;
+    }
+
+    /**
+     * @internal
+     */
+    public function setLoginMethod(?string $method): void
+    {
+        $this->loginMethod = $method;
+    }
+
+    /**
+     * @internal
+     */
+    public function getLoginMethod(): ?string
+    {
+        return $this->loginMethod;
     }
 
     public function getClient(): ClientEntityInterface

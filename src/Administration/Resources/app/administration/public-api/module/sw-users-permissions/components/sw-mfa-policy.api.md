@@ -20,9 +20,6 @@ data
   failed: any  [private]
   rows: any  [private]
 
-computed
-  units: any  [private]
-
 methods
   load(rules: Rule[]): any  [private]
   save(): Promise<any>  [private]

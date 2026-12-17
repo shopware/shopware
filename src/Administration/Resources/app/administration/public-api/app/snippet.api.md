@@ -253,18 +253,13 @@ keys
   global.mfa.verify
   global.mfa.warning  {name}
   global.mfaPolicy.admin
-  global.mfaPolicy.age
   global.mfaPolicy.all
-  global.mfaPolicy.days
   global.mfaPolicy.enroll
   global.mfaPolicy.failed
   global.mfaPolicy.help
-  global.mfaPolicy.hours
   global.mfaPolicy.invalid
-  global.mfaPolicy.minutes
   global.mfaPolicy.onboarding
   global.mfaPolicy.title
-  global.mfaPolicy.unit
   global.notification-center.deleteModal.textConfirm
   global.notification-center.deleteModal.title
   global.notification-center.emptyDescription

@@ -15,32 +15,11 @@
         <mt-banner variant="info">
             {{ $t('global.mfaPolicy.onboarding') }}
         </mt-banner>
-        <sw-container
+        <mt-switch
             v-for="row in rows"
             :key="row.scope"
-            columns="2fr 1fr 1fr"
-            gap="16px"
-            align="center"
-        >
-            <mt-switch
-                v-model="row.enabled"
-                :label="row.name || $t('global.mfaPolicy.' + row.scope)"
-            />
-            <mt-number-field
-                v-model="row.amount"
-                :label="$t('global.mfaPolicy.age')"
-                :min="0"
-                :max="525600 / row.unit"
-                :digits="0"
-                :disabled="!row.enabled"
-            />
-            <mt-select
-                v-model="row.unit"
-                :label="$t('global.mfaPolicy.unit')"
-                :options="units"
-                :disabled="!row.enabled"
-                hide-clearable-button
-            />
-        </sw-container>
+            v-model="row.enabled"
+            :label="row.name || $t('global.mfaPolicy.' + row.scope)"
+        />
     </template>
 </mt-card>

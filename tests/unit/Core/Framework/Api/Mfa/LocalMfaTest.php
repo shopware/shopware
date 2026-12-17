@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use OTPHP\TOTP;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Adapter\SecretStore\SecretCipher;
@@ -13,14 +14,12 @@ use Shopware\Core\Framework\Adapter\SecretStore\SecretStore;
 use Shopware\Core\Framework\Api\Mfa\LocalMfa;
 use Shopware\Core\Framework\Api\Mfa\MfaChallenge;
 use Shopware\Core\Framework\Api\Mfa\MfaPolicy;
-use Shopware\Core\Framework\Api\Mfa\MfaProof;
 use Shopware\Core\Framework\Api\Mfa\TotpAuthenticator;
 use Shopware\Core\Framework\Api\Mfa\TotpSecrets;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Clock\MockClock;
-use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * @internal
@@ -151,7 +150,7 @@ class LocalMfaTest extends TestCase
     public function testPasswordAloneCannotStartEnrollmentOnceRequired(): void
     {
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchOne')->willReturn(0);
+        $connection->method('fetchOne')->willReturn(1);
         $connection->method('fetchAssociative')->willReturn(['active' => null, 'reset_hash' => null]);
         $mfa = $this->createMfa($connection, new MockClock(), random_bytes(32));
         $id = Uuid::randomHex();
@@ -159,32 +158,25 @@ class LocalMfaTest extends TestCase
         $this->challenge($mfa, $id, ['mfa_action' => 'setup'], 'mfa_enrollment_required');
     }
 
-    public function testRefreshKeepsTheOriginalLoginMethodAndVerificationTime(): void
+    #[TestWith(['password'])]
+    #[TestWith([null])]
+    public function testNewRequirementBlocksRefreshWithoutAVerifiedLogin(?string $method): void
     {
-        $clock = new MockClock();
-        $now = $clock->now()->getTimestamp();
-        $id = Uuid::randomHex();
         $connection = static::createStub(Connection::class);
-        $stored = [];
-        $connection->method('insert')->willReturnCallback(static function (string $table, array $row) use (&$stored): int {
-            $stored[] = $row['token_hash'];
-
-            return 1;
-        });
-        $mfa = $this->createMfa($connection, $clock, random_bytes(32));
-        $mfa->bindRefresh($id, 'local', $now, $now + 7200);
-        $mfa->bindSso($id, 'external', $now + 7200);
-        static::assertSame([Hasher::hashSecretBinary('refresh:local'), Hasher::hashSecretBinary('sso:external')], $stored);
-        $connection->method('fetchOne')->willReturn($stored[0], $stored[1], false, 60, 60);
-        static::assertSame('password', $mfa->origin($id, 'local'));
-        static::assertSame('sso', $mfa->origin($id, 'external'));
-        static::assertNull($mfa->origin($id, 'legacy'));
-        $connection->method('fetchAssociative')->willReturn(['verified_at' => $now, 'last_updated_password_at' => null]);
-        $clock->sleep(3599);
-        static::assertSame($now, $mfa->refresh($id, 'local'));
-        $clock->sleep(1);
+        $connection->method('fetchOne')->willReturn(1);
+        $mfa = $this->createMfa($connection, new MockClock(), random_bytes(32));
         $this->expectException(OAuthServerException::class);
-        $mfa->refresh($id, 'local');
+        $mfa->ensureRefreshAllowed(Uuid::randomHex(), $method);
+    }
+
+    #[TestWith(['sso'])]
+    #[TestWith(['totp'])]
+    public function testVerifiedSessionsCanRefreshWithoutAnotherChallenge(string $method): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('fetchOne');
+        $mfa = $this->createMfa($connection, new MockClock(), random_bytes(32));
+        $mfa->ensureRefreshAllowed(Uuid::randomHex(), $method);
     }
 
     public function testStateListingOnlyExposesEnrollmentStatus(): void
@@ -207,9 +199,8 @@ class LocalMfaTest extends TestCase
 
         $logger = new NullLogger();
         $policy = new MfaPolicy($connection, $logger);
-        $proof = new MfaProof($connection, new RequestStack(), $clock);
 
-        return new LocalMfa($connection, $clock, new TotpAuthenticator(), $secrets, $logger, $policy, $proof);
+        return new LocalMfa($connection, $clock, new TotpAuthenticator(), $secrets, $logger, $policy);
     }
 
     /**

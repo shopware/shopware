@@ -52,9 +52,9 @@ See the [authentication ADR](adr/2026-12-17-local-administration-totp.md) for ke
 ### Require local MFA by role
 
 Administrators can require an authenticator for all local users, administrators or selected roles in Users & permissions.
-The shortest matching interval applies and zero requests a code on every login.
+Any matching rule requires enrollment.
+Enrolled users enter a code at every local password login.
 Enroll before enabling a rule or issue a setup ticket after independently verifying the user.
-Only the same HTTPS browser can reuse a recent verification.
 
 ### New company address blocks in letter header document template
 
@@ -595,7 +595,8 @@ On `mfa_setup`, display the QR code privately and submit `mfa_action=confirm`, t
 Administrators can read and update rules at `/api/_action/user/mfa-policy`.
 POST updates only submitted scopes and requires the `user-verified` scope with authentication in the last five minutes.
 On `mfa_enrollment_required`, obtain an administrator-issued setup ticket and resubmit the password grant with `mfa_ticket`.
-When the verification interval expires, refresh clients need to start a new login.
+Each rule specifies a scope and a boolean `enabled` value.
+When a rule starts applying, clients with a password-only session or an unknown login method must start a new login at the next refresh.
 
 ### App template priority requires a value when set explicitly
 

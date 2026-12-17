@@ -11,7 +11,6 @@ use League\OAuth2\Server\ResponseTypes\BearerTokenResponse;
 use Nyholm\Psr7\Response as Psr7Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\Api\Mfa\LocalMfa;
 use Shopware\Core\Framework\Api\OAuth\AccessTokenRepository;
 use Shopware\Core\Framework\Api\OAuth\ClientRepository;
 use Shopware\Core\Framework\Api\OAuth\FakeCryptKey;
@@ -129,8 +128,7 @@ class ShopwareGrantTypeTest extends TestCase
             new RefreshTokenRepository($this->connection, new NativeClock()),
             $this->userService,
             $this->createExternalTokenService($idToken),
-            new NativeClock(),
-            $this->getContainer()->get(LocalMfa::class),
+            new NativeClock()
         );
 
         $shopwareGrantType->setClientRepository($this->getContainer()->get(ClientRepository::class));

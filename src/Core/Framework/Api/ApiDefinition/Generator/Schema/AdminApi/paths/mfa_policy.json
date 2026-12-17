@@ -26,7 +26,7 @@
                                                 "type": "object",
                                                 "required": [
                                                     "scope",
-                                                    "minutes",
+                                                    "enabled",
                                                     "name"
                                                 ],
                                                 "properties": {
@@ -34,14 +34,9 @@
                                                         "type": "string",
                                                         "description": "all, admin or an ACL role ID."
                                                     },
-                                                    "minutes": {
-                                                        "type": [
-                                                            "integer",
-                                                            "null"
-                                                        ],
-                                                        "minimum": 0,
-                                                        "maximum": 525600,
-                                                        "description": "Null disables the rule. Zero requires a fresh proof per login."
+                                                    "enabled": {
+                                                        "type": "boolean",
+                                                        "description": "Require an authenticator at every local password login for this scope."
                                                     },
                                                     "name": {
                                                         "type": "string"
@@ -84,7 +79,7 @@
                                                 "type": "object",
                                                 "required": [
                                                     "scope",
-                                                    "minutes",
+                                                    "enabled",
                                                     "name"
                                                 ],
                                                 "properties": {
@@ -92,14 +87,9 @@
                                                         "type": "string",
                                                         "description": "all, admin or an ACL role ID."
                                                     },
-                                                    "minutes": {
-                                                        "type": [
-                                                            "integer",
-                                                            "null"
-                                                        ],
-                                                        "minimum": 0,
-                                                        "maximum": 525600,
-                                                        "description": "Null disables the rule. Zero requires a fresh proof per login."
+                                                    "enabled": {
+                                                        "type": "boolean",
+                                                        "description": "Require an authenticator at every local password login for this scope."
                                                     },
                                                     "name": {
                                                         "type": "string"
@@ -135,21 +125,16 @@
                                             "type": "object",
                                             "required": [
                                                 "scope",
-                                                "minutes"
+                                                "enabled"
                                             ],
                                             "properties": {
                                                 "scope": {
                                                     "type": "string",
                                                     "description": "all, admin or an ACL role ID."
                                                 },
-                                                "minutes": {
-                                                    "type": [
-                                                        "integer",
-                                                        "null"
-                                                    ],
-                                                    "minimum": 0,
-                                                    "maximum": 525600,
-                                                    "description": "Null disables the rule. Zero requires a fresh proof per login."
+                                                "enabled": {
+                                                    "type": "boolean",
+                                                    "description": "Require an authenticator at every local password login for this scope."
                                                 }
                                             }
                                         }

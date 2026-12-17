@@ -125,6 +125,8 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
     private function canBatchListing(EntityDefinition $definition, Criteria $criteria, Context $context, array $body): bool
     {
         // OpenSearch _msearch returns names without the per-clause scores requested by explain mode.
+        // Once all supported versions return named query scores in _msearch, set include_named_queries_score
+        // on the page subquery and remove this fallback. See https://github.com/opensearch-project/OpenSearch/pull/19241
         if ($context->hasState(Context::ELASTICSEARCH_EXPLAIN_MODE) && str_contains(json_encode($body, \JSON_THROW_ON_ERROR), '"_name":')) {
             return false;
         }

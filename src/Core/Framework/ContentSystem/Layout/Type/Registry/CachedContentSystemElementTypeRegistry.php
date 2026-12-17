@@ -30,7 +30,7 @@ class CachedContentSystemElementTypeRegistry extends AbstractContentSystemElemen
 
     public function all(): array
     {
-        return $this->cache->get(self::CACHE_KEY, fn () => $this->inner->all());
+        return $this->cache->get(self::CACHE_KEY, fn (): array => $this->inner->all());
     }
 
     public function has(string $name): bool

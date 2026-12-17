@@ -1,0 +1,4 @@
+properties:
+  media:
+    type: Shopware\Core\Content\Media\MediaEntity
+    resolvedBy: mediaId

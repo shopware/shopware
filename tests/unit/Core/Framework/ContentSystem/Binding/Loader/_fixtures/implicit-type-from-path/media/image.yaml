@@ -1,0 +1,5 @@
+meta:
+  label: Image
+bindings:
+  image-binding:
+    label: "Image binding"

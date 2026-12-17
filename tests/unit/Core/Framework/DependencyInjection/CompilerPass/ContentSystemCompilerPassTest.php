@@ -264,7 +264,7 @@ class ContentSystemCompilerPassTest extends TestCase
         $this->pass->process($container);
 
         $directories = $this->extractDirectories($container);
-        $appSources = array_filter($directories, static fn (Definition $dir) => str_starts_with($dir->getArgument(0), 'app:'));
+        $appSources = array_filter($directories, static fn (Definition $dir): bool => str_starts_with($dir->getArgument(0), 'app:'));
         static::assertSame([], array_values($appSources));
     }
 

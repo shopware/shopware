@@ -48,7 +48,7 @@ class ContentSystemBindingSpecificationRegistryTest extends TestCase
         $byType = $registry->byType('media-gallery');
 
         static::assertSame([0, 1], array_keys($byType));
-        static::assertSame(['media-picker', 'media-picker-alt'], array_map(static fn (BindingSpecification $s) => $s->id(), $byType));
+        static::assertSame(['media-picker', 'media-picker-alt'], array_map(static fn (BindingSpecification $s): string => $s->id(), $byType));
     }
 
     #[TestDox('resolves a specification by its source-qualified id')]

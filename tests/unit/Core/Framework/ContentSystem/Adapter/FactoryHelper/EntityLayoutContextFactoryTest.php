@@ -103,7 +103,7 @@ class EntityLayoutContextFactoryTest extends TestCase
         $this->systemConfigService->set(self::DEFAULT_LAYOUT_CONFIG_KEY, $this->ids->get('default-layout'));
 
         $this->layoutResolver->method('findLayoutId')
-            ->willReturnCallback(fn (string $field, string $entityId) => $entityId === $this->ids->get('parent')
+            ->willReturnCallback(fn (string $field, string $entityId): ?string => $entityId === $this->ids->get('parent')
                 ? $this->ids->get('parent-layout')
                 : null);
 

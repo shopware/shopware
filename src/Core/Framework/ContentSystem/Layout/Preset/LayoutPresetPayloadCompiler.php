@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem\Layout\Preset;
 use Shopware\Core\Framework\ContentSystem\Api\DraftLayoutDecoder;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredElementCodec;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Specification\Dto\LayoutPresetSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType;
@@ -41,7 +42,7 @@ class LayoutPresetPayloadCompiler
 
         $decoded = $this->decoder->decode($draft);
 
-        return array_map(fn ($element): array => $this->codec->encode($element), $decoded);
+        return array_map(fn (StoredElement $element): array => $this->codec->encode($element), $decoded);
     }
 
     /**

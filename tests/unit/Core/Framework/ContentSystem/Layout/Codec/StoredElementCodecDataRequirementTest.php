@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Layout\Codec;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\MockObject\Stub;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\AbstractContentDataLoaderConfig;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\AbstractContentDataLoaderConfigSerializer;
@@ -78,7 +79,7 @@ class StoredElementCodecDataRequirementTest extends StoredElementCodecTestCase
         $failingSerializer = static::createStub(AbstractContentDataLoaderConfigSerializer::class);
         $failingSerializer->method('decode')->willThrowException($internalFault);
 
-        $provider = new DataLoaderConfigSerializerProvider(new ServiceLocator(['broken_source' => static fn () => $failingSerializer]));
+        $provider = new DataLoaderConfigSerializerProvider(new ServiceLocator(['broken_source' => static fn (): Stub => $failingSerializer]));
         $codec = new StoredElementCodec($provider);
 
         $wire = self::baseWire([

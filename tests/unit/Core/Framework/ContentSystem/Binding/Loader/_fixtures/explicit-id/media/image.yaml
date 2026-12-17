@@ -1,0 +1,4 @@
+bindings:
+  image-binding:
+    id: something-else
+    label: x

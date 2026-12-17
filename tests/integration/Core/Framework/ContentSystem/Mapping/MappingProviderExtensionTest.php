@@ -41,6 +41,7 @@ use Shopware\Core\Framework\ContentSystem\Output\Index\ValueFingerprinter;
 use Shopware\Core\Framework\ContentSystem\Output\Index\ValueOrigin;
 use Shopware\Core\Framework\ContentSystem\PlaceholderValues;
 use Shopware\Core\Framework\ContentSystem\Rendering\ContextDeliveryResolver;
+use Shopware\Core\Framework\ContentSystem\Rendering\RenderedElement;
 use Shopware\Core\Framework\ContentSystem\Rendering\RenderedTreeFactory;
 use Shopware\Core\Framework\ContentSystem\Rendering\ResolvedLoaderValue;
 use Shopware\Core\Framework\ContentSystem\RenderingMode;
@@ -589,7 +590,7 @@ class MappingProviderExtensionTest extends TestCase
         $expanded = static::getContainer()->get(InlineMappingExpander::class)->expand($forest, $ambient, 'product', $cache, inlineMappings: new InlineMappingMetadata($tokens), loaderValues: []);
         $result = static::getContainer()->get(RenderedTreeFactory::class)->create($expanded, $deliveries, [], RenderingMode::FULL);
 
-        return array_map(static fn ($element): array => $element->properties, $result->tree);
+        return array_map(static fn (RenderedElement $element): array => $element->properties, $result->tree);
     }
 }
 

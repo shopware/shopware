@@ -20,6 +20,7 @@ export default {
         'numberRangeService',
         'systemConfigApiService',
         'customerValidationService',
+        'customerVatIdService',
         'feature',
         'companyAccountNameFieldsService',
     ],
@@ -36,6 +37,7 @@ export default {
             defaultSalutationId: null,
             activeTab: 'details',
             companyNamesRequired: true,
+            billingCountry: null,
         };
     },
 
@@ -101,6 +103,10 @@ export default {
 
         billingAddress() {
             return this.customer !== null ? this.customer.addresses.get(this.customer.defaultBillingAddressId) : null;
+        },
+
+        isVatIdRequired() {
+            return this.customerVatIdService.isVatIdRequired(this.customer, this.billingCountry);
         },
 
         isSameBilling: {
@@ -189,6 +195,10 @@ export default {
     },
 
     watch: {
+        async 'billingAddress.countryId'(countryId) {
+            this.billingCountry = await this.customerVatIdService.loadCountry(countryId);
+        },
+
         'customer.salesChannelId'(salesChannelId) {
             this.systemConfigApiService.getValues('core.systemWideLoginRegistration').then((response) => {
                 if (response['core.systemWideLoginRegistration.isCustomerBoundToSalesChannel']) {
@@ -250,6 +260,12 @@ export default {
 
             if (this.customer.accountType === CUSTOMER.ACCOUNT_TYPE_PRIVATE) {
                 this.customer.vatIds = [];
+            } else if (this.customer.vatIds) {
+                this.customer.vatIds = this.customerVatIdService.normalizeVatIds(this.customer.vatIds);
+            }
+
+            if (!(await this.validVatIdField())) {
+                hasError = true;
             }
 
             if (hasError) {
@@ -331,6 +347,10 @@ export default {
                     });
                     this.isLoading = false;
                 });
+        },
+
+        async validVatIdField() {
+            return this.customerVatIdService.validateVatIdsByCountryId(this.customer, this.billingAddress?.countryId);
         },
 
         onChangeSalesChannel(salesChannelId) {

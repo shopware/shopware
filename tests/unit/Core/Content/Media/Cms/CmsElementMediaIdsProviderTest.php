@@ -34,7 +34,7 @@ class CmsElementMediaIdsProviderTest extends TestCase
     #[DataProvider('pathProvider')]
     public function testReadsTheMediaByThePath(string $path, array $values, array $expected): void
     {
-        $config = array_map(static fn (mixed $value) => ['source' => 'static', 'value' => $value], $values);
+        $config = array_map(static fn (mixed $value): array => ['source' => 'static', 'value' => $value], $values);
 
         static::assertSame($expected, $this->createProvider($path)->getMediaIds($config));
     }

@@ -20,6 +20,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSyste
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingProblem;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingTypeCompatibility;
 use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystemMappingCandidateRegistry;
@@ -337,7 +338,7 @@ class StoredMappingInspectorTest extends TestCase
         static::assertCount(2, $problems);
         static::assertSame(
             ['category.internalNote', 'category.otherNote'],
-            array_map(static fn ($problem): string => $problem->sourceName, $problems)
+            array_map(static fn (MappingProblem $problem): string => $problem->sourceName, $problems)
         );
     }
 

@@ -1,0 +1,9 @@
+meta:
+  label: "Test"
+  description: "Test."
+properties:
+  areas:
+    type: array
+    title: Areas
+    description: Areas.
+    items: null

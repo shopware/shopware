@@ -33,7 +33,7 @@ async function createWrapper(allowDelete = true, disabled = false) {
                 'sw-provide': { inheritAttrs: false, template: '<slot />' },
                 'sw-context-button': { template: '<div class="test-row-actions"><slot /></div>' },
                 'sw-context-menu-item': menuItem,
-                'sw-loader': true,
+                'mt-loader': true,
                 'sw-pagination': true,
             },
         },

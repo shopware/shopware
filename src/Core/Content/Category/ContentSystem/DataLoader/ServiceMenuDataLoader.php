@@ -3,6 +3,7 @@
 namespace Shopware\Core\Content\Category\ContentSystem\DataLoader;
 
 use Shopware\Core\Content\Category\CategoryCollection;
+use Shopware\Core\Content\Category\CategoryEntity;
 use Shopware\Core\Content\Category\Service\NavigationLoaderInterface;
 use Shopware\Core\Content\Category\Tree\TreeItem;
 use Shopware\Core\Framework\ContentSystem\Adapter\FactoryHelper\NavigationAliasResolver;
@@ -93,7 +94,7 @@ class ServiceMenuDataLoader extends AbstractContentDataLoader
         }
 
         $categories = new CategoryCollection(array_map(
-            static fn (TreeItem $treeItem) => $treeItem->getCategory(),
+            static fn (TreeItem $treeItem): CategoryEntity => $treeItem->getCategory(),
             $tree->getTree()
         ));
 

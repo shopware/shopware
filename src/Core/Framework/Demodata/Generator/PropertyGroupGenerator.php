@@ -70,7 +70,7 @@ class PropertyGroupGenerator implements DemodataGeneratorInterface
                 $groupOptions = array_map(fn (int $index): string => $this->numbered($groupOptions, $index), range(0, $optionCount - 1));
             }
 
-            $mapped = array_map(static fn ($option) => ['id' => Uuid::randomHex(), 'name' => $option], $groupOptions);
+            $mapped = array_map(static fn ($option): array => ['id' => Uuid::randomHex(), 'name' => $option], $groupOptions);
 
             $this->propertyGroupRepository->create(
                 [

@@ -163,7 +163,7 @@ class CacheInvalidationSubscriberTest extends TestCase
             ->willReturn(static::createStub(EntityDefinition::class));
 
         $this->cacheTagResolver->method('resolve')
-            ->willReturnCallback(fn (EntityDefinition $def, string $id) => match ($id) {
+            ->willReturnCallback(fn (EntityDefinition $def, string $id): ?string => match ($id) {
                 $productIdA => 'product-' . $productIdA,
                 default => null,
             });

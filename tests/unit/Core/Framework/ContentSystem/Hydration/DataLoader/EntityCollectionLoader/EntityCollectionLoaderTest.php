@@ -112,7 +112,7 @@ class EntityCollectionLoaderTest extends TestCase
 
         $cacheTagResolver = static::createStub(EntityCacheTagResolver::class);
         $cacheTagResolver->method('resolve')
-            ->willReturnCallback(static fn (EntityDefinition $def, string $id) => 'tag-' . $id);
+            ->willReturnCallback(static fn (EntityDefinition $def, string $id): string => 'tag-' . $id);
 
         $loader = $this->createLoaderWithSalesChannelRepo(
             'product',

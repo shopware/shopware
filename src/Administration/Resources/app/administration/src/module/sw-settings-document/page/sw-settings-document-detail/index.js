@@ -657,6 +657,7 @@ export default {
             this.isShowDivergentDeliveryAddress = documentType.technicalName === DOCUMENT_TYPE_TECHNICAL_NAMES.INVOICE;
             this.isShowDisplayNoteDelivery = [
                 DOCUMENT_TYPE_TECHNICAL_NAMES.CANCELLATION,
+                DOCUMENT_TYPE_TECHNICAL_NAMES.CREDIT_NOTE,
                 DOCUMENT_TYPE_TECHNICAL_NAMES.DELIVERY_NOTE,
                 DOCUMENT_TYPE_TECHNICAL_NAMES.INVOICE,
             ].includes(documentType.technicalName);

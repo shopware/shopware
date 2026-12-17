@@ -18,11 +18,11 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     created() {
-        this.loginService.setMfaHandler((prompt) => this.ask(prompt));
+        this.loginService.setMfaHandler?.((prompt) => this.ask(prompt));
     },
 
     beforeUnmount() {
-        this.loginService.setMfaHandler(null);
+        this.loginService.setMfaHandler?.(null);
         this.close('');
     },
 

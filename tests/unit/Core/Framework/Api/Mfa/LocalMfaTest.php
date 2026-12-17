@@ -29,7 +29,7 @@ class LocalMfaTest extends TestCase
             ['user_id' => Uuid::fromHexToBytes($enabled), 'active' => 1],
             ['user_id' => Uuid::fromHexToBytes($reset), 'active' => 0],
         ]);
-        $secrets = new TotpSecrets($connection, static fn () => throw new \LogicException(), random_bytes(32), null);
+        $secrets = new TotpSecrets($connection, static fn (): never => throw new \LogicException(), random_bytes(32), null);
         $mfa = new LocalMfa($connection, new MockClock(), new TotpAuthenticator(), $secrets, new NullLogger());
         static::assertSame([$enabled => 'enabled', $reset => 'reset'], $mfa->states());
     }

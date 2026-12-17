@@ -49,7 +49,7 @@ interface RetryBackoffOptions {
 export interface LoginService {
     loginByUsername: (user: string, pass: string, setup?: boolean) => Promise<AuthObject>;
     /** @internal */
-    setMfaHandler: (handler: MfaHandler | null) => void;
+    setMfaHandler?: (handler: MfaHandler | null) => void;
     verifyUserByUsername: (user: string, pass: string) => Promise<AuthObject>;
     refreshToken: () => Promise<AuthObject['access']>;
     getToken: () => string;
@@ -421,7 +421,7 @@ export default function createLoginService(
 
                 const value = await mfaHandler(prompt);
                 if (!value) {
-                    throw error;
+                    throw new DOMException('Authenticator prompt cancelled', 'AbortError');
                 }
                 if (prompt.error === 'mfa_reset_required') {
                     fields = { mfa_ticket: value };

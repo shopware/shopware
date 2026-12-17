@@ -4,7 +4,7 @@
 import { DOMWrapper, mount } from '@vue/test-utils';
 import selectMtSelectOptionByText from 'test/_helper_/select-mt-select-by-text';
 
-async function createWrapper(privileges = [], isSso = false) {
+async function createWrapper(privileges = [], isSso = false, loginByUsername = jest.fn()) {
     return mount(await wrapTestComponent('sw-profile-index-general', { sync: true }), {
         global: {
             stubs: {
@@ -59,7 +59,7 @@ async function createWrapper(privileges = [], isSso = false) {
                     },
                 },
                 userService: { getMfaStates: async () => ({}) },
-                loginService: { loginByUsername: jest.fn() },
+                loginService: { loginByUsername },
                 ssoSettingsService: {
                     isSso: () => {
                         return Promise.resolve({ isSso: isSso });
@@ -68,7 +68,7 @@ async function createWrapper(privileges = [], isSso = false) {
             },
         },
         props: {
-            user: {},
+            user: { username: 'Alice' },
             languages: [],
             newPassword: null,
             newPasswordConfirm: null,
@@ -92,6 +92,30 @@ async function createWrapper(privileges = [], isSso = false) {
 }
 
 describe('src/module/sw-profile/view/sw-profile-index-general', () => {
+    it('clears the password and only reports enrollment after confirmation', async () => {
+        const login = jest
+            .fn()
+            .mockRejectedValueOnce(new Error('Invalid credentials'))
+            .mockResolvedValueOnce({ access: 'confirmed' });
+        const wrapper = await createWrapper(['user.update_profile'], false, login);
+        await flushPromises();
+        const password = wrapper.get('input[autocomplete="current-password"]');
+        const button = wrapper.findAll('button').find((item) => item.text().includes('global.mfa.setup'));
+        await password.setValue('wrong');
+        await button.trigger('click');
+        await flushPromises();
+        expect(wrapper.text()).toContain('global.mfa.failed');
+        expect(password.element.value).toBe('');
+
+        await password.setValue('password');
+        await button.trigger('click');
+        await flushPromises();
+        expect(login).toHaveBeenLastCalledWith('Alice', 'password', true);
+        expect(password.element.value).toBe('');
+        expect(wrapper.text()).not.toContain('global.mfa.failed');
+        expect(wrapper.text()).toContain('global.mfa.enabled');
+    });
+
     it('should be able to change new password', async () => {
         const wrapper = await createWrapper(['user.update_profile']);
         await flushPromises();

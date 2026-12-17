@@ -56,7 +56,8 @@ class LocalMfaTest extends TestCase
         $client = $this->getBrowser(false);
         $token = $this->login([])['access_token'];
         $client->jsonRequest('POST', $url, [], ['HTTP_AUTHORIZATION' => 'Bearer ' . $token]);
-        static::assertFalse($client->getResponse()->isSuccessful());
+        static::assertSame(Response::HTTP_FORBIDDEN, $client->getResponse()->getStatusCode());
+        static::assertArrayNotHasKey($target->getUserId(), static::getContainer()->get(LocalMfa::class)->states());
         $user = TestUser::createNewTestUser($connection);
         $token = $this->login(['scope' => 'user-verified', 'username' => $user->getName(), 'password' => $user->getPassword()])['access_token'];
         $client->jsonRequest('POST', $url, [], ['HTTP_AUTHORIZATION' => 'Bearer ' . $token]);

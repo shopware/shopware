@@ -4,6 +4,14 @@
 import { mount } from '@vue/test-utils';
 
 describe('sw-mfa-challenge', () => {
+    it('can mount with a login service without an MFA handler', async () => {
+        const wrapper = mount(await wrapTestComponent('sw-mfa-challenge', { sync: true }), {
+            global: { provide: { loginService: {} } },
+        });
+        expect(wrapper.find('input').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
     it('clears the old challenge when replaced and cancels pending requests on unmount', async () => {
         const setMfaHandler = jest.fn();
         const wrapper = mount(await wrapTestComponent('sw-mfa-challenge', { sync: true }), {

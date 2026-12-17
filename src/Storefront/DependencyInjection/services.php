@@ -77,6 +77,7 @@ use Shopware\Storefront\Controller\ScriptController;
 use Shopware\Storefront\Event\CartMergedSubscriber;
 use Shopware\Storefront\Framework\AffiliateTracking\AffiliateTrackingListener;
 use Shopware\Storefront\Framework\App\Template\IconTemplateLoader;
+use Shopware\Storefront\Framework\AssistantAttribution\AssistantAttributionSubscriber;
 use Shopware\Storefront\Framework\Cache\CacheCookieEventSubscriber;
 use Shopware\Storefront\Framework\Captcha\BasicCaptcha\BasicCaptchaGenerator;
 use Shopware\Storefront\Framework\Command\SalesChannelCreateStorefrontCommand;
@@ -449,6 +450,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(AffiliateTrackingListener::class)
+        ->tag('kernel.event_subscriber');
+
+    $services->set(AssistantAttributionSubscriber::class)
+        ->args([
+            service('request_stack'),
+            service(ClockInterface::class),
+            param('storefront.assistant_attribution'),
+        ])
         ->tag('kernel.event_subscriber');
 
     $services->set(NavigationPageLoader::class)

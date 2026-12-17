@@ -1048,6 +1048,21 @@ The core no longer renders it, and extensions have to be adjusted:
 
 ## Storefront
 
+### Optional assistant referrals on Storefront orders
+
+Set `storefront.assistant_attribution` to `true` to offer a dedicated statistics consent in the Storefront cookie settings.
+The setting defaults to `false`.
+Once a visitor opts in, the Storefront can recognize a referral from an AI assistant by its `utm_source` or the referring host.
+A campaign source takes precedence over the referring host.
+The Storefront records arrivals on home, product, category, search and landing pages within the same session and sales channel.
+External caches must forward these visits to Shopware.
+
+For sessions with an assistant referral, the order's `customFields.sw_assistant_attribution` holds `version` 1 and the `first`, `last` and `lastAssistant` arrivals.
+Each contains a normalized `source` (or `other`), its `evidence` (`utm_source` or `referrer`) and a UTC timestamp `at`.
+Treat these values as referral hints only.
+They cannot identify the party that submitted or paid for an order.
+The validated product feed channel remains available separately through sales channel tracking.
+
 ### Storefront sliders respect reduced motion
 
 Image and product sliders and image galleries skip slide animations and disable automatic rotation for shoppers who prefer reduced motion.

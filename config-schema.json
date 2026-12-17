@@ -1773,6 +1773,11 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
+                "assistant_attribution": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Offer optional consent to attach assistant referral sources to Storefront orders."
+                },
                 "theme": {
                     "type": "object",
                     "additionalProperties": false,

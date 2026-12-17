@@ -226,6 +226,29 @@ keys
   global.error-codes.USER__USERNAME_NOT_UNIQUE
   global.error-codes.USER__USERNAME_WHITESPACE
   global.error-codes.c1051bb4-d103-4f74-8988-acbcafc7fdc3
+  global.mfa.abandon
+  global.mfa.code
+  global.mfa.column
+  global.mfa.deliver  {name}
+  global.mfa.disabled
+  global.mfa.enabled
+  global.mfa.failed
+  global.mfa.help
+  global.mfa.invalid
+  global.mfa.invalidTicket
+  global.mfa.manual
+  global.mfa.password
+  global.mfa.qr
+  global.mfa.replace
+  global.mfa.reset
+  global.mfa.resetTitle
+  global.mfa.scan
+  global.mfa.setup
+  global.mfa.ticket
+  global.mfa.title
+  global.mfa.unknown
+  global.mfa.verify
+  global.mfa.warning  {name}
   global.notification-center.deleteModal.textConfirm
   global.notification-center.deleteModal.title
   global.notification-center.emptyDescription

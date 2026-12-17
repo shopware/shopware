@@ -951,6 +951,9 @@
       }
     },
     "sw-condition-generic": {
+      "timezone": {
+        "placeholder": "Select time zone..."
+      },
       "dayOfWeek": {
         "dayOfWeek": {
           "options": {

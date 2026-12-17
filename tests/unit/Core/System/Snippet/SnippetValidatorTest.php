@@ -297,4 +297,35 @@ class SnippetValidatorTest extends TestCase
             static::assertSame(\str_contains($expectedKey, 'Fixable'), $invalidSnippet->isFixable);
         }
     }
+
+    public function testInvalidPluralizationIsFoundInStorefrontFilesOfAnyDomainName(): void
+    {
+        $snippetFileHandler = static::createStub(SnippetFileHandler::class);
+
+        $path = '/project/src/ReturnManagement/Resources/snippet/return-management.en.json';
+        $snippetFileHandler->method('findStorefrontSnippetFiles')
+            ->willReturn([$path]);
+        $snippetFileHandler->method('openJsonFile')
+            ->willReturn(['downloadLabel' => '{1} Download label |]1,Inf[ Download labels']);
+
+        $snippetValidator = new SnippetValidator(new SnippetFileCollection(), $snippetFileHandler, '/project');
+        $invalidPluralization = $snippetValidator->getValidation()->invalidPluralization;
+
+        static::assertCount(1, $invalidPluralization);
+        static::assertTrue($invalidPluralization->has('downloadLabel'));
+    }
+
+    public function testPipesInAdministrationFilesAreNotValidatedAsPluralization(): void
+    {
+        $snippetFileHandler = static::createStub(SnippetFileHandler::class);
+
+        $snippetFileHandler->method('findAdministrationSnippetFiles')
+            ->willReturn(['/project/src/Storefront/Resources/app/administration/src/snippet/en.json']);
+        $snippetFileHandler->method('openJsonFile')
+            ->willReturn(['buttonAddProducts' => 'Add {count} product | Add {count} products']);
+
+        $snippetValidator = new SnippetValidator(new SnippetFileCollection(), $snippetFileHandler, '/project');
+
+        static::assertCount(0, $snippetValidator->getValidation()->invalidPluralization);
+    }
 }

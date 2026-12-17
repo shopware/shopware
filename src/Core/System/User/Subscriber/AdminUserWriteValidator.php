@@ -40,7 +40,7 @@ class AdminUserWriteValidator implements EventSubscriberInterface
         }
 
         // integrations have no user, so they cannot own protected user fields or access keys
-        $callerId = $source->getUserId() !== null ? Uuid::fromHexToBytes($source->getUserId()) : null;
+        $callerId = $source->isDirectUser() ? Uuid::fromHexToBytes($source->getUserId()) : null;
 
         $this->validateUsers($event, $callerId);
         $this->validateAccessKeys($event, $callerId);
@@ -71,7 +71,6 @@ class AdminUserWriteValidator implements EventSubscriberInterface
 
     /**
      * A non-admin may only create, change or delete their own access keys.
-     * The user of an existing key can't be changed, `user_access_key.user_id` is immutable.
      */
     private function validateAccessKeys(PreWriteValidationEvent $event, ?string $callerId): void
     {
@@ -84,9 +83,10 @@ class AdminUserWriteValidator implements EventSubscriberInterface
         }
 
         foreach ($this->writeOutcome->touchedRows($commands, ['user_id']) as $key) {
-            $ownerId = $key->getStoredValue('user_id');
-            if ($ownerId !== null && $ownerId !== $callerId) {
-                throw UserException::userChangeNotAllowed();
+            foreach ([$key->getStoredValue('user_id'), $key->getResultingValue('user_id')] as $ownerId) {
+                if ($ownerId !== null && $ownerId !== $callerId) {
+                    throw UserException::userChangeNotAllowed();
+                }
             }
         }
     }

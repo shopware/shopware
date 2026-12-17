@@ -229,4 +229,48 @@ describe('src/module/sw-category/component/sw-category-entry-point-card', () => 
         // the category should now have two sales channels in its 'navigationSalesChannel' collection.
         expect(wrapper.vm.category[wrapper.vm.selectedEntryPoint]).toHaveLength(2);
     });
+
+    it('should only show the configure home page button when a non-export sales channel is assigned', async () => {
+        const exportOnlyChannels = new EntityCollection('/sales_channel', 'sales_channel', Context.api, null, [
+            {
+                id: 'feed',
+                name: 'Feed',
+                typeId: Shopware.Defaults.productComparisonTypeId,
+                translated: { name: 'Feed' },
+            },
+            {
+                id: 'agentic',
+                name: 'Agentic',
+                typeId: Shopware.Defaults.agenticCommerceTypeId,
+                translated: { name: 'Agentic' },
+            },
+        ]);
+
+        const exportOnlyWrapper = await createWrapper({
+            navigationSalesChannels: exportOnlyChannels,
+        });
+
+        expect(exportOnlyWrapper.find('.sw-category-entry-point-card__button-configure-home').exists()).toBe(false);
+
+        const mixedChannels = new EntityCollection('/sales_channel', 'sales_channel', Context.api, null, [
+            {
+                id: 'feed',
+                name: 'Feed',
+                typeId: Shopware.Defaults.productComparisonTypeId,
+                translated: { name: 'Feed' },
+            },
+            {
+                id: 'shop',
+                name: 'Shop',
+                typeId: Shopware.Defaults.storefrontSalesChannelTypeId,
+                translated: { name: 'Shop' },
+            },
+        ]);
+
+        const mixedWrapper = await createWrapper({
+            navigationSalesChannels: mixedChannels,
+        });
+
+        expect(mixedWrapper.find('.sw-category-entry-point-card__button-configure-home').exists()).toBe(true);
+    });
 });

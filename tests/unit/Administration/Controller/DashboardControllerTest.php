@@ -6,7 +6,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Administration\Controller\DashboardController;
+use Shopware\Administration\Dashboard\News\DashboardNewsService;
 use Shopware\Administration\Dashboard\OrderAmountService;
+use Shopware\Core\Framework\Api\ApiException;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\HttpFoundation\Request;
@@ -41,9 +45,42 @@ class DashboardControllerTest extends TestCase
                 ],
             ]);
 
-        $controller = new DashboardController($service);
+        $controller = new DashboardController($service, static::createStub(DashboardNewsService::class));
         $response = $controller->orderAmount($since, $request, $context);
         static::assertSame('{"statistic":[{"date":"2021-01-01","count":100,"amount":1300.3},{"date":"2021-01-02","count":200,"amount":2600.1}]}', $response->getContent());
+    }
+
+    public function testNewsReturnsTheItemsForTheUser(): void
+    {
+        $context = new Context(new AdminApiSource('user-id'));
+        $items = [['id' => 'a', 'type' => 'row', 'startDate' => '2026-12-01T00:00:00Z', 'title' => 'Hallo', 'text' => 'Welt', 'action' => ['url' => 'https://www.shopware.com/']]];
+
+        $newsService = $this->createMock(DashboardNewsService::class);
+        $newsService->expects($this->once())->method('getItems')->with($context)->willReturn($items);
+
+        $controller = new DashboardController(static::createStub(OrderAmountService::class), $newsService);
+
+        static::assertSame(json_encode(['items' => $items]), $controller->news($context)->getContent());
+    }
+
+    public function testNewsRejectsAnIntegration(): void
+    {
+        $newsService = $this->createMock(DashboardNewsService::class);
+        $newsService->expects($this->never())->method('getItems');
+        $controller = new DashboardController(static::createStub(OrderAmountService::class), $newsService);
+
+        $this->expectExceptionObject(ApiException::userNotLoggedIn());
+
+        $controller->news(new Context(new AdminApiSource(null, 'integration-id')));
+    }
+
+    public function testNewsRejectsASourceThatIsNoAdminSource(): void
+    {
+        $controller = new DashboardController(static::createStub(OrderAmountService::class), static::createStub(DashboardNewsService::class));
+
+        $this->expectExceptionObject(ApiException::invalidAdminSource(SystemSource::class));
+
+        $controller->news(new Context(new SystemSource()));
     }
 
     public static function requestProvider(): \Generator

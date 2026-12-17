@@ -136,3 +136,7 @@ shopware:
         default: false
         toggleable: true
         description: "Experimental! Run the Administration extension tooling (admin:setup-extension-tooling) automatically during composer setup."
+      - name: DASHBOARD_NEWS
+        default: false
+        toggleable: true
+        description: "Experimental! Show product news on the Administration dashboard."

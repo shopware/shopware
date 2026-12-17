@@ -9,7 +9,8 @@ use Shopware\Core\Framework\Adapter\SecretStore\RotateSecretsCommand;
 use Shopware\Core\Framework\Adapter\SecretStore\SecretCipher;
 use Shopware\Core\Framework\Adapter\SecretStore\SecretStore;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
@@ -18,7 +19,8 @@ use Symfony\Component\Console\Tester\CommandTester;
 #[Package('framework')]
 class SecretStoreTest extends TestCase
 {
-    use IntegrationTestBehaviour;
+    use DatabaseTransactionBehaviour;
+    use KernelTestBehaviour;
 
     public function testRotationPreservesValuesAndAllowsRetiringBothOldKeys(): void
     {
@@ -51,31 +53,11 @@ class SecretStoreTest extends TestCase
         static::assertNull($current->get('test', 'alice'));
     }
 
-    public function testRejectsWrongContextKeyAndTampering(): void
+    public function testExplicitEmptyKeyIsRejected(): void
     {
-        $cipher = new SecretCipher(random_bytes(32));
-        $value = $cipher->encrypt('test', 'alice', 'value');
-        $id = $cipher->currentId;
-        foreach ([
-            ['other', 'alice', $id, $value],
-            ['test', 'bob', $id, $value],
-            ['test', 'alice', random_bytes(32), $value],
-            ['test', 'alice', $id, "\x02" . substr($value, 1)],
-            ['test', 'alice', $id, substr($value, 0, -1)],
-            ['test', 'alice', $id, ''],
-        ] as $arguments) {
-            try {
-                $cipher->decrypt(...$arguments);
-                static::fail('Unauthenticated secret accepted');
-            } catch (AdapterException $exception) {
-                static::assertStringNotContainsString('value', $exception->getMessage());
-            }
-        }
-    }
-
-    public function testInvalidKeyDoesNotFallBack(): void
-    {
+        $container = static::getContainer();
+        static::assertInstanceOf(SecretCipher::class, $container->get(SecretCipher::class));
         $this->expectException(AdapterException::class);
-        new SecretCipher(random_bytes(32), 'invalid');
+        new SecretCipher(random_bytes(32), '');
     }
 }

@@ -18,8 +18,8 @@ Callers choose a stable purpose and opaque owner identifier and own the deletion
 No DAL definition, generic HTTP endpoint or extension access is provided.
 A future extension interface needs caller-bound namespaces, permissions and uninstall semantics before exposure.
 
-New installations generate a dedicated random 32-byte key outside the database.
-Existing installations derive keys from APP_SECRET until operators provision a dedicated key.
+The web installer and system:setup generate a dedicated random 32-byte key for new configurations.
+Installations without this key derive keys from APP_SECRET until operators provision a dedicated key.
 Use at least 32 bytes of unpredictable key material and configure every node identically.
 HKDF-SHA256 separates the key identifier and each purpose's encryption key.
 XChaCha20-Poly1305 authenticates the version, key identifier, length-delimited purpose and owner with a fresh random nonce for every write.

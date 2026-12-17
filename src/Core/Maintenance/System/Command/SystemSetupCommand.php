@@ -7,6 +7,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Pdo\Mysql;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
+use Shopware\Core\Framework\Adapter\SecretStore\InstallationSecrets;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
@@ -252,6 +253,8 @@ class SystemSetupCommand extends Command
 
         $envVars = '';
         $envFile = $this->projectDir . '/.env';
+        $appSecret = (string) $configuration['APP_SECRET'];
+        unset($configuration['APP_SECRET']);
 
         foreach ($configuration as $key => $value) {
             $envVars .= $key . '="' . str_replace('"', '\\"', (string) $value) . '"' . \PHP_EOL;
@@ -269,7 +272,7 @@ class SystemSetupCommand extends Command
 
         $output->note('Writing into ' . $envFile);
 
-        $envVars .= 'SHOPWARE_ENCRYPTION_KEY="' . base64_encode(random_bytes(32)) . '"' . \PHP_EOL;
+        $envVars .= InstallationSecrets::configuration($envFile, $appSecret);
         file_put_contents($envFile, $envVars);
 
         if (!$input->getOption('dump-env')) {

@@ -189,6 +189,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     $parameters = $containerConfigurator->parameters();
+    $parameters->set('env(SHOPWARE_ENCRYPTION_KEY)', null);
 
     $parameters->set('shopware.slug.config', [
         'regexp' => '/([^A-Za-z0-9\.]|-)+/',
@@ -1017,7 +1018,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(SecretCipher::class)
         ->args([
             env('APP_SECRET'),
-            env('default::SHOPWARE_ENCRYPTION_KEY'),
+            env('SHOPWARE_ENCRYPTION_KEY'),
             env('default::SHOPWARE_PREVIOUS_ENCRYPTION_KEY'),
             env('default::SHOPWARE_PREVIOUS_APP_SECRET'),
         ]);

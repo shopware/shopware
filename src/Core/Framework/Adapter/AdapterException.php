@@ -21,6 +21,18 @@ use Twig\Source;
 #[Package('checkout')]
 class AdapterException extends HttpException
 {
+    /**
+     * @internal
+     */
+    final public const SECRET_STORE_INVALID_KEY = 'FRAMEWORK__SECRET_STORE_INVALID_KEY';
+    /**
+     * @internal
+     */
+    final public const SECRET_STORE_AUTHENTICATION_FAILED = 'FRAMEWORK__SECRET_STORE_AUTHENTICATION_FAILED';
+    /**
+     * @internal
+     */
+    final public const SECRET_STORE_INVALID_IDENTIFIER = 'FRAMEWORK__SECRET_STORE_INVALID_IDENTIFIER';
     public const UNEXPECTED_TWIG_EXPRESSION = 'FRAMEWORK__UNEXPECTED_TWIG_EXPRESSION';
     public const MISSING_EXTENDING_TWIG_TEMPLATE = 'FRAMEWORK__MISSING_EXTENDING_TWIG_TEMPLATE';
     public const TEMPLATE_SCOPE_DEFINITION_ERROR = 'FRAMEWORK__TEMPLATE_SCOPE_DEFINITION_ERROR';
@@ -177,7 +189,7 @@ class AdapterException extends HttpException
      */
     public static function invalidSecretKey(): self
     {
-        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, 'FRAMEWORK__SECRET_STORE_INVALID_KEY', 'Configure a base64-encoded 32-byte encryption key or a sufficiently long application secret.');
+        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, self::SECRET_STORE_INVALID_KEY, 'Configure a base64-encoded 32-byte encryption key or a sufficiently long application secret.');
     }
 
     /**
@@ -185,7 +197,7 @@ class AdapterException extends HttpException
      */
     public static function secretAuthenticationFailed(): self
     {
-        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, 'FRAMEWORK__SECRET_STORE_AUTHENTICATION_FAILED', 'Secret store authentication failed. Check the configured keys and stored data.');
+        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, self::SECRET_STORE_AUTHENTICATION_FAILED, 'Secret store authentication failed. Check the configured keys and stored data.');
     }
 
     /**
@@ -193,7 +205,7 @@ class AdapterException extends HttpException
      */
     public static function invalidSecretIdentifier(): self
     {
-        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, 'FRAMEWORK__SECRET_STORE_INVALID_IDENTIFIER', 'Secret purpose and owner must each contain 1 to 128 bytes.');
+        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, self::SECRET_STORE_INVALID_IDENTIFIER, 'Secret purpose and owner must each contain 1 to 128 bytes.');
     }
 
     public static function invalidAssetUrl(InvalidArgumentException $previous): self

@@ -75,6 +75,10 @@ class SystemSetupCommandTest extends TestCase
 
         static::assertArrayHasKey('APP_SECRET', $env);
         static::assertMatchesRegularExpression('/^[a-zA-Z0-9+\/]{43}=$/', $env['SHOPWARE_ENCRYPTION_KEY']);
+        $tester->run([...$args, '--force' => true], ['interactive' => false]);
+        $tester->assertCommandIsSuccessful();
+        $updated = (new Dotenv())->parse($this->filesystem->readFile($this->projectDir . '/.env'));
+        static::assertSame($env['SHOPWARE_ENCRYPTION_KEY'], $updated['SHOPWARE_ENCRYPTION_KEY']);
         unset($env['SHOPWARE_ENCRYPTION_KEY']);
         static::assertArrayHasKey('INSTANCE_ID', $env);
         unset($env['APP_SECRET'], $env['INSTANCE_ID'], $env['DATABASE_SSL_DONT_VERIFY_SERVER_CERT'], $env['SHOPWARE_HTTP_DEFAULT_TTL']);

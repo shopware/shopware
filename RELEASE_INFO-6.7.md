@@ -36,9 +36,9 @@ This also applies when the association is read through a to-one association, for
 
 ### Encrypted storage for credentials
 
-New installations generate a base64-encoded 32-byte `SHOPWARE_ENCRYPTION_KEY`.
+The web installer and `system:setup` generate a base64-encoded 32-byte `SHOPWARE_ENCRYPTION_KEY` for new configurations.
 Keep it alongside your other deployment secrets and back it up separately from the database.
-Existing installations fall back to `APP_SECRET` and need a dedicated key if the fallback is shorter than 32 bytes.
+Installations without this key fall back to `APP_SECRET` and need a dedicated key if the fallback is shorter than 32 bytes.
 Before changing either key, follow the [rotation procedure](adr/2026-12-17-encrypted-secret-store.md) to retain access to encrypted data.
 
 ### New company address blocks in letter header document template

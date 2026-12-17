@@ -1,11 +1,21 @@
 /**
  * @sw-package framework
  */
-import { BC_CHANGE_KINDS, parseMarkers, parseTemplateMarkers } from './api-markers';
-import type { MarkerMatch } from './api-markers';
+import { BC_CHANGE_KINDS, parseMarkers, parseTemplateMarkers, tagErrors } from './api-markers';
+import type { Marker, MarkerMatch } from './api-markers';
 
 function markersOf(matches: MarkerMatch[]) {
-    return matches.map((match) => ('marker' in match ? match.marker : match.errors));
+    return matches.flatMap((match): (Marker | string[])[] => {
+        if ('errors' in match) {
+            return [match.errors];
+        }
+
+        return 'marker' in match ? [match.marker] : [];
+    });
+}
+
+function experimentalOf(comment: string) {
+    return parseMarkers(comment).map((match) => ('experimental' in match ? match.experimental : match));
 }
 
 function errorsOf(comment: string): string[] {
@@ -238,5 +248,99 @@ describe('parseTemplateMarkers', () => {
         expect(template.slice(match.offset, match.offset + match.length)).toBe(
             '@bc-chnage BlockMoved version:v6.8.0 parent:sw_card',
         );
+    });
+});
+
+/**
+ * The grammar takes over the checks of `AnnotationTagTester` for the Administration, so each file has one validator.
+ * @behavior
+ * @see adr/2026-11-10-administration-public-api-snapshot.md
+ */
+describe('@experimental', () => {
+    /** @behavior */
+    it.each([
+        ['* @experimental stableVersion:v6.8.0 ', { version: 'v6.8.0' }],
+        [
+            '*\n * @experimental stableVersion:v6.9.0 feature:ADMIN_MIXIN_COMPOSABLES\n ',
+            { version: 'v6.9.0', feature: 'ADMIN_MIXIN_COMPOSABLES' },
+        ],
+        [' @experimental feature:SPATIAL_BASES stableVersion:v6.8.0 ', { version: 'v6.8.0', feature: 'SPATIAL_BASES' }],
+    ])('reads "%s"', (comment, experimental) => {
+        expect(experimentalOf(comment)).toEqual([experimental]);
+    });
+
+    /** @behavior */
+    it.each([
+        ['@experimental', '@experimental needs "stableVersion:vX.Y.Z".'],
+        ['@experimental feature:SPATIAL_BASES', '@experimental needs "stableVersion:vX.Y.Z".'],
+        [
+            '@experimental stableVersion:v6.8.0.0',
+            '"v6.8.0.0" is not a version of the form vX.Y.Z, for example v6.8.0.',
+        ],
+        [
+            '@experimental stableVersion:v6.8.0 feature:spatial_bases',
+            '"spatial_bases" is not a feature name in ALL_CAPS, for example ADMIN_MIXIN_COMPOSABLES.',
+        ],
+        [
+            '@experimental stableVersion:v6.8.0 feature:V6_8_0_0',
+            '"V6_8_0_0" is not a feature name in ALL_CAPS, for example ADMIN_MIXIN_COMPOSABLES.',
+        ],
+        [
+            '@experimental stableVersion:v6.8.0 owner:framework',
+            '@experimental has no key "owner", it takes: stableVersion, feature.',
+        ],
+        ['@experimantal stableVersion:v6.8.0', '"@experimantal" is not a tag, did you mean "@experimental"?'],
+        ['@experimental: stableVersion:v6.8.0', '"@experimental" must not be followed by ":".'],
+    ])('reports "%s"', (line, error) => {
+        expect(errorsOf(` * ${line}`)).toContain(error);
+    });
+
+    /** @behavior */
+    it('is no marker of the public API', () => {
+        expect(markersOf(parseMarkers('* @experimental stableVersion:v6.8.0 '))).toEqual([]);
+    });
+});
+
+/**
+ * A marker whose version is live is stale, as `AnnotationTagTester` decides for PHP.
+ * @behavior
+ * @see adr/2026-11-10-administration-public-api-snapshot.md
+ */
+describe('tagErrors', () => {
+    function staleErrorsOf(comment: string, liveVersion: string | undefined): string[] {
+        return parseMarkers(comment).flatMap((match) => tagErrors(match, liveVersion));
+    }
+
+    /** @behavior */
+    it.each([
+        ['v6.7.0', '6.7.9999999-dev', true],
+        ['v6.7.9999999', '6.7.9999999-dev', true],
+        ['v6.6.0', '6.7.9999999-dev', true],
+        ['v6.8.0', '6.7.9999999-dev', false],
+        ['v6.8.0', '6.8.0.0', true],
+        ['v6.8.1', '6.8.0.0', false],
+        ['v7.0.0', '6.8.9999999-dev', false],
+    ])('reads %s as released at %s: %s', (version, liveVersion, released) => {
+        const comment = [
+            ` @deprecated tag:${version} - Will be removed`,
+            ` @bc-change BecomesPrivate version:${version}`,
+            ` @experimental stableVersion:${version}`,
+        ].join('\n');
+        const error = `"${version}" is released already, so the marker is stale. Do what it announces and remove it.`;
+
+        expect(staleErrorsOf(comment, liveVersion)).toEqual(released ? [error, error, error] : []);
+    });
+
+    /** @behavior */
+    it('reports no released version without a live version', () => {
+        expect(staleErrorsOf(' @deprecated tag:v6.6.0 - Will be removed', undefined)).toEqual([]);
+    });
+
+    /** @behavior */
+    it('reports the format errors of a malformed marker', () => {
+        expect(staleErrorsOf(' @deprecated tag:v6.6', '6.7.9999999-dev')).toEqual([
+            '"v6.6" is not a version of the form vX.Y.Z, for example v6.8.0.',
+            DEPRECATED_TEXT_ERROR,
+        ]);
     });
 });

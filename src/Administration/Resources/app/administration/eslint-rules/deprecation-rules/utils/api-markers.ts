@@ -4,6 +4,8 @@
  * Grammar of the markers that announce a change to the public API of the Administration:
  * `@deprecated tag:vX.Y.Z - <text>` for an element that is removed or replaced, and
  * `@bc-change <Kind> version:vX.Y.Z [<key>:<value> ...]` for a planned change to an element that stays.
+ * It also reads `@experimental stableVersion:vX.Y.Z [feature:<FLAG>]`, which is no marker of the public API,
+ * because an experimental element is outside the backward compatibility promise.
  *
  * Only the format is checked here. Whether a marker sits on an element its kind fits, and whether it
  * describes a real change, needs the snapshot and is not part of this file.
@@ -48,7 +50,13 @@ export type Marker =
  * A marker or a near miss of one. `offset` and `length` locate its line in the text that was parsed,
  * starting at the `@`.
  */
-export type MarkerMatch = { offset: number; length: number } & ({ marker: Marker } | { errors: string[] });
+export type MarkerMatch = { offset: number; length: number } & ParsedTag;
+
+/** @private */
+export type ExperimentalMarker = { version: string; feature?: string };
+
+/** @private */
+export type ParsedTag = { marker: Marker } | { experimental: ExperimentalMarker } | { errors: string[] };
 
 // The name has to end at a space, so `@change="onChange"` in commented-out markup is not a tag.
 // It may also end at a stray ":" or ",", which is reported instead of letting `@deprecated:` pass as a plain comment.
@@ -60,6 +68,9 @@ const BECOMES_PRIVATE_TEXT = /^-[ \t]+will be @?private\b/i;
 const TEMPLATE_COMMENT = /\{#-?(?<twig>[\s\S]*?)-?#\}|<!--(?<html>[\s\S]*?)-->/dg;
 const VERSION = /^v\d+\.\d+\.\d+$/;
 const KEY_VALUE = /^(?<key>[A-Za-z]+):(?<value>.+)$/;
+// The feature names AnnotationTagTester accepts in PHP code
+const FEATURE_NAME = /^[A-Z]+(?:_[A-Z]+)*$/;
+const RELEASE_NUMBERS = /^v?(?<numbers>\d+(?:\.\d+)*)/;
 // One edit catches `@deprecate` and `@bc-chnage`, two would already report `@change` as a typo of `@bc-change`.
 const MAX_TYPO_DISTANCE = 1;
 
@@ -100,11 +111,11 @@ function textErrors(text: string): string[] {
         : ['@deprecated needs "- <text>" after the version, for example "- Use load instead".'];
 }
 
-function parseDeprecated(rest: string): Marker | string[] {
+function parseDeprecated(rest: string): ParsedTag {
     const { first = '', text = '' } = DEPRECATED_PARTS.exec(rest)?.groups ?? {};
 
     if (!first.startsWith('tag:')) {
-        return ['@deprecated needs "tag:vX.Y.Z" directly after the tag name.'];
+        return { errors: ['@deprecated needs "tag:vX.Y.Z" directly after the tag name.'] };
     }
 
     const version = first.slice('tag:'.length);
@@ -114,12 +125,14 @@ function parseDeprecated(rest: string): Marker | string[] {
     ];
 
     if (errors.length > 0) {
-        return errors;
+        return { errors };
     }
 
-    return BECOMES_PRIVATE_TEXT.test(text)
-        ? { tag: 'bc-change', kind: 'BecomesPrivate', version, parameters: {} }
-        : { tag: 'deprecated', version };
+    return {
+        marker: BECOMES_PRIVATE_TEXT.test(text)
+            ? { tag: 'bc-change', kind: 'BecomesPrivate', version, parameters: {} }
+            : { tag: 'deprecated', version },
+    };
 }
 
 function parameterErrors(kind: BcChangeKind, parameters: Record<string, string>): string[] {
@@ -170,7 +183,7 @@ function kindError(kind: string | undefined): string {
     return `"${kind}" is not a @bc-change kind, ${hint}`;
 }
 
-function parseBcChange(rest: string): Marker | string[] {
+function parseBcChange(rest: string): ParsedTag {
     const words = rest.split(/\s+/).filter(Boolean);
     // A first word of the form key:value means the kind was left out, so it is read as a key.
     const kind = words.length > 0 && !KEY_VALUE.test(words[0]) ? words[0] : undefined;
@@ -181,47 +194,80 @@ function parseBcChange(rest: string): Marker | string[] {
     errors.push(...(version === undefined ? ['@bc-change needs "version:vX.Y.Z".'] : versionErrors(version)));
 
     if (kind === undefined || !isBcChangeKind(kind)) {
-        return [
-            kindError(kind),
-            ...errors,
-        ];
+        return {
+            errors: [
+                kindError(kind),
+                ...errors,
+            ],
+        };
     }
 
     errors.push(...parameterErrors(kind, parameters));
 
-    return errors.length > 0 || version === undefined ? errors : { tag: 'bc-change', kind, version, parameters };
+    return errors.length > 0 || version === undefined
+        ? { errors }
+        : { marker: { tag: 'bc-change', kind, version, parameters } };
 }
 
-const TAG_PARSERS: Record<Marker['tag'], (rest: string) => Marker | string[]> = {
+function featureErrors(feature: string | undefined): string[] {
+    return feature === undefined || FEATURE_NAME.test(feature)
+        ? []
+        : [`"${feature}" is not a feature name in ALL_CAPS, for example ADMIN_MIXIN_COMPOSABLES.`];
+}
+
+function parseExperimental(rest: string): ParsedTag {
+    const {
+        entries: { stableVersion, feature, ...unknown },
+        errors,
+    } = readKeyValues(rest.split(/\s+/).filter(Boolean));
+    errors.push(
+        ...Object.keys(unknown).map((key) => `@experimental has no key "${key}", it takes: stableVersion, feature.`),
+        ...(stableVersion === undefined ? ['@experimental needs "stableVersion:vX.Y.Z".'] : versionErrors(stableVersion)),
+        ...featureErrors(feature),
+    );
+
+    if (errors.length > 0 || stableVersion === undefined) {
+        return { errors };
+    }
+
+    return { experimental: feature === undefined ? { version: stableVersion } : { version: stableVersion, feature } };
+}
+
+const TAG_PARSERS = {
     deprecated: parseDeprecated,
     'bc-change': parseBcChange,
-};
+    experimental: parseExperimental,
+} satisfies Record<string, (rest: string) => ParsedTag>;
 
-function isMarkerTag(name: string): name is Marker['tag'] {
+type TagName = keyof typeof TAG_PARSERS;
+
+function isTagName(name: string): name is TagName {
     return Object.hasOwn(TAG_PARSERS, name);
 }
 
-function parseMarkerTag(name: Marker['tag'], rest: string, stray: string | undefined): Marker | string[] {
+function parseKnownTag(name: TagName, rest: string, stray: string | undefined): ParsedTag {
     const result = TAG_PARSERS[name](rest);
 
     if (stray === undefined) {
         return result;
     }
 
-    return [
-        `"@${name}" must not be followed by "${stray}".`,
-        ...(Array.isArray(result) ? result : []),
-    ];
+    return {
+        errors: [
+            `"@${name}" must not be followed by "${stray}".`,
+            ...('errors' in result ? result.errors : []),
+        ],
+    };
 }
 
-function parseTagLine(name: string, rest: string, stray: string | undefined): Marker | string[] | null {
-    if (isMarkerTag(name)) {
-        return parseMarkerTag(name, rest, stray);
+function parseTagLine(name: string, rest: string, stray: string | undefined): ParsedTag | null {
+    if (isTagName(name)) {
+        return parseKnownTag(name, rest, stray);
     }
 
     const suggestion = nearMiss(name, Object.keys(TAG_PARSERS));
 
-    return suggestion ? [`"@${name}" is not a tag, did you mean "@${suggestion}"?`] : null;
+    return suggestion ? { errors: [`"@${name}" is not a tag, did you mean "@${suggestion}"?`] } : null;
 }
 
 /**
@@ -244,7 +290,7 @@ export function parseMarkers(comment: string): MarkerMatch[] {
         const start = line.indexOf('@');
         const position = { offset: match.index + start, length: line.trimEnd().length - start };
 
-        return [Array.isArray(result) ? { ...position, errors: result } : { ...position, marker: result }];
+        return [{ ...position, ...result }];
     });
 }
 
@@ -261,4 +307,43 @@ export function parseTemplateMarkers(template: string): MarkerMatch[] {
 
         return parseMarkers(content).map((marker) => ({ ...marker, offset: marker.offset + contentStart }));
     });
+}
+
+function releaseNumbers(version: string): number[] {
+    return (RELEASE_NUMBERS.exec(version)?.groups?.numbers ?? '').split('.').map(Number);
+}
+
+function versionOf(tag: ParsedTag): string | null {
+    if ('marker' in tag) {
+        return tag.marker.version;
+    }
+
+    return 'experimental' in tag ? tag.experimental.version : null;
+}
+
+// Numbers compare one by one, and a missing number counts as 0.
+function isReleased(version: string, liveVersion: string): boolean {
+    const target = releaseNumbers(version);
+    const live = releaseNumbers(liveVersion);
+    const length = Math.max(target.length, live.length);
+    const difference = Array.from({ length }, (_, i) => (target[i] ?? 0) - (live[i] ?? 0)).find((diff) => diff !== 0);
+
+    return difference === undefined || difference < 0;
+}
+
+/**
+ * @private
+ *
+ * The errors of a parsed tag, including a version that is released at `liveVersion`, like `6.7.9999999-dev`.
+ */
+export function tagErrors(tag: ParsedTag, liveVersion: string | undefined): string[] {
+    if ('errors' in tag) {
+        return tag.errors;
+    }
+
+    const version = versionOf(tag);
+
+    return liveVersion !== undefined && version !== null && isReleased(version, liveVersion)
+        ? [`"${version}" is released already, so the marker is stale. Do what it announces and remove it.`]
+        : [];
 }

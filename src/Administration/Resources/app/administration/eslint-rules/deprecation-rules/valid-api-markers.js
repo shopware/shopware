@@ -1,7 +1,8 @@
 /**
  * @sw-package framework
  *
- * Reports `@deprecated` and `@bc-change` markers that are not well-formed, and near misses of both tag names.
+ * Reports `@deprecated`, `@bc-change` and `@experimental` markers that are not well-formed, near misses of their
+ * tag names, and, with the option `liveVersion`, markers whose version is released already.
  * A malformed marker would otherwise stay a plain comment, and the change it announces would surface as an
  * unannounced break. See `technical-docs/11-code-quality/03-public-api-snapshot.md`.
  */
@@ -9,7 +10,7 @@
 const { createJiti } = require('jiti');
 
 // The grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS plugin.
-const { parseMarkers, parseTemplateMarkers } = createJiti(__filename)('./utils/api-markers.ts');
+const { parseMarkers, parseTemplateMarkers, tagErrors } = createJiti(__filename)('./utils/api-markers.ts');
 
 // `//`, `/*` and a `#!` shebang all open with two characters
 const COMMENT_OPENER_LENGTH = 2;
@@ -22,16 +23,26 @@ module.exports = {
             description: 'API markers have to follow the marker grammar',
             recommended: true,
         },
-        schema: [],
+        schema: [
+            {
+                type: 'object',
+                properties: {
+                    // The Shopware version that is live, like `6.7.9999999-dev`
+                    liveVersion: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        ],
     },
     create(context) {
         const sourceCode = context.sourceCode;
+        const { liveVersion } = context.options[0] ?? {};
 
         function report(matches, textStart) {
             matches.forEach((match) => {
                 const start = textStart + match.offset;
 
-                (match.errors ?? []).forEach((message) => {
+                tagErrors(match, liveVersion).forEach((message) => {
                     context.report({
                         loc: {
                             start: sourceCode.getLocFromIndex(start),

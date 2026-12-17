@@ -38,6 +38,7 @@ data
   resetTicket: any
   resetUser: any
   showInvitationModal: any
+  showLocalMfa: any
   sortBy: any
   user: any
 

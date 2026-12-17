@@ -8550,6 +8550,12 @@
             "extends": null,
             "blocks": []
         },
+        "sw-mfa-policy": {
+            "file": "module/sw-users-permissions/components/sw-mfa-policy",
+            "visibility": "private",
+            "extends": null,
+            "blocks": []
+        },
         "sw-modal": {
             "file": "app/component/base/sw-modal",
             "visibility": "private",
@@ -19565,6 +19571,15 @@
         "sw-landing-page-view": [
             "sw-landing-page-view"
         ],
+        "sw-local-mfa-policy": [
+            "sw-mfa-policy"
+        ],
+        "sw-local-mfa-policy__after": [
+            "sw-mfa-policy"
+        ],
+        "sw-local-mfa-policy__before": [
+            "sw-mfa-policy"
+        ],
         "sw-mail-header-footer-detail-basic-info": [
             "sw-mail-header-footer-create",
             "sw-mail-header-footer-detail"
@@ -24115,6 +24130,45 @@
             "app"
         ],
         "global.mfa.warning": [
+            "app"
+        ],
+        "global.mfaPolicy.admin": [
+            "app"
+        ],
+        "global.mfaPolicy.age": [
+            "app"
+        ],
+        "global.mfaPolicy.all": [
+            "app"
+        ],
+        "global.mfaPolicy.days": [
+            "app"
+        ],
+        "global.mfaPolicy.enroll": [
+            "app"
+        ],
+        "global.mfaPolicy.failed": [
+            "app"
+        ],
+        "global.mfaPolicy.help": [
+            "app"
+        ],
+        "global.mfaPolicy.hours": [
+            "app"
+        ],
+        "global.mfaPolicy.invalid": [
+            "app"
+        ],
+        "global.mfaPolicy.minutes": [
+            "app"
+        ],
+        "global.mfaPolicy.onboarding": [
+            "app"
+        ],
+        "global.mfaPolicy.title": [
+            "app"
+        ],
+        "global.mfaPolicy.unit": [
             "app"
         ],
         "global.notification-center.deleteModal.textConfirm": [

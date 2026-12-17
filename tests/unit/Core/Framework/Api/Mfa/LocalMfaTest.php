@@ -7,11 +7,14 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Api\Mfa\LocalMfa;
+use Shopware\Core\Framework\Api\Mfa\MfaPolicy;
+use Shopware\Core\Framework\Api\Mfa\MfaProof;
 use Shopware\Core\Framework\Api\Mfa\TotpAuthenticator;
 use Shopware\Core\Framework\Api\Mfa\TotpSecrets;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * @internal
@@ -30,7 +33,11 @@ class LocalMfaTest extends TestCase
             ['user_id' => Uuid::fromHexToBytes($reset), 'active' => 0],
         ]);
         $secrets = new TotpSecrets($connection, static fn () => throw new \LogicException(), random_bytes(32), null);
-        $mfa = new LocalMfa($connection, new MockClock(), new TotpAuthenticator(), $secrets, new NullLogger());
+        $clock = new MockClock();
+        $logger = new NullLogger();
+        $policy = new MfaPolicy($connection, $logger);
+        $proof = new MfaProof($connection, new RequestStack(), $clock);
+        $mfa = new LocalMfa($connection, $clock, new TotpAuthenticator(), $secrets, $logger, $policy, $proof);
         static::assertSame([$enabled => 'enabled', $reset => 'reset'], $mfa->states());
     }
 }

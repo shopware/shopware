@@ -1818,6 +1818,8 @@ The string can't carry a summary or error details, and a PHP tool that returns i
 The string helpers `success()`, `error()`, `requirePrivilege()`, `missingPrivilegesError()`, `invalidCriteriaError()`, `decodeJsonOrError()` and `executeWithDryRun()` of `McpToolResponse` are removed.
 Return a `Shopware\Core\Framework\Mcp\Result\McpToolResult` instead, built with the helper of the same name plus `Result`.
 Two helpers drop their `Error` suffix: `invalidCriteriaError()` becomes `invalidCriteriaResult()` and `missingPrivilegesError()` becomes `missingPrivilegesResult()`.
+`formatWriteEvents()` is removed as well.
+Call `formatWriteResults()` instead, which takes only the written event and reports the operation of every record (`insert`, `update` or `delete`) instead of one label for all of them.
 
 ```php
 // Before

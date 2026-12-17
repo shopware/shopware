@@ -1429,7 +1429,8 @@
         "reset": "Reset",
         "empty": {
           "headline": "No items match the filters",
-          "description": "Remove a filter or reset the view to see more items."
+          "description": "Remove a filter or reset the view to see more items.",
+          "descriptionSavedView": "Remove a filter to see more items."
         }
       },
       "columns": {

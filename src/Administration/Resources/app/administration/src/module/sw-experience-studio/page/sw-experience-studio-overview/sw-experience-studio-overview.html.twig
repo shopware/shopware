@@ -109,23 +109,7 @@
                     </template>
                 </mt-empty-state>
 
-                <mt-empty-state
-                    v-else-if="page.total === 0 && list.hasFilter"
-                    class="sw-experience-studio-overview__no-match"
-                    icon="regular-filter"
-                    :headline="$t('sw-experience-studio.overview.filter.empty.headline')"
-                    :description="$t('sw-experience-studio.overview.filter.empty.description')"
-                >
-                    <template #button>
-                        <mt-button
-                            variant="secondary"
-                            @click="resetView"
-                        >
-                            {{ $t('sw-experience-studio.overview.filter.reset') }}
-                        </mt-button>
-                    </template>
-                </mt-empty-state>
-
+                <!-- A search that finds nothing always offers to search all items, also in a list with filters. -->
                 <mt-empty-state
                     v-else-if="page.total === 0 && list.search !== ''"
                     class="sw-experience-studio-overview__nothing-found"
@@ -134,15 +118,48 @@
                     :description="$t('sw-experience-studio.overview.nothingFound.description', { view: heading, search: list.search })"
                 >
                     <template
-                        v-if="showSearchAllItems"
+                        v-if="showSearchAllItems || list.isViewChanged"
+                        #button
+                    >
+                        <div class="sw-experience-studio-overview__empty-actions">
+                            <mt-button
+                                v-if="showSearchAllItems"
+                                class="sw-experience-studio-overview__search-all"
+                                variant="secondary"
+                                @click="searchAllItems"
+                            >
+                                {{ $t('sw-experience-studio.overview.nothingFound.searchAll') }}
+                            </mt-button>
+                            <mt-button
+                                v-if="list.isViewChanged"
+                                class="sw-experience-studio-overview__reset"
+                                variant="secondary"
+                                @click="resetView"
+                            >
+                                {{ $t('sw-experience-studio.overview.filter.reset') }}
+                            </mt-button>
+                        </div>
+                    </template>
+                </mt-empty-state>
+
+                <!-- Reset only when it changes something: an unchanged saved view keeps its own filters. -->
+                <mt-empty-state
+                    v-else-if="page.total === 0 && list.hasFilter"
+                    class="sw-experience-studio-overview__no-match"
+                    icon="regular-filter"
+                    :headline="$t('sw-experience-studio.overview.filter.empty.headline')"
+                    :description="$t(`sw-experience-studio.overview.filter.empty.${list.isViewChanged ? 'description' : 'descriptionSavedView'}`)"
+                >
+                    <template
+                        v-if="list.isViewChanged"
                         #button
                     >
                         <mt-button
-                            class="sw-experience-studio-overview__search-all"
+                            class="sw-experience-studio-overview__reset"
                             variant="secondary"
-                            @click="searchAllItems"
+                            @click="resetView"
                         >
-                            {{ $t('sw-experience-studio.overview.nothingFound.searchAll') }}
+                            {{ $t('sw-experience-studio.overview.filter.reset') }}
                         </mt-button>
                     </template>
                 </mt-empty-state>

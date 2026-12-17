@@ -23,6 +23,14 @@
         overflow: auto;
     }
 
+    // The buttons of an empty list side by side: search all items, and reset the view.
+    &__empty-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: var(--scale-size-8);
+    }
+
     // Below the list, so it stays visible while the list scrolls.
     &__pagination {
         flex: none;

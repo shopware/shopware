@@ -624,6 +624,7 @@ keys
   sw-experience-studio.overview.emptyValue.sign
   sw-experience-studio.overview.emptyValue.text
   sw-experience-studio.overview.filter.empty.description
+  sw-experience-studio.overview.filter.empty.descriptionSavedView
   sw-experience-studio.overview.filter.empty.headline
   sw-experience-studio.overview.filter.kind
   sw-experience-studio.overview.filter.label

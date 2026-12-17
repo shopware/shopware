@@ -1429,7 +1429,8 @@
         "reset": "Zurücksetzen",
         "empty": {
           "headline": "Keine Einträge passen zu den Filtern",
-          "description": "Entferne einen Filter oder setze die Ansicht zurück, um mehr Einträge zu sehen."
+          "description": "Entferne einen Filter oder setze die Ansicht zurück, um mehr Einträge zu sehen.",
+          "descriptionSavedView": "Entferne einen Filter, um mehr Einträge zu sehen."
         }
       },
       "columns": {

@@ -9,9 +9,9 @@ use Shopware\Core\Framework\Validation\BuildValidationEvent;
 use Shopware\Core\Framework\Validation\DataBag\DataBag;
 use Shopware\Core\Framework\Validation\DataValidationDefinition;
 use Shopware\Core\Framework\Validation\DataValidationFactoryInterface;
-use Shopware\Core\Framework\Validation\Email\EmailConstraints;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Symfony\Component\Validator\Constraints\Email;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Regex;
@@ -72,8 +72,12 @@ class RevocationRequestFormValidationFactory implements DataValidationFactoryInt
                 new Regex(pattern: ContactFormValidationFactory::DOMAIN_NAME_REGEX, match: false),
                 new Length(min: 0, max: CustomerDefinition::MAX_LENGTH_LAST_NAME)
             )
-            ->add('email', ...EmailConstraints::required())
-            ->add('email', new Length(min: 0, max: self::EMAIL_MAX_LENGTH))
+            ->add(
+                'email',
+                new NotBlank(),
+                new Email(),
+                new Length(min: 0, max: self::EMAIL_MAX_LENGTH)
+            )
             ->add(
                 'contractNumber',
                 new NotBlank(),

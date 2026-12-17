@@ -21,7 +21,6 @@ use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\DataValidationDefinition;
 use Shopware\Core\Framework\Validation\DataValidator;
-use Shopware\Core\Framework\Validation\Email\EmailConstraints;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\NoContentResponse;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -29,6 +28,8 @@ use Shopware\Core\System\SalesChannel\StoreApiResponse;
 use Shopware\Core\System\SalesChannel\SuccessResponse;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Validator\Constraints\Email;
+use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('after-sales')]
@@ -143,7 +144,7 @@ class NewsletterUnsubscribeRoute extends AbstractNewsletterUnsubscribeRoute
     private function getOptOutValidation(): DataValidationDefinition
     {
         $definition = new DataValidationDefinition('newsletter_recipient.opt_out');
-        $definition->add('email', ...EmailConstraints::required());
+        $definition->add('email', new NotBlank(), new Email());
 
         return $definition;
     }

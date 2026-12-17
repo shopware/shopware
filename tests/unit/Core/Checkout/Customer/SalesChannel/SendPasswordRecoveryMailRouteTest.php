@@ -29,8 +29,6 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Validator\Constraint;
-use Symfony\Component\Validator\Constraints\Email;
-use Symfony\Component\Validator\Validation;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -85,28 +83,6 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
 
         static::assertNull($expectedMessage);
         static::assertSame(200, $response->getStatusCode());
-    }
-
-    public function testInvalidRecoveryEmailUsesDefaultValidationMessage(): void
-    {
-        $route = new SendPasswordRecoveryMailRoute(
-            new CustomerAccountLookup(StaticEntityRepository::of(CustomerCollection::class)),
-            new EventDispatcher(),
-            new DataValidator(Validation::createValidator()),
-            new RequestStack(),
-            static::createStub(RateLimiter::class),
-            new ExtensionDispatcher(new EventDispatcher()),
-            static::createStub(CustomerRecoveryService::class),
-        );
-
-        try {
-            $route->sendRecoveryMail(new RequestDataBag(['email' => 'invalid']), $this->context, validateStorefrontUrl: false);
-            static::fail('Expected invalid email to be rejected.');
-        } catch (ConstraintViolationException $exception) {
-            $violations = $exception->getViolations('/email');
-            static::assertCount(1, $violations);
-            static::assertSame((new Email())->message, $violations->get(0)->getMessageTemplate());
-        }
     }
 
     public function testStartsTheRecoveryForTheCustomerFoundByEmail(): void

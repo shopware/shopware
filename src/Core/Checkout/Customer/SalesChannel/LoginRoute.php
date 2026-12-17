@@ -14,12 +14,13 @@ use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
-use Shopware\Core\Framework\Validation\Email\EmailConstraints;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\ContextTokenResponse;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Validator\Constraints\Email;
+use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 #[Package('checkout')]
@@ -60,7 +61,7 @@ class LoginRoute extends AbstractLoginRoute
         EmailIdnConverter::encodeDataBag($data, $field);
         $email = (string) $data->get($field);
         $trimmedEmail = mb_trim($email);
-        if ($this->validator->validate($trimmedEmail, EmailConstraints::required())->count() > 0) {
+        if ($this->validator->validate($trimmedEmail, [new NotBlank(), new Email()])->count() > 0) {
             throw CustomerException::badCredentials();
         }
 

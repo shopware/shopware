@@ -5,8 +5,9 @@ namespace Shopware\Core\Checkout\Customer\Validation;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\DataValidationDefinition;
 use Shopware\Core\Framework\Validation\DataValidationFactoryInterface;
-use Shopware\Core\Framework\Validation\Email\EmailConstraints;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Symfony\Component\Validator\Constraints\Email;
+use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Type;
 
 #[Package('checkout')]
@@ -52,7 +53,7 @@ class CustomerValidationFactory implements DataValidationFactoryInterface
     private function addConstraints(DataValidationDefinition $definition): void
     {
         $definition
-            ->add('email', ...EmailConstraints::required('VIOLATION::INVALID_EMAIL_FORMAT_ERROR'))
+            ->add('email', new NotBlank(), new Email(null, 'VIOLATION::INVALID_EMAIL_FORMAT_ERROR'))
             ->add('active', new Type('boolean'));
     }
 

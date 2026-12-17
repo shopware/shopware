@@ -3,10 +3,14 @@
 namespace Shopware\Tests\Integration\Core\Framework\Api\Controller;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\LockWaitTimeoutException;
 use OTPHP\TOTP;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Mfa\LocalMfa;
 use Shopware\Core\Framework\Api\Mfa\ResetMfaCommand;
+use Shopware\Core\Framework\Api\OAuth\RefreshTokenRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
@@ -56,7 +60,8 @@ class LocalMfaTest extends TestCase
         $client = $this->getBrowser(false);
         $token = $this->login([])['access_token'];
         $client->jsonRequest('POST', $url, [], ['HTTP_AUTHORIZATION' => 'Bearer ' . $token]);
-        static::assertFalse($client->getResponse()->isSuccessful());
+        static::assertSame(Response::HTTP_FORBIDDEN, $client->getResponse()->getStatusCode());
+        static::assertArrayNotHasKey($target->getUserId(), static::getContainer()->get(LocalMfa::class)->states());
         $user = TestUser::createNewTestUser($connection);
         $token = $this->login(['scope' => 'user-verified', 'username' => $user->getName(), 'password' => $user->getPassword()])['access_token'];
         $client->jsonRequest('POST', $url, [], ['HTTP_AUTHORIZATION' => 'Bearer ' . $token]);
@@ -96,7 +101,33 @@ class LocalMfaTest extends TestCase
         static::assertSame('mfa_required', $this->login([])['error']);
     }
 
-    public function testEncryptedCredentialCanBeImportedByTheSecretStore(): void
+    public function testRefreshValidationLocksTheTokenUntilRotationFinishes(): void
+    {
+        $params = static::getContainer()->get(Connection::class)->getParams();
+        $reader = DriverManager::getConnection($params);
+        $other = DriverManager::getConnection($params);
+        $token = Uuid::randomHex();
+        try {
+            $other->executeStatement('SET SESSION innodb_lock_wait_timeout = 1');
+            $other->insert('refresh_token', [
+                'id' => Uuid::randomBytes(),
+                'user_id' => $other->fetchOne('SELECT id FROM user WHERE username = ?', ['admin']),
+                'token_id' => $token,
+                'issued_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                'expires_at' => (new \DateTimeImmutable('+1 hour'))->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+            ]);
+            $reader->beginTransaction();
+            static::assertFalse((new RefreshTokenRepository($reader))->isRefreshTokenRevoked($token));
+            $this->expectException(LockWaitTimeoutException::class);
+            $other->delete('refresh_token', ['token_id' => $token]);
+        } finally {
+            $reader->close();
+            $other->delete('refresh_token', ['token_id' => $token]);
+            $other->close();
+        }
+    }
+
+    public function testEncryptedCredentialUsesExpectedLegacyFormat(): void
     {
         $setup = $this->login(['mfa_action' => 'setup']);
         static::assertNotSame('', $setup['secret']);

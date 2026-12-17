@@ -21,6 +21,13 @@ final class TotpSecrets
     ) {
     }
 
+    public function ensureAvailable(): void
+    {
+        if (\strlen($this->appSecret) < 32) {
+            throw ApiException::mfaChallenge('mfa_unavailable');
+        }
+    }
+
     public function put(string $id, #[\SensitiveParameter] string $secret, bool $pending): void
     {
         $nonce = random_bytes(\SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
@@ -63,9 +70,7 @@ final class TotpSecrets
 
     private function key(): string
     {
-        if (\strlen($this->appSecret) < 32) {
-            throw ApiException::mfaChallenge('mfa_unavailable');
-        }
+        $this->ensureAvailable();
 
         return Hasher::hashSecretBinary('admin-auth:' . $this->appSecret);
     }

@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Api\Mfa\LocalMfa;
+use Shopware\Core\Framework\Api\Mfa\MfaChallenge;
 use Shopware\Core\Framework\Api\Mfa\TotpAuthenticator;
 use Shopware\Core\Framework\Api\Mfa\TotpSecrets;
 use Shopware\Core\Framework\Log\Package;
@@ -20,6 +21,16 @@ use Symfony\Component\Clock\MockClock;
 #[CoversClass(LocalMfa::class)]
 class LocalMfaTest extends TestCase
 {
+    public function testResetWithWeakKeyCannotChangeTheFactorOrRevokeSessions(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('transactional');
+        $secrets = new TotpSecrets($connection, 'too-short');
+        $mfa = new LocalMfa($connection, new MockClock(), new TotpAuthenticator(), $secrets, new NullLogger());
+        $this->expectExceptionObject(new MfaChallenge('mfa_unavailable'));
+        $mfa->reset(Uuid::randomHex(), null);
+    }
+
     public function testStateListingOnlyExposesEnrollmentStatus(): void
     {
         $connection = static::createStub(Connection::class);

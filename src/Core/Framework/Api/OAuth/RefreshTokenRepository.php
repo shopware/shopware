@@ -72,13 +72,11 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface
      */
     public function isRefreshTokenRevoked($tokenId): bool
     {
-        $refreshToken = $this->connection->createQueryBuilder()
-            ->select('token_id')
-            ->from('refresh_token')
-            ->where('token_id = :tokenId')
-            ->setParameter('tokenId', $tokenId)
-            ->executeQuery()
-            ->fetchAssociative();
+        // Keep the row locked through rotation so a concurrent MFA reset revokes the successor too.
+        $refreshToken = $this->connection->fetchAssociative(
+            'SELECT token_id FROM refresh_token WHERE token_id = ? FOR UPDATE',
+            [$tokenId]
+        );
 
         $this->cleanUpExpiredRefreshTokens();
 

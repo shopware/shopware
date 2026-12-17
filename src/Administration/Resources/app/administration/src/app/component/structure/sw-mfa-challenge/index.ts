@@ -19,11 +19,11 @@ Shopware.Component.register('sw-mfa-challenge', {
     },
 
     created() {
-        this.loginService.setMfaHandler((prompt: MfaPrompt) => this.ask(prompt));
+        this.loginService.setMfaHandler?.((prompt: MfaPrompt) => this.ask(prompt));
     },
 
     beforeUnmount() {
-        this.loginService.setMfaHandler(null);
+        this.loginService.setMfaHandler?.(null);
         this.close('');
     },
 

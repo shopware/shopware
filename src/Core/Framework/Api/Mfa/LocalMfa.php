@@ -71,6 +71,7 @@ class LocalMfa
             if (!$this->validTicket($state['reset_hash'], (int) $state['reset_until'], $ticket, $now)) {
                 throw ApiException::mfaChallenge('mfa_reset_required');
             }
+            $this->secrets->ensureAvailable();
             // Keep the account locked if this setup is abandoned or expires.
             $this->update($id, ['reset_until' => 0]);
             $this->begin($id, $state['username'], $now);
@@ -93,6 +94,8 @@ class LocalMfa
 
     public function reset(string $id, ?string $actor): string
     {
+        $this->secrets->ensureAvailable();
+
         return $this->connection->transactional(function () use ($id, $actor): string {
             $this->lock($id);
             $token = bin2hex(random_bytes(24));

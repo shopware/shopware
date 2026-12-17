@@ -1,6 +1,9 @@
 {
   "sw-login": {
     "mfa": {
+      "mfa_expired": "Die Einrichtung ist abgelaufen. Starte erneut oder fordere ein neues Ticket bei Deiner Administration an.",
+      "mfa_throttled": "Zu viele falsche Codes. Warte fünf Minuten und versuche es erneut.",
+      "mfa_unavailable": "Deine Authenticator-App konnte nicht überprüft werden. Wende Dich an Deine Administration.",
       "cancel": "Abbrechen",
       "title": "Authenticator-App",
       "column": "Lokale MFA",

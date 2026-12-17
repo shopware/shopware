@@ -65,6 +65,9 @@
                                 "type": "string",
                                 "enum": ["administration"]
                             },
+                            "scope": {
+                                "$ref": "#/components/schemas/OAuthScopes"
+                            },
                             "scopes": {
                                 "$ref": "#/components/schemas/OAuthScopes"
                             },
@@ -82,7 +85,6 @@
                         },
                         "required": [
                             "client_id",
-                            "scopes",
                             "username",
                             "password"
                         ]

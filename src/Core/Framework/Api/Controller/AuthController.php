@@ -47,7 +47,7 @@ class AuthController extends AbstractController
         $psr7Request = $this->psrHttpFactory->createRequest($request);
         $psr7Response = $this->psrHttpFactory->createResponse($response);
 
-        if ($request->request->getString('grant_type') === 'password') {
+        if (\in_array($request->request->getString('grant_type'), ['password', 'refresh_token'], true)) {
             $this->connection->beginTransaction();
             try {
                 $response = $this->authorizationServer->respondToAccessTokenRequest($psr7Request, $psr7Response);

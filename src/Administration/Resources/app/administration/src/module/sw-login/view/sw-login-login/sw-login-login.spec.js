@@ -98,6 +98,27 @@ describe('module/sw-login/view/sw-login-login/sw-login-login.spec.js', () => {
         expect(wrapper.vm).toBeTruthy();
     });
 
+    it('stops loading silently when the challenge is cancelled', async () => {
+        wrapper = await createWrapper(false);
+        wrapper.vm.loginService.loginByUsername = jest.fn().mockRejectedValue(new DOMException('Cancelled', 'AbortError'));
+        await wrapper.get('.sw-login-login').trigger('submit');
+        await flushPromises();
+        expect(wrapper.emitted('is-not-loading')).toBeTruthy();
+        expect(wrapper.emitted('login-error')).toBeFalsy();
+    });
+
+    it('reports an expired ticket and allows a new attempt', async () => {
+        wrapper = await createWrapper(false);
+        wrapper.vm.loginService.loginByUsername = jest
+            .fn()
+            .mockRejectedValue({ response: { data: { error: 'mfa_expired' } } });
+        const notify = jest.spyOn(wrapper.vm, 'createNotificationError').mockImplementation(() => {});
+        await wrapper.get('.sw-login-login').trigger('submit');
+        await flushPromises();
+        expect(wrapper.emitted('is-not-loading')).toBeTruthy();
+        expect(notify).toHaveBeenCalledWith({ message: '["sw-login.mfa.mfa_expired"]' });
+    });
+
     it('should show a warning if the login is rate limited', async () => {
         wrapper = await createWrapper(false);
         jest.useFakeTimers();

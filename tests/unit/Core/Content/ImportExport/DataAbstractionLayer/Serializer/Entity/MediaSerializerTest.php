@@ -8,6 +8,7 @@ use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Entity\Me
 use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Entity\MediaSerializerSubscriber;
 use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Field\FieldSerializer;
 use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\SerializerRegistry;
+use Shopware\Core\Content\ImportExport\ImportExportException;
 use Shopware\Core\Content\ImportExport\Struct\Config;
 use Shopware\Core\Content\Media\File\FileSaver;
 use Shopware\Core\Content\Media\File\MediaFile;
@@ -190,5 +191,54 @@ class MediaSerializerTest extends TestCase
 
         $writtenResult = new EntityWriteResult($result['id'], $result, MediaDefinition::ENTITY_NAME, 'insert');
         $eventDispatcher->dispatch(new EntityWrittenEvent(MediaDefinition::ENTITY_NAME, [$writtenResult], $context), 'media.written');
+    }
+
+    public function testAnUnknownAiOriginFailsTheRowWithoutDownloadingTheFile(): void
+    {
+        $mediaDefinition = new MediaDefinition();
+        $mediaDefinition->compile(static::createStub(DefinitionInstanceRegistry::class));
+
+        $mediaService = $this->createMock(MediaService::class);
+        $mediaService->expects($this->never())->method('fetchFile');
+
+        $mediaSerializer = new MediaSerializer(
+            $mediaService,
+            static::createStub(FileSaver::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class)
+        );
+        $mediaSerializer->setRegistry(new SerializerRegistry([], [new FieldSerializer()]));
+
+        $result = $mediaSerializer->deserialize(new Config([], [], []), $mediaDefinition, [
+            'url' => 'http://172.16.11.80/shopware-logo.png',
+            'aiOrigin' => 'AI_GENERATED',
+        ]);
+        $result = \is_array($result) ? $result : iterator_to_array($result);
+
+        static::assertInstanceOf(ImportExportException::class, $result['_error']);
+        static::assertSame(ImportExportException::DESERIALIZE_FAILED, $result['_error']->getErrorCode());
+    }
+
+    public function testAnEmptyAiOriginIsImportedAsNone(): void
+    {
+        $mediaDefinition = new MediaDefinition();
+        $mediaDefinition->compile(static::createStub(DefinitionInstanceRegistry::class));
+
+        $mediaSerializer = new MediaSerializer(
+            static::createStub(MediaService::class),
+            static::createStub(FileSaver::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class)
+        );
+        $mediaSerializer->setRegistry(new SerializerRegistry([], [new FieldSerializer()]));
+
+        $result = $mediaSerializer->deserialize(new Config([], [], []), $mediaDefinition, [
+            'id' => Uuid::randomHex(),
+            'aiOrigin' => '',
+        ]);
+        $result = \is_array($result) ? $result : iterator_to_array($result);
+
+        static::assertArrayNotHasKey('_error', $result);
+        static::assertNull($result['aiOrigin'] ?? null);
     }
 }

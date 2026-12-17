@@ -131,16 +131,16 @@ describe('src/app/component/media/sw-media-upload-v2', () => {
         });
     });
 
-    /**
-     * The media upload accepted only images, so PDF files could not be selected.
-     * @regression
-     * @see https://github.com/shopware/shopware/issues/806
-     */
     /** @characterization */
     it('starts the C2PA SDK in the background, so the AI origin of a first upload is detected without waiting', () => {
         expect(startC2pa).toHaveBeenCalled();
     });
 
+    /**
+     * The media upload accepted only images, so PDF files could not be selected.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/806
+     */
     it('should contain the default accept value', async () => {
         expect(fileInput.attributes().accept).toBe('*/*');
     });

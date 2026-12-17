@@ -61,6 +61,13 @@ class MediaSerializer extends AbstractMediaSerializer implements ResetInterface
         $deserialized = parent::deserialize($config, $definition, $entity);
         $deserialized = \is_array($deserialized) ? $deserialized : iterator_to_array($deserialized);
 
+        $aiOrigin = isset($deserialized['aiOrigin']) ? (string) $deserialized['aiOrigin'] : null;
+        if ($aiOrigin !== null && MediaAiOrigin::tryFrom($aiOrigin) === null) {
+            $deserialized['_error'] = ImportExportException::deserializationFailed('aiOrigin', $aiOrigin, MediaAiOrigin::class);
+
+            return $deserialized;
+        }
+
         $url = $entity['url'] ?? null;
 
         if ($url === null || $url === '') {
@@ -130,7 +137,7 @@ class MediaSerializer extends AbstractMediaSerializer implements ResetInterface
             }
         }
 
-        $mediaFile->setAiOrigin(MediaAiOrigin::tryFrom((string) ($deserialized['aiOrigin'] ?? '')));
+        $mediaFile->setAiOrigin($aiOrigin !== null ? MediaAiOrigin::from($aiOrigin) : null);
 
         $this->cacheMediaFiles[(string) $deserialized['id']] = [
             'media' => $mediaFile,

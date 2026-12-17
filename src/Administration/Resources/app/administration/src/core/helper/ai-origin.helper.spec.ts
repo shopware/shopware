@@ -5,13 +5,15 @@ import { readFileSync } from 'fs';
 import type * as FileSystem from 'fs';
 import { join } from 'path';
 import type * as Util from 'util';
+import type * as C2paUtilities from '@contentauth/c2pa-utilities';
 import type * as C2paWasm from '@contentauth/c2pa-wasm';
 import type { C2pa } from '@contentauth/c2pa-web';
 import detectAiOrigin from './ai-origin.helper';
 
 /**
  * Jest has no web worker, which the C2PA SDK runs in.
- * The reader therefore uses the SDK's WebAssembly binding directly, so the manifests are still read by the SDK's code.
+ * The reader therefore uses the SDK's WebAssembly binding directly, so the manifests are still read by the SDK's code,
+ * with the settings that the SDK's own `Context` serializes for it.
  */
 jest.mock('@contentauth/c2pa-web', () => {
     // browsers have these, the jsdom of Jest does not
@@ -24,19 +26,19 @@ jest.mock('@contentauth/c2pa-web', () => {
 
     return {
         createC2pa: jest.fn(() => Promise.resolve({})),
-        Context: class {
-            constructor(public settings: unknown) {}
-        },
+        Context: jest.requireActual<typeof C2paUtilities>('@contentauth/c2pa-utilities').Context,
         Reader: {
-            fromBlob: jest.fn(async (_c2pa: unknown, format: string, blob: Blob) => {
+            fromBlob: jest.fn(async (_c2pa: unknown, format: string, blob: Blob, context: C2paUtilities.Context) => {
                 const bytes = await new Promise<ArrayBuffer>((resolve) => {
                     const fileReader = new FileReader();
                     fileReader.onload = () => resolve(fileReader.result as ArrayBuffer);
                     fileReader.readAsArrayBuffer(blob);
                 });
 
+                const settings = await context.toJson();
+
                 try {
-                    const reader = await wasm.WasmReader.fromBytes(format, new Uint8Array(bytes));
+                    const reader = await wasm.WasmReader.fromBytes(format, new Uint8Array(bytes), settings);
 
                     return {
                         manifestStore: () => Promise.resolve(JSON.parse(reader.json()) as unknown),
@@ -100,9 +102,21 @@ describe('src/core/helper/ai-origin.helper', () => {
         await detectAiOrigin(file);
 
         // eslint-disable-next-line @typescript-eslint/unbound-method -- the mocked static method is only inspected, not called
-        expect(Reader.fromBlob).toHaveBeenLastCalledWith({}, 'image/jpeg', file, {
-            settings: { verify: { remoteManifestFetch: false }, core: { decodeIdentityAssertions: false } },
+        const context = jest.mocked(Reader.fromBlob).mock.lastCall?.[3] as C2paUtilities.Context;
+        expect(JSON.parse(await context.toJson())).toMatchObject({
+            verify: { remote_manifest_fetch: false },
+            core: { decode_identity_assertions: false },
         });
+    });
+
+    /** @characterization */
+    it('uses a setting name that the core SDK knows for not decoding identity assertions', () => {
+        const { WasmContext } = jest.requireActual<typeof C2paWasm>('@contentauth/c2pa-wasm');
+
+        // the core SDK ignores an unknown name, but checks the type of a setting it knows
+        expect(() => new WasmContext(JSON.stringify({ core: { decodeIdentityAssertions: 'no' } }))).not.toThrow();
+        expect(() => new WasmContext(JSON.stringify({ core: { decode_identity_assertions: 'no' } }))).toThrow();
+        expect(() => new WasmContext(JSON.stringify({ core: { decode_identity_assertions: false } }))).not.toThrow();
     });
 
     /** @characterization */

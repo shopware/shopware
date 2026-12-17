@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\ContentSystem\Api;
 
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationList;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -9,7 +10,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * Body of the layout write action. Each row names the live revision it replaces in `expectedHeadRevisionId`, or
  * `null` to create the layout from `fields`. A layout appears in one row only: a second row would read the state the
- * first one wrote.
+ * first one wrote. A row's `rootAssociations` replaces the layout's list as it is; nothing is derived from `layout`.
  *
  * `fields` admits only the layout's own scalar columns: an association would let the write scope reach the `layout`
  * column of another layout past its row lock and token.
@@ -20,7 +21,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class ContentLayoutWriteRequest
 {
     /**
-     * @param list<array{id: string, expectedHeadRevisionId: string|null, layout: list<mixed>, fields?: array{name?: string, version?: string, rootSource?: string}}> $rows
+     * @param list<array{id: string, expectedHeadRevisionId: string|null, layout: list<mixed>, rootAssociations: list<string>, fields?: array{name?: string, version?: string, rootSource?: string}}> $rows
      */
     public function __construct(
         #[Assert\Count(min: 1)]
@@ -31,6 +32,7 @@ final readonly class ContentLayoutWriteRequest
                     'id' => [new Assert\NotNull(), new Assert\Type('string'), new Assert\Regex('/' . Uuid::VALID_PATTERN . '/D')],
                     'expectedHeadRevisionId' => new Assert\Required([new Assert\Type('string'), new Assert\Regex('/' . Uuid::VALID_PATTERN . '/D')]),
                     'layout' => [new Assert\NotNull(), new Assert\Type('array')],
+                    'rootAssociations' => [new Assert\NotNull(), new RootAssociationList()],
                     'fields' => new Assert\Optional([
                         new Assert\Type('array'),
                         new Assert\Collection(

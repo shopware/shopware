@@ -57,6 +57,7 @@ readonly class ContentLayoutDraftController
         return new JsonResponse([
             'draft' => LayoutDraftNormalizer::draft($result['draft']),
             'layout' => $this->treeCodec->encode($result['layout']),
+            'rootAssociations' => $result['rootAssociations'],
         ]);
     }
 

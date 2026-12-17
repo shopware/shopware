@@ -47,10 +47,11 @@ readonly class LayoutRevisionStore
     }
 
     /**
-     * The live revision and whether the `layout` column still holds its tree; `null` when no layout has this id.
-     * Revisions are encoded like the column, so the column holds the tree published to it byte for byte, and a
-     * different checksum means a write that bypassed publishing. `writtenAt` is when the layout row was last
-     * written, so the column's state dates from its last edit rather than from the layout's creation.
+     * The live revision and whether the layout row still holds its state, its tree and its root associations;
+     * `null` when no layout has this id. Revisions are encoded like the columns, so the row holds the state
+     * published to it byte for byte, and a different checksum means a write that bypassed publishing. `writtenAt` is
+     * when the layout row was last written, so the row's state dates from its last edit rather than from the
+     * layout's creation.
      *
      * @return array{revisionId: string|null, current: bool, writtenAt: \DateTimeImmutable, checksum: string}|null
      */
@@ -69,16 +70,20 @@ readonly class LayoutRevisionStore
     public function publications(array $layoutIds): array
     {
         $rows = $this->connection->fetchAllAssociative(
-            <<<'SQL'
-                SELECT LOWER(HEX(`layout`.`id`)) AS `layout_id`,
-                    LOWER(HEX(`live`.`id`)) AS `revision_id`,
-                    SHA2(`live`.`layout`, 256) = SHA2(`layout`.`layout`, 256) AS `current`,
-                    SHA2(`layout`.`layout`, 256) AS `checksum`,
-                    COALESCE(`layout`.`updated_at`, `layout`.`created_at`) AS `written_at`
-                FROM `content_layout` `layout`
-                LEFT JOIN `content_layout_revision` `live` ON `live`.`live_content_layout_id` = `layout`.`id`
-                WHERE `layout`.`id` IN (:ids)
-                SQL,
+            \sprintf(
+                <<<'SQL'
+                    SELECT LOWER(HEX(`layout`.`id`)) AS `layout_id`,
+                        LOWER(HEX(`live`.`id`)) AS `revision_id`,
+                        %1$s = %2$s AS `current`,
+                        %2$s AS `checksum`,
+                        COALESCE(`layout`.`updated_at`, `layout`.`created_at`) AS `written_at`
+                    FROM `content_layout` `layout`
+                    LEFT JOIN `content_layout_revision` `live` ON `live`.`live_content_layout_id` = `layout`.`id`
+                    WHERE `layout`.`id` IN (:ids)
+                    SQL,
+                $this->stateChecksum('live'),
+                $this->stateChecksum('layout'),
+            ),
             ['ids' => Uuid::fromHexToBytesList($layoutIds)],
             ['ids' => ArrayParameterType::BINARY],
         );
@@ -98,20 +103,24 @@ readonly class LayoutRevisionStore
     }
 
     /**
-     * The checksum of the `layout` column when it does not hold the tree of `$revisionId` byte for byte, `null`
-     * when it does.
+     * The checksum of the layout row's state when it does not hold the tree and root associations of `$revisionId`
+     * byte for byte, `null` when it does.
      */
     public function divergentLayoutChecksum(string $layoutId, string $revisionId): ?string
     {
         $row = $this->connection->fetchAssociative(
-            <<<'SQL'
-                SELECT SHA2(`layout`.`layout`, 256) AS `checksum`,
-                    SHA2(`revision`.`layout`, 256) = SHA2(`layout`.`layout`, 256) AS `current`
-                FROM `content_layout` `layout`
-                INNER JOIN `content_layout_revision` `revision`
-                    ON `revision`.`content_layout_id` = `layout`.`id` AND `revision`.`id` = :revisionId
-                WHERE `layout`.`id` = :layoutId
-                SQL,
+            \sprintf(
+                <<<'SQL'
+                    SELECT %1$s AS `checksum`,
+                        %2$s = %1$s AS `current`
+                    FROM `content_layout` `layout`
+                    INNER JOIN `content_layout_revision` `revision`
+                        ON `revision`.`content_layout_id` = `layout`.`id` AND `revision`.`id` = :revisionId
+                    WHERE `layout`.`id` = :layoutId
+                    SQL,
+                $this->stateChecksum('layout'),
+                $this->stateChecksum('revision'),
+            ),
             [
                 'revisionId' => Uuid::fromHexToBytes($revisionId),
                 'layoutId' => Uuid::fromHexToBytes($layoutId),
@@ -127,7 +136,7 @@ readonly class LayoutRevisionStore
 
     /**
      * Copies the current `layout` and `root_associations` columns into a revision. An id that already exists keeps
-     * its row: the id is derived from the content, so it already holds this tree.
+     * its row: the id is derived from the content, so it already holds this tree and these root associations.
      */
     public function adoptLayoutColumn(string $layoutId, string $revisionId, ?string $parentId, \DateTimeImmutable $createdAt, ?string $createdBy): void
     {
@@ -475,6 +484,15 @@ readonly class LayoutRevisionStore
             $row['created_by_id'] !== null ? (string) $row['created_by_id'] : null,
             $this->date((string) $row['updated_at']),
         );
+    }
+
+    /**
+     * The SQL checksum of the state the row aliased `$alias` holds, its `layout` and `root_associations` columns
+     * together, so a write that changes either one is a different state.
+     */
+    private function stateChecksum(string $alias): string
+    {
+        return \sprintf('SHA2(CONCAT(SHA2(`%1$s`.`layout`, 256), SHA2(`%1$s`.`root_associations`, 256)), 256)', $alias);
     }
 
     private function date(string $value): \DateTimeImmutable

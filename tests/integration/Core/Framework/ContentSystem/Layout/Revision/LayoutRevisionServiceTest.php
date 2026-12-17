@@ -254,6 +254,97 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame($adopted, $this->graph($layoutId)->live);
     }
 
+    #[TestDox('adopts a write outside the revision graph that changes only the root associations, under a revision id that differs from the one of the unchanged row')]
+    public function testARootAssociationsOnlyWriteIsAdopted(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $initial = $this->adoptLiveRevision($layoutId);
+        $draft = $this->service->createDraft($layoutId, $this->context);
+        $saved = $this->save($layoutId, $draft->id, ['draft'], $draft->head);
+
+        $this->repository()->update([['id' => $layoutId, 'rootAssociations' => ['media']]], $this->context);
+
+        $derived = $this->service->liveRevisionId($layoutId);
+        static::assertNotSame($initial, $derived, 'The revision id derived from the row covers the root associations, not only the tree.');
+        $adopted = $this->service->createDraft($layoutId, $this->context)->base;
+        static::assertSame($derived, $adopted);
+        static::assertSame($initial, ($this->graph($layoutId)->revisions[$adopted] ?? null)?->parent);
+        static::assertEquals(
+            ['layout' => $this->liveLayout($layoutId), 'rootAssociations' => ['media']],
+            static::getContainer()->get(LayoutRevisionStore::class)->tree($layoutId, $adopted),
+        );
+
+        $this->assertFailsWith(
+            ContentSystemException::LAYOUT_PUBLISH_CONFLICT,
+            fn () => $this->service->publish($layoutId, $draft->id, $saved['draft']->head, $this->context),
+        );
+        static::assertSame(['media'], $this->liveRootAssociations($layoutId));
+    }
+
+    #[TestDox('derives a draft revision from the head\'s root associations, stores the result on the appended revision only, and writes it to the layout on publish')]
+    public function testADraftCarriesItsRootAssociationsToTheLayoutOnlyOnPublish(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $draft = $this->service->createDraft($layoutId, $this->context);
+        $first = $this->save($layoutId, $draft->id, ['draft'], $draft->head, rootAssociations: ['media']);
+        $seen = null;
+
+        $second = $this->service->appendRevision(
+            $layoutId,
+            $draft->id,
+            $first['draft']->head,
+            function (array $head, array $rootAssociations) use (&$seen): StoredTree {
+                $seen = $rootAssociations;
+
+                return new StoredTree($head, null, [...$rootAssociations, 'tags']);
+            },
+            $this->context,
+        );
+
+        static::assertSame(['media'], $seen);
+        static::assertSame(['media', 'tags'], $second['rootAssociations']);
+        static::assertSame(['media', 'tags'], $this->service->getDraft($layoutId, $draft->id)['rootAssociations']);
+        static::assertSame([], $this->liveRootAssociations($layoutId), 'A draft edit leaves the layout row unchanged.');
+
+        $this->service->publish($layoutId, $draft->id, $second['draft']->head, $this->context);
+
+        static::assertSame(['media', 'tags'], $this->liveRootAssociations($layoutId));
+        static::assertSame($second['revision']->id, $this->graph($layoutId)->live);
+    }
+
+    #[TestDox('leaves the root associations of the layout unchanged when a draft that changed them is discarded')]
+    public function testDiscardingADraftKeepsTheRootAssociationsOfTheLayout(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $draft = $this->service->createDraft($layoutId, $this->context);
+        $saved = $this->save($layoutId, $draft->id, ['draft'], $draft->head, rootAssociations: ['media']);
+        static::assertSame(['media'], $this->service->getDraft($layoutId, $draft->id)['rootAssociations']);
+
+        $this->service->discardDraft($layoutId, $draft->id, $saved['draft']->head);
+
+        static::assertSame([], $this->liveRootAssociations($layoutId));
+    }
+
+    #[TestDox('opens a draft with the root associations of the revision it is opened from, so a rollback restores that revision\'s list')]
+    public function testARollbackRestoresTheRootAssociations(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $initial = $this->adoptLiveRevision($layoutId);
+        $draft = $this->service->createDraft($layoutId, $this->context);
+        $saved = $this->save($layoutId, $draft->id, ['newer'], $draft->head, rootAssociations: ['media']);
+        $this->service->publish($layoutId, $draft->id, $saved['draft']->head, $this->context);
+
+        $fromLive = $this->service->createDraft($layoutId, $this->context);
+        static::assertSame(['media'], $this->service->getDraft($layoutId, $fromLive->id)['rootAssociations']);
+
+        $restore = $this->service->createDraft($layoutId, $this->context, fromRevisionId: $initial);
+        static::assertSame([], $this->service->getDraft($layoutId, $restore->id)['rootAssociations']);
+        $this->service->publish($layoutId, $restore->id, $restore->head, $this->context);
+
+        static::assertSame([], $this->liveRootAssociations($layoutId));
+        static::assertSame($initial, $this->graph($layoutId)->live);
+    }
+
     #[TestDox('records the written tree as the live revision when a write replaces the live revision it names, and compacts the replaced one away since it was never published')]
     public function testWriteRecordsTheWrittenTreeAsTheNewLiveRevision(): void
     {
@@ -856,16 +947,17 @@ class LayoutRevisionServiceTest extends TestCase
 
     /**
      * @param list<string> $elementIds
+     * @param list<string> $rootAssociations
      *
      * @return array{revision: LayoutRevision, draft: LayoutDraft, layout: list<StoredElement>, rootAssociations: list<string>}
      */
-    private function save(string $layoutId, string $draftId, array $elementIds, string $expectedHeadRevisionId, ?Context $context = null): array
+    private function save(string $layoutId, string $draftId, array $elementIds, string $expectedHeadRevisionId, ?Context $context = null, array $rootAssociations = []): array
     {
         return $this->service->appendRevision(
             $layoutId,
             $draftId,
             $expectedHeadRevisionId,
-            fn (): StoredTree => new StoredTree($this->storedTree($elementIds), null, []),
+            fn (): StoredTree => new StoredTree($this->storedTree($elementIds), null, $rootAssociations),
             $context ?? $this->context,
         );
     }
@@ -1033,6 +1125,17 @@ class LayoutRevisionServiceTest extends TestCase
     private function liveIds(string $layoutId): array
     {
         return array_map(static fn (StoredElement $element): string => $element->id, $this->liveLayout($layoutId));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function liveRootAssociations(string $layoutId): array
+    {
+        $layout = $this->repository()->search(new Criteria([$layoutId]), $this->context)->getEntities()->first();
+        static::assertInstanceOf(ContentLayoutEntity::class, $layout);
+
+        return $layout->getRootAssociations();
     }
 
     /**

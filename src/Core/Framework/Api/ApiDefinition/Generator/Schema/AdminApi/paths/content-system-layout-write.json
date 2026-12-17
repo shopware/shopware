@@ -7,7 +7,7 @@
                 "tags": ["Content System"],
                 "summary": "Read the live revisions of stored layouts",
                 "operationId": "contentSystemLayoutLiveRevisions",
-                "description": "Returns, for each stored layout named in `ids`, the id of the revision its `layout` field holds: the `expectedHeadRevisionId` of the next layout write or live mutation. An id no layout has is missing from the answer. Unknown request fields are rejected with `400`. Requires the `content_layout:read` privilege.",
+                "description": "Returns, for each stored layout named in `ids`, the id of the revision its `layout` and `rootAssociations` fields hold: the `expectedHeadRevisionId` of the next layout write or live mutation. An id no layout has is missing from the answer. Unknown request fields are rejected with `400`. Requires the `content_layout:read` privilege.",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -64,7 +64,7 @@
                 "tags": ["Content System"],
                 "summary": "Write the element trees of stored layouts",
                 "operationId": "contentSystemLayoutWrite",
-                "description": "The only route that writes the `layout` column from a caller-supplied tree: the entity API (CRUD and Sync) rejects a `layout` value as write-protected. Each row writes its tree as the new live revision of the layout, a child of the live revision it names in `expectedHeadRevisionId`; a row naming `null` creates the layout from `fields`. All rows commit together: one stale token, one missing layout or one tree the write gate refuses writes nothing. The write runs the full write gate, resolvability included, and each violation is reported as its own error. Unknown request fields and a layout named in more than one row are rejected with `400`. Requires the `content_layout:update` privilege; a row that creates a layout also needs the create privileges of what it writes, such as `content_layout:create`.",
+                "description": "The only route that writes a caller-supplied tree to the `layout` field and a caller-supplied whole list to the `rootAssociations` field: the entity API (CRUD and Sync) rejects either as write-protected. Each row writes its tree and its root associations as the new live revision of the layout, a child of the live revision it names in `expectedHeadRevisionId`; a row naming `null` creates the layout from `fields`. All rows commit together: one stale token, one missing layout or one tree the write gate refuses writes nothing. The write runs the full write gate, resolvability included, and each violation is reported as its own error. Unknown request fields and a layout named in more than one row are rejected with `400`. Requires the `content_layout:update` privilege; a row that creates a layout also needs the create privileges of what it writes, such as `content_layout:create`.",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -79,7 +79,7 @@
                                         "minItems": 1,
                                         "items": {
                                             "type": "object",
-                                            "required": ["id", "expectedHeadRevisionId", "layout"],
+                                            "required": ["id", "expectedHeadRevisionId", "layout", "rootAssociations"],
                                             "additionalProperties": false,
                                             "properties": {
                                                 "id": {
@@ -96,6 +96,12 @@
                                                     "type": "array",
                                                     "description": "The new element tree. An empty tree is rejected with `400`.",
                                                     "items": { "$ref": "#/components/schemas/StoredContentElement" }
+                                                },
+                                                "rootAssociations": {
+                                                    "type": "array",
+                                                    "description": "The association paths the page entity is loaded with, relative to the entity behind the layout's root source, such as `manufacturer.media`. The list replaces the layout's list as it is, and a creating row stores it as the new layout's list; nothing is derived from `layout`. A path the row adds that does not resolve against the root source is rejected with `400`; a path the layout already lists is kept without being judged.",
+                                                    "items": { "type": "string", "pattern": "^[^.]+(\\.[^.]+)*$" },
+                                                    "example": ["manufacturer.media"]
                                                 },
                                                 "fields": {
                                                     "type": "object",
@@ -121,6 +127,7 @@
                                                 "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
                                                 "expectedHeadRevisionId": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d",
                                                 "layout": [{ "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40", "component": "Sw:Content:Text" }],
+                                                "rootAssociations": [],
                                                 "fields": { "name": "Landing page" }
                                             }
                                         ]
@@ -134,6 +141,7 @@
                                                 "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
                                                 "expectedHeadRevisionId": null,
                                                 "layout": [{ "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40", "component": "Sw:Content:Text" }],
+                                                "rootAssociations": [],
                                                 "fields": { "name": "Landing page", "version": "1.0.0", "rootSource": "product" }
                                             }
                                         ]

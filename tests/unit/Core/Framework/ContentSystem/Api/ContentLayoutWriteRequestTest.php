@@ -7,8 +7,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutWriteRequest;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationListValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Validation;
 
@@ -23,7 +26,7 @@ class ContentLayoutWriteRequestTest extends TestCase
     public function testAcceptsACreatingRow(): void
     {
         $violations = $this->validate([
-            ['id' => Uuid::randomHex(), 'expectedHeadRevisionId' => null, 'layout' => [], 'fields' => ['name' => 'Home', 'version' => '1', 'rootSource' => 'product']],
+            ['id' => Uuid::randomHex(), 'expectedHeadRevisionId' => null, 'layout' => [], 'rootAssociations' => [], 'fields' => ['name' => 'Home', 'version' => '1', 'rootSource' => 'product']],
         ]);
 
         static::assertCount(0, $violations);
@@ -33,7 +36,17 @@ class ContentLayoutWriteRequestTest extends TestCase
     public function testAcceptsAReplacingRowWithoutFields(): void
     {
         $violations = $this->validate([
-            ['id' => Uuid::randomHex(), 'expectedHeadRevisionId' => Uuid::randomHex(), 'layout' => []],
+            ['id' => Uuid::randomHex(), 'expectedHeadRevisionId' => Uuid::randomHex(), 'layout' => [], 'rootAssociations' => []],
+        ]);
+
+        static::assertCount(0, $violations);
+    }
+
+    #[TestDox('accepts a row whose root associations are one-segment and nested paths')]
+    public function testAcceptsARowWithRootAssociations(): void
+    {
+        $violations = $this->validate([
+            ['id' => Uuid::randomHex(), 'expectedHeadRevisionId' => Uuid::randomHex(), 'layout' => [], 'rootAssociations' => ['media', 'manufacturer.media']],
         ]);
 
         static::assertCount(0, $violations);
@@ -54,9 +67,9 @@ class ContentLayoutWriteRequestTest extends TestCase
         $id = Uuid::randomHex();
 
         $violations = $this->validate([
-            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => []],
-            ['id' => Uuid::randomHex(), 'expectedHeadRevisionId' => null, 'layout' => []],
-            ['id' => $id, 'expectedHeadRevisionId' => Uuid::randomHex(), 'layout' => []],
+            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => [], 'rootAssociations' => []],
+            ['id' => Uuid::randomHex(), 'expectedHeadRevisionId' => null, 'layout' => [], 'rootAssociations' => []],
+            ['id' => $id, 'expectedHeadRevisionId' => Uuid::randomHex(), 'layout' => [], 'rootAssociations' => []],
         ]);
 
         static::assertCount(1, $violations);
@@ -84,27 +97,47 @@ class ContentLayoutWriteRequestTest extends TestCase
         $id = Uuid::randomHex();
 
         yield 'a row that does not say which live revision it replaces' => [
-            ['id' => $id, 'layout' => []],
+            ['id' => $id, 'layout' => [], 'rootAssociations' => []],
             'rows[0][expectedHeadRevisionId]',
         ];
         yield 'a row whose id is no UUID' => [
-            ['id' => 'not-a-uuid', 'expectedHeadRevisionId' => null, 'layout' => []],
+            ['id' => 'not-a-uuid', 'expectedHeadRevisionId' => null, 'layout' => [], 'rootAssociations' => []],
             'rows[0][id]',
         ];
         yield 'a row whose expected live revision is no UUID' => [
-            ['id' => $id, 'expectedHeadRevisionId' => 'not-a-uuid', 'layout' => []],
+            ['id' => $id, 'expectedHeadRevisionId' => 'not-a-uuid', 'layout' => [], 'rootAssociations' => []],
             'rows[0][expectedHeadRevisionId]',
         ];
         yield 'a row without a layout tree' => [
-            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => null],
+            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => null, 'rootAssociations' => []],
             'rows[0][layout]',
         ];
         yield 'a row with a field outside the write contract' => [
-            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => [], 'versionId' => $id],
+            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => [], 'rootAssociations' => [], 'versionId' => $id],
             'rows[0][versionId]',
         ];
+        yield 'a row without root associations' => [
+            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => []],
+            'rows[0][rootAssociations]',
+        ];
+        yield 'a row whose root associations are null' => [
+            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => [], 'rootAssociations' => null],
+            'rows[0][rootAssociations]',
+        ];
+        yield 'a row whose root associations are keyed by name instead of a list' => [
+            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => [], 'rootAssociations' => ['media' => 'media']],
+            'rows[0][rootAssociations]',
+        ];
+        yield 'a row whose root association path has an empty segment' => [
+            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => [], 'rootAssociations' => ['media', 'manufacturer..media']],
+            'rows[0][rootAssociations][1]',
+        ];
+        yield 'a row whose root association is no string' => [
+            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => [], 'rootAssociations' => [1]],
+            'rows[0][rootAssociations][0]',
+        ];
         yield 'an association among the layout fields, which would reach past the row lock' => [
-            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => [], 'fields' => ['drafts' => []]],
+            ['id' => $id, 'expectedHeadRevisionId' => null, 'layout' => [], 'rootAssociations' => [], 'fields' => ['drafts' => []]],
             'rows[0][fields][drafts]',
         ];
     }
@@ -117,6 +150,10 @@ class ContentLayoutWriteRequestTest extends TestCase
         /** @phpstan-ignore argument.type (invalid rows are the input under test) */
         $request = new ContentLayoutWriteRequest($rows);
 
-        return Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()->validate($request);
+        return Validation::createValidatorBuilder()
+            ->enableAttributeMapping()
+            ->setConstraintValidatorFactory(new ConstraintValidatorFactory([RootAssociationListValidator::class => new RootAssociationListValidator(new RootAssociationPathRule())]))
+            ->getValidator()
+            ->validate($request);
     }
 }

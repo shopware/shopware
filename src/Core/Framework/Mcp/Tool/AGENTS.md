@@ -140,7 +140,6 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-tool-search` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolsets-list` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolset-enable` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
-| `shopware-mcp-feedback` | none, `#[McpToolRequiresNoPrivilege]` (reads no shop data, sends nothing) |
 
 A dynamic write privilege of a translation entity names its parent, like `AclWriteValidator` checks it: creating or updating `currency_translation` needs `currency:update`, deleting it `currency:delete`.
 A write to a mapping entity such as `product_category` needs only `create` of the mapping, even for a row that exists: the DAL writes every mapping row as an insert (`REPLACE INTO`), so `AclWriteValidator` never checks `update` there, and the enforcer does not look the row up.
@@ -362,7 +361,6 @@ How to choose:
 | `shopware-tool-search`, `shopware-toolsets-list` (Admin and Store API) | true | | | false |
 | `shopware-store-api-context` (Store API) | true | | | false |
 | `shopware-toolset-enable` (Admin and Store API) | false | false | true | false |
-| `shopware-mcp-feedback` (Admin API) | true | | | true |
 | `shopware-entity-upsert` | false | true | false | false |
 | `shopware-media-upload` | false | true | false | true |
 | `shopware-entity-delete` | false | true | true | false |
@@ -373,8 +371,6 @@ How to choose:
 | `shopware-theme-config` (Storefront) | false | true | true | false |
 
 Notes on the less obvious rows:
-- `shopware-mcp-feedback` writes nothing and sends nothing, so it is read-only.
-  It is open-world because its result is a link that the user opens to file the report outside the shop.
 - `shopware-toolset-enable` changes which tools the session advertises, so it is not read-only.
   It touches no shop data, and enabling a toolset twice changes nothing.
 - `shopware-entity-upsert` is destructive because an update overwrites existing fields, even though it removes no record.
@@ -429,63 +425,6 @@ Guessing `read-only="false"` for the tools of existing apps would claim somethin
 The install or update of an app is rejected when a tool says `read-only="true"` and declares a `<required-privileges>` entry that is not a `:read` privilege, or says `read-only="true"` together with `destructive="true"`.
 It is also rejected when a tool says `destructive="false"` and declares a `:delete` privilege.
 It is rejected instead of only logged because the app developer fixes the manifest once, and a read-only hint that is wrong would silently take away the confirmation that protects the shop.
-
-## Feedback tool (`shopware-mcp-feedback`)
-
-An agent that is stuck calls `FeedbackTool` (a tool error it cannot resolve, a loop without progress, no tool that fits, an unclear tool description, or the user asks for it).
-The tool **sends nothing**.
-It returns an anonymised report and a link to a prefilled Google Form of the MCP team.
-The user opens the link, reviews the form and submits it without an account, so nothing leaves the shop without a human seeing it and the shop holds no token.
-
-The report travels to Google in the query string of the link, and submitted reports land in a Google Sheet the MCP team triages.
-The scrubbing therefore happens on the shop, before the link is built, in `Mcp/Feedback/McpFeedbackScrubber`, and its test (`McpFeedbackScrubberTest`) is the privacy contract.
-Add a test case there for every rule you add or change.
-
-- **The tool.** It is advertised on the first `tools/list` (group `discovery`, see "Tool discovery" in `../AGENTS.md`) and on both protocol eras, but unlike the three discovery meta-tools it follows the allowlist of the caller.
-  `shopware.mcp.feedback_tool_enabled` (default `true`) removes it at compile time when set to `false`.
-- **Input.** Structured fields only: `category` (`error`, `loop`, `missing_capability`, `unclear_tool`, `other`), `goal`, `steps` (tool and outcome), `errors` (code, message, tool, parameters), `expected`, `actual`.
-  The schema of `parameters` allows an object and a list, because the SDK decodes `{}` into an empty PHP array, which its schema check takes for a list.
-  Tool names in `steps` and `errors` must be tools the caller can use; anything else is refused, so the field cannot carry free text.
-  An error code is any string.
-  It is scrubbed and capped like text, not checked against `McpToolError`, because the set of codes grows with the structured tool errors.
-- **What the server adds** (`McpFeedbackEnvironment`): Shopware version, protocol revision, client name and version, enabled toolsets, and the plugins and apps that own the tools involved.
-  Every plugin and app is named, and so are its tools in `steps` and `errors` and its toolsets, because a problem with an extension tool cannot be reproduced without them.
-  A shop has no local marker that tells an extension from the Store from a custom one (`ExtensionStruct::SOURCE_STORE` comes only from a Store API response), so the report cannot keep only Store extensions.
-  A custom name may carry the name of the shop or its agency; the user sees it in the report before opening the link.
-  It never adds the shop URL, the principal or an id, and the shop's own hosts (the request, `APP_URL` and every sales channel domain) are removed from every free-text field even when no pattern would match them, as with `meinshop.at`.
-- **Scrubbing rules.** Text is normalised (NFKC, invisible and control characters removed, decimal digits of any script such as Arabic-Indic or Devanagari turned into ASCII digits), then these are replaced by a placeholder in square brackets, which reads well in the form and the Sheet and is not mistaken for an HTML tag such as `<id>`:
-  - URLs, `mailto:` and `javascript:` links: `[url]`
-  - email addresses: `[email]`
-  - 32-digit hex ids, UUIDs and any hex string of 16 digits or more: `[id]`
-  - IPv4 and IPv6 addresses, with port and zone: `[ip]`
-  - host names ending in a common top-level domain (`example.com`, `localhost`, `my-shop.de:8443`), internationalised labels included (`müller-shop.de`), and every host with a top-level domain outside ASCII (`пример.рф`) or in punycode: `[host]`
-  - bearer tokens, JWTs, Shopware access keys (`SWIA...`, `SWUA...`, `SWSC...`, `SWPE...`) and words of 20 or more characters that mix letters and digits: `[token]`
-  - numbers of 6 or more digits, and digit groups of 9 or more digits such as phone numbers or an IBAN: `[number]`
-  - `@name` mentions, also with letters outside ASCII (`@jörg`): `[mention]`
-  - the value after `key=` or `key: ` when the key names a secret (`password`, `passwd`, `secret`, `token`, `api_key`, `access_key`, `private_key`, `signature`, `credentials`, also with a prefix such as `client_secret` or `x-api-key`): `[redacted]`.
-    A quoted value goes up to its closing quote, and a quote that is never closed takes the rest of the text.
-    The value of an `Authorization`, `Proxy-Authorization`, `Cookie` or `Set-Cookie` header takes the rest of the text, since the text has no line breaks any more.
-    A value that an earlier rule already replaced stays as it is, so `Authorization: [token]` keeps its placeholder.
-  - the shop hosts and the values of the errors' parameters, also nested ones, in every field: `[redacted]`.
-    Parameters given as a list of names have no values, so nothing is removed for them.
-    These literals are normalised like the text and matched before the cut and before the rules above, so a value with a line break, compatibility characters or an email address inside is still removed as a whole.
-    They match case-insensitively with full Unicode case folding, so `JÖRG MÜLLER` matches the literal `Jörg Müller` and `STRASSE` matches `Straße`.
-    A match that starts or ends inside a character that folds into several (`ß` into `ss`) takes that whole character.
-  - Error parameters keep their names and lose their values.
-- **What it leaves alone.** Dotted field paths (`product.manufacturer.name`), file names, short numbers, dates and times.
-  Top-level domains that are also common field endings (`id`, `to`, `in`, `is`, `it`, `no`, `at`, `me`) are not treated as hosts.
-  A four-part version number is taken for an IPv4 address, which is why the report carries the Shopware version itself.
-- **Caps.** Goal, expected and actual 500 characters; at most 20 steps with 200 characters per outcome; at most 10 errors with code 64, message 300 and 20 parameter names of 64.
-  Cutting happens after scrubbing, and input that is cut before scrubbing is cut back to a whole token, so half an id never stays behind.
-- **The link** (`McpFeedbackFormLink`) is the responder URL of the form with `usp=pp_url` and one `entry.<id>` query parameter per report field.
-  The map from report field to entry id lives in `McpFeedbackFormLink`.
-  It is built to at most `McpFeedbackFormLink::MAX_URL_LENGTH` characters by shortening the longest fields; the tool result always holds the complete report.
-  Google documents no limit; prefilled links of about 7800 characters opened the form in a test, links of about 11800 characters were refused with HTTP 400.
-- **The form** belongs to a Google account of the framework team; ask the team for access.
-  It has one question per report field: `category` (multiple choice with exactly the options `error`, `loop`, `missing_capability`, `unclear_tool` and `other`, so the link selects the option), `goal`, `steps`, `errors`, `expected`, `actual` and `environment` (paragraphs).
-  It has no title question.
-  Responses go to a Google Sheet of the same account, which the MCP team triages.
-  Changing a question of the form changes its entry id, so update the map in `McpFeedbackFormLink` and its test with it.
 
 ## Read tools
 - `EntitySchemaTool` (`shopware-entity-schema`) -- entity field/association introspection

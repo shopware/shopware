@@ -510,6 +510,8 @@ class CacheResponseSubscriberTest extends TestCase
 
         static::assertSame($expectCacheable, $response->isCacheable());
         static::assertSame($expectCacheable, $response->headers->hasCacheControlDirective('s-maxage'));
+        static::assertSame($expectCacheable, $response->headers->hasCacheControlDirective('public'));
+        static::assertSame(!$expectCacheable, $response->headers->hasCacheControlDirective('private'));
         static::assertSame(!$expectCacheable, $response->headers->hasCacheControlDirective('no-store'));
         static::assertSame($expectCacheable ? null : '1', $response->headers->get(HttpCacheKeyGenerator::HEADER_DYNAMIC_CACHE_BYPASS));
     }

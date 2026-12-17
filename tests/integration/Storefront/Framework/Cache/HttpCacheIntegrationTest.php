@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Storefront\Framework\Cache;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
@@ -94,7 +95,8 @@ class HttpCacheIntegrationTest extends TestCase
         $this->assertCacheHeader('GET /: fresh', $response);
     }
 
-    public function testCacheHashCookieChange(): void
+    #[DataProvider('cacheHashTransportProvider')]
+    public function testCacheHashMismatchIsNotStored(bool $useHeader): void
     {
         $kernel = $this->getCacheKernel();
 
@@ -109,12 +111,26 @@ class HttpCacheIntegrationTest extends TestCase
         $response = $kernel->handle($request);
         $this->assertCacheHeader('GET /: fresh', $response);
 
-        $request->cookies->set(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, 'b');
+        if ($useHeader) {
+            $request->headers->set(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, 'b');
+        } else {
+            $request->cookies->set(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, 'b');
+        }
 
         // cache miss as request hash differs, no store as it also differs from hash calculated from context
         $response = $kernel->handle($request);
         $this->assertCacheHeader('GET /: miss', $response);
         static::assertStringStartsNotWith('GET /: miss, store', (string) $response->headers->get('x-symfony-cache'));
+        static::assertSame('1', $response->headers->get(HttpCacheKeyGenerator::HEADER_DYNAMIC_CACHE_BYPASS));
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function cacheHashTransportProvider(): iterable
+    {
+        yield 'cookie' => [false];
+        yield 'header' => [true];
     }
 
     public function testMaintenancePageIsRenderedAfterMaintenanceGotEnabledAgain(): void

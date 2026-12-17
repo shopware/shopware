@@ -198,6 +198,7 @@ class CacheResponseSubscriber implements EventSubscriberInterface
             $this->noCache($request, $response, $area);
             if (!Feature::isActive('CACHE_REWORK')) {
                 $response->headers->removeCacheControlDirective('s-maxage');
+                $response->setPrivate();
                 $response->headers->addCacheControlDirective('no-store');
             }
 

@@ -33,6 +33,7 @@ An extension's run on the shared Jest setup fails on unasserted deprecations, li
 * A deprecation that core's baseline lists is core's debt: it passes and stays out of the extension's baseline.
 * A full run under `DEPRECATION_BASELINE=update` writes the usages of its run into the baseline, and creates the file when it is missing.
 * A full run fails on usages the baseline lists that no spec needs anymore, like core's run.
+  A run split into shards checks this across all of them, also like core's run: each shard writes the usages it needed to the folder in `DEPRECATION_BASELINE_SHARD_DIRECTORY`, and `checkDeprecationBaselineShards.js` checks the baseline against the files of all shards.
 
 Moving to the shared setup is what makes an extension's unasserted deprecations fail: the setup that lets it baseline them also enforces them.
 An extension with its own Jest setup that loads core's test setup keeps the earlier decision until its exit plan.

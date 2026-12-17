@@ -388,6 +388,21 @@ A new usage fails until you fix it, assert it, or run the update again.
 A full run without filters fails on usages the baseline lists that no spec needs anymore;
 fix a usage, then run the update again to drop it.
 Deprecations the Administration's own baseline lists are its own debt: they pass and stay out of yours.
+
+A run split with `--shard` cannot tell such a usage from one that another shard needs, so a shard skips that check.
+To check across the shards, let each passing shard write the usages it needed to `DEPRECATION_BASELINE_SHARD_DIRECTORY`,
+then check the baseline against the files of all shards:
+
+```bash
+DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=1/2
+DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=2/2
+node <administration>/test/_helper_/checkDeprecationBaselineShards.js build/deprecation-baseline <path to your .shopware-admin-deprecation-baseline.json>
+```
+
+A relative `DEPRECATION_BASELINE_SHARD_DIRECTORY` is resolved against the folder of the baseline.
+In CI, where each shard runs in its own job, collect the files of all shards into one folder for the check, for example as job artifacts.
+The check also fails when the file of a shard is missing, because a failed shard writes none.
+
 The decision is in `adr/2026-12-15-administration-extension-deprecation-baseline.md`.
 
 ## From JavaScript to TypeScript

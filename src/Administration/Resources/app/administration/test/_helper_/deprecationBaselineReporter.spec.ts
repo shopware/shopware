@@ -196,6 +196,7 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
                     run: 'major',
                     shardIndex: 2,
                     shardCount: 4,
+                    updateCommand: 'composer admin:unit:major',
                     usedEntries: [[message, 'sw-page']],
                 });
             });

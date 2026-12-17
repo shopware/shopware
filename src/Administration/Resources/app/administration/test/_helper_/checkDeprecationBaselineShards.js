@@ -2,8 +2,9 @@
  * @sw-package framework
  * @private
  *
- * The stale check of `src/core/deprecation-baseline.json` for a run that CI split into shards. Each shard writes its
- * used entries (see `deprecationBaselineReporter.js`), and this script checks the baseline against all of them:
+ * The stale check of `src/core/deprecation-baseline.json`, or of an extension's baseline, for a run that CI split into
+ * shards. Each shard writes its used entries (see `deprecationBaselineReporter.js`), and this script checks the
+ * baseline against all of them:
  *
  *     node test/_helper_/checkDeprecationBaselineShards.js <directory with the files of the shards> [baseline path]
  *
@@ -16,21 +17,24 @@ const { findStale, countListed } = require('./deprecationBaselineReporter');
 const FILE_PATTERN = /^deprecation-baseline-used-entries-\d+-of-\d+\.json$/;
 
 /**
- * Checks the baseline against the used entries of all shards of one run. Returns what to print, and whether the check
- * failed: on stale usages, and on a missing, doubled or mismatched shard, since the check then proves nothing.
+ * Checks the baseline at `baselinePath` against the used entries of all shards of one run. Returns what to print, and
+ * whether the check failed: on stale usages, and on a missing, doubled or mismatched shard, since the check then
+ * proves nothing.
  *
  * @param {Record<string, Record<string, string[]>>} baseline
- * @param {{ run: string, shardIndex: number, shardCount: number, usedEntries: [string, string][] }[]} shards
+ * @param {{ run: string, shardIndex: number, shardCount: number, updateCommand: string, usedEntries: [string, string][] }[]} shards
+ * @param {string} baselinePath
  * @returns {{ failed: boolean, message: string }}
  * @example
- * checkShards(baseline, [shardOneOfTwo, shardTwoOfTwo]); // { failed: false, message: 'Deprecation baseline: checked ...' }
+ * checkShards(baseline, [shardOneOfTwo, shardTwoOfTwo], 'src/core/deprecation-baseline.json');
+ * // { failed: false, message: 'Deprecation baseline: checked ...' }
  */
-function checkShards(baseline, shards) {
+function checkShards(baseline, shards, baselinePath) {
     if (shards.length === 0) {
         return failure('found no used entries of any shard.');
     }
 
-    const [{ run, shardCount }] = shards;
+    const [{ run, shardCount, updateCommand }] = shards;
 
     if (shards.some((shard) => shard.run !== run || shard.shardCount !== shardCount)) {
         return failure('the shards belong to different runs.');
@@ -54,8 +58,8 @@ function checkShards(baseline, shards) {
             failed: true,
             message:
                 `The deprecation baseline lists usages no spec of the ${run} run needs anymore. ` +
-                `Remove "${run}" from them in src/core/deprecation-baseline.json, or run:\n` +
-                `    DEPRECATION_BASELINE=update composer admin:unit${run === 'major' ? ':major' : ''}\n` +
+                `Remove "${run}" from them in ${baselinePath}, or run:\n` +
+                `    DEPRECATION_BASELINE=update ${updateCommand}\n` +
                 `Stale usages:\n${stale.join('\n')}`,
         };
     }
@@ -90,7 +94,7 @@ function checkShardFiles(directory, baselinePath) {
         .filter((file) => FILE_PATTERN.test(file))
         .map((file) => JSON.parse(readFileSync(join(directory, file), 'utf8')));
 
-    return checkShards(JSON.parse(readFileSync(baselinePath, 'utf8')), shards);
+    return checkShards(JSON.parse(readFileSync(baselinePath, 'utf8')), shards, baselinePath);
 }
 
 if (require.main === module) {

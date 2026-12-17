@@ -100,14 +100,18 @@ class DeprecationBaselineReporter {
     }
 
     /**
-     * Writes the used entries of this shard, for the stale check across all shards.
+     * Writes the used entries of this shard, for the stale check across all shards, with the command that updates
+     * this run's markings.
      */
     writeShardUsedEntries(usedEntries) {
         const { shardIndex, shardCount } = this.globalConfig.shard;
         const file = join(this.shardUsedEntriesDirectory, shardUsedEntriesFileName(shardIndex, shardCount));
 
         mkdirSync(this.shardUsedEntriesDirectory, { recursive: true });
-        writeFileSync(file, `${JSON.stringify({ run: this.run, shardIndex, shardCount, usedEntries }, null, 4)}\n`);
+        writeFileSync(
+            file,
+            `${JSON.stringify({ run: this.run, shardIndex, shardCount, updateCommand: this.updateCommand, usedEntries }, null, 4)}\n`,
+        );
         this.log(
             `Deprecation baseline: wrote the ${usedEntries.length} used entries of shard ${shardIndex}/${shardCount} to ${file}.`,
         );

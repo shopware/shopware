@@ -59,6 +59,7 @@ function buildBaselineRun(
                 Object.entries({
                     ...process.env,
                     DEPRECATION_BASELINE: '',
+                    DEPRECATION_BASELINE_SHARD_DIRECTORY: '',
                     V6_8_0_0: '',
                     FEATURE_ALL: '',
                     ...environment,
@@ -338,6 +339,25 @@ describe('extension-tooling jest factory', () => {
 
             expect(config.reporters?.[1]).toEqual([reporterPath, expect.objectContaining({ run, updateCommand })]);
         });
+
+        /** @characterization */
+        it.each([
+            ['relative to the baseline', 'build/shards', () => path.join(extensionRoot, 'build/shards')],
+            ['as an absolute path', '/tmp/shards', () => '/tmp/shards'],
+        ])(
+            'lets a shard write its used entries to DEPRECATION_BASELINE_SHARD_DIRECTORY %s',
+            (_case, directory, expected) => {
+                const { config } = buildBaselineRun(
+                    { rootDir: extensionRoot },
+                    { DEPRECATION_BASELINE_SHARD_DIRECTORY: directory },
+                );
+
+                expect(config.reporters?.[1]).toEqual([
+                    reporterPath,
+                    expect.objectContaining({ shardUsedEntriesDirectory: expected() }),
+                ]);
+            },
+        );
 
         /** @characterization */
         it('adds its reporter after the reporters of the extension', () => {

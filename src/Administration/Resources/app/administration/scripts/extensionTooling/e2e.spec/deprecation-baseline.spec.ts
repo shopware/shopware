@@ -34,10 +34,10 @@ describe('extension deprecation baseline (e2e)', () => {
     let baselinePath: string;
 
     /**
-     * Runs the extension's specs with the Administration's Jest and `environment` added, like
-     * `composer admin:test-extensions` does.
+     * Runs the extension's specs with the Administration's Jest, `environment` and the Jest options `jestArgs` added,
+     * like `composer admin:test-extensions` does.
      */
-    function runJest(environment: Record<string, string>) {
+    function runJest(environment: Record<string, string>, jestArgs: string[] = []) {
         return spawnSync(
             process.execPath,
             [
@@ -46,11 +46,19 @@ describe('extension deprecation baseline (e2e)', () => {
                 'jest.config.mjs',
                 '--ci',
                 '--coverage=false',
+                ...jestArgs,
             ],
             {
                 cwd: adminFolder,
                 encoding: 'utf8',
-                env: { ...process.env, DEPRECATION_BASELINE: '', V6_8_0_0: '', FEATURE_ALL: '', ...environment },
+                env: {
+                    ...process.env,
+                    DEPRECATION_BASELINE: '',
+                    DEPRECATION_BASELINE_SHARD_DIRECTORY: '',
+                    V6_8_0_0: '',
+                    FEATURE_ALL: '',
+                    ...environment,
+                },
             },
         );
     }
@@ -135,6 +143,57 @@ describe('extension deprecation baseline (e2e)', () => {
         () => {
             expect(runJest({ V6_8_0_0: '1' }).status).toBe(0);
             expect(runJest({}).status).toBe(0);
+        },
+        JEST_TIMEOUT,
+    );
+
+    /** @characterization */
+    it(
+        'checks the baseline across the shards of a split run',
+        () => {
+            const shardDirectory = path.join(projectRoot, 'deprecation-baseline-shards');
+            const baselineBefore = fs.readFileSync(baselinePath, 'utf8');
+            const checkShards = () =>
+                spawnSync(
+                    process.execPath,
+                    [
+                        path.join(realAdministrationRoot, 'test/_helper_/checkDeprecationBaselineShards.js'),
+                        shardDirectory,
+                        baselinePath,
+                    ],
+                    { encoding: 'utf8' },
+                );
+
+            [1, 2].forEach((shard) => {
+                const run = runJest({ DEPRECATION_BASELINE_SHARD_DIRECTORY: shardDirectory }, [
+                    `--shard=${shard}/2`,
+                    '--passWithNoTests',
+                ]);
+
+                expect(run.status).toBe(0);
+            });
+
+            expect(checkShards().stdout).toContain('across 2 shards');
+
+            try {
+                fs.writeFileSync(
+                    baselinePath,
+                    JSON.stringify({
+                        ...JSON.parse(baselineBefore),
+                        'oldFunction() is deprecated.': { 'src/removed.js': ['default'] },
+                    }),
+                );
+
+                const stale = checkShards();
+
+                expect(stale.stderr).toContain('src/removed.js: oldFunction() is deprecated.');
+                expect(stale.stderr).toContain(
+                    'DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=<extension>\n',
+                );
+                expect(stale.status).toBe(1);
+            } finally {
+                fs.writeFileSync(baselinePath, baselineBefore);
+            }
         },
         JEST_TIMEOUT,
     );

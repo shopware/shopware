@@ -113,10 +113,12 @@ const ACCEPTED_OPTIONS = new Set([
 /**
  * Adds the reporter that checks or rewrites the extension's own deprecation baseline at `baselinePath` to
  * `reporters`, and tells the Jest workers to check against it. The Administration's own config adds core's.
+ * A shard of a full run writes the usages it needed to `DEPRECATION_BASELINE_SHARD_DIRECTORY`, relative to the
+ * baseline's folder, for the stale check across all shards.
  *
  * @example
  * withDeprecationBaselineReporter(['default'], '/plugin/.shopware-admin-deprecation-baseline.json');
- * // ['default', ['<administration>/test/_helper_/deprecationBaselineReporter.js', { baselinePath, run, updateCommand }]]
+ * // ['default', ['<administration>/test/_helper_/deprecationBaselineReporter.js', { baselinePath, run, updateCommand, … }]]
  *
  * @param {import('jest').Config['reporters']} reporters
  * @param {string} baselinePath
@@ -129,6 +131,7 @@ function withDeprecationBaselineReporter(reporters, baselinePath) {
     );
     const featureConfig = loadFeatureConfig();
     const run = isMajorRun(featureConfig, process.env) ? 'major' : 'default';
+    const shardDirectory = process.env.DEPRECATION_BASELINE_SHARD_DIRECTORY;
 
     return [
         ...reporters,
@@ -138,6 +141,10 @@ function withDeprecationBaselineReporter(reporters, baselinePath) {
                 baselinePath,
                 run,
                 updateCommand: extensionUpdateCommand(run, versionOfFlag(majorFlagsOf(featureConfig)[0]).join('.')),
+                // A shard writes its used entries here, and `checkDeprecationBaselineShards.js` checks all shards together.
+                shardUsedEntriesDirectory: shardDirectory
+                    ? path.resolve(path.dirname(baselinePath), shardDirectory)
+                    : undefined,
             },
         ],
     ];

@@ -2,6 +2,13 @@
 
 namespace Shopware\Core\Framework\App\AclToken;
 
+use Lcobucci\JWT\Configuration;
+use Lcobucci\JWT\Encoding\ChainedFormatter;
+use Lcobucci\JWT\Encoding\JoseEncoder;
+use Lcobucci\JWT\Signer\Hmac\Sha256;
+use Lcobucci\JWT\Signer\Key\InMemory;
+use Lcobucci\JWT\Token\Builder as TokenBuilder;
+use Lcobucci\JWT\Token\RegisteredClaims;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\App\AppCollection;
@@ -12,8 +19,9 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\JWT\SalesChannel\JWTGenerator;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\DataValidator;
+use Symfony\Component\Clock\DatePoint;
 
 /**
  * @internal only for use by the app-system
@@ -21,13 +29,14 @@ use Shopware\Core\Framework\Validation\DataValidator;
 #[Package('framework')]
 class AppAclTokenIssuer
 {
+    private const TOKEN_LIFETIME = 300;
+
     /**
      * @param EntityRepository<AppCollection> $appRepository
      */
     public function __construct(
         private readonly EntityRepository $appRepository,
         private readonly ShopIdProvider $shopIdProvider,
-        private readonly DataValidator $validator,
         private readonly string $shopUrl,
     ) {
     }
@@ -74,21 +83,30 @@ class AppAclTokenIssuer
 
         $shopId = $this->shopIdProvider->getShopId()->id;
 
-        $token = new AppAclToken();
-        $token->iss = $shopId;
-        $token->aud = ['app:' . $app->getName()];
-        $token->sub = $userId;
-        $token->shopId = $shopId;
-        $token->shopUrl = $this->shopUrl;
-        $token->appName = $app->getName();
-        $token->appVersion = $app->getVersion();
-        $token->integrationId = $app->getIntegrationId();
-        $token->permissions = array_values($permissions);
+        $expiresAt = (new DatePoint())->modify(\sprintf('+%d seconds', self::TOKEN_LIFETIME));
 
-        $encoded = (new AppAclTokenGenerator($appSecret, $this->validator))->encode($token);
-        \assert($token->exp instanceof \DateTimeImmutable);
+        $token = JWTGenerator::sign($this->createConfiguration($appSecret), [
+            RegisteredClaims::ISSUER => $shopId,
+            RegisteredClaims::AUDIENCE => 'app:' . $app->getName(),
+            RegisteredClaims::SUBJECT => $userId,
+            'shopId' => $shopId,
+            'shopUrl' => $this->shopUrl,
+            'appName' => $app->getName(),
+            'appVersion' => $app->getVersion(),
+            'integrationId' => $app->getIntegrationId(),
+            'permissions' => array_values($permissions),
+        ], $expiresAt);
 
-        return new IssuedAppAclToken($encoded, $token->exp);
+        return new IssuedAppAclToken($token, $expiresAt);
+    }
+
+    /**
+     * @param non-empty-string $appSecret
+     */
+    private function createConfiguration(string $appSecret): Configuration
+    {
+        return Configuration::forSymmetricSigner(new Sha256(), InMemory::plainText($appSecret))
+            ->withBuilderFactory(static fn () => TokenBuilder::new(new JoseEncoder(), ChainedFormatter::withUnixTimestampDates()));
     }
 
     private function findApp(string $appName, Context $context): ?AppEntity

@@ -172,7 +172,6 @@ use Shopware\Core\Framework\Store\Services\AbstractStoreAppLifecycleService;
 use Shopware\Core\Framework\Store\Services\ExtensionDownloader;
 use Shopware\Core\Framework\Store\Services\StoreClient;
 use Shopware\Core\Framework\Telemetry\Metrics\Meter;
-use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\Framework\Webhook\Authorization\Subscription\SubscriptionValidator;
 use Shopware\Core\Framework\Webhook\BusinessEventEncoder;
 use Shopware\Core\Framework\Webhook\Validation\WebhookTargetValidator;
@@ -780,7 +779,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('app.repository'),
             service(ShopIdProvider::class),
-            service(DataValidator::class),
             env('APP_URL'),
         ]);
 

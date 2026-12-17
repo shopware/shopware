@@ -25,7 +25,6 @@ use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
@@ -128,7 +127,7 @@ class AppAclTokenIssuerTest extends TestCase
 
     public function testAdminUserGetsATokenWithAllAppPrivileges(): void
     {
-        self::mockTime('2026-12-02 10:00:00 UTC');
+        self::mockTime('2026-12-02 10:00:00.500000 UTC');
         $issuer = $this->createIssuer($this->createApp());
 
         $issued = $issuer->issue('SwagExample', $this->createAdminUserContext());
@@ -232,7 +231,6 @@ class AppAclTokenIssuerTest extends TestCase
         return new AppAclTokenIssuer(
             new StaticEntityRepository([new AppCollection($apps)]),
             $shopIdProvider,
-            static::createStub(DataValidator::class),
             'https://shop.example',
         );
     }

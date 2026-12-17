@@ -7,6 +7,8 @@ async function createWrapper(privileges = []) {
     return mount(await wrapTestComponent('sw-profile-index-general', { sync: true }), {
         global: {
             stubs: {
+                'sw-alert': true,
+                'sw-button': true,
                 'sw-card': await wrapTestComponent('sw-card'),
                 'sw-card-deprecated': await wrapTestComponent('sw-card-deprecated', { sync: true }),
                 'sw-container': await wrapTestComponent('sw-container'),

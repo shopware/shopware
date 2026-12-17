@@ -10,6 +10,7 @@ async function createWrapper(isLoggedIn, forwardLogout = () => {}, route = 'sw.w
     return mount(await wrapTestComponent('sw-admin', { sync: true }), {
         global: {
             stubs: {
+                'sw-mfa-challenge': true,
                 'sw-notifications': true,
                 'sw-duplicated-media-v2': true,
                 'sw-settings-cache-modal': true,

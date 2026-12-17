@@ -4,9 +4,16 @@
 import { mount } from '@vue/test-utils';
 
 describe('sw-mfa-challenge', () => {
+    const stubs = {
+        'sw-modal': { template: '<div><slot /></div>' },
+        'sw-text-field': true,
+        'sw-alert': true,
+        'sw-button': true,
+    };
+
     it('can mount with a login service without an MFA handler', async () => {
         const wrapper = mount(await wrapTestComponent('sw-mfa-challenge', { sync: true }), {
-            global: { provide: { loginService: {} } },
+            global: { provide: { loginService: {} }, stubs },
         });
         expect(wrapper.find('input').exists()).toBe(false);
         wrapper.unmount();
@@ -17,12 +24,7 @@ describe('sw-mfa-challenge', () => {
         const wrapper = mount(await wrapTestComponent('sw-mfa-challenge', { sync: true }), {
             global: {
                 provide: { loginService: { setMfaHandler } },
-                stubs: {
-                    'sw-modal': { template: '<div><slot /></div>' },
-                    'sw-text-field': true,
-                    'sw-alert': true,
-                    'sw-button': true,
-                },
+                stubs,
             },
         });
         const ask = setMfaHandler.mock.calls[0][0];

@@ -49,7 +49,6 @@ async function createWrapper(options = {}) {
                     `,
                 },
                 'router-link': true,
-                'sw-radio-field': true,
                 'sw-multi-tag-ip-select': true,
                 'sw-select-number-field': true,
                 'sw-select-field': true,
@@ -508,9 +507,12 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
     it('should have the radio select field for taxCalculationType disabled', async () => {
         const wrapper = await createWrapper();
 
-        const field = wrapper.get('.sw-sales-channel-detail__tax-calculation');
+        const options = wrapper.findAll('.sw-sales-channel-detail__tax-calculation input[type="radio"]');
 
-        expect(field.attributes().disabled).toBe('true');
+        expect(options).toHaveLength(2);
+        options.forEach((option) => {
+            expect(option.attributes().disabled).toBeDefined();
+        });
     });
 
     it('should have the radio select field for taxCalculationType enabled', async () => {
@@ -518,9 +520,31 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
 
         const wrapper = await createWrapper();
 
+        const options = wrapper.findAll('.sw-sales-channel-detail__tax-calculation input[type="radio"]');
+
+        expect(options).toHaveLength(2);
+        options.forEach((option) => {
+            expect(option.attributes().disabled).toBeUndefined();
+        });
+    });
+
+    it('should explain the tax calculation types and set the chosen one', async () => {
+        global.activeAclRoles = ['sales_channel.editor'];
+
+        const wrapper = await createWrapper();
         const field = wrapper.get('.sw-sales-channel-detail__tax-calculation');
 
-        expect(field.attributes().disabled).toBeUndefined();
+        expect(field.getComponent({ name: 'mt-help-text' }).props('text')).toContain(
+            'sw-sales-channel.detail.helpTextTaxCalculation.label',
+        );
+        expect(field.text()).toContain('sw-sales-channel.detail.descriptionTaxCalculation');
+        expect(field.text()).toContain('sw-sales-channel.detail.taxCalculation.verticalDescription');
+
+        const vertical = field.findAll('input[type="radio"]').at(1);
+        await vertical.trigger('click');
+        await vertical.trigger('change');
+
+        expect(wrapper.props('salesChannel').taxCalculationType).toBe('vertical');
     });
 
     it('should have the sales-channel-detail-hreflang component disabled', async () => {
@@ -892,6 +916,37 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base', () => 
         );
 
         expect(field.attributes().disabled).toBeUndefined();
+    });
+
+    describe('include inactive products switch', () => {
+        const INCLUDE_INACTIVE_PRODUCTS_SELECTOR =
+            '.mt-switch input[aria-label="sw-sales-channel.detail.productComparison.includeInactiveProducts"]';
+
+        it('is disabled without the sales channel editor privilege', async () => {
+            const wrapper = await createWrapper({
+                props: { salesChannel: { typeId: PRODUCT_COMPARISON_TYPE_ID } },
+            });
+
+            expect(wrapper.get(INCLUDE_INACTIVE_PRODUCTS_SELECTOR).attributes().disabled).toBeDefined();
+        });
+
+        it('writes the switch state back to productExport.includeInactiveProducts', async () => {
+            global.activeAclRoles = ['sales_channel.editor'];
+
+            const wrapper = await createWrapper({
+                props: {
+                    salesChannel: { typeId: PRODUCT_COMPARISON_TYPE_ID },
+                    productExport: { includeInactiveProducts: false },
+                },
+            });
+
+            const field = wrapper.get(INCLUDE_INACTIVE_PRODUCTS_SELECTOR);
+            expect(field.attributes().disabled).toBeUndefined();
+
+            await field.setChecked(true);
+
+            expect(wrapper.props('productExport').includeInactiveProducts).toBe(true);
+        });
     });
 
     it('should have the select number field for product export interval disabled', async () => {

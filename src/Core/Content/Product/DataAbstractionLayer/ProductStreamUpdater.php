@@ -53,6 +53,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      *
      * @param EntityRepository<ProductCollection> $repository
      * @param EntityRepository<LanguageCollection> $languageRepository
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
@@ -63,6 +64,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         private readonly EntityRepository $languageRepository,
         private readonly bool $indexingEnabled,
         ?ParameterBagInterface $parameterBag = null,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
         $maxResultWindow = self::SEARCH_PAGE_SIZE;
         if ($parameterBag?->has('elasticsearch.enabled') && $parameterBag->get('elasticsearch.enabled')) {
@@ -295,7 +297,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         $ids = Uuid::fromHexToBytesList($productIds);
         sort($ids);
 
-        foreach (array_chunk($ids, 250) as $chunk) {
+        foreach (array_chunk($ids, $this->indexingBatchSize) as $chunk) {
             $this->connection->executeStatement(
                 'SELECT id FROM product WHERE id IN (:ids) AND version_id = :version ORDER BY id FOR UPDATE',
                 [
@@ -315,7 +317,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      */
     private function insertMappings(array $productIds, string $binaryStreamId): void
     {
-        foreach (array_chunk($productIds, 250) as $chunk) {
+        foreach (array_chunk($productIds, $this->indexingBatchSize) as $chunk) {
             $this->connection->executeStatement(
                 'INSERT IGNORE INTO product_stream_mapping (product_id, product_version_id, product_stream_id)
                  SELECT product.id, product.version_id, :streamId
@@ -477,7 +479,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         }
 
         RetryableTransaction::retryable($this->connection, function () use ($toBeAdded, $toBeDeleted, $binaryStreamId): void {
-            foreach (array_chunk($toBeDeleted, 250) as $chunk) {
+            foreach (array_chunk($toBeDeleted, $this->indexingBatchSize) as $chunk) {
                 $this->connection->executeStatement(
                     'DELETE FROM product_stream_mapping WHERE product_id IN (:ids) AND product_stream_id = :streamId',
                     [
@@ -491,7 +493,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
             $this->insertMappings($toBeAdded, $binaryStreamId);
         });
 
-        foreach (array_chunk([...$toBeAdded, ...$toBeDeleted], 250) as $chunk) {
+        foreach (array_chunk([...$toBeAdded, ...$toBeDeleted], $this->indexingBatchSize) as $chunk) {
             $this->manyToManyIdFieldUpdater->update(ProductDefinition::ENTITY_NAME, $chunk, $context, 'streamIds');
         }
     }

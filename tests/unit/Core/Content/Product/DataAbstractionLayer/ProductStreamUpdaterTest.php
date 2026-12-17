@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamMappingIndexingMessage;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamUpdater;
 use Shopware\Core\Content\Product\ProductCollection;
@@ -287,7 +288,7 @@ class ProductStreamUpdaterTest extends TestCase
             ->handle(self::message());
 
         static::assertSame([20000, 20000, 20000], $this->searchLimits);
-        static::assertLessThanOrEqual(250, $this->largestWrite);
+        static::assertLessThanOrEqual(ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE, $this->largestWrite);
         self::assertSameProducts(range(30000, 54999), $this->added);
         self::assertSameProducts(range(0, 9999), $this->deleted);
         self::assertSameProducts([...range(0, 9999), ...range(30000, 54999)], $this->streamIdsUpdated);
@@ -312,6 +313,21 @@ class ProductStreamUpdaterTest extends TestCase
         self::assertSameProducts(array_values(array_diff($mapped, $matching)), $this->deleted);
     }
 
+    public function testHandleUsesConfiguredEntityBatchSize(): void
+    {
+        $repository = StaticEntityRepository::of(ProductCollection::class, [
+            $this->searchMatches([Defaults::LANGUAGE_SYSTEM => self::products([3, 4, 5])]),
+        ], new ProductDefinition());
+
+        $this->createUpdater($this->createConnection(self::ACTIVE_FILTER, self::products([0, 1, 2])), $repository, indexingBatchSize: 2)
+            ->handle(self::message());
+
+        static::assertSame(2, $this->largestWrite);
+        self::assertSameProducts([3, 4, 5], $this->added);
+        self::assertSameProducts([0, 1, 2], $this->deleted);
+        self::assertSameProducts([0, 1, 2, 3, 4, 5], $this->streamIdsUpdated);
+    }
+
     public function testInvalidFilter(): void
     {
         $repository = StaticEntityRepository::of(ProductCollection::class, [
@@ -332,7 +348,7 @@ class ProductStreamUpdaterTest extends TestCase
         $this->createUpdater($this->createConnection(null, self::products(range(0, 24999)), invalid: 1), $repository)->handle(self::message());
 
         static::assertSame([], $repository->searchedCriteria);
-        static::assertLessThanOrEqual(250, $this->largestWrite);
+        static::assertLessThanOrEqual(ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE, $this->largestWrite);
         self::assertSameProducts(range(0, 24999), $this->deleted);
     }
 
@@ -346,8 +362,11 @@ class ProductStreamUpdaterTest extends TestCase
         $this->createUpdater($this->createConnection(self::ACTIVE_FILTER, []), $repository)->handle(self::message());
     }
 
+    /**
+     * @param positive-int $batchSize
+     */
     #[DataProvider('searchPageSizeProvider')]
-    public function testHandleLoadsStreamPageByPage(?bool $elasticsearchEnabled, ?int $maxResultWindow, int $pageSize): void
+    public function testHandleLoadsStreamPageByPage(?bool $elasticsearchEnabled, ?int $maxResultWindow, int $pageSize, int $batchSize): void
     {
         $repository = StaticEntityRepository::of(ProductCollection::class, array_fill(0, 2, $this->searchMatches([
             Defaults::LANGUAGE_SYSTEM => self::products(range(0, $pageSize)),
@@ -357,22 +376,23 @@ class ProductStreamUpdaterTest extends TestCase
             'elasticsearch.enabled' => $elasticsearchEnabled,
             'elasticsearch.index_settings.max_result_window' => $maxResultWindow,
         ]);
-        $this->createUpdater($this->createConnection(self::ACTIVE_FILTER, []), $repository, parameterBag: $parameterBag)->handle(self::message());
+        $this->createUpdater($this->createConnection(self::ACTIVE_FILTER, []), $repository, parameterBag: $parameterBag, indexingBatchSize: $batchSize)->handle(self::message());
 
         static::assertSame([$pageSize, $pageSize], $this->searchLimits);
+        static::assertLessThanOrEqual($batchSize, $this->largestWrite);
         self::assertSameProducts(range(0, $pageSize), $this->added);
     }
 
     /**
-     * @return iterable<string, array{?bool, ?int, int}>
+     * @return iterable<string, array{?bool, ?int, int, positive-int}>
      */
     public static function searchPageSizeProvider(): iterable
     {
-        yield 'without OpenSearch the batch is capped at 50k' => [null, null, 50000];
-        yield 'disabled OpenSearch does not restrict SQL batches' => [false, 500, 50000];
-        yield 'small result windows are respected' => [true, 500, 500];
-        yield 'the default OpenSearch window limits the batch to 10k' => [true, 10000, 10000];
-        yield 'larger OpenSearch windows do not exceed the 50k cap' => [true, 100000, 50000];
+        yield 'without OpenSearch the search page is capped at 50k' => [null, null, 50000, 500];
+        yield 'disabled OpenSearch does not restrict search pages' => [false, 500, 50000, 500];
+        yield 'small result windows are respected' => [true, 2, 2, 3];
+        yield 'the default OpenSearch window limits the page to 10k' => [true, 10000, 10000, 500];
+        yield 'larger OpenSearch windows do not exceed the 50k cap' => [true, 100000, 50000, 100000];
     }
 
     public function testRejectsAnEmptyResultWindow(): void
@@ -897,12 +917,14 @@ class ProductStreamUpdaterTest extends TestCase
     /**
      * @param StaticEntityRepository<ProductCollection> $repository
      * @param list<string> $languageIds
+     * @param positive-int $indexingBatchSize
      */
     private function createUpdater(
         Connection $connection,
         StaticEntityRepository $repository,
         array $languageIds = [Defaults::LANGUAGE_SYSTEM],
         ?ParameterBag $parameterBag = null,
+        int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ): ProductStreamUpdater {
         $languages = new LanguageCollection();
         foreach ($languageIds as $languageId) {
@@ -914,6 +936,7 @@ class ProductStreamUpdaterTest extends TestCase
         $manyToManyIdFieldUpdater = static::createStub(ManyToManyIdFieldUpdater::class);
         $manyToManyIdFieldUpdater->method('update')->willReturnCallback(function (string $entity, array $ids, Context $context, ?string $propertyName): void {
             static::assertSame([ProductDefinition::ENTITY_NAME, 'streamIds'], [$entity, $propertyName]);
+            $this->largestWrite = max($this->largestWrite, \count($ids));
             foreach ($ids as $id) {
                 static::assertIsString($id);
                 $this->streamIdsUpdated[] = $id;
@@ -929,6 +952,7 @@ class ProductStreamUpdaterTest extends TestCase
             new StaticEntityRepository([$languages]),
             true,
             $parameterBag,
+            $indexingBatchSize,
         );
     }
 

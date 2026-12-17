@@ -647,7 +647,7 @@ class McpToolErrorMapperTest extends TestCase
             $this->writeException(new WriteConstraintViolationException(new ConstraintViolationList([
                 new ConstraintViolation('This value is not valid.', null, [], null, '/name', null, null, 'x'),
             ]), '/products/2')),
-            static fn (string $path): array => $path === '/products/2/name' ? [7, '/name', ['operation' => 'products']] : [null, $path, []],
+            locate: static fn (string $path): array => $path === '/products/2/name' ? [7, '/name', ['operation' => 'products']] : [null, $path, []],
         );
 
         static::assertSame(McpToolError::VALIDATION_FAILED, $error->code);

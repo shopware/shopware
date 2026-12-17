@@ -65,6 +65,8 @@
                 ],
                 "summary": "Update local MFA rules as a verified administrator",
                 "operationId": "saveLocalMfaPolicy",
+                "description": "Requires an administrator using the administration client and a user-verified token authenticated within the past five minutes.",
+                "security": [{ "oAuth": ["user-verified"] }],
                 "responses": {
                     "200": {
                         "description": "Current requirements for local Administration logins.",

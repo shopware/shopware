@@ -60,6 +60,9 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
             const context = await this.userVerificationService.verify();
+            if (!context.authToken?.access) {
+                throw new Error(this.$t('global.mfa.failed'));
+            }
             try {
                 this.load((await this.userService.saveMfaPolicy(changes, context.authToken.access)) as Rule[]);
             } catch {

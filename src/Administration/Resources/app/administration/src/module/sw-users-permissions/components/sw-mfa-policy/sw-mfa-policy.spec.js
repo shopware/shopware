@@ -81,6 +81,16 @@ describe('sw-mfa-policy', () => {
         );
     });
 
+    it('does not save when verification returns no token', async () => {
+        const { wrapper, verify, userService } = await createWrapper();
+        verify.mockResolvedValueOnce({ authToken: null });
+        await wrapper.get('input[type=number]').setValue(10);
+        await wrapper.get('button').trigger('click');
+        await flushPromises();
+        expect(wrapper.text()).toContain('global.mfa.failed');
+        expect(userService.saveMfaPolicy).not.toHaveBeenCalled();
+    });
+
     it('does not reauthenticate for an unchanged policy or submit a negative age', async () => {
         const { wrapper, verify, userService } = await createWrapper();
         await wrapper.get('button').trigger('click');

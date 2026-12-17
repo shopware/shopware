@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -57,7 +58,7 @@ class MfaPolicyTest extends TestCase
         $setup = $this->login($user, ['mfa_ticket' => $ticket]);
         $this->confirm($user, $setup);
         $client = $this->getBrowser(false);
-        $cookies = array_filter($client->getResponse()->headers->getCookies(), static fn ($cookie) => $cookie->getName() === '__Host-sw-admin-mfa');
+        $cookies = array_filter($client->getResponse()->headers->getCookies(), static fn (Cookie $cookie): bool => $cookie->getName() === '__Host-sw-admin-mfa');
         static::assertCount(1, $cookies);
         $cookie = array_values($cookies)[0];
         static::assertTrue($cookie->isHttpOnly());

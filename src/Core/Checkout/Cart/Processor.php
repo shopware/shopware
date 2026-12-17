@@ -46,7 +46,10 @@ class Processor
             if ($behavior->hookAware()) {
                 // reset modified state that apps always have the same entry state
                 foreach ($original->getLineItems()->getFlat() as $item) {
-                    $item->markUnModifiedByApp();
+                    if ($item->isModifiedByApp()) {
+                        $item->markUnModifiedByApp();
+                        $item->markModified();
+                    }
                 }
             }
 

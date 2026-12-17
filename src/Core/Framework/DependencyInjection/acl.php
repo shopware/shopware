@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Api\Acl\Role\AclRoleDefinition;
 use Shopware\Core\Framework\Api\Acl\Role\AclUserRoleDefinition;
 use Shopware\Core\Framework\Api\Controller\AclController;
 use Shopware\Core\Framework\Api\EventListener\Acl\CreditOrderLineItemListener;
+use Shopware\Core\Framework\Api\EventListener\Acl\UserRoleAssignmentListener;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
@@ -56,6 +57,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ]);
 
     $services->set(CreditOrderLineItemListener::class)
+        ->tag('kernel.event_subscriber');
+
+    $services->set(UserRoleAssignmentListener::class)
+        ->args([
+            service(AclRoleLoader::class),
+        ])
         ->tag('kernel.event_subscriber');
 
     $services->set(AclController::class)

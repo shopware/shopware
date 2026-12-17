@@ -38,7 +38,7 @@ function buildConfig(options: Record<string, unknown>, factoryFile = factoryPath
 
 /**
  * Builds a config like `buildConfig`, with `environment` added to the node process, and returns it with the
- * extension baseline the factory hands to the Jest workers.
+ * extension baseline the factory hands to the Jest workers. An empty value leaves the variable unset.
  */
 function buildBaselineRun(
     options: Record<string, unknown>,
@@ -55,7 +55,15 @@ function buildBaselineRun(
         execFileSync(process.execPath, ['--input-type=module', '-e', probeScript], {
             encoding: 'utf8',
             stdio: ['ignore', 'pipe', 'pipe'],
-            env: { ...process.env, DEPRECATION_BASELINE: '', V6_8_0_0: '', FEATURE_ALL: '', ...environment },
+            env: Object.fromEntries(
+                Object.entries({
+                    ...process.env,
+                    DEPRECATION_BASELINE: '',
+                    V6_8_0_0: '',
+                    FEATURE_ALL: '',
+                    ...environment,
+                }).filter(([, value]) => value !== ''),
+            ),
         }),
     ) as { config: Config; workerBaseline: string | undefined };
 }
@@ -302,10 +310,33 @@ describe('extension-tooling jest factory', () => {
                     {
                         baselinePath,
                         run: 'major',
-                        updateCommand: 'V6_8_0_0=1 composer admin:test-extensions -- --only=<extension>',
+                        updateCommand: 'composer admin:test-extensions -- --only=<extension> --target=6.8',
                     },
                 ],
             ]);
+        });
+
+        /**
+         * The printed update command rewrites the markings of the run that found the stale usage.
+         * @characterization
+         */
+        it.each([
+            [
+                'the default run',
+                {},
+                'default',
+                'composer admin:test-extensions -- --only=<extension>',
+            ],
+            [
+                'a major run through FEATURE_ALL',
+                { FEATURE_ALL: '1' },
+                'major',
+                'composer admin:test-extensions -- --only=<extension> --target=6.8',
+            ],
+        ])('names the update command of %s', (_run, environment, run, updateCommand) => {
+            const { config } = buildBaselineRun({ rootDir: extensionRoot }, environment);
+
+            expect(config.reporters?.[1]).toEqual([reporterPath, expect.objectContaining({ run, updateCommand })]);
         });
 
         /** @characterization */

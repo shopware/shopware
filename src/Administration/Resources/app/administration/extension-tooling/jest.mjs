@@ -124,10 +124,11 @@ const ACCEPTED_OPTIONS = new Set([
  */
 function withDeprecationBaselineReporter(reporters, baselinePath) {
     const { createJiti } = require('jiti');
-    const { isMajorRun, loadFeatureConfig } = createJiti(import.meta.url)(fromAdministration('scripts', 'feature-flags.ts'));
-    const activatedMajors = Object.keys(process.env).filter(
-        (name) => /^V\d+_\d+_0_0$/.test(name) && !['', '0', 'false'].includes(process.env[name]),
+    const { isMajorRun, loadFeatureConfig, majorFlagsOf, versionOfFlag } = createJiti(import.meta.url)(
+        fromAdministration('scripts', 'feature-flags.ts'),
     );
+    const featureConfig = loadFeatureConfig();
+    const run = isMajorRun(featureConfig, process.env) ? 'major' : 'default';
 
     return [
         ...reporters,
@@ -135,14 +136,28 @@ function withDeprecationBaselineReporter(reporters, baselinePath) {
             fromAdministration('test', '_helper_', 'deprecationBaselineReporter.js'),
             {
                 baselinePath,
-                run: isMajorRun(loadFeatureConfig(), process.env) ? 'major' : 'default',
-                updateCommand: [
-                    ...activatedMajors.map((name) => `${name}=1`),
-                    'composer admin:test-extensions -- --only=<extension>',
-                ].join(' '),
+                run,
+                updateCommand: extensionUpdateCommand(run, versionOfFlag(majorFlagsOf(featureConfig)[0]).join('.')),
             },
         ],
     ];
+}
+
+/**
+ * The command whose update run rewrites the markings of `run` in an extension's baseline. Whichever flags made
+ * this run a major one, the update of the major run is the one `--target` runs with the next major switched on.
+ *
+ * @example
+ * extensionUpdateCommand('major', '6.8'); // 'composer admin:test-extensions -- --only=<extension> --target=6.8'
+ *
+ * @param {'default' | 'major'} run
+ * @param {string} nextMajor The next major as `--target` names it, e.g. `6.8`.
+ * @returns {string}
+ */
+function extensionUpdateCommand(run, nextMajor) {
+    const command = 'composer admin:test-extensions -- --only=<extension>';
+
+    return run === 'major' ? `${command} --target=${nextMajor}` : command;
 }
 
 /**

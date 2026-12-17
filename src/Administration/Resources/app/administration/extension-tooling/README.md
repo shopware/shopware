@@ -369,7 +369,7 @@ Create it with a full run in update mode, once per run, and commit it:
 
 ```bash
 DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin
-DEPRECATION_BASELINE=update V6_8_0_0=1 composer admin:test-extensions -- --only=MyPlugin
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin --target=6.8
 ```
 
 This writes `.shopware-admin-deprecation-baseline.json` beside your Jest config, in its `rootDir`.

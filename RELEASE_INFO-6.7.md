@@ -1125,7 +1125,7 @@ Create or update the baseline with:
 
 ```bash
 DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin
-DEPRECATION_BASELINE=update V6_8_0_0=1 composer admin:test-extensions -- --only=MyPlugin
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin --target=6.8
 ```
 
 ## Storefront

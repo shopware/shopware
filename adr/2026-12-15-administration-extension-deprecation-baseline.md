@@ -40,7 +40,7 @@ The Administration's own run keeps core's baseline only.
 
 ## Consequences
 
-* An extension that moves to the shared setup creates its baseline in the same change, with `DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=<extension>`, once without and once with the major flag, for example `V6_8_0_0=1`, and commits it.
+* An extension that moves to the shared setup creates its baseline in the same change, with `DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=<extension>`, once without and once with the next major as `--target`, for example `--target=6.8`, and commits it.
 * From then on, a new unasserted deprecation fails its run, and it fixes the baselined ones at its own pace.
 * An extension already on the shared setup fails on its unasserted deprecations after the update, until it creates its baseline.
   The setup is experimental, so this does not wait for a major.

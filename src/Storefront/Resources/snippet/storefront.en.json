@@ -705,6 +705,7 @@
     "reviewCountAfter": "{1} review|[0,Inf[ reviews",
     "reviewCountBefore": "of",
     "reviewListEmpty": "No reviews found. Share your insights with others.",
+    "reviewEmptyStateTitle": "No reviews yet",
     "reviewLoginHeader": "Login",
     "reviewLoginDescription": "Reviews can only be submitted while being logged in. Please enter your login details below.",
     "reviewLoginRequiredText": "You need to be logged in to write a review. After logging in, you will return to this product.",

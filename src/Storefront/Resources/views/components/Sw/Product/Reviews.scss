@@ -288,3 +288,13 @@
         }
     }
 }
+
+// The customer's own review is boxed, so it stands out from the divided list it is pinned to the top of.
+// Declared after the breakpoint rules, because those reset the padding of the first and the last item.
+.sw-product-reviews__item.is--own {
+    padding: var(--spacer-md);
+    // Neutral on purpose: the badges inside carry the colour. The box replaces the divider.
+    border: 0;
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-tertiary-bg);
+}

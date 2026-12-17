@@ -20,6 +20,7 @@ export default class ProductReviewForm extends ShopwareComponent {
         }
 
         this.triggerBtn = this.el.querySelector('.sw-product-review-form__trigger');
+        this.emptyText = this.el.querySelector('.sw-product-review-form__empty');
         this.successAlert = this.el.querySelector('.sw-product-review-form__success');
         this.errorAlert = this.el.querySelector('.sw-product-review-form__error');
         this.idInput = this.formEl.querySelector('input[name="id"]');
@@ -96,6 +97,8 @@ export default class ProductReviewForm extends ShopwareComponent {
             window.bootstrap?.Modal.getInstance(this.modalEl)?.hide();
         }
 
+        // The invitation to write the first review is answered.
+        this.toggle(this.emptyText, false);
         this.setEditLabel();
         this.placeSuccessAlert();
         this.toggle(this.successAlert, true);

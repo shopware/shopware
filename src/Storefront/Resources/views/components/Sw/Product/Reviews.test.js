@@ -126,6 +126,9 @@ describe('Sw:Product:Reviews', () => {
             expect(card.querySelector('.placeholder')).not.toBeNull();
             expect(card.querySelector('h5')).toBeNull();
         });
+        // Only the own review keeps its highlight box while loading.
+        expect(cards[0].classList.contains('is--own')).toBe(true);
+        expect(cards[1].classList.contains('is--own')).toBe(false);
         expect(component.el.getAttribute('aria-busy')).toBe('true');
 
         failRequest(new Error('offline'));
@@ -142,6 +145,7 @@ describe('Sw:Product:Reviews', () => {
 
         const el = document.createElement('section');
         el.innerHTML = `
+            <div class="sw-product-review-form__empty"><p>No reviews yet</p></div>
             <button class="sw-product-review-form__trigger">Write review</button>
             <div class="sw-product-review-form__success d-none" hidden></div>
             <div class="sw-product-review-form__modal">
@@ -165,6 +169,9 @@ describe('Sw:Product:Reviews', () => {
         expect(el.querySelector('input[name="id"]').value).toBe('review-1');
         expect(el.querySelector('.sw-product-review-form__trigger').textContent).toBe('Edit review');
         expect(el.querySelector('.sw-modal__title').textContent).toBe('Edit review');
+
+        // The product has its first review now, so the invitation to write one goes away.
+        expect(el.querySelector('.sw-product-review-form__empty').hidden).toBe(true);
 
         component.destroy();
     });

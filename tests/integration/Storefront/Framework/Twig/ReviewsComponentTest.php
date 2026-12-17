@@ -151,6 +151,27 @@ class ReviewsComponentTest extends TestCase
         static::assertStringContainsString('data-star-point="5"', $html);
     }
 
+    public function testReviewFormInvitesToWriteTheFirstReview(): void
+    {
+        $customer = new CustomerEntity();
+        $customer->setId(Uuid::randomHex());
+        $customer->setGuest(false);
+
+        $guest = new CustomerEntity();
+        $guest->setId(Uuid::randomHex());
+        $guest->setGuest(true);
+
+        $withoutReviews = $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0);
+
+        static::assertStringContainsString('sw-product-review-form__empty', $this->render('Sw:Product:ReviewForm', $withoutReviews, $customer));
+        static::assertStringContainsString('sw-product-review-form__empty', $this->render('Sw:Product:ReviewForm', $withoutReviews, $guest));
+
+        // A filter that leaves no reviews does not make the product one without reviews.
+        $withReviews = $this->reviewResult($this->matrix(five: 2), new ProductReviewCollection(), 0, 0);
+
+        static::assertStringNotContainsString('sw-product-review-form__empty', $this->render('Sw:Product:ReviewForm', $withReviews, $customer));
+    }
+
     public function testReviewFormPrefillsTheExistingReview(): void
     {
         $customer = new CustomerEntity();
@@ -169,6 +190,7 @@ class ReviewsComponentTest extends TestCase
 
         static::assertStringContainsString('My review title', $html);
         static::assertStringContainsString('name="id"', $html);
+        static::assertStringNotContainsString('sw-product-review-form__empty', $html);
     }
 
     /**
@@ -231,9 +253,22 @@ class ReviewsComponentTest extends TestCase
         static::assertStringNotContainsString('sw-product-reviews__empty', $html);
     }
 
-    public function testReviewsElementRendersEmptyStateWithoutAList(): void
+    /**
+     * A product without reviews shows no notice here, the review form invites to write the first one.
+     * The element itself stays, because a first review loads into it.
+     */
+    public function testReviewsElementStaysEmptyForAProductWithoutReviews(): void
     {
         $html = $this->render('Sw:Product:Reviews', $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0));
+
+        static::assertStringContainsString('data-component="Sw:Product:Reviews"', $html);
+        static::assertStringNotContainsString('sw-product-reviews__empty', $html);
+        static::assertStringNotContainsString('sw-product-reviews__list', $html);
+    }
+
+    public function testReviewsElementRendersANoticeWhenAFilterLeavesNoReviews(): void
+    {
+        $html = $this->render('Sw:Product:Reviews', $this->reviewResult($this->matrix(five: 2), new ProductReviewCollection(), 0, 0));
 
         static::assertStringContainsString('sw-product-reviews__empty', $html);
         static::assertStringNotContainsString('sw-product-reviews__list', $html);
@@ -266,7 +301,7 @@ class ReviewsComponentTest extends TestCase
         $html = $this->render('Sw:Product:Reviews', null);
 
         static::assertStringContainsString('data-component="Sw:Product:Reviews"', $html);
-        static::assertStringContainsString('sw-product-reviews__empty', $html);
+        static::assertStringNotContainsString('sw-product-reviews__list', $html);
     }
 
     /**
@@ -302,6 +337,16 @@ class ReviewsComponentTest extends TestCase
     }
 
     /**
+     * Without output the element takes no cell in a grid, so no empty stars and no "0 reviews" remain.
+     */
+    public function testSummaryElementRendersNothingWithoutReviews(): void
+    {
+        $html = $this->render('Sw:Product:ReviewSummary', $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0));
+
+        static::assertSame('', trim($html));
+    }
+
+    /**
      * The summary shows the aggregate rating only; the login notice belongs to the Product Reviews element.
      */
     public function testSummaryElementDoesNotRenderTheLoginNotice(): void
@@ -334,6 +379,24 @@ class ReviewsComponentTest extends TestCase
         static::assertStringContainsString('js-reviews-sort', $html);
         static::assertStringContainsString('js-reviews-language-toggle', $html);
         static::assertMatchesRegularExpression('/<option value="points"[^>]*selected/', $html);
+    }
+
+    public function testFiltersElementRendersNothingWithoutReviews(): void
+    {
+        $html = $this->render('Sw:Product:ReviewFilters', $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0));
+
+        static::assertSame('', trim($html));
+    }
+
+    /**
+     * The language filter can leave the list empty. The toggle has to stay then, to switch the filter off again.
+     */
+    public function testFiltersElementKeepsTheLanguageToggleWhenTheFilterLeavesNoReviews(): void
+    {
+        $html = $this->render('Sw:Product:ReviewFilters', $this->reviewResult($this->matrix(five: 2), new ProductReviewCollection(), 0, 0));
+
+        static::assertStringContainsString('js-reviews-language-toggle', $html);
+        static::assertStringNotContainsString('js-reviews-sort', $html);
     }
 
     public function testIndicatorRendersAverageRatingAndReviewCountLink(): void

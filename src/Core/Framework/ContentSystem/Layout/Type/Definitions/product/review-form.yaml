@@ -12,6 +12,7 @@ meta:
       - "Use on a product detail page; place it anywhere alongside the Product Reviews element."
       - "Submits the review in the background; a saved review is held for moderation, so it does not appear in the list right away."
       - "Renders only a button; the form opens in a modal. Guests are sent to the login page and return to the product afterwards."
+      - "While the product has no reviews, a short invitation to write the first one shows above the button."
 
 properties:
   reviews:

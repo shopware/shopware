@@ -13,6 +13,9 @@
 {% set currentPoints = customerReview and customerReview.points ? customerReview.points : maxPoints %}
 {% set modalId = 'sw-product-review-form-modal-' ~ (reviews ? reviews.productId : '') %}
 
+{# The matrix counts all reviews of the product, in every language. #}
+{% set hasReviews = reviews and reviews.matrix and reviews.matrix.totalReviewCount > 0 %}
+
 {% set addLabel = 'detail.reviewTeaserButton'|trans|striptags %}
 {% set editLabel = 'detail.reviewExistsTeaserButton'|trans|striptags %}
 {% set triggerLabel = customerReview ? editLabel : addLabel %}
@@ -32,6 +35,22 @@
 
 <section {{ attributes.defaults(attributeDefaults) }}>
     {% block content %}
+        {# Summary, filters and list show nothing for a product without reviews, so the invitation sits next to the button. #}
+        {% block empty_state %}
+            {% if reviews and not hasReviews and not customerReview %}
+                <div class="sw-product-review-form__empty">
+                    {# Looks like the headlines of the neighbouring content, such as the product description. #}
+                    {# Not a heading element, because the level that fits depends on where the element is placed. #}
+                    <p class="sw-product-review-form__empty-title h2">
+                        {{ 'detail.reviewEmptyStateTitle'|trans|sw_sanitize }}
+                    </p>
+                    <p class="sw-product-review-form__empty-text">
+                        {{ 'detail.reviewTeaserText'|trans|sw_sanitize }}
+                    </p>
+                </div>
+            {% endif %}
+        {% endblock %}
+
         {% if reviews and not isLoggedIn %}
             {# Guests get a short notice first, so the jump to the login page does not come as a surprise. #}
             {# The login returns them to the product afterwards. #}

@@ -11,6 +11,7 @@ meta:
     hints:
       - "Use on a product detail page; place it anywhere alongside the Product Reviews element."
       - "It shows the aggregate rating only; the review list and controls are separate elements."
+      - "Renders nothing while the product has no reviews."
 
 properties:
   reviews:

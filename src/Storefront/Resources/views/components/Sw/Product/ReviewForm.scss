@@ -7,6 +7,14 @@
     width: 100%;
 }
 
+.sw-product-review-form__empty {
+    margin-bottom: var(--spacer-md);
+}
+
+.sw-product-review-form__empty-text {
+    margin-bottom: 0;
+}
+
 .sw-product-review-form__success {
     margin: var(--spacer-md) 0 0;
 }

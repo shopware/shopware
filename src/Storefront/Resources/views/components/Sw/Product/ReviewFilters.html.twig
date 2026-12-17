@@ -7,6 +7,8 @@
 %}
 
 {% set productReviewCount = reviews ? reviews.total : 0 %}
+{# All reviews of the product, whatever the language filter leaves of them. #}
+{% set hasReviews = reviews and reviews.matrix and reviews.matrix.totalReviewCount > 0 %}
 {% set totalInCurrentLanguage = reviews and reviews.totalReviewsInCurrentLanguage ? reviews.totalReviewsInCurrentLanguage : productReviewCount %}
 {% set foreignReviewCount = productReviewCount - totalInCurrentLanguage %}
 {% set currentSort = reviews and reviews.criteria.sorting|length > 0 ? reviews.criteria.sorting[0].field : 'createdAt' %}
@@ -17,34 +19,37 @@
     'data-component-options': { productId: reviews ? reviews.productId : null }|json_encode,
 } %}
 
-<div {{ attributes.defaults(attributeDefaults) }}>
-    {% block language %}
-        <div class="sw-product-reviews__language form-check form-switch">
-            <input type="checkbox" class="form-check-input js-reviews-language-toggle"
-                   id="sw-reviews-foreign" name="language" value="filter-language"
-                   {% if app.request.get('language') %}checked="checked"{% endif %}
-                   {% if foreignReviewCount is same as(0) and not app.request.get('language') %}disabled="disabled"{% endif %}>
-            <label class="form-check-label form-label" for="sw-reviews-foreign">
-                <small>{{ 'detail.reviewLanguageFilterLabel'|trans|sw_sanitize }}</small>
-            </label>
-        </div>
-    {% endblock %}
-
-    {% block sort %}
-        {% if productReviewCount > 0 %}
-            <div class="sw-product-reviews__sort">
-                <label class="form-label small sw-product-reviews__sort-label" for="sw-reviews-sort">
-                    {{ 'detail.reviewSortLabel'|trans|sw_sanitize }}
+{# Without reviews there is nothing to sort or filter. An element without output takes no cell in a grid either. #}
+{% if hasReviews %}
+    <div {{ attributes.defaults(attributeDefaults) }}>
+        {% block language %}
+            <div class="sw-product-reviews__language form-check form-switch">
+                <input type="checkbox" class="form-check-input js-reviews-language-toggle"
+                       id="sw-reviews-foreign" name="language" value="filter-language"
+                       {% if app.request.get('language') %}checked="checked"{% endif %}
+                       {% if foreignReviewCount is same as(0) and not app.request.get('language') %}disabled="disabled"{% endif %}>
+                <label class="form-check-label form-label" for="sw-reviews-foreign">
+                    <small>{{ 'detail.reviewLanguageFilterLabel'|trans|sw_sanitize }}</small>
                 </label>
-                <select class="form-select form-select-sm js-reviews-sort" name="sort" id="sw-reviews-sort">
-                    <option value="createdAt"{% if currentSort == 'createdAt' %} selected{% endif %}>
-                        {{ 'detail.reviewSortNewLabel'|trans|sw_sanitize }}
-                    </option>
-                    <option value="points"{% if currentSort == 'points' %} selected{% endif %}>
-                        {{ 'detail.reviewSortTopRatedLabel'|trans|sw_sanitize }}
-                    </option>
-                </select>
             </div>
-        {% endif %}
-    {% endblock %}
-</div>
+        {% endblock %}
+
+        {% block sort %}
+            {% if productReviewCount > 0 %}
+                <div class="sw-product-reviews__sort">
+                    <label class="form-label small sw-product-reviews__sort-label" for="sw-reviews-sort">
+                        {{ 'detail.reviewSortLabel'|trans|sw_sanitize }}
+                    </label>
+                    <select class="form-select form-select-sm js-reviews-sort" name="sort" id="sw-reviews-sort">
+                        <option value="createdAt"{% if currentSort == 'createdAt' %} selected{% endif %}>
+                            {{ 'detail.reviewSortNewLabel'|trans|sw_sanitize }}
+                        </option>
+                        <option value="points"{% if currentSort == 'points' %} selected{% endif %}>
+                            {{ 'detail.reviewSortTopRatedLabel'|trans|sw_sanitize }}
+                        </option>
+                    </select>
+                </div>
+            {% endif %}
+        {% endblock %}
+    </div>
+{% endif %}

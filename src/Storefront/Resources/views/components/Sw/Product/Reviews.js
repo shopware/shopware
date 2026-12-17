@@ -106,8 +106,11 @@ export default class ProductReviews extends ShopwareComponent {
         }));
 
         cards.forEach((card) => {
+            // The own review is pinned on every page, so its box stays while the content loads.
+            const ownClass = card.classList.contains('is--own') ? ' is--own' : '';
+
             card.style.height = `${card.getBoundingClientRect().height}px`;
-            card.className = 'sw-product-reviews__item is--loading placeholder-glow';
+            card.className = `sw-product-reviews__item is--loading placeholder-glow${ownClass}`;
             card.setAttribute('aria-hidden', 'true');
             card.innerHTML = this.getSkeletonTemplate();
         });

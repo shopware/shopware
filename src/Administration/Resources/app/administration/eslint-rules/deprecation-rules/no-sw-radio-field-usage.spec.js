@@ -16,6 +16,8 @@ const TODO = '<!-- TODO Codemod: Converted from sw-radio-field - please check if
 const MIGRATE_MESSAGE =
     '"sw-radio-field" is deprecated and will be removed in 6.9. Please use "mt-radio-group-root" instead.';
 
+const REPEATED = 'it is rendered in a loop or a scoped slot, where the ids of its items would repeat';
+
 function manualMessage(reasons) {
     return `"sw-radio-field" is deprecated and will be removed in 6.9. It can't be converted to "mt-radio-group-root" automatically, because ${reasons}. Please migrate it manually.`;
 }
@@ -212,6 +214,32 @@ ruleTester.run('no-sw-radio-field-usage', rule, {
                     ),
                 },
             ],
+        },
+        {
+            name: 'reports a usage inside a loop without a fix',
+            filename: 'test.html.twig',
+            code: `
+<template>
+    <div v-for="row in rows" :key="row.id">
+        <sw-radio-field v-model:value="row.selected" :options="options" />
+    </div>
+</template>`,
+            output: null,
+            errors: [{ message: manualMessage(REPEATED) }],
+        },
+        {
+            name: 'reports a usage inside a data grid cell without a fix',
+            filename: 'test.html.twig',
+            code: `
+<template>
+    <sw-data-grid :data-source="rows" :columns="columns">
+        <template #column-selection="{ item }">
+            <sw-radio-field v-model:value="item.selected" :options="options" />
+        </template>
+    </sw-data-grid>
+</template>`,
+            output: null,
+            errors: [{ message: manualMessage(REPEATED) }],
         },
     ],
 });

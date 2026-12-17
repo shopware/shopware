@@ -201,7 +201,7 @@ bin/console administration:check-extensions -- --only=MyPlugin --fix
 ```
 
 Bordered fields get `mt-radio-group-card-item`s, all others `mt-radio-group-item`s.
-Usages with slot content, dynamic bindings or a bound `bordered` are only reported and have to be migrated manually.
+Usages with slot content, dynamic bindings or a bound `bordered`, and usages in a loop or a scoped slot like a data grid cell, are only reported and have to be migrated manually.
 Check the `TODO Codemod` comment the rule adds above each converted usage.
 
 ## Legacy document components removed

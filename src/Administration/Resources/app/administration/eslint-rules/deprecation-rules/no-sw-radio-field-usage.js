@@ -5,7 +5,8 @@
  *
  * `bordered` fields get `mt-radio-group-card-item`s, the others `mt-radio-group-item`s.
  * Usages without an automatic equivalent (slot content, dynamic bindings, unbound or missing `options`, bound
- * `bordered`) are reported without a fix and stay `sw-radio-field` until they are migrated manually.
+ * `bordered`, usages in a loop or a scoped slot) are reported without a fix and stay `sw-radio-field` until they are
+ * migrated manually.
  */
 
 const OLD_COMPONENT = 'sw-radio-field';
@@ -17,6 +18,7 @@ const REASONS = {
     dynamicBinding: 'dynamic bindings (v-bind="..." or :[...]) cannot be mapped to the new props',
     options: 'it has no bound "options" to render the items from',
     bordered: 'a bound "bordered" cannot pick between "mt-radio-group-item" and "mt-radio-group-card-item"',
+    repeated: 'it is rendered in a loop or a scoped slot, where the ids of its items would repeat',
 };
 
 function normalizeName(name) {
@@ -35,6 +37,22 @@ function attributeName(attribute) {
         name: argument?.type === 'VIdentifier' ? normalizeName(argument.name) : null,
         dynamic: argument === null ? attribute.key.name.name === 'bind' : argument.type !== 'VIdentifier',
     };
+}
+
+function isRepeated(node) {
+    for (let element = node; element?.type === 'VElement'; element = element.parent) {
+        const repeats = element.startTag.attributes.some(
+            (attribute) =>
+                attribute.directive &&
+                (attribute.key.name.name === 'for' || (attribute.key.name.name === 'slot' && attribute.value !== null)),
+        );
+
+        if (repeats) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 function idBase(filename) {
@@ -112,6 +130,10 @@ function analyze(sourceCode, node) {
 
     if (!options) {
         reasons.add(REASONS.options);
+    }
+
+    if (isRepeated(node)) {
+        reasons.add(REASONS.repeated);
     }
 
     return { reasons: [...reasons], rootAttributes, options, bordered };

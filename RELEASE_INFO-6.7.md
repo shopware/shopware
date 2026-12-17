@@ -1021,13 +1021,14 @@ Use `mt-radio-group-root` with `mt-radio-group-item`, `mt-radio-group-card-item`
 Development builds log a deprecation warning once per usage site, including the component path that renders it.
 The `radio` type of `sw-form-field-renderer` and `sw-order-saveable-field` is removed together with `sw-radio-field`.
 
-The new ESLint rule `sw-deprecation-rules/no-sw-radio-field-usage` of the Administration extension tooling converts `sw-radio-field` usages:
+The new ESLint rule `sw-deprecation-rules/no-sw-radio-field-usage` of the Administration extension tooling converts `sw-radio-field` usages.
+The converted markup needs Shopware 6.7.18 or later, so keep `sw-radio-field` while your extension supports older versions:
 
 ```bash
 bin/console administration:check-extensions -- --only=MyPlugin --fix
 ```
 
-Usages with slot content, dynamic bindings or a bound `bordered` are only reported and have to be migrated manually.
+Usages with slot content, dynamic bindings or a bound `bordered`, and usages in a loop or a scoped slot like a data grid cell, are only reported and have to be migrated manually.
 `sw-boolean-radio-group` and `sw-radio-panel` have no automatic migration.
 
 ### Snippet keys are part of the public API snapshot

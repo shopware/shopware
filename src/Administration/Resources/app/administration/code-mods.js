@@ -298,7 +298,6 @@ async function lintFiles(filePaths, fix, shopwareVersion) {
                             'sw-deprecation-rules/no-deprecated-component-usage': ['error'],
                             'sw-deprecation-rules/no-sw-empty-state-usage': ['error'],
                             'sw-deprecation-rules/no-sw-loader-usage': ['error'],
-                            'sw-deprecation-rules/no-sw-radio-field-usage': ['error'],
                         };
                     }
 
@@ -307,7 +306,6 @@ async function lintFiles(filePaths, fix, shopwareVersion) {
                         'sw-deprecation-rules/no-deprecated-component-usage': 'off',
                         'sw-deprecation-rules/no-sw-empty-state-usage': 'off',
                         'sw-deprecation-rules/no-sw-loader-usage': 'off',
-                        'sw-deprecation-rules/no-sw-radio-field-usage': 'off',
                     };
                 })(),
                 // Disabled rules

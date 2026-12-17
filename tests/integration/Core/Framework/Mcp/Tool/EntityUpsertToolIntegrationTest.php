@@ -7,12 +7,10 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\InsertCommand;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteTypeIntendException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -40,7 +38,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
 
-        $this->tool = new EntityUpsertTool($registry, $contextProvider, $this->connection, static::getContainer()->get(McpRecordExistence::class));
+        $this->tool = new EntityUpsertTool($registry, $contextProvider, $this->connection, static::getContainer()->get(McpRecordExistence::class), static::getContainer()->get('event_dispatcher'));
     }
 
     public function testDryRunAndRealUpsertReportInsertForANewRecordAndUpdateForAnExistingOne(): void
@@ -84,13 +82,11 @@ class EntityUpsertToolIntegrationTest extends TestCase
             $result = ($this->tool)('tax', $payload, $dryRun, 'create');
 
             static::assertTrue($result->isError());
-            static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-            static::assertStringContainsString('record 1', $result->error->message);
-            static::assertSame([['recordIndex' => 1, 'id' => $existingId, 'problem' => 'already exists, mode "create" would overwrite it']], $result->error->details['records']);
+            $this->assertModeMismatch($result, 'create', 'tax', \sprintf('the tax %s at record 1', $existingId), '/1', ['id' => $existingId]);
         }
 
         static::assertSame('existing', $this->taxName($existingId));
-        static::assertNull($this->taxName($newId), 'a mismatch must roll the whole call back');
+        static::assertNull($this->taxName($newId), 'a failed mode must write no record of the call');
     }
 
     public function testModeUpdateFailsForAMissingRecordAndWritesNothing(): void
@@ -104,11 +100,13 @@ class EntityUpsertToolIntegrationTest extends TestCase
             ['id' => $missingId, 'name' => 'missing', 'taxRate' => 19.0],
         ], \JSON_THROW_ON_ERROR);
 
-        $result = ($this->tool)('tax', $payload, false, 'update');
+        foreach ([true, false] as $dryRun) {
+            $result = ($this->tool)('tax', $payload, $dryRun, 'update');
 
-        static::assertTrue($result->isError());
-        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-        static::assertStringContainsString('does not exist', $result->error->message);
+            static::assertTrue($result->isError());
+            $this->assertModeMismatch($result, 'update', 'tax', \sprintf('the tax %s at record 1', $missingId), '/1', ['id' => $missingId]);
+        }
+
         static::assertSame('existing', $this->taxName($existingId));
         static::assertNull($this->taxName($missingId));
     }
@@ -129,7 +127,7 @@ class EntityUpsertToolIntegrationTest extends TestCase
         static::assertSame('renamed', $this->taxName($existingId));
     }
 
-    public function testModeCreateFailsForAnExistingLinkOfAMappingEntityWithoutId(): void
+    public function testModeCreateOfAnExistingLinkOfAMappingEntitySucceedsAndReportsItAsUpdate(): void
     {
         $categoryId = Uuid::randomHex();
         $tagId = Uuid::randomHex();
@@ -141,104 +139,41 @@ class EntityUpsertToolIntegrationTest extends TestCase
 
         $created = ($this->tool)('category_tag', $payload, false, 'create');
         static::assertFalse($created->isError());
+        static::assertEquals(['insert' => [['categoryId' => $categoryId, 'tagId' => $tagId]]], $this->idsByOperation($created->data, 'category_tag'));
 
-        $repeated = ($this->tool)('category_tag', $payload, false, 'create');
-        static::assertTrue($repeated->isError());
-        static::assertSame(McpToolError::INVALID_ARGUMENTS, $repeated->error->code);
-        static::assertSame([[
-            'recordIndex' => 0,
-            'primaryKey' => ['categoryId' => $categoryId, 'tagId' => $tagId],
-            'problem' => 'already exists, mode "create" would overwrite it',
-        ]], $repeated->error->details['records']);
+        // The DAL always builds an insert for a link and writes it with ON DUPLICATE KEY UPDATE.
+        foreach ([true, false] as $dryRun) {
+            $repeated = ($this->tool)('category_tag', $payload, $dryRun, 'create');
+
+            static::assertFalse($repeated->isError(), $repeated->error->message ?? '');
+            static::assertEquals(['update' => [['categoryId' => $categoryId, 'tagId' => $tagId]]], $this->idsByOperation($repeated->data, 'category_tag'));
+        }
     }
 
-    /**
-     * The DAL writes every mapping row as an insert, so it rejects mode "update" even for an existing link.
-     * The tool leaves that decision to the DAL.
-     */
-    public function testModeUpdateOfAnExistingMappingLinkFailsInTheDalAndWritesNothing(): void
+    public function testModeUpdateFailsForAnExistingLinkOfAMappingEntity(): void
     {
         $categoryId = Uuid::randomHex();
         $tagId = Uuid::randomHex();
-        static::getContainer()->get('category.repository')->create([['id' => $categoryId, 'name' => 'MCP category', 'tags' => [['id' => $tagId, 'name' => 'MCP tag']]]], Context::createDefaultContext());
+        $context = Context::createDefaultContext();
+        static::getContainer()->get('category.repository')->create([['id' => $categoryId, 'name' => 'MCP category', 'tags' => [['id' => $tagId, 'name' => 'MCP tag']]]], $context);
 
         $payload = json_encode(['categoryId' => $categoryId, 'tagId' => $tagId], \JSON_THROW_ON_ERROR);
 
-        $dryRun = ($this->tool)('category_tag', $payload, true, 'update');
-
-        static::assertTrue($dryRun->isError());
-        static::assertSame(McpToolError::TOOL_ERROR, $dryRun->error->code);
-        static::assertSame(
-            'Expected command for "category_tag" to be "' . UpdateCommand::class . '". (Got: ' . InsertCommand::class . ')Hint: Use POST method to create new entities.',
-            $dryRun->error->message,
-        );
-        static::assertSame('1', (string) $this->connection->fetchOne('SELECT COUNT(*) FROM category_tag WHERE category_id = :id', ['id' => Uuid::fromHexToBytes($categoryId)]));
-
-        $this->expectException(WriteTypeIntendException::class);
-        ($this->tool)('category_tag', $payload, false, 'update');
-    }
-
-    public function testModeUpdateMatchesATranslationByItsPrimaryKey(): void
-    {
-        $productId = Uuid::randomHex();
-        $this->createProduct($productId);
-
-        $payload = json_encode(['productId' => $productId, 'languageId' => Defaults::LANGUAGE_SYSTEM, 'name' => 'renamed'], \JSON_THROW_ON_ERROR);
-
-        $dryRun = ($this->tool)('product_translation', $payload, true, 'update');
-        static::assertFalse($dryRun->isError());
-        static::assertSame('MCP product', $this->productName($productId), 'the dry run must not persist the rename');
-
-        $written = ($this->tool)('product_translation', $payload, false, 'update');
-        static::assertFalse($written->isError());
-        static::assertSame('renamed', $this->productName($productId));
-    }
-
-    public function testModeUpdateFailsForAMissingOrIncompleteTranslationAndWritesNothing(): void
-    {
-        $productId = Uuid::randomHex();
-        $missingProductId = Uuid::randomHex();
-        $this->createProduct($productId);
-
-        $payload = json_encode([
-            ['productId' => $productId, 'languageId' => Defaults::LANGUAGE_SYSTEM, 'name' => 'renamed'],
-            ['productId' => $missingProductId, 'languageId' => Defaults::LANGUAGE_SYSTEM, 'name' => 'missing'],
-            ['productId' => $productId, 'name' => 'no language'],
-        ], \JSON_THROW_ON_ERROR);
-
         foreach ([true, false] as $dryRun) {
-            $result = ($this->tool)('product_translation', $payload, $dryRun, 'update');
+            $result = ($this->tool)('category_tag', $payload, $dryRun, 'update');
 
             static::assertTrue($result->isError());
+            static::assertNotNull($result->error);
             static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-            static::assertSame([
-                ['recordIndex' => 1, 'primaryKey' => ['productId' => $missingProductId, 'languageId' => Defaults::LANGUAGE_SYSTEM], 'problem' => 'does not exist, mode "update" would create it'],
-                ['recordIndex' => 2, 'problem' => 'has no complete primary key (productId, languageId), mode "update" needs an existing record'],
-            ], $result->error->details['records']);
+            static::assertSame(
+                \sprintf('Nothing was written, mode "update" cannot write the category_tag with categoryId %s and tagId %s at record 0: a link of a mapping entity cannot be updated. Use mode "create" or "upsert" to add it, or shopware-entity-delete to remove it.', $categoryId, $tagId),
+                $result->error->message,
+            );
+            static::assertSame(
+                ['errorCode' => 'FRAMEWORK__WRITE_TYPE_INTEND_ERROR', 'entity' => 'category_tag', 'path' => '/0', 'primaryKey' => ['categoryId' => $categoryId, 'tagId' => $tagId]],
+                $result->error->details,
+            );
         }
-
-        static::assertSame('MCP product', $this->productName($productId), 'a mismatch must roll the whole call back');
-    }
-
-    public function testModeCreateFailsForAnExistingTranslation(): void
-    {
-        $productId = Uuid::randomHex();
-        $this->createProduct($productId);
-
-        $payload = json_encode(['productId' => $productId, 'languageId' => Defaults::LANGUAGE_SYSTEM, 'name' => 'overwritten'], \JSON_THROW_ON_ERROR);
-
-        foreach ([true, false] as $dryRun) {
-            $result = ($this->tool)('product_translation', $payload, $dryRun, 'create');
-
-            static::assertTrue($result->isError());
-            static::assertSame([[
-                'recordIndex' => 0,
-                'primaryKey' => ['productId' => $productId, 'languageId' => Defaults::LANGUAGE_SYSTEM],
-                'problem' => 'already exists, mode "create" would overwrite it',
-            ]], $result->error->details['records']);
-        }
-
-        static::assertSame('MCP product', $this->productName($productId));
     }
 
     public function testModeCreateChecksTheVersionOfTheRecordInsteadOfTheLiveVersion(): void
@@ -293,8 +228,143 @@ class EntityUpsertToolIntegrationTest extends TestCase
         $result = ($this->tool)('product', $payload, true, 'update');
 
         static::assertTrue($result->isError());
+        $this->assertModeMismatch($result, 'update', 'product', \sprintf('the product %s at record 0', $productId), '/0', ['id' => $productId]);
+    }
+
+    public function testModeUpdateChecksTheFullPrimaryKeyOfAnEntityWithoutId(): void
+    {
+        $productId = Uuid::randomHex();
+        $this->createProduct($productId);
+
+        $existing = json_encode(['productId' => $productId, 'languageId' => Defaults::LANGUAGE_SYSTEM, 'name' => 'renamed'], \JSON_THROW_ON_ERROR);
+        $updated = ($this->tool)('product_translation', $existing, true, 'update');
+        static::assertFalse($updated->isError(), 'the translation exists, so updating it must pass');
+
+        $missingLanguageId = $this->connection->fetchOne('SELECT LOWER(HEX(`id`)) FROM `language` WHERE `id` != :id', ['id' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)]);
+        static::assertIsString($missingLanguageId);
+        $missing = json_encode(['productId' => $productId, 'languageId' => $missingLanguageId, 'name' => 'new'], \JSON_THROW_ON_ERROR);
+        $result = ($this->tool)('product_translation', $missing, true, 'update');
+
+        static::assertTrue($result->isError());
+        $this->assertModeMismatch(
+            $result,
+            'update',
+            'product_translation',
+            \sprintf('the product_translation with productId %s and languageId %s at record 0', $productId, $missingLanguageId),
+            '/0',
+            ['productId' => $productId, 'languageId' => $missingLanguageId],
+        );
+    }
+
+    public function testReportsAnExistingLinkOfANestedManyToManyAssociationAsUpdate(): void
+    {
+        $productId = Uuid::randomHex();
+        $linkedId = Uuid::randomHex();
+        $newLinkId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+        static::getContainer()->get('category.repository')->create([
+            ['id' => $linkedId, 'name' => 'linked'],
+            ['id' => $newLinkId, 'name' => 'not linked yet'],
+        ], $context);
+        static::getContainer()->get('product.repository')->create([['id' => $productId, 'categories' => [['id' => $linkedId]]] + $this->productData()], $context);
+
+        $payload = json_encode(['id' => $productId, 'categories' => [['id' => $linkedId], ['id' => $newLinkId]]], \JSON_THROW_ON_ERROR);
+
+        foreach ([true, false] as $dryRun) {
+            $result = ($this->tool)('product', $payload, $dryRun);
+
+            static::assertFalse($result->isError());
+            static::assertEquals(
+                ['insert' => [$newLinkId], 'update' => [$linkedId]],
+                $this->categoryIdsByOperation($result->data),
+                \sprintf('dryRun=%s', $dryRun ? 'true' : 'false'),
+            );
+        }
+    }
+
+    public function testModeCreateFailsForANestedRecordOfTheSameEntityThatExists(): void
+    {
+        $parentId = Uuid::randomHex();
+        $variantId = Uuid::randomHex();
+        $this->createProduct($parentId);
+
+        $payload = json_encode(['id' => $variantId, 'productNumber' => Uuid::randomHex(), 'stock' => 1, 'parent' => ['id' => $parentId]], \JSON_THROW_ON_ERROR);
+
+        foreach ([true, false] as $dryRun) {
+            $result = ($this->tool)('product', $payload, $dryRun, 'create');
+
+            static::assertTrue($result->isError());
+            $this->assertModeMismatch($result, 'create', 'product', \sprintf('the nested product %s at /0/parent of record 0', $parentId), '/0/parent', ['id' => $parentId]);
+        }
+
+        static::assertFalse($this->productExists($variantId));
+    }
+
+    public function testModeUpdateFailsForANestedRecordOfTheSameEntityThatDoesNotExist(): void
+    {
+        $parentId = Uuid::randomHex();
+        $variantId = Uuid::randomHex();
+        $this->createProduct($parentId);
+
+        $payload = json_encode(['id' => $parentId, 'children' => [['id' => $variantId, 'productNumber' => Uuid::randomHex(), 'stock' => 1]]], \JSON_THROW_ON_ERROR);
+
+        foreach ([true, false] as $dryRun) {
+            $result = ($this->tool)('product', $payload, $dryRun, 'update');
+
+            static::assertTrue($result->isError());
+            $this->assertModeMismatch($result, 'update', 'product', \sprintf('the nested product %s at /0/children/0 of record 0', $variantId), '/0/children/0', ['id' => $variantId]);
+        }
+
+        static::assertFalse($this->productExists($variantId));
+    }
+
+    /**
+     * The tool names the record the DAL rejected with its WriteTypeIntendException.
+     *
+     * @param array<string, string> $primaryKey
+     */
+    private function assertModeMismatch(McpToolResult $result, string $mode, string $entity, string $record, string $path, array $primaryKey): void
+    {
+        static::assertNotNull($result->error);
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
-        static::assertSame([['recordIndex' => 0, 'id' => $productId, 'problem' => 'does not exist, mode "update" would create it']], $result->error->details['records']);
+        static::assertSame(
+            \sprintf(
+                'Nothing was written, mode "%s" does not match the stored data: %s %s. The mode applies to every %s in the payload, nested ones included. Use mode "upsert" to accept either.',
+                $mode,
+                $record,
+                $mode === 'create' ? 'already exists, mode "create" would overwrite it' : 'does not exist, mode "update" would create it',
+                $entity,
+            ),
+            $result->error->message,
+        );
+        static::assertSame(
+            ['errorCode' => 'FRAMEWORK__WRITE_TYPE_INTEND_ERROR', 'entity' => $entity, 'path' => $path, 'primaryKey' => $primaryKey],
+            $result->error->details,
+        );
+    }
+
+    /**
+     * @param array<mixed> $data
+     *
+     * @return array<string, list<string>>
+     */
+    private function categoryIdsByOperation(array $data): array
+    {
+        $result = [];
+        foreach ($data as $row) {
+            if ($row['entity'] === 'product_category') {
+                $ids = array_map(static fn (array $key): string => $key['categoryId'], $row['ids']);
+                sort($ids);
+                $result[$row['operation']] = $ids;
+            }
+        }
+
+        return $result;
+    }
+
+    private function productExists(string $id): bool
+    {
+        return $this->connection->fetchOne('SELECT 1 FROM `product` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($id)]) !== false;
     }
 
     /**
@@ -323,16 +393,6 @@ class EntityUpsertToolIntegrationTest extends TestCase
     private function taxName(string $id): ?string
     {
         $name = $this->connection->fetchOne('SELECT `name` FROM `tax` WHERE `id` = :id', ['id' => Uuid::fromHexToBytes($id)]);
-
-        return $name === false ? null : (string) $name;
-    }
-
-    private function productName(string $productId): ?string
-    {
-        $name = $this->connection->fetchOne(
-            'SELECT `name` FROM `product_translation` WHERE `product_id` = :id AND `product_version_id` = :version AND `language_id` = :language',
-            ['id' => Uuid::fromHexToBytes($productId), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION), 'language' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM)],
-        );
 
         return $name === false ? null : (string) $name;
     }

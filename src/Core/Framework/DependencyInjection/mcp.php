@@ -487,6 +487,7 @@ return static function (ContainerConfigurator $container): void {
             service(McpContextProvider::class),
             service(Connection::class),
             service(McpRecordExistence::class),
+            service('event_dispatcher'),
         ])
         ->tag('mcp.tool');
 

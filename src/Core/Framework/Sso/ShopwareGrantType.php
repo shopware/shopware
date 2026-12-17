@@ -10,6 +10,7 @@ use League\OAuth2\Server\RequestRefreshTokenEvent;
 use League\OAuth2\Server\ResponseTypes\ResponseTypeInterface;
 use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Shopware\Core\Framework\Api\OAuth\AccessToken;
 use Shopware\Core\Framework\Api\OAuth\Scope\UserVerifiedScope;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Sso\TokenService\ExternalTokenService;
@@ -63,6 +64,9 @@ class ShopwareGrantType extends AbstractGrant
         $lowerTTL = TokenTimeToLive::getLowerTTL($accessTokenTTL, $this->clock->now()->diff($user->expiry));
 
         $accessToken = $this->issueAccessToken($lowerTTL, $client, $userIdentifier, $finalizedScopes);
+        if ($accessToken instanceof AccessToken && $user->authenticatedAt !== null) {
+            $accessToken->setAuthenticatedAt($user->authenticatedAt->getTimestamp());
+        }
         $this->getEmitter()->emit(new RequestAccessTokenEvent(RequestEvent::ACCESS_TOKEN_ISSUED, $request, $accessToken));
         $responseType->setAccessToken($accessToken);
 

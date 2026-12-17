@@ -20,7 +20,9 @@
       "manual": "Einrichtungsschlüssel manuell eingeben",
       "resetTitle": "Authenticator-App zurücksetzen",
       "warning": "Alle Sitzungen von {name} beenden und die Einrichtung einer neuen Authenticator-App verlangen? Prüfe zuerst die Identität.",
-      "deliver": "Übermittle diesen Code vertraulich an die verifizierte Person. Er ist einmalig und 15 Minuten lang gültig.",
+      "deliver": "Übermittle diesen Code vertraulich an {name}. Er ist einmalig und 15 Minuten lang gültig.",
+      "invalidTicket": "Dieser Code ist ungültig oder abgelaufen. Bitte Deinen Administrator um einen neuen Code.",
+      "abandon": "Wenn Du abbrichst oder die Zeit abläuft, brauchst Du einen neuen Code von Deinem Administrator.",
       "failed": "Bestätigung fehlgeschlagen. Prüfe Dein Passwort und versuche es erneut."
     },
     "sw-verify-user-modal": {

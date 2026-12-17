@@ -46,7 +46,8 @@ export default {
             user: [],
             mfaStates: null,
             resetUser: null,
-            resetTicket: '',
+            resetTicket: null,
+            resetBusy: false,
             isLoading: false,
             itemToDelete: null,
             disableRouteParams: true,
@@ -152,14 +153,29 @@ export default {
 
     methods: {
         async confirmReset() {
+            if (this.resetBusy || !this.resetUser) {
+                return;
+            }
             const user = this.resetUser;
+            this.resetBusy = true;
             this.resetUser = null;
             try {
-                const context = await this.userVerificationService.verify();
-                this.resetTicket = await this.userService.resetMfa(user.id, context.authToken.access);
-                this.mfaStates = await this.userService.getMfaStates();
+                const context = await this.userVerificationService.verify().catch(() => {
+                    // Cancelling the verification dialog leaves the user's authenticator untouched.
+                    return null;
+                });
+                if (!context) {
+                    return;
+                }
+                const ticket = await this.userService.resetMfa(user.id, context.authToken.access);
+                this.resetTicket = { ticket, username: user.username };
+                if (this.mfaStates) {
+                    this.mfaStates[user.id] = 'reset';
+                }
             } catch {
                 this.createNotificationError({ message: this.$t('global.mfa.failed') });
+            } finally {
+                this.resetBusy = false;
             }
         },
 

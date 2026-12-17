@@ -28,6 +28,7 @@ export type MfaPrompt = {
     secret?: string;
     qr?: string;
     invalid?: boolean;
+    recovering?: boolean;
 };
 
 type MfaHandler = (prompt: MfaPrompt) => Promise<string>;
@@ -380,6 +381,21 @@ export default function createLoginService(
         }
     }
 
+    function readChallenge(error: unknown, previous: MfaPrompt | undefined, hasTicket: boolean): MfaPrompt {
+        const challenge = (error as { response?: { data?: MfaPrompt } }).response?.data;
+        if (challenge?.error === 'mfa_invalid' && previous) {
+            return { ...previous, invalid: true };
+        }
+        if (!challenge || !['mfa_required', 'mfa_setup', 'mfa_reset_required'].includes(challenge.error)) {
+            throw error;
+        }
+        return {
+            ...challenge,
+            invalid: challenge.error === 'mfa_reset_required' && hasTicket,
+            recovering: challenge.error === 'mfa_setup' && hasTicket,
+        };
+    }
+
     async function passwordGrant(username: string, password: string, scope: string, setup = false) {
         const credentials = { grant_type: 'password', client_id: 'administration', scope, username, password };
         let fields: Record<string, string> = setup ? { mfa_action: 'setup' } : {};
@@ -388,23 +404,20 @@ export default function createLoginService(
         // Only this request owns the password and pending ticket. Never persist them in the session store.
         for (;;) {
             try {
-                return await httpClient.post<TokenResponse>(
+                const response = await httpClient.post<TokenResponse>(
                     '/oauth/token',
                     { ...credentials, ...fields },
                     { baseURL: context.apiPath! },
                 );
+                if (setup && fields.mfa_action !== 'confirm') {
+                    throw new Error('Authenticator setup was not confirmed');
+                }
+                return response;
             } catch (error) {
-                const challenge = (error as { response?: { data?: MfaPrompt } }).response?.data;
-                if (!challenge || !mfaHandler) {
+                if (!mfaHandler) {
                     throw error;
                 }
-                if (challenge.error === 'mfa_invalid' && prompt) {
-                    prompt = { ...prompt, invalid: true };
-                } else if (['mfa_required', 'mfa_setup', 'mfa_reset_required'].includes(challenge.error)) {
-                    prompt = challenge;
-                } else {
-                    throw error;
-                }
+                prompt = readChallenge(error, prompt, !!fields.mfa_ticket);
 
                 const value = await mfaHandler(prompt);
                 if (!value) {

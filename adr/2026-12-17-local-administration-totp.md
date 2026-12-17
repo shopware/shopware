@@ -36,6 +36,10 @@ An expired or interrupted reset needs a fresh ticket.
 Log enrollment and resets with identifiers only.
 Recovery codes are outside this decision.
 
+![Local second factor challenge](assets/administration-mfa-login.png)
+
+![Enrollment status in the user list](assets/administration-mfa-users.png)
+
 ## Consequences
 
 Keep both the database and encryption keys available.

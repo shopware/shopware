@@ -20,7 +20,9 @@
       "manual": "Enter a setup key instead",
       "resetTitle": "Reset authenticator",
       "warning": "Revoke all sessions for {name} and require a new authenticator? Verify their identity first.",
-      "deliver": "Share this ticket privately with the verified user. It works once and expires in 15 minutes.",
+      "deliver": "Share this ticket privately with {name}. It works once and expires in 15 minutes.",
+      "invalidTicket": "This ticket is invalid or expired. Ask your administrator for a new one.",
+      "abandon": "If you cancel or let setup expire, ask your administrator for a new ticket.",
       "failed": "Could not complete verification. Check your password and try again."
     },
     "sw-verify-user-modal": {

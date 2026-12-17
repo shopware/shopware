@@ -26,6 +26,8 @@ class AccessToken implements AccessTokenEntityInterface
 
     private ?string $resource = null;
 
+    private ?int $authenticatedAt = null;
+
     /**
      * @internal
      *
@@ -37,6 +39,14 @@ class AccessToken implements AccessTokenEntityInterface
         private array $scopes,
         private ?string $userIdentifier = null
     ) {
+    }
+
+    /**
+     * @internal
+     */
+    public function setAuthenticatedAt(int $authenticatedAt): void
+    {
+        $this->authenticatedAt = $authenticatedAt;
     }
 
     public function getClient(): ClientEntityInterface
@@ -129,7 +139,12 @@ class AccessToken implements AccessTokenEntityInterface
 
         $now = Clock::get()->now();
 
-        return $this->jwtConfiguration->builder()
+        $builder = $this->jwtConfiguration->builder();
+        if ($this->authenticatedAt !== null) {
+            $builder = $builder->withClaim('auth_time', $this->authenticatedAt);
+        }
+
+        return $builder
             ->permittedFor(...$audiences)
             ->identifiedBy($this->getIdentifier())
             ->issuedAt($now)

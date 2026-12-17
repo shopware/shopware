@@ -181,6 +181,13 @@ describe('core/service/login.service.js', () => {
         expect(localStorage.getItem('rememberMe')).toBeNull();
     });
 
+    it('rejects setup when a previous server version just issues a token', async () => {
+        const { loginService, clientMock } = loginServiceFactory();
+        clientMock.onPost('/oauth/token').replyOnce(200, { access_token: 'password-only' });
+        await expect(loginService.loginByUsername('admin', 'password', true)).rejects.toThrow('not confirmed');
+        expect(loginService.getBearerAuthentication()).toBeFalsy();
+    });
+
     it('keeps MFA setup pending until the server accepts the new code', async () => {
         const { loginService, clientMock } = loginServiceFactory();
         const handler = jest.fn().mockResolvedValueOnce('012345').mockResolvedValueOnce('123456');

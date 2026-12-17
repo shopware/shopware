@@ -103,7 +103,7 @@ readonly class SymfonyBearerTokenValidator
             /** @var \DateTimeImmutable $issued */
             $issued = $claims->get('iat');
             $this->validateAccessTokenIssuedAt($issued, $userId);
-            $request->attributes->set('mfa_issued_at', $issued->getTimestamp());
+            $request->attributes->set('oauth_authenticated_at', $claims->get('auth_time', $issued->getTimestamp()));
         }
     }
 

@@ -181,7 +181,9 @@ export default {
                 const request = this.loginService.loginByUsername(this.user.username, this.mfaPassword, true);
                 this.mfaPassword = '';
                 await request;
-                this.mfaState = 'enabled';
+                const states = await this.userService.getMfaStates();
+                this.mfaState = states[this.user.id] ?? 'disabled';
+                this.mfaFailed = this.mfaState !== 'enabled';
             } catch {
                 this.mfaFailed = true;
             } finally {

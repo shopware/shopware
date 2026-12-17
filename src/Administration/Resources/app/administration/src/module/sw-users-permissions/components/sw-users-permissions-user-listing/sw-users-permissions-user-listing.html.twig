@@ -8,11 +8,11 @@
         v-if="resetUser || resetTicket"
         :title="$t('global.mfa.resetTitle')"
         variant="small"
-        @modal-close="resetUser = null; resetTicket = ''"
+        @modal-close="resetUser = null; resetTicket = null"
     >
         <template v-if="resetTicket">
-            <p>{{ $t('global.mfa.deliver') }}</p>
-            <code>{{ resetTicket }}</code>
+            <p>{{ $t('global.mfa.deliver', { name: resetTicket.username }) }}</p>
+            <code>{{ resetTicket.ticket }}</code>
         </template>
         <p v-else-if="resetUser">
             {{ $t('global.mfa.warning', { name: resetUser.username }) }}
@@ -97,6 +97,7 @@
 
             <sw-context-menu-item
                 v-if="!isSso && acl.isAdmin() && item.id !== currentUser?.id"
+                :disabled="resetBusy || !!resetTicket"
                 @click="resetUser = item"
             >
                 {{ $t('global.mfa.resetTitle') }}

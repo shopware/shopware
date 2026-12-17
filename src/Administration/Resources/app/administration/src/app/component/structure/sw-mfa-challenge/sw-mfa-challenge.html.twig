@@ -7,6 +7,9 @@
     <p v-if="prompt.error === 'mfa_setup'">
         {{ $t('global.mfa.scan') }}
     </p>
+    <p v-if="prompt.recovering">
+        {{ $t('global.mfa.abandon') }}
+    </p>
     <template v-if="prompt.qr">
         <img
             :src="prompt.qr"
@@ -23,7 +26,7 @@
         v-if="prompt.invalid"
         variant="critical"
     >
-        {{ $t('global.mfa.invalid') }}
+        {{ prompt.error === 'mfa_reset_required' ? $t('global.mfa.invalidTicket') : $t('global.mfa.invalid') }}
     </mt-banner>
     <mt-text-field
         v-model="value"

@@ -44,7 +44,6 @@ Before changing either key, follow the [rotation procedure](adr/2026-12-17-encry
 ### Authenticator apps for local Administration users
 
 Users can set up or replace a TOTP authenticator in their profile.
-Password clients must handle MFA challenges from `/api/oauth/token` before receiving tokens.
 Another administrator can reset a factor in Users & permissions, or an operator can run `bin/console user:reset-mfa USERNAME`.
 Verify the user before sharing the one-time setup ticket privately.
 If upgrading from 6.6 with MFA, keep the same `APP_SECRET` and upgrade directly to an MFA-capable release.
@@ -577,6 +576,12 @@ The count uses a `cardinality` aggregation, which is approximate above its preci
 Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
 
 ## API
+
+### Local password grants can require a second factor
+
+When `/api/oauth/token` returns HTTP 400 with `mfa_required`, repeat the grant with the same scope and a six-digit `totp` string.
+For `mfa_reset_required`, submit the one-time setup ticket as `mfa_ticket`.
+On `mfa_setup`, display the QR code privately and submit `mfa_action=confirm`, the returned ticket and the first code.
 
 ### App template priority requires a value when set explicitly
 

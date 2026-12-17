@@ -48,7 +48,8 @@ final class MfaController
         }
         if ($request->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_CLIENT_ID) !== 'administration'
             || !\in_array(UserVerifiedScope::IDENTIFIER, $request->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_SCOPES, []), true)
-            || $request->attributes->getInt('mfa_issued_at') < $this->clock->now()->getTimestamp() - 300) {
+            || $request->attributes->getInt('oauth_authenticated_at') > $this->clock->now()->getTimestamp()
+            || $request->attributes->getInt('oauth_authenticated_at') < $this->clock->now()->getTimestamp() - 300) {
             throw ApiException::invalidScopeAccessToken(UserVerifiedScope::IDENTIFIER);
         }
 

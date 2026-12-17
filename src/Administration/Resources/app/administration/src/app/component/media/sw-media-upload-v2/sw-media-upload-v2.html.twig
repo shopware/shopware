@@ -241,10 +241,9 @@
         ref="fileForm"
         class="sw-media-upload-v2__form"
     >
-        <!-- eslint-disable-next-line vuejs-accessibility/form-control-has-label -->
         <input
-            id="files"
             ref="fileInput"
+            aria-hidden="true"
             class="sw-media-upload-v2__file-input"
             type="file"
             :accept="extensionAccept ? '*/*' : fileAccept"

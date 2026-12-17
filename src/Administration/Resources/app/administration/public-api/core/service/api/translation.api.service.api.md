@@ -27,5 +27,6 @@ methods
   getList(additionalParams?: any = {}, additionalHeaders?: any = {}): Promise<any>  [private]
   getMeta(additionalParams?: any = {}, additionalHeaders?: any = {}): Promise<any>  [private]
   install(arg0?: any = {}, additionalHeaders?: any = {}): Promise<any>  [private]
+  setSource(useReleasePackage: any, additionalHeaders?: any = {}): Promise<any>  [private]
   update(additionalHeaders?: any = {}): Promise<any>  [private]
 ```

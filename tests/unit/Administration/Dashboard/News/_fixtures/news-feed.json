@@ -7,7 +7,7 @@
       "category": "release",
       "source": "Shopware",
       "startDate": "2026-12-10T08:00:00Z",
-      "endDate": "2027-03-31T22:00:00Z",
+      "endDate": "2099-12-31T22:00:00Z",
       "imageUrl": "https://cdn.example.com/news/release-6-7-18.png",
       "action": { "url": "https://www.shopware.com/en/news/release-6-7-18/" },
       "audiences": [{ "shopwareVersion": ">=6.7.18 <6.8" }],
@@ -32,7 +32,7 @@
       "category": "product",
       "source": "PayPal",
       "startDate": "2026-12-05T08:00:00Z",
-      "endDate": "2027-03-31T22:00:00Z",
+      "endDate": "2099-12-31T22:00:00Z",
       "imageUrl": "https://cdn.example.com/news/paypal-checkout-tips.png",
       "action": { "route": "sw.extension.config", "params": { "namespace": "SwagPayPal" } },
       "audiences": [
@@ -160,7 +160,7 @@
     {
       "id": "drop-not-started",
       "type": "row",
-      "startDate": "2027-01-15T08:00:00Z",
+      "startDate": "2099-01-15T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*" }],
       "translations": { "en-GB": { "title": "Not started", "text": "The start date is in the future." } }

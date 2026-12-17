@@ -78,6 +78,10 @@ async function clickNext(wrapper) {
 }
 
 describe('src/module/sw-first-run-wizard/view/sw-first-run-wizard-defaults', () => {
+    beforeEach(() => {
+        Shopware.Store.get('context').app.firstRunWizard = true;
+    });
+
     /** @characterization */
     it('should render the default sales channel title and the AI discoverability option', async () => {
         const { wrapper } = await createWrapper();
@@ -136,6 +140,17 @@ describe('src/module/sw-first-run-wizard/view/sw-first-run-wizard-defaults', () 
         await clickNext(wrapper);
 
         expect([...salesChannelFileRepository.sync.mock.calls[0][0]]).toEqual([{ fileName: 'llms.txt', enabled: true }]);
+        expect(wrapper.emitted('frw-redirect')).toEqual([['sw.first.run.wizard.index.mailer.selection']]);
+    });
+
+    /** @characterization */
+    it('should not write files and still redirect when the wizard is opened again after the initial run', async () => {
+        Shopware.Store.get('context').app.firstRunWizard = false;
+        const { wrapper, salesChannelFileRepository } = await createWrapper();
+
+        await clickNext(wrapper);
+
+        expect(salesChannelFileRepository.sync).not.toHaveBeenCalled();
         expect(wrapper.emitted('frw-redirect')).toEqual([['sw.first.run.wizard.index.mailer.selection']]);
     });
 

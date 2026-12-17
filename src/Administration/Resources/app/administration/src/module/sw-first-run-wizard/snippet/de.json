@@ -109,7 +109,9 @@
                 "title": "Auffindbarkeit durch KI",
                 "label": "Mache Deinen Shop für KI-Assistenten auffindbar",
                 "description": "Veröffentlicht llms.txt und AGENTS.md und lässt KI-Assistenten den Katalog in allen Storefront- und Headless-Verkaufskanälen durchsuchen, damit sie Deine Produkte finden und verstehen. KI-Assistenten können keine Bestellungen aufgeben. Du kannst das später in den Einstellungen des Verkaufskanals ändern.",
-                "linkLabel": "Mehr erfahren",
+                "descriptionActiveInAll": "Bereits in allen Storefront- und Headless-Verkaufskanälen aktiv. Du kannst das in den Einstellungen des Verkaufskanals ändern.",
+                "descriptionInitialRunOnly": "Diese Option ist nur bei der Ersteinrichtung verfügbar. Du kannst llms.txt und AGENTS.md in den Einstellungen des Verkaufskanals einschalten.",
+                "linkLabel": "Mehr über Agentic-Dateien erfahren",
                 "linkUrl": "https://docs.shopware.com/de/shopware-6/konfiguration/swverkaufskanaele/verkaufskanaele/#agentic-dateien",
                 "messageLoadError": "Die Verkaufskanäle für die Auffindbarkeit durch KI konnten nicht geladen werden."
             }

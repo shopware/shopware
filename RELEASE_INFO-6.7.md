@@ -719,6 +719,8 @@ It replaces the deprecated `subscriptionId` field.
 The "Default values" step of the First Run Wizard has a new "AI discoverability" option, ticked by default.
 With the option ticked, "Next" switches on `llms.txt` and `AGENTS.md` for all Storefront and Headless sales channels.
 It creates missing files and, unlike `sales-channel:file:enable --all`, also switches on files that were switched off.
+The option can only be changed during the initial run.
+When the wizard is opened again from the settings, the option is disabled and only shows whether the files are active in all of these sales channels.
 
 ### "Update all snippets" in the language settings can be a split button
 

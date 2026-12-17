@@ -5,7 +5,7 @@ import { mount } from '@vue/test-utils';
 
 type SalesChannelFixture = {
     id: string;
-    salesChannelFiles: { fileName: string }[];
+    salesChannelFiles: { fileName: string; enabled?: boolean }[];
 };
 
 async function createWrapper(search: jest.Mock) {
@@ -28,6 +28,10 @@ function searchResolving(salesChannels: SalesChannelFixture[]): jest.Mock {
 }
 
 describe('src/module/sw-first-run-wizard/component/sw-first-run-wizard-ai-discoverability', () => {
+    beforeEach(() => {
+        Shopware.Store.get('context').app.firstRunWizard = true;
+    });
+
     /** @characterization */
     it('should render the option ticked', async () => {
         const wrapper = await createWrapper(searchResolving([{ id: 'storefront', salesChannelFiles: [] }]));
@@ -36,6 +40,58 @@ describe('src/module/sw-first-run-wizard/component/sw-first-run-wizard-ai-discov
 
         expect((checkbox.element as HTMLInputElement).checked).toBe(true);
         expect(wrapper.emitted('loaded')).toHaveLength(1);
+    });
+
+    /** @characterization */
+    it('should keep the option editable during the initial run', async () => {
+        const wrapper = await createWrapper(searchResolving([{ id: 'storefront', salesChannelFiles: [] }]));
+
+        const checkbox = wrapper.find('.sw-first-run-wizard-ai-discoverability__checkbox input');
+
+        expect(checkbox.attributes('disabled')).toBeUndefined();
+        expect(wrapper.find('.sw-first-run-wizard-ai-discoverability__description').text()).toBe(
+            'sw-first-run-wizard.defaults.aiDiscoverability.description',
+        );
+    });
+
+    /** @characterization */
+    it.each([
+        {
+            state: 'ticked when every sales channel has both files enabled',
+            files: [
+                { fileName: 'llms.txt', enabled: true },
+                { fileName: 'agents.md', enabled: true },
+            ],
+            checked: true,
+            description: 'descriptionActiveInAll',
+        },
+        {
+            state: 'unticked when a file is switched off',
+            files: [
+                { fileName: 'llms.txt', enabled: false },
+                { fileName: 'AGENTS.md', enabled: true },
+            ],
+            checked: false,
+            description: 'descriptionInitialRunOnly',
+        },
+        {
+            state: 'unticked when a file is missing',
+            files: [],
+            checked: false,
+            description: 'descriptionInitialRunOnly',
+        },
+    ])('should disable the option after the initial run and show it $state', async ({ files, checked, description }) => {
+        Shopware.Store.get('context').app.firstRunWizard = false;
+
+        const wrapper = await createWrapper(searchResolving([{ id: 'storefront', salesChannelFiles: files }]));
+
+        const checkbox = wrapper.find('.sw-first-run-wizard-ai-discoverability__checkbox input');
+
+        expect(checkbox.attributes('disabled')).toBeDefined();
+        expect((checkbox.element as HTMLInputElement).checked).toBe(checked);
+        expect(wrapper.find('.sw-first-run-wizard-ai-discoverability__description').text()).toBe(
+            `sw-first-run-wizard.defaults.aiDiscoverability.${description}`,
+        );
     });
 
     /** @characterization */

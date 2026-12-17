@@ -30890,6 +30890,12 @@
         "sw-first-run-wizard.defaults.aiDiscoverability.description": [
             "sw-first-run-wizard"
         ],
+        "sw-first-run-wizard.defaults.aiDiscoverability.descriptionActiveInAll": [
+            "sw-first-run-wizard"
+        ],
+        "sw-first-run-wizard.defaults.aiDiscoverability.descriptionInitialRunOnly": [
+            "sw-first-run-wizard"
+        ],
         "sw-first-run-wizard.defaults.aiDiscoverability.label": [
             "sw-first-run-wizard"
         ],

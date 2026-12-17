@@ -14,13 +14,13 @@
         v-model:checked="isEnabled"
         class="sw-first-run-wizard-ai-discoverability__checkbox"
         :label="$t('sw-first-run-wizard.defaults.aiDiscoverability.label')"
-        :disabled="isLoading"
+        :disabled="isLoading || !isInitialRun"
     />
     {% endblock %}
 
     {% block sw_first_run_wizard_ai_discoverability_description %}
     <p class="sw-first-run-wizard-ai-discoverability__description">
-        {{ $t('sw-first-run-wizard.defaults.aiDiscoverability.description') }}
+        {{ description }}
     </p>
     {% endblock %}
 

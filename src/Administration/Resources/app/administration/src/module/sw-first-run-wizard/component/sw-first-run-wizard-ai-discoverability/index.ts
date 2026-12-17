@@ -89,6 +89,24 @@ export default Shopware.Component.wrapComponentConfig({
         hasSalesChannels(): boolean {
             return this.salesChannels.length > 0;
         },
+
+        isInitialRun(): boolean {
+            return Shopware.Store.get('context').app.firstRunWizard === true;
+        },
+
+        isActiveInAllSalesChannels(): boolean {
+            return this.missingFiles.length === 0 && this.disabledFiles.length === 0;
+        },
+
+        description(): string {
+            if (this.isInitialRun) {
+                return this.$t('sw-first-run-wizard.defaults.aiDiscoverability.description');
+            }
+
+            return this.isActiveInAllSalesChannels
+                ? this.$t('sw-first-run-wizard.defaults.aiDiscoverability.descriptionActiveInAll')
+                : this.$t('sw-first-run-wizard.defaults.aiDiscoverability.descriptionInitialRunOnly');
+        },
     },
 
     created() {
@@ -107,6 +125,10 @@ export default Shopware.Component.wrapComponentConfig({
             try {
                 const result = await this.salesChannelRepository.search(this.salesChannelCriteria);
                 this.salesChannels = Array.from(result);
+
+                if (!this.isInitialRun) {
+                    this.isEnabled = this.isActiveInAllSalesChannels;
+                }
             } catch {
                 this.salesChannels = [];
                 useNotification().createNotificationError({
@@ -119,7 +141,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         async save(): Promise<void> {
-            if (!this.isEnabled || (this.missingFiles.length === 0 && this.disabledFiles.length === 0)) {
+            if (!this.isInitialRun || !this.isEnabled || this.isActiveInAllSalesChannels) {
                 return;
             }
 

@@ -24,8 +24,11 @@ data
   salesChannels: any  [private]
 
 computed
+  description: string  [private]
   disabledFiles: Entity<'sales_channel_file'>[]  [private]
   hasSalesChannels: boolean  [private]
+  isActiveInAllSalesChannels: boolean  [private]
+  isInitialRun: boolean  [private]
   missingFiles: MissingFile[]  [private]
   salesChannelCriteria: any  [private]
   salesChannelFileRepository: any  [private]

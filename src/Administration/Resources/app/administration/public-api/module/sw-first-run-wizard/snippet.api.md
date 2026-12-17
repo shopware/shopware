@@ -18,6 +18,8 @@ keys
   sw-first-run-wizard.dataImport.messageMigration
   sw-first-run-wizard.dataImport.modalTitle
   sw-first-run-wizard.defaults.aiDiscoverability.description
+  sw-first-run-wizard.defaults.aiDiscoverability.descriptionActiveInAll
+  sw-first-run-wizard.defaults.aiDiscoverability.descriptionInitialRunOnly
   sw-first-run-wizard.defaults.aiDiscoverability.label
   sw-first-run-wizard.defaults.aiDiscoverability.linkLabel
   sw-first-run-wizard.defaults.aiDiscoverability.linkUrl

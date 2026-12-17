@@ -4,9 +4,11 @@
  *
  * Keeps `src/core/deprecation-baseline.json` in step with the specs (see `deprecationBaseline.ts`). After a full,
  * green run it fails on usages the baseline lists for this run that no spec needed, or with
- * `DEPRECATION_BASELINE=update` rewrites this run's markings from the usages the workers let pass.
+ * `DEPRECATION_BASELINE=update` rewrites this run's markings from the usages the workers let pass. A shard of a full
+ * run cannot check on its own: it writes its used entries for `checkDeprecationBaselineShards.js`.
  */
-const { readFileSync, writeFileSync } = require('node:fs');
+const { mkdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
 const { isBaselineUpdateRun } = require('./isBaselineUpdateRun');
 const {
     startCollectingUsedBaselineEntries,
@@ -17,12 +19,14 @@ const {
 class DeprecationBaselineReporter {
     /**
      * @param {object} globalConfig Jest's global config, to tell a full run from a filtered one.
-     * @param {{ baselinePath: string, run: 'default' | 'major' }} options `run`: whether the run activates a major.
+     * @param {{ baselinePath: string, run: 'default' | 'major', shardUsedEntriesDirectory?: string }} options
+     *        `run`: whether the run activates a major. `shardUsedEntriesDirectory`: where a shard writes its used entries.
      */
-    constructor(globalConfig, { baselinePath, run }) {
+    constructor(globalConfig, { baselinePath, run, shardUsedEntriesDirectory }) {
         this.globalConfig = globalConfig;
         this.baselinePath = baselinePath;
         this.run = run;
+        this.shardUsedEntriesDirectory = shardUsedEntriesDirectory;
     }
 
     onRunStart() {
@@ -41,6 +45,11 @@ class DeprecationBaselineReporter {
                 this.fail(
                     `DEPRECATION_BASELINE=update needs a full run without filters: DEPRECATION_BASELINE=update ${updateCommand(this.run)}`,
                 );
+            } else if (this.shardUsedEntriesDirectory && isShardOfFullRun(this.globalConfig)) {
+                // A failed shard fails the run anyway, and its used entries are incomplete.
+                if (isGreen(results)) {
+                    this.writeShardUsedEntries(usedEntries);
+                }
             } else if (process.env.CI) {
                 // CI logs show the check did not run; locally, filtered runs are the norm.
                 this.log('Deprecation baseline: skipped the stale check, because the run is filtered.');
@@ -86,6 +95,20 @@ class DeprecationBaselineReporter {
     }
 
     /**
+     * Writes the used entries of this shard, for the stale check across all shards.
+     */
+    writeShardUsedEntries(usedEntries) {
+        const { shardIndex, shardCount } = this.globalConfig.shard;
+        const file = join(this.shardUsedEntriesDirectory, shardUsedEntriesFileName(shardIndex, shardCount));
+
+        mkdirSync(this.shardUsedEntriesDirectory, { recursive: true });
+        writeFileSync(file, `${JSON.stringify({ run: this.run, shardIndex, shardCount, usedEntries }, null, 4)}\n`);
+        this.log(
+            `Deprecation baseline: wrote the ${usedEntries.length} used entries of shard ${shardIndex}/${shardCount} to ${file}.`,
+        );
+    }
+
+    /**
      * Prints a line next to Jest's summary, the way Jest's own reporters do.
      */
     log(line) {
@@ -113,16 +136,45 @@ class DeprecationBaselineReporter {
  * isFullRun(globalConfig); // false for `jest src/app`
  */
 function isFullRun(globalConfig) {
-    return ![
+    return !globalConfig.shard && !isFilteredBesidesShard(globalConfig);
+}
+
+/**
+ * Whether the run is one shard of a full run: `--shard` is its only filter, so all shards together ran every spec.
+ *
+ * @example
+ * isShardOfFullRun(globalConfig); // true for `jest --shard=1/4`, false for `jest --shard=1/4 src/app`
+ */
+function isShardOfFullRun(globalConfig) {
+    return Boolean(globalConfig.shard) && !isFilteredBesidesShard(globalConfig);
+}
+
+/**
+ * Whether a filter other than `--shard` keeps specs out of the run.
+ *
+ * @example
+ * isFilteredBesidesShard(globalConfig); // true for `jest -t renders`
+ */
+function isFilteredBesidesShard(globalConfig) {
+    return [
         globalConfig.nonFlagArgs.length > 0,
         globalConfig.testPathPatterns.isSet(),
         globalConfig.testNamePattern,
         globalConfig.onlyChanged,
         globalConfig.onlyFailures,
-        globalConfig.shard,
         // Not in the global config: they filter the projects, or the spec files of a project.
         process.argv.some((arg) => /^--(test-?path-?ignore-?patterns|select-?projects)\b/i.test(arg)),
     ].some(Boolean);
+}
+
+/**
+ * The file a shard writes its used entries to.
+ *
+ * @example
+ * shardUsedEntriesFileName(1, 4); // 'deprecation-baseline-used-entries-1-of-4.json'
+ */
+function shardUsedEntriesFileName(shardIndex, shardCount) {
+    return `deprecation-baseline-used-entries-${shardIndex}-of-${shardCount}.json`;
 }
 
 /**
@@ -222,3 +274,5 @@ function sorted(baseline) {
 }
 
 module.exports = DeprecationBaselineReporter;
+module.exports.findStale = findStale;
+module.exports.countListed = countListed;

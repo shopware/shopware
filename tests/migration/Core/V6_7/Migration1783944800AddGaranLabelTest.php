@@ -4,6 +4,7 @@ namespace Shopware\Tests\Migration\Core\V6_7;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
@@ -64,10 +65,9 @@ class Migration1783944800AddGaranLabelTest extends TestCase
         static::assertSame(1783944800, $this->migration->getCreationTimestamp());
     }
 
+    #[DoesNotPerformAssertions]
     public function testMigrationRunsTwiceWithoutError(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $this->migration->update($this->connection);
         $this->migration->update($this->connection);
     }

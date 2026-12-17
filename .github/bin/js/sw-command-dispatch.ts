@@ -113,12 +113,17 @@ export async function dispatchCommand({
         return;
     }
 
-    const { workflow, input } = decision.command;
+    const { workflow, on, input } = decision.command;
+    const inputs: Record<string, string> = { [input]: String(issue.number) };
+    if (on === 'pull_request') {
+        // gh aw only replaces the agent config of the pull request head with the one of the base branch for a known pull request
+        inputs.aw_context = JSON.stringify({ item_type: 'pull_request', item_number: issue.number });
+    }
     await github.rest.actions.createWorkflowDispatch({
         ...context.repo,
         workflow_id: workflow,
         ref: repository?.default_branch ?? 'trunk',
-        inputs: { [input]: String(issue.number) },
+        inputs,
     });
     core.info(`Dispatched ${workflow} for #${issue.number}`);
 

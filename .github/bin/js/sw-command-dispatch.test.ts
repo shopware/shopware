@@ -105,8 +105,19 @@ test('dispatchCommand starts the review with the pull request number', async () 
         core: fakeCore([]),
     });
 
-    assert.equal(calls[1].params.workflow_id, 'sw-review.lock.yml');
-    assert.deepEqual(calls[1].params.inputs, { pr_number: '42' });
+    assert.deepEqual(
+        calls.map((call) => call.method),
+        ['permission', 'dispatch', 'reaction'],
+    );
+    assert.deepEqual(calls[1].params, {
+        owner: 'shopware',
+        repo: 'shopware',
+        workflow_id: 'sw-review.lock.yml',
+        ref: 'trunk',
+        // without the context gh aw starts the agent with the agent config of the pull request head
+        inputs: { pr_number: '42', aw_context: '{"item_type":"pull_request","item_number":42}' },
+    });
+    assert.equal(calls[2].params.comment_id, 7);
 });
 
 test('dispatchCommand dispatches nothing for an author without write access', async () => {
@@ -176,5 +187,18 @@ test('every command is in the job condition and starts a workflow that takes its
             (step.env?.GH_AW_ALLOWED_BOTS ?? '').split(','),
         );
         assert.ok(allowedBots.includes('github-actions[bot]'), workflow);
+
+        if (on === 'pull_request') {
+            // the run checks out the pull request head, so its agent config has to come from the base branch
+            const steps: { name?: string; if?: string }[] = target.jobs.agent.steps;
+            const checkout = steps.find((step) => step.name === 'Checkout PR branch');
+            assert.match(checkout?.if ?? '', /inputs\.aw_context/, workflow);
+            const restore = steps.find((step) => step.name === 'Restore agent config folders from base branch');
+            assert.equal(restore?.if, "steps.checkout-pr.outcome == 'success'", workflow);
+            assert.ok(
+                steps.some((step) => step.name === 'Require the pull request context for a dispatched review'),
+                workflow,
+            );
+        }
     }
 });

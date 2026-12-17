@@ -138,7 +138,13 @@ class WriteCommandQueue
 
         foreach ($commands as $command) {
             if (!$command instanceof $class) {
-                throw DataAbstractionLayerException::writeTypeIntendError($definition, $class, $command::class);
+                throw DataAbstractionLayerException::writeTypeIntendErrorForRecord(
+                    $definition,
+                    $class,
+                    $command::class,
+                    $command->getPath(),
+                    $this->primaryKeyByPropertyName($definition, $command)
+                );
             }
         }
     }
@@ -181,6 +187,31 @@ class WriteCommandQueue
                 $field = $definition->getFields()->get($fieldName) ?? $definition->getFields()->getByStorageName($fieldName);
             }
             $decoded[] = $field ? $field->getSerializer()->decode($field, $fieldValue) : $fieldValue;
+        }
+
+        return $decoded;
+    }
+
+    /**
+     * The primary key of the command by property name, ids as hex, versions excluded.
+     *
+     * @return array<string, string>
+     */
+    private function primaryKeyByPropertyName(EntityDefinition $definition, WriteCommand $command): array
+    {
+        $primaryKey = $command->getPrimaryKey();
+
+        $decoded = [];
+        foreach ($definition->getPrimaryKeys() as $key) {
+            if ($key instanceof VersionField || $key instanceof ReferenceVersionField || !$key instanceof StorageAware) {
+                continue;
+            }
+
+            if (!isset($primaryKey[$key->getStorageName()])) {
+                continue;
+            }
+
+            $decoded[$key->getPropertyName()] = (string) $key->getSerializer()->decode($key, $primaryKey[$key->getStorageName()]);
         }
 
         return $decoded;

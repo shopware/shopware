@@ -325,6 +325,7 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(McpRecordExistence::class)
         ->args([
+            service(DefinitionInstanceRegistry::class),
             service(Connection::class),
         ]);
 
@@ -500,6 +501,7 @@ return static function (ContainerConfigurator $container): void {
             service(Connection::class),
             service(McpWritePayloadValidator::class),
             service(McpRecordExistence::class),
+            service('event_dispatcher'),
         ])
         ->tag('mcp.tool');
 

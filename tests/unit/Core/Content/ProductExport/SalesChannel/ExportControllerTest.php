@@ -38,6 +38,11 @@ class ExportControllerTest extends TestCase
 
     private EventDispatcher $eventDispatcher;
 
+    /**
+     * @var StaticEntityRepository<ProductExportCollection>
+     */
+    private StaticEntityRepository $productExportRepository;
+
     protected function setUp(): void
     {
         $this->fileSystem = new Filesystem(new InMemoryFilesystemAdapter());
@@ -66,6 +71,29 @@ class ExportControllerTest extends TestCase
         }
 
         static::assertSame([Level::Warning], $logLevels);
+        static::assertSame([], $this->productExportRepository->updates);
+    }
+
+    public function testCronjobExportWhoseFileIsGoneIsGeneratedByTheNextScheduledRun(): void
+    {
+        $exporter = $this->createMock(ProductExporterInterface::class);
+        $exporter->expects($this->never())->method('export');
+
+        $productExport = $this->createExport(generateByCronjob: true, interval: 3600);
+        $productExport->setGeneratedAt(new \DateTimeImmutable('-1 hour'));
+
+        $controller = $this->createController($exporter, $productExport);
+
+        try {
+            $controller->index($this->createRequest());
+            static::fail('The request should fail while the cron export has no file.');
+        } catch (ExportNotGeneratedException) {
+        }
+
+        static::assertSame(
+            [[['id' => $productExport->getId(), 'generatedAt' => null, 'nextGenerationAt' => null]]],
+            $this->productExportRepository->updates
+        );
     }
 
     public function testCronjobExportServesTheGeneratedFile(): void
@@ -111,12 +139,14 @@ class ExportControllerTest extends TestCase
         $contextFactory = static::createStub(AbstractSalesChannelContextFactory::class);
         $contextFactory->method('create')->willReturn(Generator::generateSalesChannelContext());
 
+        $this->productExportRepository = new StaticEntityRepository([new ProductExportCollection([$productExport])]);
+
         return new ExportController(
             $exporter,
             $fileHandler,
             $this->fileSystem,
             $this->eventDispatcher,
-            new StaticEntityRepository([new ProductExportCollection([$productExport])]),
+            $this->productExportRepository,
             $contextFactory,
             new MockClock(),
         );

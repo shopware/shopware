@@ -84,6 +84,14 @@ class ExportController
         }
 
         if (!$this->fileSystem->fileExists($filePath)) {
+            if ($productExport->isGenerateByCronjob() && $productExport->getGeneratedAt() !== null) {
+                $this->productExportRepository->update([[
+                    'id' => $productExport->getId(),
+                    'generatedAt' => null,
+                    'nextGenerationAt' => null,
+                ]], Context::createCLIContext());
+            }
+
             $exportNotGeneratedException = new ExportNotGeneratedException();
             $this->logException($context->getContext(), $exportNotGeneratedException, Level::Warning);
 

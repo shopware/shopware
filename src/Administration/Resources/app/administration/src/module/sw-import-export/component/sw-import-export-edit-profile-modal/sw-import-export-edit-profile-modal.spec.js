@@ -56,6 +56,7 @@ async function createWrapper(
         missingRequiredFieldsLength: 0,
         systemRequiredFields: {},
         featureActive: false,
+        renderLegacyTabContent: false,
     },
 ) {
     return mount(
@@ -67,7 +68,11 @@ async function createWrapper(
             global: {
                 stubs: {
                     'sw-select-base': true,
-                    'sw-tabs': true,
+                    'sw-tabs': params.renderLegacyTabContent
+                        ? {
+                              template: '<div class="sw-tabs"><slot name="content" active="general"></slot></div>',
+                          }
+                        : true,
                     'sw-tabs-item': true,
                     'mt-tabs': {
                         name: 'mt-tabs',
@@ -206,6 +211,38 @@ describe('module/sw-import-export/components/sw-import-export-edit-profile-modal
                 name: 'mappings',
             },
         ]);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4742
+     */
+    it.each([
+        ['meteor tabs', { featureActive: true }],
+        ['legacy tabs', { renderLegacyTabContent: true }],
+    ])('should not render the import settings for export profiles using %s', async (_name, params) => {
+        const wrapper = await createWrapper(
+            {
+                ...defaultProps,
+                profile: {
+                    ...mockProfile,
+                    type: 'export',
+                },
+            },
+            params,
+        );
+
+        expect(wrapper.find('sw-import-export-edit-profile-general-stub').exists()).toBe(true);
+        expect(wrapper.find('sw-import-export-edit-profile-import-settings-stub').exists()).toBe(false);
+    });
+
+    it.each([
+        ['meteor tabs', { featureActive: true }],
+        ['legacy tabs', { renderLegacyTabContent: true }],
+    ])('should render the import settings for import profiles using %s', async (_name, params) => {
+        const wrapper = await createWrapper(defaultProps, params);
+
+        expect(wrapper.find('sw-import-export-edit-profile-import-settings-stub').exists()).toBe(true);
     });
 
     it('should save profile successful', async () => {

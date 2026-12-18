@@ -108,4 +108,43 @@ class ZugferdRendererTest extends TestCase
         static::assertSame('application/xml', $rendered->getContentType());
         static::assertStringStartsWith('<?xml ', $rendered->getContent());
     }
+
+    public function testRenderLoadsTheOrderInItsOwnLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->assign(['languageIdChain' => [Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM]]);
+
+        $order = new OrderEntity();
+        $order->setId(self::ORDER_ID);
+        $order->setSalesChannelId(Uuid::randomHex());
+        $orderLanguageId = Uuid::randomHex();
+
+        $languageIdChain = null;
+        $orderRepository = static::createStub(EntityRepository::class);
+        $orderRepository->method('createVersion')->willReturn(Uuid::randomHex());
+        $orderRepository->method('search')->willReturnCallback(static function (Criteria $criteria, Context $context) use (&$languageIdChain, $order): EntitySearchResult {
+            $languageIdChain = $context->getLanguageIdChain();
+
+            return new EntitySearchResult(OrderDefinition::ENTITY_NAME, 1, new OrderCollection([$order]), null, $criteria, $context);
+        });
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['language_id' => $orderLanguageId, 'parent_id' => null, 'ids' => self::ORDER_ID],
+        ]);
+
+        $renderer = new ZugferdRenderer(
+            $orderRepository,
+            $connection,
+            static::createStub(ZugferdBuilder::class),
+            static::createStub(EventDispatcherInterface::class),
+            new DocumentConfigLoader(static::createStub(EntityRepository::class), static::createStub(EntityRepository::class)),
+            static::createStub(NumberRangeValueGeneratorInterface::class),
+            new NativeClock()
+        );
+
+        $renderer->render([self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID)], $context, new DocumentRendererConfig());
+
+        static::assertSame([$orderLanguageId, Defaults::LANGUAGE_SYSTEM], $languageIdChain);
+    }
 }

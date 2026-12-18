@@ -34,7 +34,6 @@ use Shopware\Core\Framework\Rule\DateRangeRule;
 use Shopware\Core\Framework\Rule\Rule as ShopwareRule;
 use Shopware\Core\Framework\Rule\ScriptRule;
 use Shopware\Core\Framework\Rule\SimpleRule;
-use Shopware\Core\Framework\Rule\TimeRangeRule;
 use Shopware\Core\Test\Stub\Rule\FalseRule;
 use Shopware\Core\Test\Stub\Rule\TrueRule;
 
@@ -62,7 +61,6 @@ class RuleConditionHasRuleConfigRule implements Rule
         ScriptRule::class,
         DateRangeRule::class,
         SimpleRule::class,
-        TimeRangeRule::class,
         GoodsCountRule::class,
         GoodsPriceRule::class,
         LineItemRule::class,

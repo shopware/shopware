@@ -201,6 +201,7 @@ keys
   global.entity-components.productStreamPreview.emptyMessageNoProducts
   global.entity-components.productStreamPreview.emptyMessageNoSearchResults  {term}
   global.entity-components.productStreamPreview.emptyMessageNoStream
+  global.error-codes.463d3548-1caf-11eb-adc1-0242ac120002
   global.error-codes.CONTENT__INVALID_CATEGORY_TYPE_AS_ENTRY_POINT
   global.error-codes.CONTENT__INVALID_CUSTOM_ENTITY_FIELD_TYPE
   global.error-codes.CONTENT__MEDIA_EMPTY_FILE
@@ -325,6 +326,7 @@ keys
   global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.fixed
   global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.global
   global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.individual
+  global.sw-condition-generic.timezone.placeholder
   global.sw-condition-generic.units.age
   global.sw-condition-generic.units.cm
   global.sw-condition-generic.units.cm3
@@ -390,9 +392,9 @@ keys
   global.sw-condition.condition.cartAmountRule
   global.sw-condition.condition.cartPositionPrice
   global.sw-condition.condition.cartShippingCost
-  global.sw-condition.condition.cartTaxDisplay.gross
+  global.sw-condition.condition.cartTaxDisplay.gross  [deprecated tag:v6.8.0]
   global.sw-condition.condition.cartTaxDisplay.label
-  global.sw-condition.condition.cartTaxDisplay.net
+  global.sw-condition.condition.cartTaxDisplay.net  [deprecated tag:v6.8.0]
   global.sw-condition.condition.cartTotalPurchasePrice
   global.sw-condition.condition.categoryWithProductStreamTooltip
   global.sw-condition.condition.createAfter
@@ -457,9 +459,9 @@ keys
   global.sw-condition.condition.lineItemListPriceRule
   global.sw-condition.condition.lineItemNoveltyRule
   global.sw-condition.condition.lineItemOfManufacturerRule
-  global.sw-condition.condition.lineItemOfTypeRule.discount_surcharge
+  global.sw-condition.condition.lineItemOfTypeRule.discount_surcharge  [deprecated tag:v6.8.0]
   global.sw-condition.condition.lineItemOfTypeRule.label
-  global.sw-condition.condition.lineItemOfTypeRule.product
+  global.sw-condition.condition.lineItemOfTypeRule.product  [deprecated tag:v6.8.0]
   global.sw-condition.condition.lineItemPerItemQuantityRule
   global.sw-condition.condition.lineItemProductStates
   global.sw-condition.condition.lineItemProductType
@@ -499,9 +501,9 @@ keys
   global.sw-condition.condition.placeholder
   global.sw-condition.condition.placeholder-warning
   global.sw-condition.condition.promotionCodeOfType
-  global.sw-condition.condition.promotionCodeOfTypeRule.fixed
-  global.sw-condition.condition.promotionCodeOfTypeRule.global
-  global.sw-condition.condition.promotionCodeOfTypeRule.individual
+  global.sw-condition.condition.promotionCodeOfTypeRule.fixed  [deprecated tag:v6.8.0]
+  global.sw-condition.condition.promotionCodeOfTypeRule.global  [deprecated tag:v6.8.0]
+  global.sw-condition.condition.promotionCodeOfTypeRule.individual  [deprecated tag:v6.8.0]
   global.sw-condition.condition.promotionLineItemRule
   global.sw-condition.condition.promotionValueRule
   global.sw-condition.condition.promotionsInCartCountRule

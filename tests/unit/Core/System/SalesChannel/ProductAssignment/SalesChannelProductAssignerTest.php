@@ -98,7 +98,7 @@ class SalesChannelProductAssignerTest extends TestCase
         static::assertEquals(new SalesChannelProductAssignmentResult(4, complete: true), $result);
         static::assertCount(3, $this->visibilityRepository->upserts);
         static::assertSame(
-            array_map(static fn (string $id) => [
+            array_map(static fn (string $id): array => [
                 'id' => Uuid::fromStringToHex($id . self::SALES_CHANNEL_ID),
                 'productId' => $id,
                 'salesChannelId' => self::SALES_CHANNEL_ID,
@@ -166,7 +166,7 @@ class SalesChannelProductAssignerTest extends TestCase
         // Exactly ten full pages are queued, an eleventh search would hit the empty queue and throw
         $this->salesChannelRepository->addSearch([self::SALES_CHANNEL_ID]);
         $this->productRepository->addSearch(
-            ...array_map(static fn (array $page) => self::page($page), array_chunk($ids, 500)),
+            ...array_map(static fn (array $page): array => self::page($page), array_chunk($ids, 500)),
         );
 
         $result = $this->assigner->assign(
@@ -250,7 +250,7 @@ class SalesChannelProductAssignerTest extends TestCase
      */
     private function ids(int $count): array
     {
-        return array_map(static fn (int $i) => Uuid::fromStringToHex('product-' . $i), range(1, $count));
+        return array_map(static fn (int $i): string => Uuid::fromStringToHex('product-' . $i), range(1, $count));
     }
 
     /**

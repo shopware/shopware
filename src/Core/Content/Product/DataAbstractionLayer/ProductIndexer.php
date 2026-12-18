@@ -48,12 +48,17 @@ class ProductIndexer extends EntityIndexer
      * @deprecated tag:v6.8.0 - Will be removed, as product states are deprecated.
      */
     final public const STATES_UPDATER = 'product.states';
+    /**
+     * @deprecated tag:v6.8.0 - Use DEFAULT_INDEXING_BATCH_SIZE for the default or shopware.dal.indexing_batch_size for the configured batch size.
+     */
     final public const UPDATE_IDS_CHUNK_SIZE = 50;
+    final public const DEFAULT_INDEXING_BATCH_SIZE = 500;
 
     /**
      * @internal
      *
      * @param EntityRepository<ProductCollection> $repository
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly IteratorFactory $iteratorFactory,
@@ -72,7 +77,9 @@ class ProductIndexer extends EntityIndexer
         private readonly AbstractProductStreamUpdater $streamUpdater,
         private readonly MessageBusInterface $messageBus,
         private readonly ?StatesUpdater $statesUpdater,
-        private readonly ClockInterface $clock
+        private readonly ClockInterface $clock,
+        private readonly EntityIndexerRegistry $indexerRegistry,
+        private readonly int $indexingBatchSize = self::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
     }
 
@@ -112,7 +119,7 @@ class ProductIndexer extends EntityIndexer
             $childrenIds
         ))), $ids);
 
-        if (\count($parentAndChildIdsToBeChunked) + \count($ids) < self::UPDATE_IDS_CHUNK_SIZE) {
+        if (\count($parentAndChildIdsToBeChunked) + \count($ids) < $this->indexingBatchSize) {
             $ids = array_unique(array_merge($ids, $parentAndChildIdsToBeChunked));
             $parentAndChildIdsToBeChunked = [];
         }
@@ -134,27 +141,27 @@ class ProductIndexer extends EntityIndexer
             $this->stockStorage->index(array_values($stocks), $event->getContext());
         });
 
-        foreach (\array_chunk($parentAndChildIdsToBeChunked, self::UPDATE_IDS_CHUNK_SIZE) as $chunk) {
+        foreach (\array_chunk($parentAndChildIdsToBeChunked, $this->indexingBatchSize) as $chunk) {
             $child = new ProductIndexingMessage($chunk, null, $event->getContext());
             $child->setIndexer($this->getName());
-            EntityIndexerRegistry::addSkips($child, $event->getContext());
+            $this->indexerRegistry->applyIndexingRestrictions($child, $event->getContext());
 
             $this->messageBus->dispatch($child);
         }
 
-        $idsToBeChunked = \array_chunk($ids, self::UPDATE_IDS_CHUNK_SIZE);
+        $idsToBeChunked = \array_chunk($ids, $this->indexingBatchSize);
         $idsForReturnedMessage = \array_shift($idsToBeChunked);
 
         foreach ($idsToBeChunked as $chunk) {
             $message = new ProductIndexingMessage($chunk, null, $event->getContext());
             $message->setIndexer($this->getName());
             $message->addSkip(self::INHERITANCE_UPDATER, self::STOCK_UPDATER);
-            EntityIndexerRegistry::addSkips($message, $event->getContext());
 
             if ($event->isCloned()) {
                 $message->addSkip(self::CHILD_COUNT_UPDATER);
             }
 
+            $this->indexerRegistry->applyIndexingRestrictions($message, $event->getContext());
             $this->messageBus->dispatch($message);
         }
 
@@ -366,6 +373,6 @@ class ProductIndexer extends EntityIndexer
      */
     private function getIterator(?array $offset): IterableQuery
     {
-        return $this->iteratorFactory->createIterator($this->repository->getDefinition(), $offset);
+        return $this->iteratorFactory->createIndexingIterator($this->repository->getDefinition(), $offset);
     }
 }

@@ -46,7 +46,7 @@ trait MediaFixtures
         $mediaThumbnailSizeRepository = static::getFixtureRepository('media_thumbnail_size');
         $mediaThumbnailSizes = $mediaThumbnailSizeRepository->search(new Criteria(), $this->entityFixtureContext)->getEntities();
         $this->thumbnailSize200Id = $mediaThumbnailSizes->filter(
-            static fn (MediaThumbnailSizeEntity $size) => $size->getWidth() === 200 && $size->getHeight() === 200
+            static fn (MediaThumbnailSizeEntity $size): bool => $size->getWidth() === 200 && $size->getHeight() === 200
         )->first()?->getId() ?? Uuid::randomHex();
 
         /** @var EntityRepository<StateMachineStateCollection> */

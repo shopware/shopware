@@ -354,6 +354,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ProductReviewLoader::class),
             service(ProductPurchaseLimitRoute::class),
             service(GaranLabelRoute::class),
+            service(SystemConfigService::class),
         ])
         ->call('setContainer', [service('service_container')]);
 

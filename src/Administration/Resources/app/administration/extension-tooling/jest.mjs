@@ -125,9 +125,16 @@ function extensionBaselineRun() {
         fromAdministration('scripts', 'feature-flags.ts'),
     );
     const featureConfig = loadFeatureConfig();
-    const run = isMajorRun(featureConfig, process.env) ? 'major' : 'default';
+    const command = 'composer admin:test-extensions -- --only=<extension>';
 
-    return { run, updateCommand: extensionUpdateCommand(run, versionOfFlag(majorFlagsOf(featureConfig)[0]).join('.')) };
+    if (!isMajorRun(featureConfig, process.env)) {
+        return { run: 'default', updateCommand: command };
+    }
+
+    // Whichever flags made this run a major one, `--target` updates the major run with the next major switched on.
+    const nextMajor = versionOfFlag(majorFlagsOf(featureConfig)[0]).join('.');
+
+    return { run: 'major', updateCommand: `${command} --target=${nextMajor}` };
 }
 
 /**
@@ -163,23 +170,6 @@ function withDeprecationBaselineReporter(reporters, baselinePath, { run, updateC
             },
         ],
     ];
-}
-
-/**
- * The command whose update run rewrites the markings of `run` in an extension's baseline. Whichever flags made
- * this run a major one, the update of the major run is the one `--target` runs with the next major switched on.
- *
- * @example
- * extensionUpdateCommand('major', '6.8'); // 'composer admin:test-extensions -- --only=<extension> --target=6.8'
- *
- * @param {'default' | 'major'} run
- * @param {string} nextMajor The next major as `--target` names it, e.g. `6.8`.
- * @returns {string}
- */
-function extensionUpdateCommand(run, nextMajor) {
-    const command = 'composer admin:test-extensions -- --only=<extension>';
-
-    return run === 'major' ? `${command} --target=${nextMajor}` : command;
 }
 
 /**

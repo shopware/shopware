@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigWriteTool;
+use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -77,7 +78,7 @@ abstract class McpScenarioTestCase extends TestCase
 
         $connection = $container->get(Connection::class);
         \assert($connection instanceof Connection);
-        $this->entityUpsertTool = new EntityUpsertTool($registry, $contextProvider, $connection);
+        $this->entityUpsertTool = new EntityUpsertTool($registry, $contextProvider, $connection, $container->get(McpRecordExistence::class), $container->get('event_dispatcher'));
 
         $systemConfigService = $container->get(SystemConfigService::class);
         \assert($systemConfigService instanceof SystemConfigService);

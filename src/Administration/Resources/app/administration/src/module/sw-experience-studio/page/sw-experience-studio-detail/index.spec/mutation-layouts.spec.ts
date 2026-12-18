@@ -86,6 +86,9 @@ function createEditor(duplicateElement: jest.Mock) {
         diagnoseRequestSequence: 0,
         latestDiagnoseRequestId: 0,
         editorStore,
+        get canRedo() {
+            return editorStore.canRedo;
+        },
         get canUndo() {
             return editorStore.canUndo;
         },
@@ -102,6 +105,7 @@ function createEditor(duplicateElement: jest.Mock) {
         getLayoutFrameId: methods.getLayoutFrameId,
         clearInvalidFrameSelections: methods.clearInvalidFrameSelections,
         onUndo: methods.onUndo,
+        onRedo: methods.onRedo,
         scheduleDiagnoseLayout: jest.fn(),
         diagnoseLayout: jest.fn(),
         notifyMutationError: jest.fn(),
@@ -297,7 +301,7 @@ describe('structural mutations keep their originating layout', () => {
     });
 
     /** @characterization */
-    it('takes the root associations from a draft response and keeps them when undo restores the tree', async () => {
+    it('takes the root associations from a draft response and keeps them when undo and redo restore the tree', async () => {
         const duplicateElement = jest.fn().mockResolvedValue(
             response(
                 [
@@ -316,6 +320,11 @@ describe('structural mutations keep their originating layout', () => {
         editor.onUndo();
 
         expect(layouts[0].layout.map((element) => element.id)).toEqual(['a']);
+        expect(layouts[0].rootAssociations).toEqual(['manufacturer.media']);
+
+        editor.onRedo();
+
+        expect(layouts[0].layout.map((element) => element.id)).toEqual(['a', 'a-copy']);
         expect(layouts[0].rootAssociations).toEqual(['manufacturer.media']);
     });
 

@@ -24,6 +24,20 @@ export interface UseDetailPageEntityChangeOptions {
     isSaving: () => boolean;
     /** The module's listing, opened when an app deleted the record. */
     listingRoute: RouteLocationRaw;
+    /**
+     * Runs before the listing opens after an app deleted the record, e.g. to let a leave guard skip unsaved edits.
+     *
+     * @private
+     */
+    onDeleted?: () => void;
+}
+
+/** Closes the growls with the action `method`: the store does not return the ID of a growl. */
+function closeGrowlsWithAction(method: () => void): void {
+    const store = Shopware.Store.get('notification');
+    Object.values(store.growlNotifications)
+        .filter((growl) => growl.actions?.some((action) => action.method === method))
+        .forEach((growl) => store.removeGrowlNotification(growl));
 }
 
 /**
@@ -72,18 +86,19 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
         };
     }
 
-    // The store does not return the ID of the growl: this one function per page finds the page's notification.
-    const reloadAction = () => requestJob(options.reload);
+    // One function per page, so it finds the page's notification.
+    let notifiedId: string;
+    const reloadAction = () => {
+        // The page may show another record by now, whose edits must stay.
+        if (options.getId() === notifiedId) {
+            requestJob(options.reload);
+        }
+    };
+    const closeChangedNotification = () => closeGrowlsWithAction(reloadAction);
 
-    function closeChangedNotification(): void {
-        const store = Shopware.Store.get('notification');
-        Object.values(store.growlNotifications)
-            .filter((growl) => growl.actions?.some((action) => action.method === reloadAction))
-            .forEach((growl) => store.removeGrowlNotification(growl));
-    }
-
-    async function notifyChanged(extension: Extension): Promise<void> {
+    async function notifyChanged(extension: Extension, id: string): Promise<void> {
         closeChangedNotification();
+        notifiedId = id;
         createNotificationInfo({
             ...(await notificationTexts(extension, 'Changed')),
             autoClose: false,
@@ -91,11 +106,16 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
         });
     }
 
-    async function refresh(extension: Extension): Promise<void> {
+    async function refresh(extension: Extension, id: string): Promise<void> {
         await saveFinished();
 
+        // The page may show another record after the wait, which the change is not about.
+        if (options.getId() !== id) {
+            return;
+        }
+
         if (options.hasUnsavedChanges()) {
-            await notifyChanged(extension);
+            await notifyChanged(extension, id);
             return;
         }
 
@@ -105,6 +125,7 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
     async function leaveDeletedRecord(extension: Extension): Promise<void> {
         // Drops the deleted record's queued reload but keeps listening: the listing may render the same page.
         requestJob(() => Promise.resolve());
+        options.onDeleted?.();
         void instance?.proxy?.$router.push(options.listingRoute);
 
         createNotificationInfo(await notificationTexts(extension, 'Deleted'));
@@ -114,7 +135,7 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
         const id = options.getId();
         const ownChanges = id ? changes.filter((change) => change.ids.includes(id)) : [];
 
-        if (ownChanges.length === 0) {
+        if (!id || ownChanges.length === 0) {
             return;
         }
 
@@ -123,7 +144,7 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
             return;
         }
 
-        requestJob(() => refresh(extension));
+        requestJob(() => refresh(extension, id));
     }
 
     useEntityChangeListener(options.entity, onEntityChange);

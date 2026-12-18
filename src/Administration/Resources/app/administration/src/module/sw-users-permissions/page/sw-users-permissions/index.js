@@ -46,11 +46,15 @@ export default {
             this.isSaveSuccessful = false;
 
             try {
+                await this.$refs.mfaPolicy?.save();
                 await this.$refs.configuration.$refs.systemConfig.saveAll();
                 this.isLoading = false;
                 this.isSaveSuccessful = true;
             } catch (error) {
                 this.isLoading = false;
+                if (error?.isCancelled) {
+                    return;
+                }
                 this.createNotificationError({
                     message: error.message,
                 });

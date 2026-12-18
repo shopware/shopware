@@ -3,14 +3,17 @@
 namespace Shopware\Tests\Unit\Core\Framework\Api\Mfa;
 
 use Doctrine\DBAL\Connection;
+use League\OAuth2\Server\Exception\OAuthServerException;
 use OTPHP\TOTP;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Adapter\SecretStore\SecretCipher;
 use Shopware\Core\Framework\Adapter\SecretStore\SecretStore;
 use Shopware\Core\Framework\Api\Mfa\LocalMfa;
 use Shopware\Core\Framework\Api\Mfa\MfaChallenge;
+use Shopware\Core\Framework\Api\Mfa\MfaPolicy;
 use Shopware\Core\Framework\Api\Mfa\TotpAuthenticator;
 use Shopware\Core\Framework\Api\Mfa\TotpSecrets;
 use Shopware\Core\Framework\Log\Package;
@@ -123,6 +126,38 @@ class LocalMfaTest extends TestCase
         static::assertSame(0, $state['active']);
     }
 
+    public function testPasswordAloneCannotStartEnrollmentOnceRequired(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchOne')->willReturn(1);
+        $connection->method('fetchAssociative')->willReturn(['active' => null, 'reset_hash' => null]);
+        $mfa = $this->createMfa($connection, new MockClock());
+        $id = Uuid::randomHex();
+        $this->challenge($mfa, $id, [], 'mfa_enrollment_required');
+        $this->challenge($mfa, $id, ['mfa_action' => 'setup'], 'mfa_enrollment_required');
+    }
+
+    #[TestWith(['password'])]
+    #[TestWith([null])]
+    public function testNewRequirementBlocksRefreshWithoutAVerifiedLogin(?string $method): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchOne')->willReturn(1);
+        $mfa = $this->createMfa($connection, new MockClock());
+        $this->expectException(OAuthServerException::class);
+        $mfa->ensureRefreshAllowed(Uuid::randomHex(), $method);
+    }
+
+    #[TestWith(['sso'])]
+    #[TestWith(['totp'])]
+    public function testVerifiedSessionsCanRefreshWithoutAnotherChallenge(string $method): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('fetchOne');
+        $mfa = $this->createMfa($connection, new MockClock());
+        $mfa->ensureRefreshAllowed(Uuid::randomHex(), $method);
+    }
+
     public function testStateListingOnlyExposesEnrollmentStatus(): void
     {
         $connection = static::createStub(Connection::class);
@@ -153,7 +188,10 @@ class LocalMfaTest extends TestCase
         $store ??= new SecretStore(static::createStub(Connection::class), new SecretCipher(random_bytes(32)));
         $secrets = new TotpSecrets(static fn (): SecretStore => $store);
 
-        return new LocalMfa($connection, $clock, new TotpAuthenticator(), $secrets, static::createStub(RateLimiter::class), new NullLogger());
+        $logger = new NullLogger();
+        $policy = new MfaPolicy($connection, $logger);
+
+        return new LocalMfa($connection, $clock, new TotpAuthenticator(), $secrets, static::createStub(RateLimiter::class), $logger, $policy);
     }
 
     /**

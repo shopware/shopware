@@ -1,0 +1,31 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Tests\Migration\Core\V6_7;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
+use Shopware\Core\Migration\V6_7\Migration1797488760CreateMfaPolicy;
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+#[CoversClass(Migration1797488760CreateMfaPolicy::class)]
+class Migration1797488760CreateMfaPolicyTest extends TestCase
+{
+    public function testMigrationIsRepeatable(): void
+    {
+        $connection = KernelLifecycleManager::getConnection();
+        $migration = new Migration1797488760CreateMfaPolicy();
+        static::assertSame(1797488760, $migration->getCreationTimestamp());
+
+        $connection->executeStatement('DROP TABLE IF EXISTS mfa_policy');
+        $migration->update($connection);
+        $migration->update($connection);
+
+        static::assertSame(['scope_id', 'role_id'], $connection->fetchFirstColumn('SHOW COLUMNS FROM mfa_policy'));
+        static::assertContains('login_method', $connection->fetchFirstColumn('SHOW COLUMNS FROM refresh_token'));
+    }
+}

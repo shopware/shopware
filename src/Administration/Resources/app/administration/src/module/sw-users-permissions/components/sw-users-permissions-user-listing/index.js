@@ -28,23 +28,32 @@ export default {
     created() {
         this.ssoSettingsService.isSso().then((response) => {
             this.isSso = response.isSso;
-            if (!this.isSso && this.acl.isAdmin()) {
-                this.userService
-                    .getMfaStates()
-                    .then((states) => {
-                        this.mfaStates = states;
-                    })
-                    .catch(() => {
-                        this.mfaStates = null;
-                    });
-            }
         });
+        this.loginService
+            .getLoginTemplateConfig()
+            .then(({ useDefault }) => {
+                this.showLocalMfa = useDefault && this.acl.isAdmin();
+                if (this.showLocalMfa) {
+                    this.userService
+                        .getMfaStates()
+                        .then((states) => {
+                            this.mfaStates = states;
+                        })
+                        .catch(() => {
+                            this.mfaStates = null;
+                        });
+                }
+            })
+            .catch(() => {
+                this.showLocalMfa = false;
+            });
     },
 
     data() {
         return {
             user: [],
             mfaStates: null,
+            showLocalMfa: false,
             resetUser: null,
             resetTicket: null,
             resetBusy: false,
@@ -104,6 +113,9 @@ export default {
         userColumns() {
             if (this.isSso) {
                 return [
+                    ...(this.showLocalMfa
+                        ? [{ property: 'mfa', sortable: false, label: this.$t('global.mfa.column') }]
+                        : []),
                     {
                         property: 'email',
                         label: this.$t('sw-users-permissions.users.user-grid.labelEmail'),
@@ -133,7 +145,7 @@ export default {
                     property: 'lastName',
                     label: this.$t('sw-users-permissions.users.user-grid.labelLastName'),
                 },
-                ...(this.acl.isAdmin() ? [{ property: 'mfa', sortable: false, label: this.$t('global.mfa.column') }] : []),
+                ...(this.showLocalMfa ? [{ property: 'mfa', sortable: false, label: this.$t('global.mfa.column') }] : []),
                 {
                     property: 'aclRoles',
                     sortable: false,

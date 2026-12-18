@@ -44,6 +44,18 @@ class AccessTokenTest extends TestCase
         static::assertNotSame('', $token->toString());
     }
 
+    public function testLoginMethodIsInternalRefreshMetadata(): void
+    {
+        $token = new AccessToken(new ApiClient('administration', true, 'test', true), [new WriteScope()], 'user-id');
+        $token->setPrivateKey(new FakeCryptKey(JWTConfigurationFactory::createJWTConfiguration()));
+        $token->setIdentifier('token-id');
+        $token->setExpiryDateTime(new \DateTimeImmutable('+10 minutes'));
+        static::assertNull($token->getLoginMethod());
+        $token->setLoginMethod('totp');
+        static::assertSame('totp', $token->getLoginMethod());
+        static::assertFalse($this->parse($token->toString())->claims()->has('login_method'));
+    }
+
     public function testResourceIsAddedAsSecondAudience(): void
     {
         $config = JWTConfigurationFactory::createJWTConfiguration();

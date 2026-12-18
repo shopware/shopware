@@ -52,7 +52,8 @@ final class GrantTypeFactory
             $this->refreshTokenRepository,
             $this->userService,
             $this->tokenService,
-            $this->clock
+            $this->clock,
+            $this->mfa,
         );
         $refreshTokenGrant->setRefreshTokenTTL($refreshTokenInterval);
 

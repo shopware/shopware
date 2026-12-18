@@ -30,22 +30,31 @@ export default {
     created() {
         this.ssoSettingsService.isSso().then((isSso) => {
             this.showPasswordChangeCard = !isSso.isSso;
-            if (this.showPasswordChangeCard) {
-                this.userService
-                    .getMfaStates()
-                    .then((states) => {
-                        this.mfaState = states[this.user.id] ?? 'disabled';
-                    })
-                    .catch(() => {
-                        this.mfaState = 'unknown';
-                    });
-            }
         });
+        this.loginService
+            .getLoginTemplateConfig()
+            .then(({ useDefault }) => {
+                this.showLocalMfa = useDefault;
+                if (this.showLocalMfa) {
+                    this.userService
+                        .getMfaStates()
+                        .then((states) => {
+                            this.mfaState = states[this.user.id] ?? 'disabled';
+                        })
+                        .catch(() => {
+                            this.mfaState = 'unknown';
+                        });
+                }
+            })
+            .catch(() => {
+                this.showLocalMfa = false;
+            });
     },
 
     data() {
         return {
             showPasswordChangeCard: true,
+            showLocalMfa: false,
             mfaState: 'unknown',
             mfaPassword: '',
             mfaBusy: false,

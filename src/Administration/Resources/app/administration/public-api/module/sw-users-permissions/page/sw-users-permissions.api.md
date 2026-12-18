@@ -37,6 +37,7 @@ blocks
 
 refs
   configuration  -> sw-users-permissions-configuration  block=sw_users_permissions_content_user_list
+  mfaPolicy  -> sw-mfa-policy  block=sw_users_permissions_content_user_list
   roleListing  -> sw-users-permissions-role-listing  block=sw_users_permissions_content_user_list
   userListing  -> sw-users-permissions-user-listing  block=sw_users_permissions_content_user_list
 ```

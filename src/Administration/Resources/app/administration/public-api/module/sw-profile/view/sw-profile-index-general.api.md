@@ -44,6 +44,7 @@ data
   mfaFailed: any
   mfaPassword: any
   mfaState: any
+  showLocalMfa: any
   showPasswordChangeCard: any
 
 computed

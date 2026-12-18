@@ -4,6 +4,7 @@
 import './acl';
 
 /* eslint-disable sw-deprecation-rules/private-feature-declarations */
+Shopware.Component.register('sw-mfa-policy', () => import('./components/sw-mfa-policy'));
 Shopware.Component.register('sw-users-permissions', () => import('./page/sw-users-permissions'));
 Shopware.Component.register(
     'sw-users-permissions-user-listing',

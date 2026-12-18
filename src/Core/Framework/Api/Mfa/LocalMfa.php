@@ -28,6 +28,7 @@ class LocalMfa
         private readonly TotpSecrets $secrets,
         private readonly RateLimiter $rateLimiter,
         private readonly LoggerInterface $logger,
+        private readonly MfaPolicy $policy,
     ) {
     }
 
@@ -35,10 +36,16 @@ class LocalMfa
      * Called after password validation. The grant holds the row lock until token issuance.
      *
      * @param array<string, mixed> $body
+     *
+     * @return bool Whether a TOTP code was verified for this login.
      */
-    public function authenticate(string $id, #[\SensitiveParameter] array $body): void
+    public function authenticate(string $id, #[\SensitiveParameter] array $body): bool
     {
         $state = $this->lock($id);
+        if (!$state['active'] && $state['reset_hash'] === null && $this->policy->isRequired($id)) {
+            // A password alone must not authorize the first authenticator after enforcement starts.
+            throw ApiException::mfaChallenge('mfa_enrollment_required');
+        }
         $now = $this->clock->now()->getTimestamp();
         $action = $body['mfa_action'] ?? null;
         $code = \is_string($body['totp'] ?? null) ? $body['totp'] : '';
@@ -63,7 +70,7 @@ class LocalMfa
             $this->revoke($id);
             $this->logger->notice('Administration authenticator enrolled', ['userId' => $id]);
 
-            return;
+            return true;
         }
 
         if ($state['reset_hash'] !== null) {
@@ -87,6 +94,15 @@ class LocalMfa
 
         if ($action === 'setup') {
             $this->begin($id, $state['username'], $now);
+        }
+
+        return (bool) $state['active'];
+    }
+
+    public function ensureRefreshAllowed(string $id, ?string $loginMethod): void
+    {
+        if ($loginMethod !== 'totp' && $loginMethod !== 'sso' && $this->policy->isRequired($id)) {
+            throw ApiException::mfaLoginRequired();
         }
     }
 

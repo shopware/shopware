@@ -1,0 +1,150 @@
+{
+    "openapi": "3.2.0",
+    "info": [],
+    "paths": {
+        "/_action/user/mfa-policy": {
+            "get": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "List local MFA rules",
+                "operationId": "getLocalMfaPolicy",
+                "responses": {
+                    "200": {
+                        "description": "Current requirements for local Administration logins.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "rules"
+                                    ],
+                                    "properties": {
+                                        "rules": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": [
+                                                    "scope",
+                                                    "enabled",
+                                                    "name"
+                                                ],
+                                                "properties": {
+                                                    "scope": {
+                                                        "type": "string",
+                                                        "description": "all, admin or an ACL role ID."
+                                                    },
+                                                    "enabled": {
+                                                        "type": "boolean",
+                                                        "description": "Require an authenticator at every local password login for this scope."
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/403"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Users"
+                ],
+                "summary": "Update local MFA rules as a verified administrator",
+                "operationId": "saveLocalMfaPolicy",
+                "description": "Requires an administrator using the administration client with the user-verified scope.",
+                "security": [{ "oAuth": ["user-verified"] }],
+                "responses": {
+                    "200": {
+                        "description": "Current requirements for local Administration logins.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "rules"
+                                    ],
+                                    "properties": {
+                                        "rules": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": [
+                                                    "scope",
+                                                    "enabled",
+                                                    "name"
+                                                ],
+                                                "properties": {
+                                                    "scope": {
+                                                        "type": "string",
+                                                        "description": "all, admin or an ACL role ID."
+                                                    },
+                                                    "enabled": {
+                                                        "type": "boolean",
+                                                        "description": "Require an authenticator at every local password login for this scope."
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/400"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/403"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "rules"
+                                ],
+                                "properties": {
+                                    "rules": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "required": [
+                                                "scope",
+                                                "enabled"
+                                            ],
+                                            "properties": {
+                                                "scope": {
+                                                    "type": "string",
+                                                    "description": "all, admin or an ACL role ID."
+                                                },
+                                                "enabled": {
+                                                    "type": "boolean",
+                                                    "description": "Require an authenticator at every local password login for this scope."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

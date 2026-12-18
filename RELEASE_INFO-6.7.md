@@ -63,6 +63,13 @@ The 6.8 destructive migration removes the empty column.
 If `APP_SECRET` changed, pass its original 6.6 value as `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only to the process running the migrations.
 Follow the [upgrade procedure](adr/2026-12-17-local-administration-totp.md#upgrading-from-66) before resuming Administration traffic.
 
+### Require local MFA by role
+
+In Users & permissions, administrators can require an authenticator for all local users or selected groups.
+Selected groups can include all administrators, users with any of the selected roles, or both.
+Enrolled users enter a code at every local password login.
+Enroll before enabling a rule or issue a setup ticket after independently verifying the user.
+
 ### New company address blocks in letter header document template
 
 The following new blocks have been added to the `letter_header.html.twig` document template for easier customization of the company address side info parts:
@@ -596,6 +603,14 @@ Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; wit
 When `/api/oauth/token` returns HTTP 400 with `mfa_required`, repeat the grant with the same scope and a six-digit `totp` string.
 For `mfa_reset_required`, submit the one-time setup ticket as `mfa_ticket`.
 On `mfa_setup`, display the QR code privately and submit `mfa_action=confirm`, the returned ticket and the first code.
+
+### Local MFA policy and enrollment
+
+Administrators can read and update rules at `/api/_action/user/mfa-policy`.
+POST updates only submitted rules and requires an Administration access token with the `user-verified` scope.
+On `mfa_enrollment_required`, obtain an administrator-issued setup ticket and resubmit the password grant with `mfa_ticket`.
+Each rule specifies a scope and a boolean `enabled` value.
+When a rule starts applying, clients with a password-only session or an unknown login method must start a new login at the next refresh.
 
 ### App template priority requires a value when set explicitly
 

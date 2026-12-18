@@ -11,6 +11,7 @@ use League\OAuth2\Server\Grant\RefreshTokenGrant;
 use League\OAuth2\Server\ResponseTypes\ResponseTypeInterface;
 use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Shopware\Core\Framework\Api\Mfa\LocalMfa;
 use Shopware\Core\Framework\Api\OAuth\AccessToken;
 use Shopware\Core\Framework\Api\OAuth\OAuthResource;
 use Shopware\Core\Framework\Api\OAuth\RefreshToken;
@@ -31,11 +32,14 @@ class ShopwareRefreshTokenGrantType extends RefreshTokenGrant
 
     private ?string $resource = null;
 
+    private ?string $loginMethod = null;
+
     public function __construct(
         private readonly RefreshTokenRepository $shopwareRefreshTokenRepository,
         private readonly UserService $userService,
         private readonly ExternalTokenService $tokenService,
         private readonly ClockInterface $clock,
+        private readonly LocalMfa $mfa,
     ) {
         parent::__construct($shopwareRefreshTokenRepository);
     }
@@ -47,6 +51,7 @@ class ShopwareRefreshTokenGrantType extends RefreshTokenGrant
     ): ResponseTypeInterface {
         $this->refreshTokenFamilyId = null;
         $this->resource = null;
+        $this->loginMethod = null;
         $client = $this->validateClient($request);
         $oldRefreshToken = $this->validateOldRefreshToken($request, $client->getIdentifier());
         $this->refreshTokenFamilyId = $this->shopwareRefreshTokenRepository->getRefreshTokenFamilyId($oldRefreshToken['refresh_token_id']);
@@ -63,7 +68,12 @@ class ShopwareRefreshTokenGrantType extends RefreshTokenGrant
 
         $userId = $oldRefreshToken['user_id'];
 
-        $oAuthUser = $this->userService->searchOAuthUserByUserId($userId);
+        if ($client->getIdentifier() === 'administration') {
+            $this->loginMethod = $this->shopwareRefreshTokenRepository->getRefreshTokenLoginMethod($oldRefreshToken['refresh_token_id']);
+            $this->mfa->ensureRefreshAllowed($userId, $this->loginMethod);
+        }
+        // Linking an external account must not turn a local session into an SSO session.
+        $oAuthUser = \in_array($this->loginMethod, ['password', 'totp'], true) ? null : $this->userService->searchOAuthUserByUserId($userId);
         if ($oAuthUser instanceof ExternalAuthUser && $oAuthUser->token instanceof Token) {
             $newSsoTokenResult = $this->tokenService->getUserTokenByRefreshToken($oAuthUser->token->refreshToken);
             $oAuthUser = $this->userService->updateOAuthUserWithNewToken($oAuthUser, $newSsoTokenResult);
@@ -71,6 +81,8 @@ class ShopwareRefreshTokenGrantType extends RefreshTokenGrant
 
             // take the shorter token TTL to avoid that the external token gets invalid
             $accessTokenTTL = TokenTimeToLive::getLowerTTL($accessTokenTTL, new \DateInterval('PT' . $newSsoTokenResult->expiresIn . 'S'));
+        } elseif ($this->loginMethod === 'sso') {
+            throw OAuthServerException::invalidRefreshToken('External login is no longer available.');
         }
 
         return parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL);
@@ -84,8 +96,11 @@ class ShopwareRefreshTokenGrantType extends RefreshTokenGrant
     ): AccessTokenEntityInterface {
         $accessToken = parent::issueAccessToken($accessTokenTTL, $client, $userIdentifier, $scopes);
 
-        if ($this->resource !== null && $accessToken instanceof AccessToken) {
-            $accessToken->setResource($this->resource);
+        if ($accessToken instanceof AccessToken) {
+            $accessToken->setLoginMethod($this->loginMethod);
+            if ($this->resource !== null) {
+                $accessToken->setResource($this->resource);
+            }
         }
 
         return $accessToken;

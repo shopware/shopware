@@ -36,6 +36,11 @@ use Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException;
 #[Package('framework')]
 class ApiException extends HttpException
 {
+    /**
+     * @internal
+     */
+    final public const INVALID_MFA_RULE = 'FRAMEWORK__INVALID_MFA_RULE';
+
     public const API_INVALID_SYNC_CRITERIA_EXCEPTION = 'API_INVALID_SYNC_CRITERIA_EXCEPTION';
     public const API_RESOLVER_NOT_FOUND_EXCEPTION = 'API_RESOLVER_NOT_FOUND_EXCEPTION';
     public const API_UNSUPPORTED_ASSOCIATION_FIELD = 'FRAMEWORK__API_UNSUPPORTED_ASSOCIATION_FIELD_EXCEPTION';
@@ -75,6 +80,22 @@ class ApiException extends HttpException
     public const API_EXPECTATION_NOT_SUPPORTED = 'FRAMEWORK__API_EXPECTATION_NOT_SUPPORTED';
     public const API_INVALID_CLONE_OVERWRITE = 'FRAMEWORK__API_INVALID_CLONE_OVERWRITE';
     public const API_APP_HAS_NO_ROLES = 'FRAMEWORK__API_APP_HAS_NO_ROLES';
+
+    /**
+     * @internal
+     */
+    public static function invalidMfaRule(): self
+    {
+        return new self(Response::HTTP_BAD_REQUEST, self::INVALID_MFA_RULE, 'Select a valid MFA scope and specify whether it is enabled. Set up your own authenticator before requiring it for yourself.');
+    }
+
+    /**
+     * @internal
+     */
+    public static function mfaLoginRequired(): OAuthServerException
+    {
+        return OAuthServerException::invalidRefreshToken('Sign in again to verify your second factor.');
+    }
 
     /**
      * @internal

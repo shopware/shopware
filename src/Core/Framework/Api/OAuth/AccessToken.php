@@ -26,6 +26,8 @@ class AccessToken implements AccessTokenEntityInterface
 
     private ?string $resource = null;
 
+    private ?string $loginMethod = null;
+
     /**
      * @internal
      *
@@ -37,6 +39,22 @@ class AccessToken implements AccessTokenEntityInterface
         private array $scopes,
         private ?string $userIdentifier = null
     ) {
+    }
+
+    /**
+     * @internal
+     */
+    public function setLoginMethod(?string $method): void
+    {
+        $this->loginMethod = $method;
+    }
+
+    /**
+     * @internal
+     */
+    public function getLoginMethod(): ?string
+    {
+        return $this->loginMethod;
     }
 
     public function getClient(): ClientEntityInterface

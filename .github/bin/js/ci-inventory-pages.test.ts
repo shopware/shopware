@@ -925,3 +925,12 @@ test('renderActionsPage counts a use from a subdirectory checkout and by the out
 
     assert.ok(page.includes(`- Used by: \`${workflow.file}#nested\`, \`${workflow.file}#outside\`\n`));
 });
+
+test('renderOverviewPage says so when the branch has no required check', () => {
+    const page = renderOverviewPage(inventory(), { ...notes(), requiredChecks: {} });
+
+    assert.ok(page.includes('## Required checks\n\nNo status check is required on the branch'));
+    assert.ok(!page.includes('| Check | Workflow |'));
+    assert.ok(!page.includes('"required" names'));
+    assert.ok(page.includes('"on label" marks a workflow'));
+});

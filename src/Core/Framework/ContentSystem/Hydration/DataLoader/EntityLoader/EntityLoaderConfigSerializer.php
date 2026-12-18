@@ -42,11 +42,23 @@ class EntityLoaderConfigSerializer extends AbstractContentDataLoaderConfigSerial
 
         $associations = [];
         if (\array_key_exists('associations', $data)) {
-            if (!$this->rootAssociationPathRule->isValidList($data['associations'])) {
-                throw ContentSystemException::invalidFieldValueType('associations', 'list of association paths', get_debug_type($data['associations']));
+            $value = $data['associations'];
+
+            if (!\is_array($value) || !array_is_list($value)) {
+                throw ContentSystemException::invalidFieldValueType('associations', 'list of association paths', get_debug_type($value));
             }
 
-            $associations = $data['associations'];
+            foreach ($value as $index => $path) {
+                if (!\is_string($path)) {
+                    throw ContentSystemException::invalidFieldValueType('associations.' . $index, 'association path', get_debug_type($path));
+                }
+
+                if (!$this->rootAssociationPathRule->isValidPath($path)) {
+                    throw ContentSystemException::invalidFieldValueType('associations.' . $index, 'association path', \sprintf('\'%s\'', $path));
+                }
+            }
+
+            $associations = $value;
         }
 
         return new EntityLoaderConfig($entity, $property, $associations);

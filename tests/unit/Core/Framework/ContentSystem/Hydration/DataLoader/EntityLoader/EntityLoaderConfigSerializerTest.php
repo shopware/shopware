@@ -63,10 +63,10 @@ class EntityLoaderConfigSerializerTest extends TestCase
 
     #[DataProvider('malformedAssociationsProvider')]
     #[TestDox('rejects $_dataName as the associations value')]
-    public function testDecodeRejectsMalformedAssociations(mixed $associations, string $actualType): void
+    public function testDecodeRejectsMalformedAssociations(mixed $associations, string $field, string $expectedType, string $actualType): void
     {
         $this->expectExceptionObject(
-            ContentSystemException::invalidFieldValueType('associations', 'list of association paths', $actualType)
+            ContentSystemException::invalidFieldValueType($field, $expectedType, $actualType)
         );
 
         $this->serializer->decode([
@@ -77,17 +77,18 @@ class EntityLoaderConfigSerializerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{mixed, string}>
+     * @return iterable<string, array{mixed, string, string, string}>
      */
     public static function malformedAssociationsProvider(): iterable
     {
-        yield 'null' => [null, 'null'];
-        yield 'a string' => ['manufacturer', 'string'];
-        yield 'a string-keyed map' => [['first' => 'manufacturer'], 'array'];
-        yield 'a list with an integer entry' => [[42], 'array'];
-        yield 'a list with an empty entry' => [[''], 'array'];
-        yield 'a list with an empty segment' => [['manufacturer..media'], 'array'];
-        yield 'a list with a trailing dot' => [['manufacturer.'], 'array'];
+        yield 'null' => [null, 'associations', 'list of association paths', 'null'];
+        yield 'a string' => ['manufacturer', 'associations', 'list of association paths', 'string'];
+        yield 'a string-keyed map' => [['first' => 'manufacturer'], 'associations', 'list of association paths', 'array'];
+        yield 'a list with an integer entry' => [[42], 'associations.0', 'association path', 'int'];
+        yield 'a list with an empty entry' => [[''], 'associations.0', 'association path', '\'\''];
+        yield 'a list with an empty segment' => [['manufacturer..media'], 'associations.0', 'association path', '\'manufacturer..media\''];
+        yield 'a list with a trailing dot' => [['manufacturer.'], 'associations.0', 'association path', '\'manufacturer.\''];
+        yield 'a list whose second entry is malformed' => [['manufacturer', 'cover.'], 'associations.1', 'association path', '\'cover.\''];
     }
 
     /**

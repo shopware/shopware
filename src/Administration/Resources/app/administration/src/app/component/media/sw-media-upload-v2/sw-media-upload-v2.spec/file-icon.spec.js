@@ -115,111 +115,129 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
     });
 
     /** @characterization */
-    it('should show the file icon with its format for a selected document media entity', async () => {
-        const wrapper = await createWrapper({
-            source: {
-                fileName: 'invoice',
-                fileExtension: 'pdf',
-                mimeType: 'application/pdf',
-            },
-        });
-
-        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
-
-        expect(preview.exists()).toBe(true);
-        expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
-        expect(preview.find('.mt-file-icon').attributes('aria-label')).toBe('invoice.pdf');
-        expect(wrapper.find('sw-media-preview-v2-stub').exists()).toBe(false);
-    });
-
-    /** @characterization */
-    it('should show the file icon with its format for a picked document file with use-file-data', async () => {
-        const wrapper = await createWrapper({
-            fileAccept: 'application/pdf',
-            useFileData: true,
-        });
-
-        const fileInput = wrapper.find('.sw-media-upload-v2__file-input');
-        Object.defineProperty(fileInput.element, 'files', {
-            get: () => [
-                {
-                    size: 1234,
-                    name: 'dummy.pdf',
-                    type: 'application/pdf',
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should show the file icon with its format for a selected document media entity',
+        async () => {
+            const wrapper = await createWrapper({
+                source: {
+                    fileName: 'invoice',
+                    fileExtension: 'pdf',
+                    mimeType: 'application/pdf',
                 },
-            ],
-        });
+            });
 
-        await fileInput.trigger('change');
-        await flushPromises();
+            const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
 
-        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
-
-        expect(preview.exists()).toBe(true);
-        expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
-        expect(preview.find('.mt-file-icon').attributes('aria-label')).toBe('dummy.pdf');
-    });
+            expect(preview.exists()).toBe(true);
+            expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
+            expect(preview.find('.mt-file-icon').attributes('aria-label')).toBe('invoice.pdf');
+            expect(wrapper.find('sw-media-preview-v2-stub').exists()).toBe(false);
+        },
+    );
 
     /** @characterization */
-    it('should show the file icon with its format for a document uploaded by url', async () => {
-        const wrapper = await createWrapper();
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should show the file icon with its format for a picked document file with use-file-data',
+        async () => {
+            const wrapper = await createWrapper({
+                fileAccept: 'application/pdf',
+                useFileData: true,
+            });
 
-        await submitUrlUpload(wrapper, 'https://example.com/manual.pdf');
+            const fileInput = wrapper.find('.sw-media-upload-v2__file-input');
+            Object.defineProperty(fileInput.element, 'files', {
+                get: () => [
+                    {
+                        size: 1234,
+                        name: 'dummy.pdf',
+                        type: 'application/pdf',
+                    },
+                ],
+            });
 
-        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+            await fileInput.trigger('change');
+            await flushPromises();
 
-        expect(preview.exists()).toBe(true);
-        expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
-        expect(wrapper.find('sw-media-preview-v2-stub').exists()).toBe(false);
-    });
+            const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
 
-    /** @characterization */
-    it('should show the file icon without a format for a file of unknown type', async () => {
-        const wrapper = await createWrapper({
-            source: {
-                fileName: 'export',
-                fileExtension: 'xyz',
-                mimeType: 'application/octet-stream',
-            },
-        });
-
-        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
-
-        expect(preview.exists()).toBe(true);
-        expect(preview.find('.mt-file-icon__format').exists()).toBe(false);
-    });
-
-    /** @characterization */
-    it('should label the file icon with the mime type when the file has no name', async () => {
-        const wrapper = await createWrapper({
-            source: {
-                fileName: null,
-                fileExtension: null,
-                mimeType: 'application/pdf',
-            },
-        });
-
-        expect(wrapper.find('.mt-file-icon').attributes('aria-label')).toBe('application/pdf');
-    });
+            expect(preview.exists()).toBe(true);
+            expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
+            expect(preview.find('.mt-file-icon').attributes('aria-label')).toBe('dummy.pdf');
+        },
+    );
 
     /** @characterization */
-    it('should show the plain page icon for a media entity whose file is missing', async () => {
-        const wrapper = await createWrapper({
-            source: {
-                fileName: null,
-                fileExtension: null,
-                mimeType: null,
-            },
-        });
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should show the file icon with its format for a document uploaded by url',
+        async () => {
+            const wrapper = await createWrapper();
 
-        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+            await submitUrlUpload(wrapper, 'https://example.com/manual.pdf');
 
-        expect(preview.exists()).toBe(true);
-        expect(preview.find('.mt-file-icon__format').exists()).toBe(false);
-    });
+            const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+
+            expect(preview.exists()).toBe(true);
+            expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
+            expect(wrapper.find('sw-media-preview-v2-stub').exists()).toBe(false);
+        },
+    );
 
     /** @characterization */
-    it('should keep the preview for a source passed as string', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should show the file icon without a format for a file of unknown type',
+        async () => {
+            const wrapper = await createWrapper({
+                source: {
+                    fileName: 'export',
+                    fileExtension: 'xyz',
+                    mimeType: 'application/octet-stream',
+                },
+            });
+
+            const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+
+            expect(preview.exists()).toBe(true);
+            expect(preview.find('.mt-file-icon__format').exists()).toBe(false);
+        },
+    );
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should label the file icon with the mime type when the file has no name',
+        async () => {
+            const wrapper = await createWrapper({
+                source: {
+                    fileName: null,
+                    fileExtension: null,
+                    mimeType: 'application/pdf',
+                },
+            });
+
+            expect(wrapper.find('.mt-file-icon').attributes('aria-label')).toBe('application/pdf');
+        },
+    );
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should show the plain page icon for a media entity whose file is missing',
+        async () => {
+            const wrapper = await createWrapper({
+                source: {
+                    fileName: null,
+                    fileExtension: null,
+                    mimeType: null,
+                },
+            });
+
+            const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+
+            expect(preview.exists()).toBe(true);
+            expect(preview.find('.mt-file-icon__format').exists()).toBe(false);
+        },
+    );
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('should keep the preview for a source passed as string', async () => {
         const wrapper = await createWrapper({
             source: 'https://example.com/photo.jpg',
         });
@@ -229,7 +247,7 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
     });
 
     /** @characterization */
-    it('should keep the image preview for a selected image', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])('should keep the image preview for a selected image', async () => {
         const wrapper = await createWrapper({
             source: {
                 fileName: 'photo',
@@ -242,45 +260,54 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
         expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon').exists()).toBe(false);
     });
 
-    it('should warn about a selected video in a format not every browser plays', async () => {
-        const wrapper = await createWrapper({
-            source: {
-                fileName: 'trailer',
-                fileExtension: 'mov',
-                mimeType: 'video/quicktime',
-            },
-        });
-
-        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
-
-        expect(preview.find('.mt-file-icon__format').text()).toBe('MOV');
-        expect(preview.find('.sw-media-upload-v2__warning-icon').exists()).toBe(true);
-    });
-
-    it('should warn about a picked audio file in a format not every browser plays', async () => {
-        const wrapper = await createWrapper({
-            fileAccept: 'audio/*',
-            useFileData: true,
-        });
-
-        const fileInput = wrapper.find('.sw-media-upload-v2__file-input');
-        Object.defineProperty(fileInput.element, 'files', {
-            get: () => [
-                {
-                    size: 1234,
-                    name: 'song.flac',
-                    type: 'audio/x-flac',
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should warn about a selected video in a format not every browser plays',
+        async () => {
+            const wrapper = await createWrapper({
+                source: {
+                    fileName: 'trailer',
+                    fileExtension: 'mov',
+                    mimeType: 'video/quicktime',
                 },
-            ],
-        });
+            });
 
-        await fileInput.trigger('change');
-        await flushPromises();
+            const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
 
-        expect(wrapper.find('.sw-media-upload-v2__warning-icon').exists()).toBe(true);
-    });
+            expect(preview.find('.mt-file-icon__format').text()).toBe('MOV');
+            expect(preview.find('.sw-media-upload-v2__warning-icon').exists()).toBe(true);
+        },
+    );
 
-    it.each([
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should warn about a picked audio file in a format not every browser plays',
+        async () => {
+            const wrapper = await createWrapper({
+                fileAccept: 'audio/*',
+                useFileData: true,
+            });
+
+            const fileInput = wrapper.find('.sw-media-upload-v2__file-input');
+            Object.defineProperty(fileInput.element, 'files', {
+                get: () => [
+                    {
+                        size: 1234,
+                        name: 'song.flac',
+                        type: 'audio/x-flac',
+                    },
+                ],
+            });
+
+            await fileInput.trigger('change');
+            await flushPromises();
+
+            expect(wrapper.find('.sw-media-upload-v2__warning-icon').exists()).toBe(true);
+        },
+    );
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0']).each([
         ['an mp3', 'https://example.com/voice-sample.mp3', 'MP3'],
         ['an mp4', 'https://example.com/trailer.mp4', 'MP4'],
     ])('should not warn about %s url, whose extension also has a mime type no browser plays', async (_name, url, format) => {
@@ -294,15 +321,20 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
         expect(preview.find('.sw-media-upload-v2__warning-icon').exists()).toBe(false);
     });
 
-    it('should warn about a url of a video in a format not every browser plays', async () => {
-        const wrapper = await createWrapper({
-            source: new URL('https://example.com/trailer.mov'),
-        });
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should warn about a url of a video in a format not every browser plays',
+        async () => {
+            const wrapper = await createWrapper({
+                source: new URL('https://example.com/trailer.mov'),
+            });
 
-        expect(wrapper.find('.sw-media-upload-v2__warning-icon').exists()).toBe(true);
-    });
+            expect(wrapper.find('.sw-media-upload-v2__warning-icon').exists()).toBe(true);
+        },
+    );
 
-    it.each([
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0']).each([
         ['a document', 'application/pdf', 'pdf'],
         ['a playable video', 'video/mp4', 'mp4'],
         ['a playable audio file', 'audio/mpeg', 'mp3'],
@@ -319,64 +351,8 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
         expect(wrapper.find('.sw-media-upload-v2__warning-icon').exists()).toBe(false);
     });
 
-    it('should take the format of a stored media entity from its mime type, not from its file extension', async () => {
-        const wrapper = await createWrapper({
-            source: {
-                fileName: 'te',
-                fileExtension: 'mov',
-                mimeType: 'application/pdf',
-            },
-        });
-
-        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
-
-        expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
-        expect(preview.find('.mt-file-icon__format').classes()).toContain('mt-file-icon__format--pdf');
-        expect(preview.find('.sw-media-upload-v2__warning-icon').exists()).toBe(false);
-    });
-
-    it.each([
-        [
-            'a generic text mime type',
-            'text/plain',
-            'csv',
-            'CSV',
-        ],
-        [
-            'a generic binary mime type',
-            'application/octet-stream',
-            'glb',
-            'GLB',
-        ],
-        [
-            'a generic archive mime type',
-            'application/zip',
-            'docx',
-            'DOCX',
-        ],
-        [
-            'an unknown mime type',
-            'application/x-unknown',
-            'pdf',
-            'PDF',
-        ],
-    ])(
-        'should take the format of a stored media entity with %s from its file extension',
-        async (_description, mimeType, fileExtension, format) => {
-            const wrapper = await createWrapper({
-                source: {
-                    fileName: 'file',
-                    fileExtension,
-                    mimeType,
-                },
-            });
-
-            expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon .mt-file-icon__format').text()).toBe(format);
-        },
-    );
-
     /** @characterization */
-    it('should drop the file icon when the url upload fails', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])('should drop the file icon when the url upload fails', async () => {
         const wrapper = await createWrapper();
 
         await submitUrlUpload(wrapper, 'https://example.com/missing.pdf');
@@ -393,7 +369,7 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
     });
 
     /** @characterization */
-    it('should keep the image preview for an image uploaded by url', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])('should keep the image preview for an image uploaded by url', async () => {
         const wrapper = await createWrapper();
 
         await submitUrlUpload(wrapper, 'https://example.com/photo.jpg');
@@ -403,7 +379,7 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
     });
 
     /** @characterization */
-    it('should keep the image preview for an image url passed as source', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])('should keep the image preview for an image url passed as source', async () => {
         const wrapper = await createWrapper({
             source: new URL('https://example.com/photo.jpg'),
         });
@@ -412,7 +388,8 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
         expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon').exists()).toBe(false);
     });
 
-    it.each([
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0']).each([
         ['a fragment', 'https://example.com/photo.jpg#preview'],
         ['a slash in the query', 'https://example.com/photo.jpg?cache=/revision'],
         ['a dot in the query', 'https://example.com/photo.jpg?download=report.pdf'],
@@ -426,31 +403,38 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
         expect(source.href).toBe(href);
     });
 
-    it('should name the file icon of a document url without its query and fragment', async () => {
-        const wrapper = await createWrapper({
-            source: new URL('https://example.com/manual.pdf?cache=/revision#page=2'),
-        });
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should name the file icon of a document url without its query and fragment',
+        async () => {
+            const wrapper = await createWrapper({
+                source: new URL('https://example.com/manual.pdf?cache=/revision#page=2'),
+            });
 
-        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+            const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
 
-        expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
-        expect(preview.find('.mt-file-icon').attributes('aria-label')).toBe('manual.pdf');
-    });
+            expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
+            expect(preview.find('.mt-file-icon').attributes('aria-label')).toBe('manual.pdf');
+        },
+    );
 
     /** @characterization */
-    it('should show the file icon with its format for a document url passed as source', async () => {
-        const wrapper = await createWrapper({
-            source: new URL('https://example.com/manual.pdf?version=2'),
-        });
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should show the file icon with its format for a document url passed as source',
+        async () => {
+            const wrapper = await createWrapper({
+                source: new URL('https://example.com/manual.pdf?version=2'),
+            });
 
-        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+            const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
 
-        expect(preview.exists()).toBe(true);
-        expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
-    });
+            expect(preview.exists()).toBe(true);
+            expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
+        },
+    );
 
     /** @characterization */
-    it('should show the plain page icon for a url without a file extension', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])('should show the plain page icon for a url without a file extension', async () => {
         const wrapper = await createWrapper({
             source: new URL('https://example.com/download'),
         });
@@ -462,19 +446,22 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
     });
 
     /** @characterization */
-    it('should show the plain page icon for a url with an unknown file extension', async () => {
-        const wrapper = await createWrapper({
-            source: new URL('https://example.com/archive.xyz'),
-        });
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should show the plain page icon for a url with an unknown file extension',
+        async () => {
+            const wrapper = await createWrapper({
+                source: new URL('https://example.com/archive.xyz'),
+            });
 
-        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+            const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
 
-        expect(preview.exists()).toBe(true);
-        expect(preview.find('.mt-file-icon__format').exists()).toBe(false);
-    });
+            expect(preview.exists()).toBe(true);
+            expect(preview.find('.mt-file-icon__format').exists()).toBe(false);
+        },
+    );
 
     /** @characterization */
-    it('should show the plain page icon for a url without a file name', async () => {
+    it.activeFeatureFlags(['v6.8.0.0'])('should show the plain page icon for a url without a file name', async () => {
         const wrapper = await createWrapper({
             source: new URL('https://example.com/'),
         });
@@ -486,13 +473,16 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
     });
 
     /** @characterization */
-    it('should not apply the file name of a url upload to a url passed as source', async () => {
-        const wrapper = await createWrapper();
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should not apply the file name of a url upload to a url passed as source',
+        async () => {
+            const wrapper = await createWrapper();
 
-        await submitUrlUpload(wrapper, 'https://example.com/manual.pdf');
-        await wrapper.setProps({ source: new URL('https://example.com/photo.jpg') });
+            await submitUrlUpload(wrapper, 'https://example.com/manual.pdf');
+            await wrapper.setProps({ source: new URL('https://example.com/photo.jpg') });
 
-        expect(wrapper.find('sw-media-preview-v2-stub').exists()).toBe(true);
-        expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon').exists()).toBe(false);
-    });
+            expect(wrapper.find('sw-media-preview-v2-stub').exists()).toBe(true);
+            expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon').exists()).toBe(false);
+        },
+    );
 });

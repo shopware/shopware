@@ -128,9 +128,17 @@
 
             {% block sw_media_upload_v2_preview %}
             <template v-if="variant === 'regular'">
+                {# @deprecated tag:v6.8.0 - Use `sw_media_upload_v2_regular_preview_file_icon` and `sw_media_upload_v2_regular_preview_media` instead. #}
                 {% block sw_media_upload_v2_regular_preview_file %}
+                <sw-media-preview-v2
+                    v-if="!feature.isActive('v6.8.0.0') && showPreview && (source || preview)"
+                    class="sw-media-upload-v2__preview"
+                    :source="source || preview"
+                />
+                {% endblock %}
+                {% block sw_media_upload_v2_regular_preview_file_icon %}
                 <div
-                    v-if="showPreview && showFileIcon"
+                    v-else-if="feature.isActive('v6.8.0.0') && showPreview && showFileIcon"
                     class="sw-media-upload-v2__preview is--file-icon"
                 >
                     <mt-file-icon
@@ -142,7 +150,7 @@
                         :size="64"
                         show-format
                     />
-                    {% block sw_media_upload_v2_regular_preview_file_unsupported_format_warning %}
+                    {% block sw_media_upload_v2_regular_preview_file_icon_unsupported_format_warning %}
                     <mt-icon
                         v-if="showUnsupportedFormatWarning"
                         v-tooltip.bottom="{ message: $t('global.sw-media-preview-v2.warningUnsupportedFormat', { format: previewMimeType }) }"
@@ -153,8 +161,10 @@
                     />
                     {% endblock %}
                 </div>
+                {% endblock %}
+                {% block sw_media_upload_v2_regular_preview_media %}
                 <sw-media-preview-v2
-                    v-else-if="showPreview && (source || preview)"
+                    v-else-if="feature.isActive('v6.8.0.0') && showPreview && (source || preview)"
                     class="sw-media-upload-v2__preview"
                     :source="source || preview"
                     hide-play-button

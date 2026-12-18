@@ -141,59 +141,45 @@ Future SSO work should examine how to align MFA for local and SSO logins.
 
 ## Upgrading from 6.6
 
-This procedure applies to shops that enabled local TOTP on 6.6.
+**Keep the original `APP_SECRET` and upgrade directly to a 6.7 release that supports local TOTP.**
+The regular database migrations move active and pending TOTP secrets from `user_totp` into the encrypted secret store for every account.
+No separate command or user login is required.
 Users keep their existing authenticator apps and do not need to scan a new QR code.
-Shopware 6.6 encrypts each TOTP secret with a key derived from `APP_SECRET` and stores it in `user_totp`.
-The 6.7 import moves the same secrets into the encrypted secret store, including pending pairings and accounts that have not signed in recently.
 
-**Choose a 6.7 release that supports local TOTP and the import command.**
 Earlier 6.7 releases accept passwords alone, even for accounts that had MFA enabled on 6.6.
-Upgrade directly to a supported release whenever possible.
+If you must pass through one of those releases, keep Administration and Admin API traffic blocked and workers stopped until the upgrade is complete.
 
-### Before the upgrade
+### Upgrade procedure
 
 1. Pause Administration and Admin API traffic and stop workers.
-   Keep them stopped through any intermediate release until verification is complete.
-2. Back up the 6.6 database and save its matching `APP_SECRET` separately.
-   Rolling back after the import requires restoring both.
-3. Install the target release and run its database migrations, preserving `user_totp` and the original user IDs.
+   Back up the 6.6 database and save its matching `APP_SECRET` separately.
+   Rolling back after the migration requires restoring both.
+2. Run the normal upgrade with the original user IDs and `user_totp` table intact.
+   The migration decrypts the 6.6 secrets with `APP_SECRET`.
+   It encrypts them with the same `SHOPWARE_ENCRYPTION_KEY` as the application, falling back to `APP_SECRET` if no dedicated key is configured.
+   Make these keys available in the migration process's environment.
+3. Before restarting workers and reopening access, check that an enrolled user still needs a code after entering their password and can sign in with their existing app.
 
-### Import the authenticators
+### If the application secret changed
 
-Run the command once per shared database on the new 6.7 installation.
-It imports all accounts in one run, so users do not have to sign in to migrate their authenticators.
-
-**If you kept the original `APP_SECRET`**, run the following command even if you have configured a dedicated `SHOPWARE_ENCRYPTION_KEY` for the first time.
-
-```sh
-bin/console system:secret-store:rotate
-```
-
-**If you changed `APP_SECRET`**, load its original 6.6 value into `OLD_APP_SECRET` from your secret manager and pass it only to this command.
+If you already changed `APP_SECRET`, supply its original 6.6 value as `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only to the process running the migrations.
+For example, load `OLD_APP_SECRET` from your secret manager and run the usual CLI upgrade step with that value.
 
 ```sh
-SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_APP_SECRET" bin/console system:secret-store:rotate
+SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_APP_SECRET" bin/console system:update:finish
 ```
 
-If you also need to replace an existing dedicated encryption key, make the changes in two stages.
-Keep the 6.6 `APP_SECRET` during import and pass the previous dedicated key as `SHOPWARE_PREVIOUS_ENCRYPTION_KEY`.
-Change `APP_SECRET` only after verifying the import with the new dedicated key.
+### If the migration fails
 
-### Verify before reopening access
-
-1. Run `bin/console system:secret-store:rotate` again without `SHOPWARE_PREVIOUS_ENCRYPTION_KEY`.
-   The command should report `Re-encrypted 0 secrets.` and `Imported 0 legacy secrets.`
-2. Check that an enrolled user still needs a code after entering their password and can sign in with their existing app.
-3. Restart workers and resume traffic.
-   Keep the old keys in your secret manager, separate from the database backups they protect.
-
-If the command fails, keep traffic paused, correct the reported key or data problem and repeat the import.
-Shopware rolls back the failed batch and keeps completed batches, so it can resume safely.
+An unreadable secret or an existing pairing for the same user and purpose stops the upgrade.
+Shopware rolls back the affected batch and keeps completed batches.
+Keep traffic paused, correct the reported problem and rerun the upgrade with the same target encryption key.
+The migration skips secrets it already moved.
 
 ### What the importer preserves
 
 The importer locks up to 100 users per transaction and clears each legacy value in the same transaction that stores its encrypted replacement.
 Enrollment status, the last accepted time step and ticket expiry stay unchanged.
 Failed attempts live in the rate limiter cache and do not move with the database.
-Login can also migrate an individual credential if the original `APP_SECRET` is still configured.
-Only the rotation command can use a previous key.
+The migration leaves unrelated secrets in the store untouched.
+The rotation command can still import leftover credentials, and login can read a legacy credential with the original `APP_SECRET`.

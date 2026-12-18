@@ -92,6 +92,7 @@ use Shopware\Core\Framework\Mcp\Tool\ToolsetEnableTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolsetsListTool;
 use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
 use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
+use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
 use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiToolResultResource;
@@ -315,6 +316,13 @@ return static function (ContainerConfigurator $container): void {
             param('shopware.mcp.tool_privilege_rules'),
             param('shopware.mcp.tool_names'),
             service(AppMcpPrivilegeProvider::class),
+            service(DefinitionInstanceRegistry::class),
+            service(McpRecordExistence::class),
+            param('shopware.mcp.tool_argument_defaults'),
+        ]);
+
+    $services->set(McpRecordExistence::class)
+        ->args([
             service(DefinitionInstanceRegistry::class),
             service(Connection::class),
         ]);

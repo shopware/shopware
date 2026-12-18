@@ -16,7 +16,7 @@ Three core tools need a privilege only under a condition:
 
 - `shopware-entity-upsert` needs `create` for a record that does not exist yet and `update` for one that does, decided per record.
 - `shopware-order-state` needs a write privilege only for the transitions in the request, and none for a dry run.
-- `shopware-media-upload` needs `product:update` only when a `productId` is given.
+- `shopware-media-upload` needs `product:update` and `product_media:create` only when a `productId` is given.
 
 A plain list of privileges cannot express this, so these tools kept manual checks and the attribute listed more than a call needed.
 
@@ -43,23 +43,40 @@ An instance gets one of these optional conditions:
 
 - `whenArgument` needs the privilege only when the call sets that argument, `whenArgumentEquals` narrows it to one string value.
   An argument that is missing, `null`, `false`, an empty string or an empty array is not set, so a boolean flag needs the privilege only while it is `true`.
-- `exceptDryRun` drops the privilege while the `dryRun` argument is `true` or missing.
+- `exceptDryRun` drops the privilege while the `dryRun` argument is `true`.
 - `recordsArgument` with `entityParam` and the operations `create` and `update` reads the records from a JSON argument and needs `create` for a record that does not exist yet and `update` for one that does.
   A record without an `id`, with an `id` that is no UUID, or with an `id` that matches no row needs `create`, as the DAL writes it as a new record.
   A record whose `id` exists needs `update`.
-  The enforcer finds the existing ids with one primary key query per version on the table of the entity.
-  For a versioned entity it looks in the `versionId` of the record if that is a valid id, else in the version of the context, as that is where the DAL writes the record.
-  An entity without an `id` primary key, such as a translation or a mapping, is identified by its primary key fields instead, for example `productId` and `languageId`.
-  A record that does not set all of them to valid ids needs `create`, and a complete key is looked up with one query per record.
-  It only runs that query when the caller holds exactly one of `<entity>:create` and `<entity>:update`, as only then the answer decides the call.
-  A caller that holds both needs no query.
+  The enforcer resolves the full primary key of every record the way the DAL writes it, with `McpRecordExistence`, which the upsert tool and the payload validator share.
+  For a versioned entity the key holds the `versionId` of the record if that is a valid id, else the version of the context.
+  An entity without an `id` primary key, such as a translation, is identified by its primary key fields instead, for example `productId` and `languageId`.
+  Its reference version field, such as `productVersionId`, is the one of the record if that is a valid id, else the live version, as the DAL writes a record without it to the live version.
+  A record that does not set every key field to a valid id needs `create`.
+  The keys are looked up through the DAL, with one search per entity and version.
+  The search runs in the version of the keys and filters on every version field of the key, as in a draft version a DAL search also finds the records that exist only live.
+  It only runs that search when the caller holds exactly one of `<entity>:create` and `<entity>:update`, as only then the answer decides the call.
+  A caller that holds both needs no search.
   A caller that holds neither gets both privileges named for any record with an `id`, so the error does not tell it which ids exist in a table it may not even read.
   Clients may generate the id of a new record, which a batch with cross-references needs, so the id alone does not tell the operations apart.
+  A record whose key an earlier record of the same call carries needs `update`, as the DAL writes the repeat as an update of the record it queued before.
 - `recordsArgument` with `entityKey` and any operations reads the records from a JSON argument as well, but every record names its own entity under that key, and the call needs each operation for every distinct entity named.
   `shopware-state-transition` uses it to need `<entity>:read`, and `<entity>:update` outside a dry run, for the entities of its transitions.
   A record that names no entity, or records that are no valid JSON, name nothing to check, so the tool has to reject such a call before it reads or writes anything.
 
-The enforcer reads the arguments as the client sent them and does not apply the defaults of the tool, so a missing argument counts as not set, except `dryRun`, which defaults to a dry run on every write tool.
+The privileges an entity rule names follow the ACL checks of the DAL, see `AclWriteValidator`.
+A write to a mapping entity, such as `product_category`, needs only `create`, as the DAL writes a mapping row as an insert whether it exists or not.
+Its records are therefore never looked up.
+A write to a translation needs `update` of its parent entity, which exists already, and deleting one needs `delete` of the parent.
+
+A condition that names an argument the tool method does not have, for example a misspelled `whenArgument`, fails the container build in `McpToolAnalysisCompilerPass`.
+It would otherwise never apply and switch the check off without a warning.
+
+The MCP SDK calls `__invoke()` with the PHP default of every parameter the call leaves out or sets to `null`.
+The enforcer decides on the same values, as a tool with `bool $dryRun = false` would otherwise write while the enforcer assumed a dry run.
+`McpToolAnalysisCompilerPass` keeps the defaults of the parameters the rules read in the `tool_argument_defaults` container parameter.
+An enum default is kept as the value a client would send, and a default that the container cannot dump, such as an object, as a value every condition reads as set.
+An argument without a default counts as not set, so a `dryRun` without a default is no dry run and needs the privilege.
+A `whenArgument` with a default that counts as set, for example `string $mode = 'live'`, needs the privilege on every call that leaves it out.
 A value it cannot interpret, such as records that are no valid JSON, needs every privilege of the instance, so the stricter reading never lets a call through that the tool would run.
 
 Operators still see every privilege a tool can need, conditional ones included, in `debug:mcp`, the capabilities API and the allowlist.
@@ -71,6 +88,9 @@ The enforcer treats every tool name the container compiled (the `shopware.mcp.to
 It reads `<required-privileges>` for an app tool from the app storage for the tool name `<app>-<tool>`.
 How a tool is handled, for example as a closure, plays no role.
 They are unconditional, as the manifest has no way to express a condition.
+
+`McpToolAnalysisCompilerPass` names every tool the way the MCP SDK does: the `name` of `#[McpTool]`, else the class of an invokable tool and the method of a tool on a method.
+A class declares its `#[McpToolRequires]` for every tool it provides, so a tool without a name or on a method is enforced like any other and never taken for an app tool.
 
 ## Consequences
 

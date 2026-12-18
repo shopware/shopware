@@ -29,7 +29,7 @@ use Shopware\Core\Framework\Log\Package;
  * - `whenArgument` (with `whenArgumentEquals`): needed only when the call sets that argument, or sets it to that value.
  *   #[McpToolRequires('product:update', whenArgument: 'productId')]
  *   #[McpToolRequires('theme:update', whenArgument: 'action', whenArgumentEquals: 'update')]
- * - `exceptDryRun`: not needed while the call is a dry run, which is the default of the `dryRun` argument.
+ * - `exceptDryRun`: not needed while the call is a dry run, that is, while the `dryRun` argument is `true`.
  *   #[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
  * - `recordsArgument` (with `entityParam` and the operations `create` and `update`): the argument holds one record
  *   or a list of records as JSON, `create` is needed when a record has no `id` or an `id` that does not exist yet (a client-generated id),
@@ -41,11 +41,17 @@ use Shopware\Core\Framework\Log\Package;
  *   this key, and the call needs `<entity>:<operation>` for every distinct entity it names.
  *   #[McpToolRequires(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true)]
  *
+ * The attribute goes on the class. A class that puts #[McpTool] on several methods declares the privileges of each of
+ * those tools with it. The argument that `whenArgument` or `recordsArgument` names, and `dryRun` for `exceptDryRun`,
+ * must be a parameter of the tool method, or the container build fails, as a misspelled argument would never be set.
+ *
  * Always pass the arguments by name, as in the examples. The position of a parameter is not stable, as further
  * conditions may be added, so a positional call can break.
  *
- * Defaults of other arguments are not applied: an argument the call leaves out counts as not set. A value the
- * executor cannot interpret, such as records that are no valid JSON, requires every privilege of the instance.
+ * The executor reads an argument the call leaves out, or sets to null, with the PHP default of the `__invoke()`
+ * parameter, as the tool receives it. Without a default the argument counts as not set, so a `dryRun` without a
+ * default is no dry run. A value the executor cannot interpret, such as records that are no valid JSON, requires
+ * every privilege of the instance.
  *
  * @codeCoverageIgnore
  */
@@ -57,7 +63,7 @@ final class McpToolRequires
      * @param list<string> $operations
      * @param string|null $whenArgument the privilege is needed only when the call sets this argument, that is, it is neither missing, null, false, an empty string nor an empty array
      * @param string|null $whenArgumentEquals together with $whenArgument, for a string argument: needed only when the argument is exactly this value
-     * @param bool $exceptDryRun the privilege is not needed while the `dryRun` argument is true or missing; any other value needs it
+     * @param bool $exceptDryRun the privilege is not needed while the `dryRun` argument, or its default when the call leaves it out, is true; any other value needs it
      * @param string|null $recordsArgument the argument that holds the records to create or update, as a JSON string
      * @param string|null $entityKey together with $recordsArgument and $operations: the key of a record that holds the name of its entity
      */

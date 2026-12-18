@@ -11,15 +11,25 @@ use Mcp\Server\Session\Session;
 use PHPUnit\Framework\Attributes\After;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
+use Shopware\Core\Content\Media\File\FileFetcher;
+use Shopware\Core\Content\Media\File\FileSaver;
+use Shopware\Core\Content\Media\File\FileService;
+use Shopware\Core\Content\Media\File\FileUrlValidator;
+use Shopware\Core\Content\Media\File\TrustedUrlResolver;
+use Shopware\Core\Content\Media\Upload\MediaUploadService;
+use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\EntityAggregateTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityDeleteTool;
@@ -35,7 +45,11 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Shopware\Core\Test\TestDefaults;
 use Shopware\Storefront\Mcp\Tool\ThemeConfigTool;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -65,6 +79,11 @@ class McpToolDeclaredPrivilegesTest extends TestCase
 
     private const EXISTING_TAX_ID = '0192d6a0e8b97a8aa5c1e4b7a3c22222';
 
+    /**
+     * A 1x1 PNG, base64 encoded.
+     */
+    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
     protected function setUp(): void
     {
         // The enforcer decides between create and update by whether the id exists, the transaction rolls this row back.
@@ -75,6 +94,12 @@ class McpToolDeclaredPrivilegesTest extends TestCase
             'position' => 1,
             'created_at' => '2026-01-01 00:00:00.000',
         ]);
+
+        // An existing mapping row, which the DAL writes again as an insert that needs only `create`.
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'INSERT IGNORE INTO sales_channel_currency (sales_channel_id, currency_id) VALUES (:salesChannelId, :currencyId)',
+            ['salesChannelId' => Uuid::fromHexToBytes(TestDefaults::SALES_CHANNEL), 'currencyId' => Uuid::fromHexToBytes(Defaults::CURRENCY)],
+        );
     }
 
     /**
@@ -117,6 +142,8 @@ class McpToolDeclaredPrivilegesTest extends TestCase
             Feature::skipTestIfActive('v6.8.0.0', $this);
         }
 
+        $before = $this->writableState();
+
         foreach ($privileges as $missing) {
             $this->useContext($this->contextWith(array_values(array_diff($privileges, [$missing]))));
 
@@ -126,6 +153,7 @@ class McpToolDeclaredPrivilegesTest extends TestCase
             static::assertSame(McpToolError::MISSING_PRIVILEGE, $result->error?->code, \sprintf('The call ran without %s.', $missing));
             static::assertSame(['privileges' => $expected], $result->error->details);
             static::assertSame('Missing privilege: ' . implode(', ', $expected), $result->error->message);
+            static::assertSame($before, $this->writableState(), \sprintf('A call denied for %s changed data.', $missing));
         }
     }
 
@@ -145,6 +173,34 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     }
 
     /**
+     * The cases in callProvider() stop at the download of an invalid URL. This one downloads a file and assigns it,
+     * so a privilege the DAL checks for the assignment, but the declaration leaves out, fails the call.
+     */
+    public function testAMediaUploadToAProductWithTheDeclaredPrivilegesAssignsTheCover(): void
+    {
+        $ids = new IdsCollection();
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($ids, 'mcp-media-product'))->price(10)->build(),
+        ], Context::createDefaultContext());
+
+        $arguments = ['url' => 'https://example.com/cover.png', 'productId' => $ids->get('mcp-media-product')];
+
+        $this->useContext($this->contextWith($this->enforcer()->requiredPrivileges('shopware-media-upload', $arguments)));
+
+        $result = $this->call('shopware-media-upload', MediaUploadTool::class, $arguments, $this->mediaUploadToolDownloading((string) base64_decode(self::PNG, true)));
+
+        static::assertNull($result->error, $result->error->message ?? '');
+        static::assertIsArray($result->data);
+        static::assertTrue($result->data['assignedAsCover']);
+
+        $coverMediaId = static::getContainer()->get(Connection::class)->fetchOne(
+            'SELECT LOWER(HEX(product_media.media_id)) FROM product INNER JOIN product_media ON product_media.id = product.product_media_id WHERE product.id = :id',
+            ['id' => Uuid::fromHexToBytes($ids->get('mcp-media-product'))],
+        );
+        static::assertSame($result->data['mediaId'], $coverMediaId);
+    }
+
+    /**
      * A caller without `create` and `update` gets both named for a record with an id, so it cannot tell whether the id exists.
      *
      * @return iterable<string, array{0: string, 1: class-string, 2: array<string, mixed>, 3: non-empty-list<string>, 4?: array<string, non-empty-list<string>>}>
@@ -159,14 +215,18 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'entity upsert creates with a client generated id' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::MISSING_ID . '","name":"MCP","taxRate":5}'], ['tax:create'], ['tax:create' => ['tax:create', 'tax:update']]];
         yield 'entity upsert updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}'], ['tax:update'], ['tax:update' => ['tax:create', 'tax:update']]];
         yield 'entity upsert creates and updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '[{"name":"MCP","taxRate":5},{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}]'], ['tax:create', 'tax:update']];
+        yield 'entity upsert commits an update' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}', 'dryRun' => false], ['tax:update'], ['tax:update' => ['tax:create', 'tax:update']]];
+        yield 'entity upsert commits a translation by its composite key' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'currency_translation', 'payload' => '{"currencyId":"' . Defaults::CURRENCY . '","languageId":"' . Defaults::LANGUAGE_SYSTEM . '","shortName":"MCP"}', 'dryRun' => false], ['currency:update']];
+        yield 'entity upsert commits an existing mapping row' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'sales_channel_currency', 'payload' => '{"salesChannelId":"' . TestDefaults::SALES_CHANNEL . '","currencyId":"' . Defaults::CURRENCY . '"}', 'dryRun' => false], ['sales_channel_currency:create']];
         yield 'system config read' => ['shopware-system-config-read', SystemConfigReadTool::class, ['key' => 'core.listing.defaultSorting'], ['system_config:read']];
         yield 'system config write' => ['shopware-system-config-write', SystemConfigWriteTool::class, ['key' => 'core.mcp.privileges', 'value' => '"x"'], ['system_config:update']];
         yield 'order state preview' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'deliveryAction' => 'ship'], ['order:read']];
+        yield 'order state preview with an explicit dryRun' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'deliveryAction' => 'ship', 'dryRun' => true], ['order:read']];
         yield 'order state commit' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'transactionAction' => 'paid', 'deliveryAction' => 'ship', 'dryRun' => false], ['order:read', 'order:update', 'order_transaction:update', 'order_delivery:update']];
         yield 'state transition preview' => ['shopware-state-transition', StateTransitionTool::class, ['transitions' => self::stateTransitions('order', 'order_delivery')], ['order:read', 'order_delivery:read']];
         yield 'state transition commit' => ['shopware-state-transition', StateTransitionTool::class, ['transitions' => self::stateTransitions('order', 'order_transaction', 'order'), 'dryRun' => false], ['order:read', 'order_transaction:read', 'order:update', 'order_transaction:update']];
         yield 'media upload' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url'], ['media:create']];
-        yield 'media upload to a product' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url', 'productId' => self::MISSING_ID], ['media:create', 'product:update']];
+        yield 'media upload to a product' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url', 'productId' => self::MISSING_ID], ['media:create', 'product:update', 'product_media:create']];
         yield 'theme config read' => ['shopware-theme-config', ThemeConfigTool::class, ['salesChannelId' => 'No such sales channel'], ['theme:read']];
         yield 'theme config update' => ['shopware-theme-config', ThemeConfigTool::class, ['salesChannelId' => 'No such sales channel', 'action' => 'update'], ['theme:read', 'theme:update']];
     }
@@ -194,8 +254,9 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     /**
      * @param array<string, mixed> $arguments
      * @param class-string $toolClass
+     * @param object|null $tool the tool to call in place of the service of the container
      */
-    private function call(string $toolName, string $toolClass, array $arguments): McpToolResult
+    private function call(string $toolName, string $toolClass, array $arguments, ?object $tool = null): McpToolResult
     {
         $container = static::getContainer();
 
@@ -203,7 +264,24 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         \assert($contextProvider instanceof McpContextProvider);
 
         $handler = new McpToolPrivilegeReferenceHandler(
-            new ReferenceHandler($container),
+            new ReferenceHandler($tool === null ? $container : new class($container, $toolClass, $tool) implements ContainerInterface {
+                public function __construct(
+                    private readonly ContainerInterface $container,
+                    private readonly string $toolClass,
+                    private readonly object $tool,
+                ) {
+                }
+
+                public function get(string $id): mixed
+                {
+                    return $id === $this->toolClass ? $this->tool : $this->container->get($id);
+                }
+
+                public function has(string $id): bool
+                {
+                    return $id === $this->toolClass || $this->container->has($id);
+                }
+            }),
             $this->enforcer(),
             $contextProvider,
         );
@@ -217,6 +295,41 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         return $result;
     }
 
+    /**
+     * The media upload tool of the container, except that every download returns $body instead of going to the network.
+     */
+    private function mediaUploadToolDownloading(string $body): MediaUploadTool
+    {
+        $container = static::getContainer();
+        $urlResolver = new TrustedUrlResolver(static fn (string $host): array => ['93.184.216.34']);
+
+        $fileFetcher = new FileFetcher(
+            new FileUrlValidator($urlResolver),
+            $container->get(FileService::class),
+            $urlResolver,
+            new MockHttpClient(new MockResponse($body)),
+        );
+
+        $uploadService = new MediaUploadService(
+            $container->get('media.repository'),
+            $fileFetcher,
+            $container->get(FileSaver::class),
+            $container->get('event_dispatcher'),
+            new MockHttpClient(),
+            $container->get('media_thumbnail.repository'),
+            $container->get('media_thumbnail_size.repository'),
+            new FileUrlValidator($urlResolver),
+            $urlResolver,
+        );
+
+        return new MediaUploadTool(
+            $uploadService,
+            $container->get(McpContextProvider::class),
+            $container->get(DefinitionInstanceRegistry::class),
+            $container->get(McpToolErrorMapper::class),
+        );
+    }
+
     private function enforcer(): McpToolPrivilegeEnforcer
     {
         $enforcer = static::getContainer()->get(McpToolPrivilegeEnforcer::class);
@@ -226,11 +339,27 @@ class McpToolDeclaredPrivilegesTest extends TestCase
     }
 
     /**
+     * The rows a denied call in callProvider() could write: the existing tax and the currency translation.
+     *
+     * @return array<string, mixed>
+     */
+    private function writableState(): array
+    {
+        $connection = static::getContainer()->get(Connection::class);
+
+        return [
+            'taxes' => $connection->fetchAllAssociative('SELECT LOWER(HEX(id)) AS id, name, tax_rate FROM tax ORDER BY id'),
+            'currencyTranslations' => $connection->fetchAllAssociative('SELECT LOWER(HEX(currency_id)) AS currency_id, LOWER(HEX(language_id)) AS language_id, short_name, name FROM currency_translation ORDER BY currency_id, language_id'),
+        ];
+    }
+
+    /**
      * @param list<string> $privileges
      */
     private function contextWith(array $privileges): Context
     {
-        $source = new AdminApiSource(Uuid::randomHex(), null);
+        // Without a user id, as a user id needs a user row: the media upload writes it as the uploader of the file.
+        $source = new AdminApiSource(null);
         $source->setPermissions($privileges);
 
         return new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);

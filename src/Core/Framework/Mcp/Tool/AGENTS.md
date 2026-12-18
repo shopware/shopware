@@ -99,7 +99,7 @@ class EntityReadTool extends McpToolResponse { ... }
 
 - The attribute is **repeatable** — add multiple `#[McpToolRequires]` lines when a tool needs more than one privilege.
 - Use `entityParam` + `operations` for entity tools where the privilege depends on the `$entity` parameter passed at runtime. The Admin UI renders this as `<entity>:read` with a tooltip.
-- Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, `recordsArgument` with `entityParam` and `operations: ['create', 'update']`, or `recordsArgument` with `entityKey` when every record names its own entity (`shopware-state-transition`). See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor reads the arguments as the client sent them and does not apply defaults, except that a missing `dryRun` counts as a dry run.
+- Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, `recordsArgument` with `entityParam` and `operations: ['create', 'update']`, or `recordsArgument` with `entityKey` when every record names its own entity (`shopware-state-transition`). See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor applies the PHP defaults of `__invoke()` to an argument the call leaves out or sets to null, as the SDK does, so a `dryRun` needs a `true` default to make a dry run the default.
 - A tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead; it grants nothing at runtime. PHPStan (`shopware.mcpAdminToolMissingRequires`) requires exactly one of the two attributes on every Admin API tool, see `../AGENTS.md`.
 
 ### Current privilege declarations (core tools)
@@ -110,7 +110,7 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-system-config-write` | `system_config:update` |
 | `shopware-order-state` (deprecated) | `order:read`, `order:update`, `order_transaction:update`, `order_delivery:update` |
 | `shopware-state-transition` | `<entity>:read`, `<entity>:update` for every entity named in `transitions` |
-| `shopware-media-upload` | `media:create`, `product:update` |
+| `shopware-media-upload` | `media:create`, `product:update`, `product_media:create` |
 | `shopware-entity-read` | `<entity>:read` (dynamic) |
 | `shopware-entity-search` | `<entity>:read` (dynamic) |
 | `shopware-entity-aggregate` | `<entity>:read` (dynamic) |
@@ -121,6 +121,10 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-tool-search` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolsets-list` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolset-enable` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
+
+A dynamic write privilege of a translation entity names its parent, like `AclWriteValidator` checks it: creating or updating `currency_translation` needs `currency:update`, deleting it `currency:delete`.
+A write to a mapping entity such as `product_category` needs only `create` of the mapping, even for a row that exists: the DAL writes every mapping row as an insert (`REPLACE INTO`), so `AclWriteValidator` never checks `update` there, and the enforcer does not look the row up.
+Reading it needs `currency_translation:read`.
 
 ## Response format convention
 All tools must extend the `McpToolResponse` abstract class.

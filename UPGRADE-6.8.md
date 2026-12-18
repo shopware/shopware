@@ -1899,6 +1899,13 @@ Unlike `shopware-order-state`, which reports a transition the record does not of
 
 The attribute `#[McpToolRequires]` gained the argument `entityKey` for tools whose records name their own entity, see `adr/2026-12-03-mcp-conditional-privileges.md`.
 
+A condition reads an argument the call leaves out with the PHP default of the `__invoke()` parameter, as the tool receives it.
+So `exceptDryRun` skips the privilege by default only for `bool $dryRun = true`.
+A condition that names an argument the tool method does not have, for example a misspelled `whenArgument`, fails the container build.
+
+App tools are checked against `<required-privileges>` of their `mcp.xml` as well.
+An integration whose role lacks one of them can no longer call the tool.
+
 ## `MediaUploadService::validateExternalUrl()` deprecated
 
 Use the new `assertValidExternalUrl()` instance method instead:

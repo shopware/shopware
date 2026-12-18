@@ -6,6 +6,7 @@ use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystem
 use Shopware\Core\Framework\ContentSystem\Binding\RootSourceConfigMap;
 use Shopware\Core\Framework\ContentSystem\Binding\Specification\BindingSpecification;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystemMappingCandidateRegistry;
 use Shopware\Core\Framework\Log\Package;
 
@@ -30,6 +31,7 @@ final readonly class MappingAssociationResolver
     public function __construct(
         private AbstractContentSystemMappingCandidateRegistry $candidateRegistry,
         private AbstractContentSystemBindingSpecificationRegistry $bindingRegistry,
+        private RootAssociationPathRule $rootAssociationPathRule,
     ) {
     }
 
@@ -86,19 +88,10 @@ final readonly class MappingAssociationResolver
 
         $associations = $config['associations'] ?? [];
 
-        if (!\is_array($associations) || !array_is_list($associations)) {
+        if (!$this->rootAssociationPathRule->isValidList($associations)) {
             throw ContentSystemException::invalidFieldValueType('associations', 'list of association paths', get_debug_type($associations));
         }
 
-        $paths = [];
-        foreach ($associations as $index => $association) {
-            if (!\is_string($association)) {
-                throw ContentSystemException::invalidFieldValueType('associations.' . $index, 'string', get_debug_type($association));
-            }
-
-            $paths[] = $association;
-        }
-
-        return $paths;
+        return $associations;
     }
 }

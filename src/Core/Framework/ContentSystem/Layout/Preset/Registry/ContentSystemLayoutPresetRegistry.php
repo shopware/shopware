@@ -9,6 +9,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Preset\Loader\AbstractContentSy
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Specification\ContentSystemLayoutPresetSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Specification\Dto\LayoutPresetSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Validation\ContentSystemLayoutPresetValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 
@@ -26,6 +27,7 @@ class ContentSystemLayoutPresetRegistry extends AbstractContentSystemLayoutPrese
         private readonly LayoutPresetPayloadCompiler $compiler,
         private readonly ContentSystemLayoutPresetValidator $validator,
         private readonly LoggerInterface $logger,
+        private readonly RootAssociationPathRule $rootAssociationPathRule,
     ) {
     }
 
@@ -96,28 +98,19 @@ class ContentSystemLayoutPresetRegistry extends AbstractContentSystemLayoutPrese
     }
 
     /**
-     * Every loader validates the declaration's shape, so a list that is not a list of strings here is a loader
-     * that skipped that validation.
+     * Every loader validates the declaration's shape, so a value that is not a list of association paths here is a
+     * loader that skipped that validation.
      *
-     * @return list<string>
+     * @return list<non-empty-string>
      */
     private function rootAssociations(LayoutPresetSpecificationDto $dto): array
     {
         $rootAssociations = $dto->rootAssociations;
 
-        if (!\is_array($rootAssociations) || !array_is_list($rootAssociations)) {
+        if (!$this->rootAssociationPathRule->isValidList($rootAssociations)) {
             throw ContentSystemException::invalidFieldValueType('rootAssociations', 'list of association paths', get_debug_type($rootAssociations));
         }
 
-        $paths = [];
-        foreach ($rootAssociations as $path) {
-            if (!\is_string($path)) {
-                throw ContentSystemException::invalidFieldValueType('rootAssociations', 'list of association paths', get_debug_type($path));
-            }
-
-            $paths[] = $path;
-        }
-
-        return $paths;
+        return $rootAssociations;
     }
 }

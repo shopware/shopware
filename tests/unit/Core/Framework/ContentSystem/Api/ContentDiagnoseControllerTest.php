@@ -29,6 +29,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\BoxSpacingNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\ElementStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Registry\AbstractContentSystemStyleOptionRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
@@ -391,7 +392,7 @@ class ContentDiagnoseControllerTest extends TestCase
             static::createStub(LanguageLoaderInterface::class),
             new MappingConsumers(),
             $mappingInspector,
-            new MappingAssociationResolver(static::createStub(AbstractContentSystemMappingCandidateRegistry::class), static::createStub(AbstractContentSystemBindingSpecificationRegistry::class)),
+            new MappingAssociationResolver(static::createStub(AbstractContentSystemMappingCandidateRegistry::class), static::createStub(AbstractContentSystemBindingSpecificationRegistry::class), new RootAssociationPathRule()),
         );
     }
 

@@ -474,6 +474,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(VirtualRootWrapper::class),
             service(PartialRenderer::class),
             service(ResolvedValueIndexFactory::class),
+            service(RootAssociationPathRule::class),
         ]);
 
     // Rendering Specification Factory
@@ -628,6 +629,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(LayoutPresetPayloadCompiler::class),
             service(ContentSystemLayoutPresetValidator::class),
             service('logger'),
+            service(RootAssociationPathRule::class),
         ]);
 
     $services->set(CachedContentSystemLayoutPresetRegistry::class)
@@ -864,6 +866,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(AbstractContentSystemMappingCandidateRegistry::class),
             service(ContentSystemBindingSpecificationRegistry::class),
+            service(RootAssociationPathRule::class),
         ]);
 
     // Inline mapping: the `{{map:path}}` tokens an author embeds in an inlineMappable string property. The parser
@@ -922,6 +925,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(WriteOutcome::class),
             service(StoredMappingValidator::class),
             service(RootAssociationResolver::class),
+            service(RootAssociationPathRule::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -982,6 +986,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('cache.content_system_preview'),
             service('validator'),
+            service(RootAssociationPathRule::class),
         ]);
 
     // Preview Action (Admin API)

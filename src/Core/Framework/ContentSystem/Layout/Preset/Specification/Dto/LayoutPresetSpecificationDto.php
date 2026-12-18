@@ -19,7 +19,7 @@ final readonly class LayoutPresetSpecificationDto
 {
     /**
      * @param list<array<string, mixed>> $layout
-     * @param array<array-key, mixed>|null $rootAssociations null when the declaration omits the required key
+     * @param mixed $rootAssociations null when the declaration omits the required key; any other value is judged by the list constraint
      */
     public function __construct(
         #[Assert\NotBlank]
@@ -33,7 +33,7 @@ final readonly class LayoutPresetSpecificationDto
         public array $layout,
         #[Assert\NotNull(message: 'The "rootAssociations" field must be declared.')]
         #[RootAssociationList]
-        public ?array $rootAssociations,
+        public mixed $rootAssociations,
         #[Assert\NotBlank(allowNull: true)]
         public ?string $category = null,
         public int $priority = 0,

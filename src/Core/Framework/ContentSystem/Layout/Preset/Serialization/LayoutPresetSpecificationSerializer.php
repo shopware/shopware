@@ -30,7 +30,7 @@ class LayoutPresetSpecificationSerializer
             description: \is_string($description) ? $description : '',
             icon: \is_string($icon) ? $icon : '',
             layout: \is_array($layout) ? $layout : [],
-            rootAssociations: \is_array($rootAssociations) ? $rootAssociations : null,
+            rootAssociations: $rootAssociations,
             category: $data['category'] ?? null,
             priority: \array_key_exists('priority', $data) ? $data['priority'] : 0,
             illustration: $data['illustration'] ?? null,

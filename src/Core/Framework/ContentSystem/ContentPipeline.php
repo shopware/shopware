@@ -9,6 +9,7 @@ use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\Enti
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoaderConfig;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\DataRequirement\DataRequirement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\RenderScaffolding;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\StoredTreePreparer;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
@@ -40,6 +41,7 @@ class ContentPipeline
         private readonly VirtualRootWrapper $virtualRootWrapper,
         private readonly PartialRenderer $partialRenderer,
         private readonly ResolvedValueIndexFactory $indexFactory,
+        private readonly RootAssociationPathRule $rootAssociationPathRule,
     ) {
     }
 
@@ -130,7 +132,10 @@ class ContentPipeline
         }
 
         // Every surface that accepts the list refuses a path that is not one or more non-empty segments.
-        /** @var non-empty-list<non-empty-string> $rootAssociations */
+        if (!$this->rootAssociationPathRule->isValidList($rootAssociations)) {
+            throw ContentSystemException::invalidFieldValueType('rootAssociations', 'list of association paths', get_debug_type($rootAssociations));
+        }
+
         $requirements = $specification->dataRequirements;
 
         foreach ($requirements as $index => $requirement) {

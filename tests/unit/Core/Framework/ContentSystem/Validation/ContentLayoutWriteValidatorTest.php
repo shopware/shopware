@@ -94,7 +94,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
 
         $validator = $this->validator($gate, $registry);
 
-        $event = $this->event([$this->layoutCreate(['layout' => self::STORED_LAYOUT, 'root_source' => 'none'])]);
+        $event = $this->event([$this->layoutCreate(['layout' => self::STORED_LAYOUT, 'root_source' => 'none', 'root_associations' => '[]'])]);
         $validator->preValidate($event);
 
         static::assertCount(0, $event->getExceptions()->getExceptions());
@@ -130,7 +130,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
     public function testLayoutWrittenTwiceInOneBatchIsGatedOnTheTreeBehindItsResultingValue(): void
     {
         $id = Uuid::randomBytes();
-        $create = $this->layoutCreate(['layout' => '[{"id":"el-first"}]', 'root_source' => 'product'], $id);
+        $create = $this->layoutCreate(['layout' => '[{"id":"el-first"}]', 'root_source' => 'product', 'root_associations' => '[]'], $id);
         $edit = $this->layoutUpdate(['layout' => '[{"id":"el-resulting"}]'], $id);
         $resultingTree = new StoredTree([new StoredElement('el-resulting', 'Sw:Block')], null, []);
 
@@ -209,7 +209,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
 
         $validator = $this->validator($gate, $this->registryKnowing(['product']));
 
-        $command = $this->layoutCreate(['layout' => self::STORED_LAYOUT, 'root_source' => 'product']);
+        $command = $this->layoutCreate(['layout' => self::STORED_LAYOUT, 'root_source' => 'product', 'root_associations' => '[]']);
         $write = $this->writeWithMemoFor([$command]);
 
         $validator->preValidate(new PreWriteValidationEvent($write, [$command]));
@@ -301,7 +301,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
 
         $validator = $this->validator($gate, $registry);
 
-        $event = $this->event([$this->layoutCreate(['layout' => self::STORED_LAYOUT, 'root_source' => 'product'])]);
+        $event = $this->event([$this->layoutCreate(['layout' => self::STORED_LAYOUT, 'root_source' => 'product', 'root_associations' => '[]'])]);
         $validator->preValidate($event);
 
         $violation = $this->onlyViolation($event);
@@ -507,6 +507,51 @@ class ContentLayoutWriteValidatorTest extends TestCase
         yield 'an empty string' => ['', UtilException::class];
     }
 
+    #[DataProvider('malformedRootAssociationPathListProvider')]
+    #[TestDox('fails on a written root associations value that holds $_dataName')]
+    public function testFailsOnAWrittenRootAssociationsValueHoldingAMalformedPath(string $written): void
+    {
+        $validator = $this->validator();
+
+        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'list of association paths', 'array'));
+
+        $validator->preValidate($this->event([$this->layoutCreate(['root_source' => 'product', 'root_associations' => $written])]));
+    }
+
+    #[DataProvider('malformedRootAssociationPathListProvider')]
+    #[TestDox('fails on a stored root associations value that holds $_dataName')]
+    public function testFailsOnAStoredRootAssociationsValueHoldingAMalformedPath(string $stored): void
+    {
+        $command = $this->layoutUpdate(['root_associations' => '["manufacturer"]']);
+        $validator = $this->validator(writeOutcome: $this->storedRecord($command, 'product', rootAssociations: $stored));
+
+        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'list of association paths', 'array'));
+
+        $validator->preValidate($this->event([$command]));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function malformedRootAssociationPathListProvider(): iterable
+    {
+        yield 'an empty path' => ['[""]'];
+        yield 'an empty segment' => ['["a..b"]'];
+        yield 'a leading dot' => ['[".a"]'];
+        yield 'a trailing dot' => ['["a."]'];
+    }
+
+    #[TestDox('fails on a resulting root associations value that is null instead of judging an empty list')]
+    public function testFailsOnANullResultingRootAssociationsValue(): void
+    {
+        $validator = $this->validator();
+        $event = $this->event([$this->layoutCreate(['layout' => self::STORED_LAYOUT, 'root_source' => 'product'])]);
+
+        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'string', 'null'));
+
+        $validator->preValidate($event);
+    }
+
     #[TestDox('rejects a creation with an unregistered root source on the root source alone, without judging its root associations')]
     public function testUnregisteredRootSourceLeavesTheRootAssociationsUnjudged(): void
     {
@@ -536,6 +581,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
             $writeOutcome ?? new WriteOutcome(static::createStub(RowLoader::class)),
             $this->cleanMappingValidator(),
             new RootAssociationResolver($registry, static::createStub(DefinitionInstanceRegistry::class), static::createStub(SalesChannelDefinitionInstanceRegistry::class)),
+            new RootAssociationPathRule(),
         );
     }
 

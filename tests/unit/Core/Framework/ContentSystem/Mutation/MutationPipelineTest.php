@@ -18,6 +18,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\DistributionStrategy;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
@@ -340,7 +341,7 @@ class MutationPipelineTest extends TestCase
             new ContextConsumerMirror(),
             new DefaultMappingSeeder($typeRegistry, $inspector),
             new RootAssociationResolver(static::createStub(RootSourceRegistry::class), static::createStub(DefinitionInstanceRegistry::class), static::createStub(SalesChannelDefinitionInstanceRegistry::class)),
-            new MappingAssociationResolver(static::createStub(AbstractContentSystemMappingCandidateRegistry::class), static::createStub(AbstractContentSystemBindingSpecificationRegistry::class)),
+            new MappingAssociationResolver(static::createStub(AbstractContentSystemMappingCandidateRegistry::class), static::createStub(AbstractContentSystemBindingSpecificationRegistry::class), new RootAssociationPathRule()),
         );
     }
 

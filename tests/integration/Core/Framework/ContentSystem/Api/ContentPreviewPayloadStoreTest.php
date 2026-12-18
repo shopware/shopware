@@ -85,10 +85,10 @@ class ContentPreviewPayloadStoreTest extends TestCase
     }
 
     /**
-     * The root association constraint's validator takes the path rule as a constructor dependency, which only
-     * the container's constraint-validator factory supplies; a validator built without it fails on this read.
+     * The store takes the path rule as a constructor dependency that the container wires; a store built
+     * without it fails on this read.
      */
-    #[TestDox('refuses a stored root association path with an empty segment through the container validator')]
+    #[TestDox('refuses a stored root association path with an empty segment through the container-wired store')]
     public function testLoadRejectsAMalformedRootAssociationThroughTheContainerValidator(): void
     {
         $token = Uuid::randomHex();
@@ -112,9 +112,9 @@ class ContentPreviewPayloadStoreTest extends TestCase
 
         try {
             $this->expectExceptionObject(ContentSystemException::previewPayloadInvalid(
-                'rootAssociations[0]',
-                'accepted by the constraints ContentPreviewRequest declares',
-                'The root association "manufacturer..media" must be one or more non-empty segments joined by ".".',
+                'rootAssociations',
+                'list of association paths',
+                'a list holding an entry that is not an association path',
             ));
 
             static::getContainer()->get(ContentPreviewPayloadStore::class)->load($token);

@@ -14,6 +14,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Preset\LayoutPresetPayloadCompi
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Loader\YamlLayoutPresetLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Registry\ContentSystemLayoutPresetRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Validation\ContentSystemLayoutPresetValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\LayoutReference;
 use Shopware\Core\Framework\ContentSystem\PlaceholderValues;
 use Shopware\Core\Framework\ContentSystem\RenderableLayout;
@@ -47,6 +48,7 @@ class ShippedPresetsTest extends TestCase
             static::getContainer()->get(LayoutPresetPayloadCompiler::class),
             static::getContainer()->get(ContentSystemLayoutPresetValidator::class),
             $logger,
+            new RootAssociationPathRule(),
         ))->all();
 
         static::assertNotSame([], $presets);

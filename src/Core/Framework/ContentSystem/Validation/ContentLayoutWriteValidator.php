@@ -7,6 +7,7 @@ use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteContext;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
@@ -49,6 +50,7 @@ class ContentLayoutWriteValidator implements EventSubscriberInterface
         private readonly WriteOutcome $writeOutcome,
         private readonly StoredMappingValidator $mappingValidator,
         private readonly RootAssociationResolver $rootAssociationResolver,
+        private readonly RootAssociationPathRule $rootAssociationPathRule,
     ) {
     }
 
@@ -163,9 +165,7 @@ class ContentLayoutWriteValidator implements EventSubscriberInterface
      */
     private function resultingRootAssociations(OutcomeRow $row): array
     {
-        $resulting = $row->getResultingValue(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD);
-
-        return $resulting === null ? [] : $this->decodeRootAssociations($resulting);
+        return $this->decodeRootAssociations($row->getResultingValue(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD));
     }
 
     /**
@@ -183,13 +183,10 @@ class ContentLayoutWriteValidator implements EventSubscriberInterface
             throw ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'list of association paths', 'object');
         }
 
-        $paths = [];
-        foreach (Json::decodeToList($json, allowEmpty: false) as $path) {
-            if (!\is_string($path)) {
-                throw ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'list of association paths', get_debug_type($path));
-            }
+        $paths = Json::decodeToList($json, allowEmpty: false);
 
-            $paths[] = $path;
+        if (!$this->rootAssociationPathRule->isValidList($paths)) {
+            throw ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'list of association paths', get_debug_type($paths));
         }
 
         return $paths;

@@ -28,6 +28,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextConsumer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextDefinitions;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
@@ -295,7 +296,7 @@ class MutationPipelineRootAssociationsTest extends TestCase
             new ContextConsumerMirror(),
             new DefaultMappingSeeder($this->types(), $this->inspector()),
             $this->rootAssociationResolver(),
-            new MappingAssociationResolver($this->candidates(), $this->bindingRegistry()),
+            new MappingAssociationResolver($this->candidates(), $this->bindingRegistry(), new RootAssociationPathRule()),
         );
 
         return $pipeline->run($mutation, $tree, null)->layout;

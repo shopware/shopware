@@ -11,8 +11,7 @@ use Shopware\Core\Framework\Log\Package;
  * forest. The root associations are the association paths, relative to the entity behind the root source, the
  * page entity is loaded with; every operation carries the root source and the list over unchanged, and only
  * {@see withRootAssociations()} replaces the list.
- * Every edit returns a new forest and leaves the one it
- * was called on untouched.
+ * Every edit returns a new forest and leaves the one it was called on untouched.
  *
  * {@see remove()}, {@see replace()} and {@see insertIntoSlot()} walk the forest and rebuild every node the walk
  * visits through {@see StoredElement::withSlots()}, whether or not anything below that node changed; a mutating

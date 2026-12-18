@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Mapping;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
@@ -10,6 +11,7 @@ use Shopware\Core\Framework\ContentSystem\Binding\RootSourceConfigMap;
 use Shopware\Core\Framework\ContentSystem\Binding\Specification\BindingSpecification;
 use Shopware\Core\Framework\ContentSystem\Binding\Specification\LoaderBinding;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
@@ -141,17 +143,30 @@ class MappingAssociationResolverTest extends TestCase
         $resolver->forWholeFieldMapping(self::COMPONENT, 'product', MappingSourceReference::root('product'), 'product');
     }
 
-    #[TestDox('refuses a default entry whose associations are not a list of strings')]
-    public function testRefusesMalformedDefaultAssociations(): void
+    #[DataProvider('malformedDefaultAssociationsProvider')]
+    #[TestDox('refuses a default entry whose associations are not a list of association paths: $_dataName')]
+    public function testRefusesMalformedDefaultAssociations(mixed $associations, string $actualType): void
     {
         $resolver = $this->resolver(
             [$this->candidate('product', [], MappingSourceReference::root('product'))],
-            [$this->default(['product' => new LoaderBinding('entity', ['entity' => 'product', 'property' => 'productId', 'associations' => ['manufacturer', 3]])])],
+            [$this->default(['product' => new LoaderBinding('entity', ['entity' => 'product', 'property' => 'productId', 'associations' => $associations])])],
         );
 
-        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType('associations.1', 'string', 'int'));
+        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType('associations', 'list of association paths', $actualType));
 
         $resolver->forWholeFieldMapping(self::COMPONENT, 'product', MappingSourceReference::root('product'), 'product');
+    }
+
+    /**
+     * @return iterable<string, array{mixed, string}>
+     */
+    public static function malformedDefaultAssociationsProvider(): iterable
+    {
+        yield 'a string instead of a list' => ['manufacturer', 'string'];
+        yield 'a non-string entry' => [['manufacturer', 3], 'array'];
+        yield 'an empty path' => [[''], 'array'];
+        yield 'an empty segment' => [['manufacturer..media'], 'array'];
+        yield 'a leading dot' => [['.manufacturer'], 'array'];
     }
 
     /**
@@ -189,6 +204,6 @@ class MappingAssociationResolverTest extends TestCase
         $bindingRegistry = static::createStub(AbstractContentSystemBindingSpecificationRegistry::class);
         $bindingRegistry->method('all')->willReturn($keyed);
 
-        return new MappingAssociationResolver($candidateRegistry, $bindingRegistry);
+        return new MappingAssociationResolver($candidateRegistry, $bindingRegistry, new RootAssociationPathRule());
     }
 }

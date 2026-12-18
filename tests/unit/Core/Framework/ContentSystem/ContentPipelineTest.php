@@ -33,6 +33,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ProviderDeliver
 use Shopware\Core\Framework\ContentSystem\Layout\Element\DataRequirement\DataRequirement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\StoredTreePreparer;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
@@ -1800,6 +1801,52 @@ class ContentPipelineTest extends TestCase
         static::assertSame($specification, $this->specificationSeenByPreparation([], $specification, $mode));
     }
 
+    #[DataProvider('malformedRootAssociationProvider')]
+    #[TestDox('fails the render before the preparation event for a layout whose root association is $_dataName')]
+    public function testMalformedRootAssociationsFailTheRender(string $path): void
+    {
+        $prepared = false;
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(
+            ContentTreePreparationEvent::class,
+            static function () use (&$prepared): void {
+                $prepared = true;
+            }
+        );
+        $specification = new RenderingSpecification(
+            [new DataRequirement('product', EntityLoader::SOURCE, new EntityLoaderConfig('product', 'productId', []))],
+            PlaceholderValues::from([]),
+            new Request(),
+            rootSource: 'product',
+        );
+
+        try {
+            $this->createPipeline($dispatcher)->load(
+                $this->createRootAssociationLayout([$path]),
+                $specification,
+                new RenderingCacheContext(),
+                RenderingMode::SKELETON,
+                false,
+                Generator::generateSalesChannelContext(),
+            );
+            static::fail('A malformed root association must not render.');
+        } catch (ContentSystemException $exception) {
+            static::assertSame(ContentSystemException::INVALID_FIELD_VALUE_TYPE, $exception->getErrorCode());
+        }
+
+        static::assertFalse($prepared);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function malformedRootAssociationProvider(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'an empty segment' => ['manufacturer..media'];
+        yield 'a leading dot' => ['.manufacturer'];
+    }
+
     #[DataProvider('rootAssociationsWithoutPageRequirementProvider')]
     #[TestDox('fails the render before the preparation event when $_dataName')]
     public function testRootAssociationsWithoutAPageRequirementFailTheRender(RenderingSpecification $specification, RenderingMode $mode): void
@@ -1965,6 +2012,7 @@ class ContentPipelineTest extends TestCase
             new VirtualRootWrapper(),
             new PartialRenderer(new ElementTreePruner(), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
             new ResolvedValueIndexFactory($this->typeRegistry(), new ValueFingerprinter()),
+            new RootAssociationPathRule(),
         );
     }
 

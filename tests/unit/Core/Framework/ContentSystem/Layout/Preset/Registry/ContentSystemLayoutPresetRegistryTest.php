@@ -3,7 +3,9 @@
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Layout\Preset\Registry;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -14,6 +16,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Preset\Registry\ContentSystemLa
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Specification\ContentSystemLayoutPresetSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Specification\Dto\LayoutPresetSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Validation\ContentSystemLayoutPresetValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 
@@ -22,7 +25,7 @@ use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
  */
 #[Package('framework')]
 #[CoversClass(ContentSystemLayoutPresetRegistry::class)]
-#[CoversClass(ContentSystemLayoutPresetSpecification::class)]
+#[UsesClass(ContentSystemLayoutPresetSpecification::class)]
 class ContentSystemLayoutPresetRegistryTest extends TestCase
 {
     #[TestDox('aggregates presets from multiple loaders keyed by id')]
@@ -143,7 +146,7 @@ class ContentSystemLayoutPresetRegistryTest extends TestCase
                 return [['compiled' => $layout]];
             });
 
-        $all = (new ContentSystemLayoutPresetRegistry([$loaderA, $loaderB], $compiler, new ContentSystemLayoutPresetValidator(), new NullLogger()))->all();
+        $all = (new ContentSystemLayoutPresetRegistry([$loaderA, $loaderB], $compiler, new ContentSystemLayoutPresetValidator(), new NullLogger(), new RootAssociationPathRule()))->all();
 
         static::assertSame([['compiled' => [['preset' => 'Sw:Core']]]], $all['MyApp:Hero']->payload);
     }
@@ -164,7 +167,7 @@ class ContentSystemLayoutPresetRegistryTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->exactly(2))->method('warning');
 
-        $all = (new ContentSystemLayoutPresetRegistry([$loader], $compiler, new ContentSystemLayoutPresetValidator(), $logger))->all();
+        $all = (new ContentSystemLayoutPresetRegistry([$loader], $compiler, new ContentSystemLayoutPresetValidator(), $logger, new RootAssociationPathRule()))->all();
 
         static::assertSame(['Sw:Valid'], array_keys($all));
     }
@@ -205,12 +208,40 @@ class ContentSystemLayoutPresetRegistryTest extends TestCase
         static::assertSame(['media.media', 'properties.group'], $registry->get('Sw:Outer')->toArray()['rootAssociations']);
     }
 
+    #[DataProvider('malformedRootAssociationsProvider')]
+    #[TestDox('refuses a preset whose root associations are not a list of association paths: $_dataName')]
+    public function testRefusesMalformedRootAssociations(mixed $rootAssociations, string $actualType): void
+    {
+        $loader = static::createStub(AbstractContentSystemLayoutPresetLoader::class);
+        $loader->method('load')->willReturn([
+            'Sw:Bad' => new LayoutPresetSpecificationDto('Bad', 'A preset.', 'regular-box', [['component' => 'Sw:Content:Text']], $rootAssociations),
+        ]);
+
+        $registry = $this->registry([$loader]);
+
+        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType('rootAssociations', 'list of association paths', $actualType));
+
+        $registry->all();
+    }
+
+    /**
+     * @return iterable<string, array{mixed, string}>
+     */
+    public static function malformedRootAssociationsProvider(): iterable
+    {
+        yield 'a string instead of a list' => ['manufacturer.media', 'string'];
+        yield 'a non-string entry' => [[3], 'array'];
+        yield 'an empty path' => [[''], 'array'];
+        yield 'an empty segment' => [['manufacturer..media'], 'array'];
+        yield 'a leading dot' => [['.manufacturer'], 'array'];
+    }
+
     /**
      * @param iterable<AbstractContentSystemLayoutPresetLoader> $loaders
      */
     private function registry(iterable $loaders): ContentSystemLayoutPresetRegistry
     {
-        return new ContentSystemLayoutPresetRegistry($loaders, static::createStub(LayoutPresetPayloadCompiler::class), new ContentSystemLayoutPresetValidator(), new NullLogger());
+        return new ContentSystemLayoutPresetRegistry($loaders, static::createStub(LayoutPresetPayloadCompiler::class), new ContentSystemLayoutPresetValidator(), new NullLogger(), new RootAssociationPathRule());
     }
 
     /**

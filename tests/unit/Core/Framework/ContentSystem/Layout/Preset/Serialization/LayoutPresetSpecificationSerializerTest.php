@@ -81,6 +81,18 @@ class LayoutPresetSpecificationSerializerTest extends TestCase
         static::assertSame('The "rootAssociations" field must be declared.', $violations->get(0)->getMessage());
     }
 
+    #[TestDox('reports a declared root association value that is not a list as a list violation, not as an omission')]
+    public function testRejectsARootAssociationValueThatIsNotAList(): void
+    {
+        $dto = $this->serializer()->denormalize(['name' => 'Text', 'description' => 'Text preset.', 'icon' => 'regular-star', 'layout' => [], 'rootAssociations' => 'manufacturer.media']);
+        $violations = $this->validator()->validate($dto);
+
+        static::assertCount(1, $violations);
+        static::assertSame('rootAssociations', $violations->get(0)->getPropertyPath());
+        static::assertSame(RootAssociationList::INVALID_ERROR, $violations->get(0)->getCode());
+        static::assertSame('The root associations must be a list of association paths.', $violations->get(0)->getMessage());
+    }
+
     #[TestDox('rejects a declared root association that is not of path shape, pointing at its index')]
     public function testRejectsAMalformedRootAssociation(): void
     {

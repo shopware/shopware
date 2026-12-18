@@ -40,6 +40,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\ElementStyle;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Registry\AbstractContentSystemStyleOptionRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\StyleOptionSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\StyleOptionValueType;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
@@ -1938,8 +1939,8 @@ class LayoutDiagnosticsTest extends TestCase
         static::assertSame([], $this->violationsWithCode($report, ViolationCode::MissingRootAssociation));
     }
 
-    #[TestDox('reports no missing_root_association for an inline token of a candidate that declares associations')]
-    public function testInlineTokenIsNotReportedAsMissingRootAssociation(): void
+    #[TestDox('refuses an inline token of a candidate that declares associations as invalid_mapping, since a token adds none to the layout')]
+    public function testInlineTokenOfACandidateNeedingAssociationsIsRefused(): void
     {
         $element = StoredElementBuilder::create('Sw:Content:Text', 'el-1')
             ->withProperty('text', 'Made by {{map:product.manufacturerName}}')
@@ -1953,7 +1954,13 @@ class LayoutDiagnosticsTest extends TestCase
             candidates: [$candidate->path => $candidate],
         )->analyze(new StoredTree([$element], 'product', []), [])->report;
 
-        static::assertSame([ViolationCode::InvalidMapping], array_column($report->bindingErrors(), 'code'));
+        static::assertCount(1, $report->bindingErrors());
+        static::assertSame(ViolationCode::InvalidMapping, $report->bindingErrors()[0]->code);
+        static::assertSame('text', $report->bindingErrors()[0]->key);
+        static::assertSame(
+            ContentSystemException::inlineMappingRequiresRootAssociation('product.manufacturerName', ['manufacturer'])->getMessage(),
+            $report->bindingErrors()[0]->message,
+        );
         static::assertSame([], $this->violationsWithCode($report, ViolationCode::MissingRootAssociation));
     }
 
@@ -2119,7 +2126,7 @@ class LayoutDiagnosticsTest extends TestCase
             $languageLoader ?? $this->languageLoader(),
             new MappingConsumers(),
             $mappingInspector,
-            new MappingAssociationResolver($candidateRegistry, $bindingRegistry),
+            new MappingAssociationResolver($candidateRegistry, $bindingRegistry, new RootAssociationPathRule()),
         );
     }
 

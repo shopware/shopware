@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\ContentSystem\Api;
 
 use Psr\Cache\CacheItemPoolInterface;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -28,6 +29,7 @@ class ContentPreviewPayloadStore
     public function __construct(
         private readonly CacheItemPoolInterface $cache,
         private readonly ValidatorInterface $validator,
+        private readonly RootAssociationPathRule $rootAssociationPathRule,
     ) {
     }
 
@@ -102,7 +104,7 @@ class ContentPreviewPayloadStore
 
         $request = new ContentPreviewRequest(
             layout: $this->arrayField($payload, 'layout'),
-            rootAssociations: $this->listField($payload, 'rootAssociations'),
+            rootAssociations: $this->rootAssociationListField($payload, 'rootAssociations'),
             entityType: $this->stringField($payload, 'entityType'),
             entityId: $this->stringField($payload, 'entityId'),
             salesChannelId: $this->stringField($payload, 'salesChannelId'),
@@ -186,14 +188,14 @@ class ContentPreviewPayloadStore
     }
 
     /**
-     * Only the list type is checked here; the entries' shape is left to the DTO's own constraint, which
-     * {@see self::assertDeclaredConstraints()} runs.
+     * The stored value must be a list of association paths: a list, every entry a string of the shape
+     * {@see RootAssociationPathRule} states. Whether a path resolves is not judged here.
      *
      * @param array<array-key, mixed> $payload
      *
-     * @return list<string>
+     * @return list<non-empty-string>
      */
-    private function listField(array $payload, string $field): array
+    private function rootAssociationListField(array $payload, string $field): array
     {
         $value = $this->arrayField($payload, $field);
 
@@ -201,10 +203,8 @@ class ContentPreviewPayloadStore
             throw ContentSystemException::previewPayloadInvalid($field, 'list', 'array with non-list keys');
         }
 
-        foreach ($value as $entry) {
-            if (!\is_string($entry)) {
-                throw ContentSystemException::previewPayloadInvalid($field, 'list of strings', get_debug_type($entry));
-            }
+        if (!$this->rootAssociationPathRule->isValidList($value)) {
+            throw ContentSystemException::previewPayloadInvalid($field, 'list of association paths', 'a list holding an entry that is not an association path');
         }
 
         return $value;

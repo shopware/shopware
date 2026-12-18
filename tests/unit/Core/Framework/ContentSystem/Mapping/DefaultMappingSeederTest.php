@@ -16,6 +16,7 @@ use Shopware\Core\Framework\ContentSystem\Hydration\DataContext\ContextType;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\DataRequirement\DataRequirement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
@@ -79,7 +80,7 @@ class DefaultMappingSeederTest extends TestCase
         $element = new StoredElement('element-1', 'test:Media');
         $diagnostics = static::createStub(LayoutDiagnostics::class);
         $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
-        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $seeder, new RootAssociationResolver(static::createStub(RootSourceRegistry::class), static::createStub(DefinitionInstanceRegistry::class), static::createStub(SalesChannelDefinitionInstanceRegistry::class)), new MappingAssociationResolver(static::createStub(AbstractContentSystemMappingCandidateRegistry::class), static::createStub(AbstractContentSystemBindingSpecificationRegistry::class)));
+        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $seeder, new RootAssociationResolver(static::createStub(RootSourceRegistry::class), static::createStub(DefinitionInstanceRegistry::class), static::createStub(SalesChannelDefinitionInstanceRegistry::class)), new MappingAssociationResolver(static::createStub(AbstractContentSystemMappingCandidateRegistry::class), static::createStub(AbstractContentSystemBindingSpecificationRegistry::class), new RootAssociationPathRule()));
 
         $result = $pipeline->run(new DuplicateElement($element->id), new StoredTree([$element], 'product', []), null);
 
@@ -243,6 +244,7 @@ class DefaultMappingSeederTest extends TestCase
         return new MappingAssociationResolver(
             new ContentSystemMappingCandidateRegistry([$provider], new NullLogger()),
             static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
+            new RootAssociationPathRule(),
         );
     }
 

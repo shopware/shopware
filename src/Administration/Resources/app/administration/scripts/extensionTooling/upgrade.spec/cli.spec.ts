@@ -8,9 +8,9 @@
 import fs from 'fs';
 import path from 'path';
 import { runUpgradeCli } from '../upgrade';
-import { cleanupTempProject } from '../test-helpers';
+import { cleanupTempProject, createTempProject } from '../test-helpers';
 import { stripAnsi } from '../report.spec/helpers';
-import { PLUGIN, createUpgradeProject, readSource } from './fixtures';
+import { PLUGIN, commitAll, createUpgradeProject, readSource, writePlugin } from './fixtures';
 
 jest.setTimeout(120_000);
 
@@ -82,7 +82,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
         ]);
 
         expect(exitCode).toBe(2);
-        expect(output.join('\n')).toContain('--write needs --only=<name[,name]> or --all');
+        expect(output.join('\n')).toContain('--write needs --only=<name[,name]>, --all or --extension=<path>');
         expect(readSource(projectRoot, 'page/acme-list/acme-list.html.twig')).toContain('<sw-button');
     });
 
@@ -152,6 +152,90 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
 
         expect(exitCode).toBe(2);
         expect(output.join('\n')).toContain('ships codemods up to 6.8');
+    });
+
+    describe('--extension', () => {
+        let outside: string;
+        let projectRootEnv: string | undefined;
+
+        beforeEach(() => {
+            outside = createTempProject('sw-tooling-upgrade-cli-standalone-');
+            writePlugin(outside, 'AcmeStandalone');
+            commitAll(path.join(outside, 'AcmeStandalone'));
+            projectRootEnv = process.env.PROJECT_ROOT;
+            delete process.env.PROJECT_ROOT;
+        });
+
+        afterEach(() => {
+            if (projectRootEnv === undefined) {
+                delete process.env.PROJECT_ROOT;
+            } else {
+                process.env.PROJECT_ROOT = projectRootEnv;
+            }
+
+            cleanupTempProject(outside);
+        });
+
+        it('upgrades an extension without a shop and reads a relative path from the current directory', async () => {
+            jest.spyOn(process, 'cwd').mockReturnValue(outside);
+
+            const dryRun = await runUpgradeCli([
+                `--administration-root=${administrationRoot}`,
+                '--extension=AcmeStandalone',
+            ]);
+
+            expect(dryRun).toBe(0);
+            expect(output.join('\n')).toContain('AcmeStandalone  AcmeStandalone');
+            expect(output.join('\n')).toContain('Apply with: the same command plus --write');
+
+            output.length = 0;
+
+            const written = await runUpgradeCli([
+                `--administration-root=${administrationRoot}`,
+                '--extension=AcmeStandalone',
+                '--write',
+            ]);
+
+            expect(written).toBe(0);
+            expect(output.join('\n')).toContain('Wrote ');
+            expect(output.join('\n')).not.toContain('Next:');
+            expect(
+                fs.readFileSync(
+                    path.join(
+                        outside,
+                        'AcmeStandalone/src/Resources/app/administration/src/page/acme-list/acme-list.html.twig',
+                    ),
+                    'utf8',
+                ),
+            ).toContain('<mt-button');
+        });
+
+        it('repeats every folder in the command that applies a dry run in a shop', async () => {
+            const standalone = path.join(outside, 'AcmeStandalone');
+            const exitCode = await runUpgradeCli([
+                `--project-root=${projectRoot}`,
+                `--administration-root=${administrationRoot}`,
+                `--extension=${PLUGIN}`,
+                `--extension=${standalone}`,
+            ]);
+
+            expect(exitCode).toBe(0);
+            expect(output.join('\n')).toContain(
+                `bin/console administration:upgrade-extensions -- --extension=${PLUGIN} --extension=${standalone} --target=6.8 --write`,
+            );
+        });
+
+        it.each([['--only=AcmeUpgrade'], ['--all']])('cannot be combined with %s', async (selection) => {
+            const exitCode = await runUpgradeCli([
+                `--project-root=${projectRoot}`,
+                `--administration-root=${administrationRoot}`,
+                `--extension=${PLUGIN}`,
+                selection,
+            ]);
+
+            expect(exitCode).toBe(2);
+            expect(output.join('\n')).toContain('--extension already names the extensions');
+        });
     });
 
     it('lists the codemods per target', async () => {

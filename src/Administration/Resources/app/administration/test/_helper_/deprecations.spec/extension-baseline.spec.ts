@@ -161,6 +161,15 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
         /** @characterization */
         it('lets core debt pass without listing it in the extension baseline', () => {
             useExtensionBaseline({});
+
+            Shopware.Feature.triggerDeprecationOrThrow('V6_9_0_0', coreDebtMessage);
+
+            expect(failureOfEndDeprecationLog()).toBe('');
+        });
+
+        /** @characterization */
+        it('keeps core debt out of the extension baseline in an update run', () => {
+            useExtensionBaseline({});
             useBaselineUpdateRun();
 
             Shopware.Feature.triggerDeprecationOrThrow('V6_9_0_0', coreDebtMessage);

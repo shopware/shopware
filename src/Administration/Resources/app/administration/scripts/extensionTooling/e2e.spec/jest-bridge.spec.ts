@@ -71,6 +71,9 @@ function extractPackagedHarness(packageRoot: string): void {
  */
 function createComposerInstall(projectRoot: string): string {
     const administrationRoot = createVendorAdmin(projectRoot, { entitySchema: 'none' });
+    // The packaged harness replaces the checkout's test/ and scripts/ that createVendorAdmin links.
+    fs.unlinkSync(path.join(administrationRoot, 'test'));
+    fs.unlinkSync(path.join(administrationRoot, 'scripts'));
     extractPackagedHarness(path.resolve(administrationRoot, '../../..'));
 
     // The harness reads these committed sources, which the package ships but createVendorAdmin does not copy.

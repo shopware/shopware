@@ -253,7 +253,8 @@ Spec files (`**/*.spec.{ts,tsx,js}`) are type-checked by a **dedicated program**
 types, separate from the runtime program. The runtime config still excludes specs — its
 preset sets `types: []` so the runtime globals stay runtime-only — and the check runs a
 second `vue-tsc` pass over a generated spec tsconfig (`.shopware/tsconfig.specs.json`) that
-composes the runtime bridge, injects `spec-types.d.ts` (jest `describe`/`it`/`expect`, …),
+composes the runtime bridge, injects `spec-types.d.ts` (jest `describe`/`it`/`expect`, … and the harness's
+`it.deprecated()`, `it.activeFeatureFlags()` and `toHaveTriggered()`),
 and includes only the specs. Spec findings appear on their own `TS (specs)` line.
 
 ESLint lints specs syntactically with the jest globals available (`describe`, `it`, `expect`,

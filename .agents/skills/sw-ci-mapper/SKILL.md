@@ -197,6 +197,7 @@ Publish yourself only when the user asks for it and the session can write to Con
 
    ```text
    CI pipeline audit
+   ├── About sw-ci-mapper
    ├── shopware/shopware, trunk: Audit results
    ├── shopware/shopware, 6.7.x: Audit results
    └── shopware/SwagCommercial, trunk: Audit results
@@ -211,6 +212,8 @@ Publish yourself only when the user asks for it and the session can write to Con
 
    One overview page per target, a target being one branch of a repository, with its actions, jobs and workflows pages as sub-pages.
    The audit results page of a target sits directly under "CI pipeline audit".
+   "About sw-ci-mapper" is the first page there and tells a reader what the agent is, how it works and how to read the audit results.
+   It is written by hand, not rendered: keep it, and update it when a change to this skill or to the script makes it wrong.
    Order the targets under each parent page by repository, core first, then the downstream repositories in the order core starts them, and within a repository trunk before the maintenance branches.
    Keep the sub-pages of an overview page in alphabetical order.
    Confluence puts a new page last, so move it to its place after creating it.

@@ -349,12 +349,15 @@ class ZugferdDocumentTest extends TestCase
     #[TestWith([11.03, 11.05, ['9.27', '1.76', '11.03', '0.02', '11.05']])]
     #[TestWith([-11.03, -11.05, ['-9.27', '-1.76', '-11.03', '-0.02', '-11.05']])]
     #[TestWith([11.07, 11.05, ['9.30', '1.77', '11.07', '-0.02', '11.05']])]
-    public function testCashRoundingDifferenceIsWrittenAsRoundingAmount(float $gross, float $total, array $expected): void
+    #[TestWith([11.03, 11.05, ['9.27', '1.76', '11.03', '0.02', '0.00'], 11.05])]
+    public function testCashRoundingDifferenceIsWrittenAsRoundingAmount(float $gross, float $total, array $expected, float $paid = 0.0): void
     {
         $itemRounding = new CashRoundingConfig(2, .01, true);
         $calculator = new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator());
         $document = $this->createDocument(isGross: true);
         $document->allowNegativeProductLineItems();
+
+        $document->withPaidAmount($paid);
 
         $lineItem = $this->createOrderLineItem($gross, 19.0, true, 1);
         $document->withProductLineItem($lineItem, '');

@@ -69,7 +69,9 @@ final readonly class MonetarySummationView
             $allowanceCharges,
         ));
 
-        $grand = $order->getAmountTotal();
+        // Cash rounding only changes the amount to pay, it must not end up in the tax total.
+        $cashRounding = $order->getPrice()->getTotalPrice() - $order->getPrice()->getRawTotal();
+        $grand = $order->getAmountTotal() - $cashRounding;
         $net = $order->getAmountNet();
         $paid = self::resolvePaidAmount($order);
 
@@ -80,10 +82,10 @@ final readonly class MonetarySummationView
             taxBasisTotal: $net,
             taxTotal: $grand - $net,
             currencyCode: $currency,
-            rounding: $net - $lineTotal - $chargeTotal + $allowanceTotal,
+            rounding: $net - $lineTotal - $chargeTotal + $allowanceTotal + $cashRounding,
             grandTotal: $grand,
             prepaid: $paid,
-            duePayable: $grand - $paid,
+            duePayable: $order->getAmountTotal() - $paid,
         );
     }
 

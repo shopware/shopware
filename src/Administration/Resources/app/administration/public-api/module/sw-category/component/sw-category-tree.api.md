@@ -63,7 +63,7 @@ methods
   entryPointWarningMessage(category: any): any
   fixSortingForCategories(categories: any, isSorted?: any = false): any
   getCategoryUrl(category: any): any
-  getChildrenFromParent(parentId: any): Promise<any>
+  getChildrenFromParent(parentId: any): any
   getDeletedIds(idToDelete: any): any
   getNextCategory(category: any, key?: any = 'id'): any
   indexProducts(ids: any): any  [deprecated tag:v6.8.0]
@@ -77,6 +77,7 @@ methods
   openInitialTree(): any
   placeCategories(categories: any, savedIds: any, showsAnyway: any): any  [private]
   reloadCategories(ids: any, formerEntryPointIds: any): Promise<any>  [private]
+  reloadChildren(parentId: any): Promise<any>  [private]
   removeFromStore(id: any): any
   syncProducts(categoryId: any): any  [deprecated tag:v6.8.0]
   syncSiblings(arg0: any): Promise<any>

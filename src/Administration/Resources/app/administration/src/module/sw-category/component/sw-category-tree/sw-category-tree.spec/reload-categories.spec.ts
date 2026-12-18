@@ -64,6 +64,17 @@ describe('src/module/sw-category/component/sw-category-tree reloading categories
         expect(getTreeItem(wrapper, 'shoes').attributes('aria-selected')).toBe('true');
     });
 
+    /** @characterization */
+    it('should not search the loaded subcategories of a category again when the merchant adds one', async () => {
+        const wrapper = await createWrapperWithSelectedCategory();
+        search.mockClear();
+
+        await getTreeItem(wrapper, 'root').get('.sw-tree-item__sub-action').trigger('click');
+        await flushPromises();
+
+        expect(search).not.toHaveBeenCalled();
+    });
+
     describe('when apps report category changes', () => {
         /** @characterization */
         it('should show a new subcategory under an expanded category without collapsing the tree', async () => {

@@ -145,6 +145,7 @@
     "@babel/plugin-transform-runtime": "7.25.9",
     "@babel/preset-env": "7.29.5",
     "@babel/preset-typescript": "7.28.5",
+    "@contentauth/c2pa-utilities": "0.5.3",
     "@contentauth/c2pa-wasm": "0.15.3",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@eslint/compat": "2.0.2",

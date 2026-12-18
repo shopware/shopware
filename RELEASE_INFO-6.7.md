@@ -47,6 +47,12 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.
 
+### Guest customers created via the Admin API trigger `checkout.customer.guest_register`
+
+Creating a guest customer through the Admin API, for example from the new order form in the Administration, dispatched `checkout.customer.register`.
+It now dispatches `checkout.customer.guest_register`, the same as a guest registration through the Store API.
+Flows on `checkout.customer.register` no longer run for these guest customers.
+
 ### Partial reads load inherited to-many associations of variants
 
 A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.
@@ -262,6 +268,12 @@ ALTER TABLE `order`
     LOCK=NONE;
 ```
 
+### Index for finding videos by MIME type
+
+Deleting media no longer reads the whole `media` table to find videos that use the deleted file as cover or caption.
+The migration adds the index `idx.media.mime_type` on `media(mime_type)`.
+Extensions that filter media by type should use `new PrefixFilter('mimeType', 'video/')` instead of a `ContainsFilter`, which cannot use the index.
+
 ### Sort collections using precomputed values
 
 `Collection::sortBy($compute, $flags)` computes each element's sort value once and sorts the collection in place while preserving keys.
@@ -299,6 +311,16 @@ It also adds that tag to the HTTP cache of the current request.
 Writing or deleting a search config or a search config field invalidates that tag, and so does removing a custom field from the search or resetting the excluded terms in the Administration.
 Deleting the cache item `CachedSearchConfigLoader::CACHE_KEY` no longer clears the cached config.
 Invalidate the tag instead.
+
+### Shared hydration of cheapest-price containers
+
+Hydrated `CheapestPriceContainer` instances share array data through copy-on-write.
+
+`Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer` will become final in 6.8.
+Use the core container directly instead of subclassing it.
+Its instances are PHP-serialized into `product.cheapest_price`, including their concrete class names.
+Persisting a plugin-defined subclass makes stored prices depend on that plugin's classes remaining available after uninstall.
+Plugins that persist subclasses must stop writing them and regenerate affected cheapest-price data with the standard product indexer before removing those classes.
 
 ### Faster DAL writes
 
@@ -341,6 +363,34 @@ Its `syncProducts()` and `indexProducts()` methods and its `productRepository` c
 Product search configuration is now memoized for each language fallback chain within a request or indexing message instead of using the persistent cache.
 The `CachedSearchConfigLoader` service was removed; inject or decorate the `SearchConfigLoader` service instead.
 The PHP class is deprecated and will be removed in 6.8.
+
+### Configurable DAL indexing batches
+
+Product and category indexing after DAL writes, including product indexing after category moves, now uses up to 500 IDs per message instead of 50 by default.
+Core DAL indexers use the same setting during full reindexing.
+Set `SHOPWARE_DAL_INDEXING_BATCH_SIZE` to a positive integer, for example to restore the previous limit:
+
+```dotenv
+SHOPWARE_DAL_INDEXING_BATCH_SIZE=50
+```
+
+The environment variable defaults to 500 and supplies the default for `shopware.dal.indexing_batch_size`.
+During MySQL and MariaDB connection setup, the session's `eq_range_index_dive_limit` is raised to at least the environment variable's value plus one, capped at 4294967295.
+An existing value of zero (unlimited) or a higher threshold is preserved.
+Use the environment variable to keep batching and session tuning aligned; overriding `shopware.dal.indexing_batch_size` directly does not change the connection setting.
+
+The setting applies to synchronous and queued DAL indexing.
+Larger messages can require more memory and make individual synchronous writes take longer.
+Product and category updaters also use this setting for entity read and write batches, including search keywords, variant listings, category trees, breadcrumbs, ratings, cheapest prices, product-stream mappings and SEO URL generation.
+SEO-template regeneration messages use the same setting.
+Product-stream search pages retain their separate limit and remain capped by the OpenSearch result window.
+Admin OpenSearch uses it to decide whether document changes include variants immediately or leave them to queued inheritance updates.
+`IteratorFactory::createIterator()` still defaults to 50 IDs and accepts an explicit limit.
+Custom indexers can inject `shopware.dal.indexing_batch_size` and pass it as the limit to follow the configured batch size.
+Elasticsearch and OpenSearch retain their separate settings for search-index iteration and message batches.
+
+`ProductIndexer::UPDATE_IDS_CHUNK_SIZE` is deprecated and retains its previous value of 50 until removal in 6.8.
+Use `ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE` for the default of 500, or inject `shopware.dal.indexing_batch_size` when the configured value is needed.
 
 ### Environment-specific bundle and plugin configuration
 
@@ -552,6 +602,28 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### MCP tool errors carry a code and a pointer to the field
+
+A failed MCP tool call now reports a stable `code`, and for a failed write the `pointer` to the field and the `recordIndex` of the record.
+Clients on protocol revision 2025-06-18 and later read them from `structuredContent.error`, older clients from the `pointer` and `recordIndex` keys next to `code` in the legacy envelope.
+The new codes are `validation_failed`, `required_field_missing`, `reference_not_found`, `duplicate_value`, `delete_restricted`, `write_failed` and `internal_error`; `src/Core/Framework/Mcp/docs/error-codes.md` lists them all.
+A write that fails for several fields or records returns `write_failed` with every failure under `details.violations`.
+
+An exception a tool does not handle no longer ends as a JSON-RPC `-32603` error, and the message of a database exception is no longer sent to the client.
+`McpToolResultReferenceHandler` turns it into an `isError` result with the code `internal_error`, and the cause is logged on the `mcp` channel.
+Exceptions of the MCP SDK, such as `ToolCallException`, are not changed.
+`McpToolResponse::executeWithDryRunResult()` rolls back and rethrows the exception of the operation, so a dry run fails with the same error as the write.
+`McpToolError` has two new constructor arguments, `pointer` and `recordIndex`, which default to `null`.
+### MCP entity reads return inherited values of variants
+
+On `/api/_mcp`, `shopware-entity-search`, `shopware-entity-read` and `shopware-entity-aggregate` now consider DAL inheritance, like the Storefront, the Store API and the Administration product module.
+A variant that stores `null` for a field, such as `active`, is returned, filtered, sorted and aggregated with the value of its parent.
+Before, a search for active products skipped such variants and the variant showed `null`.
+There is no parameter to turn it off, and writes are unchanged.
+`shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
+Read tools of plugins and apps keep the context without inheritance.
+A plugin tool that extends `McpToolResponse` can read with inheritance by passing its context through `$this->withInheritance()`.
+
 ### Duplicate input field names inside configuration tabs are deprecated
 
 A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.
@@ -622,6 +694,20 @@ A write that changes an immutable field, for example `private` of a media or `pr
 The error now has the code `FRAMEWORK__IMMUTABLE_FIELD_CHANGED` instead of `FRAMEWORK__WRITE_CONSTRAINT_VIOLATION`.
 Its `source.pointer` names the row and the property, for example `/0/productId`, instead of the storage name `product_id`.
 Adjust clients that match this error by the old code or pointer.
+
+### Media can be marked as generated or edited with AI
+
+The `media` entity has a new field `aiOrigin`: `ai_generated`, `ai_modified` or `null`.
+The Administration sets it on upload when the image's C2PA manifest or XMP metadata declares an AI origin.
+Integrations that upload media through the API set `aiOrigin` themselves.
+`POST /api/_action/media/upload`, `POST /api/_action/media/upload_by_url`, `POST /api/_action/media/{mediaId}/upload` and `POST /api/_action/media/{mediaId}/finalize-upload` accept it with the file.
+The value is self-declared by the uploader and not verified, and an unknown value is rejected.
+The `media_thumbnail` entity has the same field `aiOrigin` as a read-only runtime field, which has the value of its media when the media is loaded with it.
+
+### `EnumField` validates a strict `Choice` flag
+
+An `EnumField` with a `Choice` flag created with `strict: true` now rejects a value that is not one of the choices, like `StringField`, `IntField` and `FloatField` do.
+Without the flag, an unknown value is still written as `null`.
 
 ### Guest order lookup and document downloads accept internationalized email domains
 
@@ -697,6 +783,16 @@ The route requires the privileges `media:read` and `media:create`.
 
 `GET /api/_action/media/{mediaId}/video-caption-file` returns the text of a caption file from the API origin, for clients that cannot read the media URL because of missing CORS headers.
 
+### MCP entity tools narrow `translated` to the caller's `includes`
+
+When an MCP client passes `includes` to `shopware-entity-search` or `shopware-entity-read`, the `translated` block of each entity now holds only the translated fields listed for that entity.
+Before, the tools added the whole `translated` block on top of the caller's `includes`.
+List the field name, for example `name`, to keep its translated value.
+A `translated` block without any listed field is dropped, and listing `translated` itself still returns the whole block.
+
+MCP tools in extensions that use the experimental `McpEntityIncludes` trait get the same behaviour by passing the return value of `applyDefaultIncludes()` and each encoded entity to `narrowTranslated()`.
+A tool that only calls `applyDefaultIncludes()` keeps returning the whole `translated` block.
+
 ## App System
 
 ### Send mails from custom flow events triggered through the API
@@ -731,6 +827,14 @@ Apps that need such a section should require that version in `<compatibility>`.
 The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
 It replaces the deprecated `subscriptionId` field.
 
+### Failed app MCP tool calls are reported as tool errors
+
+When the endpoint or app script of an app MCP tool answers with a non-2xx status or an empty body, the tool call now fails with `isError: true` and the error code `app_error`, instead of returning the error response as a successful result.
+Its message names only the HTTP status; the body of the error response, including the `detail` of Shopware's `errors` response, stays in the log.
+The same code is used when the app cannot be reached (connection error, timeout) or the script subrequest throws; the message is generic, and the exception message stays in the log.
+The logged URL and error are sanitized: credentials, query strings, email addresses and control characters are removed, and the error is cut to 1000 characters.
+A non-2xx response that is already the failure envelope `{"success": false, "error": "..."}` is passed on unchanged, so its message and code reach the client.
+Successful responses are unchanged.
 ### Recover app registrations a shop copy took over
 
 When a shop copy takes over production's app registrations, for example after "Move shop permanently", production can now take them back with `app:secret:recover`.
@@ -738,6 +842,14 @@ Before a shop gets a new ShopId or removes its apps, it keeps its app secrets fo
 See [Recovering production after a shop copy took over](https://developer.shopware.com/docs/guides/plugins/apps/lifecycle/app-secret-recovery.html#recovering-production-after-a-shop-copy-took-over).
 
 ## Administration
+
+### First Run Wizard offers AI discoverability
+
+The "Default values" step of the First Run Wizard has a new "AI discoverability" option, ticked by default.
+With the option ticked, "Next" switches on `llms.txt` and `AGENTS.md` for all Storefront and Headless sales channels.
+It creates missing files and, unlike `sales-channel:file:enable --all`, also switches on files that were switched off.
+The option can only be changed during the initial run.
+When the wizard is opened again from the settings, the option is disabled and only shows whether the files are active in all of these sales channels.
 
 ### "Update all snippets" in the language settings can be a split button
 
@@ -805,10 +917,11 @@ These shared price fields changed also without the flag:
 * `sw-purchase-price-field`: `update:value` emits a new array instead of changing the passed one, and `null` once all purchase prices are cleared.
 * `sw-list-price-field`: the purchase price field only renders when the `purchasePrices` prop is passed.
 
-### Meteor Component Library updated to 5.12.0
+### Meteor Component Library updated to 5.13.0
 
-The Administration now uses Meteor Component Library `5.12.0`, Meteor Admin SDK `6.19.0` and Meteor Icon Kit `5.13.0`.
+The Administration now uses Meteor Component Library `5.13.0`, Meteor Admin SDK `6.20.0` and Meteor Icon Kit `5.13.0`.
 Fields in an `mt-floating-ui` that is opened inside an `mt-modal` can be focused and typed into, because the modal's focus trap no longer pulls the focus back.
+The copy button of fields such as `mt-text-field` now also copies inside an `mt-modal`.
 
 Check your Administration extensions for these changes:
 
@@ -816,7 +929,12 @@ Check your Administration extensions for these changes:
 - `mt-toast` and its `Toast` type are deprecated, use `mt-snackbar` with the `useSnackbar` composable instead.
 - The `link.url` of an `mt-snackbar` is optional, so code that reads it as a `string` has to handle `undefined`.
 - The `new` variant of `mt-promo-badge` no longer shows the party horn icon.
-- New components `mt-file-icon`, `mt-scroll-area` and `mt-stepper`, a new `plainDate` prop on `mt-datepicker` and a new `neutral` variant on `mt-link`.
+- Clicking the trigger of `mt-help-text`, or pressing Enter or Space on it, opens the tooltip instead of closing it. Attributes and listeners passed to `mt-help-text` apply to the trigger only, no longer to the tooltip as well.
+- `mt-banner` is more compact: less padding, smaller gaps and icon, and a semibold title. The icon and the close button are centered on the first line of text.
+- `mt-select`, `mt-tooltip` and `mt-unit-field` call `preventDefault()` on the Escape `keydown` that closes them, so your own Escape handlers can leave that press alone by checking `event.defaultPrevented`.
+- The radio circle of `mt-radio-group-item` is centered on the first line of its label.
+- The components built on `reka-ui`, such as `mt-action-menu`, the dropdown menu components and `mt-collapsible`, use `reka-ui` 2.10.5 or later.
+- New components `mt-file-icon`, `mt-inline-alert`, `mt-scroll-area` and `mt-stepper`, a new `plainDate` prop on `mt-datepicker`, a new `neutral` variant on `mt-link`, a new `label` prop on `mt-help-text` and a new `constrainToViewport` prop on `mt-floating-ui`.
 
 ### Product bulk edit prices card follows the product detail order behind the `v6.8.0.0` feature flag
 
@@ -943,6 +1061,25 @@ Overrides that call `this.$super('createdComponent')` or `this.$super('updateCri
 
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
 The generator no longer calls them, because its sync requests queue the indexing of the products they write.
+
+### Overrides of deprecated component members report a deprecation
+
+A `Component.override()` of a deprecated `computed` or method now triggers a deprecation itself, when the component is built in a development build of the Administration.
+So does a `Component.extend()` that redefines one of its parent.
+Once the major flag is active, it logs an error instead of throwing.
+To keep a backward compatible override for older versions without the report, register it inside the experimental `Shopware.Feature.silence()`, and the override of the replacement outside of it:
+
+```javascript
+if (!Shopware.Feature.isActive('V6_8_0_0')) {
+    const register = () => Shopware.Component.override('sw-example', { methods: { oldMethod() { /* … */ } } });
+    // `Feature.silence()` exists since 6.7.17.0.
+    Shopware.Feature.silence ? Shopware.Feature.silence('V6_8_0_0', register) : register();
+} else {
+    Shopware.Component.override('sw-example', { methods: { newMethod() { /* … */ } } });
+}
+```
+
+See `src/Administration/Resources/app/administration/technical-docs/05-global-object/02-feature-flags-deprecations.md` for details.
 
 ### Selects open from the keyboard instead of on focus
 

@@ -62,6 +62,7 @@ use Shopware\Core\Framework\Mcp\Resource\LanguageListResource;
 use Shopware\Core\Framework\Mcp\Resource\SalesChannelListResource;
 use Shopware\Core\Framework\Mcp\Resource\StateMachineResource;
 use Shopware\Core\Framework\Mcp\Resource\ToolResultResource;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultParser;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultPointerSigner;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultRenderer;
@@ -365,6 +366,10 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(McpToolResultParser::class);
 
+    $services->set(McpToolErrorMapper::class)
+        ->args([service('logger'), service(DefinitionInstanceRegistry::class)])
+        ->tag('monolog.logger', ['channel' => 'mcp']);
+
     $services->set(McpToolResultPointerSigner::class)
         ->args([param('kernel.secret'), service(ClockInterface::class)]);
 
@@ -501,6 +506,7 @@ return static function (ContainerConfigurator $container): void {
             service(MediaUploadService::class),
             service(McpContextProvider::class),
             service(DefinitionInstanceRegistry::class),
+            service(McpToolErrorMapper::class),
         ])
         ->tag('mcp.tool');
 

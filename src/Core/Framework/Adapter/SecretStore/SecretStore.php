@@ -73,7 +73,7 @@ final class SecretStore
     private function validate(string $purpose, string $owner): void
     {
         foreach ([$purpose, $owner] as $part) {
-            if ($part === '' || \strlen($part) > 128) {
+            if (preg_match('/\A[A-Za-z0-9._:-]{1,128}\z/', $part) !== 1) {
                 throw AdapterException::invalidSecretIdentifier();
             }
         }

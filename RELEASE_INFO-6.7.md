@@ -1368,6 +1368,21 @@ The merged theme config contains the fields of every ancestor of a theme, also o
 These fields now show up in the compiled SCSS variables and in the theme config of the Administration, so a three-level theme chain compiles without `Undefined variable` errors.
 An ancestor is now always merged before its descendant, even if the `configInheritance` of the main theme names them the other way round, so a theme always overrides its own ancestors.
 
+### Controller variables are deprecated for 6.9 instead of removed in 6.8
+
+The `controllerName` and `controllerAction` Twig variables, the `is-ctl-*` and `is-act-*` body classes, and the `window.controllerName` and `window.actionName` properties stay available in 6.8.
+They are deprecated and will be removed with 6.9.
+Use the `activeRoute` Twig variable, the `is-active-route-*` body classes, and `window.activeRoute` instead.
+
+Google Analytics events decide whether they run with the new `supportsContext({ activeRoute })` method.
+Calling or overriding `supports(controllerName, actionName, activeRoute)` still works and logs a deprecation warning when `window.debug` is enabled.
+
+```js
+supportsContext({ activeRoute }) {
+    return activeRoute === 'frontend.detail.page';
+}
+```
+
 ## Hosting & Configuration
 
 ### `translation:download` can load a specific translation package
@@ -1424,21 +1439,6 @@ The new listing setting `core.listing.showDisplayedVariantUrl` ("Show URL of dis
 When it is enabled, the detail page of a main product that displays a variant, for example the main variant or the best variant, replaces the URL in the address bar with the SEO URL of that variant.
 Query string and hash are kept, and the response itself does not change.
 The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the new block `page_product_detail_displayed_variant_url` in `storefront/page/content/product-detail.html.twig`.
-
-### Controller variables are deprecated for 6.9 instead of removed in 6.8
-
-The `controllerName` and `controllerAction` Twig variables, the `is-ctl-*` and `is-act-*` body classes, and the `window.controllerName` and `window.actionName` properties stay available in 6.8.
-They are deprecated and will be removed with 6.9.
-Use the `activeRoute` Twig variable, the `is-active-route-*` body classes, and `window.activeRoute` instead.
-
-Google Analytics events decide whether they run with the new `supportsContext({ activeRoute })` method.
-Overriding `supports(controllerName, actionName, activeRoute)` still works and logs a deprecation warning when `window.debug` is enabled.
-
-```js
-supportsContext({ activeRoute }) {
-    return activeRoute === 'frontend.detail.page';
-}
-```
 
 # 6.7.17.1
 

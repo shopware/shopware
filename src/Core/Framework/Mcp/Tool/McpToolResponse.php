@@ -8,6 +8,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEve
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\ShopwareHttpException;
@@ -31,8 +32,9 @@ use Shopware\Core\Framework\Util\Json;
  * invalidCriteriaResult(), decodeJsonOrErrorResult() and executeWithDryRunResult().
  *
  * Error handling for extension developers:
- * - Unhandled exceptions propagate to the MCP SDK's generic handler and produce
- *   a generic "Error while executing tool" message to the AI client.
+ * - Unhandled exceptions are turned into a coded failure by McpToolResultReferenceHandler: DAL write
+ *   errors keep their code, pointer and record index, everything unexpected becomes `internal_error`
+ *   without its message and is logged on the `mcp` channel. See McpToolErrorMapper.
  * - To expose error details, either throw a ToolCallException or return $this->errorResult().
  * - Use $this->errorResult() for expected/business errors (missing privilege, not found, etc.).
  * - Let unexpected exceptions propagate so they appear in logs without leaking internals.
@@ -195,13 +197,16 @@ abstract class McpToolResponse
      * indexers (tree path, child count, inheritance) don't run, so a failure of them isn't reported and later records
      * of a batch dry-run see the derived data as it was before the write.
      *
-     * A throwable of the operation and a failed rollback become a failure.
+     * A failed rollback throws {@see McpException::dryRunRollbackFailed()} with the rollback exception as its
+     * previous one and the throwable of the operation, if it failed too, next to it. A throwable of the operation is
+     * rethrown after a successful rollback. McpToolResultReferenceHandler turns both into the same coded failure as a
+     * write without a dry run, and McpToolErrorMapper logs the causes.
      *
      * @param callable(): McpToolResult $operation
      */
     protected function executeWithDryRunResult(Connection $connection, Context $context, callable $operation): McpToolResult
     {
-        return $this->rolledBack($connection, $context, $operation, $this->errorResult(...));
+        return $this->rolledBack($connection, $context, $operation);
     }
 
     /**
@@ -293,7 +298,7 @@ abstract class McpToolResponse
     {
         Feature::triggerDeprecationOrThrow('v6.8.0.0', Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0', 'executeWithDryRunResult()'));
 
-        return $this->rolledBack($connection, $context, $operation, fn (string $message): string => $this->legacyEnvelope($this->errorResult($message)));
+        return $this->rolledBack($connection, $context, $operation);
     }
 
     /**
@@ -317,28 +322,35 @@ abstract class McpToolResponse
      * @template T of McpToolResult|string
      *
      * @param callable(): T $operation
-     * @param callable(string): T $error
      *
      * @return T
      */
-    private function rolledBack(Connection $connection, Context $context, callable $operation, callable $error): McpToolResult|string
+    private function rolledBack(Connection $connection, Context $context, callable $operation): McpToolResult|string
     {
-        return DryRunScope::run($context, static function () use ($connection, $operation, $error): McpToolResult|string {
+        return DryRunScope::run($context, static function () use ($connection, $operation): McpToolResult|string {
             $connection->beginTransaction();
 
             try {
-                $result = $operation();
+                $outcome = $operation();
             } catch (\Throwable $e) {
-                $result = $error($e->getMessage());
+                $outcome = $e;
             }
 
             try {
                 $connection->rollBack();
             } catch (\Throwable $rollbackException) {
-                return $error(\sprintf('Dry-run rollback failed: data may have been persisted. %s', $rollbackException->getMessage()));
+                // The rollback message can carry SQL, so it is not part of the message for the client. The cause is
+                // the previous exception, which McpToolErrorMapper logs together with the failure of the operation.
+                throw McpException::dryRunRollbackFailed($rollbackException, $outcome instanceof \Throwable ? $outcome : null);
             }
 
-            return $result;
+            // After the rollback, so the failure of the operation reaches the client the same way as without a
+            // dry run: as the coded error McpToolResultReferenceHandler makes of it.
+            if ($outcome instanceof \Throwable) {
+                throw $outcome;
+            }
+
+            return $outcome;
         });
     }
 

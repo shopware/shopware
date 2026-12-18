@@ -16,6 +16,7 @@ inject
 
 props
   autoplay?: boolean  default=false
+  hidePlayButton?: boolean  default=false
   hideTooltip?: boolean  default=true
   mediaIsPrivate?: boolean  default=false
   showControls?: boolean  default=false
@@ -25,6 +26,7 @@ props
 
 emits
   click(...args: any[])
+  media-preview-load-error(...args: any[])
   media-preview-play(...args: any[])
 
 data
@@ -74,12 +76,15 @@ methods
   fetchSourceIfNecessary(): Promise<any>
   getCurrentMediaId(): any
   getDataUrlFromFile(): Promise<any>
+  getObjectUrlFromFile(): any
   getVideoCoverMediaId(mediaEntity: any): any
   loadCaptionTracks(): Promise<any>
   mountedComponent(): any
   onMediaLibraryItemUpdated(mediaId: any): any
+  onMediaLoadError(): any
   onPlayClick(originalDomEvent: any): any
   releaseCaptionTracks(): any
+  releaseObjectUrl(): any
   reloadMediaElement(): any
   removeUrlPreview(): any
   showEvent(): any

@@ -1,17 +1,9 @@
 #!/usr/bin/env node
 
-// Aggregates the junit.xml artifacts of a failed nightly PHPUnit run into a
-// tracking-issue payload (consumed by .github/workflows/report-phpunit-failures.yml).
-// Failing tests are grouped by owning domain, resolved from the test file's
-// #[Package] attribute with a fallback to the dominant package of the mirrored
-// src/ directory. This is an inventory, not a triage: clustering failures into
-// root causes and filing per-domain issues stays a manual step — see
-// .agents/skills/nightly-triage/SKILL.md.
-//
-// A failed lane whose junit carries no failing test is reported as its own issue:
-// the junit-phpunit-* artifacts only exist for failed jobs, so a clean report
-// there means the failure is invisible to testcase-level aggregation (a
-// runner-level PHPUnit error, or a non-test step failing after a green suite).
+/**
+ * Builds the tracking-issue payload for a failed nightly from the junit reports of its PHPUnit and Jest jobs.
+ * Called by .github/workflows/report-phpunit-failures.yml.
+ */
 
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

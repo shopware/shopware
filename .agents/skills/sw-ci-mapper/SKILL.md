@@ -197,22 +197,24 @@ Publish yourself only when the user asks for it and the session can write to Con
 
    ```text
    CI pipeline audit
-   ├── shopware/shopware, 6.7.x: Audit results
    ├── shopware/shopware, trunk: Audit results
+   ├── shopware/shopware, 6.7.x: Audit results
    └── shopware/SwagCommercial, trunk: Audit results
    CI pipeline inventory
-   ├── shopware/shopware, 6.7.x: Overview
    ├── shopware/shopware, trunk: Overview
    │   ├── shopware/shopware, trunk: Actions
    │   ├── shopware/shopware, trunk: Jobs
    │   └── shopware/shopware, trunk: Workflows
+   ├── shopware/shopware, 6.7.x: Overview
    └── shopware/SwagCommercial, trunk: Overview
    ```
 
    One overview page per target, a target being one branch of a repository, with its actions, jobs and workflows pages as sub-pages.
    The audit results page of a target sits directly under "CI pipeline audit".
-   Keep the pages of every level in alphabetical order of their titles, without regard to case: Confluence puts a new page last, so move it to its place after creating it.
-   There is no page per repository: the titles sort the targets of one repository together.
+   Order the targets under each parent page by repository, core first, then the downstream repositories in the order core starts them, and within a repository trunk before the maintenance branches.
+   Keep the sub-pages of an overview page in alphabetical order.
+   Confluence puts a new page last, so move it to its place after creating it.
+   There is no page per repository: the order keeps the targets of one repository together.
    The comparison page sits directly under the parent page.
    The title of a page is the first line of its Markdown file, which comes from `title` in the notes: write it as `<owner>/<repository>, <branch>`.
    The script adds `: Overview`, `: Audit results`, `: Workflows`, `: Jobs` and `: Actions`.

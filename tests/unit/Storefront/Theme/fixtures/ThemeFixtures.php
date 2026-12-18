@@ -2564,7 +2564,7 @@ class ThemeFixtures
      */
     private static function getExtractedCurrentFields9(): array
     {
-        $currentFields = [
+        return [
             'sw-color-brand-primary' => [
                 'isInherited' => false,
                 'value' => '#db0f80',
@@ -2654,8 +2654,6 @@ class ThemeFixtures
                 'value' => null,
             ],
         ];
-
-        return $currentFields;
     }
 
     /**

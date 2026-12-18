@@ -5,7 +5,7 @@
 API report of component `sw-empty-state` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-empty-state  private  js  [private]
+component sw-empty-state  private  js  [deprecated tag:v6.9.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/base/sw-empty-state/index.js  [private]
   template src/app/component/base/sw-empty-state/sw-empty-state.html.twig  [private]

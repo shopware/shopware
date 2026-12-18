@@ -10,7 +10,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { firstDrift, relativePosix, relativizeToolOutput, SHIM_DIR_NAME, toPosix } from './shared';
+import { API_TARGET_ENV, firstDrift, relativePosix, relativizeToolOutput, SHIM_DIR_NAME, toPosix } from './shared';
 import type { AdministrationTarget, ExtensionToolingProject, OwnedConfig, ToolingCommands } from './shared';
 import { DEFAULT_TOOLING_COMMANDS } from './shared';
 import { PROCESS_TIMEOUT_MS, runCommand } from './probe-command';
@@ -30,7 +30,7 @@ import {
 } from './check-parsing';
 import { applyBaseline, formatCommand, groupTargetsByConfig, runPool } from './check-pipeline';
 import { runTypeScriptPrograms } from './check-typescript-program';
-import { collectSkippedTargets, isUnmanagedConfig } from './check-types';
+import { collectSkippedTargets, isUnmanagedConfig, withSkippedTargets } from './check-types';
 import type { CheckExtensionsOptions, ExtensionCheckResult, Limiter, ToolRunResult } from './check-types';
 
 /**
@@ -218,13 +218,12 @@ async function runTypeScriptStream(context: {
         expectedFiles,
         limit,
     );
-    const result = program.result;
+    return { result: withSkippedTargets(program.result, unmanagedTargets.length), commands: program.commands };
+}
 
-    if (unmanagedTargets.length > 0 && result.status === 'passed') {
-        result.status = 'unmanaged';
-    }
-
-    return { result, commands: program.commands };
+/** With `--target`, the variable that switches the public API rule of the preset on. */
+function eslintEnvironmentFor(target: string | undefined): Record<string, string> {
+    return target === undefined ? {} : { [API_TARGET_ENV]: target };
 }
 
 /**
@@ -292,6 +291,7 @@ async function runEslintStream(context: {
         );
     }
 
+    const eslintEnvironment = eslintEnvironmentFor(options.target);
     const eslintGroups = groupTargetsByConfig(
         projectRoot,
         eslintTargets,
@@ -303,7 +303,7 @@ async function runEslintStream(context: {
             const sourcePaths = [...new Set(group.targets.map((target) => target.sourcePath))];
             const eslintArguments = buildEslintArguments(eslintPath, eslintBaseArguments, sourcePaths, applyFix);
             const command = formatCommand(projectRoot, eslintArguments);
-            const run = await limit(() => runCommand(process.execPath, eslintArguments, projectRoot));
+            const run = await limit(() => runCommand(process.execPath, eslintArguments, projectRoot, eslintEnvironment));
             const output = relativizeToolOutput(run.output, projectRoot);
             const nativeFindings = countEslintFindings(output);
             const parsedFindings = parseEslintFindings(output);
@@ -344,20 +344,19 @@ async function runEslintStream(context: {
     }
 
     const output = outputs.join('\n\n');
-    const result: ToolRunResult = {
-        ...applyBaseline(runs.some((run) => run.run.status !== 0) ? 1 : 0, parsedFindings.length, split, (finding) => ({
-            file: finding.file,
-            code: finding.rule,
-        })),
-        output: applyFix ? output : appendFixHint(output, project.name, toolingCommands),
-        durationMs: Date.now() - startedAt,
-        eslintFindings: parsedFindings,
-        parseMismatch: split.parseMismatch,
-    };
-
-    if (unmanagedTargets.length > 0 && result.status === 'passed') {
-        result.status = 'unmanaged';
-    }
+    const result = withSkippedTargets(
+        {
+            ...applyBaseline(runs.some((run) => run.run.status !== 0) ? 1 : 0, parsedFindings.length, split, (finding) => ({
+                file: finding.file,
+                code: finding.rule,
+            })),
+            output: applyFix ? output : appendFixHint(output, project.name, toolingCommands),
+            durationMs: Date.now() - startedAt,
+            eslintFindings: parsedFindings,
+            parseMismatch: split.parseMismatch,
+        },
+        unmanagedTargets.length,
+    );
 
     return { result, commands, warnings };
 }

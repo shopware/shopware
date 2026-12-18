@@ -98,6 +98,12 @@ The `@experimental` annotations on the v2 surface were removed. The classes list
 
 The shared document classes moved into `Shopware\Core\Checkout\DocumentV2` with 6.7.16.0 (see "Shared document classes moved to `DocumentV2`" in `UPGRADE-6.7.md`). Their previous class names and service IDs remained available as aliases throughout 6.8 and were removed with 6.9.
 
+## Product indexing batch-size constant removed
+
+`ProductIndexer::UPDATE_IDS_CHUNK_SIZE` was removed.
+Use `ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE` for the default of 500, or inject `shopware.dal.indexing_batch_size` for the configured batch size.
+The deprecated constant retained the legacy value of 50 throughout 6.7.
+
 ## State machine actions enforce a single destination per source state
 
 A state machine action now maps to exactly one destination state per source state:
@@ -565,6 +571,14 @@ If your plugin, app, or integration relied on reading custom top-level keys from
 
 The Store API route `/store-api/document/download` returns now a standard Shopware domain exception with status code `404` and the code `DOCUMENT_FILETYPE_UNAVAILABLE` when the document has no generated document with the requested mime type, instead of returning a `204` status code.
 
+## Search requests without `limit` report the full `total`
+
+A Store API or Admin API search request without `limit` and without `total-count-mode` was cut off at `shopware.api.store.max_limit` (Store API) or `shopware.api.max_limit` (Admin API), and `total` was the number of returned entities.
+Such a request now uses the `exact` total count mode: `total` is the number of all entities that match the request's filters and search term, for example the addresses of `/store-api/account/list-address`.
+Counting costs an additional count query when the result reaches the max limit.
+If your client does not need the total, send `"total-count-mode": "none"` to keep the previous behaviour.
+Requests that send `limit` or `total-count-mode` are unchanged.
+
 ## Removal of `/api/_info/queue.json` endpoint
 
 The `/api/_info/queue.json` endpoint has been removed. You may `/api/_info/message-stats.json` as alternative to get statistics for message queues.
@@ -722,6 +736,10 @@ Extensions that relied on state surviving across requests in long running runtim
 Symfony's own `http_cache` service is no longer available, even if `framework.http_cache.enabled` is set in the project configuration.
 HTTP caching is handled by Shopware's own cache layer.
 Remove references to the `http_cache` service from your project.
+
+## `event_dispatcher` is no longer a `TraceableEventDispatcher` in debug mode
+
+If your tests used the `event_dispatcher` service as a `TraceableEventDispatcher`, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
 
 ## Customer group price fields are required
 
@@ -1359,6 +1377,12 @@ Contribute API schema through the bundle schema JSON files under `Resources/Sche
 The class `Shopware\Core\System\Snippet\SnippetValidator` is now marked as internal and is supposed to be used for internal purposes only.
 Use on own risk as it may change without prior notice.
 
+## CheapestPriceContainer became final
+
+`Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer` became final and remains public for direct use.
+Do not subclass it: PHP serialization stores the concrete class name in `product.cheapest_price`, so a persisted plugin subclass cannot be restored as a usable container after its class is removed.
+Plugins with persisted subclasses must stop writing them and regenerate affected cheapest-price data with the standard product indexer while those classes are still available, before removing them.
+
 ## Persistent search configuration cache removed
 
 `CachedSearchConfigLoader` was deprecated and is removed in 6.8.
@@ -1825,6 +1849,31 @@ App tools are not affected and keep their response format.
 
 The PHPStan rule `McpToolLegacyStringResultRule` (identifier `shopware.mcpToolLegacyStringResult`) moves from `core-rules.neon` to `rules.neon`.
 It reports a `#[McpTool]` method whose native return type is `string`, `?string`, a union containing `string`, `mixed`, or missing.
+
+## MCP tools: the privileges declared with `#[McpToolRequires]` are enforced
+
+The MCP tool executor of the Admin API server now checks the privileges a tool declares before it calls the tool.
+Before, `#[McpToolRequires]` and the `<required-privileges>` of an app tool were only shown to operators.
+A call that lacks one of them fails with the error code `missing_privilege` and the privileges in `details.privileges`, and the tool does not run.
+
+Check that the declaration of your tool lists every privilege it needs, as a privilege that is declared but not needed now blocks the call.
+A tool no longer needs to call `requirePrivilegeResult()` for a privilege it declares.
+
+A privilege that not every call needs is declared on the attribute:
+
+```php
+#[McpToolRequires('media:create')]
+#[McpToolRequires('product:update', whenArgument: 'productId')]
+#[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+```
+
+A condition reads an argument the call leaves out with the PHP default of the `__invoke()` parameter, as the tool receives it.
+So `exceptDryRun` skips the privilege by default only for `bool $dryRun = true`.
+A condition that names an argument the tool method does not have, for example a misspelled `whenArgument`, fails the container build.
+
+App tools are checked against `<required-privileges>` of their `mcp.xml` as well.
+An integration whose role lacks one of them can no longer call the tool.
 
 ## `MediaUploadService::validateExternalUrl()` deprecated
 

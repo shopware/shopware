@@ -23,11 +23,11 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
     name: 'shopware-entity-upsert',
     title: 'Entity Upsert',
     annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false),
-    description: 'Create or update Shopware entity data. Always use dryRun=true (default) first to validate, then set dryRun=false to persist. If you don\'t already know the required fields, shopware-entity-schema will tell you. Returns validation result in dryRun mode, or the written entity data on commit. Many-to-many links (e.g. product categories) can only be added here. To remove one, use shopware-entity-delete on the mapping entity; a "remove" flag inside "categories" would be written to the category itself.'
+    description: 'Create or update Shopware entity data. Always use dryRun=true (default) first to validate, then set dryRun=false to persist. If you don\'t already know the required fields, shopware-entity-schema will tell you. Returns validation result in dryRun mode, or the written entity data on commit. On a variant, send only the fields you change: reads return values inherited from the parent, and writing one back stops the variant from inheriting it. Many-to-many links (e.g. product categories) can only be added here. To remove one, use shopware-entity-delete on the mapping entity; a "remove" flag inside "categories" would be written to the category itself.'
 )]
 #[McpToolDependsOn('shopware-entity-schema')]
 #[McpToolGroup('entity')]
-#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'])]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
 class EntityUpsertTool extends McpToolResponse
 {
     /**
@@ -61,31 +61,6 @@ class EntityUpsertTool extends McpToolResponse
 
         if (!\array_is_list($data)) {
             $data = [$data];
-        }
-
-        $needsCreate = false;
-        $needsUpdate = false;
-        foreach ($data as $item) {
-            if (isset($item['id'])) {
-                $needsUpdate = true;
-            } else {
-                $needsCreate = true;
-            }
-        }
-
-        $privileges = [];
-        if ($needsCreate) {
-            $privileges[] = $entity . ':create';
-        }
-        if ($needsUpdate) {
-            $privileges[] = $entity . ':update';
-        }
-        if ($privileges === []) {
-            $privileges[] = $entity . ':create';
-        }
-
-        if ($error = $this->requirePrivilegeResult($context, ...$privileges)) {
-            return $error;
         }
 
         $repository = $this->registry->getRepository($entity);

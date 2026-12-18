@@ -61,6 +61,7 @@ use Shopware\Core\Checkout\Customer\SalesChannel\SalesChannelCustomerAddressDefi
 use Shopware\Core\Checkout\Customer\SalesChannel\SendPasswordRecoveryMailRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\SwitchDefaultAddressRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\UpsertAddressRoute;
+use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService;
 use Shopware\Core\Checkout\Customer\Service\DoubleOptInService;
 use Shopware\Core\Checkout\Customer\Service\GuestAuthenticator;
@@ -210,9 +211,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('validator.constraint_validator');
 
+    $services->set(CustomerAccountLookup::class)
+        ->args([service('customer.repository')]);
+
     $services->set(CustomerPasswordMatchesValidator::class)
         ->args([
             service(AccountService::class),
+            service(RateLimiter::class),
         ])
         ->tag('validator.constraint_validator');
 
@@ -341,6 +346,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(RequestStack::class),
             service(RateLimiter::class),
             service(ExtensionDispatcher::class),
+            service(CustomerAccountLookup::class),
+            service('validator'),
         ]);
 
     $services->set(LogoutRoute::class)
@@ -373,7 +380,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(SendPasswordRecoveryMailRoute::class)
         ->public()
         ->args([
-            service('customer.repository'),
+            service(CustomerAccountLookup::class),
             service('event_dispatcher'),
             service(DataValidator::class),
             service(RequestStack::class),
@@ -401,6 +408,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DataValidator::class),
             service(ExtensionDispatcher::class),
             service(CustomerRecoveryService::class),
+            service(RequestStack::class),
+            service('shopware.rate_limiter'),
         ]);
 
     $services->set(ChangeCustomerProfileRoute::class)

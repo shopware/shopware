@@ -111,6 +111,7 @@ PHP rules are in the [shopware-php-code skill](https://github.com/shopware/shopw
 Administration rules are in [feature-flags-and-deprecations.md](https://github.com/shopware/shopware/blob/trunk/coding-guidelines/administration/feature-flags-and-deprecations.md) and the [Admin deprecation guards ADR](../../adr/2026-08-10-administration-javascript-deprecation-guards.md).
 
 Announce a planned change to a symbol that stays with an attribute from [`BCChange`](https://github.com/shopware/shopware/tree/trunk/src/Core/Framework/Deprecation/BCChange); a caller invokes the symbol, including `parent::` calls, an extender subclasses or overrides it.
+The Administration announces such a change with a `@bc-change` comment, using these names where the change exists in both, and makes it with one of its [change patterns](../administration/feature-flags-and-deprecations.md#change-patterns).
 
 | Attribute | Meaning | Breaks |
 | --- | --- | --- |
@@ -308,7 +309,9 @@ Do not re-check by hand what they catch.
 | `NoClassAliasUsageRule`, `NoClassAliasExpressionUsageRule` | Core code using the old name of a moved class. |
 | `FeatureFlagVersionRule` | Version-shaped flag ids without four parts. |
 | `StoreApiRouteExtensionRule` | New Store API routes without extension events. |
-| `AnnotationTagTest` (`tests/devops`) | Malformed or stale `@deprecated` tags, BC-change versions and `silentUntil` markers; `@experimental` without `stableVersion`. |
+| `AnnotationTagTest` (`tests/devops`) | Malformed or stale `@deprecated` tags, BC-change versions and `silentUntil` markers; `@experimental` without `stableVersion`. Skips the Administration scripts and templates that `valid-api-markers` checks. |
+| ESLint `valid-api-markers` | Malformed or stale `@deprecated`, `@bc-change` and `@experimental` markers in Administration scripts and templates. |
+| `public-api-break-check` job ([admin.yml](https://github.com/shopware/shopware/blob/trunk/.github/workflows/admin.yml)) | Unannounced breaks of the Administration public API, as annotations that name the [change pattern](../administration/feature-flags-and-deprecations.md#change-patterns), with a link to the compare page. |
 | Danger `RemovedTwigBlocks` | Warns on moved or removed Storefront Twig blocks. |
 | Danger `RouteSnapshotExtension` | Fails on new entries in the routes-without-schema snapshot. |
 | Danger `MissingReleaseInfo`, `ShopwareYamlConfigSchemaHint` | Missing release notes; `shopware.yaml` changes without a `config-schema.json` update. |
@@ -316,7 +319,7 @@ Do not re-check by hand what they catch.
 | OpenAPI snapshot bot (`openapi-lint` job) | Posts the API schema diff on the PR; Redocly lint and the Store API schema migration report fail on mismatches. |
 | ESLint `require-position-identifier` | Administration components without a required Meteor SDK position identifier. |
 
-CI does not catch behaviour changes, changed defaults, Twig variable scope, Administration and Storefront JS API changes, or HTTP response semantics.
+CI does not catch behaviour changes, changed defaults, Twig variable scope, Storefront JS API changes, or HTTP response semantics.
 Review those by hand.
 
 ## Documenting a break

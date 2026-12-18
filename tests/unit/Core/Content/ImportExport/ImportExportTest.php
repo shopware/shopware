@@ -36,6 +36,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteCommandExceptionEvent;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageEntity;
@@ -193,6 +194,116 @@ class ImportExportTest extends TestCase
         static::assertTrue($context->hasState(Context::SKIP_TRIGGER_FLOW));
         static::assertSame(3, $importExportBeforeImportRowEventCount);
         static::assertSame(3, $importExportBeforeImportRecordEventCount);
+    }
+
+    public function testDryRunImportRollsBackTransactionAndRemovesListenerOnException(): void
+    {
+        $reader = static::createStub(AbstractReader::class);
+        $reader->method('read')->willReturn([['id' => 'id1']]);
+
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addListener(
+            ImportExportBeforeImportRowEvent::class,
+            static function (): void {
+                throw new \RuntimeException('row listener failed');
+            }
+        );
+
+        $nestingLevel = 0;
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getTransactionNestingLevel')->willReturnCallback(static function () use (&$nestingLevel): int {
+            return $nestingLevel;
+        });
+        $connection->expects($this->once())->method('beginTransaction')->willReturnCallback(static function () use (&$nestingLevel): void {
+            ++$nestingLevel;
+        });
+        $connection->expects($this->once())->method('rollBack')->willReturnCallback(static function () use (&$nestingLevel): void {
+            --$nestingLevel;
+        });
+
+        $importExport = $this->createImportExportForCleanupTest(
+            ImportExportLogEntity::ACTIVITY_DRYRUN,
+            $eventDispatcher,
+            $connection,
+            $reader
+        );
+
+        try {
+            $importExport->import(Context::createDefaultContext());
+            static::fail('Expected RuntimeException was not thrown');
+        } catch (\RuntimeException $exception) {
+            static::assertSame('row listener failed', $exception->getMessage());
+        }
+
+        static::assertSame(0, $nestingLevel);
+        static::assertFalse($eventDispatcher->hasListeners(WriteCommandExceptionEvent::class));
+    }
+
+    public function testImportRemovesListenerWithoutRollingBackOuterTransactionOnException(): void
+    {
+        $reader = static::createStub(AbstractReader::class);
+        $reader->method('read')->willReturn([['id' => 'id1']]);
+
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addListener(
+            ImportExportBeforeImportRowEvent::class,
+            static function (): void {
+                throw new \RuntimeException('row listener failed');
+            }
+        );
+
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getTransactionNestingLevel')->willReturn(1);
+        $connection->expects($this->never())->method('beginTransaction');
+        $connection->expects($this->never())->method('rollBack');
+
+        $importExport = $this->createImportExportForCleanupTest(
+            ImportExportLogEntity::ACTIVITY_IMPORT,
+            $eventDispatcher,
+            $connection,
+            $reader
+        );
+
+        try {
+            $importExport->import(Context::createDefaultContext());
+            static::fail('Expected RuntimeException was not thrown');
+        } catch (\RuntimeException $exception) {
+            static::assertSame('row listener failed', $exception->getMessage());
+        }
+
+        static::assertFalse($eventDispatcher->hasListeners(WriteCommandExceptionEvent::class));
+    }
+
+    public function testDryRunImportRollsBackOnceAndRemovesListenerOnSuccess(): void
+    {
+        $reader = static::createStub(AbstractReader::class);
+        $reader->method('read')->willReturn([['id' => 'id1']]);
+
+        $eventDispatcher = new EventDispatcher();
+
+        $nestingLevel = 1;
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getTransactionNestingLevel')->willReturnCallback(static function () use (&$nestingLevel): int {
+            return $nestingLevel;
+        });
+        $connection->expects($this->once())->method('beginTransaction')->willReturnCallback(static function () use (&$nestingLevel): void {
+            ++$nestingLevel;
+        });
+        $connection->expects($this->once())->method('rollBack')->willReturnCallback(static function () use (&$nestingLevel): void {
+            --$nestingLevel;
+        });
+
+        $importExport = $this->createImportExportForCleanupTest(
+            ImportExportLogEntity::ACTIVITY_DRYRUN,
+            $eventDispatcher,
+            $connection,
+            $reader
+        );
+
+        $importExport->import(Context::createDefaultContext());
+
+        static::assertSame(1, $nestingLevel);
+        static::assertFalse($eventDispatcher->hasListeners(WriteCommandExceptionEvent::class));
     }
 
     public function testExportWithFinishedProgress(): void
@@ -786,6 +897,53 @@ class ImportExportTest extends TestCase
 
         $this->createImportExport([['id' => 'id1', 'active' => '0']], $mapping, $pipe, $importStrategyService)
             ->import(Context::createDefaultContext());
+    }
+
+    private function createImportExportForCleanupTest(
+        string $activity,
+        EventDispatcher $eventDispatcher,
+        Connection $connection,
+        AbstractReader $reader,
+    ): ImportExport {
+        $logEntity = new ImportExportLogEntity();
+        $logEntity->assign([
+            'id' => Uuid::randomHex(),
+            'activity' => $activity,
+            'state' => Progress::STATE_PROGRESS,
+            'file' => (new ImportExportFileEntity())->assign([
+                'originalName' => 'customer.csv',
+                'expireDate' => new \DateTimeImmutable(),
+                'path' => 'foobar',
+                'size' => 1337,
+            ]),
+            'records' => 1,
+        ]);
+
+        $importExportService = static::createStub(ImportExportService::class);
+        $importExportService->method('findLog')->willReturn($logEntity);
+        $importExportService->method('getProgress')
+            ->willReturnCallback(static fn (): Progress => new Progress($logEntity->getId(), $logEntity->getState()));
+
+        $importStrategyService = static::createStub(ImportStrategyService::class);
+        $importStrategyService->method('import')->willReturn(new ImportResult([], []));
+        $importStrategyService->method('commit')->willReturn(new ImportResult([], []));
+
+        $pipe = static::createStub(AbstractPipe::class);
+        $pipe->method('out')->willReturn([]);
+
+        return new ImportExport(
+            $importExportService,
+            $logEntity,
+            static::createStub(FilesystemOperator::class),
+            $eventDispatcher,
+            $connection,
+            StaticEntityRepository::of(CustomerCollection::class, [], new CustomerDefinition()),
+            $pipe,
+            $reader,
+            static::createStub(AbstractWriter::class),
+            static::createStub(FileService::class),
+            $importStrategyService
+        );
     }
 
     /**

@@ -196,114 +196,82 @@ class ImportExportTest extends TestCase
         static::assertSame(3, $importExportBeforeImportRecordEventCount);
     }
 
-    public function testDryRunImportRollsBackTransactionAndRemovesListenerOnException(): void
-    {
+    #[DataProvider('importCleanupProvider')]
+    public function testImportCleansUpTransactionAndListener(
+        string $activity,
+        int $initialNestingLevel,
+        bool $throws,
+        int $expectedBeginCalls,
+        int $expectedRollBackCalls,
+    ): void {
         $reader = static::createStub(AbstractReader::class);
         $reader->method('read')->willReturn([['id' => 'id1']]);
 
         $eventDispatcher = new EventDispatcher();
-        $eventDispatcher->addListener(
-            ImportExportBeforeImportRowEvent::class,
-            static function (): void {
-                throw new \RuntimeException('row listener failed');
-            }
-        );
+        if ($throws) {
+            $eventDispatcher->addListener(
+                ImportExportBeforeImportRowEvent::class,
+                static function (): void {
+                    throw new \RuntimeException('row listener failed');
+                }
+            );
+        }
 
-        $nestingLevel = 0;
+        $nestingLevel = $initialNestingLevel;
         $connection = $this->createMock(Connection::class);
         $connection->method('getTransactionNestingLevel')->willReturnCallback(static function () use (&$nestingLevel): int {
             return $nestingLevel;
         });
-        $connection->expects($this->once())->method('beginTransaction')->willReturnCallback(static function () use (&$nestingLevel): void {
+        $connection->expects($this->exactly($expectedBeginCalls))->method('beginTransaction')->willReturnCallback(static function () use (&$nestingLevel): void {
             ++$nestingLevel;
         });
-        $connection->expects($this->once())->method('rollBack')->willReturnCallback(static function () use (&$nestingLevel): void {
+        $connection->expects($this->exactly($expectedRollBackCalls))->method('rollBack')->willReturnCallback(static function () use (&$nestingLevel): void {
             --$nestingLevel;
         });
 
-        $importExport = $this->createImportExportForCleanupTest(
-            ImportExportLogEntity::ACTIVITY_DRYRUN,
-            $eventDispatcher,
-            $connection,
-            $reader
-        );
+        $importExport = $this->createImportExportForCleanupTest($activity, $eventDispatcher, $connection, $reader);
 
-        try {
-            $importExport->import(Context::createDefaultContext());
-            static::fail('Expected RuntimeException was not thrown');
-        } catch (\RuntimeException $exception) {
-            static::assertSame('row listener failed', $exception->getMessage());
-        }
-
-        static::assertSame(0, $nestingLevel);
-        static::assertFalse($eventDispatcher->hasListeners(WriteCommandExceptionEvent::class));
-    }
-
-    public function testImportRemovesListenerWithoutRollingBackOuterTransactionOnException(): void
-    {
-        $reader = static::createStub(AbstractReader::class);
-        $reader->method('read')->willReturn([['id' => 'id1']]);
-
-        $eventDispatcher = new EventDispatcher();
-        $eventDispatcher->addListener(
-            ImportExportBeforeImportRowEvent::class,
-            static function (): void {
-                throw new \RuntimeException('row listener failed');
+        if ($throws) {
+            try {
+                $importExport->import(Context::createDefaultContext());
+                static::fail('Expected RuntimeException was not thrown');
+            } catch (\RuntimeException $exception) {
+                static::assertSame('row listener failed', $exception->getMessage());
             }
-        );
-
-        $connection = $this->createMock(Connection::class);
-        $connection->method('getTransactionNestingLevel')->willReturn(1);
-        $connection->expects($this->never())->method('beginTransaction');
-        $connection->expects($this->never())->method('rollBack');
-
-        $importExport = $this->createImportExportForCleanupTest(
-            ImportExportLogEntity::ACTIVITY_IMPORT,
-            $eventDispatcher,
-            $connection,
-            $reader
-        );
-
-        try {
+        } else {
             $importExport->import(Context::createDefaultContext());
-            static::fail('Expected RuntimeException was not thrown');
-        } catch (\RuntimeException $exception) {
-            static::assertSame('row listener failed', $exception->getMessage());
         }
 
+        static::assertSame($initialNestingLevel, $nestingLevel);
         static::assertFalse($eventDispatcher->hasListeners(WriteCommandExceptionEvent::class));
     }
 
-    public function testDryRunImportRollsBackOnceAndRemovesListenerOnSuccess(): void
+    /**
+     * @return iterable<string, array{activity: string, initialNestingLevel: int, throws: bool, expectedBeginCalls: int, expectedRollBackCalls: int}>
+     */
+    public static function importCleanupProvider(): iterable
     {
-        $reader = static::createStub(AbstractReader::class);
-        $reader->method('read')->willReturn([['id' => 'id1']]);
-
-        $eventDispatcher = new EventDispatcher();
-
-        $nestingLevel = 1;
-        $connection = $this->createMock(Connection::class);
-        $connection->method('getTransactionNestingLevel')->willReturnCallback(static function () use (&$nestingLevel): int {
-            return $nestingLevel;
-        });
-        $connection->expects($this->once())->method('beginTransaction')->willReturnCallback(static function () use (&$nestingLevel): void {
-            ++$nestingLevel;
-        });
-        $connection->expects($this->once())->method('rollBack')->willReturnCallback(static function () use (&$nestingLevel): void {
-            --$nestingLevel;
-        });
-
-        $importExport = $this->createImportExportForCleanupTest(
-            ImportExportLogEntity::ACTIVITY_DRYRUN,
-            $eventDispatcher,
-            $connection,
-            $reader
-        );
-
-        $importExport->import(Context::createDefaultContext());
-
-        static::assertSame(1, $nestingLevel);
-        static::assertFalse($eventDispatcher->hasListeners(WriteCommandExceptionEvent::class));
+        yield 'dry-run throws rolls back and removes listener' => [
+            'activity' => ImportExportLogEntity::ACTIVITY_DRYRUN,
+            'initialNestingLevel' => 0,
+            'throws' => true,
+            'expectedBeginCalls' => 1,
+            'expectedRollBackCalls' => 1,
+        ];
+        yield 'normal import throws preserves outer transaction and removes listener' => [
+            'activity' => ImportExportLogEntity::ACTIVITY_IMPORT,
+            'initialNestingLevel' => 1,
+            'throws' => true,
+            'expectedBeginCalls' => 0,
+            'expectedRollBackCalls' => 0,
+        ];
+        yield 'dry-run succeeds rolls back once and removes listener' => [
+            'activity' => ImportExportLogEntity::ACTIVITY_DRYRUN,
+            'initialNestingLevel' => 1,
+            'throws' => false,
+            'expectedBeginCalls' => 1,
+            'expectedRollBackCalls' => 1,
+        ];
     }
 
     public function testExportWithFinishedProgress(): void

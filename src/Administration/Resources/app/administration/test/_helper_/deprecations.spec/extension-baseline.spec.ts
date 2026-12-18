@@ -32,6 +32,7 @@ const oldFunctionPath = resolve(__dirname, '../_fixtures/deprecations/oldFunctio
 // Stands in for the extension: its baseline and its modules sit outside the Administration.
 const extensionRoot = mkdtempSync(join(tmpdir(), 'extension-deprecation-baseline-'));
 const baselinePath = join(extensionRoot, '.shopware-admin-deprecation-baseline.json');
+const updateCommand = 'composer admin:test-extensions -- --only=<extension>';
 
 /** A core deprecation that `src/core/deprecation-baseline.json` lists, so it is core's debt. */
 const coreDebtMessage = Object.keys(jest.requireActual<Record<string, unknown>>('src/core/deprecation-baseline.json'))[0];
@@ -59,6 +60,7 @@ function useExtensionBaseline(baseline?: object): void {
     jest.replaceProperty(process, 'env', {
         ...process.env,
         SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE: baselinePath,
+        SHOPWARE_ADMIN_EXTENSION_DEPRECATION_UPDATE_COMMAND: updateCommand,
     });
     resetBaseline();
 }
@@ -133,7 +135,7 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
 
             callFromExtension();
 
-            expect(failureOfEndDeprecationLog()).toContain('DEPRECATION_BASELINE=update');
+            expect(failureOfEndDeprecationLog()).toContain(`DEPRECATION_BASELINE=update ${updateCommand}\n`);
         });
 
         /**
@@ -216,11 +218,20 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
         });
 
         /** @characterization */
-        it.activeFeatureFlags(['v7.0.0.0'])('still throws for a usage the baseline does not list', () => {
-            useExtensionBaseline({ [oldFunctionMessage]: { 'other.js': [currentRun()] } });
+        it.activeFeatureFlags(['v7.0.0.0'])(
+            'still throws for a usage the baseline does not list, naming the update run',
+            () => {
+                useExtensionBaseline({ [oldFunctionMessage]: { 'other.js': [currentRun()] } });
 
-            expect(outsideTest(callFromExtension)).toBe(`Tried to access deprecated functionality: ${oldFunctionMessage}`);
-        });
+                expect(outsideTest(callFromExtension)).toBe(
+                    [
+                        `Tried to access deprecated functionality: ${oldFunctionMessage}`,
+                        'To fix it later, add it to the deprecation baseline with a full run:',
+                        `    DEPRECATION_BASELINE=update ${updateCommand}`,
+                    ].join('\n'),
+                );
+            },
+        );
 
         /** @characterization */
         it.activeFeatureFlags(['v7.0.0.0'])('still throws in the run of an extension outside the shared Jest config', () => {

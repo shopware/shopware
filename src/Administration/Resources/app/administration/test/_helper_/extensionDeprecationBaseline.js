@@ -10,8 +10,9 @@ const { join, resolve } = require('node:path');
 // The file name of an extension's deprecation baseline, beside its Jest config in the config's `rootDir`.
 const EXTENSION_DEPRECATION_BASELINE_FILE = '.shopware-admin-deprecation-baseline.json';
 
-// The workers inherit it from the process that builds the Jest config.
+// The workers inherit both from the process that builds the Jest config.
 const PATH_VARIABLE = 'SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE';
+const UPDATE_COMMAND_VARIABLE = 'SHOPWARE_ADMIN_EXTENSION_DEPRECATION_UPDATE_COMMAND';
 
 /**
  * The deprecation baseline of the extension whose specs run from `rootDir`, also before an update run creates its
@@ -35,19 +36,23 @@ function findExtensionDeprecationBaseline(rootDir, administrationRoot) {
 }
 
 /**
- * Tells the Jest workers started afterwards which extension baseline applies, or that none does.
+ * Tells the Jest workers started afterwards which extension baseline applies, or that none does, and the command
+ * whose update run rewrites it, for the failures that point to it.
  *
  * @private
  * @param {string | undefined} baselinePath
+ * @param {string | undefined} updateCommand Given with a `baselinePath`.
  * @returns {void}
  * @example
- * useExtensionDeprecationBaseline(findExtensionDeprecationBaseline(rootDir, administrationRoot));
+ * useExtensionDeprecationBaseline(baselinePath, 'composer admin:test-extensions -- --only=<extension>');
  */
-function useExtensionDeprecationBaseline(baselinePath) {
+function useExtensionDeprecationBaseline(baselinePath, updateCommand) {
     if (baselinePath) {
         process.env[PATH_VARIABLE] = baselinePath;
+        process.env[UPDATE_COMMAND_VARIABLE] = updateCommand;
     } else {
         delete process.env[PATH_VARIABLE];
+        delete process.env[UPDATE_COMMAND_VARIABLE];
     }
 }
 
@@ -64,8 +69,22 @@ function extensionDeprecationBaselinePath() {
     return process.env[PATH_VARIABLE] || undefined;
 }
 
+/**
+ * The command whose update run rewrites the markings of this run in the extension's baseline, undefined where
+ * `extensionDeprecationBaselinePath()` is.
+ *
+ * @private
+ * @returns {string | undefined}
+ * @example
+ * extensionDeprecationUpdateCommand(); // 'composer admin:test-extensions -- --only=<extension> --target=6.8'
+ */
+function extensionDeprecationUpdateCommand() {
+    return process.env[UPDATE_COMMAND_VARIABLE] || undefined;
+}
+
 module.exports = {
     findExtensionDeprecationBaseline,
     useExtensionDeprecationBaseline,
     extensionDeprecationBaselinePath,
+    extensionDeprecationUpdateCommand,
 };

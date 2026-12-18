@@ -15,6 +15,7 @@ import {
     isListed,
     recordUsedBaselineEntry,
 } from './deprecationBaseline';
+import { extensionDeprecationUpdateCommand } from './extensionDeprecationBaseline';
 import { isBaselineUpdateRun } from './isBaselineUpdateRun';
 import { isPlatformDeprecationRun } from './platformDeprecationRun';
 
@@ -268,6 +269,46 @@ export function isBaselinedOutsideTest(message: string, blame?: DeprecationOptio
 }
 
 /**
+ * The lines that tell an extension on the shared Jest config how to baseline a usage it cannot fix yet, with the
+ * update command of this run. None in the platform's own run.
+ *
+ * @example
+ * [...failureLines, ...baselineUpdateHint()];
+ */
+function baselineUpdateHint(): string[] {
+    const updateCommand = extensionDeprecationUpdateCommand();
+
+    return updateCommand === undefined
+        ? []
+        : [
+              'To fix it later, add it to the deprecation baseline with a full run:',
+              `    DEPRECATION_BASELINE=update ${updateCommand}`,
+          ];
+}
+
+/**
+ * `error` of the production guard, with `baselineUpdateHint()` added when it throws outside a test, for example
+ * while a spec file of an extension imports its modules in the major run.
+ *
+ * @private
+ * @example
+ * try { guard(); } catch (error) { throw withBaselineUpdateHintOutsideTest(error); }
+ */
+export function withBaselineUpdateHintOutsideTest(error: unknown): unknown {
+    const hint = baselineUpdateHint();
+
+    if (isTestRunning || hint.length === 0 || !(error instanceof Error)) {
+        return error;
+    }
+
+    const message = [error.message, ...hint].join('\n');
+    error.stack = error.stack?.replace(error.message, message);
+    error.message = message;
+
+    return error;
+}
+
+/**
  * Starts recording the deprecations of a test. The Jest setup calls it before each test.
  *
  * @private
@@ -306,9 +347,7 @@ export function endDeprecationLog(): void {
     const message = [
         'The test ran into deprecations it did not assert. Fix each usage, or assert it with',
         '`expect(deprecations).toHaveTriggered(message)` from `test/_helper_/deprecations`.',
-        ...(hasExtensionBaseline()
-            ? ['To fix it later, add it to the deprecation baseline with a full run under DEPRECATION_BASELINE=update.']
-            : []),
+        ...baselineUpdateHint(),
         ...failing.map(({ message: deprecation, error: usage, usageSite: site }, index) =>
             [
                 `\n${index + 1}. ${deprecation}`,

@@ -5,7 +5,12 @@
 import Feature from 'src/core/feature';
 import FeatureService from 'src/app/service/feature.service';
 import { isSameFlag } from '../../../scripts/feature-flags';
-import { isBaselinedOutsideTest, recordDeprecation, shouldHandleDeprecationsThroughMock } from '../../_helper_/deprecations';
+import {
+    isBaselinedOutsideTest,
+    recordDeprecation,
+    shouldHandleDeprecationsThroughMock,
+    withBaselineUpdateHintOutsideTest,
+} from '../../_helper_/deprecations';
 
 global.activeFeatureFlags = global.activeFeatureFlags ?? [];
 
@@ -43,7 +48,11 @@ function triggerDeprecationOrThrow(majorFlag, message, options) {
     }
 
     // The production guard checks the silencing itself, after its once-per-message check.
-    productionTriggerDeprecationOrThrow.call(feature, majorFlag, message, options);
+    try {
+        productionTriggerDeprecationOrThrow.call(feature, majorFlag, message, options);
+    } catch (error) {
+        throw withBaselineUpdateHintOutsideTest(error);
+    }
 }
 
 Feature.triggerDeprecationOrThrow = triggerDeprecationOrThrow;

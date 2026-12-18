@@ -151,6 +151,9 @@ describe('extension deprecation baseline (e2e)', () => {
             const run = runJest({ V6_8_0_0: '1' });
 
             expect(run.stderr).toContain(`Tried to access deprecated functionality: ${stateMessage}`);
+            expect(run.stderr).toContain(
+                'DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=<extension> --target=6.8',
+            );
             expect(run.status).not.toBe(0);
         },
         JEST_TIMEOUT,

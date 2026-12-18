@@ -111,26 +111,41 @@ const ACCEPTED_OPTIONS = new Set([
 ]);
 
 /**
- * Adds the reporter that checks or rewrites the extension's own deprecation baseline at `baselinePath` to
- * `reporters`, and tells the Jest workers to check against it. The Administration's own config adds core's.
- * A shard of a full run writes the usages it needed to `DEPRECATION_BASELINE_SHARD_DIRECTORY`, relative to the
- * baseline's folder, for the stale check across all shards.
+ * The run of an extension's deprecation baseline this Jest run checks or rewrites, with the command whose update
+ * run rewrites its markings.
  *
  * @example
- * withDeprecationBaselineReporter(['default'], '/plugin/.shopware-admin-deprecation-baseline.json');
- * // ['default', ['<administration>/test/_helper_/deprecationBaselineReporter.js', { baselinePath, run, updateCommand, … }]]
+ * extensionBaselineRun(); // { run: 'major', updateCommand: '… --only=<extension> --target=6.8' }
  *
- * @param {import('jest').Config['reporters']} reporters
- * @param {string} baselinePath
- * @returns {import('jest').Config['reporters']}
+ * @returns {{ run: 'default' | 'major', updateCommand: string }}
  */
-function withDeprecationBaselineReporter(reporters, baselinePath) {
+function extensionBaselineRun() {
     const { createJiti } = require('jiti');
     const { isMajorRun, loadFeatureConfig, majorFlagsOf, versionOfFlag } = createJiti(import.meta.url)(
         fromAdministration('scripts', 'feature-flags.ts'),
     );
     const featureConfig = loadFeatureConfig();
     const run = isMajorRun(featureConfig, process.env) ? 'major' : 'default';
+
+    return { run, updateCommand: extensionUpdateCommand(run, versionOfFlag(majorFlagsOf(featureConfig)[0]).join('.')) };
+}
+
+/**
+ * Adds to `reporters` the reporter that checks or rewrites the markings of `baselineRun` in the extension's own
+ * deprecation baseline at `baselinePath`. The Administration's own config adds core's.
+ * A shard of a full run writes the usages it needed to `DEPRECATION_BASELINE_SHARD_DIRECTORY`, relative to the
+ * baseline's folder, for the stale check across all shards.
+ *
+ * @example
+ * withDeprecationBaselineReporter(['default'], baselinePath, extensionBaselineRun());
+ * // ['default', ['<administration>/test/_helper_/deprecationBaselineReporter.js', { baselinePath, run, updateCommand, … }]]
+ *
+ * @param {import('jest').Config['reporters']} reporters
+ * @param {string} baselinePath
+ * @param {{ run: 'default' | 'major', updateCommand: string }} baselineRun
+ * @returns {import('jest').Config['reporters']}
+ */
+function withDeprecationBaselineReporter(reporters, baselinePath, { run, updateCommand }) {
     const shardDirectory = process.env.DEPRECATION_BASELINE_SHARD_DIRECTORY;
 
     return [
@@ -140,7 +155,7 @@ function withDeprecationBaselineReporter(reporters, baselinePath) {
             {
                 baselinePath,
                 run,
-                updateCommand: extensionUpdateCommand(run, versionOfFlag(majorFlagsOf(featureConfig)[0]).join('.')),
+                updateCommand,
                 // A shard writes its used entries here, and `checkDeprecationBaselineShards.js` checks all shards together.
                 shardUsedEntriesDirectory: shardDirectory
                     ? path.resolve(path.dirname(baselinePath), shardDirectory)
@@ -303,7 +318,8 @@ export function shopwareAdminJest(options = {}) {
         useExtensionDeprecationBaseline,
     } = require('../test/_helper_/extensionDeprecationBaseline.js');
     const deprecationBaseline = findExtensionDeprecationBaseline(rootDir, administrationRoot);
-    useExtensionDeprecationBaseline(deprecationBaseline);
+    const deprecationBaselineRun = deprecationBaseline ? extensionBaselineRun() : undefined;
+    useExtensionDeprecationBaseline(deprecationBaseline, deprecationBaselineRun?.updateCommand);
 
     return {
         rootDir,
@@ -331,7 +347,11 @@ export function shopwareAdminJest(options = {}) {
         ...replaced,
 
         ...(deprecationBaseline && {
-            reporters: withDeprecationBaselineReporter(replaced.reporters ?? ['default'], deprecationBaseline),
+            reporters: withDeprecationBaselineReporter(
+                replaced.reporters ?? ['default'],
+                deprecationBaseline,
+                deprecationBaselineRun,
+            ),
         }),
 
         // Bare imports an extension does not install itself resolve from the Administration.

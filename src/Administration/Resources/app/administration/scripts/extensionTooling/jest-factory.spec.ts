@@ -38,17 +38,18 @@ function buildConfig(options: Record<string, unknown>, factoryFile = factoryPath
 
 /**
  * Builds a config like `buildConfig`, with `environment` added to the node process, and returns it with the
- * extension baseline the factory hands to the Jest workers.
+ * extension baseline and its update command the factory hands to the Jest workers.
  */
 function buildBaselineRun(
     options: Record<string, unknown>,
     environment: Record<string, string> = {},
-): { config: Config; workerBaseline: string | undefined } {
+): { config: Config; workerBaseline: string | undefined; workerUpdateCommand: string | undefined } {
     const probeScript = [
         `const { shopwareAdminJest } = await import(${JSON.stringify(pathToFileURL(factoryPath).href)});`,
         `const config = shopwareAdminJest(${JSON.stringify(options)});`,
         'const workerBaseline = process.env.SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE;',
-        'process.stdout.write(JSON.stringify({ config, workerBaseline }));',
+        'const workerUpdateCommand = process.env.SHOPWARE_ADMIN_EXTENSION_DEPRECATION_UPDATE_COMMAND;',
+        'process.stdout.write(JSON.stringify({ config, workerBaseline, workerUpdateCommand }));',
     ].join('\n');
 
     return JSON.parse(
@@ -65,7 +66,7 @@ function buildBaselineRun(
                 ...environment,
             },
         }),
-    ) as { config: Config; workerBaseline: string | undefined };
+    ) as { config: Config; workerBaseline: string | undefined; workerUpdateCommand: string | undefined };
 }
 
 /** Runs `buildConfig` and returns the error message it fails with. */
@@ -300,9 +301,13 @@ describe('extension-tooling jest factory', () => {
         it('checks the baseline beside the config and hands it to the workers', () => {
             writeFile(baselinePath, '{}');
 
-            const { config, workerBaseline } = buildBaselineRun({ rootDir: extensionRoot }, { V6_8_0_0: '1' });
+            const { config, workerBaseline, workerUpdateCommand } = buildBaselineRun(
+                { rootDir: extensionRoot },
+                { V6_8_0_0: '1' },
+            );
 
             expect(workerBaseline).toBe(baselinePath);
+            expect(workerUpdateCommand).toBe('composer admin:test-extensions -- --only=<extension> --target=6.8');
             expect(config.reporters).toEqual([
                 'default',
                 [

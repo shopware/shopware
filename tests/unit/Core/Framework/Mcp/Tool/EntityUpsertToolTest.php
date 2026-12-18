@@ -187,7 +187,7 @@ class EntityUpsertToolTest extends TestCase
         static::assertSame(['abc'], $result->data[0]['ids']);
     }
 
-    public function testDryRunReturnsErrorWhenUpsertThrows(): void
+    public function testDryRunRollsBackAndRethrowsWhenUpsertThrows(): void
     {
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('beginTransaction');
@@ -197,10 +197,10 @@ class EntityUpsertToolTest extends TestCase
         $repository->expects($this->once())->method('upsert')->willThrowException(new \RuntimeException('Constraint violation'));
 
         $tool = $this->createTool($repository, $connection);
-        $result = ($tool)('product', '[{"name": "Test"}]', true);
 
-        static::assertTrue($result->isError());
-        static::assertSame('Constraint violation', $result->error->message);
+        $this->expectExceptionObject(new \RuntimeException('Constraint violation'));
+
+        ($tool)('product', '[{"name": "Test"}]', true);
     }
 
     public function testRealUpsertDoesNotRollBack(): void
@@ -238,6 +238,34 @@ class EntityUpsertToolTest extends TestCase
         static::assertStringContainsString('unknown_entity', $result->error->message);
         static::assertStringContainsString('shopware://entities', $result->error->message);
         static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+    }
+
+    public function testKeepsTheRequestContextWithoutEnablingInheritance(): void
+    {
+        $requestContext = Context::createDefaultContext();
+        $seen = [];
+
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('upsert')->willReturnCallback(static function (array $data, Context $context) use (&$seen): void {
+            $seen[] = $context;
+
+            throw new \RuntimeException('stop after capturing the context');
+        });
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getRepository')->willReturn($repository);
+
+        $contextProvider = static::createStub(McpContextProvider::class);
+        $contextProvider->method('getContext')->willReturn($requestContext);
+
+        try {
+            (new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class)))('product', '{"name":"x"}', false);
+        } catch (\RuntimeException) {
+        }
+
+        static::assertSame([$requestContext], $seen);
+        static::assertFalse($requestContext->considerInheritance());
     }
 
     /**

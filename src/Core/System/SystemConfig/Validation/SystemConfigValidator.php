@@ -11,7 +11,10 @@ use Shopware\Core\System\SystemConfig\DTO\SystemConfigTab;
 use Shopware\Core\System\SystemConfig\Service\ConfigurationService;
 use Shopware\Core\System\SystemConfig\SystemConfigException;
 use Symfony\Component\Validator\Constraint;
-use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Constraints\Length;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Range;
+use Symfony\Component\Validator\Constraints\Type;
 
 /**
  * @internal
@@ -104,12 +107,12 @@ class SystemConfigValidator
     {
         /** @var array<string, callable(mixed): Constraint> $constraints */
         $constraints = [
-            'minLength' => static fn (mixed $ruleValue) => new Assert\Length(min: $ruleValue === null ? null : max(0, (int) $ruleValue)),
-            'maxLength' => static fn (mixed $ruleValue) => new Assert\Length(max: $ruleValue === null ? null : max(1, (int) $ruleValue)),
-            'min' => static fn (mixed $ruleValue) => new Assert\Range(min: $ruleValue),
-            'max' => static fn (mixed $ruleValue) => new Assert\Range(max: $ruleValue),
-            'dataType' => static fn (mixed $ruleValue) => new Assert\Type($ruleValue),
-            'required' => static fn (mixed $ruleValue) => new Assert\NotBlank(null, null, $allowNulls),
+            'minLength' => static fn (mixed $ruleValue): Length => new Length(min: $ruleValue === null ? null : max(0, (int) $ruleValue)),
+            'maxLength' => static fn (mixed $ruleValue): Length => new Length(max: $ruleValue === null ? null : max(1, (int) $ruleValue)),
+            'min' => static fn (mixed $ruleValue): Range => new Range(min: $ruleValue),
+            'max' => static fn (mixed $ruleValue): Range => new Range(max: $ruleValue),
+            'dataType' => static fn (mixed $ruleValue): Type => new Type($ruleValue),
+            'required' => static fn (mixed $ruleValue): NotBlank => new NotBlank(null, null, $allowNulls),
         ];
 
         $constraintsResult = [];

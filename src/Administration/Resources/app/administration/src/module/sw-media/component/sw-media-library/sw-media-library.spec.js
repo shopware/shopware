@@ -1,8 +1,10 @@
 /**
  * @sw-package discovery
  */
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import 'src/module/sw-media/mixin/media-grid-listener.mixin';
+
+let createdMedia = null;
 
 class Repository {
     constructor(entityName, amounts, total) {
@@ -20,6 +22,10 @@ class Repository {
     invocation = 0;
 
     lastUsedCriteria;
+
+    get() {
+        return Promise.resolve(createdMedia);
+    }
 
     search(criteria) {
         const desiredAmount = this.#amounts[this.invocation];
@@ -524,6 +530,45 @@ describe('src/module/sw-media/component/sw-media-library/index', () => {
         expect(wrapper.vm.mediaRepository.get).toHaveBeenCalledWith(refreshMediaItem.id, expect.any(Object));
         expect(wrapper.vm.items).not.toContainEqual(refreshMediaItem);
         expect(wrapper.vm.selectedItems).not.toContainEqual(refreshMediaItem);
+    });
+
+    /**
+     * The WebVTT copy of a linked SubRip file is created outside of the library and shown right away.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785462512
+     */
+    it('should list and select media that was created in the folder that is shown', async () => {
+        createdMedia = { id: 'created-media', getEntityName: () => 'media', mediaFolderId: null };
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const listedCount = wrapper.findAll('sw-media-entity-mapper-stub').length;
+
+        Shopware.Utils.EventBus.emit('sw-media-library-item-created', 'created-media');
+        await flushPromises();
+
+        expect(wrapper.findAll('sw-media-entity-mapper-stub')).toHaveLength(listedCount + 1);
+        expect(wrapper.emitted('update:selection').at(-1)).toEqual([[createdMedia]]);
+    });
+
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785462512
+     */
+    it('should select created media of another folder without listing it', async () => {
+        createdMedia = { id: 'created-media', getEntityName: () => 'media', mediaFolderId: 'other-folder' };
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const listedCount = wrapper.findAll('sw-media-entity-mapper-stub').length;
+
+        Shopware.Utils.EventBus.emit('sw-media-library-item-created', 'created-media');
+        await flushPromises();
+
+        expect(wrapper.findAll('sw-media-entity-mapper-stub')).toHaveLength(listedCount);
+        expect(wrapper.emitted('update:selection').at(-1)).toEqual([[createdMedia]]);
     });
 
     it('should show Add folder button when canCreateFolder is true', async () => {

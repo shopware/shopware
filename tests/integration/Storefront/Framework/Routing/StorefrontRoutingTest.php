@@ -228,7 +228,7 @@ class StorefrontRoutingTest extends TestCase
      */
     private function createSalesChannels(array $salesChannels): SalesChannelContext
     {
-        $salesChannels = array_map(function ($salesChannelData) {
+        $salesChannels = array_map(function (array $salesChannelData): array {
             $defaults = [
                 'typeId' => Defaults::SALES_CHANNEL_TYPE_STOREFRONT,
                 'accessKey' => AccessKeyHelper::generateAccessKey('sales-channel'),

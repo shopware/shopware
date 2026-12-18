@@ -127,8 +127,14 @@ class MediaApiService extends ApiService {
     }
 
     removeByTag(uploadTag) {
-        array.remove(this.uploads, (upload) => {
+        const removedUploads = array.remove(this.uploads, (upload) => {
             return upload.uploadTag === uploadTag;
+        });
+
+        removedUploads.forEach((task) => {
+            this.getListenerForTag(uploadTag).forEach((listener) => {
+                listener(this._createUploadEvent(UploadEvents.UPLOAD_CANCELED, uploadTag, { data: task }));
+            });
         });
     }
 
@@ -160,6 +166,15 @@ class MediaApiService extends ApiService {
             }
 
             task.running = true;
+            affectedListeners.forEach((listener) => {
+                listener(
+                    this._createUploadEvent(UploadEvents.UPLOAD_PROGRESS, tag, {
+                        targetId: task.targetId,
+                        loaded: 0,
+                        total: task.src?.size ?? 0,
+                    }),
+                );
+            });
 
             return this._startUpload(task, tag)
                 .then(() => {
@@ -316,6 +331,49 @@ class MediaApiService extends ApiService {
                 apiRoute,
                 JSON.stringify({
                     coverMediaId,
+                }),
+                {
+                    headers: this.getBasicHeaders(),
+                },
+            )
+            .then((response) => {
+                return ApiService.handleResponse(response);
+            });
+    }
+
+    convertCaptionFile(subRipMediaId) {
+        const apiRoute = `/_action/${this.getApiBasePath(subRipMediaId)}/convert-caption-file`;
+
+        return this.httpClient
+            .post(apiRoute, null, {
+                headers: this.getBasicHeaders(),
+            })
+            .then((response) => {
+                return ApiService.handleResponse(response);
+            });
+    }
+
+    getVideoCaptionFile(captionMediaId) {
+        const apiRoute = `/_action/${this.getApiBasePath(captionMediaId)}/video-caption-file`;
+
+        return this.httpClient
+            .get(apiRoute, {
+                responseType: 'text',
+                headers: this.getBasicHeaders(),
+            })
+            .then((response) => {
+                return ApiService.handleResponse(response);
+            });
+    }
+
+    assignVideoCaptions(videoId, captions) {
+        const apiRoute = `/_action/${this.getApiBasePath(videoId)}/video-captions`;
+
+        return this.httpClient
+            .post(
+                apiRoute,
+                JSON.stringify({
+                    captions,
                 }),
                 {
                     headers: this.getBasicHeaders(),

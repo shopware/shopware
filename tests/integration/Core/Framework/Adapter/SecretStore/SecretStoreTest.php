@@ -23,6 +23,23 @@ class SecretStoreTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
 
+    public function testIdentifiersAreCaseSensitiveAndSupportTheFullLength(): void
+    {
+        $store = new SecretStore(static::getContainer()->get(Connection::class), new SecretCipher(random_bytes(32)));
+        $purpose = 'app.totp-1';
+        $owner = 'User:admin_1';
+        $limit = str_repeat('x', 128);
+        $store->put($purpose, $owner, 'original');
+        $store->put(strtoupper($purpose), $owner, 'other-purpose');
+        $store->put($purpose, strtolower($owner), 'other-owner');
+        $store->put($limit, $limit, 'max-length');
+
+        static::assertSame('original', $store->get($purpose, $owner));
+        static::assertSame('other-purpose', $store->get(strtoupper($purpose), $owner));
+        static::assertSame('other-owner', $store->get($purpose, strtolower($owner)));
+        static::assertSame('max-length', $store->get($limit, $limit));
+    }
+
     public function testRotationPreservesValuesAndAllowsRetiringBothOldKeys(): void
     {
         $database = static::getContainer()->get(Connection::class);

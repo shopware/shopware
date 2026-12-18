@@ -72,6 +72,20 @@ class SecretCipherTest extends TestCase
         $rotating->decrypt('test', 'alice', $old->currentId, $value);
     }
 
+    public function testBase64LookingAppSecretAndDedicatedKeyUseDifferentBytes(): void
+    {
+        $text = base64_encode(random_bytes(32));
+        $fallback = new SecretCipher($text);
+        $dedicated = new SecretCipher('', $text);
+        static::assertNotSame($fallback->currentId, $dedicated->currentId);
+
+        $rotation = SecretCipher::forRotation('', base64_encode(random_bytes(32)), $text, $text);
+        $first = $fallback->encrypt('test', 'alice', 'from-app-secret');
+        $second = $dedicated->encrypt('test', 'bob', 'from-dedicated-key');
+        static::assertSame('from-app-secret', $rotation->decrypt('test', 'alice', $fallback->currentId, $first));
+        static::assertSame('from-dedicated-key', $rotation->decrypt('test', 'bob', $dedicated->currentId, $second));
+    }
+
     public function testPreviousApplicationSecretCanCoexistWithTheAutomaticFallback(): void
     {
         $appSecret = random_bytes(40);

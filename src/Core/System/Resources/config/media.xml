@@ -34,4 +34,18 @@
             <helpText lang="de-DE">Wählen Sie aus, ob das Objekt auf einer horizontalen Fläche, wie dem Boden, oder auf einer vertikalen Fläche, wie einer Wand, platziert ist.</helpText>
         </input-field>
     </card>
+
+    <card>
+        <title>Thumbnails</title>
+        <title lang="de-DE">Thumbnails</title>
+
+        <input-field type="bool">
+            <name>preferStoredThumbnails</name>
+            <defaultValue>false</defaultValue>
+            <label>Use stored thumbnails when remote thumbnails are enabled</label>
+            <label lang="de-DE">Gespeicherte Thumbnails verwenden, wenn Remote-Thumbnails aktiviert sind</label>
+            <helpText>If a media item has stored thumbnails (e.g. created via the external thumbnail API), they are delivered instead of generated remote thumbnail URLs.</helpText>
+            <helpText lang="de-DE">Wenn für eine Mediendatei gespeicherte Thumbnails vorhanden sind (z. B. über die API für externe Thumbnails erstellt), werden diese anstelle der generierten Remote-Thumbnail-URLs ausgeliefert.</helpText>
+        </input-field>
+    </card>
 </config>

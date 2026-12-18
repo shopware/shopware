@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Shopware\Core\Content\Media\Core\Application;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use League\Flysystem\FilesystemOperator;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailCollection;
@@ -17,6 +18,7 @@ use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
@@ -27,6 +29,8 @@ use Symfony\Contracts\Service\ResetInterface;
 #[Package('discovery')]
 class RemoteThumbnailLoader implements ResetInterface
 {
+    final public const CONFIG_PREFER_STORED_THUMBNAILS = 'core.media.preferStoredThumbnails';
+
     /**
      * @var ?array<string, array<array{media_thumbnail_size_id: string, width: string, height: string}>>
      */
@@ -42,6 +46,7 @@ class RemoteThumbnailLoader implements ResetInterface
         private readonly Connection $connection,
         private readonly FilesystemOperator $filesystem,
         private readonly ExtensionDispatcher $extensions,
+        private readonly SystemConfigService $systemConfigService,
         private readonly string $pattern = '',
         private readonly array $fallbackThumbnailSizes = []
     ) {
@@ -53,6 +58,9 @@ class RemoteThumbnailLoader implements ResetInterface
      *
      * Generates the thumbnails for the media entities according to the provided pattern and media thumbnail sizes.
      * The generated thumbnails will be assigned to the entities afterward.
+     *
+     * If `core.media.preferStoredThumbnails` is enabled, media with stored thumbnails get those instead,
+     * e.g. thumbnails created via the external thumbnail API.
      *
      * @param iterable<MediaEntity|PartialEntity> $media
      */
@@ -66,6 +74,10 @@ class RemoteThumbnailLoader implements ResetInterface
 
         $urls = $this->generator->generate($mapping);
 
+        $storedThumbnails = $this->systemConfigService->getBool(self::CONFIG_PREFER_STORED_THUMBNAILS)
+            ? $this->getStoredThumbnails(\array_keys($mapping))
+            : [];
+
         $mediaThumbnailSizes = $this->getMediaThumbnailSizes();
         $baseUrl = $this->getBaseUrl();
 
@@ -75,6 +87,12 @@ class RemoteThumbnailLoader implements ResetInterface
             }
 
             $mediaEntity->assign(['url' => $urls[$mediaEntity->getUniqueIdentifier()]]);
+
+            if (isset($storedThumbnails[$mediaEntity->getUniqueIdentifier()])) {
+                $mediaEntity->assign(['thumbnails' => $storedThumbnails[$mediaEntity->getUniqueIdentifier()]]);
+
+                continue;
+            }
 
             $mediaFolderId = $mediaEntity->get('mediaFolderId');
             $thumbnailSizes = $mediaThumbnailSizes[$mediaFolderId] ?? [];
@@ -141,6 +159,69 @@ class RemoteThumbnailLoader implements ResetInterface
         }
 
         return $mapped;
+    }
+
+    /**
+     * Loads the thumbnails stored in the database for the given media ids, with their urls generated like for local thumbnails.
+     * Thumbnails without a path are skipped, as no url can be generated for them.
+     *
+     * @param list<string> $mediaIds
+     *
+     * @return array<string, MediaThumbnailCollection>
+     */
+    private function getStoredThumbnails(array $mediaIds): array
+    {
+        /** @var list<array{id: string, media_id: string, media_thumbnail_size_id: ?string, width: string, height: string, path: string, created_at: string, updated_at: ?string}> $rows */
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT
+                LOWER(HEX(id)) AS id,
+                LOWER(HEX(media_id)) AS media_id,
+                LOWER(HEX(media_thumbnail_size_id)) AS media_thumbnail_size_id,
+                width,
+                height,
+                path,
+                created_at,
+                updated_at
+            FROM media_thumbnail
+            WHERE media_id IN (:mediaIds) AND path IS NOT NULL AND path != \'\'
+            ORDER BY width, height',
+            ['mediaIds' => Uuid::fromHexToBytesList($mediaIds)],
+            ['mediaIds' => ArrayParameterType::BINARY]
+        );
+
+        if ($rows === []) {
+            return [];
+        }
+
+        $grouped = [];
+        $mapping = [];
+        foreach ($rows as $row) {
+            $thumbnail = new MediaThumbnailEntity();
+            $thumbnail->assign([
+                'id' => $row['id'],
+                'mediaId' => $row['media_id'],
+                'mediaThumbnailSizeId' => $row['media_thumbnail_size_id'],
+                'width' => (int) $row['width'],
+                'height' => (int) $row['height'],
+                'path' => $row['path'],
+                'createdAt' => new \DateTimeImmutable($row['created_at']),
+                'updatedAt' => $row['updated_at'] !== null ? new \DateTimeImmutable($row['updated_at']) : null,
+            ]);
+
+            $grouped[$row['media_id']] ??= new MediaThumbnailCollection();
+            $grouped[$row['media_id']]->add($thumbnail);
+            $mapping[$row['id']] = UrlParams::fromThumbnail($thumbnail);
+        }
+
+        $urls = $this->generator->generate($mapping);
+
+        foreach ($grouped as $thumbnails) {
+            foreach ($thumbnails as $thumbnail) {
+                $thumbnail->assign(['url' => $urls[$thumbnail->getId()] ?? null]);
+            }
+        }
+
+        return $grouped;
     }
 
     /**

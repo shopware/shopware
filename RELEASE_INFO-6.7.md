@@ -57,9 +57,9 @@ Verify the user before sharing the one-time setup ticket privately.
 Configure the per-account limit for authenticator codes under `shopware.api.rate_limiter.oauth_mfa`.
 If you run multiple application servers, share the rate limiter cache and lock backend across them.
 
-When upgrading from 6.6 with MFA, upgrade directly to an MFA-capable release.
-After database migrations, run `bin/console system:secret-store:rotate` to import active and pending credentials without waiting for users to sign in.
-If `APP_SECRET` changed, pass its original 6.6 value as `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only for this command.
+When upgrading from 6.6 with MFA, keep `APP_SECRET` unchanged and upgrade directly to a release with local TOTP support.
+The database migration automatically moves active and pending pairings into the encrypted secret store.
+If `APP_SECRET` changed, pass its original 6.6 value as `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only to the process running the migrations.
 Follow the [upgrade procedure](adr/2026-12-17-local-administration-totp.md#upgrading-from-66) before resuming Administration traffic.
 
 ### Require local MFA by role

@@ -100,7 +100,7 @@ final class TotpSecrets implements LegacySecretImporter
         }
     }
 
-    // Both login and rotation hold the factor lock until the write and legacy cleanup commit.
+    // Login and bulk imports hold the factor lock until the write and legacy cleanup commit.
     private function importCredential(string $id, bool $pending, string $legacy): ?string
     {
         // Resolve the store before using sodium and never overwrite an existing pairing.

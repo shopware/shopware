@@ -16,6 +16,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Migration\V6_7\Migration1797590011ImportLegacyTotpSecrets;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -164,6 +165,26 @@ class LocalMfaTest extends TestCase
         static::assertArrayHasKey('access_token', $this->login(['totp' => $otp->now()]));
         static::assertNull($connection->fetchOne('SELECT legacy_secret FROM user_totp WHERE user_id = ?', [$id]));
         static::assertSame(1, (int) $connection->fetchOne('SELECT COUNT(*) FROM secret_store WHERE owner_id = ?', [$owner]));
+    }
+
+    public function testUpgradeMovesTheSecretBeforeLoginAndAcceptsTheExistingAuthenticator(): void
+    {
+        $connection = static::getContainer()->get(Connection::class);
+        $id = $connection->fetchOne('SELECT id FROM user WHERE username = \'admin\'');
+        $owner = Uuid::fromBytesToHex($id);
+        $otp = TOTP::generate();
+        $connection->insert('user_totp', [
+            'user_id' => $id,
+            'active' => 1,
+            'legacy_secret' => $this->encryptLegacySecret($owner, $otp->getSecret()),
+        ]);
+
+        (new Migration1797590011ImportLegacyTotpSecrets())->update($connection);
+
+        static::assertNull($connection->fetchOne('SELECT legacy_secret FROM user_totp WHERE user_id = ?', [$id]));
+        static::assertSame($otp->getSecret(), static::getContainer()->get(SecretStore::class)->get('administration.totp', $owner));
+        static::assertSame('mfa_required', $this->login([])['error']);
+        static::assertArrayHasKey('access_token', $this->login(['totp' => $otp->now()]));
     }
 
     public function testRotationImportsActiveAndPendingSecretsBeforeAnyLogin(): void

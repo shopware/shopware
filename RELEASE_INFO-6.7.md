@@ -724,6 +724,19 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### MCP feedback tool
+
+The Admin API MCP endpoint has a new tool, `shopware-mcp-feedback`, that is listed on the first `tools/list`.
+An agent that is stuck calls it to get an anonymised report and a link to a prefilled feedback form of the Shopware MCP team.
+The tool sends nothing: the user opens the link, reviews the form and submits it without an account.
+The form is a Google Form, and the link carries the report, so Google receives the report when the link is opened, before the form is submitted.
+The tool description and its result tell the agent to show the report to the user first and to say so.
+Ids, emails, URLs, hosts, IP addresses and long numbers are removed from the report on the shop.
+The report names the plugins and apps that own the tools involved, with their tools and toolsets, so the user sees these names before opening the link.
+
+Integrations with an MCP allowlist have to add the tool to be able to use it.
+Set `shopware.mcp.feedback_tool_enabled` to `false` to remove the tool.
+
 ### Translation source in the Admin API
 
 `GET /api/_action/translation/meta` returns the new object `source` with `package`, `releasePackage`, `useReleasePackage`, `enforced` and `selectable`.

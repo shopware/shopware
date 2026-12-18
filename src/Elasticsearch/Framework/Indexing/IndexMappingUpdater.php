@@ -53,7 +53,7 @@ class IndexMappingUpdater
                     'body' => $this->indexMappingProvider->build($definition, $context),
                 ]);
             } catch (BadRequest400Exception $exception) {
-                if (str_contains($exception->getMessage(), 'cannot be changed from type') || str_contains($exception->getMessage(), 'can\'t merge a non object mapping')) {
+                if (str_contains($exception->getMessage(), 'cannot be changed from type') || str_contains($exception->getMessage(), 'can\'t merge a non object mapping') || str_contains($exception->getMessage(), 'has not been configured in mappings')) {
                     $entitiesToReindex[] = $definition->getEntityDefinition()->getEntityName();
 
                     $exception = ElasticsearchProductException::cannotChangeFieldType($exception);

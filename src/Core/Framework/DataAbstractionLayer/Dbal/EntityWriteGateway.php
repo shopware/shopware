@@ -543,7 +543,6 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
         $primaryKeyColumns = [];
         foreach ($primaryKeys as $entity => $ids) {
             $columns = array_keys($ids[0]);
-            sort($columns);
             $primaryKeyColumns[$entity] = $columns;
 
             $indexed = [];
@@ -588,25 +587,26 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
         }
 
         if (\count($primaryKeyColumns) === 1) {
-            $column = $primaryKeyColumns[0];
-            if (!isset($row[$column]) || !\is_scalar($row[$column])) {
+            $value = $row[$primaryKeyColumns[0]] ?? null;
+            if (!\is_scalar($value)) {
                 return null;
             }
 
-            return (string) $row[$column];
+            return (string) $value;
         }
 
         $parts = [];
         foreach ($primaryKeyColumns as $column) {
-            if (!isset($row[$column]) || !\is_scalar($row[$column])) {
+            $value = $row[$column] ?? null;
+            if (!\is_scalar($value)) {
                 return null;
             }
 
-            $value = (string) $row[$column];
-            $parts[] = \strlen($value) . ':' . $value;
+            $stringValue = (string) $value;
+            $parts[] = \strlen($stringValue) . ':' . $stringValue;
         }
 
-        return implode('|', $parts);
+        return implode('', $parts);
     }
 
     private function getPlaceholders(int $columnCount, int $tupleCount): string

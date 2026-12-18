@@ -971,11 +971,14 @@ class PluginLifecycleServiceTest extends TestCase
         $oldContainer->set(KernelPluginLoader::class, new FakeKernelPluginLoader([['baseClass' => Plugin::class, 'active' => false]]));
 
         $kernelMock = static::createStub(Kernel::class);
-        // the first call reads the plugin dir before the reboot, the second one takes the rebooted container
-        $kernelMock->method('getContainer')->willReturn($oldContainer, $newContainer);
+        $kernelContainer = $oldContainer;
+        $kernelMock->method('getContainer')->willReturnCallback(static function () use (&$kernelContainer): Container {
+            return $kernelContainer;
+        });
         // Symfony 8 empties the old container on reboot
-        $kernelMock->method('reboot')->willReturnCallback(static function () use ($oldContainer): void {
+        $kernelMock->method('reboot')->willReturnCallback(static function () use (&$kernelContainer, $oldContainer, $newContainer): void {
             $oldContainer->reset();
+            $kernelContainer = $newContainer;
         });
         $oldContainer->set('kernel', $kernelMock);
 

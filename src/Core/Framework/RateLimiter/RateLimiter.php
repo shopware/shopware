@@ -24,6 +24,8 @@ class RateLimiter
 
     final public const OAUTH = 'oauth';
 
+    final public const OAUTH_MFA = 'oauth_mfa';
+
     final public const OAUTH_USER = 'oauth_user';
 
     final public const OAUTH_CLIENT = 'oauth_client';

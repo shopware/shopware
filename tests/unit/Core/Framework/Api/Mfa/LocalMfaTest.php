@@ -17,6 +17,7 @@ use Shopware\Core\Framework\Api\Mfa\MfaPolicy;
 use Shopware\Core\Framework\Api\Mfa\TotpAuthenticator;
 use Shopware\Core\Framework\Api\Mfa\TotpSecrets;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Clock\MockClock;
@@ -40,7 +41,6 @@ class LocalMfaTest extends TestCase
         $state = [
             'username' => 'alice',
             'active' => 0,
-            'retry_at' => 0,
             'reset_hash' => Hasher::hashSecretBinary($ticket),
             'reset_until' => $clock->now()->getTimestamp() + 900,
         ];
@@ -72,17 +72,13 @@ class LocalMfaTest extends TestCase
             'username' => 'alice',
             'active' => 1,
             'reset_hash' => null,
-            'attempts' => 4,
-            'retry_at' => 0,
             'last_step' => intdiv($now, 30) - 1,
             'legacy_secret' => $encrypted,
         ];
-        $connection->method('fetchAssociative')->willReturn($state, $state, array_replace($state, ['retry_at' => $now + 300]), $state);
+        $connection->method('fetchAssociative')->willReturn($state);
         $this->challenge($mfa, $id, [], 'mfa_required');
         $this->challenge($mfa, $id, ['totp' => $otp->at($now - 30)], 'mfa_invalid');
-        $this->challenge($mfa, $id, ['totp' => $otp->at($now)], 'mfa_throttled');
-        $clock->sleep(300);
-        $mfa->authenticate($id, ['totp' => $otp->at($now + 300)]);
+        $mfa->authenticate($id, ['totp' => $otp->at($now)]);
     }
 
     public function testSetupTicketIsBoundToItsPendingSeedAndExpiresAfterTenMinutes(): void
@@ -99,8 +95,6 @@ class LocalMfaTest extends TestCase
         $state = [
             'active' => 0,
             'reset_hash' => null,
-            'attempts' => 0,
-            'retry_at' => 0,
             'setup_hash' => Hasher::hashSecretBinary($ticket),
             'setup_until' => $now + 600,
             'legacy_pending' => $nonce . sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(
@@ -119,6 +113,7 @@ class LocalMfaTest extends TestCase
         });
         $confirm = ['mfa_action' => 'confirm', 'mfa_ticket' => $ticket, 'totp' => $otp->at($now + 599)];
         $this->challenge($mfa, $id, ['mfa_ticket' => 'wrong'] + $confirm, 'mfa_expired');
+        $this->challenge($mfa, $id, ['totp' => ''] + $confirm, 'mfa_invalid');
         $clock->sleep(599);
         $mfa->authenticate($id, $confirm);
         static::assertSame(['user_id' => Uuid::fromHexToBytes($id)], $revoked['refresh_token']);
@@ -202,7 +197,7 @@ class LocalMfaTest extends TestCase
         $logger = new NullLogger();
         $policy = new MfaPolicy($connection, $logger);
 
-        return new LocalMfa($connection, $clock, new TotpAuthenticator(), $secrets, $logger, $policy);
+        return new LocalMfa($connection, $clock, new TotpAuthenticator(), $secrets, static::createStub(RateLimiter::class), $logger, $policy);
     }
 
     /**

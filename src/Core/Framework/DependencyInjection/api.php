@@ -499,7 +499,15 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(MfaPolicy::class)
         ->args([service(Connection::class), service('logger')]);
     $services->set(LocalMfa::class)
-        ->args([service(Connection::class), service(ClockInterface::class), service(TotpAuthenticator::class), service(TotpSecrets::class), service('logger'), service(MfaPolicy::class)]);
+        ->args([
+            service(Connection::class),
+            service(ClockInterface::class),
+            service(TotpAuthenticator::class),
+            service(TotpSecrets::class),
+            service('shopware.rate_limiter'),
+            service('logger'),
+            service(MfaPolicy::class),
+        ]);
     $services->set(ResetMfaCommand::class)
         ->args([service(Connection::class), service(LocalMfa::class)])
         ->tag('console.command');

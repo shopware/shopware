@@ -269,7 +269,7 @@ async function searchAllPages(criteria: InstanceType<typeof Criteria>): Promise<
 /** @private */
 export async function findLinkedVideo(captionMediaId: string): Promise<LinkedVideo | null> {
     const criteria = new Criteria(1, PAGE_SIZE);
-    criteria.addFilter(Criteria.contains('mimeType', 'video/'));
+    criteria.addFilter(Criteria.prefix('mimeType', 'video/'));
     criteria.addFilter(Criteria.contains('metaData', captionMediaId));
 
     for (const video of await searchAllPages(criteria)) {
@@ -296,7 +296,7 @@ export async function findLinkedCaptionIds(mediaIds: string[]): Promise<Set<stri
     }
 
     const criteria = new Criteria(1, PAGE_SIZE);
-    criteria.addFilter(Criteria.contains('mimeType', 'video/'));
+    criteria.addFilter(Criteria.prefix('mimeType', 'video/'));
     criteria.addFilter(
         Criteria.multi(
             'OR',
@@ -320,7 +320,7 @@ export async function findLinkedCaptionIds(mediaIds: string[]): Promise<Set<stri
  */
 export async function searchVideos(term: string, page: number): Promise<MediaPage> {
     const criteria = new Criteria(page, PAGE_SIZE);
-    criteria.addFilter(Criteria.contains('mimeType', 'video/'));
+    criteria.addFilter(Criteria.prefix('mimeType', 'video/'));
     criteria.addSorting(Criteria.sort('fileName', 'ASC'));
 
     if (term !== '') {
@@ -351,7 +351,7 @@ export async function findVideosNamedLike(captionFileName: string): Promise<Enti
     }
 
     const criteria = new Criteria(1, PAGE_SIZE);
-    criteria.addFilter(Criteria.contains('mimeType', 'video/'));
+    criteria.addFilter(Criteria.prefix('mimeType', 'video/'));
     criteria.addFilter(Criteria.equalsAny('fileName', candidates));
     criteria.addSorting(Criteria.sort('fileName', 'ASC'));
 

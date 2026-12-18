@@ -140,6 +140,11 @@ return [
         // Contravariant widening so the filter also accepts PartialEntity media from partial listing loading
         preg_quote('The parameter $media of Shopware\Storefront\Framework\Twig\Extension\UrlEncodingTwigFilter#encodeMediaUrl() changed from', '/'),
 
+        // Contravariant widening: the event now also accepts the UserRecoveryStruct that replaces the
+        // deprecated user_recovery entity. Every existing caller keeps working, the entity arm is
+        // deprecated for v6.8.0 (see the #[ParameterTypeNarrowing] attribute on the constructor).
+        preg_quote('CHANGED: The parameter $userRecovery of Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent#__construct() changed from Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity', '/'),
+
         // Experimental MCP feature (gated behind the MCP_SERVER flag, all MCP classes are
         // @experimental stableVersion:v6.8.0). The MCP rate-limit route was split per API
         // scope, replacing the single RateLimiter::MCP constant with MCP_ADMIN_API /

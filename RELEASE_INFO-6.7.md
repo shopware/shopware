@@ -36,13 +36,13 @@ This also applies when the association is read through a to-one association, for
 
 ### Encrypted storage for credentials
 
-The web installer and `system:setup` generate a base64-encoded 32-byte `SHOPWARE_ENCRYPTION_KEY` for new configurations.
+The web installer and `system:setup` generate `SHOPWARE_ENCRYPTION_KEY` from 32 random bytes for new configurations.
 Keep it alongside your other deployment secrets and back it up separately from the database.
 The store requires the XChaCha20-Poly1305 functions in PHP's sodium extension.
 Installations without this key fall back to `APP_SECRET` and need a dedicated key if the fallback is shorter than 32 bytes.
 Follow the [rotation procedure](adr/2026-12-17-encrypted-secret-store.md) before changing keys.
 For the first switch to a dedicated key, `bin/console system:secret-store:rotate` reads the unchanged `APP_SECRET` automatically.
-When replacing a dedicated key, supply its previous base64 value only for the command.
+For other rotations, supply the former encryption key or application secret verbatim only for the command.
 
 ```sh
 SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_KEY" bin/console system:secret-store:rotate
@@ -55,7 +55,7 @@ Another administrator can reset a factor in Users & permissions, or an operator 
 Verify the user before sharing the one-time setup ticket privately.
 When upgrading from 6.6 with MFA, upgrade directly to an MFA-capable release.
 After database migrations, run `bin/console system:secret-store:rotate` to import active and pending credentials without waiting for users to sign in.
-If `APP_SECRET` changed, pass its original 6.6 value as `SHOPWARE_PREVIOUS_APP_SECRET` only for this command.
+If `APP_SECRET` changed, pass its original 6.6 value as `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only for this command.
 Follow the [upgrade procedure](adr/2026-12-17-local-administration-totp.md#upgrading-from-66) before resuming Administration traffic.
 
 ### Require local MFA by role

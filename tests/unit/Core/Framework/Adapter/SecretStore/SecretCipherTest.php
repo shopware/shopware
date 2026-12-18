@@ -37,15 +37,11 @@ class SecretCipherTest extends TestCase
         }
     }
 
-    public function testDedicatedKeyWorksWithoutThePreviousApplicationSecret(): void
+    public function testDedicatedKeyWorksWithoutAUsableFallback(): void
     {
         $key = base64_encode(random_bytes(32));
-        $cipher = new SecretCipher('', $key);
-        $value = $cipher->encrypt('test', 'alice', 'seed');
-        $rotating = SecretCipher::forRotation('', base64_encode(random_bytes(32)), $key);
-        static::assertSame('seed', $rotating->decrypt('test', 'alice', $cipher->currentId, $value));
-        $this->expectException(AdapterException::class);
-        new SecretCipher('too-short');
+        $rotating = SecretCipher::createForRotation($key, null, 'short');
+        static::assertSame((new SecretCipher($key))->currentId, $rotating->currentId);
     }
 
     public function testOnlyRotationCanDecryptFallbackValuesAfterSwitchingToADedicatedKey(): void
@@ -54,11 +50,11 @@ class SecretCipherTest extends TestCase
         $key = base64_encode(random_bytes(32));
         $old = new SecretCipher($appSecret);
         $value = $old->encrypt('test', 'alice', 'seed');
-        $rotating = SecretCipher::forRotation($appSecret, $key);
+        $rotating = SecretCipher::createForRotation($key, null, $appSecret);
         static::assertSame('seed', $rotating->decrypt('test', 'alice', $old->currentId, $value));
 
         $this->expectException(AdapterException::class);
-        (new SecretCipher($appSecret, $key))->decrypt('test', 'alice', $old->currentId, $value);
+        (new SecretCipher($key))->decrypt('test', 'alice', $old->currentId, $value);
     }
 
     public function testExplicitPreviousKeyDisablesAutomaticFallback(): void
@@ -66,53 +62,40 @@ class SecretCipherTest extends TestCase
         $appSecret = random_bytes(40);
         $old = new SecretCipher($appSecret);
         $value = $old->encrypt('test', 'alice', 'seed');
-        $rotating = SecretCipher::forRotation($appSecret, base64_encode(random_bytes(32)), base64_encode(random_bytes(32)));
+        $rotating = SecretCipher::createForRotation(random_bytes(32), random_bytes(32), $appSecret);
 
         $this->expectException(AdapterException::class);
         $rotating->decrypt('test', 'alice', $old->currentId, $value);
     }
 
-    public function testBase64LookingAppSecretAndDedicatedKeyUseDifferentBytes(): void
+    public function testKeyMaterialIsAlwaysUsedVerbatim(): void
     {
-        $text = base64_encode(random_bytes(32));
-        $fallback = new SecretCipher($text);
-        $dedicated = new SecretCipher('', $text);
-        static::assertNotSame($fallback->currentId, $dedicated->currentId);
-
-        $rotation = SecretCipher::forRotation('', base64_encode(random_bytes(32)), $text, $text);
-        $first = $fallback->encrypt('test', 'alice', 'from-app-secret');
-        $second = $dedicated->encrypt('test', 'bob', 'from-dedicated-key');
-        static::assertSame('from-app-secret', $rotation->decrypt('test', 'alice', $fallback->currentId, $first));
-        static::assertSame('from-dedicated-key', $rotation->decrypt('test', 'bob', $dedicated->currentId, $second));
-    }
-
-    public function testPreviousApplicationSecretCanCoexistWithTheAutomaticFallback(): void
-    {
-        $appSecret = random_bytes(40);
-        $former = random_bytes(40);
-        $rotating = SecretCipher::forRotation($appSecret, base64_encode(random_bytes(32)), previousAppSecret: $former);
-        foreach ([$appSecret, $former] as $root) {
-            $old = new SecretCipher($root);
-            $value = $old->encrypt('test', 'alice', 'seed');
-            static::assertSame('seed', $rotating->decrypt('test', 'alice', $old->currentId, $value));
-        }
+        $raw = random_bytes(32);
+        $text = base64_encode($raw);
+        $old = new SecretCipher($text);
+        static::assertNotSame((new SecretCipher($raw))->currentId, $old->currentId);
+        $value = $old->encrypt('test', 'alice', 'seed');
+        $explicit = SecretCipher::createForRotation(random_bytes(32), $text, 'short');
+        $fallback = SecretCipher::createForRotation(random_bytes(32), null, $text);
+        static::assertSame('seed', $explicit->decrypt('test', 'alice', $old->currentId, $value));
+        static::assertSame('seed', $fallback->decrypt('test', 'alice', $old->currentId, $value));
     }
 
     public function testEmptyPreviousKeyDoesNotFallBack(): void
     {
         $this->expectException(AdapterException::class);
-        SecretCipher::forRotation(random_bytes(32), base64_encode(random_bytes(32)), '');
+        SecretCipher::createForRotation(random_bytes(32), '', random_bytes(32));
     }
 
     public function testEmptyCurrentKeyDoesNotFallBack(): void
     {
         $this->expectException(AdapterException::class);
-        new SecretCipher(random_bytes(32), '');
+        new SecretCipher('');
     }
 
-    public function testInvalidKeyDoesNotFallBack(): void
+    public function testShortKeyDoesNotFallBack(): void
     {
         $this->expectException(AdapterException::class);
-        new SecretCipher(random_bytes(32), 'invalid');
+        SecretCipher::createForRotation('too-short', null, random_bytes(32));
     }
 }

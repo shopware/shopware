@@ -190,7 +190,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     $parameters = $containerConfigurator->parameters();
-    $parameters->set('env(SHOPWARE_ENCRYPTION_KEY)', null);
+    $parameters->set('env(SHOPWARE_ENCRYPTION_KEY)', env('APP_SECRET'));
     $parameters->set('env(SHOPWARE_PREVIOUS_ENCRYPTION_KEY)', null);
 
     $parameters->set('shopware.slug.config', [
@@ -1018,17 +1018,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ]);
 
     $services->set(SecretCipher::class)
-        ->args([env('APP_SECRET'), env('SHOPWARE_ENCRYPTION_KEY')]);
+        ->args([env('SHOPWARE_ENCRYPTION_KEY')]);
     $services->set(SecretStore::class)
         ->args([service(Connection::class), service(SecretCipher::class)]);
 
     $rotationCipher = inline_service(SecretCipher::class)
-        ->factory([SecretCipher::class, 'forRotation'])
+        ->factory([SecretCipher::class, 'createForRotation'])
         ->args([
-            env('APP_SECRET'),
             env('SHOPWARE_ENCRYPTION_KEY'),
             env('SHOPWARE_PREVIOUS_ENCRYPTION_KEY'),
-            env('default::SHOPWARE_PREVIOUS_APP_SECRET'),
+            env('APP_SECRET'),
         ]);
     $services->set(RotateSecretsCommand::class)
         ->args([

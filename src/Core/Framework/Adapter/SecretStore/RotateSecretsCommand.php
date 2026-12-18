@@ -19,13 +19,9 @@ use Symfony\Component\Console\Output\OutputInterface;
         Legacy credentials are imported even when the current encryption key stays the same.
         To rotate the key, configure the new SHOPWARE_ENCRYPTION_KEY before running this command.
         For the first switch from an unchanged APP_SECRET, run <info>%command.full_name%</info>.
-        When replacing a dedicated key, supply its previous base64 value only for this command.
+        For any other rotation, supply the former encryption key or APP_SECRET verbatim only for this command.
 
             <info>SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_KEY" %command.full_name%</info>
-
-        If APP_SECRET changed since the legacy credentials were written, pass its former raw value only for this run.
-
-            <info>SHOPWARE_PREVIOUS_APP_SECRET="$OLD_APP_SECRET" %command.full_name%</info>
         HELP,
 )]
 final class RotateSecretsCommand extends Command

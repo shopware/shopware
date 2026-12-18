@@ -193,7 +193,7 @@ class AdapterException extends HttpException
      */
     public static function invalidSecretKey(): self
     {
-        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, self::SECRET_STORE_INVALID_KEY, 'Configure a base64-encoded 32-byte encryption key or a sufficiently long application secret.');
+        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, self::SECRET_STORE_INVALID_KEY, 'Secret store keys must each contain at least 32 bytes.');
     }
 
     /**

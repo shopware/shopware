@@ -72,7 +72,12 @@ export type ActionEntry = {
     scripts: string[];
 };
 
-export type Inventory = { workflows: WorkflowEntry[]; actions: ActionEntry[] };
+export type Inventory = {
+    workflows: WorkflowEntry[];
+    actions: ActionEntry[];
+    /** The version a pinned commit stands for, keyed `action@commit`, from the comment after the pin. */
+    versions?: Record<string, string>;
+};
 
 export type InventoryChanges = { added: string[]; removed: string[]; changed: string[] };
 
@@ -189,29 +194,44 @@ export function parseCompositeAction(path: string, source: string): ActionEntry 
     };
 }
 
+const VERSION_COMMENT = /uses:\s*["']?([\w./-]+@[0-9a-f]{40})["']?[ \t]+#[ \t]*(\S+)/g;
+
+/** The version named in the comment after each pinned action, keyed `action@commit`. */
+export function readVersionLabels(source: string): Record<string, string> {
+    return Object.fromEntries([...source.matchAll(VERSION_COMMENT)].map((match) => [match[1], match[2]]));
+}
+
 export function collectInventory(checkout: string): Inventory {
     const workflowDirectory = join(checkout, '.github/workflows');
     const actionDirectory = join(checkout, '.github/actions');
 
-    const workflows = existsSync(workflowDirectory)
+    const workflowSources = existsSync(workflowDirectory)
         ? readdirSync(workflowDirectory)
               .filter((file) => /\.ya?ml$/.test(file))
               .sort()
-              .map((file) => parseWorkflow(file, readFileSync(join(workflowDirectory, file), 'utf8')))
+              .map((file) => ({ file, source: readFileSync(join(workflowDirectory, file), 'utf8') }))
         : [];
-
-    const actions = existsSync(actionDirectory)
+    const actionSources = existsSync(actionDirectory)
         ? readdirSync(actionDirectory)
               .sort()
               .flatMap((directory) =>
                   ['action.yml', 'action.yaml']
                       .map((file) => join(actionDirectory, directory, file))
                       .filter((file) => existsSync(file))
-                      .map((file) => parseCompositeAction(`.github/actions/${directory}`, readFileSync(file, 'utf8'))),
+                      .map((file) => ({
+                          path: `.github/actions/${directory}`,
+                          source: readFileSync(file, 'utf8'),
+                      })),
               )
         : [];
+    const workflows = workflowSources.map(({ file, source }) => parseWorkflow(file, source));
+    const actions = actionSources.map(({ path, source }) => parseCompositeAction(path, source));
+    const versions = Object.assign(
+        {},
+        ...[...workflowSources, ...actionSources].map(({ source }) => readVersionLabels(source)),
+    ) as Record<string, string>;
 
-    return { workflows, actions };
+    return { workflows, actions, versions };
 }
 
 /** What differs between two inventories, as `file` for workflows and actions and `file#job` for jobs. */

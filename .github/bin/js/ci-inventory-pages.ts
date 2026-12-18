@@ -41,6 +41,10 @@ export type Notes = {
      * Only for a job that decides something itself, such as which label to set, not for one that runs a tool and reports its result.
      */
     flows?: Record<string, string[]>;
+    /** The decision a composite action takes, as the lines of a Mermaid flowchart, keyed by the path of the action. */
+    actionFlows?: Record<string, string[]>;
+    /** What each action from outside does, keyed by the action without its version. */
+    externalActions?: Record<string, string>;
     /** Descriptions for job ids that mean the same in every workflow, keyed by job id. */
     sharedJobs: Record<string, string>;
     /**
@@ -58,7 +62,12 @@ export type Notes = {
     findings?: Finding[];
 };
 
-export type NoteGaps = { undescribedWorkflows: string[]; undescribedJobs: string[]; unknownNotes: string[] };
+export type NoteGaps = {
+    undescribedWorkflows: string[];
+    undescribedJobs: string[];
+    undescribedActions: string[];
+    unknownNotes: string[];
+};
 
 export type HistoryClasses = {
     disabled: RunHistory[];
@@ -106,13 +115,19 @@ export function findNoteGaps(inventory: Inventory, notes: Notes): NoteGaps {
     const jobKeys = inventory.workflows.flatMap((workflow) => workflow.jobs.map((job) => `${workflow.file}#${job.id}`));
     const files = inventory.workflows.map((workflow) => workflow.file);
 
+    const external = [...collectActionUses(inventory).keys()].filter((name) => !name.startsWith('./')).sort();
+    const paths = inventory.actions.map((action) => action.path);
+
     return {
         undescribedWorkflows: files.filter((file) => !(file in notes.workflows)),
+        undescribedActions: external.filter((name) => !(name in (notes.externalActions ?? {}))),
         undescribedJobs: jobKeys.filter((key) => !(key in notes.jobs) && !(key.split('#')[1] in notes.sharedJobs)),
         unknownNotes: [
             ...Object.keys(notes.workflows).filter((file) => !files.includes(file)),
             ...Object.keys(notes.jobs).filter((key) => !jobKeys.includes(key)),
             ...Object.keys(notes.flows ?? {}).filter((key) => !jobKeys.includes(key)),
+            ...Object.keys(notes.actionFlows ?? {}).filter((path) => !paths.includes(path)),
+            ...Object.keys(notes.externalActions ?? {}).filter((name) => !external.includes(name)),
         ].sort(),
     };
 }
@@ -750,7 +765,24 @@ function collectActionUses(inventory: Inventory): Map<string, ActionUse[]> {
     return uses;
 }
 
+/** The organisation whose own actions are listed apart from those of third parties. */
+const OWNER = 'shopware';
+
+const count = (number: number, noun: string): string => `${number} ${noun}${number === 1 ? '' : 's'}`;
+
+/** A comment that names a branch says nothing about the pinned commit, so only a version number counts. */
+const versionLabel = (comment: string | undefined): string | undefined =>
+    comment !== undefined && /^v?\d/.test(comment) ? comment : undefined;
+
 const isCommitHash = (ref: string): boolean => /^[0-9a-f]{40}$/.test(ref);
+
+const flowDiagram = (flow: string[]): string[] => [
+    '```mermaid',
+    'flowchart TD',
+    ...flow.map((line) => `    ${line}`),
+    '```',
+    '',
+];
 
 export function renderActionsPage(inventory: Inventory, notes: Notes): string {
     const uses = collectActionUses(inventory);
@@ -759,6 +791,50 @@ export function renderActionsPage(inventory: Inventory, notes: Notes): string {
         .sort(([left], [right]) => left.localeCompare(right));
     const refsOf = (entries: ActionUse[]): string[] => [...new Set(entries.map((entry) => entry.ref))].sort();
     const usersOf = (entries: ActionUse[]): string[] => [...new Set(entries.map((entry) => entry.user))].sort();
+    const label = (name: string, ref: string): string =>
+        isCommitHash(ref) ? (versionLabel(inventory.versions?.[`${name}@${ref}`]) ?? ref.slice(0, 7)) : ref;
+    /** The versions of an action with the number of places each is used at, the most used first. */
+    const versionsOf = (name: string, entries: ActionUse[]): { version: string; places: number; pinned: boolean }[] =>
+        refsOf(entries)
+            .map((ref) => ({
+                version: label(name, ref),
+                places: entries.filter((entry) => entry.ref === ref).length,
+                pinned: isCommitHash(ref),
+            }))
+            .sort((left, right) => right.places - left.places || left.version.localeCompare(right.version));
+    const describeUsers = (entries: ActionUse[]): string => {
+        const users = usersOf(entries);
+        const jobs = users.filter((user) => user.includes('#'));
+        const workflows = new Set(jobs.map((job) => job.split('#')[0])).size;
+        const actions = users.length - jobs.length;
+
+        return users.length <= 3
+            ? users.map((user) => `\`${user}\``).join('<br>')
+            : [
+                  jobs.length === 0 ? '' : `${count(jobs.length, 'job')} in ${count(workflows, 'workflow')}`,
+                  actions === 0 ? '' : count(actions, 'composite action'),
+              ]
+                  .filter((part) => part !== '')
+                  .join(', ');
+    };
+    const table = (rows: [string, ActionUse[]][]): string[] => [
+        '| Action | What it does | Version | Used by |',
+        '| --- | --- | --- | --- |',
+        ...rows.map(([name, entries]) => {
+            const versions = versionsOf(name, entries);
+            const cell = versions
+                .map(
+                    ({ version, places, pinned }) =>
+                        `\`${version}\`${pinned ? '' : ', not pinned'}${versions.length > 1 ? ` (${places})` : ''}`,
+                )
+                .join('<br>');
+
+            return `| \`${name}\` | ${notes.externalActions?.[name] ?? NOT_ESTABLISHED} | ${cell} | ${describeUsers(entries)} |`;
+        }),
+        '',
+    ];
+    const own = external.filter(([name]) => name.startsWith(`${OWNER}/`));
+    const foreign = external.filter(([name]) => !name.startsWith(`${OWNER}/`));
     const mutable = external.filter(([, entries]) => refsOf(entries).some((ref) => !isCommitHash(ref)));
     const split = external.filter(([, entries]) => refsOf(entries).length > 1);
     const lines = [
@@ -774,6 +850,7 @@ export function renderActionsPage(inventory: Inventory, notes: Notes): string {
 
     for (const action of inventory.actions) {
         const users = usersOf(uses.get(`./${action.path}`) ?? []);
+        const flow = notes.actionFlows?.[action.path];
 
         lines.push(`### ${action.name} (\`${action.path}\`)`, '');
         lines.push(action.description.replaceAll('\n', ' ') || NOT_ESTABLISHED, '');
@@ -785,11 +862,23 @@ export function renderActionsPage(inventory: Inventory, notes: Notes): string {
             lines.push(`- Scripts: ${code(action.scripts)}`);
         }
         lines.push('');
+        if (flow !== undefined) {
+            lines.push(...flowDiagram(flow));
+        }
     }
 
     lines.push(
         '## Actions from outside',
         '',
+        'What each one does, the version it is used at and who uses it.',
+        'A version in brackets counts the places it is used at.',
+        '',
+        `### From ${OWNER}`,
+        '',
+        ...(own.length === 0 ? ['None.', ''] : table(own)),
+        '### From third parties',
+        '',
+        ...(foreign.length === 0 ? ['None.', ''] : table(foreign)),
         '### Not pinned to a commit',
         '',
         'A branch or tag can move, so the code that runs can change without any change in this repository.',
@@ -797,15 +886,19 @@ export function renderActionsPage(inventory: Inventory, notes: Notes): string {
         ...(mutable.length === 0
             ? ['None.']
             : mutable.map(
-                  ([name, entries]) =>
-                      `- \`${name}\` at ${code(refsOf(entries).filter((ref) => !isCommitHash(ref)))}, used by ${code(usersOf(entries))}`,
+                  ([name, entries]) => `- \`${name}\` at ${code(refsOf(entries).filter((ref) => !isCommitHash(ref)))}`,
               )),
         '',
         '### Used at several versions',
         '',
         ...(split.length === 0
             ? ['None.']
-            : split.map(([name, entries]) => `- \`${name}\`: ${refsOf(entries).length} different pins`)),
+            : split.map(
+                  ([name, entries]) =>
+                      `- \`${name}\`: ${versionsOf(name, entries)
+                          .map(({ version, places }) => `\`${version}\` in ${count(places, 'place')}`)
+                          .join(', ')}`,
+              )),
         '',
     );
 

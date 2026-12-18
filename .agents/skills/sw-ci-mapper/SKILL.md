@@ -86,6 +86,11 @@ Map each of them as a target of its own, they are private, so the boundaries bel
    - `history`: every workflow registered in the repository with its state, run count and last run, from `gh api repos/<owner>/<repo>/actions/workflows` and the latest run of each.
      Include the ones whose file is not in the checkout.
      A workflow file that exists is not a workflow that runs, and this is how missing automation on a mirror shows up.
+   - `externalActions`: what each action from outside does, in one sentence, keyed by the action without its version.
+     Read the `description` of its `action.yml` instead of guessing from the name, and say what it is used for here when that is narrower.
+     An action whose file cannot be found is a finding: the job that uses it fails.
+   - `actionFlows`: a decision diagram for a composite action of the repository that holds logic of its own, keyed by its path, written like the `flows` of a job.
+     An action that only wraps a tool gets none.
    - `shortcuts`: for each job output that lets a workflow skip jobs, the words that complete "A pull request that ...", keyed by the output name, such as `docs_only`.
      Without it the diagram reads "sets `<output>`": read the job that sets the output and say what kind of change it stands for.
    - `staleAfterDays`: 90 unless the user names another threshold.
@@ -116,11 +121,11 @@ Map each of them as a target of its own, they are private, so the boundaries bel
    - `<target>-workflows.md`, the workflows inventory: every workflow by group with its purpose, triggers, path filters, last run and jobs.
    - `<target>-jobs.md`, the jobs inventory: an index with one row per job name, then every job once with its description and the condition it runs under.
      A condition longer than 300 characters is not printed, the page points at the workflow file.
-   - `<target>-actions.md`, the actions inventory: every composite action of the repository with the jobs that use it, and the actions from outside that are not pinned to a commit or used at several versions.
+   - `<target>-actions.md`, the actions inventory: every composite action of the repository with the jobs that use it, with its decision diagram when it has one, and every action from outside with what it does, its version and its users, those of the organisation apart from the third parties.
      An action from outside that is pinned to one commit is not listed, it needs no decision.
 
    The command prints what the notes miss and what they describe without a file.
-   Go back to step 4 until `undescribedWorkflows` and `undescribedJobs` are empty or every remaining entry is a deliberate "purpose not established", and remove the `unknownNotes`.
+   Go back to step 4 until `undescribedWorkflows`, `undescribedJobs` and `undescribedActions` are empty or every remaining entry is a deliberate "purpose not established", and remove the `unknownNotes`.
    Do not edit the rendered pages by hand, change the notes or the script.
 
    The command also writes `diagrams/` into the output directory: one `.mmd` file per diagram, named `<page>-<number>` in page order, and `mermaid.json`, the drawing style.

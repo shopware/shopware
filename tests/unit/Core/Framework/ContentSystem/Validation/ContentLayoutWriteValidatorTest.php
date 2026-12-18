@@ -513,7 +513,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
     {
         $validator = $this->validator();
 
-        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'list of association paths', 'array'));
+        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType('rootAssociations', 'list of association paths', 'array'));
 
         $validator->preValidate($this->event([$this->layoutCreate(['root_source' => 'product', 'root_associations' => $written])]));
     }
@@ -525,7 +525,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
         $command = $this->layoutUpdate(['root_associations' => '["manufacturer"]']);
         $validator = $this->validator(writeOutcome: $this->storedRecord($command, 'product', rootAssociations: $stored));
 
-        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'list of association paths', 'array'));
+        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType('rootAssociations', 'list of association paths', 'array'));
 
         $validator->preValidate($this->event([$command]));
     }
@@ -581,7 +581,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
             $writeOutcome ?? new WriteOutcome(static::createStub(RowLoader::class)),
             $this->cleanMappingValidator(),
             new RootAssociationResolver($registry, static::createStub(DefinitionInstanceRegistry::class), static::createStub(SalesChannelDefinitionInstanceRegistry::class)),
-            new RootAssociationPathRule(),
+            new StoredTreeCodec(new StoredElementCodec(static::createStub(DataLoaderConfigSerializerProvider::class)), new RootAssociationPathRule()),
         );
     }
 

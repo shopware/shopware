@@ -925,7 +925,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(WriteOutcome::class),
             service(StoredMappingValidator::class),
             service(RootAssociationResolver::class),
-            service(RootAssociationPathRule::class),
+            service(StoredTreeCodec::class),
         ])
         ->tag('kernel.event_subscriber');
 

@@ -117,7 +117,7 @@ final class StoredTreeCodec
             throw ContentSystemException::invalidFieldValueType('rootAssociations', 'list of association paths', 'object');
         }
 
-        $rootAssociations = Json::decodeToList($json);
+        $rootAssociations = Json::decodeToList($json, allowEmpty: false);
 
         if (!$this->rootAssociationPathRule->isValidList($rootAssociations)) {
             throw ContentSystemException::invalidFieldValueType('rootAssociations', 'list of association paths', get_debug_type($rootAssociations));

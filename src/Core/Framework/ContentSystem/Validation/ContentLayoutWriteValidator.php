@@ -4,10 +4,10 @@ namespace Shopware\Core\Framework\ContentSystem\Validation;
 
 use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteContext;
-use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
@@ -16,7 +16,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValida
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Validator\ConstraintViolation;
@@ -50,7 +49,7 @@ class ContentLayoutWriteValidator implements EventSubscriberInterface
         private readonly WriteOutcome $writeOutcome,
         private readonly StoredMappingValidator $mappingValidator,
         private readonly RootAssociationResolver $rootAssociationResolver,
-        private readonly RootAssociationPathRule $rootAssociationPathRule,
+        private readonly StoredTreeCodec $storedTreeCodec,
     ) {
     }
 
@@ -179,17 +178,7 @@ class ContentLayoutWriteValidator implements EventSubscriberInterface
             throw ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'string', get_debug_type($json));
         }
 
-        if (str_starts_with(ltrim($json), '{')) {
-            throw ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'list of association paths', 'object');
-        }
-
-        $paths = Json::decodeToList($json, allowEmpty: false);
-
-        if (!$this->rootAssociationPathRule->isValidList($paths)) {
-            throw ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'list of association paths', get_debug_type($paths));
-        }
-
-        return $paths;
+        return $this->storedTreeCodec->decodeRootAssociationsJson($json);
     }
 
     /**

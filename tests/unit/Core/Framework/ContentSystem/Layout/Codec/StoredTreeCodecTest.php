@@ -13,6 +13,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\UtilException;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfig;
 
 /**
@@ -177,6 +178,14 @@ class StoredTreeCodecTest extends TestCase
         $this->expectExceptionObject(ContentSystemException::invalidFieldValueType('rootAssociations', 'list of association paths', $given));
 
         $this->codec()->decodeRootAssociationsJson($json);
+    }
+
+    #[TestDox('rejects an empty stored root associations string instead of reading it as an empty list')]
+    public function testDecodeRootAssociationsJsonRejectsAnEmptyString(): void
+    {
+        $this->expectException(UtilException::class);
+
+        $this->codec()->decodeRootAssociationsJson('');
     }
 
     private function codec(): StoredTreeCodec

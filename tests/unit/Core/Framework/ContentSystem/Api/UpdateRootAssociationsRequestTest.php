@@ -5,11 +5,13 @@ namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Api;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutUpdateRootAssociationsRequest;
 use Shopware\Core\Framework\ContentSystem\Api\UpdateRootAssociationsRequest;
 use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationListValidator;
 use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException;
+use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
+use Symfony\Component\Serializer\Serializer;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -19,50 +21,60 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
  */
 #[Package('framework')]
 #[CoversClass(UpdateRootAssociationsRequest::class)]
-#[CoversClass(ContentLayoutUpdateRootAssociationsRequest::class)]
 class UpdateRootAssociationsRequestTest extends TestCase
 {
+    public function testRequiresTheRootAssociationList(): void
+    {
+        try {
+            (new Serializer([new ObjectNormalizer()]))->denormalize([], UpdateRootAssociationsRequest::class);
+            static::fail(UpdateRootAssociationsRequest::class . ' was built without a rootAssociations list');
+        } catch (MissingConstructorArgumentsException $exception) {
+            static::assertContains('rootAssociations', $exception->getMissingConstructorArguments());
+        }
+    }
+
     /**
-     * @return iterable<string, array{object}>
+     * @return iterable<string, array{UpdateRootAssociationsRequest}>
      */
     public static function edits(): iterable
     {
-        yield 'draft request that only adds' => [new UpdateRootAssociationsRequest([], add: ['cover'])];
-        yield 'draft request that only removes' => [new UpdateRootAssociationsRequest(['cover'], remove: ['cover'])];
-        yield 'persisted request that only adds' => [new ContentLayoutUpdateRootAssociationsRequest(add: ['cover'])];
-        yield 'persisted request that only removes' => [new ContentLayoutUpdateRootAssociationsRequest(remove: ['cover'])];
+        yield 'request that only adds' => [new UpdateRootAssociationsRequest([], add: ['cover'])];
+        yield 'request that only removes' => [new UpdateRootAssociationsRequest(['cover'], remove: ['cover'])];
     }
 
     #[DataProvider('edits')]
-    public function testAcceptsAnEditWithOnePath(object $request): void
+    public function testAcceptsAnEditWithOnePath(UpdateRootAssociationsRequest $request): void
     {
         static::assertCount(0, $this->validator()->validate($request));
     }
 
-    /**
-     * @return iterable<string, array{object}>
-     */
-    public static function emptyEdits(): iterable
+    public function testRefusesAnEditWithoutAPathToAddOrRemove(): void
     {
-        yield 'draft request' => [new UpdateRootAssociationsRequest(['cover'])];
-        yield 'persisted request' => [new ContentLayoutUpdateRootAssociationsRequest()];
-    }
-
-    #[DataProvider('emptyEdits')]
-    public function testRefusesAnEditWithoutAPathToAddOrRemove(object $request): void
-    {
-        $violations = $this->validator()->validate($request);
+        $violations = $this->validator()->validate(new UpdateRootAssociationsRequest(['cover']));
 
         static::assertCount(1, $violations);
         static::assertSame('add', $violations->get(0)->getPropertyPath());
     }
 
-    public function testRefusesAMalformedPathToAdd(): void
+    /**
+     * @return iterable<string, array{UpdateRootAssociationsRequest, non-empty-string}>
+     */
+    public static function malformedPaths(): iterable
     {
-        $violations = $this->validator()->validate(new ContentLayoutUpdateRootAssociationsRequest(add: ['cover..media']));
+        yield 'path to add' => [new UpdateRootAssociationsRequest([], add: ['cover..media']), 'add'];
+        yield 'path to remove' => [new UpdateRootAssociationsRequest([], remove: ['cover..media']), 'remove'];
+    }
+
+    /**
+     * @param non-empty-string $property
+     */
+    #[DataProvider('malformedPaths')]
+    public function testRefusesAMalformedPath(UpdateRootAssociationsRequest $request, string $property): void
+    {
+        $violations = $this->validator()->validate($request);
 
         static::assertCount(1, $violations);
-        static::assertStringStartsWith('add', $violations->get(0)->getPropertyPath());
+        static::assertStringStartsWith($property, $violations->get(0)->getPropertyPath());
     }
 
     private function validator(): ValidatorInterface

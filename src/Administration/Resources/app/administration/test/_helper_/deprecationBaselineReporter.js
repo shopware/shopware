@@ -84,12 +84,7 @@ class DeprecationBaselineReporter {
         const stale = findStale(baseline, usedEntries, this.run);
 
         if (stale.length > 0) {
-            this.fail(
-                `The deprecation baseline lists usages no spec of the ${this.run} run needs anymore. ` +
-                    `Remove "${this.run}" from them in ${this.baselinePath}, or run:\n` +
-                    `    DEPRECATION_BASELINE=update ${this.updateCommand}\n` +
-                    `Stale usages:\n${stale.join('\n')}`,
-            );
+            this.fail(staleMessage(this.run, this.baselinePath, this.updateCommand, stale));
 
             return;
         }
@@ -236,6 +231,22 @@ function countListed(baseline, run) {
 }
 
 /**
+ * The failure for the `stale` usages of `run`, which says where to remove them and which command does it.
+ *
+ * @example
+ * staleMessage('major', 'src/core/deprecation-baseline.json', 'composer admin:unit:major', ['sw-page: old() is deprecated.']);
+ * // 'The deprecation baseline lists usages no spec of the major run needs anymore. Remove "major" from them in ...'
+ */
+function staleMessage(run, baselinePath, updateCommand, stale) {
+    return (
+        `The deprecation baseline lists usages no spec of the ${run} run needs anymore. ` +
+        `Remove "${run}" from them in ${baselinePath}, or run:\n` +
+        `    DEPRECATION_BASELINE=update ${updateCommand}\n` +
+        `Stale usages:\n${stale.join('\n')}`
+    );
+}
+
+/**
  * `baseline` with `run` marked on exactly the usages in `usedEntries`, keeping the markings of the other run. A usage
  * no run marks anymore is dropped.
  *
@@ -285,3 +296,4 @@ function sorted(baseline) {
 module.exports = DeprecationBaselineReporter;
 module.exports.findStale = findStale;
 module.exports.countListed = countListed;
+module.exports.staleMessage = staleMessage;

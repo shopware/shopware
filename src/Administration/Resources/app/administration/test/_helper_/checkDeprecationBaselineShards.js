@@ -12,7 +12,7 @@
  */
 const { readdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { findStale, countListed } = require('./deprecationBaselineReporter');
+const { findStale, countListed, staleMessage } = require('./deprecationBaselineReporter');
 
 const FILE_PATTERN = /^deprecation-baseline-used-entries-\d+-of-\d+\.json$/;
 
@@ -54,14 +54,7 @@ function checkShards(baseline, shards, baselinePath) {
     );
 
     if (stale.length > 0) {
-        return {
-            failed: true,
-            message:
-                `The deprecation baseline lists usages no spec of the ${run} run needs anymore. ` +
-                `Remove "${run}" from them in ${baselinePath}, or run:\n` +
-                `    DEPRECATION_BASELINE=update ${updateCommand}\n` +
-                `Stale usages:\n${stale.join('\n')}`,
-        };
+        return { failed: true, message: staleMessage(run, baselinePath, updateCommand, stale) };
     }
 
     return {

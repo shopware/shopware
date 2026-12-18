@@ -10,6 +10,8 @@ use Shopware\Core\Content\MeasurementSystem\Field\MeasurementUnitsField;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
+use Shopware\Core\Framework\ContentSystem\Layout\Field\RootAssociationListField;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
@@ -542,7 +544,13 @@ class OpenApiDefinitionSchemaBuilder
 
     private function resolveJsonField(JsonField $jsonField): Property
     {
-        if ($jsonField instanceof ListField || $jsonField instanceof BreadcrumbField) {
+        if ($jsonField instanceof RootAssociationListField) {
+            $definition = new Property([
+                'type' => 'array',
+                'property' => $jsonField->getPropertyName(),
+                'items' => new Schema(['type' => 'string', 'pattern' => RootAssociationPathRule::SCHEMA_PATTERN]),
+            ]);
+        } elseif ($jsonField instanceof ListField || $jsonField instanceof BreadcrumbField) {
             $definition = new Property([
                 'type' => 'array',
                 'property' => $jsonField->getPropertyName(),

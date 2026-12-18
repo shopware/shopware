@@ -47,6 +47,12 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.
 
+### Guest customers created via the Admin API trigger `checkout.customer.guest_register`
+
+Creating a guest customer through the Admin API, for example from the new order form in the Administration, dispatched `checkout.customer.register`.
+It now dispatches `checkout.customer.guest_register`, the same as a guest registration through the Store API.
+Flows on `checkout.customer.register` no longer run for these guest customers.
+
 ### Partial reads load inherited to-many associations of variants
 
 A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.
@@ -655,6 +661,12 @@ It used to count every value, so the result can be smaller than before when valu
 The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
 Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
 
+### Get the debug event dispatcher from `debug.event_dispatcher`
+
+From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatcher` in debug mode.
+If your tests use it as one, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
+This already works in 6.7.
+
 ## API
 
 ### App template priority requires a value when set explicitly
@@ -698,6 +710,20 @@ A write that changes an immutable field, for example `private` of a media or `pr
 The error now has the code `FRAMEWORK__IMMUTABLE_FIELD_CHANGED` instead of `FRAMEWORK__WRITE_CONSTRAINT_VIOLATION`.
 Its `source.pointer` names the row and the property, for example `/0/productId`, instead of the storage name `product_id`.
 Adjust clients that match this error by the old code or pointer.
+
+### Media can be marked as generated or edited with AI
+
+The `media` entity has a new field `aiOrigin`: `ai_generated`, `ai_modified` or `null`.
+The Administration sets it on upload when the image's C2PA manifest or XMP metadata declares an AI origin.
+Integrations that upload media through the API set `aiOrigin` themselves.
+`POST /api/_action/media/upload`, `POST /api/_action/media/upload_by_url`, `POST /api/_action/media/{mediaId}/upload` and `POST /api/_action/media/{mediaId}/finalize-upload` accept it with the file.
+The value is self-declared by the uploader and not verified, and an unknown value is rejected.
+The `media_thumbnail` entity has the same field `aiOrigin` as a read-only runtime field, which has the value of its media when the media is loaded with it.
+
+### `EnumField` validates a strict `Choice` flag
+
+An `EnumField` with a `Choice` flag created with `strict: true` now rejects a value that is not one of the choices, like `StringField`, `IntField` and `FloatField` do.
+Without the flag, an unknown value is still written as `null`.
 
 ### Guest order lookup and document downloads accept internationalized email domains
 
@@ -907,10 +933,11 @@ These shared price fields changed also without the flag:
 * `sw-purchase-price-field`: `update:value` emits a new array instead of changing the passed one, and `null` once all purchase prices are cleared.
 * `sw-list-price-field`: the purchase price field only renders when the `purchasePrices` prop is passed.
 
-### Meteor Component Library updated to 5.12.0
+### Meteor Component Library updated to 5.13.0
 
-The Administration now uses Meteor Component Library `5.12.0`, Meteor Admin SDK `6.19.0` and Meteor Icon Kit `5.13.0`.
+The Administration now uses Meteor Component Library `5.13.0`, Meteor Admin SDK `6.20.0` and Meteor Icon Kit `5.13.0`.
 Fields in an `mt-floating-ui` that is opened inside an `mt-modal` can be focused and typed into, because the modal's focus trap no longer pulls the focus back.
+The copy button of fields such as `mt-text-field` now also copies inside an `mt-modal`.
 
 Check your Administration extensions for these changes:
 
@@ -918,7 +945,12 @@ Check your Administration extensions for these changes:
 - `mt-toast` and its `Toast` type are deprecated, use `mt-snackbar` with the `useSnackbar` composable instead.
 - The `link.url` of an `mt-snackbar` is optional, so code that reads it as a `string` has to handle `undefined`.
 - The `new` variant of `mt-promo-badge` no longer shows the party horn icon.
-- New components `mt-file-icon`, `mt-scroll-area` and `mt-stepper`, a new `plainDate` prop on `mt-datepicker` and a new `neutral` variant on `mt-link`.
+- Clicking the trigger of `mt-help-text`, or pressing Enter or Space on it, opens the tooltip instead of closing it. Attributes and listeners passed to `mt-help-text` apply to the trigger only, no longer to the tooltip as well.
+- `mt-banner` is more compact: less padding, smaller gaps and icon, and a semibold title. The icon and the close button are centered on the first line of text.
+- `mt-select`, `mt-tooltip` and `mt-unit-field` call `preventDefault()` on the Escape `keydown` that closes them, so your own Escape handlers can leave that press alone by checking `event.defaultPrevented`.
+- The radio circle of `mt-radio-group-item` is centered on the first line of its label.
+- The components built on `reka-ui`, such as `mt-action-menu`, the dropdown menu components and `mt-collapsible`, use `reka-ui` 2.10.5 or later.
+- New components `mt-file-icon`, `mt-inline-alert`, `mt-scroll-area` and `mt-stepper`, a new `plainDate` prop on `mt-datepicker`, a new `neutral` variant on `mt-link`, a new `label` prop on `mt-help-text` and a new `constrainToViewport` prop on `mt-floating-ui`.
 
 ### Product bulk edit prices card follows the product detail order behind the `v6.8.0.0` feature flag
 

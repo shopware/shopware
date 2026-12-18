@@ -159,7 +159,7 @@ class EntityDeleteTool extends McpToolResponse
         $decoded = json_decode($ids, true);
 
         if (\count($keyFields) <= 1) {
-            $idList = \is_array($decoded) ? $decoded : array_map('trim', explode(',', $ids));
+            $idList = \is_array($decoded) ? $decoded : array_map(trim(...), explode(',', $ids));
             $idList = array_values(array_filter(
                 $idList,
                 static fn (mixed $id): bool => \is_string($id) && $id !== '',

@@ -27,7 +27,7 @@ class ClientFactory
      */
     public static function createClient(string $hosts, LoggerInterface $logger, bool $debug, array $sslConfig): Client
     {
-        $hostArray = array_values(array_filter(array_map('trim', explode(',', $hosts))));
+        $hostArray = array_values(array_filter(array_map(trim(...), explode(',', $hosts))));
 
         // Backward compatibility: use old ClientBuilder for multiple hosts support before v6.8.0.0
         if (\count($hostArray) > 1) {

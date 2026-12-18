@@ -84,7 +84,7 @@ Presets declare their own top-level `category` and `priority` fields; see [Layou
 `meta.previewProperty` names the property whose value identifies one element of this type in editor UIs.
 The Administration structure tree shows that value instead of the type label.
 The tree strips HTML only for a preview property declared as rich text, which is one with `inlineMappable: true` or the `text-editor` control.
-It shows every other value as written.
+It shows every other value without stripping markup, with whitespace collapsed and long values shortened.
 While the value is empty, the tree falls back to a `name`, `label` or `title` property of the element and then to the type label.
 It must name a top-level property declared in `properties` with the lone type `string`; `translatable: true` is allowed.
 A name that matches no declared property, or a property of any other type, a union such as `[string]` included, fails the type load, enforced by `PreviewPropertyValidator`.

@@ -9,6 +9,7 @@ import {
     isPrivilegeGranted,
     isOperationGrantedForAnyEntity,
     computePrivilegeChips,
+    entityRequirementGroups,
     missingEntityPrivilegeChips,
 } from 'src/core/helper/mcp-privilege.helper';
 
@@ -192,6 +193,7 @@ describe('entity privilege chips', () => {
 });
 
 describe('missingEntityPrivilegeChips', () => {
+    // Without entityRequirements (app tools, older servers) the flat operations are read as "any of".
     const requiredPrivileges = { static: ['system_config:read'], entityParam: 'entity', operations: ['create', 'update'] };
 
     it('returns a chip for every operation when no entity grants any of them', () => {
@@ -220,5 +222,92 @@ describe('missingEntityPrivilegeChips', () => {
         expect(missingEntityPrivilegeChips({ static: ['system_config:read'] }, [])).toStrictEqual([]);
         expect(missingEntityPrivilegeChips(null, [])).toStrictEqual([]);
         expect(missingEntityPrivilegeChips(undefined, [])).toStrictEqual([]);
+    });
+
+    describe('with entityRequirements', () => {
+        const stateTransition = {
+            static: [],
+            entityParam: 'entity',
+            operations: ['read', 'update'],
+            entityRequirements: [
+                { entityParam: 'entity', operations: ['read'], oneOf: false },
+                { entityParam: 'entity', operations: ['update'], oneOf: false },
+            ],
+        };
+        const upsert = {
+            static: [],
+            entityParam: 'entity',
+            operations: ['create', 'update'],
+            entityRequirements: [{ entityParam: 'entity', operations: ['create', 'update'], oneOf: true }],
+        };
+
+        /**
+         * State Transition declares read and update separately and needs both.
+         * A role with only `order:read` got no warning because the operations were read as "any of".
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/24091
+         */
+        it('returns the chip of every declaration that no entity grants', () => {
+            expect(missingEntityPrivilegeChips(stateTransition, ['order:read'])).toStrictEqual(['<entity>:update']);
+            expect(missingEntityPrivilegeChips(stateTransition, [])).toStrictEqual(['<entity>:read', '<entity>:update']);
+            expect(missingEntityPrivilegeChips(stateTransition, ['order:read', 'order:update'])).toStrictEqual([]);
+        });
+
+        it('returns nothing when some entity grants one operation of a one-of declaration', () => {
+            expect(missingEntityPrivilegeChips(upsert, ['product:update'])).toStrictEqual([]);
+            expect(missingEntityPrivilegeChips(upsert, ['product:read'])).toStrictEqual([
+                '<entity>:create',
+                '<entity>:update',
+            ]);
+        });
+
+        it('needs every operation of a declaration that is not one-of', () => {
+            const requirements = {
+                entityParam: 'entity',
+                operations: ['read', 'update'],
+                entityRequirements: [{ entityParam: 'entity', operations: ['read', 'update'], oneOf: false }],
+            };
+
+            expect(missingEntityPrivilegeChips(requirements, ['product:read'])).toStrictEqual([
+                '<entity>:read',
+                '<entity>:update',
+            ]);
+        });
+
+        it('returns nothing for an empty list, even with flat operations', () => {
+            expect(missingEntityPrivilegeChips({ ...upsert, entityRequirements: [] }, [])).toStrictEqual([]);
+        });
+    });
+});
+
+describe('entityRequirementGroups', () => {
+    it('puts every needed chip in one all-of group and each one-of declaration in its own group', () => {
+        expect(
+            entityRequirementGroups({
+                entityParam: 'entity',
+                operations: ['read', 'create', 'update'],
+                entityRequirements: [
+                    { entityParam: 'entity', operations: ['read'], oneOf: false },
+                    { entityParam: 'entity', operations: ['create', 'update'], oneOf: true },
+                ],
+            }),
+        ).toStrictEqual([
+            { oneOf: false, chips: ['<entity>:read'] },
+            { oneOf: true, chips: ['<entity>:create', '<entity>:update'] },
+        ]);
+    });
+
+    it('falls back to one one-of group without entityRequirements', () => {
+        expect(entityRequirementGroups({ entityParam: 'entity', operations: ['create', 'update'] })).toStrictEqual([
+            { oneOf: true, chips: ['<entity>:create', '<entity>:update'] },
+        ]);
+        expect(entityRequirementGroups({ entityParam: 'entity', operations: ['read'] })).toStrictEqual([
+            { oneOf: false, chips: ['<entity>:read'] },
+        ]);
+    });
+
+    it('returns no group for tools without entity privileges', () => {
+        expect(entityRequirementGroups({ static: ['system_config:read'] })).toStrictEqual([]);
+        expect(entityRequirementGroups(null)).toStrictEqual([]);
     });
 });

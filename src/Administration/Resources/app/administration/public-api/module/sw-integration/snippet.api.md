@@ -60,6 +60,8 @@ keys
   sw-integration.mcp.missingPrivilegesList  {privileges}
   sw-integration.mcp.missingPrivilegesTooltip  {privileges}
   sw-integration.mcp.modalTitle
+  sw-integration.mcp.needsAllOf  {privileges}  plural/2
+  sw-integration.mcp.needsOneOf  {privileges}
   sw-integration.mcp.noCapabilitiesDescription
   sw-integration.mcp.noCapabilitiesHeadline
   sw-integration.mcp.noSelectionBanner

@@ -32767,6 +32767,12 @@
         "sw-integration.mcp.modalTitle": [
             "sw-integration"
         ],
+        "sw-integration.mcp.needsAllOf": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.needsOneOf": [
+            "sw-integration"
+        ],
         "sw-integration.mcp.noCapabilitiesDescription": [
             "sw-integration"
         ],

@@ -83,10 +83,21 @@ export function chipOperation(chip: string): string {
     return chip.slice(chip.lastIndexOf(':') + 1);
 }
 
+/**
+ * One `#[McpToolRequires(entityParam: ..., operations: [...])]` declaration of a tool.
+ * A call needs every declaration; `oneOf` means it needs only one of the operations (Upsert creates or updates).
+ */
+interface EntityRequirement {
+    entityParam: string;
+    operations: string[];
+    oneOf: boolean;
+}
+
 interface RequiredPrivileges {
     static?: string[];
     entityParam?: string | null;
     operations?: string[];
+    entityRequirements?: EntityRequirement[];
 }
 
 /**
@@ -111,11 +122,46 @@ export function computePrivilegeChips(requiredPrivileges: RequiredPrivileges | n
 }
 
 /**
- * Returns an entity chip for every operation of the tool when the privilege list grants none of them on any entity:
+ * Returns the entity declarations of a tool, one entry per declaration.
+ *
+ * Without `entityRequirements` (an app tool or an older server) the flat operations become one entry
+ * that needs any of them, which is how they were read before the server sent the declarations.
+ *
+ * @private
+ */
+export function entityRequirements(requiredPrivileges: RequiredPrivileges | null | undefined): EntityRequirement[] {
+    if (Array.isArray(requiredPrivileges?.entityRequirements)) {
+        return requiredPrivileges.entityRequirements.filter(
+            (requirement) => !!requirement?.entityParam && (requirement.operations ?? []).length > 0,
+        );
+    }
+
+    const entityParam = requiredPrivileges?.entityParam;
+    const operations = requiredPrivileges?.operations ?? [];
+    if (!entityParam || operations.length === 0) {
+        return [];
+    }
+
+    return [{ entityParam, operations, oneOf: true }];
+}
+
+function isEntityRequirementMet(requirement: EntityRequirement, grantedPrivileges: string[]): boolean {
+    const isGranted = (operation: string) => isOperationGrantedForAnyEntity(operation, grantedPrivileges);
+
+    return requirement.oneOf ? requirement.operations.some(isGranted) : requirement.operations.every(isGranted);
+}
+
+function requirementChips(requirement: EntityRequirement): string[] {
+    return requirement.operations.map((operation) => entityPrivilegeChip(requirement.entityParam, operation));
+}
+
+/**
+ * Returns the entity chips of every declaration the privilege list does not meet on any entity:
  * only then the tool cannot succeed whatever entity it is called with.
  *
- * Several operations are read as "any of": Entity Upsert declares create and update, but needs create only for
- * new records and update only for records with an id, so a role with only "product:update" can still use it.
+ * A call needs every declaration ("all of"): State Transition declares read and update separately and needs both.
+ * The operations of one declaration with `oneOf` are alternatives: Entity Upsert declares create and update, but needs
+ * create only for new records and update only for records with an id, so a role with only "product:update" can use it.
  * The chip of each operation keeps its own colour, see privilegeChipClass of the MCP allowlist.
  *
  * @private
@@ -124,11 +170,29 @@ export function missingEntityPrivilegeChips(
     requiredPrivileges: RequiredPrivileges | null | undefined,
     grantedPrivileges: string[],
 ): string[] {
-    const entityParam = requiredPrivileges?.entityParam;
-    const operations = requiredPrivileges?.operations ?? [];
-    if (!entityParam || operations.some((operation) => isOperationGrantedForAnyEntity(operation, grantedPrivileges))) {
-        return [];
-    }
+    const chips = entityRequirements(requiredPrivileges)
+        .filter((requirement) => !isEntityRequirementMet(requirement, grantedPrivileges))
+        .flatMap(requirementChips);
 
-    return operations.map((operation) => entityPrivilegeChip(entityParam, operation));
+    return [...new Set(chips)];
+}
+
+/**
+ * Groups the entity chips of a tool for display: one group with every chip a call needs ("all of"),
+ * plus one group per declaration that needs only one of its chips ("one of").
+ *
+ * @private
+ */
+export function entityRequirementGroups(
+    requiredPrivileges: RequiredPrivileges | null | undefined,
+): { oneOf: boolean; chips: string[] }[] {
+    const requirements = entityRequirements(requiredPrivileges);
+    const isAlternative = (requirement: EntityRequirement) => requirement.oneOf && requirement.operations.length > 1;
+
+    const allOf = [...new Set(requirements.filter((requirement) => !isAlternative(requirement)).flatMap(requirementChips))];
+    const oneOf = requirements
+        .filter(isAlternative)
+        .map((requirement) => ({ oneOf: true, chips: requirementChips(requirement) }));
+
+    return [...(allOf.length > 0 ? [{ oneOf: false, chips: allOf }] : []), ...oneOf];
 }

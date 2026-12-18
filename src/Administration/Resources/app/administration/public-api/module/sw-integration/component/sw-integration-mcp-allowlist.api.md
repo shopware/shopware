@@ -64,6 +64,7 @@ methods
   deprecationTooltip(tool: any): any  [private]
   emitUpdated(patch: any): any
   emptySelection(): any
+  entityPrivilegeTooltip(tool: any, chip: any): any  [private]
   expandAllGroups(type: any): any
   expandAllItemsInGroup(type: any, group: any): any
   expandAllItemsInType(type: any): any

@@ -4,6 +4,7 @@
 import {
     chipOperation,
     computePrivilegeChips,
+    entityRequirementGroups,
     isEntityPrivilegeChip,
     isOperationGrantedForAnyEntity,
     isPrivilegeGranted,
@@ -452,8 +453,27 @@ export default {
         },
 
         /**
-         * Static privileges the role lacks, plus `<entity>:<operation>` for every operation of the tool when the role
-         * grants none of them on any entity: such a tool cannot succeed whatever entity it is called with.
+         * Tooltip of an entity chip: which entity privileges a call needs all of or only one of, when the tool has
+         * more than one, and that the entity is only known when the tool is called.
+         * `v-tooltip` sets its message as HTML, so the privileges are escaped: `<entity>:update` would be read as a tag.
+         *
+         * @private
+         */
+        entityPrivilegeTooltip(tool, chip) {
+            const hint = escape(this.$t('sw-integration.mcp.entityPrivilegeHint'));
+            const groups = entityRequirementGroups(tool.requiredPrivileges);
+            const group = groups.find((candidate) => candidate.chips.includes(chip));
+            if (!group || groups.flatMap((candidate) => candidate.chips).length < 2) return hint;
+
+            const key = group.oneOf ? 'sw-integration.mcp.needsOneOf' : 'sw-integration.mcp.needsAllOf';
+            const requirement = this.$t(key, { privileges: group.chips.join(', ') }, group.chips.length);
+
+            return `${escape(requirement)}<br>${hint}`;
+        },
+
+        /**
+         * Static privileges the role lacks, plus the `<entity>:<operation>` chips of every entity declaration the role
+         * does not meet on any entity: such a tool cannot succeed whatever entity it is called with.
          */
         missingPrivilegesForTool(toolName) {
             const tool = this.availableTools.find((t) => t.name === toolName);

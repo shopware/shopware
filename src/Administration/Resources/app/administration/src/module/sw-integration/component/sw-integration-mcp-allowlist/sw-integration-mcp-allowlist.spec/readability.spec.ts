@@ -12,6 +12,23 @@ const entityUpsert = {
     requiredPrivileges: { static: [], entityParam: 'entity', operations: ['create', 'update'] },
 };
 
+const stateTransition = {
+    name: 'shopware-state-transition',
+    title: 'State Transition',
+    description: 'Moves an order, delivery or transaction to its next state.',
+    group: 'entity',
+    dependencies: [],
+    requiredPrivileges: {
+        static: [],
+        entityParam: 'entity',
+        operations: ['read', 'update'],
+        entityRequirements: [
+            { entityParam: 'entity', operations: ['read'], oneOf: false },
+            { entityParam: 'entity', operations: ['update'], oneOf: false },
+        ],
+    },
+};
+
 const entityDelete = {
     name: 'shopware-entity-delete',
     group: 'entity',
@@ -105,6 +122,18 @@ function privilegeChip(wrapper: Awaited<ReturnType<typeof createWrapper>>, text:
     }
 
     return chip;
+}
+
+/**
+ * `v-tooltip` sets its message as HTML: returns the text of every line.
+ */
+function tooltipLines(element: ReturnType<typeof privilegeChip>) {
+    const tooltip = document.createElement('div');
+    tooltip.innerHTML = element.attributes('data-tooltip') ?? '';
+
+    return Array.from(tooltip.childNodes)
+        .map((node) => node.textContent)
+        .filter((text) => !!text);
 }
 
 /**
@@ -355,8 +384,73 @@ describe('sw-integration-mcp-allowlist readability', () => {
 
         const chip = privilegeChip(wrapper, '<entity>:update');
         expect(chip.attributes('data-variant')).toBe('neutral');
-        expect(chip.attributes('data-tooltip')).toBe('sw-integration.mcp.entityPrivilegeHint');
+        expect(tooltipLines(chip)).toStrictEqual([
+            'sw-integration.mcp.needsOneOf {"privileges":"<entity>:create, <entity>:update"}',
+            'sw-integration.mcp.entityPrivilegeHint',
+        ]);
         expect(chip.attributes('data-tooltip-disabled')).toBe('false');
+    });
+
+    /**
+     * State Transition declares read and update separately and needs both.
+     * A role with only `order:read` got no warning because the operations were read as "any of".
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24091
+     */
+    it('warns about a tool that needs all of its per-entity privileges when the role grants only one', async () => {
+        const wrapper = await createWrapper({
+            // the unselected second tool keeps the selection partial, so the tool list is shown
+            tools: [stateTransition, entityDelete],
+            props: {
+                allowlist: { tools: ['shopware-state-transition'], resources: [], prompts: [] },
+                grantedPrivileges: ['order:read'],
+            },
+        });
+        await expandTools(wrapper);
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__missing-privileges-list').text()).toBe(
+            'sw-integration.mcp.missingPrivilegesList {"privileges":"<entity>:update"}',
+        );
+
+        await wrapper.find('.sw-integration-mcp-allowlist__item-header').trigger('click');
+
+        expect(privilegeChip(wrapper, '<entity>:read').attributes('data-variant')).toBe('neutral');
+        expect(privilegeChip(wrapper, '<entity>:update').attributes('data-variant')).toBe('critical');
+        expect(tooltipLines(privilegeChip(wrapper, '<entity>:update'))).toStrictEqual([
+            'sw-integration.mcp.needsAllOf {"privileges":"<entity>:read, <entity>:update"}',
+            'sw-integration.mcp.entityPrivilegeHint',
+        ]);
+    });
+
+    /** @behavior */
+    it('says that a tool needs one of the operations of a one-of declaration', async () => {
+        const wrapper = await createWrapper({
+            tools: [
+                {
+                    ...entityUpsert,
+                    description: 'Creates or updates entities.',
+                    requiredPrivileges: {
+                        ...entityUpsert.requiredPrivileges,
+                        entityRequirements: [{ entityParam: 'entity', operations: ['create', 'update'], oneOf: true }],
+                    },
+                },
+                entityDelete,
+            ],
+            props: {
+                allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
+                grantedPrivileges: ['product:update'],
+            },
+        });
+        await expandTools(wrapper);
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__coverage-banner').exists()).toBe(false);
+
+        await wrapper.find('.sw-integration-mcp-allowlist__item-header').trigger('click');
+
+        expect(tooltipLines(privilegeChip(wrapper, '<entity>:create'))).toStrictEqual([
+            'sw-integration.mcp.needsOneOf {"privileges":"<entity>:create, <entity>:update"}',
+            'sw-integration.mcp.entityPrivilegeHint',
+        ]);
     });
 
     /** @behavior */
@@ -380,6 +474,10 @@ describe('sw-integration-mcp-allowlist readability', () => {
             'sw-integration.mcp.missingPrivilegesList {"privileges":"system_config:read"}',
         );
         expect(privilegeChip(wrapper, 'system_config:read').attributes('data-tooltip-disabled')).toBe('true');
+        // A single per-entity privilege needs no "all of" or "one of".
+        expect(tooltipLines(privilegeChip(wrapper, '<entity>:update'))).toStrictEqual([
+            'sw-integration.mcp.entityPrivilegeHint',
+        ]);
     });
 
     /** @behavior */

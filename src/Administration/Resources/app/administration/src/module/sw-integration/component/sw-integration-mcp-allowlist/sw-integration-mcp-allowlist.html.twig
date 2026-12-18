@@ -258,7 +258,7 @@
                                         <mt-badge
                                             v-for="chip in privilegeChips(item)"
                                             :key="chip"
-                                            v-tooltip="{ message: $t('sw-integration.mcp.entityPrivilegeHint'), disabled: !isEntityPrivilegeChip(chip), showDelay: 200 }"
+                                            v-tooltip="{ message: entityPrivilegeTooltip(item, chip), disabled: !isEntityPrivilegeChip(chip), showDelay: 200 }"
                                             :variant="privilegeChipClass(chip)"
                                         >
                                             {{ chip }}
@@ -350,7 +350,7 @@
                                                 <mt-badge
                                                     v-for="chip in privilegeChips(item)"
                                                     :key="chip"
-                                                    v-tooltip="{ message: $t('sw-integration.mcp.entityPrivilegeHint'), disabled: !isEntityPrivilegeChip(chip), showDelay: 200 }"
+                                                    v-tooltip="{ message: entityPrivilegeTooltip(item, chip), disabled: !isEntityPrivilegeChip(chip), showDelay: 200 }"
                                                     :variant="privilegeChipClass(chip)"
                                                 >
                                                     {{ chip }}

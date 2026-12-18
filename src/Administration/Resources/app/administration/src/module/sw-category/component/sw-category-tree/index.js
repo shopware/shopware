@@ -63,6 +63,12 @@ export default {
              * @private
              */
             requestCategoryReload: null,
+            /**
+             * The subcategory counts of the checked categories when they were checked, see uncheckRemovedCategories().
+             *
+             * @private
+             */
+            checkedChildCounts: {},
         };
     },
 
@@ -222,7 +228,7 @@ export default {
 
             return this.categoryRepository.search(Criteria.fromCriteria(this.criteria).setIds(allIds)).then((categories) => {
                 // A former entry point whose parent is not in the tree shows at its top level, unlike a saved category.
-                this.placeCategories(categories, ({ id, parentId }) => {
+                this.placeCategories(categories, ids, ({ id, parentId }) => {
                     return formerEntryPointIds.includes(id) && !ids.includes(id) && !(parentId in this.loadedCategories);
                 });
             });
@@ -239,28 +245,34 @@ export default {
             const previousCategories = { ...this.loadedCategories };
 
             deletedIds(changes).forEach((id) => this.removeFromStore(id));
-            this.placeCategories(categories, () => false);
+            this.placeCategories(categories, [], () => false);
             this.uncheckRemovedCategories(previousCategories);
         },
 
         /**
          * Puts reloaded categories in place. A category whose parent has not loaded its children leaves the tree,
          * so that the parent loads all its children once it is expanded, unless `showsAnyway` keeps it.
+         * A loaded category with changes the tree has not saved yet, like a dropped category before its positions
+         * are saved, stays as it is, unless it is among the `savedIds`.
          *
          * @private
          */
-        placeCategories(categories, showsAnyway) {
-            const placed = categories.filter(
+        placeCategories(categories, savedIds, showsAnyway) {
+            const reloaded = categories.filter(({ id }) => {
+                const loaded = this.loadedCategories[id];
+                return !loaded || savedIds.includes(id) || !this.categoryRepository.hasChanges(loaded);
+            });
+            const placed = reloaded.filter(
                 (category) => this.loadedParentIds.includes(category.parentId) || showsAnyway(category),
             );
 
-            categories.filter((category) => !placed.includes(category)).forEach(({ id }) => this.removeFromStore(id));
+            reloaded.filter((category) => !placed.includes(category)).forEach(({ id }) => this.removeFromStore(id));
             this.addCategories(placed);
         },
 
         /**
          * Unchecks the checked categories that are no longer in the tree, as deleting a category does.
-         * `previousCategories` are the categories that the tree held before, with their subcategory counts.
+         * `previousCategories` are the categories that the tree held before.
          *
          * @private
          */
@@ -270,7 +282,7 @@ export default {
             // The tree's own deletions leave their IDs checked, which were gone before already.
             Object.keys(tree?.checkedElements ?? {})
                 .filter((id) => id in previousCategories && !(id in this.loadedCategories))
-                .forEach((id) => tree.checkItem({ id, checked: false, childCount: previousCategories[id].childCount }));
+                .forEach((id) => tree.checkItem({ id, checked: false, childCount: this.checkedChildCounts[id] }));
         },
 
         loadActiveCategory() {
@@ -352,6 +364,12 @@ export default {
         },
 
         checkedElementsCount(count) {
+            const childCounts = this.checkedChildCounts;
+            this.checkedChildCounts = {};
+            Object.keys(this.$refs.categoryTree?.checkedElements ?? {}).forEach((id) => {
+                this.checkedChildCounts[id] = childCounts[id] ?? this.loadedCategories[id].childCount;
+            });
+
             this.$emit('category-checked-elements-count', count);
         },
 
@@ -503,6 +521,13 @@ export default {
                 return Promise.resolve();
             }
 
+            return this.getChildrenFromParent(parentId);
+        },
+
+        /**
+         * Loads the children of a category, also if it loaded them before. Those stay in the tree meanwhile.
+         */
+        getChildrenFromParent(parentId) {
             const criteria = Criteria.fromCriteria(this.criteria);
             criteria.addFilter(Criteria.equals('parentId', parentId));
             // in case the criteria has been altered to search specific ids e.g. by dragndrop position change
@@ -511,12 +536,8 @@ export default {
 
             return this.categoryRepository.search(criteria).then((children) => {
                 this.addCategories(children);
-                this.loadedParentIds.push(parentId);
+                this.loadedParentIds = [...new Set([...this.loadedParentIds, parentId])];
             });
-        },
-
-        getChildrenFromParent(parentId) {
-            return this.onGetTreeItems(parentId);
         },
 
         loadRootCategories() {
@@ -566,10 +587,7 @@ export default {
 
             return this.categoryRepository
                 .sync(siblings)
-                .then(() => {
-                    this.loadedParentIds = this.loadedParentIds.filter((id) => id !== parentId);
-                    return this.getChildrenFromParent(parentId);
-                })
+                .then(() => this.getChildrenFromParent(parentId))
                 .then(() => {
                     this.categoryRepository.get(parentId, Shopware.Context.api, this.criteria).then((parent) => {
                         this.addCategory(parent);

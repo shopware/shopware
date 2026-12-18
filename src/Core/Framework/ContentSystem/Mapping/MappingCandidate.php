@@ -61,7 +61,10 @@ final readonly class MappingCandidate
     }
 
     /**
-     * @return array{path: string, label: string, description: string, group: string, valueType: string, compatibleTypes: list<string>, inlineMappable: bool, contextType: string, source: array{type: string, id: string, config?: array<string, mixed>, path?: string}, labelTranslations: object, descriptionTranslations: object}
+     * A candidate that declares associations is not inline-mappable: an inline token adds nothing to the
+     * layout's root associations, so its value would never be loaded.
+     *
+     * @return array{path: string, label: string, description: string, group: string, valueType: string, compatibleTypes: list<string>, inlineMappable: bool, contextType: string, source: array{type: string, id: string, config?: array<string, mixed>, path?: string}, associations: list<string>, labelTranslations: object, descriptionTranslations: object}
      */
     public function toSchema(): array
     {
@@ -74,8 +77,10 @@ final readonly class MappingCandidate
             'valueType' => $this->valueType,
             'compatibleTypes' => MappingTypeCompatibility::compatibleTypes($this->valueType),
             'inlineMappable' => \in_array($this->valueType, InlineMappingInterpolator::STRINGIFIABLE_TYPES, true)
-                && InlineMappingTokenParser::isValidPath($this->path),
+                && InlineMappingTokenParser::isValidPath($this->path)
+                && $this->associations === [],
             'contextType' => $this->contextType->value,
+            'associations' => $this->associations,
             'labelTranslations' => (object) $this->labelTranslations,
             'descriptionTranslations' => (object) $this->descriptionTranslations,
         ];

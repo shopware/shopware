@@ -194,6 +194,10 @@ final class StoredMappingInspector
             return ContentSystemException::inlineMappingValueNotStringifiable($path, $candidate->valueType);
         }
 
+        if ($candidate->associations !== []) {
+            return ContentSystemException::inlineMappingRequiresRootAssociation($path, $candidate->associations);
+        }
+
         return $candidate;
     }
 

@@ -27,3 +27,13 @@
 ## Invalid mapping
 
 `InvalidMapping` is a property-specific binding error from `Mapping/StoredMappingInspector`, shared with the mapping write validator. Source and reporting-mode rules are documented under [mapping checks](../README.md#mapping-checks). Mapped references select a `Root` resolution; the shared `MappingConsumers` guard also skips the Stored-only required-loader-input check. Required primitives still need authored values. Static diagnosis reads catalogue metadata, never provider values.
+
+## Missing root association
+
+`MissingRootAssociation` (binding, warning) reports an admitted whole-field mapping whose needed root associations the layout's `rootAssociations` list does not hold.
+`Mapping/MappingAssociationResolver` computes the needed paths: the candidate's `associations` and, for a whole-entity root mapping, the `associations` of the property's default binding specification.
+One violation per mapping carries every missing path, keyed on the mapped property, and its message names the mapped source.
+A mapping that `InvalidMapping` reports is skipped, so a mapping never carries both codes.
+Inline tokens are not consumers and never reach the check.
+The check runs only with a bound root source and resolves no path of the list.
+As a warning it gates no write and no draft.

@@ -7,10 +7,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryEntity;
+use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
+use Shopware\Core\Framework\ContentSystem\Binding\Specification\BindingSpecification;
+use Shopware\Core\Framework\ContentSystem\Binding\Specification\LoaderBinding;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\DiagnosticsReport;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutAnalysis;
@@ -1836,6 +1839,151 @@ class LayoutDiagnosticsTest extends TestCase
         yield 'a present null' => [null, 'null'];
     }
 
+    #[TestDox('reports one missing_root_association warning per admitted mapping, naming the source and every missing path')]
+    public function testMappingWhoseCandidateNeedsUnlistedAssociationsIsReportedOnceWithEveryMissingPath(): void
+    {
+        $analysis = $this->analyzeAssociationMapping(
+            MappingSourceReference::root('product', 'cover'),
+            candidateAssociations: ['cover.media', 'cover.media.thumbnails'],
+            rootAssociations: ['manufacturer'],
+        );
+
+        $violation = $this->single($this->violationsWithCode($analysis->report, ViolationCode::MissingRootAssociation));
+        static::assertSame('el-1', $violation->elementId);
+        static::assertSame('media', $violation->key);
+        static::assertSame(
+            'Mapping "product.cover" needs the root associations "cover.media", "cover.media.thumbnails", which the layout does not list.',
+            $violation->message,
+        );
+        static::assertSame([], $analysis->report->bindingErrors(), 'A missing root association is a warning and rejects nothing.');
+    }
+
+    #[TestDox('reports only the needed paths the list does not hold')]
+    public function testOnlyUnlistedPathsAreNamed(): void
+    {
+        $analysis = $this->analyzeAssociationMapping(
+            MappingSourceReference::root('product', 'cover'),
+            candidateAssociations: ['cover.media', 'cover.media.thumbnails'],
+            rootAssociations: ['cover.media'],
+        );
+
+        $violation = $this->single($this->violationsWithCode($analysis->report, ViolationCode::MissingRootAssociation));
+        static::assertSame(
+            'Mapping "product.cover" needs the root associations "cover.media.thumbnails", which the layout does not list.',
+            $violation->message,
+        );
+    }
+
+    #[TestDox('reports nothing when the list holds every path the mapping needs')]
+    public function testMappingWhoseAssociationsAreListedIsNotReported(): void
+    {
+        $analysis = $this->analyzeAssociationMapping(
+            MappingSourceReference::root('product', 'cover'),
+            candidateAssociations: ['cover.media'],
+            rootAssociations: ['cover.media'],
+        );
+
+        static::assertSame([], $this->violationsWithCode($analysis->report, ViolationCode::MissingRootAssociation));
+    }
+
+    #[TestDox('reports a whole-entity root mapping whose default specification declares an unlisted association')]
+    public function testWholeEntityMappingWhoseDefaultSpecificationNeedsAnUnlistedAssociationIsReported(): void
+    {
+        $source = MappingSourceReference::root('product');
+        $element = StoredElementBuilder::create('Sw:Product:Manufacturer', 'el-1')
+            ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Root, source: $source)
+            ->build();
+        $candidate = new MappingCandidate('product', 'Product', '', 'basic', SalesChannelProductEntity::class, source: $source);
+
+        $analysis = $this->diagnostics(
+            ['Sw:Product:Manufacturer' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Product:Manufacturer')
+                ->reference('product', SalesChannelProductEntity::class, mappable: true)
+                ->build()],
+            candidates: [$candidate->path => $candidate],
+            bindingSpecifications: [new BindingSpecification(
+                'Sw:Product:Manufacturer',
+                'Sw:Product:Manufacturer',
+                'Product Manufacturer',
+                ['product' => new LoaderBinding('entity', ['entity' => 'product', 'property' => 'productId', 'associations' => ['manufacturer.media']])],
+                [],
+                'core',
+            )],
+        )->analyze(new StoredTree([$element], 'product', []), []);
+
+        $violation = $this->single($this->violationsWithCode($analysis->report, ViolationCode::MissingRootAssociation));
+        static::assertSame('product', $violation->key);
+        static::assertSame(
+            'Mapping "product" needs the root associations "manufacturer.media", which the layout does not list.',
+            $violation->message,
+        );
+    }
+
+    #[TestDox('reports an inadmissible mapping as invalid_mapping only, never also as missing_root_association')]
+    public function testInadmissibleMappingIsNotReportedAsMissingRootAssociation(): void
+    {
+        $source = MappingSourceReference::root('product', 'cover');
+        $element = StoredElementBuilder::create('Sw:MappedText', 'el-1')
+            ->withConsumer('text', ContextType::Single, scope: ConsumerScope::Root, source: $source)
+            ->build();
+        $candidate = new MappingCandidate('product.cover', 'Cover', '', 'media', MediaEntity::class, associations: ['cover.media']);
+
+        $report = $this->diagnostics(
+            ['Sw:MappedText' => ContentSystemElementTypeSpecificationBuilder::create('Sw:MappedText')
+                ->primitive('text', 'string', mappable: true)
+                ->build()],
+            candidates: [$candidate->path => $candidate],
+        )->analyze(new StoredTree([$element], 'product', []), [])->report;
+
+        static::assertSame([ViolationCode::InvalidMapping], array_column($report->bindingErrors(), 'code'));
+        static::assertSame([], $this->violationsWithCode($report, ViolationCode::MissingRootAssociation));
+    }
+
+    #[TestDox('reports no missing_root_association for an inline token of a candidate that declares associations')]
+    public function testInlineTokenIsNotReportedAsMissingRootAssociation(): void
+    {
+        $element = StoredElementBuilder::create('Sw:Content:Text', 'el-1')
+            ->withProperty('text', 'Made by {{map:product.manufacturerName}}')
+            ->build();
+        $candidate = new MappingCandidate('product.manufacturerName', 'Manufacturer', '', 'basic', 'string', associations: ['manufacturer']);
+
+        $report = $this->diagnostics(
+            ['Sw:Content:Text' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Content:Text')
+                ->primitive('text', 'string', inlineMappable: true)
+                ->build()],
+            candidates: [$candidate->path => $candidate],
+        )->analyze(new StoredTree([$element], 'product', []), [])->report;
+
+        static::assertSame([ViolationCode::InvalidMapping], array_column($report->bindingErrors(), 'code'));
+        static::assertSame([], $this->violationsWithCode($report, ViolationCode::MissingRootAssociation));
+    }
+
+    /**
+     * @param list<string> $candidateAssociations
+     * @param list<string> $rootAssociations
+     */
+    private function analyzeAssociationMapping(MappingSourceReference $source, array $candidateAssociations, array $rootAssociations): LayoutAnalysis
+    {
+        $element = StoredElementBuilder::create('Sw:MappedMedia', 'el-1')
+            ->withConsumer('media', ContextType::Single, scope: ConsumerScope::Root, source: $source)
+            ->build();
+        $candidate = new MappingCandidate($source->displayName(), 'Cover', '', 'media', MediaEntity::class, associations: $candidateAssociations);
+
+        return $this->diagnostics(
+            ['Sw:MappedMedia' => ContentSystemElementTypeSpecificationBuilder::create('Sw:MappedMedia')
+                ->reference('media', MediaEntity::class, mappable: true)
+                ->build()],
+            candidates: [$candidate->path => $candidate],
+        )->analyze(new StoredTree([$element], 'product', $rootAssociations), []);
+    }
+
+    /**
+     * @return list<Violation>
+     */
+    private function violationsWithCode(DiagnosticsReport $report, ViolationCode $code): array
+    {
+        return array_values(array_filter($report->violations, static fn (Violation $violation): bool => $violation->code === $code));
+    }
+
     /**
      * @param array<string, MappingCandidate> $candidates defaults to an empty catalogue, so the path below is uncatalogued
      */
@@ -1919,6 +2067,7 @@ class LayoutDiagnosticsTest extends TestCase
     /**
      * @param array<string, ContentSystemElementTypeSpecification> $specs
      * @param array<string, MappingCandidate>|null $candidates the mapping catalogue, read only by an analyze() call that passes a root source
+     * @param list<BindingSpecification> $bindingSpecifications the registered binding specifications, read only for an admitted whole-entity root mapping
      */
     private function diagnostics(
         array $specs,
@@ -1928,6 +2077,7 @@ class LayoutDiagnosticsTest extends TestCase
         ?AbstractContentSystemStyleOptionRegistry $styleOptionRegistry = null,
         ?LanguageLoaderInterface $languageLoader = null,
         ?array $candidates = null,
+        array $bindingSpecifications = [],
     ): LayoutDiagnostics {
         $registry = $this->registry($specs);
 
@@ -1947,7 +2097,15 @@ class LayoutDiagnosticsTest extends TestCase
             new MappingConsumers(),
         );
 
-        $mappingInspector = $this->mappingInspector($registry, $candidates ?? []);
+        $candidateRegistry = $this->candidateRegistry($candidates ?? []);
+        $mappingInspector = $this->mappingInspector($registry, $candidateRegistry);
+
+        $keyedBindingSpecifications = [];
+        foreach ($bindingSpecifications as $bindingSpecification) {
+            $keyedBindingSpecifications[$bindingSpecification->qualifiedId()] = $bindingSpecification;
+        }
+        $bindingRegistry = static::createStub(AbstractContentSystemBindingSpecificationRegistry::class);
+        $bindingRegistry->method('all')->willReturn($keyedBindingSpecifications);
 
         return new LayoutDiagnostics(
             new AvailableContextResolver($registry, $elementResolver, new ProviderDeliveryKeyResolver(), new ContextPathResolver(), $mappingInspector),
@@ -1961,7 +2119,7 @@ class LayoutDiagnosticsTest extends TestCase
             $languageLoader ?? $this->languageLoader(),
             new MappingConsumers(),
             $mappingInspector,
-            new MappingAssociationResolver(static::createStub(AbstractContentSystemMappingCandidateRegistry::class), static::createStub(AbstractContentSystemBindingSpecificationRegistry::class)),
+            new MappingAssociationResolver($candidateRegistry, $bindingRegistry),
         );
     }
 
@@ -1971,11 +2129,16 @@ class LayoutDiagnosticsTest extends TestCase
      *
      * @param array<string, MappingCandidate> $candidates
      */
-    private function mappingInspector(AbstractContentSystemElementTypeRegistry $registry, array $candidates): StoredMappingInspector
+    private function candidateRegistry(array $candidates): AbstractContentSystemMappingCandidateRegistry
     {
         $candidateRegistry = static::createStub(AbstractContentSystemMappingCandidateRegistry::class);
         $candidateRegistry->method('forRootSource')->willReturnCallback(static fn (string $rootSource): array => array_filter($candidates, static fn (MappingCandidate $candidate): bool => $candidate->source->type !== 'root' || $candidate->source->id === $rootSource));
 
+        return $candidateRegistry;
+    }
+
+    private function mappingInspector(AbstractContentSystemElementTypeRegistry $registry, AbstractContentSystemMappingCandidateRegistry $candidateRegistry): StoredMappingInspector
+    {
         return new StoredMappingInspector(
             $registry,
             $candidateRegistry,

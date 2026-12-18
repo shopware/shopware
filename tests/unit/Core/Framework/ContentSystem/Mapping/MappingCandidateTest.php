@@ -29,6 +29,7 @@ class MappingCandidateTest extends TestCase
             group: 'media',
             valueType: MediaEntity::class,
             contextType: ContextType::Single,
+            associations: ['media'],
         );
 
         $schema = $candidate->toSchema();
@@ -51,6 +52,7 @@ class MappingCandidateTest extends TestCase
             ],
             'inlineMappable' => false,
             'contextType' => 'single',
+            'associations' => ['media'],
         ], $schema);
         static::assertContains(Entity::class, $schema['compatibleTypes']);
         static::assertContains(Struct::class, $schema['compatibleTypes']);
@@ -74,6 +76,23 @@ class MappingCandidateTest extends TestCase
 
         static::assertSame(['string'], $schema['compatibleTypes']);
         static::assertTrue($schema['inlineMappable']);
+    }
+
+    public function testStringCandidateThatDeclaresAssociationsIsNotInlineMappable(): void
+    {
+        $candidate = new MappingCandidate(
+            path: 'product.manufacturerName',
+            label: 'a label',
+            description: 'a description',
+            group: 'basic',
+            valueType: 'string',
+            associations: ['manufacturer'],
+        );
+
+        $schema = $candidate->toSchema();
+
+        static::assertSame(['manufacturer'], $schema['associations']);
+        static::assertFalse($schema['inlineMappable']);
     }
 
     public function testPathlessTypedSourceRemainsFieldMappableButIsNotInlineMappable(): void

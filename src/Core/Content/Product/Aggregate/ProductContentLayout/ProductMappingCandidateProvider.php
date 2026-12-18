@@ -27,9 +27,9 @@ use Shopware\Core\Framework\Log\Package;
  * active translation, which can carry an inherited product value even when the raw member is null.
  *
  * The two media offers unwrap product-media assignment records here, so their declared value types match
- * what the provider returns. Both depend on
- * `ProductContentLayoutDefinition::getEntityAssociations()` eager-loading `media.media`
- * and `cover.media`; a missing association has no value and lets the authored destination value serve.
+ * what the provider returns. Both declare the association they read, `cover.media` and `media.media`, so
+ * a mapping to either lists it in the layout's root associations; a missing association has no value and
+ * lets the authored destination value serve.
  *
  * @internal
  */
@@ -85,6 +85,7 @@ class ProductMappingCandidateProvider extends AbstractMappingCandidateProvider
                 description: self::SNIPPET_ROOT . '.cover.description',
                 group: 'media',
                 valueType: MediaEntity::class,
+                associations: ['cover.media'],
             ),
             new MappingCandidate(
                 path: $this->path('media'),
@@ -93,6 +94,7 @@ class ProductMappingCandidateProvider extends AbstractMappingCandidateProvider
                 group: 'media',
                 valueType: MediaCollection::class,
                 contextType: ContextType::Collection,
+                associations: ['media.media'],
             ),
         ];
     }

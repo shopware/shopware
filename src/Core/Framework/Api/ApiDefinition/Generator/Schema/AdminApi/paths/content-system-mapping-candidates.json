@@ -29,7 +29,7 @@
                                                 "type": "array",
                                                 "items": {
                                                     "type": "object",
-                                                    "required": ["path", "source", "label", "description", "group", "valueType", "compatibleTypes", "inlineMappable", "canonicalToken", "contextType", "labelTranslations", "descriptionTranslations"],
+                                                    "required": ["path", "source", "label", "description", "group", "valueType", "compatibleTypes", "inlineMappable", "canonicalToken", "contextType", "associations", "labelTranslations", "descriptionTranslations"],
                                                     "properties": {
                                                         "path": {
                                                             "type": "string",
@@ -69,7 +69,15 @@
                                                         },
                                                         "inlineMappable": {
                                                             "type": "boolean",
-                                                            "description": "Whether the server's inline mapping interpolator can render this candidate as rich text."
+                                                            "description": "Whether the server's inline mapping interpolator can render this candidate as rich text. False for a candidate that declares associations."
+                                                        },
+                                                        "associations": {
+                                                            "type": "array",
+                                                            "description": "Association paths, relative to the root entity, that the candidate's value needs loaded. A whole-field mapping to the candidate adds the missing ones to the layout's rootAssociations. Empty for a candidate that needs none.",
+                                                            "items": {
+                                                                "type": "string",
+                                                                "pattern": "^[^.]+(\\.[^.]+)*$"
+                                                            }
                                                         },
                                                         "canonicalToken": {
                                                             "type": ["string", "null"],

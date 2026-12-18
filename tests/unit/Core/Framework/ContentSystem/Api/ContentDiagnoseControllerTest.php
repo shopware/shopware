@@ -71,7 +71,7 @@ class ContentDiagnoseControllerTest extends TestCase
             diagnostics: $this->diagnosticsReturning($analysis),
         );
 
-        $response = $controller->diagnose(new ContentDiagnoseRequest([['id' => 'el-1', 'component' => 'Sw:Block']]), Context::createDefaultContext());
+        $response = $controller->diagnose(new ContentDiagnoseRequest(rootAssociations: [], layout: [['id' => 'el-1', 'component' => 'Sw:Block']]), Context::createDefaultContext());
 
         static::assertSame('headline', $this->decode($response)['resolutions']['el-1'][0]['key']);
     }
@@ -88,7 +88,7 @@ class ContentDiagnoseControllerTest extends TestCase
             diagnostics: $this->diagnosticsReturning($analysis),
         );
 
-        $response = $controller->diagnose(new ContentDiagnoseRequest([['id' => 'el-1', 'component' => 'Sw:Block']]), Context::createDefaultContext());
+        $response = $controller->diagnose(new ContentDiagnoseRequest(rootAssociations: [], layout: [['id' => 'el-1', 'component' => 'Sw:Block']]), Context::createDefaultContext());
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         $body = $this->decode($response);
@@ -106,7 +106,7 @@ class ContentDiagnoseControllerTest extends TestCase
             diagnostics: $this->realDiagnostics(),
         );
 
-        $response = $controller->diagnose(new ContentDiagnoseRequest([[
+        $response = $controller->diagnose(new ContentDiagnoseRequest(rootAssociations: [], layout: [[
             'id' => 'el-1',
             'component' => 'Sw:Block',
             'providesContext' => [
@@ -159,7 +159,7 @@ class ContentDiagnoseControllerTest extends TestCase
         );
 
         $controller->diagnose(
-            new ContentDiagnoseRequest([['id' => 'el-1', 'component' => 'Sw:Block']], rootSource: $rootSource),
+            new ContentDiagnoseRequest(rootAssociations: [], layout: [['id' => 'el-1', 'component' => 'Sw:Block']], rootSource: $rootSource),
             $context,
         );
 
@@ -186,11 +186,34 @@ class ContentDiagnoseControllerTest extends TestCase
         $controller = $this->controller(diagnostics: $diagnostics);
 
         $controller->diagnose(
-            new ContentDiagnoseRequest([['id' => 'el-1', 'component' => 'Sw:Block']], rootSource: 'product'),
+            new ContentDiagnoseRequest(rootAssociations: [], layout: [['id' => 'el-1', 'component' => 'Sw:Block']], rootSource: 'product'),
             Context::createDefaultContext(),
         );
 
         static::assertSame('product', $threadedRootSource);
+    }
+
+    #[TestDox('threads the requested root associations into the analysis as the tree\'s list')]
+    public function testDiagnoseThreadsRootAssociations(): void
+    {
+        $threadedRootAssociations = 'unset';
+        $diagnostics = static::createStub(LayoutDiagnostics::class);
+        $diagnostics->method('analyze')->willReturnCallback(
+            function (StoredTree $layout) use (&$threadedRootAssociations): LayoutAnalysis {
+                $threadedRootAssociations = $layout->rootAssociations;
+
+                return new LayoutAnalysis(new DiagnosticsReport([]), []);
+            }
+        );
+
+        $controller = $this->controller(diagnostics: $diagnostics);
+
+        $controller->diagnose(
+            new ContentDiagnoseRequest(rootAssociations: ['manufacturer.media', 'cover.media'], layout: [['id' => 'el-1', 'component' => 'Sw:Block']], rootSource: 'product'),
+            Context::createDefaultContext(),
+        );
+
+        static::assertSame(['manufacturer.media', 'cover.media'], $threadedRootAssociations);
     }
 
     /**
@@ -223,7 +246,7 @@ class ContentDiagnoseControllerTest extends TestCase
             configProvider: $configProvider,
         );
 
-        $response = $controller->diagnose(new ContentDiagnoseRequest([[
+        $response = $controller->diagnose(new ContentDiagnoseRequest(rootAssociations: [], layout: [[
             'id' => 'el-1',
             'component' => 'Sw:Block',
             'dataRequirements' => ['product' => ['source' => 'entity', 'config' => ['entity' => 'prodct']]],
@@ -248,7 +271,7 @@ class ContentDiagnoseControllerTest extends TestCase
             configProvider: $configProvider,
         );
 
-        $response = $controller->diagnose(new ContentDiagnoseRequest([[
+        $response = $controller->diagnose(new ContentDiagnoseRequest(rootAssociations: [], layout: [[
             'id' => 'el-1',
             'component' => 'Sw:Block',
             'dataRequirements' => ['product' => ['source' => 'entity', 'config' => ['entity' => 'prodct']]],
@@ -275,7 +298,7 @@ class ContentDiagnoseControllerTest extends TestCase
 
         try {
             $controller->diagnose(
-                new ContentDiagnoseRequest([['id' => 'el-1', 'component' => 'Sw:Block']], rootSource: 'definitely-not-a-root-source'),
+                new ContentDiagnoseRequest(rootAssociations: [], layout: [['id' => 'el-1', 'component' => 'Sw:Block']], rootSource: 'definitely-not-a-root-source'),
                 Context::createDefaultContext(),
             );
             static::fail('Expected a ContentSystemException for the unknown root source.');
@@ -292,7 +315,7 @@ class ContentDiagnoseControllerTest extends TestCase
         );
 
         try {
-            $controller->diagnose(new ContentDiagnoseRequest([['component' => 'Sw:Block']]), Context::createDefaultContext());
+            $controller->diagnose(new ContentDiagnoseRequest(rootAssociations: [], layout: [['component' => 'Sw:Block']]), Context::createDefaultContext());
             static::fail('Expected a ContentSystemException for the structurally invalid element.');
         } catch (ContentSystemException $exception) {
             static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getErrorCode());

@@ -185,6 +185,10 @@ class LayoutDiagnostics
             foreach ($this->mappingViolations($tree, $rootSource) as $violation) {
                 $violations[] = $violation;
             }
+
+            foreach ($this->missingRootAssociationViolations($elements, $rootSource, $layout->rootAssociations) as $violation) {
+                $violations[] = $violation;
+            }
         } elseif ($reportMappingProblems && $rootContext === null) {
             foreach ($this->inlineMappingViolationsWithoutRootSource($tree) as $violation) {
                 $violations[] = $violation;
@@ -234,6 +238,56 @@ class LayoutDiagnostics
                 $problem->propertyKey,
                 $problem->exception->getMessage(),
             );
+        }
+
+        return $violations;
+    }
+
+    /**
+     * One warning per admitted whole-field mapping whose needed associations the layout does not list, naming
+     * every missing path. An inadmissible mapping is skipped here because {@see mappingViolations()} reports it,
+     * so a mapping never carries both codes. Inline tokens are not consumers and never reach this check.
+     *
+     * @param list<StoredElement> $elements
+     * @param list<string> $rootAssociations
+     *
+     * @return list<Violation>
+     */
+    private function missingRootAssociationViolations(array $elements, string $rootSource, array $rootAssociations): array
+    {
+        $violations = [];
+
+        foreach ($elements as $element) {
+            foreach ($element->contextDefinitions->getAllConsumers() as $consumerKey => $consumer) {
+                if (!$this->mappingConsumers->isMapping($consumer)) {
+                    continue;
+                }
+
+                $propertyKey = (string) $consumerKey;
+                $admission = $this->mappingInspector->admitStoredProperty($element->component, $propertyKey, $consumer->type, $consumer->source, $rootSource);
+                if ($admission instanceof ContentSystemException) {
+                    continue;
+                }
+
+                $missing = array_values(array_diff(
+                    $this->mappingAssociationResolver->forWholeFieldMapping($element->component, $propertyKey, $consumer->source, $rootSource),
+                    $rootAssociations,
+                ));
+                if ($missing === []) {
+                    continue;
+                }
+
+                $violations[] = new Violation(
+                    ViolationCode::MissingRootAssociation,
+                    $element->id,
+                    $propertyKey,
+                    \sprintf(
+                        'Mapping "%s" needs the root associations "%s", which the layout does not list.',
+                        $consumer->source->displayName(),
+                        implode('", "', $missing),
+                    ),
+                );
+            }
         }
 
         return $violations;

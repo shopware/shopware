@@ -86,6 +86,23 @@ class CategoryMappingCandidateProviderTest extends TestCase
         );
     }
 
+    public function testDeclaresTheAssociationsEachCandidateNeeds(): void
+    {
+        $candidates = $this->provider->provide('category');
+
+        static::assertSame(
+            [
+                'category.name' => [],
+                'category.description' => [],
+                'category.metaTitle' => [],
+                'category.metaDescription' => [],
+                'category.keywords' => [],
+                'category.media' => ['media'],
+            ],
+            array_combine(array_column($candidates, 'path'), array_column($candidates, 'associations')),
+        );
+    }
+
     public function testClaimsTheCategoryRootSourceOnly(): void
     {
         static::assertTrue($this->provider->supports('category'));

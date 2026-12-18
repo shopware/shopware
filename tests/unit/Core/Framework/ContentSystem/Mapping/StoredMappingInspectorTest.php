@@ -27,6 +27,7 @@ use Shopware\Core\Framework\ContentSystem\Mapping\Registry\AbstractContentSystem
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\ContentSystem\ContentSystemElementTypeSpecificationBuilder;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The mapping admissibility rules, tested once here for the two surfaces that report them
@@ -289,7 +290,36 @@ class StoredMappingInspectorTest extends TestCase
         );
     }
 
-    #[TestDox('rejects an inline token whose catalogued value has no text form')]
+    #[TestDox('refuses an inline token of a stringifiable candidate that declares associations')]
+    public function testRefusesAnInlineCandidateThatDeclaresAssociations(): void
+    {
+        $registry = static::createStub(AbstractContentSystemMappingCandidateRegistry::class);
+        $registry->method('forRootSource')->willReturn([
+            self::CATEGORY_NAME_PATH => new MappingCandidate(self::CATEGORY_NAME_PATH, 'Name', '', 'basic', 'string', associations: ['media', 'media.thumbnails']),
+        ]);
+        $inspector = new StoredMappingInspector(
+            static::createStub(AbstractContentSystemElementTypeRegistry::class),
+            $registry,
+            new MappingTypeCompatibility(),
+            new MappingConsumers(),
+            new InlineMappingTokenParser(),
+        );
+
+        $refusal = $inspector->admitInlinePath(self::CATEGORY_NAME_PATH, 'category');
+
+        static::assertInstanceOf(ContentSystemException::class, $refusal);
+        static::assertSame(Response::HTTP_BAD_REQUEST, $refusal->getStatusCode());
+        static::assertSame(ContentSystemException::INLINE_MAPPING_REQUIRES_ROOT_ASSOCIATION, $refusal->getErrorCode());
+        static::assertSame(
+            'Inline mapping path "category.name" needs the root associations "media", "media.thumbnails" loaded, which an inline token does not add to the layout. Map it to a whole property instead.',
+            $refusal->getMessage(),
+        );
+    }
+
+    /**
+     * The media candidate also declares an association, so the text-form check is the one that decides.
+     */
+    #[TestDox('rejects an inline token whose catalogued value has no text form before checking its associations')]
     public function testRejectsAnInlineTokenWhoseValueIsNotStringifiable(): void
     {
         $element = $this->elementWithText('Look: {{map:category.media}}');
@@ -556,6 +586,7 @@ class StoredMappingInspectorTest extends TestCase
                 description: 'a description',
                 group: 'media',
                 valueType: MediaEntity::class,
+                associations: ['media'],
             ),
         ]);
 

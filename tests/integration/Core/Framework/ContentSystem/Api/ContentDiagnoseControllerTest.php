@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationList;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\ContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\Log\Package;
@@ -269,6 +270,7 @@ class ContentDiagnoseControllerTest extends TestCase
     public function testDiagnoseRejectsUnknownRootSource(): void
     {
         $this->getBrowser()->jsonRequest('POST', self::DIAGNOSE_URL, [
+            'rootAssociations' => [],
             'layout' => [$this->element($this->registeredComponent())],
             'rootSource' => 'definitely-not-a-root-source',
         ]);
@@ -288,6 +290,7 @@ class ContentDiagnoseControllerTest extends TestCase
     public function testDiagnoseRejectsUnknownRequestField(array $unknownFields): void
     {
         $this->getBrowser()->jsonRequest('POST', self::DIAGNOSE_URL, [
+            'rootAssociations' => [],
             'layout' => [$this->element($this->registeredComponent())],
             ...$unknownFields,
         ]);
@@ -423,6 +426,24 @@ class ContentDiagnoseControllerTest extends TestCase
     }
 
     /**
+     * Without a root source no path resolves, so the mapping is not judged; under the root source `category` the same
+     * mapping is reported as missing the `media` association.
+     *
+     * @param array<string, mixed> $rootSourcePayload
+     */
+    #[DataProvider('unboundRootSourceProvider')]
+    #[TestDox('reports no missing_root_association for a mapping when the request names no root source')]
+    public function testDiagnoseReportsNoMissingRootAssociationWithoutARootSource(array $rootSourcePayload): void
+    {
+        $payload = $this->categoryMediaMappingPayload([]);
+        unset($payload['rootSource']);
+
+        $body = $this->diagnose([...$payload, ...$rootSourcePayload]);
+
+        static::assertSame([], $this->violationsWithCode($body, 'missing_root_association'));
+    }
+
+    /**
      * @param array<string, mixed> $rootSourcePayload
      */
     #[DataProvider('unboundRootSourceProvider')]
@@ -478,6 +499,112 @@ class ContentDiagnoseControllerTest extends TestCase
         ]);
 
         static::assertSame([], $this->violationsWithCode($body, 'invalid_mapping'));
+    }
+
+    #[TestDox('rejects a request without rootAssociations with a 400')]
+    public function testDiagnoseRejectsARequestWithoutRootAssociations(): void
+    {
+        $this->getBrowser()->jsonRequest('POST', self::DIAGNOSE_URL, [
+            'layout' => [$this->element($this->registeredComponent())],
+        ]);
+        $response = $this->getBrowser()->getResponse();
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+    }
+
+    #[TestDox('rejects a root association path with an empty segment with a 400')]
+    public function testDiagnoseRejectsAMalformedRootAssociationPath(): void
+    {
+        $this->getBrowser()->jsonRequest('POST', self::DIAGNOSE_URL, [
+            'rootAssociations' => ['cover..media'],
+            'layout' => [$this->element($this->registeredComponent())],
+            'rootSource' => 'product',
+        ]);
+        $response = $this->getBrowser()->getResponse();
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringContainsString(RootAssociationList::INVALID_ERROR, (string) $response->getContent());
+    }
+
+    #[TestDox('answers 200 for a well-formed root association path that does not resolve against the root source')]
+    public function testDiagnoseDoesNotJudgeTheResolvabilityOfTheList(): void
+    {
+        $body = $this->diagnose([
+            'rootAssociations' => ['definitelyNotAnAssociation'],
+            'layout' => [$this->element($this->registeredComponent())],
+            'rootSource' => 'product',
+        ]);
+
+        static::assertTrue($body['diagnostics']['wellFormed']);
+    }
+
+    #[TestDox('reports a mapping whose candidate needs an unlisted association as a missing_root_association warning')]
+    public function testDiagnoseReportsAMappingWhoseCandidateAssociationIsNotListed(): void
+    {
+        $body = $this->diagnose($this->categoryMediaMappingPayload([]));
+
+        $violations = $this->violationsWithCode($body, 'missing_root_association');
+        static::assertCount(1, $violations);
+        static::assertSame('binding', $violations[0]['scope']);
+        static::assertSame('warning', $violations[0]['severity']);
+        static::assertSame($this->ids->get('element'), $violations[0]['elementId']);
+        static::assertSame('media', $violations[0]['key']);
+        static::assertSame('Mapping "category.media" needs the root associations "media", which the layout does not list.', $violations[0]['message']);
+        static::assertTrue($body['diagnostics']['resolvable']);
+    }
+
+    #[TestDox('reports no missing_root_association when the list holds the association the mapping needs')]
+    public function testDiagnoseReportsNothingWhenTheListCoversTheMapping(): void
+    {
+        $body = $this->diagnose($this->categoryMediaMappingPayload(['media']));
+
+        static::assertSame([], $this->violationsWithCode($body, 'missing_root_association'));
+    }
+
+    #[TestDox('reports a whole-entity product mapping whose default specification declares an unlisted association')]
+    public function testDiagnoseReportsAWholeEntityMappingWhoseDefaultSpecificationAssociationIsNotListed(): void
+    {
+        $body = $this->diagnose([
+            'rootAssociations' => [],
+            'rootSource' => 'product',
+            'layout' => [[
+                'id' => $this->ids->get('element'),
+                'component' => 'Sw:Product:Manufacturer',
+                'properties' => [],
+                'acceptsContext' => [
+                    'product' => ['type' => 'single', 'required' => false, 'scope' => 'root', 'source' => MappingSourceReference::root('product')->jsonSerialize()],
+                ],
+            ]],
+        ]);
+
+        $violations = $this->violationsWithCode($body, 'missing_root_association');
+        static::assertCount(1, $violations);
+        static::assertSame('product', $violations[0]['key']);
+        static::assertSame('Mapping "product" needs the root associations "manufacturer.media", which the layout does not list.', $violations[0]['message']);
+    }
+
+    /**
+     * @param list<string> $rootAssociations
+     *
+     * @return array<string, mixed>
+     */
+    private function categoryMediaMappingPayload(array $rootAssociations): array
+    {
+        return [
+            'rootAssociations' => $rootAssociations,
+            'rootSource' => 'category',
+            'layout' => [[
+                'id' => $this->ids->get('element'),
+                'component' => 'Sw:Media:Image',
+                'properties' => [],
+                'dataRequirements' => [
+                    'media' => ['source' => 'entity', 'config' => ['entity' => 'media', 'property' => 'mediaId']],
+                ],
+                'acceptsContext' => [
+                    'media' => ['type' => 'single', 'required' => false, 'scope' => 'root', 'source' => MappingSourceReference::fromRootPath('category.media')->jsonSerialize()],
+                ],
+            ]],
+        ];
     }
 
     /**
@@ -540,7 +667,7 @@ class ContentDiagnoseControllerTest extends TestCase
      */
     private function diagnose(array $payload): array
     {
-        $this->getBrowser()->jsonRequest('POST', self::DIAGNOSE_URL, $payload);
+        $this->getBrowser()->jsonRequest('POST', self::DIAGNOSE_URL, ['rootAssociations' => [], ...$payload]);
         $response = $this->getBrowser()->getResponse();
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());

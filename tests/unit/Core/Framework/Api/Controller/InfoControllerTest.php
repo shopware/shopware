@@ -326,6 +326,7 @@ class InfoControllerTest extends TestCase
                     'compatibleTypes' => ['string'],
                     'inlineMappable' => true,
                     'contextType' => 'single',
+                    'associations' => [],
                     'labelTranslations' => [],
                     'descriptionTranslations' => [],
                     'canonicalToken' => '{{map:category.name}}',

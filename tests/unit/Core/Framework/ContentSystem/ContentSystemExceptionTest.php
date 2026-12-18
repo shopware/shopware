@@ -420,6 +420,13 @@ class ContentSystemExceptionTest extends TestCase
             'The layout lists the root associations "manufacturer.media", "properties.group", but the rendering specification has no entity requirement for the root source "product" to load them on.',
         ];
 
+        yield 'an inline mapping of a candidate that needs root associations as a client error' => [
+            ContentSystemException::inlineMappingRequiresRootAssociation('product.cover', ['cover.media']),
+            Response::HTTP_BAD_REQUEST,
+            'CONTENT_SYSTEM__INLINE_MAPPING_REQUIRES_ROOT_ASSOCIATION',
+            'Inline mapping path "product.cover" needs the root associations "cover.media" loaded, which an inline token does not add to the layout. Map it to a whole property instead.',
+        ];
+
         yield 'an unbound internal mapping operation' => [
             ContentSystemException::mappingRootSourceMissing('element-1', 'text'),
             Response::HTTP_INTERNAL_SERVER_ERROR,

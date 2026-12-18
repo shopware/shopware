@@ -14,6 +14,14 @@ Providers may attach internal metadata cache tags to a candidate; the registry a
 
 Custom-field mappings add a metadata dependency only to renders that attempt them; see [cache invalidation](../../Cache/README.md#invalidation).
 
+A root candidate whose value needs associations of the root entity loaded declares them in `MappingCandidate::$associations`, as paths relative to the root entity.
+Only a candidate whose source is the root context declares associations. Landing-page candidates and custom-field candidates declare none.
+A whole-field mapping a draft or persisted mutation creates to the candidate adds the paths the layout's `rootAssociations` list does not hold, and diagnostics report a stored mapping whose paths the list misses as `missing_root_association`.
+A candidate that declares associations is not inline-mappable, and the catalogue's `inlineMappable` is false.
+`StoredMappingInspector::admitInlinePath()` checks the value type first: a candidate whose value has no text form, such as `product.cover` or `category.media`, is rejected as `CONTENT_SYSTEM__INLINE_MAPPING_VALUE_NOT_STRINGIFIABLE`.
+A candidate with a text value that declares associations is rejected as `CONTENT_SYSTEM__INLINE_MAPPING_REQUIRES_ROOT_ASSOCIATION` (HTTP 400), whose message names the paths.
+The product provider declares `cover.media` for `product.cover` and `media.media` for `product.media`, and the category provider declares `media` for `category.media`.
+
 Root candidates use `MappingSourceReference::root($contextKey, $path)`. Non-root providers may use another stable source type and id, an optional validated config, and an optional member path. `MappingCandidate::$path` must equal the source's `displayName()`. Each display name must be unique within a root source's catalogue, including across different source configurations.
 
 Stable declared-key collisions fail the container build. A collision discovered during a runtime catalogue build excludes every candidate and provider owner for that display name. It logs one warning per name and catalogue build; unrelated candidates remain available. A third provider cannot restore an ambiguous name. Provider order never selects a winner. Excluded mappings follow the [unavailable-source admission and rendering rules](../README.md#stored-mappings-and-rendering).

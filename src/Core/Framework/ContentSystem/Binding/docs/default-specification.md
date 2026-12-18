@@ -26,6 +26,13 @@ Core ships no dedicated binding-specification directory and no authored inline `
 
 `Sw:Media:Image` wires the `entity` loader, its property being a `MediaEntity`. `Sw:Navigation:Breadcrumb` names no storage key, because its `resolvedBy` is a tier-B loader block. That block wires the `breadcrumb` loader, its `property` and `type` config values `!scoped` over the `product` and `category` root sources ([resolved-by.md](resolved-by.md)).
 
+## Associations
+
+An entry's `associations` config, declared as [resolved-by.md](resolved-by.md#associations) describes, reaches two places.
+Applying the default wires the reference with the full entry config, so the element's own requirement loads the associations while the layout lists nothing.
+A whole-entity root mapping, a stored root mapping whose source has no path, on a reference property also needs them in the layout's `rootAssociations` when its source id is the entity the property's default entry is wired to.
+`Mapping/MappingAssociationResolver` computes those paths, and diagnostics report a stored mapping whose paths the layout misses as `missing_root_association`.
+
 ## Overriding a core default
 
 A plugin cannot override a *core* default, because no replacement mechanism exists.

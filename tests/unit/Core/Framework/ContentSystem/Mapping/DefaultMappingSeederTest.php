@@ -141,7 +141,7 @@ class DefaultMappingSeederTest extends TestCase
         $child = new StoredElement('existing-child', 'test:Media');
         $diagnostics = static::createStub(LayoutDiagnostics::class);
         $diagnostics->method('analyze')->willReturn(new LayoutAnalysis(new DiagnosticsReport([]), []));
-        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $this->seeder($source), new RootAssociationResolver(static::createStub(RootSourceRegistry::class), static::createStub(DefinitionInstanceRegistry::class), static::createStub(SalesChannelDefinitionInstanceRegistry::class)), new MappingAssociationResolver(static::createStub(AbstractContentSystemMappingCandidateRegistry::class), static::createStub(AbstractContentSystemBindingSpecificationRegistry::class)));
+        $pipeline = new MutationPipeline($diagnostics, new ContextConsumerMirror(), $this->seeder($source), new RootAssociationResolver(static::createStub(RootSourceRegistry::class), static::createStub(DefinitionInstanceRegistry::class), static::createStub(SalesChannelDefinitionInstanceRegistry::class)), $this->mappingAssociationResolver($source));
 
         $result = $pipeline->run(new WrapElements($registry, [$child->id], 'test:Media', 'content'), new StoredTree([$child], 'product', []), null);
 
@@ -233,6 +233,16 @@ class DefaultMappingSeederTest extends TestCase
             new CopilotSpecification('', []),
             ['media' => $property],
             [new SlotSpecification('content', null, [], '')],
+        );
+    }
+
+    private function mappingAssociationResolver(MappingSourceReference $source): MappingAssociationResolver
+    {
+        $provider = new DefaultMappingTestProvider($source, MediaEntity::class);
+
+        return new MappingAssociationResolver(
+            new ContentSystemMappingCandidateRegistry([$provider], new NullLogger()),
+            static::createStub(AbstractContentSystemBindingSpecificationRegistry::class),
         );
     }
 

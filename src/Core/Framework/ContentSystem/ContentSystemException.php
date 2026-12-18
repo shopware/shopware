@@ -118,6 +118,7 @@ class ContentSystemException extends HttpException
     public const INLINE_MAPPING_VALUE_NOT_STRINGIFIABLE = 'CONTENT_SYSTEM__INLINE_MAPPING_VALUE_NOT_STRINGIFIABLE';
     public const INLINE_MAPPING_TOKEN_IN_MARKUP = 'CONTENT_SYSTEM__INLINE_MAPPING_TOKEN_IN_MARKUP';
     public const INLINE_MAPPING_REQUIRES_ROOT_SOURCE = 'CONTENT_SYSTEM__INLINE_MAPPING_REQUIRES_ROOT_SOURCE';
+    public const INLINE_MAPPING_REQUIRES_ROOT_ASSOCIATION = 'CONTENT_SYSTEM__INLINE_MAPPING_REQUIRES_ROOT_ASSOCIATION';
     public const INLINE_MAPPING_INPUT_TOO_LARGE = 'CONTENT_SYSTEM__INLINE_MAPPING_INPUT_TOO_LARGE';
     public const INLINE_MAPPING_EXPANSION_TOO_LARGE = 'CONTENT_SYSTEM__INLINE_MAPPING_EXPANSION_TOO_LARGE';
     public const INLINE_MAPPING_PARSING_FAILED = 'CONTENT_SYSTEM__INLINE_MAPPING_PARSING_FAILED';
@@ -1258,6 +1259,22 @@ class ContentSystemException extends HttpException
             self::INLINE_MAPPING_VALUE_NOT_STRINGIFIABLE,
             'Inline mapping path "{{ path }}" yields "{{ valueType }}", which has no text representation. Inline mapping supports string, integer, number and boolean values.',
             ['path' => $path, 'valueType' => $valueType]
+        );
+    }
+
+    /**
+     * The catalogue offers the path, but its value needs root associations loaded, and an inline token adds
+     * nothing to the layout's root associations.
+     *
+     * @param list<string> $associations
+     */
+    public static function inlineMappingRequiresRootAssociation(string $path, array $associations): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INLINE_MAPPING_REQUIRES_ROOT_ASSOCIATION,
+            'Inline mapping path "{{ path }}" needs the root associations "{{ associations }}" loaded, which an inline token does not add to the layout. Map it to a whole property instead.',
+            ['path' => $path, 'associations' => implode('", "', $associations)]
         );
     }
 

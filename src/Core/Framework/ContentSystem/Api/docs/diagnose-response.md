@@ -72,6 +72,7 @@ A client derives the specifications applicable to an element from the `bindingSp
 | `unfilled_required_input`    | binding   | error      |
 | `invalid_mapping`            | binding   | error      |
 | `unresolved_optional`        | binding   | warning    |
+| `missing_root_association`   | binding   | warning    |
 
 `mismatched_reference_type` flags a stored reference wiring (any `dataRequirements` entry the element carries, not only one recorded in `attributedSpecifications`) whose resolved produced type is not assignable to the property's declared FQCN. It is intrinsic, not binding-scope: the mismatch is a property of the element's own stored wiring, independent of any bound `rootSource`. A config that fails to resolve (a client defect) is `invalid_config` instead. A config that resolves and fits produces no violation. It becomes a `stored` resolution instead (see the `origin` note above).
 
@@ -80,6 +81,11 @@ A client derives the specifications applicable to an element from the `bindingSp
 ## Mapping findings
 
 `invalid_mapping` flags a stored data mapping the bound source's candidate catalogue does not admit, with `key` carrying the mapped property. This includes a property without `mappable`, an unavailable path, context cardinality different from the candidate's, or a candidate value type that cannot fill the declared property. It has binding scope because admission depends on the root source's catalogue. Without a `rootSource`, whole-field mappings remain unjudged, but explicit inline tokens in opted-in properties still produce `invalid_mapping` violations because inline mapping requires a bound source.
+
+`missing_root_association` warns about an admitted whole-field mapping whose candidate, or for a whole-entity root mapping whose property's default binding specification, needs a root association the request's `rootAssociations` does not hold.
+One violation per mapping carries every missing path; `key` carries the mapped property and the message names the mapped source and the missing paths.
+A mapping that produces `invalid_mapping` never also produces `missing_root_association`, and an inline token never produces `missing_root_association`.
+Without a `rootSource`, no `missing_root_association` is reported.
 
 The same conditions refuse the `content_layout` write, where they surface as `CONTENT_SYSTEM__PROPERTY_NOT_MAPPABLE`, `CONTENT_SYSTEM__UNKNOWN_MAPPING_PATH`, `CONTENT_SYSTEM__MAPPING_CONTEXT_TYPE_MISMATCH`, or `CONTENT_SYSTEM__MAPPING_TYPE_MISMATCH` on the property path.
 

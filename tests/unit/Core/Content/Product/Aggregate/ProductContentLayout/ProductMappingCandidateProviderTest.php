@@ -81,6 +81,26 @@ class ProductMappingCandidateProviderTest extends TestCase
         );
     }
 
+    public function testDeclaresTheAssociationsEachCandidateNeeds(): void
+    {
+        $candidates = (new ProductMappingCandidateProvider(new ProductContentLayoutDefinition()))->provide('product');
+
+        static::assertSame(
+            [
+                'product' => [],
+                'product.name' => [],
+                'product.description' => [],
+                'product.productNumber' => [],
+                'product.metaTitle' => [],
+                'product.metaDescription' => [],
+                'product.keywords' => [],
+                'product.cover' => ['cover.media'],
+                'product.media' => ['media.media'],
+            ],
+            array_combine(array_column($candidates, 'path'), array_column($candidates, 'associations')),
+        );
+    }
+
     public function testSupportsOnlyProductLayouts(): void
     {
         $provider = new ProductMappingCandidateProvider(new ProductContentLayoutDefinition());

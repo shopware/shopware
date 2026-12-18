@@ -83,6 +83,14 @@ class LandingPageMappingCandidateProviderTest extends TestCase
         );
     }
 
+    public function testNoCandidateDeclaresAssociations(): void
+    {
+        $candidates = $this->provider->provide('landing_page');
+
+        static::assertNotSame([], $candidates);
+        static::assertSame(array_fill(0, \count($candidates), []), array_column($candidates, 'associations'));
+    }
+
     public function testClaimsTheLandingPageRootSourceOnly(): void
     {
         static::assertTrue($this->provider->supports('landing_page'));

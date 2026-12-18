@@ -13,7 +13,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductCategoryDenormalizer;
-use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -103,19 +102,11 @@ class ProductCategoryDenormalizerTest extends TestCase
 
         (new ProductCategoryDenormalizer($connection))->update([$productId], Context::createDefaultContext());
 
-        $deletes = array_values(array_filter($statements, static fn (array $statement): bool => str_starts_with($statement['sql'], 'DELETE FROM product_category_tree')));
+        $deletes = array_values(array_filter($statements, static fn (array $statement): bool => str_starts_with($statement['sql'], 'DELETE')));
         $inserts = array_values(array_filter($statements, static fn (array $statement): bool => str_contains($statement['sql'], 'INTO `product_category_tree`')));
 
         static::assertCount(1, $deletes);
-        static::assertSame(
-            [
-                'ids' => [Uuid::fromHexToBytes($productId)],
-                'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
-                'categories' => [Uuid::fromHexToBytes($staleId)],
-                'live' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
-            ],
-            $deletes[0]['params']
-        );
+        static::assertSame([[$productId, $staleId]], self::readRemovedRows($deletes[0]['params']));
 
         static::assertCount(1, $inserts);
         static::assertContains(Uuid::fromHexToBytes($addedId), $inserts[0]['params']);
@@ -174,7 +165,7 @@ class ProductCategoryDenormalizerTest extends TestCase
      * @param list<string> $expectedRemovedRows every removed tree row as "product:category"
      */
     #[DataProvider('removedRowsProvider')]
-    public function testDeletesRemovedRowsInOneStatementPerSetOfProducts(array $assignedCategories, array $storedCategories, array $expectedRemovedRows, int $expectedStatements): void
+    public function testDeletesOnlyTheRemovedRowsInChunks(array $assignedCategories, array $storedCategories, array $expectedRemovedRows, int $expectedStatements): void
     {
         $hexIds = [];
         foreach ($storedCategories as $product => $categories) {
@@ -182,7 +173,7 @@ class ProductCategoryDenormalizerTest extends TestCase
                 $hexIds[$name] ??= Uuid::randomHex();
             }
         }
-        $names = array_flip(array_map(Uuid::fromHexToBytes(...), $hexIds));
+        $names = array_flip($hexIds);
 
         $mapping = [];
         $storedRows = [];
@@ -198,7 +189,7 @@ class ProductCategoryDenormalizerTest extends TestCase
         $result = static::createStub(Result::class);
         $result->method('fetchAllAssociative')->willReturn($mapping);
 
-        /** @var list<array{ids: list<string>, categories: list<string>}> $deletes */
+        /** @var list<array<mixed>> $deletes */
         $deletes = [];
 
         $connection = static::createStub(Connection::class);
@@ -211,8 +202,8 @@ class ProductCategoryDenormalizerTest extends TestCase
         $connection->method('fetchAllAssociative')->willReturn($storedRows);
         $connection->method('executeStatement')->willReturnCallback(
             static function (string $sql, array $params = []) use (&$deletes): int {
-                if (str_starts_with($sql, 'DELETE FROM product_category_tree')) {
-                    $deletes[] = ['ids' => $params['ids'], 'categories' => $params['categories']];
+                if (str_starts_with($sql, 'DELETE')) {
+                    $deletes[] = $params;
                 }
 
                 return 1;
@@ -222,16 +213,13 @@ class ProductCategoryDenormalizerTest extends TestCase
         (new ProductCategoryDenormalizer($connection))->update(array_column($mapping, 'product_id'), Context::createDefaultContext());
 
         $removedRows = [];
-        foreach ($deletes as $delete) {
-            foreach ($delete['ids'] as $productId) {
-                foreach ($delete['categories'] as $categoryId) {
-                    $removedRows[] = $names[$productId] . ':' . $names[$categoryId];
-                }
+        foreach ($deletes as $params) {
+            foreach (self::readRemovedRows($params) as [$productId, $categoryId]) {
+                $removedRows[] = $names[$productId] . ':' . $names[$categoryId];
             }
         }
-        sort($removedRows);
 
-        static::assertSame($expectedRemovedRows, $removedRows);
+        static::assertEqualsCanonicalizing($expectedRemovedRows, $removedRows);
         static::assertCount($expectedStatements, $deletes);
     }
 
@@ -248,8 +236,27 @@ class ProductCategoryDenormalizerTest extends TestCase
             ['p1' => ['b'], 'p2' => ['a']],
             ['p1' => ['a', 'b'], 'p2' => ['a', 'b']],
             ['p1:a', 'p2:b'],
+            1,
+        ];
+
+        $products = array_map(static fn (int $number): string => 'p' . $number, range(1, 251));
+
+        yield 'a different category leaving each product shares one statement per 250 rows' => [
+            array_fill_keys($products, ['kept']),
+            array_combine($products, array_map(static fn (string $product): array => ['kept', $product . '-own'], $products)),
+            array_map(static fn (string $product): string => $product . ':' . $product . '-own', $products),
             2,
         ];
+    }
+
+    /**
+     * @param array<mixed> $params
+     *
+     * @return list<list<string>>
+     */
+    private static function readRemovedRows(array $params): array
+    {
+        return array_chunk(\array_slice($params, 0, -2), 2);
     }
 
     /**

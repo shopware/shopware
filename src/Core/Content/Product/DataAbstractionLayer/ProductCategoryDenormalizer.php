@@ -117,10 +117,10 @@ class ProductCategoryDenormalizer
 
         $inserts = [];
         $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: $this->indexingBatchSize);
-        $productIdsByDeletedCategory = [];
+        $deletes = [];
 
-        foreach ($changes as $productId => $change) {
-            $productId = Uuid::fromHexToBytes((string) $productId);
+        foreach ($changes as $hexProductId => $change) {
+            $productId = Uuid::fromHexToBytes((string) $hexProductId);
 
             $updates->addUpdate($productId, ['category_tree' => $change['tree']]);
 
@@ -134,11 +134,11 @@ class ProductCategoryDenormalizer
             }
 
             foreach ($change['deleted'] as $id) {
-                $productIdsByDeletedCategory[$id][] = $productId;
+                $deletes[] = [(string) $hexProductId, $id];
             }
         }
 
-        $this->deleteTree($productIdsByDeletedCategory, $versionId);
+        $this->deleteTree($deletes, $versionId);
 
         $updates->execute(['version_id' => $versionId]);
 
@@ -223,30 +223,21 @@ class ProductCategoryDenormalizer
     }
 
     /**
-     * Categories removed from the same products, like the old ancestors of a moved category, share one statement per chunk.
      * The rows always reference the live category version, also in a non live version context.
      *
-     * @param array<string, list<string>> $productIdsByDeletedCategory
+     * @param list<array{string, string}> $deletes
      */
-    private function deleteTree(array $productIdsByDeletedCategory, string $versionId): void
+    private function deleteTree(array $deletes, string $versionId): void
     {
-        $groups = [];
-        foreach ($productIdsByDeletedCategory as $categoryId => $productIds) {
-            $key = implode('', $productIds);
-            $groups[$key]['productIds'] = $productIds;
-            $groups[$key]['categoryIds'][] = Uuid::fromHexToBytes($categoryId);
-        }
+        foreach (array_chunk($deletes, 250) as $chunk) {
+            $removed = implode(' UNION ALL ', array_fill(0, \count($chunk), 'SELECT UNHEX(?) AS product_id, UNHEX(?) AS category_id'));
 
-        $liveVersionId = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
-
-        foreach ($groups as $group) {
-            foreach (array_chunk($group['productIds'], 250) as $chunk) {
-                $this->connection->executeStatement(
-                    'DELETE FROM product_category_tree WHERE product_id IN (:ids) AND product_version_id = :version AND category_id IN (:categories) AND category_version_id = :live',
-                    ['ids' => $chunk, 'version' => $versionId, 'categories' => $group['categoryIds'], 'live' => $liveVersionId],
-                    ['ids' => ArrayParameterType::BINARY, 'categories' => ArrayParameterType::BINARY]
-                );
-            }
+            $this->connection->executeStatement(
+                'DELETE tree FROM product_category_tree tree
+                    INNER JOIN (' . $removed . ') removed ON removed.product_id = tree.product_id AND removed.category_id = tree.category_id
+                    WHERE tree.product_version_id = ? AND tree.category_version_id = ?',
+                [...array_merge(...$chunk), $versionId, Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
+            );
         }
     }
 

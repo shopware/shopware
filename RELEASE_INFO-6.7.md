@@ -1216,6 +1216,12 @@ The `listing` mixin, the `term` data property and the `getList()` method of `sw-
 This reverses their removal announced in 6.7.7.0.
 In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
 
+### SFC migration converts components registered with their options
+
+`codemod:sfc-migration` and `--with=sfc-migration` of `administration:upgrade-extensions` now also convert components registered with an options object, `Component.register('swag-foo', { … })`.
+With `--replace-originals`, `codemod:sfc-migration` replaces such a call with a lazy registration of the `.vue` file, unless the `index.js` runs other code at plugin boot.
+`administration:upgrade-extensions` lists the components it did not convert under "Needs manual work".
+
 ### Modules and routes are part of the public API snapshot
 
 The Administration now has one `module.api.md` report per core module in `public-api/`, for example `public-api/module/sw-order/module.api.md`.

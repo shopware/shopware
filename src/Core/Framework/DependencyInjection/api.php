@@ -490,6 +490,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(TotpAuthenticator::class);
     $services->set(TotpSecrets::class)
         ->args([service(Connection::class), service_closure(SecretStore::class), env('APP_SECRET'), env('default::SHOPWARE_PREVIOUS_APP_SECRET')])
+        ->tag('shopware.secret_store.legacy_importer')
         ->tag('kernel.event_listener', ['event' => 'user.deleted', 'method' => 'onUserDeleted']);
     $services->set(LocalMfa::class)
         ->args([service(Connection::class), service(ClockInterface::class), service(TotpAuthenticator::class), service(TotpSecrets::class), service('logger')]);

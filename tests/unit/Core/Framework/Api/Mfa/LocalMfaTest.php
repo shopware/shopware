@@ -159,7 +159,9 @@ class LocalMfaTest extends TestCase
 
     private function createMfa(Connection $connection, MockClock $clock, string $appKey): LocalMfa
     {
-        $store = new SecretStore($connection, new SecretCipher(random_bytes(32)));
+        $storeConnection = static::createStub(Connection::class);
+        $storeConnection->method('fetchAssociative')->willReturn(false);
+        $store = new SecretStore($storeConnection, new SecretCipher(random_bytes(32)));
         $secrets = new TotpSecrets($connection, static fn (): SecretStore => $store, random_bytes(32), $appKey);
 
         return new LocalMfa($connection, $clock, new TotpAuthenticator(), $secrets, new NullLogger());

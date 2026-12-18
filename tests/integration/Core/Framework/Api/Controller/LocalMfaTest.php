@@ -5,6 +5,9 @@ namespace Shopware\Tests\Integration\Core\Framework\Api\Controller;
 use Doctrine\DBAL\Connection;
 use OTPHP\TOTP;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\SecretStore\RotateSecretsCommand;
+use Shopware\Core\Framework\Adapter\SecretStore\SecretStore;
+use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Mfa\LocalMfa;
 use Shopware\Core\Framework\Api\Mfa\ResetMfaCommand;
 use Shopware\Core\Framework\Log\Package;
@@ -103,18 +106,83 @@ class LocalMfaTest extends TestCase
         $id = $connection->fetchOne('SELECT id FROM user WHERE username = \'admin\'');
         $owner = Uuid::fromBytesToHex($id);
         $otp = TOTP::generate();
-        $nonce = random_bytes(\SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
-        $ciphertext = $nonce . sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(
-            $otp->getSecret(),
-            'administration.totp:' . $owner,
-            $nonce,
-            Hasher::hashSecretBinary('admin-auth:' . static::getContainer()->getParameter('kernel.secret'))
-        );
+        $ciphertext = $this->encryptLegacySecret($owner, $otp->getSecret());
         $connection->insert('user_totp', ['user_id' => $id, 'active' => 1, 'legacy_secret' => $ciphertext]);
         static::assertSame('mfa_required', $this->login([])['error']);
         static::assertArrayHasKey('access_token', $this->login(['totp' => $otp->now()]));
         static::assertNull($connection->fetchOne('SELECT legacy_secret FROM user_totp WHERE user_id = ?', [$id]));
         static::assertSame(1, (int) $connection->fetchOne('SELECT COUNT(*) FROM secret_store WHERE owner_id = ?', [$owner]));
+    }
+
+    public function testRotationImportsActiveAndPendingSecretsBeforeAnyLogin(): void
+    {
+        $connection = static::getContainer()->get(Connection::class);
+        $id = $connection->fetchOne('SELECT id FROM user WHERE username = \'admin\'');
+        $owner = Uuid::fromBytesToHex($id);
+        $otp = TOTP::generate();
+        $pending = TOTP::generate();
+        $connection->insert('user_totp', [
+            'user_id' => $id,
+            'active' => 1,
+            'last_step' => 42,
+            'attempts' => 2,
+            'setup_hash' => random_bytes(32),
+            'setup_until' => 1800000000,
+            'legacy_secret' => $this->encryptLegacySecret($owner, $otp->getSecret()),
+            'legacy_pending' => $this->encryptLegacySecret($owner, $pending->getSecret(), pending: true),
+        ]);
+        $before = $connection->fetchAssociative('SELECT * FROM user_totp WHERE user_id = ?', [$id]);
+        static::assertIsArray($before);
+
+        $command = new CommandTester(static::getContainer()->get(RotateSecretsCommand::class));
+        $command->execute([]);
+        $command->assertCommandIsSuccessful();
+        $before['legacy_secret'] = null;
+        $before['legacy_pending'] = null;
+        static::assertSame($before, $connection->fetchAssociative('SELECT * FROM user_totp WHERE user_id = ?', [$id]));
+        static::assertStringContainsString('Imported 2 legacy secrets.', $command->getDisplay());
+        $store = static::getContainer()->get(SecretStore::class);
+        static::assertSame($otp->getSecret(), $store->get('administration.totp', $owner));
+        static::assertSame($pending->getSecret(), $store->get('administration.totp.pending', $owner));
+
+        $command->execute([]);
+        $command->assertCommandIsSuccessful();
+        static::assertStringContainsString('Imported 0 legacy secrets.', $command->getDisplay());
+        static::assertSame('mfa_required', $this->login([])['error']);
+        static::assertArrayHasKey('access_token', $this->login(['totp' => $otp->now()]));
+    }
+
+    public function testInvalidPendingCredentialRollsBackTheWholeImportBatch(): void
+    {
+        $connection = static::getContainer()->get(Connection::class);
+        $owner = TestUser::createNewTestUser($connection)->getUserId();
+        $id = Uuid::fromHexToBytes($owner);
+        $active = $this->encryptLegacySecret($owner, 'seed');
+        $invalid = random_bytes(64);
+        $connection->insert('user_totp', ['user_id' => $id, 'active' => 1, 'legacy_secret' => $active, 'legacy_pending' => $invalid]);
+
+        $command = new CommandTester(static::getContainer()->get(RotateSecretsCommand::class));
+        try {
+            $command->execute([]);
+            static::fail('An unreadable legacy value must stop rotation.');
+        } catch (ApiException $exception) {
+            static::assertSame(ApiException::LEGACY_TOTP_IMPORT_FAILED, $exception->getErrorCode());
+            static::assertStringContainsString($owner, $exception->getMessage());
+        }
+        static::assertSame([$active, $invalid], $connection->fetchNumeric('SELECT legacy_secret, legacy_pending FROM user_totp WHERE user_id = ?', [$id]));
+        static::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM secret_store WHERE owner_id = ?', [$owner]));
+    }
+
+    private function encryptLegacySecret(string $owner, string $seed, bool $pending = false): string
+    {
+        $nonce = random_bytes(\SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
+
+        return $nonce . sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(
+            $seed,
+            ($pending ? 'administration.totp.pending:' : 'administration.totp:') . $owner,
+            $nonce,
+            Hasher::hashSecretBinary('admin-auth:' . static::getContainer()->getParameter('kernel.secret'))
+        );
     }
 
     private function readStatus(string $access): int

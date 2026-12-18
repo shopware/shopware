@@ -78,6 +78,24 @@ class ApiException extends HttpException
 
     /**
      * @internal
+     */
+    final public const LEGACY_TOTP_IMPORT_FAILED = 'FRAMEWORK__LEGACY_TOTP_IMPORT_FAILED';
+
+    /**
+     * @internal
+     */
+    public static function legacyTotpImportFailed(string $userId): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::LEGACY_TOTP_IMPORT_FAILED,
+            'Cannot import the legacy TOTP credential for user {{ userId }}. Check the original APP_SECRET and look for a conflicting credential in the secret store.',
+            ['userId' => $userId]
+        );
+    }
+
+    /**
+     * @internal
      *
      * @param array<string, string> $details
      */

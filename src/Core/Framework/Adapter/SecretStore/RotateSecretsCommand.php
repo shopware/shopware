@@ -14,26 +14,42 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[Package('framework')]
 #[AsCommand(
     name: 'system:secret-store:rotate',
-    description: 'Re-encrypt stored secrets with the current installation encryption key',
+    description: 'Re-encrypt stored secrets and import legacy credentials with the current installation key',
     help: <<<'HELP'
-        Configure the new SHOPWARE_ENCRYPTION_KEY before running this command.
+        Legacy credentials are imported even when the current encryption key stays the same.
+        To rotate the key, configure the new SHOPWARE_ENCRYPTION_KEY before running this command.
         For the first switch from an unchanged APP_SECRET, run <info>%command.full_name%</info>.
         When replacing a dedicated key, supply its previous base64 value only for this command.
 
             <info>SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_KEY" %command.full_name%</info>
+
+        If APP_SECRET changed since the legacy credentials were written, pass its former raw value only for this run.
+
+            <info>SHOPWARE_PREVIOUS_APP_SECRET="$OLD_APP_SECRET" %command.full_name%</info>
         HELP,
 )]
 final class RotateSecretsCommand extends Command
 {
-    public function __construct(private readonly SecretStore $store)
-    {
+    /**
+     * @param iterable<LegacySecretImporter> $importers
+     */
+    public function __construct(
+        private readonly SecretStore $store,
+        private readonly iterable $importers = [],
+    ) {
         parent::__construct();
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $count = $this->store->rotate();
+        $imported = 0;
+        foreach ($this->importers as $importer) {
+            $imported += $importer->importLegacySecrets();
+        }
+
         $output->writeln(\sprintf('Re-encrypted %d %s.', $count, $count === 1 ? 'secret' : 'secrets'));
+        $output->writeln(\sprintf('Imported %d legacy %s.', $imported, $imported === 1 ? 'secret' : 'secrets'));
 
         return self::SUCCESS;
     }

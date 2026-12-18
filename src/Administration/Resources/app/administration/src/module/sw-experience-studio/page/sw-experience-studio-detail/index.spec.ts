@@ -67,6 +67,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
         const vm = {
             layout: {
                 layout: [{ id: 'element-1', component: 'Sw:Content:Text' }],
+                rootAssociations: ['manufacturer.media'],
             },
             diagnostics: [],
             diagnoseRequestSequence: 0,
@@ -79,6 +80,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
 
         expect(diagnose).toHaveBeenCalledWith({
             layout: [{ id: 'element-1', component: 'Sw:Content:Text' }],
+            rootAssociations: ['manufacturer.media'],
             rootSource: 'category',
         });
         expect(vm.diagnostics).toEqual([violation]);

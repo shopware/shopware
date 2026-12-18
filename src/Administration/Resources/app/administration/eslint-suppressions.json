@@ -6784,11 +6784,6 @@
       "count": 1
     }
   },
-  "src/module/sw-experience-studio/component/sw-experience-studio-preview/index.spec.ts": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    }
-  },
   "src/module/sw-experience-studio/component/sw-experience-studio-settings-fields/index.ts": {
     "max-lines": {
       "count": 1

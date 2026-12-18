@@ -35,6 +35,7 @@ export async function createWrapper(role: 'editor' | 'viewer' = 'editor') {
     const layout = Object.assign(repository.create(Shopware.Context.api), {
         name: 'Product page',
         rootSource: 'product',
+        rootAssociations: ['manufacturer.media'],
         layout: [
             {
                 id: 'first-text',
@@ -109,6 +110,7 @@ export async function createWrapper(role: 'editor' | 'viewer' = 'editor') {
                             name: layout.name,
                             rootSource: layout.rootSource,
                             layout: layout.layout,
+                            rootAssociations: layout.rootAssociations,
                         }),
                         isNew: false,
                         isSaving: false,

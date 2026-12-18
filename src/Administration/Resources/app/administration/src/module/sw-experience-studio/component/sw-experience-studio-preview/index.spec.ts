@@ -1,8 +1,22 @@
+import { shallowMount } from '@vue/test-utils';
+import { reactive, type Component } from 'vue';
+import debounce from 'lodash/debounce';
 import type { ContentElementNode } from 'src/core/service/content-element.types';
 import previewComponent from './index';
 
 describe('module/sw-experience-studio/component/sw-experience-studio-preview', () => {
     const methods = (previewComponent as unknown as { methods: Record<string, (...args: unknown[]) => unknown> }).methods;
+
+    const previewEntityUrl = jest.fn<Promise<string>, [{ layout: ContentElementNode[]; rootAssociations: string[] }]>();
+
+    beforeAll(() => {
+        // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations -- Register the preview service stub once, the service container instantiates a provider only once.
+        Shopware.Service().register('contentSystemPreviewService', () => ({ previewEntityUrl }));
+    });
+
+    beforeEach(() => {
+        previewEntityUrl.mockResolvedValue('https://storefront.local/preview');
+    });
 
     const messageHandlers: EventListener[] = [];
     afterEach(() => {
@@ -148,18 +162,6 @@ describe('module/sw-experience-studio/component/sw-experience-studio-preview', (
     });
 
     it('carries attributed specification values and root associations into the preview request body', async () => {
-        const requestBodies: { layout: ContentElementNode[]; rootAssociations: string[] }[] = [];
-        const previewEntityUrl = jest.fn((payload: { layout: ContentElementNode[]; rootAssociations: string[] }) => {
-            requestBodies.push(payload);
-
-            return Promise.resolve('https://storefront.local/preview');
-        });
-
-        // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
-        Shopware.Service().register('contentSystemPreviewService', () => ({
-            previewEntityUrl,
-        }));
-
         const element: ContentElementNode = {
             id: 'element-1',
             component: 'Sw:Content:Text',
@@ -192,6 +194,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-preview', (
 
         await methods.loadPreview.call(vm);
 
+        const requestBodies = previewEntityUrl.mock.calls.map(([payload]) => payload);
         expect(requestBodies).toHaveLength(1);
         expect(requestBodies[0].layout[0].attributedSpecifications).toEqual({
             'Sw:Content:Text': 'SwagBlog',
@@ -203,14 +206,82 @@ describe('module/sw-experience-studio/component/sw-experience-studio-preview', (
         ]);
     });
 
-    /** @characterization */
-    it('reloads the preview when the layout root associations change', () => {
-        const watchers = (previewComponent as unknown as { watch: Record<string, { handler: () => void }> }).watch;
-        const vm = { latestRequestId: 0, schedulePreviewReload: jest.fn() };
+    describe('when the layout root associations change on a mounted preview', () => {
+        const assignLoadingFrame = jest.fn();
+        let wrapper: Awaited<ReturnType<typeof mountPreview>>;
 
-        watchers['layout.rootAssociations'].handler.call(vm);
+        function deferredUrl() {
+            let resolve!: (url: string) => void;
+            const promise = new Promise<string>((resolvePromise) => {
+                resolve = resolvePromise;
+            });
 
-        expect(vm.latestRequestId).toBe(1);
-        expect(vm.schedulePreviewReload).toHaveBeenCalledTimes(1);
+            return { promise, resolve };
+        }
+
+        async function mountPreview(layout: { layout: ContentElementNode[]; rootAssociations: string[] }) {
+            return shallowMount(
+                {
+                    extends: await wrapTestComponent('sw-experience-studio-preview', { sync: true }),
+                    methods: { assignLoadingFrame },
+                } as Component,
+                {
+                    props: { layout, salesChannelId: 'channel', entityType: 'product', entityId: 'product' },
+                    global: { renderStubDefaultSlot: true },
+                },
+            );
+        }
+
+        beforeEach(() => {
+            jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+            jest.spyOn(Shopware.Utils, 'debounce').mockImplementation(debounce);
+            assignLoadingFrame.mockReset();
+        });
+
+        afterEach(() => {
+            wrapper?.unmount();
+            jest.useRealTimers();
+        });
+
+        /** @characterization */
+        it('requests a new preview that carries the changed root associations', async () => {
+            const layout = reactive({ layout: [] as ContentElementNode[], rootAssociations: ['manufacturer.media'] });
+            wrapper = await mountPreview(layout);
+            jest.advanceTimersByTime(800);
+            await flushPromises();
+            expect(previewEntityUrl).toHaveBeenCalledTimes(1);
+            expect(previewEntityUrl.mock.calls[0][0].rootAssociations).toEqual(['manufacturer.media']);
+
+            layout.rootAssociations = ['cover'];
+            await flushPromises();
+            jest.advanceTimersByTime(800);
+            await flushPromises();
+
+            expect(previewEntityUrl).toHaveBeenCalledTimes(2);
+            expect(previewEntityUrl.mock.calls[1][0].rootAssociations).toEqual(['cover']);
+        });
+
+        /** @characterization */
+        it('ignores the response of a request made for the previous root associations', async () => {
+            const previous = deferredUrl();
+            previewEntityUrl.mockReturnValueOnce(previous.promise);
+            const layout = reactive({ layout: [] as ContentElementNode[], rootAssociations: ['manufacturer.media'] });
+            wrapper = await mountPreview(layout);
+            jest.advanceTimersByTime(800);
+            await flushPromises();
+            expect(previewEntityUrl).toHaveBeenCalledTimes(1);
+
+            layout.rootAssociations = ['cover'];
+            await flushPromises();
+            previous.resolve('https://storefront.local/previous-associations');
+            await flushPromises();
+            expect(assignLoadingFrame).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(800);
+            await flushPromises();
+
+            expect(previewEntityUrl).toHaveBeenCalledTimes(2);
+            expect(assignLoadingFrame).toHaveBeenCalledTimes(1);
+            expect(assignLoadingFrame).toHaveBeenCalledWith('https://storefront.local/preview');
+        });
     });
 });

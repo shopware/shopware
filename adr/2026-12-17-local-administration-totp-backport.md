@@ -29,7 +29,7 @@ Its default key combines the username and client IP address, so attempts against
 A six-digit code has only one million possible values, and clock tolerance can make up to three codes valid at once.
 [NIST SP 800-63B-4, section 3.1.4.2](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/) requires account-level rate limiting for short OTPs.
 Shopware therefore uses the existing `time_backoff` policy with a separate `oauth_mfa` limit keyed by the user ID after password verification.
-This keeps the limit independent of the client IP address and lets operators configure it without storing counters in `user_totp`.
+This keeps the limit independent of the client IP address and lets operators configure it without storing counters in `user_mfa`.
 
 Login, sensitive actions and enrollment share the same limit.
 Only a submitted code that reaches verification consumes an attempt.
@@ -99,26 +99,38 @@ Users could save those codes during enrollment and use one after losing their au
 
 ## Storage
 
-Use a random nonce per write and authenticated XChaCha20-Poly1305 encryption bound to the user ID and the active or pending purpose.
+We backport only local TOTP to keep the maintenance release independent of the general secret store and its key management.
+Both 6.6 and 6.7 keep the enrollment status, replay counter and ticket hashes and expiry times in `user_mfa`.
+The 6.6 schema adds one nullable column, `totp_secrets`.
+
+The column contains a random nonce followed by the encrypted JSON object with the named seeds.
+During initial setup only `pending` is present.
+When replacing an authenticator, Shopware keeps `active` and `pending` together until the user confirms a code from the replacement.
+Confirmation writes only the new `active` seed, and a reset clears the entire column.
+Each write uses a fresh nonce and authenticated XChaCha20-Poly1305 encryption bound to the user ID.
+
 Enrollment and verification require both XChaCha20-Poly1305 functions in PHP's sodium extension.
 If either function is unavailable, the operation fails without disabling the second factor.
-Derive the key directly from APP_SECRET with a fixed domain prefix.
-Use a random APP_SECRET with at least 32 bytes and keep it consistent across all nodes.
-Store the nonce followed by the ciphertext in the user_totp row.
+Shopware derives the key directly from `APP_SECRET` with a fixed domain prefix.
+Use a random `APP_SECRET` with at least 32 bytes and keep it consistent across all nodes.
 Keep the matching `APP_SECRET` separately for each database backup.
 Shopware needs it to decrypt the stored TOTP secrets and check codes from the existing authenticators after a restore.
 Protect both backups because anyone with the database and its matching `APP_SECRET` can recover every TOTP secret.
 There is no independent encryption key, key version or online re-encryption command in 6.6.
-Changing or losing APP_SECRET makes existing seeds unreadable.
+Changing or losing `APP_SECRET` makes existing seeds unreadable.
 Restore the original key or use administrator or CLI resets to authorize a new pairing.
 If the seed itself was exposed, replace the authenticator even after restoring the key.
 
 ## Upgrade
 
 **Keep the original `APP_SECRET` and upgrade directly to a 6.7 release that supports local TOTP.**
-The regular database migrations move active and pending TOTP secrets from `user_totp` into the encrypted secret store for every account.
+The regular database migrations move active and pending TOTP secrets into the encrypted secret store for every account.
 No separate command or user login is required.
 Users keep their existing authenticator apps and do not need to scan a new QR code.
+
+The 6.7 migration writes each seed to a separate entry in the secret store and sets `user_mfa.totp_secrets` to `NULL` in the same transaction.
+All other MFA state stays in the same row.
+The 6.8 destructive migration drops the column only after all values have been cleared.
 
 Earlier 6.7 releases accept passwords alone, even for accounts that had MFA enabled on 6.6.
 If you must pass through one of those releases, keep Administration and Admin API traffic blocked and workers stopped until the upgrade is complete.
@@ -137,7 +149,7 @@ With a single threshold, 6.7 allows the configured number of attempts before thr
 1. Pause Administration and Admin API traffic and stop workers.
    Back up the 6.6 database and save its matching `APP_SECRET` separately.
    Rolling back after the migration requires restoring both.
-2. Run the normal upgrade with the original user IDs and `user_totp` table intact.
+2. Run the normal upgrade with the original user IDs and `user_mfa` table intact.
    The migration decrypts the 6.6 secrets with `APP_SECRET`.
    It encrypts them with the same `SHOPWARE_ENCRYPTION_KEY` as the application, falling back to `APP_SECRET` if no dedicated key is configured.
    Make these keys available in the migration process's environment.

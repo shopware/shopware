@@ -182,7 +182,6 @@
         </service>
 
         <service id="Shopware\Core\Framework\Api\Mfa\TotpSecrets">
-            <argument type="service" id="Doctrine\DBAL\Connection"/>
             <argument>%kernel.secret%</argument>
         </service>
 

@@ -103,7 +103,7 @@ class DefinitionValidator
         'messenger_messages',
         'payment_token',
         'refresh_token',
-        'user_totp',
+        'user_mfa',
         'usage_data_entity_deletion',
         'one_time_tasks',
         'invalidation_tags',

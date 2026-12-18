@@ -30,6 +30,6 @@ final class TotpUpdateGuard
 
     public function hasProtectedUsers(): bool
     {
-        return (bool) $this->connection->fetchOne('SELECT 1 FROM user_totp WHERE active = 1 OR reset_hash IS NOT NULL LIMIT 1');
+        return (bool) $this->connection->fetchOne('SELECT 1 FROM user_mfa WHERE active = 1 OR reset_hash IS NOT NULL LIMIT 1');
     }
 }

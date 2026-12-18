@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Mfa\LocalMfa;
 use Shopware\Core\Framework\Api\Mfa\ResetMfaCommand;
+use Shopware\Core\Framework\Api\Mfa\TotpSecrets;
 use Shopware\Core\Framework\Api\OAuth\RefreshTokenRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\RateLimiter\DisableRateLimiterCompilerPass;
@@ -185,19 +186,44 @@ class LocalMfaTest extends TestCase
         static::assertNotSame('', $setup['secret']);
         $this->login(['mfa_action' => 'confirm', 'mfa_ticket' => $setup['ticket'], 'totp' => TOTP::createFromSecret($setup['secret'])->now()]);
         $connection = static::getContainer()->get(Connection::class);
-        $row = $connection->fetchAssociative('SELECT user_id, legacy_secret, legacy_pending FROM user_totp JOIN user ON user.id = user_id WHERE username = \'admin\'');
+        $row = $connection->fetchAssociative('SELECT user_id, totp_secrets FROM user_mfa JOIN user ON user.id = user_id WHERE username = \'admin\'');
         static::assertIsArray($row);
-        static::assertNull($row['legacy_pending']);
-        $encrypted = $row['legacy_secret'];
+        $encrypted = $row['totp_secrets'];
         static::assertIsString($encrypted);
         static::assertStringNotContainsString($setup['secret'], $encrypted);
         $size = \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES;
-        static::assertSame($setup['secret'], sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(
+        $plaintext = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(
             substr($encrypted, $size),
             'administration.totp:' . Uuid::fromBytesToHex($row['user_id']),
             substr($encrypted, 0, $size),
             Hasher::hashSecretBinary('admin-auth:' . static::getContainer()->getParameter('kernel.secret'))
-        ));
+        );
+        static::assertIsString($plaintext);
+        static::assertSame(['active' => $setup['secret']], json_decode($plaintext, true, flags: \JSON_THROW_ON_ERROR));
+    }
+
+    public function testReplacementKeepsTheOldSeedUntilConfirmationAndResetClearsBoth(): void
+    {
+        $connection = static::getContainer()->get(Connection::class);
+        $id = $connection->fetchOne('SELECT id FROM user WHERE username = \'admin\'');
+        $owner = Uuid::fromBytesToHex($id);
+        $secrets = static::getContainer()->get(TotpSecrets::class);
+        $otp = TOTP::generate();
+        $connection->insert('user_mfa', [
+            'user_id' => $id,
+            'active' => 1,
+            'totp_secrets' => $secrets->encrypt($owner, $otp->getSecret(), pending: null),
+        ]);
+
+        $replacement = $this->login(['mfa_action' => 'setup', 'totp' => $otp->now()]);
+        static::assertSame('mfa_setup', $replacement['error']);
+        $encrypted = $connection->fetchOne('SELECT totp_secrets FROM user_mfa WHERE user_id = ?', [$id]);
+        static::assertSame($otp->getSecret(), $secrets->decrypt($owner, $encrypted, pending: false));
+        static::assertSame($replacement['secret'], $secrets->decrypt($owner, $encrypted, pending: true));
+
+        static::getContainer()->get(LocalMfa::class)->reset($owner, null);
+        static::assertNull($connection->fetchOne('SELECT totp_secrets FROM user_mfa WHERE user_id = ?', [$id]));
+        static::assertSame('mfa_reset_required', $this->login([])['error']);
     }
 
     private function readStatus(string $access): int

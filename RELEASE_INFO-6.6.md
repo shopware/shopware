@@ -142,7 +142,7 @@ updated — the token is no longer stored.
 
 Set up a second factor in your profile.
 Password clients using `POST /api/oauth/token` must handle HTTP 400 MFA challenges and resubmit the password with the requested proof.
-The new `user_totp` table stores encrypted seeds and verification state.
+The `user_mfa` table stores verification state and keeps active and pending seeds together in the encrypted `totp_secrets` column.
 The authenticator requires the XChaCha20-Poly1305 functions in PHP's sodium extension.
 Keep the original `APP_SECRET` available while 6.6 credentials depend on it.
 After verifying the user's identity, another administrator can reset the pairing in Users & permissions or an operator can run `bin/console user:reset-mfa USERNAME`.
@@ -152,7 +152,8 @@ If you run multiple application servers, share the rate limiter cache and lock b
 
 Upgrade directly to a 6.7 release with local TOTP support.
 Earlier 6.7 releases accept passwords alone.
-The 6.7 database migration automatically moves active and pending pairings into the encrypted secret store using the original `APP_SECRET`.
+The 6.7 database migration moves the seeds into the encrypted secret store using the original `APP_SECRET` and clears `user_mfa.totp_secrets`.
+The 6.8 destructive migration removes the empty column.
 If `APP_SECRET` changed, pass its original 6.6 value as `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only to the process running the migrations.
 Block Administration and Admin API traffic during intermediate upgrades and follow the [migration instructions](adr/2026-12-17-local-administration-totp-backport.md).
 

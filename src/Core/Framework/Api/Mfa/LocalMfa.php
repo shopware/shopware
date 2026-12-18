@@ -16,7 +16,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 /**
  * @internal
  *
- * @phpstan-type State array{username: string, active: int|null, reset_hash: ?string, reset_until: int|string|null, setup_hash: ?string, setup_until: int|string|null, last_step: int|string|null, legacy_secret: ?string, legacy_pending: ?string}
+ * @phpstan-type State array{username: string, active: int|null, reset_hash: ?string, reset_until: int|string|null, setup_hash: ?string, setup_until: int|string|null, last_step: int|string|null, totp_secrets: ?string}
  */
 #[Package('framework')]
 class LocalMfa
@@ -48,11 +48,10 @@ class LocalMfa
             if (!$this->validTicket($state['setup_hash'], (int) $state['setup_until'], $ticket, $now)) {
                 throw ApiException::mfaChallenge('mfa_expired');
             }
-            $secret = $this->secrets->get($id, true, $state['legacy_pending']);
+            $secret = $this->secrets->decrypt($id, $state['totp_secrets'], pending: true);
             $step = $this->verify($id, $secret, $code, $now, last: -1);
-            $this->secrets->put($id, $secret, false);
-            $this->secrets->delete($id, true);
             $this->update($id, [
+                'totp_secrets' => $this->secrets->encrypt($id, $secret, pending: null),
                 'active' => 1,
                 'last_step' => $step,
                 'setup_hash' => null,
@@ -76,18 +75,19 @@ class LocalMfa
             $this->begin($id, $state['username'], $now);
         }
 
+        $active = null;
         if ($state['active']) {
             if ($code === '') {
                 throw ApiException::mfaChallenge('mfa_required');
             }
 
-            $secret = $this->secrets->get($id, false, $state['legacy_secret']);
-            $step = $this->verify($id, $secret, $code, $now, (int) $state['last_step']);
+            $active = $this->secrets->decrypt($id, $state['totp_secrets'], pending: false);
+            $step = $this->verify($id, $active, $code, $now, (int) $state['last_step']);
             $this->update($id, ['last_step' => $step]);
         }
 
         if ($action === 'setup') {
-            $this->begin($id, $state['username'], $now);
+            $this->begin($id, $state['username'], $now, $active);
         }
     }
 
@@ -99,9 +99,8 @@ class LocalMfa
             $this->lock($id);
             $token = bin2hex(random_bytes(24));
             $this->ensureRow($id);
-            $this->secrets->delete($id, true);
-            $this->secrets->delete($id, false);
             $this->update($id, [
+                'totp_secrets' => null,
                 'active' => 0,
                 'last_step' => null,
                 'setup_hash' => null,
@@ -122,20 +121,23 @@ class LocalMfa
     public function states(): array
     {
         $result = [];
-        foreach ($this->connection->fetchAllAssociative('SELECT user_id, active FROM user_totp WHERE active = 1 OR reset_hash IS NOT NULL') as $row) {
+        foreach ($this->connection->fetchAllAssociative('SELECT user_id, active FROM user_mfa WHERE active = 1 OR reset_hash IS NOT NULL') as $row) {
             $result[Uuid::fromBytesToHex($row['user_id'])] = $row['active'] ? 'enabled' : 'reset';
         }
 
         return $result;
     }
 
-    private function begin(string $id, string $username, int $now): never
+    private function begin(string $id, string $username, int $now, #[\SensitiveParameter] ?string $active = null): never
     {
         $setup = $this->authenticator->create($username);
         $ticket = bin2hex(random_bytes(24));
         $this->ensureRow($id);
-        $this->secrets->put($id, $setup['secret'], true);
-        $this->update($id, ['setup_hash' => Hasher::hashSecretBinary($ticket), 'setup_until' => $now + 600]);
+        $this->update($id, [
+            'totp_secrets' => $this->secrets->encrypt($id, $active, $setup['secret']),
+            'setup_hash' => Hasher::hashSecretBinary($ticket),
+            'setup_until' => $now + 600,
+        ]);
 
         throw ApiException::mfaChallenge('mfa_setup', ['ticket' => $ticket] + $setup);
     }
@@ -174,7 +176,7 @@ class LocalMfa
     {
         /** @var State|false $state */
         $state = $this->connection->fetchAssociative(
-            'SELECT u.username, t.* FROM user u LEFT JOIN user_totp t ON t.user_id = u.id WHERE u.id = ? FOR UPDATE',
+            'SELECT u.username, m.* FROM user u LEFT JOIN user_mfa m ON m.user_id = u.id WHERE u.id = ? FOR UPDATE',
             [Uuid::fromHexToBytes($id)]
         );
         if (!$state) {
@@ -186,7 +188,7 @@ class LocalMfa
 
     private function ensureRow(string $id): void
     {
-        $this->connection->executeStatement('INSERT INTO user_totp (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id = VALUES(user_id)', [Uuid::fromHexToBytes($id)]);
+        $this->connection->executeStatement('INSERT INTO user_mfa (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id = VALUES(user_id)', [Uuid::fromHexToBytes($id)]);
     }
 
     /**
@@ -194,7 +196,7 @@ class LocalMfa
      */
     private function update(string $id, array $fields): void
     {
-        $this->connection->update('user_totp', $fields, ['user_id' => Uuid::fromHexToBytes($id)]);
+        $this->connection->update('user_mfa', $fields, ['user_id' => Uuid::fromHexToBytes($id)]);
     }
 
     private function revoke(string $id): void

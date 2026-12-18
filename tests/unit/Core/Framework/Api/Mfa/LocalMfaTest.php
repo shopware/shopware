@@ -65,19 +65,12 @@ class LocalMfaTest extends TestCase
         $appKey = random_bytes(32);
         $mfa = $this->createMfa($connection, $clock, $appKey);
         $otp = TOTP::createFromSecret('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
-        $nonce = random_bytes(\SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
-        $encrypted = $nonce . sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(
-            $otp->getSecret(),
-            'administration.totp:' . $id,
-            $nonce,
-            Hasher::hashSecretBinary('admin-auth:' . $appKey)
-        );
         $state = [
             'username' => 'alice',
             'active' => 1,
             'reset_hash' => null,
             'last_step' => intdiv($now, 30) - 1,
-            'legacy_secret' => $encrypted,
+            'totp_secrets' => (new TotpSecrets($appKey))->encrypt($id, $otp->getSecret(), pending: null),
         ];
         $connection->method('fetchAssociative')->willReturn($state);
         $this->challenge($mfa, $id, [], 'mfa_required');
@@ -94,19 +87,13 @@ class LocalMfaTest extends TestCase
         $appKey = random_bytes(32);
         $mfa = $this->createMfa($connection, $clock, $appKey);
         $otp = TOTP::generate();
-        $nonce = random_bytes(\SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
         $ticket = bin2hex(random_bytes(24));
         $state = [
             'active' => 0,
             'reset_hash' => null,
             'setup_hash' => Hasher::hashSecretBinary($ticket),
             'setup_until' => $now + 600,
-            'legacy_pending' => $nonce . sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(
-                $otp->getSecret(),
-                'administration.totp.pending:' . $id,
-                $nonce,
-                Hasher::hashSecretBinary('admin-auth:' . $appKey)
-            ),
+            'totp_secrets' => (new TotpSecrets($appKey))->encrypt($id, active: null, pending: $otp->getSecret()),
         ];
         $connection->method('fetchAssociative')->willReturn($state);
         $revoked = [];
@@ -140,7 +127,7 @@ class LocalMfaTest extends TestCase
 
     private function createMfa(Connection $connection, MockClock $clock, string $appKey): LocalMfa
     {
-        $secrets = new TotpSecrets($connection, $appKey);
+        $secrets = new TotpSecrets($appKey);
 
         return new LocalMfa($connection, $clock, new TotpAuthenticator(), $secrets, static::createStub(RateLimiter::class), new NullLogger());
     }

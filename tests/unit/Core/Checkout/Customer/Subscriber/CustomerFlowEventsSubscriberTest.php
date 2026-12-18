@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\Customer\CustomerEvents;
 use Shopware\Core\Checkout\Customer\DataAbstractionLayer\CustomerIndexer;
 use Shopware\Core\Checkout\Customer\DataAbstractionLayer\CustomerIndexingMessage;
 use Shopware\Core\Checkout\Customer\Event\CustomerRegisterEvent;
+use Shopware\Core\Checkout\Customer\Event\GuestCustomerRegisterEvent;
 use Shopware\Core\Checkout\Customer\Subscriber\CustomerFlowEventsSubscriber;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -203,6 +204,7 @@ class CustomerFlowEventsSubscriberTest extends TestCase
             ->with(new CustomerIndexingMessage([$this->ids->get('customerId')]));
 
         $customer = new CustomerEntity();
+        $customer->setGuest(false);
         $salesChannelContext = $this->createMock(SalesChannelContext::class);
         $salesChannelContext->expects($this->once())
             ->method('getCustomer')
@@ -214,6 +216,54 @@ class CustomerFlowEventsSubscriberTest extends TestCase
             ->willReturn($salesChannelContext);
 
         $customerCreated = new CustomerRegisterEvent(
+            $salesChannelContext,
+            $customer
+        );
+
+        $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher->expects($this->once())
+            ->method('dispatch')
+            ->with($customerCreated);
+
+        $this->buildSubscriber($dispatcher, $restorer, $customerIndexer)->onCustomerWritten($event);
+    }
+
+    public function testOnCustomerCreatedWithGuestCustomer(): void
+    {
+        $event = $this->createMock(EntityWrittenEvent::class);
+        $event->expects($this->exactly(2))
+            ->method('getContext')
+            ->willReturn(Context::createDefaultContext());
+
+        $payloads = [
+            [
+                'createdAt' => (new \DateTime())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                'id' => $this->ids->get('customerId'),
+            ],
+        ];
+
+        $event->expects($this->once())
+            ->method('getPayloads')
+            ->willReturn($payloads);
+
+        $customerIndexer = $this->createMock(CustomerIndexer::class);
+        $customerIndexer->expects($this->once())
+            ->method('handle')
+            ->with(new CustomerIndexingMessage([$this->ids->get('customerId')]));
+
+        $customer = new CustomerEntity();
+        $customer->setGuest(true);
+        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext->expects($this->once())
+            ->method('getCustomer')
+            ->willReturn($customer);
+
+        $restorer = $this->createMock(SalesChannelContextRestorer::class);
+        $restorer->expects($this->once())
+            ->method('restoreByCustomer')
+            ->willReturn($salesChannelContext);
+
+        $customerCreated = new GuestCustomerRegisterEvent(
             $salesChannelContext,
             $customer
         );

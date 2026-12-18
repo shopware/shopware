@@ -14,6 +14,18 @@ export interface AuthObject {
     expiry: number;
 }
 
+/** @private */
+export type MfaPrompt = {
+    error: string;
+    ticket?: string;
+    secret?: string;
+    qr?: string;
+    invalid?: boolean;
+    recovering?: boolean;
+};
+
+type MfaHandler = (prompt: MfaPrompt) => Promise<string>;
+
 interface TokenResponse {
     /* eslint-disable camelcase */
     access_token: string;
@@ -24,7 +36,9 @@ interface TokenResponse {
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export interface LoginService {
-    loginByUsername: (user: string, pass: string) => Promise<AuthObject>;
+    loginByUsername: (user: string, pass: string, setup?: boolean) => Promise<AuthObject>;
+    /** @internal */
+    setMfaHandler?: (handler: MfaHandler | null) => void;
     verifyUserByUsername: (user: string, pass: string) => Promise<AuthObject>;
     refreshToken: () => Promise<AuthObject['access']>;
     getToken: () => string;
@@ -52,6 +66,7 @@ export default function createLoginService(
 ): LoginService {
     /** @var {String} storageKey token */
     const storageKey = 'bearerAuth';
+    let mfaHandler: MfaHandler | null = null;
     const onTokenChangedListener: ((auth: AuthObject) => void)[] = [];
     const onLogoutListener: (() => void)[] = [];
     const onLoginListener: (() => void)[] = [];
@@ -60,6 +75,9 @@ export default function createLoginService(
 
     return {
         loginByUsername,
+        setMfaHandler(handler) {
+            mfaHandler = handler;
+        },
         verifyUserByUsername,
         refreshToken,
         getToken,
@@ -100,35 +118,20 @@ export default function createLoginService(
      * Sends an AJAX request to the authentication end point and tries to log in the user with the provided
      * password.
      */
-    function loginByUsername(user: string, pass: string): Promise<AuthObject> {
-        return httpClient
-            .post<TokenResponse>(
-                '/oauth/token',
-                {
-                    grant_type: 'password',
-                    client_id: 'administration',
-                    scopes: 'write',
-                    username: user,
-                    password: pass,
-                },
-                {
-                    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-                    baseURL: context.apiPath!,
-                },
-            )
-            .then((response) => {
-                Shopware.Service('userActivityService').updateLastUserActivity();
+    function loginByUsername(user: string, pass: string, setup = false): Promise<AuthObject> {
+        return passwordGrant(user, pass, 'write', setup).then((response) => {
+            Shopware.Service('userActivityService').updateLastUserActivity();
 
-                const auth = setBearerAuthentication({
-                    access: response.data.access_token,
-                    refresh: response.data.refresh_token,
-                    expiry: response.data.expires_in,
-                });
-
-                sessionStorage.setItem('redirectFromLogin', 'true');
-
-                return auth;
+            const auth = setBearerAuthentication({
+                access: response.data.access_token,
+                refresh: response.data.refresh_token,
+                expiry: response.data.expires_in,
             });
+
+            sessionStorage.setItem('redirectFromLogin', 'true');
+
+            return auth;
+        });
     }
 
     /**
@@ -168,29 +171,82 @@ export default function createLoginService(
             });
     }
 
+    function readChallenge(error: unknown, previous: MfaPrompt | undefined, hasTicket: boolean): MfaPrompt {
+        const challenge = (error as { response?: { data?: MfaPrompt } }).response?.data;
+        if (challenge?.error === 'mfa_invalid' && previous) {
+            return { ...previous, invalid: true };
+        }
+        if (
+            !challenge ||
+            ![
+                'mfa_required',
+                'mfa_setup',
+                'mfa_reset_required',
+            ].includes(challenge.error)
+        ) {
+            throw error;
+        }
+        return {
+            ...challenge,
+            invalid: challenge.error === 'mfa_reset_required' && hasTicket,
+            recovering: challenge.error === 'mfa_setup' && hasTicket,
+        };
+    }
+
+    async function passwordGrant(
+        username: string,
+        password: string,
+        scope: string,
+        setup = false,
+    ): Promise<{ data: TokenResponse }> {
+        const credentials = { grant_type: 'password', client_id: 'administration', scope, username, password };
+        let fields: Record<string, string> = setup ? { mfa_action: 'setup' } : {};
+        let prompt: MfaPrompt | undefined;
+
+        // Only this request owns the password and pending ticket. Never persist them in the session store.
+        for (;;) {
+            try {
+                // Each challenge depends on the preceding response.
+                // eslint-disable-next-line no-await-in-loop
+                const response = await httpClient.post<TokenResponse>(
+                    '/oauth/token',
+                    { ...credentials, ...fields },
+                    { baseURL: context.apiPath ?? undefined },
+                );
+                if (setup && fields.mfa_action !== 'confirm') {
+                    throw new Error('Authenticator setup was not confirmed');
+                }
+                return response;
+            } catch (error) {
+                if (!mfaHandler) {
+                    throw error;
+                }
+                prompt = readChallenge(error, prompt, !!fields.mfa_ticket);
+
+                // eslint-disable-next-line no-await-in-loop
+                const value = await mfaHandler(prompt);
+                if (!value) {
+                    throw new DOMException('Authenticator prompt cancelled', 'AbortError');
+                }
+                if (prompt.error === 'mfa_reset_required') {
+                    fields = { mfa_ticket: value };
+                } else if (prompt.error === 'mfa_setup' && prompt.ticket) {
+                    fields = { mfa_action: 'confirm', mfa_ticket: prompt.ticket, totp: value };
+                } else {
+                    fields = { ...fields, totp: value };
+                }
+            }
+        }
+    }
+
     function verifyUserByUsername(user: string, pass: string): Promise<AuthObject> {
-        return httpClient
-            .post<TokenResponse>(
-                '/oauth/token',
-                {
-                    grant_type: 'password',
-                    client_id: 'administration',
-                    scope: 'user-verified',
-                    username: user,
-                    password: pass,
-                },
-                {
-                    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-                    baseURL: context.apiPath!,
-                },
-            )
-            .then((response) => {
-                return {
-                    access: response.data.access_token,
-                    expiry: response.data.expires_in,
-                    refresh: response.data.refresh_token,
-                };
-            });
+        return passwordGrant(user, pass, 'user-verified').then((response) => {
+            return {
+                access: response.data.access_token,
+                expiry: response.data.expires_in,
+                refresh: response.data.refresh_token,
+            };
+        });
     }
 
     /**

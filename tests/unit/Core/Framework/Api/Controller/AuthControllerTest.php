@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Api\Controller;
 
+use Doctrine\DBAL\Connection;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\ServerRequest;
 use League\OAuth2\Server\AuthorizationServer;
@@ -32,7 +33,7 @@ class AuthControllerTest extends TestCase
         $factory = $this->createMock(PsrHttpFactory::class);
         $factory->method('createRequest')->willReturn(new ServerRequest('POST', '/api/oauth/token'));
         $factory->method('createResponse')->willReturn($response);
-        $controller = new AuthController($authorizationServer, $factory, $rateLimiter);
+        $controller = new AuthController($authorizationServer, $factory, $rateLimiter, static::createStub(Connection::class));
 
         $controller->token(new Request(request: ['username' => " \u{00A0}Admin\u{3000}  "], server: ['REMOTE_ADDR' => '10.0.0.1']));
     }

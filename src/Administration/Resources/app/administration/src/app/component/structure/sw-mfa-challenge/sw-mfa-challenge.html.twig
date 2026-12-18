@@ -1,0 +1,51 @@
+<sw-modal
+    v-if="prompt"
+    :title="$tc('sw-login.mfa.title')"
+    variant="small"
+    @modal-close="close('')"
+>
+    <p v-if="prompt.error === 'mfa_setup'">
+        {{ $tc('sw-login.mfa.scan') }}
+    </p>
+    <p v-if="prompt.recovering">
+        {{ $tc('sw-login.mfa.abandon') }}
+    </p>
+    <template v-if="prompt.qr">
+        <img
+            :src="prompt.qr"
+            :alt="$tc('sw-login.mfa.qr')"
+            width="216"
+            height="216"
+        >
+        <details>
+            <summary>{{ $tc('sw-login.mfa.manual') }}</summary>
+            <code>{{ prompt.secret }}</code>
+        </details>
+    </template>
+    <sw-alert
+        v-if="prompt.invalid"
+        variant="error"
+    >
+        {{ prompt.error === 'mfa_reset_required' ? $tc('sw-login.mfa.invalidTicket') : $tc('sw-login.mfa.invalid') }}
+    </sw-alert>
+    <sw-text-field
+        v-model:value="value"
+        :label="prompt.error === 'mfa_reset_required' ? $tc('sw-login.mfa.ticket') : $tc('sw-login.mfa.code')"
+        autocomplete="one-time-code"
+        @keyup.enter="value.trim() && close(value)"
+    />
+    <template #modal-footer>
+        <sw-button
+            @click="close('')"
+        >
+            {{ $tc('sw-login.mfa.cancel') }}
+        </sw-button>
+        <sw-button
+            variant="primary"
+            :disabled="!value.trim()"
+            @click="close(value)"
+        >
+            {{ $tc('sw-login.mfa.verify') }}
+        </sw-button>
+    </template>
+</sw-modal>

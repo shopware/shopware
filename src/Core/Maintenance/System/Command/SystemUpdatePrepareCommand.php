@@ -4,6 +4,7 @@ namespace Shopware\Core\Maintenance\System\Command;
 
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Adapter\Console\ShopwareStyle;
+use Shopware\Core\Framework\Api\Mfa\TotpUpdateGuard;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Update\Event\UpdatePostPrepareEvent;
@@ -24,7 +25,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Package('framework')]
 class SystemUpdatePrepareCommand extends Command
 {
-    public function __construct(private readonly ContainerInterface $container, private readonly string $shopwareVersion)
+    public function __construct(private readonly ContainerInterface $container, private readonly string $shopwareVersion, private readonly TotpUpdateGuard $totp)
     {
         parent::__construct();
     }
@@ -46,6 +47,9 @@ class SystemUpdatePrepareCommand extends Command
 
         // TODO: get new version (from composer.lock?)
         $newVersion = '';
+        if ($this->totp->hasProtectedUsers()) {
+            $output->warning('This shop uses local Administration TOTP. Upgrade directly to a release with TOTP support and preserve APP_SECRET. Block Administration and Admin API traffic throughout any intermediate upgrade.');
+        }
 
         $eventDispatcher = $this->container->get('event_dispatcher');
         $eventDispatcher->dispatch(new UpdatePrePrepareEvent($context, $this->shopwareVersion, $newVersion));

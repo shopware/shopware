@@ -4,10 +4,11 @@ namespace Shopware\Core\Framework\Api\EventListener\Authentication;
 
 use League\OAuth2\Server\AuthorizationServer;
 use League\OAuth2\Server\Grant\ClientCredentialsGrant;
-use League\OAuth2\Server\Grant\PasswordGrant;
 use League\OAuth2\Server\Grant\RefreshTokenGrant;
 use League\OAuth2\Server\Repositories\RefreshTokenRepositoryInterface;
 use League\OAuth2\Server\Repositories\UserRepositoryInterface;
+use Shopware\Core\Framework\Api\Mfa\LocalMfa;
+use Shopware\Core\Framework\Api\Mfa\TotpPasswordGrant;
 use Shopware\Core\Framework\Api\OAuth\BearerTokenValidator;
 use Shopware\Core\Framework\Api\OAuth\SymfonyBearerTokenValidator;
 use Shopware\Core\Framework\Feature;
@@ -41,6 +42,7 @@ class ApiAuthenticationListener implements EventSubscriberInterface
         private readonly UserRepositoryInterface $userRepository,
         private readonly RefreshTokenRepositoryInterface $refreshTokenRepository,
         private readonly RouteScopeRegistry $routeScopeRegistry,
+        private readonly LocalMfa $mfa,
         private readonly string $accessTokenTtl = 'PT10M',
         private readonly string $refreshTokenTtl = 'P1W'
     ) {
@@ -67,7 +69,7 @@ class ApiAuthenticationListener implements EventSubscriberInterface
         $accessTokenInterval = new \DateInterval($this->accessTokenTtl);
         $refreshTokenInterval = new \DateInterval($this->refreshTokenTtl);
 
-        $passwordGrant = new PasswordGrant($this->userRepository, $this->refreshTokenRepository);
+        $passwordGrant = new TotpPasswordGrant($this->userRepository, $this->refreshTokenRepository, $this->mfa);
         $passwordGrant->setRefreshTokenTTL($refreshTokenInterval);
 
         $refreshTokenGrant = new RefreshTokenGrant($this->refreshTokenRepository);

@@ -191,11 +191,21 @@ jobs:
 
       - name: Run PHPUnit testsuite
         if: ${{ matrix.test.testsuite != '' }}
-        run: php -d memory_limit=-1 vendor/bin/phpunit --testsuite "${{ matrix.test.testsuite }}"
+        run: php -d memory_limit=-1 vendor/bin/phpunit --log-junit junit.xml --testsuite "${{ matrix.test.testsuite }}"
 
       - name: Run PHPUnit path
         if: ${{ matrix.test.path != '' }}
-        run: php -d memory_limit=-1 vendor/bin/phpunit -- tests/integration/${{ matrix.test.path }}
+        run: php -d memory_limit=-1 vendor/bin/phpunit --log-junit junit.xml -- tests/integration/${{ matrix.test.path }}
+
+      - name: Upload junit report for the failure tracking issue
+        if: failure() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-phpunit-${{ strategy.job-index }}
+          path: junit.xml
+          # a job that fails before PHPUnit reports (setup, crash) has no junit.xml
+          if-no-files-found: ignore
+          overwrite: true
 
   win-checkout:
     runs-on: windows-latest
@@ -433,7 +443,17 @@ jobs:
 
       - name: Run integration tests
         if: ${{ contains(github.workflow_ref, 'nightly') }}
-        run: php -d memory_limit=-1 vendor/bin/phpunit --testsuite "integration" --exclude-group=needsWebserver,not-deterministic --stop-on-error --stop-on-failure
+        run: php -d memory_limit=-1 vendor/bin/phpunit --log-junit junit.xml --testsuite "integration" --exclude-group=needsWebserver,not-deterministic --stop-on-error --stop-on-failure
+
+      - name: Upload junit report for the failure tracking issue
+        if: failure() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-phpunit-blue-green-66-67
+          path: junit.xml
+          # a job that fails before PHPUnit reports (setup, crash) has no junit.xml
+          if-no-files-found: ignore
+          overwrite: true
 
       - name: Install Shopware in previous major version
         if: ${{ !contains(github.workflow_ref, 'nightly') }}

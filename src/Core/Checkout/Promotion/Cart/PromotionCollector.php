@@ -167,7 +167,7 @@ class PromotionCollector implements CartDataCollectorInterface
             foreach ($allPromotions->getPromotionCodeTuples() as $tuple) {
                 if (!$this->isEligible($tuple->getPromotion(), $customerRedemptions, $currentOrderId)) {
                     if ($this->isRedemptionLimitReached($tuple->getPromotion(), $customerRedemptions)) {
-                        $redeemedCodes[$tuple->getCode()] = true;
+                        $redeemedCodes[$tuple->getCode()] = $tuple->getPromotion()->getId();
                     }
 
                     continue;
@@ -191,7 +191,7 @@ class PromotionCollector implements CartDataCollectorInterface
                 if ($code !== '' && \array_key_exists($promotionId, $appliedPromotionCodes) && $appliedPromotionCodes[$promotionId] !== $code) {
                     $foundCodes[] = $code;
                     $cartExtension->removeCode($code);
-                    $this->addPromotionAlreadyAddedError($this->htmlSanitizer->sanitize($code, null, true), $original);
+                    $this->addPromotionAlreadyAddedError($this->htmlSanitizer->sanitize($code, null, true), $original, $promotionId);
 
                     continue;
                 }
@@ -219,13 +219,14 @@ class PromotionCollector implements CartDataCollectorInterface
 
             // now iterate through all codes that have been added and add errors for all removed promotions
             foreach (\array_diff($allCodes, \array_unique($foundCodes)) as $code) {
-                $cartExtension->removeCode((string) $code);
+                $code = (string) $code;
+                $cartExtension->removeCode($code);
 
-                $sanitizedCode = $this->htmlSanitizer->sanitize((string) $code, null, true);
+                $sanitizedCode = $this->htmlSanitizer->sanitize($code, null, true);
 
                 // valid code, no longer redeemable: clear reason instead of "not found"
-                if (isset($redeemedCodes[(string) $code])) {
-                    $this->addPromotionAlreadyRedeemedError($sanitizedCode, $original);
+                if (isset($redeemedCodes[$code])) {
+                    $this->addPromotionAlreadyRedeemedError($sanitizedCode, $original, $redeemedCodes[$code]);
                 } else {
                     $original->addErrors(new PromotionNotFoundError($sanitizedCode));
                 }

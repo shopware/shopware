@@ -9,6 +9,18 @@ const { fileSize } = Shopware.Utils.format;
 const INPUT_TYPE_FILE_UPLOAD = 'file-upload';
 const INPUT_TYPE_URL_UPLOAD = 'url-upload';
 
+/**
+ * Mime types the server also detects for more specific formats, e.g. `text/plain` for a CSV file
+ * or `application/zip` for an office document. They say less about the file than its extension.
+ */
+const GENERIC_MIME_TYPES = [
+    'application/octet-stream',
+    'text/plain',
+    'application/zip',
+    'application/x-zip',
+    'application/x-zip-compressed',
+];
+
 function isDuplicationException(error) {
     return error?.response?.data?.errors?.some((err) => {
         return err.code === 'CONTENT__MEDIA_DUPLICATED_FILE_NAME';
@@ -246,6 +258,21 @@ export default {
             }
 
             return file?.mimeType ?? file?.type ?? '';
+        },
+
+        /**
+         * Format of the file icon of a stored media entity, taken from its mime type. The server detects that from
+         * the content of the file, so it wins over the extension, which is only part of the name. Without a result
+         * the icon derives the format from the file name. A picked file and a URL have no such mime type.
+         */
+        previewFileFormat() {
+            const mimeType = this.previewFile?.mimeType;
+
+            if (!mimeType || GENERIC_MIME_TYPES.includes(mimeType)) {
+                return undefined;
+            }
+
+            return this.fileValidationService.extensionByType[mimeType]?.[0];
         },
 
         /**

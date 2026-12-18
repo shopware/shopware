@@ -86,6 +86,10 @@ Map each of them as a target of its own, they are private, so the boundaries bel
    - `history`: every workflow registered in the repository with its state, run count and last run, from `gh api repos/<owner>/<repo>/actions/workflows` and the latest run of each.
      Include the ones whose file is not in the checkout.
      A workflow file that exists is not a workflow that runs, and this is how missing automation on a mirror shows up.
+   - `dispatchedBy`: for a downstream target, the jobs of the other repository that start a workflow here, keyed by workflow file, each as `<owner>/<repository>: <file>#<job id>`.
+     Take them from the snapshot of that repository: every job with `dispatches` names the repository and the workflow it starts, by file or by the `name` of the workflow.
+     The overview then shows that repository as a starter of the pipeline and draws what it starts.
+     Without it a downstream pipeline reads as if only its own pull requests started it.
    - `externalActions`: what each action from outside does, in one sentence, keyed by the action without its version.
      Read the `description` of its `action.yml` instead of guessing from the name, and say what it is used for here when that is narrower.
      An action whose file cannot be found is a finding: the job that uses it fails.
@@ -118,7 +122,7 @@ Map each of them as a target of its own, they are private, so the boundaries bel
 
    The output directory is one the user names, outside the repository.
    It gets five pages per target and the snapshot:
-   - `<target>.md`, the overview: who starts the pipeline, the downstream pipelines, the required checks, one diagram per moment (pull request, merge queue, push, scheduled pipelines, other schedules, issues and reviews), the shortcuts a change can take, and the abandoned or stalled workflows.
+   - `<target>.md`, the overview: who starts the pipeline, the repository that starts it from outside, the downstream pipelines, the required checks, one diagram per moment (pull request, merge queue, push, scheduled pipelines, other schedules, issues and reviews), the shortcuts a change can take, and the abandoned or stalled workflows.
      It stays short: a detail goes to a sub-page, and a relation is shown as a diagram, not as a table.
    - `<target>-audit.md`, the audit results: a page of its own, because it is what a reader acts on, with one section per result.
    - `<target>-workflows.md`, the workflows inventory: every workflow by group with its purpose, triggers, path filters, last run and jobs.

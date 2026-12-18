@@ -46,6 +46,11 @@ export type Notes = {
      * Replaces the diagram of its jobs, for a workflow whose conditions say more than the order of its jobs.
      */
     workflowFlows?: Record<string, string[]>;
+    /**
+     * The jobs of another repository that start a workflow here, keyed by workflow file.
+     * Each as `<owner>/<repository>: <file>#<job id>`, taken from the snapshot of that repository.
+     */
+    dispatchedBy?: Record<string, string[]>;
     /** The decision a composite action takes, as the lines of a Mermaid flowchart, keyed by the path of the action. */
     actionFlows?: Record<string, string[]>;
     /** What each action from outside does, keyed by the action without its version. */
@@ -132,6 +137,7 @@ export function findNoteGaps(inventory: Inventory, notes: Notes): NoteGaps {
             ...Object.keys(notes.jobs).filter((key) => !jobKeys.includes(key)),
             ...Object.keys(notes.flows ?? {}).filter((key) => !jobKeys.includes(key)),
             ...Object.keys(notes.workflowFlows ?? {}).filter((file) => !files.includes(file)),
+            ...Object.keys(notes.dispatchedBy ?? {}).filter((file) => !files.includes(file)),
             ...Object.keys(notes.actionFlows ?? {}).filter((path) => !paths.includes(path)),
             ...Object.keys(notes.externalActions ?? {}).filter((name) => !external.includes(name)),
         ].sort(),
@@ -262,6 +268,38 @@ function renderCallTrees(inventory: Inventory, title: string, intro: string, roo
     ];
 }
 
+/** The workflows another repository starts here, with the workflows they call in turn. */
+function renderDispatched(inventory: Inventory, notes: Notes): string[] {
+    const byFile = new Map(inventory.workflows.map((workflow) => [workflow.file, workflow]));
+    const lines: string[] = [];
+
+    for (const [file, sources] of Object.entries(notes.dispatchedBy ?? {})) {
+        const id = `Dispatched_${nodeId(file)}`;
+
+        lines.push(`    ${id}["${stem(file)}"]`);
+        for (const source of sources) {
+            lines.push(`    Dispatched_from_${nodeId(source)}[["${source.replace(': ', '<br>')}"]] -.-> ${id}`);
+        }
+        for (const callee of callees(byFile.get(file)).sort()) {
+            lines.push(`    ${id} --> ${id}_${nodeId(callee)}["${stem(callee)}"]`);
+            for (const nested of callees(byFile.get(callee)).sort()) {
+                lines.push(`    ${id}_${nodeId(callee)} --> ${id}_${nodeId(callee)}_${nodeId(nested)}["${stem(nested)}"]`);
+            }
+        }
+    }
+
+    return lines.length === 0
+        ? []
+        : [
+              '### Started by another repository',
+              '',
+              'Another repository starts these workflows and waits for their result: a failure here fails the job there.',
+              'A dotted arrow comes from the job that starts the workflow.',
+              '',
+              ...fence(lines),
+          ];
+}
+
 /** Which workflow starts which workflow of another repository, and what in turn starts that workflow here. */
 function renderDownstream(inventory: Inventory, notes: Notes): string[] {
     const lines: string[] = [];
@@ -299,7 +337,10 @@ export function renderMoments(inventory: Inventory, notes: Notes): string[] {
         inventory.workflows.filter((workflow) => triggers.some((trigger) => workflow.triggers.includes(trigger)));
     const pullRequest = startedBy('pull_request', 'pull_request_target');
     const scheduled = inventory.workflows.filter((workflow) => workflow.schedules.length > 0);
-    const calling = inventory.workflows.filter((workflow) => callees(workflow).length > 0);
+    const dispatched = Object.keys(notes.dispatchedBy ?? {});
+    const calling = inventory.workflows.filter(
+        (workflow) => callees(workflow).length > 0 && !dispatched.includes(workflow.file),
+    );
 
     return [
         '## What runs when',
@@ -311,6 +352,7 @@ export function renderMoments(inventory: Inventory, notes: Notes): string[] {
         ...renderEvent(notes, 'On a pull request', 'Pull request opened or updated', pullRequest),
         ...renderEvent(notes, 'In the merge queue', 'Pull request enters the merge queue', startedBy('merge_group')),
         ...renderEvent(notes, 'On a push', 'Push to a branch', startedBy('push')),
+        ...renderDispatched(inventory, notes),
         ...renderCallTrees(
             inventory,
             'Scheduled pipelines',
@@ -430,6 +472,14 @@ export function renderActors(inventory: Inventory, notes: Notes): string[] {
                   `    Actors_${nodeId(actor)}(["${actor}"]) -- "${started} ${started === 1 ? 'workflow' : 'workflows'}" --> Actors_pipeline`,
               ];
     });
+    const sources = Object.values(notes.dispatchedBy ?? {}).map((jobs) => new Set(jobs.map((job) => job.split(':')[0])));
+    for (const upstream of new Set(sources.flatMap((names) => [...names]))) {
+        const started = sources.filter((names) => names.has(upstream)).length;
+
+        lines.push(
+            `    Actors_from_${nodeId(upstream)}[["${upstream}"]] -. "starts ${started} ${started === 1 ? 'workflow' : 'workflows'}" .-> Actors_pipeline`,
+        );
+    }
     if (lines.length === 0) {
         return [];
     }
@@ -565,6 +615,7 @@ function renderFinding({ title, detail, where, impact, action }: Finding): strin
 
 export function renderOverviewPage(inventory: Inventory, notes: Notes): string {
     const jobs = inventory.workflows.flatMap((workflow) => workflow.jobs);
+    const scheduled = inventory.workflows.filter((workflow) => workflow.schedules.length > 0);
     const lines = [
         `# ${notes.title}: Overview`,
         '',
@@ -596,11 +647,13 @@ export function renderOverviewPage(inventory: Inventory, notes: Notes): string {
         ...renderShortcuts(inventory, notes),
         '## Schedules',
         '',
-        '| Workflow | Cron (UTC) |',
-        '|---|---|',
-        ...inventory.workflows
-            .filter((workflow) => workflow.schedules.length > 0)
-            .map((workflow) => `| \`${workflow.file}\` | ${code(workflow.schedules)} |`),
+        ...(scheduled.length === 0
+            ? ['None: nothing in this repository runs on a schedule.']
+            : [
+                  '| Workflow | Cron (UTC) |',
+                  '|---|---|',
+                  ...scheduled.map((workflow) => `| \`${workflow.file}\` | ${code(workflow.schedules)} |`),
+              ]),
         '',
     ];
 

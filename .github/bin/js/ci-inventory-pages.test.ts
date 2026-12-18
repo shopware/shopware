@@ -553,6 +553,61 @@ test('renderActors draws who starts the pipeline and what it reaches, without na
     ]);
 });
 
+const dispatchedHere = (): Inventory => ({
+    workflows: [
+        parseWorkflow('downstream.yml', 'on: workflow_dispatch\njobs:\n  unit:\n    uses: ./.github/workflows/unit.yml\n'),
+        parseWorkflow('unit.yml', 'on:\n  pull_request:\n  workflow_call:\njobs:\n  phpunit:\n    runs-on: ubuntu-24.04\n'),
+    ],
+    actions: [],
+});
+
+const dispatchedBy = {
+    'downstream.yml': ['shopware/shopware: downstream.yml#rufus', 'shopware/shopware: nightly.yml#rufus'],
+};
+
+test('renderActors draws the repository that starts workflows here, counting each workflow once', () => {
+    const lines = renderActors(dispatchedHere(), notes({ dispatchedBy }));
+
+    assert.ok(
+        lines.includes(
+            '    Actors_from_shopware_shopware[["shopware/shopware"]] -. "starts 1 workflow" .-> Actors_pipeline',
+        ),
+    );
+});
+
+test('renderMoments draws a workflow another repository starts with the jobs that start it and the workflows it calls', () => {
+    const lines = renderMoments(dispatchedHere(), notes({ dispatchedBy }));
+
+    assert.deepEqual(lines.slice(lines.indexOf('### Started by another repository') + 5, -1), [
+        '```mermaid',
+        'flowchart LR',
+        '    Dispatched_downstream_yml["downstream"]',
+        '    Dispatched_from_shopware_shopware__downstream_yml_rufus[["shopware/shopware<br>downstream.yml#rufus"]] -.-> Dispatched_downstream_yml',
+        '    Dispatched_from_shopware_shopware__nightly_yml_rufus[["shopware/shopware<br>nightly.yml#rufus"]] -.-> Dispatched_downstream_yml',
+        '    Dispatched_downstream_yml --> Dispatched_downstream_yml_unit_yml["unit"]',
+        '```',
+    ]);
+    assert.equal(lines.includes('### Other pipelines'), false);
+});
+
+test('renderMoments has no section for another repository when none starts a workflow here', () => {
+    assert.equal(renderMoments(dispatchedHere(), notes()).includes('### Started by another repository'), false);
+});
+
+test('findNoteGaps reports a workflow another repository is said to start that no longer exists', () => {
+    const gaps = findNoteGaps(dispatchedHere(), notes({ dispatchedBy: { 'gone.yml': ['shopware/shopware: a.yml#b'] } }));
+
+    assert.ok(gaps.unknownNotes.includes('gone.yml'));
+});
+
+test('renderOverviewPage says so when nothing runs on a schedule', () => {
+    assert.ok(
+        renderOverviewPage(dispatchedHere(), notes()).includes(
+            '## Schedules\n\nNone: nothing in this repository runs on a schedule.\n',
+        ),
+    );
+});
+
 test('renderActors draws nothing when nothing starts a workflow', () => {
     assert.deepEqual(renderActors({ workflows: [], actions: [] }, notes()), []);
 });

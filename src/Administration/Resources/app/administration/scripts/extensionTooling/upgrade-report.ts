@@ -1,11 +1,14 @@
 /**
  * @sw-package framework
  *
- * Human-readable rendering for `admin:upgrade-extensions`. Pure: takes the run
- * result and returns the report string, colored via picocolors.
+ * Rendering for `admin:upgrade-extensions`. Pure: takes the run result and
+ * returns the human-readable report, colored via picocolors, or the document
+ * that `--json` prints for programs such as shopware-cli.
  */
 
+import path from 'path';
 import colors from 'picocolors';
+import { toPosix } from './shared';
 import type { ToolingCommands } from './shared';
 import { availableTargets } from './upgrade-codemods';
 import type { Codemod } from './upgrade-codemods';
@@ -232,4 +235,63 @@ export function renderCodemodList(codemods: Codemod[]): string {
     lines.push(colors.dim('A run for a target also applies the codemods of every earlier target.'));
 
     return lines.join('\n');
+}
+
+/** Bumped when a field of the `--json` documents changes its meaning or goes away; a new field keeps the version. */
+const JSON_SCHEMA_VERSION = 1;
+
+function codemodJson(codemod: Codemod) {
+    return {
+        id: codemod.id,
+        title: codemod.title,
+        target: codemod.target,
+        kind: codemod.kind,
+        action: codemod.action ?? 'fix',
+        optIn: codemod.optIn,
+    };
+}
+
+/** `--list --json`: every codemod with the major it prepares for. */
+export function codemodListJson(codemods: Codemod[]) {
+    return {
+        schemaVersion: JSON_SCHEMA_VERSION,
+        codemods: codemods.map((codemod) => ({ ...codemodJson(codemod), group: codemod.group ?? null })),
+    };
+}
+
+/**
+ * `--json`: the run result with every codemod, also the ones that found nothing. An extension carries its absolute
+ * `path`; the files inside it are relative to that path. The counts of an opt-in codemod that was not requested
+ * (`enabled: false`) say what it would change.
+ */
+export function upgradeReportJson(result: UpgradeExtensionsResult, projectRoot: string) {
+    return {
+        schemaVersion: JSON_SCHEMA_VERSION,
+        exitCode: result.exitCode,
+        target: result.target,
+        write: result.write,
+        skipGitCheck: result.skipGitCheck,
+        optIns: result.optIns,
+        fatalDiagnostics: result.fatalDiagnostics,
+        extensions: result.extensions.map((extension) => ({
+            name: extension.name,
+            path: toPosix(path.resolve(projectRoot, extension.basePath)),
+            skipped: extension.skipped ?? null,
+            codemods: extension.codemods.map((report) => ({
+                ...codemodJson(report.codemod),
+                enabled: report.enabled,
+                changes: report.changes,
+                files: report.files,
+                manual: report.manual.map((spot) => ({
+                    file: spot.file,
+                    line: spot.line ?? null,
+                    column: spot.column ?? null,
+                    message: spot.message,
+                })),
+            })),
+            changedFiles: extension.changedFiles,
+            warnings: extension.warnings,
+            errors: extension.errors,
+        })),
+    };
 }

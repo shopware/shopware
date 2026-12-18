@@ -1170,6 +1170,19 @@ Run the tooling script in the Administration folder of a Shopware checkout inste
 npm run extension-tooling:upgrade -- --extension=/path/to/MyPlugin --write
 ```
 
+### Read the result of `administration:upgrade-extensions` as JSON
+
+`administration:upgrade-extensions -- --json` prints the result as one JSON document instead of the report, so a program such as shopware-cli can read it.
+Per extension it holds the absolute path, every codemod with its number of changes, the spots that need manual work with file, line and column, and the changed files.
+`--list --json` prints the codemods per major.
+
+```bash
+bin/console administration:upgrade-extensions -- --extension=/path/to/MyPlugin --json
+```
+
+A JSON run never opens the interactive extension picker, so `--write` needs `--only`, `--all` or `--extension`.
+With `npm run`, pass `--silent`, otherwise npm prints the script name in front of the JSON.
+
 ### Check an extension against the next major with `--target`
 
 `administration:check-extensions -- --target=6.8` also warns about every use of the Administration in an extension that 6.8 removes or changes: overridden components, members an override declares or reads, overridden Twig blocks, snippet keys, position identifiers and data sets.

@@ -24,7 +24,12 @@ class CmsPageMigrationController
     {
     }
 
-    #[Route(path: '/api/_action/cms/page/{cmsPageId}/content-layout', name: 'api.action.cms.page.content_layout', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['cms_page:read']], methods: [Request::METHOD_GET])]
+    #[Route(
+        path: '/api/_action/cms/page/{cmsPageId}/content-layout',
+        name: 'api.action.cms.page.content_layout',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['cms_page:read', 'cms_section:read', 'cms_block:read', 'cms_slot:read', 'cms_slot_translation:read']],
+        methods: [Request::METHOD_GET],
+    )]
     public function migrate(string $cmsPageId, Context $context): JsonResponse
     {
         $result = $this->migrator->migrate($cmsPageId, $context);

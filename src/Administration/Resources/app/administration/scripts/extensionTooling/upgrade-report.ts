@@ -240,7 +240,52 @@ export function renderCodemodList(codemods: Codemod[]): string {
 /** Bumped when a field of the `--json` documents changes its meaning or goes away; a new field keeps the version. */
 const JSON_SCHEMA_VERSION = 1;
 
-function codemodJson(codemod: Codemod) {
+interface CodemodJson {
+    id: string;
+    title: string;
+    target: string;
+    kind: Codemod['kind'];
+    action: NonNullable<Codemod['action']>;
+    optIn: boolean;
+}
+
+/** The document of `--list --json`. */
+export interface CodemodListJson {
+    schemaVersion: typeof JSON_SCHEMA_VERSION;
+    codemods: Array<CodemodJson & { group: string | null }>;
+}
+
+/**
+ * The document of `--json`. An extension carries its absolute `path`; the files inside it are relative to that path.
+ * The counts of an opt-in codemod that was not requested (`enabled: false`) say what it would change.
+ */
+export interface UpgradeReportJson {
+    schemaVersion: typeof JSON_SCHEMA_VERSION;
+    exitCode: number;
+    target: string;
+    write: boolean;
+    skipGitCheck: boolean;
+    optIns: string[];
+    fatalDiagnostics: string[];
+    extensions: Array<{
+        name: string;
+        path: string;
+        skipped: string | null;
+        codemods: Array<
+            CodemodJson & {
+                enabled: boolean;
+                changes: number;
+                files: number;
+                manual: Array<{ file: string; line: number | null; column: number | null; message: string }>;
+            }
+        >;
+        changedFiles: string[];
+        warnings: string[];
+        errors: string[];
+    }>;
+}
+
+function codemodJson(codemod: Codemod): CodemodJson {
     return {
         id: codemod.id,
         title: codemod.title,
@@ -251,20 +296,15 @@ function codemodJson(codemod: Codemod) {
     };
 }
 
-/** `--list --json`: every codemod with the major it prepares for. */
-export function codemodListJson(codemods: Codemod[]) {
+export function codemodListJson(codemods: Codemod[]): CodemodListJson {
     return {
         schemaVersion: JSON_SCHEMA_VERSION,
         codemods: codemods.map((codemod) => ({ ...codemodJson(codemod), group: codemod.group ?? null })),
     };
 }
 
-/**
- * `--json`: the run result with every codemod, also the ones that found nothing. An extension carries its absolute
- * `path`; the files inside it are relative to that path. The counts of an opt-in codemod that was not requested
- * (`enabled: false`) say what it would change.
- */
-export function upgradeReportJson(result: UpgradeExtensionsResult, projectRoot: string) {
+/** Every codemod of an extension is in the document, also the ones that found nothing. */
+export function upgradeReportJson(result: UpgradeExtensionsResult, projectRoot: string): UpgradeReportJson {
     return {
         schemaVersion: JSON_SCHEMA_VERSION,
         exitCode: result.exitCode,

@@ -6,7 +6,7 @@
 
 import path from 'path';
 import { CODEMODS } from '../upgrade-codemods';
-import type { Codemod, EslintCodemod } from '../upgrade-codemods';
+import type { Codemod, EslintCodemod, SfcMigrationCodemod } from '../upgrade-codemods';
 import { codemodListJson, renderCodemodList, renderUpgradeReport, upgradeReportJson } from '../upgrade-report';
 import type { CodemodReport, UpgradeExtensionsResult } from '../upgrade';
 
@@ -90,6 +90,13 @@ describe('scripts/extensionTooling/upgrade report', () => {
     const todo = eslintCodemod({ id: 'todo-sample', title: 'Removed things', action: 'todo' });
     const fix = eslintCodemod({ id: 'fix-sample', title: 'Renamed things', rule: 'sw-deprecation-rules/fix-sample' });
     const quiet = eslintCodemod({ id: 'quiet', title: 'Quiet', rule: 'sw-deprecation-rules/quiet' });
+    const sfc: SfcMigrationCodemod = {
+        id: 'sfc',
+        title: 'Options API → SFC',
+        target: '6.8',
+        optIn: true,
+        kind: 'sfc-migration',
+    };
     const report = (codemod: Codemod, changes: number, manual = 0): CodemodReport => ({
         codemod,
         enabled: true,
@@ -146,7 +153,7 @@ describe('scripts/extensionTooling/upgrade report', () => {
     /** @characterization */
     it('keeps every codemod in the JSON, with null for a spot without a position', () => {
         const spotWithoutPosition: CodemodReport = {
-            codemod: { id: 'sfc', title: 'Options API → SFC', target: '6.8', optIn: true, kind: 'sfc-migration' },
+            codemod: sfc,
             enabled: true,
             changes: 1,
             files: 1,
@@ -200,7 +207,7 @@ describe('scripts/extensionTooling/upgrade report', () => {
         expect(
             codemodListJson([
                 eslintCodemod({ id: 'a', title: 'First', group: 'Components' }),
-                { id: 'sfc', title: 'Options API → SFC', target: '6.8', optIn: true, kind: 'sfc-migration' },
+                sfc,
             ]),
         ).toEqual({
             schemaVersion: 1,
@@ -231,7 +238,7 @@ describe('scripts/extensionTooling/upgrade report', () => {
                 eslintCodemod({ id: 'a', title: 'First', group: 'Components' }),
                 eslintCodemod({ id: 'b', title: 'Second', group: 'Twig blocks' }),
                 eslintCodemod({ id: 'c', title: 'Third', group: 'Components' }),
-                { id: 'sfc', title: 'Options API → SFC', target: '6.8', optIn: true, kind: 'sfc-migration' },
+                sfc,
             ]),
         );
 

@@ -8,6 +8,7 @@
 import fs from 'fs';
 import path from 'path';
 import { runUpgradeCli } from '../upgrade';
+import type { CodemodListJson, UpgradeReportJson } from '../upgrade-report';
 import { cleanupTempProject, createTempProject } from '../test-helpers';
 import { stripAnsi } from '../report.spec/helpers';
 import { PLUGIN, commitAll, createUpgradeProject, readSource, writePlugin } from './fixtures';
@@ -255,7 +256,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
                 .mock.calls.map(([line]) => String(line))
                 .join('\n');
 
-        /** @behavior */
+        /** @characterization */
         it('prints the result as one JSON document with the extension path and the files inside it', async () => {
             const exitCode = await runUpgradeCli([
                 `--project-root=${projectRoot}`,
@@ -263,9 +264,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
                 '--only=AcmeUpgrade',
                 '--json',
             ]);
-            const document = JSON.parse(stdout()) as {
-                extensions: Array<{ changedFiles: string[]; codemods: Array<{ id: string }> }>;
-            };
+            const document = JSON.parse(stdout()) as UpgradeReportJson;
 
             expect(exitCode).toBe(0);
             expect(document).toMatchObject({
@@ -340,10 +339,27 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
         });
 
         /** @behavior */
+        it('puts an unexpected error into fatalDiagnostics', async () => {
+            fs.rmSync(path.join(projectRoot, 'var/plugins.json'));
+
+            const exitCode = await runUpgradeCli([
+                `--project-root=${projectRoot}`,
+                `--administration-root=${administrationRoot}`,
+                '--json',
+            ]);
+            const document = JSON.parse(stdout()) as UpgradeReportJson;
+
+            expect(exitCode).toBe(1);
+            expect(document).toMatchObject({ exitCode: 1, extensions: [] });
+            expect(document.fatalDiagnostics).toHaveLength(1);
+            expect(document.fatalDiagnostics[0]).toContain('var/plugins.json');
+        });
+
+        /** @characterization */
         it('lists the codemods per target', async () => {
             expect(await runUpgradeCli(['--list', '--json'])).toBe(0);
 
-            const list = JSON.parse(stdout()) as { schemaVersion: number; codemods: Array<{ id: string }> };
+            const list = JSON.parse(stdout()) as CodemodListJson;
 
             expect(list.schemaVersion).toBe(1);
             expect(list.codemods.find((codemod) => codemod.id === 'sfc-migration')).toMatchObject({

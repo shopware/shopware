@@ -800,7 +800,9 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
         return 0;
     }
 
-    let result;
+    const optIns = normalizeSelection(parsed.values['--with']);
+    const skipGitCheck = parsed.flags.has('--skip-git-check');
+    let result: UpgradeExtensionsResult;
 
     try {
         result = await upgradeExtensions({
@@ -809,9 +811,9 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
             target: parsed.values['--target'],
             only: selection.only,
             explicitOnly: selection.explicitOnly,
-            optIns: normalizeSelection(parsed.values['--with']),
+            optIns,
             write,
-            skipGitCheck: parsed.flags.has('--skip-git-check'),
+            skipGitCheck,
             extensions,
         });
     } catch (error) {
@@ -821,7 +823,23 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
             return 2;
         }
 
-        throw error;
+        if (!json) {
+            throw error;
+        }
+
+        // An unexpected error, such as a missing var/plugins.json, reaches a JSON reader like any other stopper.
+        const targets = availableTargets();
+
+        result = {
+            target: parsed.values['--target'] ?? targets[targets.length - 1],
+            write,
+            skipGitCheck,
+            optIns,
+            extensionPaths: [],
+            extensions: [],
+            fatalDiagnostics: [error instanceof Error ? error.message : String(error)],
+            exitCode: 1,
+        };
     }
 
     if (json) {

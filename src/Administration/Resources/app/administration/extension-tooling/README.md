@@ -217,9 +217,11 @@ With shopware-cli use `shopware-cli project console administration:upgrade-exten
   File paths are relative to the extension path.
   `schemaVersion` goes up when a field changes its meaning or goes away.
   `--list --json` does the same for the codemod list.
-  The exit codes stay the same; a usage error (exit code 2) prints no JSON, only a message on stderr.
+  A run that stops with exit code 1 also prints the document, with the reason in `fatalDiagnostics`.
+  A usage error (exit code 2) prints only its message, on stderr.
   A JSON run never opens the picker, so `--write` needs `--only`, `--all` or `--extension`.
-  Call `npm run` with `--silent`, otherwise npm prints the script name in front of the JSON.
+  Read the JSON from `bin/console` or from `npm run --silent`.
+  The composer script runs `npm run` without `--silent`, and npm then prints the script name in front of the JSON.
 - Spec files are not rewritten.
 
 The report lists every spot a codemod found but could not rewrite safely.

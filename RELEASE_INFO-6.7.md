@@ -1182,6 +1182,8 @@ bin/console administration:upgrade-extensions -- --extension=/path/to/MyPlugin -
 
 A JSON run never opens the interactive extension picker, so `--write` needs `--only`, `--all` or `--extension`.
 With `npm run`, pass `--silent`, otherwise npm prints the script name in front of the JSON.
+`bin/console` now writes the tooling's error output to stderr and passes its output on unchanged.
+The tooling is experimental, so the terms of [Opt-in TypeScript and ESLint configuration for Administration extensions](#opt-in-typescript-and-eslint-configuration-for-administration-extensions-experimental) apply.
 
 ### Check an extension against the next major with `--target`
 

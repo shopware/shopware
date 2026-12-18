@@ -3,8 +3,6 @@
 namespace Shopware\Tests\Integration\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Entity;
 
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
-use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
@@ -71,19 +69,19 @@ class OrderSerializerTest extends TestCase
         static::assertSame($serialized['salesChannelId'], $order->getSalesChannelId());
         static::assertSame($serialized['shippingCosts'], $order->getShippingCosts()->getTotalPrice());
 
-        static::assertInstanceOf(OrderCustomerEntity::class, $orderCustomer = $serialized['orderCustomer']);
-        static::assertSame($orderCustomer->getFirstName(), $order->getOrderCustomer()->getFirstName());
-        static::assertSame($orderCustomer->getLastName(), $order->getOrderCustomer()->getLastName());
-        static::assertSame($orderCustomer->getEmail(), $order->getOrderCustomer()->getEmail());
+        static::assertIsArray($serialized['orderCustomer']);
+        static::assertSame($order->getOrderCustomer()->getFirstName(), $serialized['orderCustomer']['firstName']);
+        static::assertSame($order->getOrderCustomer()->getLastName(), $serialized['orderCustomer']['lastName']);
+        static::assertSame($order->getOrderCustomer()->getEmail(), $serialized['orderCustomer']['email']);
 
-        static::assertInstanceOf(OrderAddressEntity::class, $billingAddress = $serialized['billingAddress']);
-        static::assertSame($billingAddress->getZipcode(), $order->getBillingAddress()->getZipcode());
-        static::assertSame($billingAddress->getStreet(), $order->getBillingAddress()->getStreet());
-        static::assertSame($billingAddress->getCity(), $order->getBillingAddress()->getCity());
-        static::assertSame($billingAddress->getCompany(), $order->getBillingAddress()->getCompany());
-        static::assertSame($billingAddress->getDepartment(), $order->getBillingAddress()->getDepartment());
-        static::assertSame($billingAddress->getCountryId(), $order->getBillingAddress()->getCountryId());
-        static::assertSame($billingAddress->getCountryStateId(), $order->getBillingAddress()->getCountryStateId());
+        static::assertIsArray($serialized['billingAddress']);
+        static::assertSame($order->getBillingAddress()->getZipcode(), $serialized['billingAddress']['zipcode']);
+        static::assertSame($order->getBillingAddress()->getStreet(), $serialized['billingAddress']['street']);
+        static::assertSame($order->getBillingAddress()->getCity(), $serialized['billingAddress']['city']);
+        static::assertSame($order->getBillingAddress()->getCompany(), $serialized['billingAddress']['company']);
+        static::assertSame($order->getBillingAddress()->getDepartment(), $serialized['billingAddress']['department']);
+        static::assertSame($order->getBillingAddress()->getCountryId(), $serialized['billingAddress']['countryId']);
+        static::assertSame($order->getBillingAddress()->getCountryStateId(), $serialized['billingAddress']['countryStateId']);
 
         static::assertNotNull($deliveries = $order->getDeliveries());
         static::assertNotNull($delivery = $deliveries->first());
@@ -112,7 +110,11 @@ class OrderSerializerTest extends TestCase
 
         static::assertSame($serialized['lineItems'], '1x ' . $lineItem->getProductId());
 
-        static::assertSame($serialized['amountTotal'], $order->getAmountTotal());
+        static::assertNotNull($stateMachineState = $order->getStateMachineState());
+        static::assertIsArray($serialized['stateMachineState']);
+        static::assertSame($stateMachineState->getTechnicalName(), $serialized['stateMachineState']['technicalName']);
+
+        static::assertEquals($order->getAmountTotal(), $serialized['amountTotal']);
         static::assertSame($serialized['stateId'], $order->getStateId());
         static::assertSame($serialized['orderDateTime'], $order->getOrderDateTime()->format('Y-m-d\Th:i:s.vP'));
 
@@ -153,6 +155,8 @@ class OrderSerializerTest extends TestCase
             'deliveries.stateMachineState',
             'transactions.stateMachineState',
             'transactions.shippingMethod',
+            'orderCustomer',
+            'stateMachineState',
         ]);
 
         $order = $this->orderRepository->search($criteria, $this->context)->getEntities()->first();

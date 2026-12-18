@@ -41,13 +41,15 @@ final class ProductAdminSearchIndexer extends AbstractAdminIndexer
      * @internal
      *
      * @param EntityRepository<ProductCollection> $repository
+     * @param positive-int $dalIndexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
         private readonly IteratorFactory $factory,
         private readonly EntityRepository $repository,
         private readonly ElasticsearchFieldBuilder $fieldBuilder,
-        private readonly int $indexingBatchSize
+        private readonly int $indexingBatchSize,
+        private readonly int $dalIndexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE
     ) {
     }
 
@@ -94,14 +96,26 @@ final class ProductAdminSearchIndexer extends AbstractAdminIndexer
         }
 
         if (Feature::isActive('ENABLE_OPENSEARCH_FOR_ADMIN_API')) {
-            // visibilities and media have their own primary key, the product id is only in the payload
-            $productIds = [
-                ...$productIds,
-                ...$event->getPrimaryKeysWithPropertyChange($this->getEntity(), ['coverId']),
+            $inheritedChangeIds = $event->getPrimaryKeysWithPropertyChange($this->getEntity(), [
+                'active',
+                'coverId',
+                'manufacturerId',
+                'price',
+                'releaseDate',
+            ]);
+
+            foreach (array_merge($translations, $categories) as $pks) {
+                if (isset($pks['productId'])) {
+                    $inheritedChangeIds[] = $pks['productId'];
+                }
+            }
+
+            $productIds = array_merge($productIds, $this->getFamilyIds($event, [
+                ...$inheritedChangeIds,
                 ...$this->getWrittenProductIds($event, ProductVisibilityDefinition::ENTITY_NAME, 'salesChannelId'),
                 ...$this->getWrittenProductIds($event, ProductMediaDefinition::ENTITY_NAME, 'mediaId'),
                 ...$this->getProductIdsWithChangedDocuments($event),
-            ];
+            ]));
         }
 
         return array_values(array_unique(array_filter($productIds, '\is_string')));
@@ -546,7 +560,7 @@ SQL,
     }
 
     /**
-     * @return list<string>
+     * @return list<mixed>
      */
     private function getProductIdsWithChangedDocuments(EntityWrittenContainerEvent $event): array
     {
@@ -564,24 +578,59 @@ SQL,
             }
         }
 
+        return $productIds;
+    }
+
+    /**
+     * @param array<mixed> $productIds
+     *
+     * @return list<string>
+     */
+    private function getFamilyIds(EntityWrittenContainerEvent $event, array $productIds): array
+    {
         $productIds = array_values(array_unique(array_filter($productIds, '\is_string')));
         if ($productIds === []) {
             return [];
         }
 
         $variantIds = $this->connection->fetchFirstColumn(
-            'SELECT LOWER(HEX(id)) FROM product WHERE parent_id IN (:ids) AND version_id = :versionId LIMIT ' . ProductIndexer::UPDATE_IDS_CHUNK_SIZE,
+            'SELECT LOWER(HEX(id)) FROM product WHERE parent_id IN (:ids) AND version_id = :versionId LIMIT ' . $this->dalIndexingBatchSize,
             ['ids' => Uuid::fromHexToBytesList($productIds), 'versionId' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
             ['ids' => ArrayParameterType::BINARY]
         );
         $variantIds = array_values(array_filter($variantIds, '\is_string'));
 
         $familyIds = array_values(array_unique([...$productIds, ...$variantIds]));
-        if (\count($familyIds) >= ProductIndexer::UPDATE_IDS_CHUNK_SIZE) {
-            return $productIds;
+        if (\count($familyIds) >= $this->dalIndexingBatchSize) {
+            return array_values(array_unique([...$productIds, ...$this->getWrittenVariantIds($event, $productIds)]));
         }
 
         return $familyIds;
+    }
+
+    /**
+     * @param list<string> $parentIds
+     *
+     * @return list<string>
+     */
+    private function getWrittenVariantIds(EntityWrittenContainerEvent $event, array $parentIds): array
+    {
+        $writtenIds = array_values(array_diff(array_filter($event->getPrimaryKeys(ProductDefinition::ENTITY_NAME), '\is_string'), $parentIds));
+        if ($writtenIds === []) {
+            return [];
+        }
+
+        $variantIds = $this->connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(id)) FROM product WHERE id IN (:ids) AND parent_id IN (:parentIds) AND version_id = :versionId',
+            [
+                'ids' => Uuid::fromHexToBytesList($writtenIds),
+                'parentIds' => Uuid::fromHexToBytesList($parentIds),
+                'versionId' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
+            ],
+            ['ids' => ArrayParameterType::BINARY, 'parentIds' => ArrayParameterType::BINARY]
+        );
+
+        return array_values(array_filter($variantIds, '\is_string'));
     }
 
     /**

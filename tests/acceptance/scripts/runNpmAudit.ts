@@ -28,6 +28,7 @@ import { runNpmAudit } from '../../../.github/bin/js/run-npm-audit.ts';
  * - GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 by pinning minimatch to 11.0.10
  * - GHSA-37g9-w4hg-h9qr by pinning ws to 8.23.1
  * - GHSA-c6wh-w8c3-cv3g by pinning glob to 14.0.7
+ * - GHSA-rfgr-cjwv-66j6 by pinning semver to 5.7.3, 6.3.2 and 7.8.6
  */
 runNpmAudit({
     ignoredGHSAs: [

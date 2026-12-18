@@ -3,6 +3,10 @@ const { Module } = Shopware;
 /* eslint-disable sw-deprecation-rules/private-feature-declarations */
 Shopware.Component.register('sw-first-run-wizard-modal', () => import('./component/sw-first-run-wizard-modal'));
 Shopware.Component.register('sw-plugin-card', () => import('./component/sw-plugin-card'));
+Shopware.Component.register(
+    'sw-first-run-wizard-ai-discoverability',
+    () => import('./component/sw-first-run-wizard-ai-discoverability'),
+);
 Shopware.Component.register('sw-first-run-wizard', () => import('./page/index'));
 Shopware.Component.register('sw-first-run-wizard-welcome', () => import('./view/sw-first-run-wizard-welcome'));
 Shopware.Component.register('sw-first-run-wizard-data-import', () => import('./view/sw-first-run-wizard-data-import'));

@@ -90,14 +90,17 @@ function storeHasAutomaticPromotions() {
 
 /**
  * Lets the deprecated toggle run without a real changeset generator, which needs an entity instead of the fixture.
+ * Silenced, as the test setup is not an extension whose override of the deprecated computed should report.
  */
 function overrideHasOrderUnsavedChanges(hasOrderUnsavedChanges) {
-    Shopware.Component.override('sw-order-promotion-field', {
-        computed: {
-            hasOrderUnsavedChanges() {
-                return hasOrderUnsavedChanges;
+    Shopware.Feature.silence('V6_8_0_0', () => {
+        Shopware.Component.override('sw-order-promotion-field', {
+            computed: {
+                hasOrderUnsavedChanges() {
+                    return hasOrderUnsavedChanges;
+                },
             },
-        },
+        });
     });
 }
 
@@ -400,7 +403,7 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
 
     describe('core use of the deprecated automatic promotion members', () => {
         // @deprecated tag:v6.8.0 - Test will be removed together with the automatic promotion members.
-        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
+        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members, reporting only the overrides', async () => {
             const toggleOverride = jest.fn(() => Promise.resolve());
             const emitLoadingChangeOverride = jest.fn();
             Shopware.Component.override('sw-order-promotion-field', {
@@ -432,7 +435,10 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
             await wrapper.vm.onSubmitCode('Redeem675');
             expect(emitLoadingChangeOverride).toHaveBeenCalledWith(true);
 
-            expect(deprecations).not.toHaveTriggered('sw-order-promotion-field.');
+            ['computed "automaticPromotions"', 'method "toggleAutomaticPromotions"', 'method "emitLoadingChange"'].forEach(
+                (member) => expect(deprecations).toHaveTriggered(`overrides the deprecated ${member}`),
+            );
+            expect(deprecations).not.toHaveTriggered(/^sw-order-promotion-field\./);
         });
 
         // @deprecated tag:v6.8.0 - Test will be removed together with the automatic promotion members.

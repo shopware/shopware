@@ -109,7 +109,7 @@ final class OrderAdminSearchIndexer extends AbstractAdminIndexer
             }
         }
 
-        return array_values(array_unique(array_filter($orderIds, '\is_string')));
+        return array_values(array_unique(array_filter($orderIds, \is_string(...))));
     }
 
     public function mapping(array $mapping): array

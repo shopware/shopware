@@ -36,7 +36,7 @@ const updateCommand = 'composer admin:test-extensions -- --only=<extension>';
 /** A core deprecation that `src/core/deprecation-baseline.json` lists, so it is core's debt. */
 const coreDebtMessage = Object.keys(jest.requireActual<Record<string, unknown>>('src/core/deprecation-baseline.json'))[0];
 
-copyFileSync(join(__dirname, '../_fixtures/deprecations/extensionCaller.js'), join(extensionRoot, 'caller.js'));
+copyFileSync(require.resolve('../_fixtures/deprecations/extensionCaller'), join(extensionRoot, 'caller.js'));
 
 /**
  * Makes this run the run of the extension on `extension-tooling/jest.mjs`, with `baseline` as its baseline file,
@@ -67,7 +67,7 @@ function useExtensionBaseline(baseline?: object): void {
  * callFromExtension();
  */
 function callFromExtension(): void {
-    jest.requireActual<() => void>(join(extensionRoot, 'caller.js'))();
+    jest.requireActual<(deprecatedFunction: () => void) => void>(join(extensionRoot, 'caller.js'))(oldFunction);
 }
 
 /**

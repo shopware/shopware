@@ -1,11 +1,11 @@
 /**
  * @sw-package framework
  *
- * A file of an extension that uses the deprecated `oldFunction()`, for the extension baseline specs. They copy it
- * outside the Administration, where the files of an extension are, so it loads `oldFunction()` by its bare path.
+ * A file of an extension that calls a deprecated function, for the extension baseline specs. They copy it outside
+ * the Administration, where the files of an extension are, and hand it the function.
  *
  * @private
  */
-module.exports = function extensionCaller() {
-    require('test/_helper_/_fixtures/deprecations/oldFunction').default();
+module.exports = function extensionCaller(deprecatedFunction) {
+    deprecatedFunction();
 };

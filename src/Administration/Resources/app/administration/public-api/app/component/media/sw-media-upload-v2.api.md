@@ -58,11 +58,13 @@ data
   pendingUploadMediaIds: any
   preview: any
   urlUploadFileName: any
+  videoPreviewFailed: any
 
 computed
   buttonFileUploadLabel: any
   defaultFolderRepository: any
   hasOpenMediaButtonListener: any
+  hasVideoPreview: any
   isDragActiveClass: any
   isFileUpload: any
   isUrlUpload: any

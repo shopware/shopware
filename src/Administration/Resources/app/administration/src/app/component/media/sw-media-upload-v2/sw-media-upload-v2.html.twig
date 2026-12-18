@@ -156,6 +156,8 @@
                     v-else-if="showPreview && (source || preview)"
                     class="sw-media-upload-v2__preview"
                     :source="source || preview"
+                    hide-play-button
+                    @media-preview-load-error="videoPreviewFailed = true"
                 />
                 {% endblock %}
                 {% block sw_media_upload_v2_regular_preview_fallback %}

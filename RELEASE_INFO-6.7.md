@@ -1230,11 +1230,14 @@ A `@deprecated` above a dependency or a privilege in the lists of a role announc
 The format of the files in `public-api/` can still change while the snapshot is being built.
 ### `sw-media-upload-v2` shows a file type icon for selected documents
 
-A single file upload in the `regular` variant shows the Meteor `mt-file-icon` with the format label, for example `PDF`, when the selected file is not an image.
+A single file upload in the `regular` variant shows the Meteor `mt-file-icon` with the format label, for example `PDF`, when the selected file has no image or video preview.
 This covers a media entity passed as `source`, a file picked with `use-file-data`, and a file uploaded by URL, whose type is taken from the URL's file extension.
 Images keep their thumbnail preview, and a file of unknown type shows the plain page icon.
+A video in a format the browser plays is shown with its cover or first frame and without a play button.
+It falls back to the file icon when the browser cannot load it.
 The icon renders inside the existing `sw_media_upload_v2_regular_preview_file` block, so extensions that override this block keep working.
 `mt-file-icon` is registered globally and can be used in Administration extensions.
+`sw-media-preview-v2` has the new prop `hide-play-button`, previews a picked video file, and emits `media-preview-load-error` when a video cannot be loaded.
 
 ### The public API snapshot shows when a component is deprecated
 

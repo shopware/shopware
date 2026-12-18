@@ -95,25 +95,37 @@
                 {% block sw_customer_detail_addresses_grid_columns %}
                 {% block sw_customer_detail_addresses_grid_columns_default_shipping_address %}
                 <template #column-defaultShippingAddress="{ item }">
-                    <sw-radio-field
-                        v-model:value="activeCustomer.defaultShippingAddressId"
-                        :disabled="!customerEditMode"
-                        name="defaultShippingAddress"
-                        :options="[{ value: item.id }]"
-                        @update:value="onChangeDefaultShippingAddress"
-                    />
+                    <label
+                        class="sw-customer-detail-addresses__default-address"
+                        :for="`sw-customer-detail-addresses__default-shipping-address-${item.id}`"
+                        @change="onChangeDefaultShippingAddress(item.id)"
+                    >
+                        <mt-radio-group-indicator
+                            :id="`sw-customer-detail-addresses__default-shipping-address-${item.id}`"
+                            name="defaultShippingAddress"
+                            :value="item.id"
+                            :checked="activeCustomer.defaultShippingAddressId === item.id"
+                            :disabled="!customerEditMode"
+                        />
+                    </label>
                 </template>
                 {% endblock %}
 
                 {% block sw_customer_detail_addresses_grid_columns_default_billing_address %}
                 <template #column-defaultBillingAddress="{ item }">
-                    <sw-radio-field
-                        v-model:value="activeCustomer.defaultBillingAddressId"
-                        :disabled="!customerEditMode"
-                        name="defaultBillingAddress"
-                        :options="[{ value: item.id }]"
-                        @update:value="onChangeDefaultBillingAddress"
-                    />
+                    <label
+                        class="sw-customer-detail-addresses__default-address"
+                        :for="`sw-customer-detail-addresses__default-billing-address-${item.id}`"
+                        @change="onChangeDefaultBillingAddress(item.id)"
+                    >
+                        <mt-radio-group-indicator
+                            :id="`sw-customer-detail-addresses__default-billing-address-${item.id}`"
+                            name="defaultBillingAddress"
+                            :value="item.id"
+                            :checked="activeCustomer.defaultBillingAddressId === item.id"
+                            :disabled="!customerEditMode"
+                        />
+                    </label>
                 </template>
                 {% endblock %}
 

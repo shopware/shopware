@@ -319,6 +319,62 @@ describe('src/app/component/media/sw-media-upload-v2 file icon in the single fil
         expect(wrapper.find('.sw-media-upload-v2__warning-icon').exists()).toBe(false);
     });
 
+    it('should take the format of a stored media entity from its mime type, not from its file extension', async () => {
+        const wrapper = await createWrapper({
+            source: {
+                fileName: 'te',
+                fileExtension: 'mov',
+                mimeType: 'application/pdf',
+            },
+        });
+
+        const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+
+        expect(preview.find('.mt-file-icon__format').text()).toBe('PDF');
+        expect(preview.find('.mt-file-icon__format').classes()).toContain('mt-file-icon__format--pdf');
+        expect(preview.find('.sw-media-upload-v2__warning-icon').exists()).toBe(false);
+    });
+
+    it.each([
+        [
+            'a generic text mime type',
+            'text/plain',
+            'csv',
+            'CSV',
+        ],
+        [
+            'a generic binary mime type',
+            'application/octet-stream',
+            'glb',
+            'GLB',
+        ],
+        [
+            'a generic archive mime type',
+            'application/zip',
+            'docx',
+            'DOCX',
+        ],
+        [
+            'an unknown mime type',
+            'application/x-unknown',
+            'pdf',
+            'PDF',
+        ],
+    ])(
+        'should take the format of a stored media entity with %s from its file extension',
+        async (_description, mimeType, fileExtension, format) => {
+            const wrapper = await createWrapper({
+                source: {
+                    fileName: 'file',
+                    fileExtension,
+                    mimeType,
+                },
+            });
+
+            expect(wrapper.find('.sw-media-upload-v2__preview.is--file-icon .mt-file-icon__format').text()).toBe(format);
+        },
+    );
+
     /** @characterization */
     it('should drop the file icon when the url upload fails', async () => {
         const wrapper = await createWrapper();

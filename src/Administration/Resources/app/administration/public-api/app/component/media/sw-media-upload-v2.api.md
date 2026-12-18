@@ -73,6 +73,7 @@ computed
   mediaRepository: any
   presignedUploadSupported: any
   previewFile: any
+  previewFileFormat: any
   previewFileLabel: any
   previewFileName: any
   previewMimeType: any

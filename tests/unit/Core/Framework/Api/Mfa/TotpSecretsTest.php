@@ -87,8 +87,11 @@ class TotpSecretsTest extends TestCase
     public function testUnreadableLegacyRecordIsNeverDiscarded(): void
     {
         $connection = $this->createMock(Connection::class);
+        $connection->method('fetchAssociative')->willReturn(false);
+        $connection->expects($this->never())->method('executeStatement');
         $connection->expects($this->never())->method('update');
-        $secrets = new TotpSecrets($connection, static fn (): never => throw new \LogicException(), random_bytes(32), null);
+        $store = new SecretStore($connection, new SecretCipher(random_bytes(32)));
+        $secrets = new TotpSecrets($connection, static fn (): SecretStore => $store, random_bytes(32), null);
         $this->expectExceptionObject(new MfaChallenge('mfa_unavailable'));
         $secrets->get(Uuid::randomHex(), false, random_bytes(64));
     }

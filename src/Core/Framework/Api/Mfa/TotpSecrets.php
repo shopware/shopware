@@ -103,12 +103,17 @@ final class TotpSecrets implements LegacySecretImporter
     // Both login and rotation hold the factor lock until the write and legacy cleanup commit.
     private function importCredential(string $id, bool $pending, string $legacy): ?string
     {
+        // Resolve the store before using sodium and never overwrite an existing pairing.
+        $purpose = $pending ? self::PENDING : self::ACTIVE;
+        if (($this->store)()->get($purpose, $id) !== null) {
+            return null;
+        }
+
         $size = \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES;
         if (\strlen($legacy) <= $size) {
             return null;
         }
 
-        $purpose = $pending ? self::PENDING : self::ACTIVE;
         foreach ([$this->appSecret, $this->previousAppSecret] as $key) {
             if ($key === null || $key === '') {
                 continue;
@@ -121,10 +126,6 @@ final class TotpSecrets implements LegacySecretImporter
             );
             if ($seed === false) {
                 continue;
-            }
-            // Never replace an existing pairing with a conflicting legacy value.
-            if (($this->store)()->get($purpose, $id) !== null) {
-                return null;
             }
             $this->put($id, $seed, $pending);
 

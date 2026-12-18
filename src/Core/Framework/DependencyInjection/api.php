@@ -113,6 +113,7 @@ use Shopware\Core\Framework\Validation\HappyPathValidator;
 use Shopware\Core\System\SalesChannel\Api\StructEncoder;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\System\User\Service\UserValidationService;
 use Shopware\Core\System\User\UserDefinition;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
@@ -528,6 +529,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(UserDefinition::class),
             service(SsoService::class),
             service(Connection::class),
+            service(UserValidationService::class),
         ])
         ->call('setContainer', [service('service_container')]);
 

@@ -63,4 +63,15 @@ class UserValidationService
 
         return $this->userRepo->searchIds($criteria, $context)->getTotal() === 0;
     }
+
+    public function isAdminUser(string $userId, Context $context): bool
+    {
+        $criteria = new Criteria([$userId]);
+        $criteria->addFilter(new EqualsFilter('admin', true));
+
+        return $context->scope(
+            Context::SYSTEM_SCOPE,
+            fn (Context $context): bool => $this->userRepo->searchIds($criteria, $context)->getTotal() > 0,
+        );
+    }
 }

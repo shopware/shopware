@@ -24,6 +24,7 @@ class UserRoleAssignmentService
     /**
      * Takes the links to stored roles out of a user payload when a non-admin user manager may assign them.
      * A role can only be assigned by someone who holds each of its privileges.
+     * Integrations are left out: a user they create would keep the role after the integration is revoked.
      *
      * @param array<string, mixed> $payload
      *
@@ -33,7 +34,7 @@ class UserRoleAssignmentService
     {
         $roles = $payload['aclRoles'] ?? null;
 
-        if ($source->isAdmin() || !$source->isAllowed('user:update') || !\is_array($roles)) {
+        if ($source->isAdmin() || !$source->isDirectUser() || !$source->isAllowed('user:update') || !\is_array($roles)) {
             return [$payload, []];
         }
 

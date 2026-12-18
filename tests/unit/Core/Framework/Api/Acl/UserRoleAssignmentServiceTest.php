@@ -134,6 +134,25 @@ class UserRoleAssignmentServiceTest extends TestCase
         static::assertSame([$payload, []], $this->service->extractAssignableRoleIds($source, $payload));
     }
 
+    #[DataProvider('provideIntegrationSources')]
+    public function testLeavesThePayloadOfAnIntegrationUnchanged(?string $userId): void
+    {
+        $source = new AdminApiSource($userId, '0193a2b6c7d87e3f9a4b5c6d7e8f9a10');
+        $source->setPermissions(['user:update', 'product:read', 'product:update']);
+        $payload = ['aclRoles' => [['id' => self::PRODUCT_ROLE]]];
+
+        static::assertSame([$payload, []], $this->service->extractAssignableRoleIds($source, $payload));
+    }
+
+    /**
+     * @return \Generator<string, array{userId: string|null}>
+     */
+    public static function provideIntegrationSources(): \Generator
+    {
+        yield 'an integration that holds the privileges of the role' => ['userId' => null];
+        yield 'an integration that acts for a user' => ['userId' => self::REGULAR_USER];
+    }
+
     public function testRejectsARoleWithPrivilegesTheCallerLacks(): void
     {
         $source = new AdminApiSource(Uuid::randomHex());

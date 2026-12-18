@@ -1995,6 +1995,42 @@ class ElasticsearchProductTest extends TestCase
         static::assertSame([$id], array_values($result->getIds()), 'The default price of 70 converts to 79.59 and rounds to 79.60.');
     }
 
+    public function testCheapestPriceFilterUsesTheFirstRulePriceInCurrencyOrder(): void
+    {
+        $ids = self::$indexedIds;
+        $context = new Context(
+            new SystemSource(),
+            [$ids->get('rule-b'), Uuid::randomHex(), $ids->get('rule-a')],
+            $ids->get('currency'),
+            currencyFactor: 1.0,
+        );
+        $searcher = $this->createEntitySearcher();
+
+        $cases = [
+            'rule price in the currency before rule price in the default currency' => [
+                new RangeFilter('product.cheapestPrice', [RangeFilter::GTE => 170, RangeFilter::LTE => 180]),
+                ['v.6.1', 'v.8.2'],
+            ],
+            'inherited rule price in the currency' => [new EqualsFilter('product.cheapestPrice', 188), ['v.6.2']],
+            'price in the currency without rule price' => [new EqualsFilter('product.cheapestPrice', 99), ['p.1']],
+            'rule-b before rule-a' => [new RangeFilter('product.cheapestPrice', [RangeFilter::GT => 189.99, RangeFilter::LT => 200.01]), ['v.11.1', 'v.11.2', 'v.12.2', 'v.13.2']],
+            'bounds that are not whole cents' => [new RangeFilter('product.cheapestPrice', [RangeFilter::GTE => 100.991, RangeFilter::LTE => 101.009]), ['v.4.2']],
+            'upper bound only' => [new RangeFilter('product.cheapestPrice', [RangeFilter::LT => 61]), ['v.4.1']],
+            'equals a value that is not a whole cent' => [new EqualsFilter('product.cheapestPrice', 88.001), []],
+            'equals null' => [new EqualsFilter('product.cheapestPrice', null), []],
+        ];
+
+        foreach ($cases as $message => [$filter, $expected]) {
+            $criteria = new Criteria(array_values([...$ids->prefixed('p.'), ...$ids->prefixed('v.')]));
+            $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+            $criteria->addFilter($filter);
+
+            $result = $searcher->search($this->productDefinition, $criteria, $context);
+
+            static::assertEqualsCanonicalizing(array_values($ids->getList($expected)), array_values($result->getIds()), $message);
+        }
+    }
+
     public function testCheapestPriceFilter(): void
     {
         $ids = self::$indexedIds;

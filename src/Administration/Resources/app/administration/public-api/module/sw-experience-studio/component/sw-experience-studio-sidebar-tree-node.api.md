@@ -75,7 +75,6 @@ computed
 methods
   addButtonLabel(target: string): string  [private]
   cancelDragHoverExpand(): void  [private]
-  collectSubtreeIds(element: ContentElementNode): string[]  [private]
   containsElement(elementId: string | null): boolean  [private]
   dragConfig(): any  [private]
   dropConfigForElement(): any  [private]

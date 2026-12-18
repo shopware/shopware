@@ -301,7 +301,6 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                     aside: [{ id: 'aside', component: 'content:text' }],
                 },
             },
-            collectSubtreeIds: methods.collectSubtreeIds,
             onDropElement: jest.fn(),
         }) as { data: { elementId: string; elementComponent: string; subtreeIds: string[] } };
 

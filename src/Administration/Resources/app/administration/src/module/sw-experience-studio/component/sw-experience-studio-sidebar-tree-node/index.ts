@@ -504,13 +504,9 @@ export default Shopware.Component.wrapComponentConfig({
             this.$emit('delete-element', this.contentElement.id);
         },
 
-        collectSubtreeIds(element: ContentElementNode): string[] {
-            return collectContentElementIds(element);
-        },
-
         /** Whether the element is this element itself or one of its descendants. */
         containsElement(elementId: string | null): boolean {
-            return elementId !== null && this.collectSubtreeIds(this.contentElement).includes(elementId);
+            return elementId !== null && collectContentElementIds(this.contentElement).includes(elementId);
         },
 
         expandElement(): void {
@@ -538,7 +534,7 @@ export default Shopware.Component.wrapComponentConfig({
                 data: {
                     elementId: this.contentElement.id,
                     elementComponent: this.contentElement.component,
-                    subtreeIds: this.collectSubtreeIds(this.contentElement),
+                    subtreeIds: collectContentElementIds(this.contentElement),
                 },
                 // eslint-disable-next-line @typescript-eslint/unbound-method -- Vue binds component methods
                 onDragStart: this.onDragStart,

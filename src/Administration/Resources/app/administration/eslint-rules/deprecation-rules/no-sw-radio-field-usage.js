@@ -97,7 +97,6 @@ function analyze(sourceCode, node) {
 
     node.startTag.attributes.forEach((attribute) => {
         const text = sourceCode.getText(attribute);
-        const valueText = text.slice(sourceCode.getText(attribute.key).length);
         const { directive, name, dynamic } = attributeName(attribute);
 
         if (dynamic) {
@@ -105,9 +104,16 @@ function analyze(sourceCode, node) {
             return;
         }
 
+        const keyText = sourceCode.getText(attribute.key);
+        const valueText =
+            directive === 'bind' && text === keyText ? `="${attribute.value.expression.name}"` : text.slice(keyText.length);
+
         if (name === 'options') {
             if (directive === 'bind' && attribute.value?.expression) {
-                options = sourceCode.getText(attribute.value.expression);
+                options = {
+                    expression: sourceCode.getText(attribute.value.expression),
+                    quote: sourceCode.text[attribute.value.range[0]] === "'" ? "'" : '"',
+                };
             }
             return;
         }
@@ -187,7 +193,7 @@ function renderReplacement(migration, id, indentation) {
     const item = block ? 'mt-radio-group-card-item' : 'mt-radio-group-item';
     const itemIndentation = `${indentation}${INDENT}${INDENT}`;
     const itemAttributes = [
-        `v-for="(option, index) in ${options}"`,
+        `v-for=${options.quote}(option, index) in ${options.expression}${options.quote}`,
         `:id="\`${id}-\${index}\`"`,
         ':key="index"',
         ':value="option.value"',

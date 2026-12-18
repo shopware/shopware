@@ -116,6 +116,59 @@ ruleTester.run('no-sw-radio-field-usage', rule, {
             errors: [{ message: MIGRATE_MESSAGE }],
         },
         {
+            name: 'expands same-name shorthand bindings of the renamed props',
+            filename: 'sw-foo.html.twig',
+            code: `
+<template>
+    <sw-radio-field :value :options :description />
+</template>`,
+            output: `
+<template>
+    ${TODO}
+    <mt-radio-group-root
+        :model-value="value"
+        :hint="description"
+    >
+        <mt-radio-group-list>
+            <mt-radio-group-item
+                v-for="(option, index) in options"
+                :id="\`sw-foo__radio-1-\${index}\`"
+                :key="index"
+                :value="option.value"
+                :label="option.name"
+                :disabled="option.disabled"
+            />
+        </mt-radio-group-list>
+    </mt-radio-group-root>
+</template>`,
+            errors: [{ message: MIGRATE_MESSAGE }],
+        },
+        {
+            name: 'keeps the single quotes of an options binding that contains double quotes',
+            filename: 'sw-foo.html.twig',
+            code: `
+<template>
+    <sw-radio-field v-model:value="selected" :options='[{ value: "a", name: "A" }]' />
+</template>`,
+            output: `
+<template>
+    ${TODO}
+    <mt-radio-group-root v-model="selected">
+        <mt-radio-group-list>
+            <mt-radio-group-item
+                v-for='(option, index) in [{ value: "a", name: "A" }]'
+                :id="\`sw-foo__radio-1-\${index}\`"
+                :key="index"
+                :value="option.value"
+                :label="option.name"
+                :disabled="option.disabled"
+            />
+        </mt-radio-group-list>
+    </mt-radio-group-root>
+</template>`,
+            errors: [{ message: MIGRATE_MESSAGE }],
+        },
+        {
             name: 'renders card items with descriptions for block fields',
             filename: 'sw-foo.vue',
             code: `

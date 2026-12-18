@@ -44,19 +44,24 @@ Deployments with multiple application servers need a shared rate limiter cache a
 ### Enrollment and replacement
 
 1. In their profile, the user enters their current password under **Authenticator app** and selects **Set up authenticator**.
-2. Shopware verifies the password, generates a random secret and stores it encrypted as a pending credential.
-   Shopware generates the QR code locally so the secret stays between Shopware and the user.
+2. Shopware verifies the password, generates a new TOTP secret and stores it encrypted as a pending credential.
+   The `mfa_setup` response contains the setup key, a locally generated QR code and a separate **setup ticket**.
+   The ticket is a random 48-character hexadecimal string that identifies this attempt to pair an authenticator.
+   The Administration keeps it in memory while the dialog is open, so the user never needs to copy it.
 3. The user scans the QR code with an authenticator app or enters the setup key manually.
-   Both carry the same secret, which lets the app generate the same time-based codes as Shopware.
+   Both carry the same TOTP secret, which lets the app generate the same time-based codes as Shopware.
 4. The user enters a six-digit code from the app within ten minutes.
-   The Administration submits the code with the password and a random setup ticket that identifies this enrollment attempt.
-   Shopware stores only the ticket digest and checks it against the user's pending setup.
+   The Administration repeats the password grant with `mfa_action=confirm`, the ticket in `mfa_ticket` and the code in `totp`.
+   Shopware verifies the password and compares the hash of the submitted ticket with the hash stored for this user's pending setup.
+   Only a matching, unexpired ticket allows Shopware to check the code against the pending secret.
 5. Once the code matches, Shopware activates the pending secret, consumes the ticket and records the accepted time step.
    The user cannot reuse that code for the next login.
 
-Scanning the QR code alone leaves the account unchanged.
-If setup expires, the user must start again and scan the new QR code.
-Starting again invalidates the previous setup ticket.
+The ticket connects the confirmation request to the QR code the user saw.
+For example, starting setup in a second tab replaces the pending secret and ticket hash.
+The first tab can no longer confirm the new pairing, even if the user enters a valid code from the second tab.
+A mistyped code leaves the ticket usable until setup expires, subject to the rate limit.
+After expiry the user must start again and scan a new QR code.
 
 To switch phones, the user selects **Replace authenticator** and supplies their password and a code from the current app.
 This prevents someone who knows only the password from pairing their own device.
@@ -68,11 +73,30 @@ If the user no longer has access to the current app, they need assisted recovery
 
 ### Assisted recovery
 
-A recently verified administrator may reset another user in Users & permissions.
-An operator may also run `bin/console user:reset-mfa USERNAME`.
-Verify the user's identity independently and deliver the single-use ticket privately.
-Reset revokes the existing credentials and requires the password, a ticket valid for 15 minutes and a new pairing.
-An abandoned pairing or expired reset requires another ticket.
+Another administrator selects **Reset authenticator** for the affected user in **Users & permissions**.
+The administrator confirms their own password and, if enrolled, their authenticator code.
+The Administration sends the resulting access token with the `user-verified` scope.
+The scope has no expiry separate from the access token, which lasts ten minutes by default.
+Because a reset lets someone pair a new device, the API only accepts a verified token issued within the last five minutes.
+
+An operator with console access can also run `bin/console user:reset-mfa USERNAME`.
+Either action revokes the old authenticator and the user's sessions, cancels any pending setup and requires a new pairing.
+
+1. Shopware shows the administrator a **reset ticket** in the reset dialog or prints it in the operator's terminal.
+   This is a new random 48-character hexadecimal string that the affected user can redeem once to start enrollment.
+   Shopware stores only its hash and a 15-minute expiry time.
+2. The administrator or operator verifies the user's identity independently and shares the ticket privately.
+3. At the next login, the user enters their password and pastes the ticket into **Setup ticket from your administrator**.
+   The Administration sends it as `mfa_ticket` in response to `mfa_reset_required`.
+4. Shopware consumes the reset ticket immediately and returns a new QR code and a separate ten-minute setup ticket.
+   The Administration handles this second ticket automatically, just as it does during normal enrollment.
+   Shopware issues login tokens only after the user confirms a code from the new authenticator.
+
+If the reset ticket expires or the user abandons the new pairing, the administrator or operator must issue another reset ticket.
+The account stays protected against password-only login throughout recovery.
+
+Self-service recovery codes can follow in a separate change.
+Users could save those codes during enrollment and use one after losing their authenticator without contacting an administrator.
 
 ## Storage
 
@@ -82,8 +106,9 @@ If either function is unavailable, the operation fails without disabling the sec
 Derive the key directly from APP_SECRET with a fixed domain prefix.
 Use a random APP_SECRET with at least 32 bytes and keep it consistent across all nodes.
 Store the nonce followed by the ciphertext in the user_totp row.
-Protect database backups and back up the key separately.
-An attacker with both can recover every seed.
+Keep the matching `APP_SECRET` separately for each database backup.
+Shopware needs it to decrypt the stored TOTP secrets and check codes from the existing authenticators after a restore.
+Protect both backups because anyone with the database and its matching `APP_SECRET` can recover every TOTP secret.
 There is no independent encryption key, key version or online re-encryption command in 6.6.
 Changing or losing APP_SECRET makes existing seeds unreadable.
 Restore the original key or use administrator or CLI resets to authorize a new pairing.

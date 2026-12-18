@@ -11,7 +11,7 @@ Admin API controllers for the content system. Store API rendering lives in `Sale
 - `ContentDiagnoseController` - Single `POST /api/_action/content-system/layout/diagnose` action. Decodes the draft layout via `DraftLayoutDecoder` (lenient: config defects are reported as `invalid_config` diagnostics, not request failures); never reads or writes the stored `content_layout` entity. Optionally binds `rootSource` via `Adapter/RootSourceRegistry::resolveGated()`, the same path the draft mutation routes use and distinct from the preview action's assignment-free `resolveWithoutLayout()`. It returns a `DiagnoseResponse`: per-element resolutions plus a well-formedness/resolvability report. No persistence, no rendering.
 - `ContentInlineMappingParseController` - `POST /api/_action/content-system/inline-mapping/parse`, ACL `content_layout:read`.
   Parses one field per request, with the caller's revision.
-  Returns PHP-owned token spans with UTF-8 byte offsets, verbatim and canonical text, placement, and the echoed client revision.
+  Returns PHP-owned token spans with UTF-8 byte offsets, root or item scope, verbatim and canonical text, placement, and the echoed client revision.
   Malformed tokens have `canonicalToken: null`; valid unavailable sources retain canonical text.
   See the [parser API reference](docs/inline-mapping-parse.md) and [wire schema](../../Api/ApiDefinition/Generator/Schema/AdminApi/paths/content-system-inline-mapping-parse.json).
 - `ContentDiagnoseRequest` - envelope DTO bound via `#[MapRequestPayload]` on the action parameter. The source selection and unbound-draft checks are documented under [mapping findings](docs/diagnose-response.md#mapping-findings).

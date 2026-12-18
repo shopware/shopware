@@ -33,6 +33,21 @@ class ContentDecomposedPageEncoderTest extends TestCase
         static::assertSame(['id', 'name', 'version', 'skeletons', 'data', 'assignments'], array_keys($body));
     }
 
+    #[TestDox('serves the item assignments after the assignments when an element renders per item')]
+    public function testEncodeServesTheItemAssignments(): void
+    {
+        $itemAssignments = ['root' => [['title' => 'r1'], []]];
+
+        $body = $this->encode(
+            [new RenderedElement('root', 'Sw:Content:Text', [], [], new ElementStyle(), [['title' => 'Alpha'], []])],
+            new ResolvedValueIndex(['r1' => 'Alpha'], [], $itemAssignments)
+        );
+
+        static::assertSame(['id', 'name', 'version', 'skeletons', 'data', 'assignments', 'itemAssignments'], array_keys($body));
+        static::assertSame($itemAssignments, $body['itemAssignments']);
+        static::assertSame(['id', 'component', 'slots', 'apiAlias'], array_keys($body['skeletons'][0]));
+    }
+
     /**
      * The two maps carry different content, so an encoder that swapped them fails here rather than passing on
      * the key names alone.

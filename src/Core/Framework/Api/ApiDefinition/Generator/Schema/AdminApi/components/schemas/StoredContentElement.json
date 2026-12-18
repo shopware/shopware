@@ -199,13 +199,13 @@
                     },
                     "scope": {
                         "type": "string",
-                        "enum": ["parent", "root"],
-                        "description": "Where the consumed value comes from: `parent` matches the context an ancestor provides, `root` matches the layout's root-ambient context. Defaults to `parent` when absent, and is present on output only when `root`. Cannot be combined with `redistribute` being `true`: a root-scoped consumer has nothing to relay.",
+                        "enum": ["parent", "root", "item"],
+                        "description": "Where the consumed value comes from: `parent` matches the context an ancestor provides, `root` matches the layout's root-ambient context, and `item` resolves a mapping against the current item of the enclosing repeated slot. Defaults to `parent` when absent, and is present on output only when `root` or `item`. `root` and `item` cannot be combined with `redistribute` being `true`: such a consumer has nothing to relay. `item` requires `source` and is valid only inside the content of a repeated slot.",
                         "example": "root"
                     },
                     "source": {
                         "allOf": [{ "$ref": "#/components/schemas/ContentSystemMappingSourceReference" }],
-                        "description": "Typed catalogued source reference for a data mapping. When present, the consumer map key is the destination property. Mapping consumers are optional, root-scoped, unaliased and non-redistributing.",
+                        "description": "Typed catalogued source reference for a data mapping. When present, the consumer map key is the destination property. Mapping consumers are optional, root- or item-scoped, unaliased and non-redistributing. An item-scoped mapping stores the reference its item source's catalogue offers.",
                         "example": { "type": "root", "id": "product", "path": "name" }
                     }
                 }

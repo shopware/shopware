@@ -83,4 +83,32 @@ class ResolvedValueIndexTest extends TestCase
             );
         }
     }
+
+    #[TestDox('hands the item assignments back unchanged and defaults them to none')]
+    public function testTheItemAssignmentsSurviveConstruction(): void
+    {
+        $index = new ResolvedValueIndex(
+            ['r1' => 'first', 'r2' => 'second'],
+            [],
+            ['element-1' => [['product' => 'r1'], [], ['product' => 'r2']]]
+        );
+
+        static::assertSame(['element-1' => [['product' => 'r1'], [], ['product' => 'r2']]], $index->itemAssignments());
+        static::assertSame([], (new ResolvedValueIndex([], []))->itemAssignments());
+    }
+
+    #[TestDox('construction throws when an item assignment names a ref the data map does not hold')]
+    public function testConstructionThrowsOnAnItemAssignmentNamingAMissingRef(): void
+    {
+        try {
+            new ResolvedValueIndex(['r1' => 'Hello'], [], ['element-1' => [['product' => 'r1'], ['product' => 'r9']]]);
+            static::fail('Expected ContentSystemException was not thrown.');
+        } catch (ContentSystemException $exception) {
+            static::assertSame(ContentSystemException::INVALID_MAP_VALUE, $exception->getErrorCode());
+            static::assertSame(
+                'Resolved value index assignment value for "element-1[1].product" must be a ref present in the index data, got unknown ref "r9"',
+                $exception->getMessage()
+            );
+        }
+    }
 }

@@ -13,6 +13,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertySpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
@@ -44,6 +45,7 @@ final class ReplaceElement extends AbstractLayoutMutation
         private readonly AbstractContentSystemBindingSpecificationRegistry $bindingRegistry,
         private readonly BindingApplicator $bindingApplicator,
         private readonly StoredMappingInspector $mappingInspector,
+        private readonly RepeatedSlotResolver $repeatedSlots,
     ) {
     }
 
@@ -95,7 +97,8 @@ final class ReplaceElement extends AbstractLayoutMutation
             $replacement = $this->bindingApplicator->applyFillOnly($replacement, $default, $default->qualifiedId(), $replacement->id, $tree->rootSource);
         }
 
-        $replacement = $this->dropInvalidMappings($replacement, $tree->rootSource);
+        $enclosingItemSource = $this->repeatedSlots->enclosingItemSource($tree->roots, $this->elementId);
+        $replacement = $this->dropInvalidMappings($replacement, $tree->rootSource, $enclosingItemSource);
 
         // Whole subtree, not just the replaced element: a kept descendant may re-resolve if the new type drops a provider it consumed.
         $this->affected = $this->subtreeIds($replacement);
@@ -229,7 +232,7 @@ final class ReplaceElement extends AbstractLayoutMutation
 
             if (
                 $mapped
-                && $rootSource !== null
+                && ($rootSource !== null || $mappingConsumers->isItemMapping($consumer))
                 && isset($newTypeProperties[$propertyKey])
             ) {
                 $kept[$key] = $consumer;
@@ -249,36 +252,30 @@ final class ReplaceElement extends AbstractLayoutMutation
         return $kept;
     }
 
-    private function dropInvalidMappings(StoredElement $replacement, ?string $rootSource): StoredElement
+    /**
+     * The replacement loses every whole-field mapping its new type or position cannot hold, and each dropped key is
+     * reported as dropped wiring. Kept descendants keep their mappings: one that reads the current item and loses its
+     * item source makes the pipeline reject the replace instead.
+     */
+    private function dropInvalidMappings(StoredElement $replacement, ?string $rootSource, ?string $enclosingItemSource): StoredElement
     {
-        if ($rootSource === null) {
-            return $replacement;
-        }
-
-        $problems = $this->mappingInspector->inspectWholeField([$replacement], $rootSource);
-
-        if ($problems === []) {
-            return $replacement;
-        }
-
         $definitions = $replacement->contextDefinitions;
         $consumers = $definitions->getAllConsumers();
+        $droppedKeys = [];
 
-        foreach ($problems as $problem) {
-            if ($problem->elementId !== $replacement->id) {
-                continue;
-            }
-
+        // Without its slots only the replacement is inspected; its own item source is the enclosing one either way.
+        foreach ($this->mappingInspector->inspectWholeField([$replacement->withSlots([])], $rootSource, $enclosingItemSource) as $problem) {
             unset($consumers[$problem->propertyKey]);
-            $this->droppedWiring[] = $problem->propertyKey;
+            $droppedKeys[] = $problem->propertyKey;
         }
 
-        $this->droppedWiring = array_values(array_unique($this->droppedWiring));
+        if ($droppedKeys === []) {
+            return $replacement;
+        }
 
-        return $replacement->withContextDefinitions(new ContextDefinitions(
-            $definitions->getAllProviders(),
-            $consumers,
-        ));
+        $this->droppedWiring = array_values(array_unique([...$this->droppedWiring, ...$droppedKeys]));
+
+        return $replacement->withContextDefinitions(new ContextDefinitions($definitions->getAllProviders(), $consumers));
     }
 
     /**

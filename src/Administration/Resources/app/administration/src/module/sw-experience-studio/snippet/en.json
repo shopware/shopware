@@ -770,6 +770,89 @@
           "title": "Product"
         }
       },
+      "product-card": {
+        "label": "Product Card",
+        "product": {
+          "title": "Product"
+        },
+        "layout": {
+          "title": "Layout",
+          "options": {
+            "listing": {
+              "label": "As in the listing"
+            },
+            "default": {
+              "label": "Default"
+            },
+            "horizontal": {
+              "label": "Horizontal"
+            }
+          }
+        },
+        "showTaxInfo": {
+          "title": "Show tax info"
+        },
+        "border": {
+          "title": "Show border"
+        },
+        "rounded": {
+          "title": "Rounded corners"
+        },
+        "slots": {
+          "header-top": {
+            "title": "Image area top",
+            "description": "Adds elements above the product image."
+          },
+          "media": {
+            "title": "Image",
+            "description": "Replaces the product's cover image."
+          },
+          "badges": {
+            "title": "Badges",
+            "description": "Replaces the product badges on the image."
+          },
+          "header-bottom": {
+            "title": "Image area bottom",
+            "description": "Adds elements below the badges and the wishlist button."
+          },
+          "body-top": {
+            "title": "Content top",
+            "description": "Adds elements above the product name."
+          },
+          "title": {
+            "title": "Product name",
+            "description": "Replaces the product name."
+          },
+          "rating": {
+            "title": "Rating",
+            "description": "Replaces the rating stars."
+          },
+          "variants": {
+            "title": "Variants",
+            "description": "Replaces the summary of the product's variant options."
+          },
+          "body-bottom": {
+            "title": "Content bottom",
+            "description": "Adds elements below the product description."
+          },
+          "footer-top": {
+            "title": "Footer top",
+            "description": "Adds elements above the price."
+          },
+          "price": {
+            "title": "Price",
+            "description": "Replaces the product price."
+          },
+          "actions": {
+            "title": "Actions",
+            "description": "Replaces the buy button or the link to the product page."
+          },
+          "footer-bottom": {
+            "title": "Footer bottom",
+            "description": "Adds elements below the actions."
+          }
+        }
+      },
       "product-cross-selling": {
         "label": "Product Cross Selling",
         "crossSellings": {
@@ -836,6 +919,10 @@
           "product-grid": {
             "title": "Product grid",
             "description": "Replaces the default product grid with your own elements."
+          },
+          "product-card": {
+            "title": "Product card",
+            "description": "Replaces the default product card of each listed product with your own elements."
           },
           "pagination": {
             "title": "Pagination",
@@ -956,6 +1043,12 @@
         },
         "showScrollbar": {
           "title": "Show Scrollbar"
+        },
+        "slots": {
+          "product-card": {
+            "title": "Product card",
+            "description": "Replaces the default product card of each product in the slider with your own elements."
+          }
         }
       },
       "product-variant-selection": {
@@ -1115,12 +1208,15 @@
         "addElement": "Add element",
         "addElementToSlot": "Add element to {slot}",
         "addElementNoTypeAvailable": "No registered element type is available for insertion.",
+        "itemBindingMoveBlocked": "This element shows values of the current item, so it can only be moved within a section that repeats over the same items.",
         "addElementSlotFull": "This slot holds {count} element at most. | This slot holds {count} elements at most.",
         "addElementNotAllowed": "This element cannot be inserted into the selected slot.",
         "childElementCount": "1 element | {count} elements",
         "configureElement": "Configure element",
         "duplicateElement": "Duplicate element",
-        "deleteElement": "Delete element"
+        "deleteElement": "Delete element",
+        "repeatedSlot": "Per item",
+        "repeatedSlotHint": "Rendered once for each item of \"{over}\""
       },
       "preview": {
         "title": "Preview",
@@ -1162,6 +1258,7 @@
           "mapAction": "Dynamic data",
           "insertAction": "Insert dynamic data",
           "unmapAction": "Remove dynamic data",
+          "itemLabel": "Current item: {label}",
           "modalTitle": "Select dynamic data",
           "modalIntro": "Choose the data that fills \"{property}\" when the page is shown.",
           "sourceIntro": "Choose a property to use for this field.",
@@ -1182,6 +1279,7 @@
           },
           "sources": {
             "rootEntity": "Root entity",
+            "currentItem": "Current item",
             "navigationLabel": "Data sources"
           }
         }
@@ -1209,6 +1307,7 @@
         "mappingTypeMismatch": "This data source is incompatible with the property. Choose a compatible source.",
         "propertyAliasCollision": "This property already receives data from another source. Choose another property or change that source.",
         "invalidMappingSource": "The selected source for dynamic data is invalid. Choose a source from the available list.",
+        "itemMappingOutsideRepeatedSlot": "This element is not inside a section that repeats per item, so it cannot use data of the current item. Choose another source.",
         "missingRootSource": "This layout has no data source, so dynamic data cannot be added."
       },
       "mutationErrors": {
@@ -1217,6 +1316,7 @@
         "unknownElementType": "This element type is no longer available. Choose an available element type.",
         "invalidStructure": "This change is not valid for the current layout structure. Review the selected elements and their positions.",
         "bindingRootSourceNotScoped": "This element is not available for this layout type. Choose a different element or preset.",
+        "itemBindingDetached": "This edit would take content that shows values of the current item out of the section that repeats over these items. Keep such content within its repeating section.",
         "generic": "The layout edit could not be applied. Review your changes or contact your administrator."
       },
       "messageSaved": "Content layout saved successfully.",

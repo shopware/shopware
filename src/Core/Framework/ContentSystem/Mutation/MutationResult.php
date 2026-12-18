@@ -37,10 +37,12 @@ final readonly class MutationResult
     /**
      * The single owner of the result assembly for a mutation that has been applied and diagnosed, so the rule
      * restricting the carried resolutions to the affected set is stated once for every runner.
+     *
+     * @param list<string> $seededElementIds the elements {@see SlotDefaultContentSeeder} added after the operation, affected as well
      */
-    public static function fromAnalyzedMutation(StoredTree $mutated, LayoutAnalysis $analysis, LayoutMutation $mutation): self
+    public static function fromAnalyzedMutation(StoredTree $mutated, LayoutAnalysis $analysis, LayoutMutation $mutation, array $seededElementIds = []): self
     {
-        $affected = $mutation->affected();
+        $affected = [...$mutation->affected(), ...$seededElementIds];
 
         return new self(
             $mutated,

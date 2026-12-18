@@ -20,11 +20,11 @@ class CandidateOriginTest extends TestCase
      * exhaustive matches over this enum are what a client reads to decide which wiring to write. A case added
      * or a value renamed fails here rather than at the boundary that serializes it.
      */
-    #[TestDox('carries the four candidate origins with their wire values')]
+    #[TestDox('carries the five candidate origins with their wire values')]
     public function testCasesCarryTheirWireValues(): void
     {
         static::assertSame(
-            ['parent', 'loader', 'stored', 'root'],
+            ['parent', 'loader', 'stored', 'root', 'item'],
             array_column(CandidateOrigin::cases(), 'value')
         );
     }

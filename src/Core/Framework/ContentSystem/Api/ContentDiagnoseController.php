@@ -49,7 +49,8 @@ class ContentDiagnoseController
         $rootContext = $this->rootSourceRegistry->resolveGated($rootSource, $context);
 
         // resolveGated() has already rejected an unknown non-empty source. When no source is bound,
-        // diagnostics still report inline tokens that require one; whole-field mappings remain unjudged.
+        // diagnostics still judge item-scoped mappings against their item source and report inline tokens that
+        // require one; root-scoped whole-field mappings remain unjudged.
         $analysis = $this->diagnostics->analyze($tree, $rootContext, $rootSource);
 
         $report = new DiagnosticsReport([...$decodeViolations, ...$analysis->report->violations]);

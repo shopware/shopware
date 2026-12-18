@@ -64,6 +64,8 @@ export type ContentLayoutDraftMapPropertyPayload = ContentLayoutDraftMutationEnv
     propertyKey: string;
     source: { type: string; id: string; config?: Record<string, unknown>; path?: string };
     rootSource: string;
+    /** `item` maps against the current item of the repeated slot enclosing the element; the server defaults to `root`. */
+    scope?: 'root' | 'item';
 };
 
 /**
@@ -98,12 +100,13 @@ export type ContentLayoutDraftDiagnostics = {
 
 /**
  * How a reference property is (or could be) filled: `parent` (an ancestor's provider), `root` (the layout's
- * root-ambient context), `loader` (a data loader), or `stored` (the element's own applied wiring).
+ * root-ambient context), `loader` (a data loader), `stored` (the element's own applied wiring), or `item` (a mapping
+ * that reads the current item of an enclosing repeated slot).
  *
  * @private
  */
 export type ContentSystemResolutionCandidate = {
-    origin: 'parent' | 'root' | 'loader' | 'stored';
+    origin: 'parent' | 'root' | 'loader' | 'stored' | 'item';
     contextKey: string | null;
     providerElementId: string | null;
     path: string | null;

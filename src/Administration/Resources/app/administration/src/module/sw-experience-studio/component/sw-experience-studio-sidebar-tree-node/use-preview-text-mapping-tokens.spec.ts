@@ -81,6 +81,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         jest.spyOn(Shopware, 'Service').mockReturnValue({ parseInlineMappingTokens } as never);
         jest.spyOn(Shopware.Store, 'get').mockReturnValue({
             getByName: (name: string) => ELEMENT_TYPES[name] ?? null,
+            getBySource: () => [],
         } as never);
     });
 
@@ -341,6 +342,23 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             await wrapper.setProps({ element: { ...textElement(`Pending other ${TOKEN}`), id: 'other' } });
 
             expect(names()).toEqual(['Pending other product.name']);
+        });
+
+        /** @behavior */
+        it('names the item mappings of the item catalogue of the repeated slot the node sits in', async () => {
+            const itemToken = '{{map:item@product.name}}';
+            jest.spyOn(Shopware.Store, 'get').mockReturnValue({
+                getByName: (name: string) => ELEMENT_TYPES[name] ?? null,
+                getBySource: (source: string | null) =>
+                    source === 'product' ? [{ path: 'product.name', canonicalItemToken: itemToken }] : [],
+            } as never);
+            wrapper = mountWithCatalogue(textElement(`Item ${itemToken}`));
+
+            expect(names()).toEqual([`Item ${itemToken}`]);
+
+            await wrapper.setProps({ itemSource: 'product' });
+
+            expect(names()).toEqual(['Item sw-experience-studio.detail.elementSettings.mapping.itemLabel']);
         });
 
         /** @behavior */

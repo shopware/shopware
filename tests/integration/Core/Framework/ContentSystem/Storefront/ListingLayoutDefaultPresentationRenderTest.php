@@ -67,6 +67,10 @@ class ListingLayoutDefaultPresentationRenderTest extends TestCase
         $this->persistLayout();
     }
 
+    /**
+     * The layout leaves the listing's `product-card` slot empty, so each default card is its own grid cell, with no
+     * per-product wrapper and no item marker.
+     */
     #[TestDox('renders the default card presentation and the multi-viewport column set when listingLayout is absent')]
     public function testAbsentListingLayoutParameterRendersTheDefaultPresentation(): void
     {
@@ -82,6 +86,9 @@ class ListingLayoutDefaultPresentationRenderTest extends TestCase
             $this->gridColumnCounts($html),
             $html
         );
+        static::assertCount(self::PRODUCT_COUNT, $this->query($html, self::GRID_XPATH . '/div[contains(concat(" ", normalize-space(@class), " "), " sw-product-card ")]'), $html);
+        static::assertCount(0, $this->query($html, '//*[contains(concat(" ", normalize-space(@class), " "), " sw-product-listing__product-card ")]'), $html);
+        static::assertCount(0, $this->query($html, '//*[@data-element-item]'), $html);
     }
 
     private function render(): string

@@ -51,6 +51,7 @@ class ElementResolver
         // for mappings, which live on the element too.
         $storedRequirements = $element instanceof StoredElement ? $element->dataRequirements : [];
         $mappedPaths = $element instanceof StoredElement ? $this->mappingConsumers->mappedPaths($element) : [];
+        $itemMappedKeys = $element instanceof StoredElement ? $this->itemMappedKeys($element) : [];
 
         $resolutions = [];
 
@@ -66,35 +67,52 @@ class ElementResolver
                     required: $property->required(),
                     type: \is_string($declaredType) ? $declaredType : null,
                     default: $propertyType->default(),
-                    resolved: $this->mappedCandidate($mappedPaths[$key] ?? null),
+                    resolved: $this->mappedCandidate($mappedPaths[$key] ?? null, isset($itemMappedKeys[$key])),
                 );
 
                 continue;
             }
 
-            $resolutions[] = $this->resolveReference($key, $referenceFqcn, $property->required(), $context, $storedRequirements[$key] ?? null, $mappedPaths[$key] ?? null);
+            $resolutions[] = $this->resolveReference($key, $referenceFqcn, $property->required(), $context, $storedRequirements[$key] ?? null, $mappedPaths[$key] ?? null, isset($itemMappedKeys[$key]));
         }
 
         return $resolutions;
     }
 
     /**
-     * Reports an applied mapping as a selected Root source with its typed display name, without reading its value.
+     * Reports an applied mapping as a selected Root or Item source with its typed display name, without reading
+     * its value.
      */
-    private function mappedCandidate(?string $path): ?ResolutionCandidate
+    private function mappedCandidate(?string $path, bool $itemMapped): ?ResolutionCandidate
     {
         if ($path === null) {
             return null;
         }
 
-        return new ResolutionCandidate(origin: CandidateOrigin::Root, contextKey: $path);
+        return new ResolutionCandidate(origin: $itemMapped ? CandidateOrigin::Item : CandidateOrigin::Root, contextKey: $path);
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private function itemMappedKeys(StoredElement $element): array
+    {
+        $keys = [];
+
+        foreach ($element->contextDefinitions->getAllConsumers() as $consumerKey => $consumer) {
+            if ($this->mappingConsumers->isItemMapping($consumer)) {
+                $keys[(string) $consumerKey] = true;
+            }
+        }
+
+        return $keys;
     }
 
     /**
      * An applied mapping selects its source ahead of stored picker wiring and environment defaults. Keep
      * ordinary context/loader offers in the menu; mapping alternatives come from the mapping catalogue.
      */
-    private function resolveReference(string $key, string $fqcn, bool $required, ResolutionContext $context, ?DataRequirement $storedRequirement, ?string $mappedPath): PropertyResolution
+    private function resolveReference(string $key, string $fqcn, bool $required, ResolutionContext $context, ?DataRequirement $storedRequirement, ?string $mappedPath, bool $itemMapped): PropertyResolution
     {
         $contextOffers = $this->contextCandidates($fqcn, $context);
         $loaders = $this->loaderCandidates($fqcn);
@@ -105,7 +123,7 @@ class ElementResolver
             kind: PropertyKind::Reference,
             required: $required,
             fqcn: $fqcn,
-            resolved: $this->mappedCandidate($mappedPath) ?? $stored ?? $this->pickDefault($contextOffers, $loaders),
+            resolved: $this->mappedCandidate($mappedPath, $itemMapped) ?? $stored ?? $this->pickDefault($contextOffers, $loaders),
             candidates: [...$contextOffers, ...$loaders],
         );
     }

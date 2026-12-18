@@ -5782,6 +5782,7 @@
             "blocks": [
                 "sw_experience_studio_sidebar_tree",
                 "sw_experience_studio_sidebar_tree_content",
+                "sw_experience_studio_sidebar_tree_drop_blocked_reason",
                 "sw_experience_studio_sidebar_tree_header",
                 "sw_experience_studio_sidebar_tree_nodes",
                 "sw_experience_studio_sidebar_tree_root_drop_zone"
@@ -30915,6 +30916,9 @@
         "sw-experience-studio.detail.elementSettings.mapping.insertAction": [
             "sw-experience-studio"
         ],
+        "sw-experience-studio.detail.elementSettings.mapping.itemLabel": [
+            "sw-experience-studio"
+        ],
         "sw-experience-studio.detail.elementSettings.mapping.loadError": [
             "sw-experience-studio"
         ],
@@ -30954,6 +30958,9 @@
         "sw-experience-studio.detail.elementSettings.mapping.sourceIntro": [
             "sw-experience-studio"
         ],
+        "sw-experience-studio.detail.elementSettings.mapping.sources.currentItem": [
+            "sw-experience-studio"
+        ],
         "sw-experience-studio.detail.elementSettings.mapping.sources.navigationLabel": [
             "sw-experience-studio"
         ],
@@ -30991,6 +30998,9 @@
             "sw-experience-studio"
         ],
         "sw-experience-studio.detail.mappingMutationErrors.invalidMappingSource": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.detail.mappingMutationErrors.itemMappingOutsideRepeatedSlot": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.detail.mappingMutationErrors.mappingTypeMismatch": [
@@ -31036,6 +31046,9 @@
             "sw-experience-studio"
         ],
         "sw-experience-studio.detail.mutationErrors.invalidStructure": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.detail.mutationErrors.itemBindingDetached": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.detail.mutationErrors.targetNotFound": [
@@ -31102,6 +31115,15 @@
             "sw-experience-studio"
         ],
         "sw-experience-studio.detail.sidebarTree.emptyState": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.detail.sidebarTree.itemBindingMoveBlocked": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.detail.sidebarTree.repeatedSlot": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.detail.sidebarTree.repeatedSlotHint": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.detail.sidebarTree.title": [
@@ -31743,6 +31765,111 @@
         "sw-experience-studio.elements.product-buy-button.product.title": [
             "sw-experience-studio"
         ],
+        "sw-experience-studio.elements.product-card.border.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.label": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.layout.options.default.label": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.layout.options.horizontal.label": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.layout.options.listing.label": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.layout.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.product.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.rounded.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.showTaxInfo.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.actions.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.actions.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.badges.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.badges.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.body-bottom.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.body-bottom.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.body-top.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.body-top.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.footer-bottom.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.footer-bottom.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.footer-top.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.footer-top.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.header-bottom.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.header-bottom.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.header-top.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.header-top.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.media.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.media.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.price.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.price.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.rating.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.rating.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.title.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.title.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.variants.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-card.slots.variants.title": [
+            "sw-experience-studio"
+        ],
         "sw-experience-studio.elements.product-cross-selling.crossSellings.title": [
             "sw-experience-studio"
         ],
@@ -31810,6 +31937,12 @@
             "sw-experience-studio"
         ],
         "sw-experience-studio.elements.product-listing.slots.pagination.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-listing.slots.product-card.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-listing.slots.product-card.title": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.elements.product-listing.slots.product-grid.description": [
@@ -31930,6 +32063,12 @@
             "sw-experience-studio"
         ],
         "sw-experience-studio.elements.product-slider.showScrollbar.title": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-slider.slots.product-card.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.elements.product-slider.slots.product-card.title": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.elements.product-slider.title.title": [

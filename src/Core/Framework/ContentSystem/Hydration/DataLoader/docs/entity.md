@@ -31,7 +31,7 @@ A product card that loads its own data:
 ```json
 {
   "id": "product-card",
-  "component": "Sw:Product:Card",
+  "component": "AcmeStore:Product:Card",
   "properties": {
     "product": "{{productId}}"
   },

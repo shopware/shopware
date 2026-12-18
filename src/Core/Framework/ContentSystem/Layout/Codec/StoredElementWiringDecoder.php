@@ -27,7 +27,9 @@ use Shopware\Core\Framework\Log\Package;
  *
  * Wiring is judged in two tiers and first hit throws. Per consumer, inside {@see decodeConsumers()}: a
  * `consumerAlias` without `redistribute`, a `propertyAlias` carrying dot notation, a `scope` of
- * {@see ConsumerScope::Root} combined with `redistribute`. Then, once that map is
+ * {@see ConsumerScope::Root} combined with `redistribute`, a `scope` of {@see ConsumerScope::Item} without a
+ * `source`, and a `source` on a consumer that is not an optional, unaliased, non-redistributing root- or
+ * item-scoped one. Then, once that map is
  * complete, the element-local tier in {@see rejectInvalidElementWiring()}: base-key uniqueness across the
  * consumer map, a `redistribute` consumer keyed by a dotted path, and a `redistribute` consumer whose derived
  * provider key an authored provider already holds. The tiers are ordered, not interleaved, so a per-consumer
@@ -196,16 +198,24 @@ final class StoredElementWiringDecoder
                 throw ContentSystemException::rootScopeWithRedistribute($key);
             }
 
+            if ($scope === ConsumerScope::Item && $source === null) {
+                throw ContentSystemException::invalidFieldValueType(
+                    $path . '.scope',
+                    'parent|root for a consumer without source',
+                    ConsumerScope::Item->value
+                );
+            }
+
             if ($source !== null && (
                 $required
                 || $redistribute
                 || $consumerAlias !== null
                 || $propertyAlias !== null
-                || $scope !== ConsumerScope::Root
+                || $scope === ConsumerScope::Parent
             )) {
                 throw ContentSystemException::invalidFieldValueType(
                     $path . '.source',
-                    'an optional, root-scoped, unaliased, non-redistributing mapping',
+                    'an optional, root- or item-scoped, unaliased, non-redistributing mapping',
                     'incompatible consumer shape'
                 );
             }

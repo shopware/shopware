@@ -26,7 +26,7 @@ use Shopware\Core\Framework\Log\Package;
  * to discard must still fail the render — so validation runs on the pre-prune forest while
  * derivation runs on the pruned tree the render actually serves, and the class takes both forests.
  *
- * The write path rejects these same four conditions earlier, so this validation stays authoritative
+ * The write path rejects these same conditions earlier, so this validation stays authoritative
  * only for trees that bypass the DAL boundary: migrations and raw SQL.
  *
  * The planner is mode-blind: the derivation runs identically in FULL and SKELETON, throws nothing
@@ -81,12 +81,44 @@ final readonly class WiringPlanner
         foreach ($elements as $element) {
             $consumers = $element->contextDefinitions->getAllConsumers();
 
+            $this->validateItemScope($consumers);
             $this->validatePropertyAliases($consumers);
             $this->validateRedistribution($consumers, $element->contextDefinitions->getAllProviders());
             $this->providerDeliveryKeys->resolve($element->contextDefinitions, $element->id);
 
             foreach ($element->slots as $children) {
                 $this->validateWiring($children);
+            }
+        }
+    }
+
+    /**
+     * An item-scoped consumer exists only as a mapping: it carries a `source`, is optional, unaliased and does not
+     * redistribute, because a value resolved per item has no single value to relay. Whether it sits inside a
+     * repeated slot and whether its source is catalogued are mapping admission, which rendering rechecks once per
+     * mapping and answers by omitting the destination, as for a withdrawn root mapping.
+     *
+     * @param array<string, ContextConsumer> $consumers
+     */
+    private function validateItemScope(array $consumers): void
+    {
+        foreach ($consumers as $contextKey => $consumer) {
+            if ($consumer->scope !== ConsumerScope::Item) {
+                continue;
+            }
+
+            if (
+                $consumer->source === null
+                || $consumer->required
+                || $consumer->redistribute
+                || $consumer->consumerAlias !== null
+                || $consumer->propertyAlias !== null
+            ) {
+                throw ContentSystemException::invalidFieldValueType(
+                    \sprintf('acceptsContext[%s].scope', $contextKey),
+                    'an optional, unaliased, non-redistributing mapping with source',
+                    'incompatible item-scoped consumer'
+                );
             }
         }
     }

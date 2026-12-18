@@ -76,15 +76,16 @@ final class StoredTreePreparer
         }
 
         $prePruneForest = $tree;
+        $inlineMappings = new InlineMappingMetadata($inlineTokens);
 
         $extractTargetId = $this->extractTargetId($specification);
-        $tree = $this->pruneToTarget($tree, $extractTargetId);
+        $tree = $this->pruneToTarget($tree, $extractTargetId, $inlineMappings);
 
         return new TreePreparationResult(
             $tree,
             $prePruneForest,
             $this->deriveScaffolding($tree, $extractTargetId, $virtualRootWrapped),
-            new InlineMappingMetadata($inlineTokens),
+            $inlineMappings,
         );
     }
 
@@ -250,13 +251,13 @@ final class StoredTreePreparer
      *
      * @return list<StoredElement>
      */
-    private function pruneToTarget(array $elements, ?string $extractTargetId): array
+    private function pruneToTarget(array $elements, ?string $extractTargetId, InlineMappingMetadata $inlineMappings): array
     {
         if ($extractTargetId === null) {
             return $elements;
         }
 
-        return $this->partialRenderer->pruneToTarget($elements, $extractTargetId);
+        return $this->partialRenderer->pruneToTarget($elements, $extractTargetId, $inlineMappings);
     }
 
     /**
@@ -435,6 +436,7 @@ final class StoredTreePreparer
                 \strlen($rewritten),
                 $token->insideMarkup,
                 $token->malformed,
+                $token->scope,
             );
             $rewritten .= $token->match;
             $cursor = $token->offset + \strlen($token->match);

@@ -6,6 +6,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSyste
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertySpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\Log\Package;
 
 /**
@@ -19,6 +20,13 @@ class ContentSystemElementTypeSpecificationBuilder
      */
     private array $properties = [];
 
+    /**
+     * @var list<SlotSpecification>
+     */
+    private array $slots = [];
+
+    private string $source = '';
+
     private function __construct(
         private readonly string $name,
         private readonly string $label,
@@ -30,9 +38,12 @@ class ContentSystemElementTypeSpecificationBuilder
         return new self($name, $label ?? $name);
     }
 
-    public function primitive(string $key, string $type, bool $required = false, string|int|float|bool|null $default = null, bool $translatable = false, bool $mappable = false, bool $inlineMappable = false): self
+    /**
+     * @param list<string|int|float|bool>|null $enum
+     */
+    public function primitive(string $key, string $type, bool $required = false, string|int|float|bool|null $default = null, bool $translatable = false, bool $mappable = false, bool $inlineMappable = false, ?array $enum = null): self
     {
-        $this->properties[$key] = new PropertySpecification('prop', new PropertyType($type, $translatable, null, $default), $required, '', '', null, $mappable, $inlineMappable);
+        $this->properties[$key] = new PropertySpecification('prop', new PropertyType($type, $translatable, $enum, $default), $required, '', '', null, $mappable, $inlineMappable);
 
         return $this;
     }
@@ -59,6 +70,20 @@ class ContentSystemElementTypeSpecificationBuilder
         return $this;
     }
 
+    public function source(string $source): self
+    {
+        $this->source = $source;
+
+        return $this;
+    }
+
+    public function slot(SlotSpecification $slot): self
+    {
+        $this->slots[] = $slot;
+
+        return $this;
+    }
+
     public function build(): ContentSystemElementTypeSpecification
     {
         return new ContentSystemElementTypeSpecification(
@@ -69,7 +94,8 @@ class ContentSystemElementTypeSpecificationBuilder
             null,
             new CopilotSpecification('', []),
             $this->properties,
-            [],
+            $this->slots,
+            $this->source,
         );
     }
 }

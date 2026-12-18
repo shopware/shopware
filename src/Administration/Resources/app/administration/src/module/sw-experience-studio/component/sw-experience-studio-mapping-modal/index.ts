@@ -1,5 +1,5 @@
 import type { ContentSystemMappingCandidate } from 'src/core/service/api/content-system-mapping-candidate.api.service';
-import { getMappingCandidateTranslation, groupCandidates } from '../../util/element-mapping.util';
+import { getMappingCandidateTranslation, groupCandidates, type MappingScope } from '../../util/element-mapping.util';
 import template from './sw-experience-studio-mapping-modal.html.twig';
 import './sw-experience-studio-mapping-modal.scss';
 
@@ -8,6 +8,7 @@ const SOURCE_SNIPPET_ROOT = 'sw-experience-studio.detail.elementSettings.mapping
 
 type MappingSourceGroup = {
     key: string;
+    scope: MappingScope;
     type: string;
     id: string;
     candidates: ContentSystemMappingCandidate[];
@@ -24,6 +25,15 @@ export default Shopware.Component.wrapComponentConfig({
         candidates: {
             type: Array as PropType<ContentSystemMappingCandidate[]>,
             required: true,
+        },
+        /**
+         * The candidates of the item source of the repeated slot enclosing the element, offered in their own groups
+         * before the root candidates. Empty outside repeated slots.
+         */
+        itemCandidates: {
+            type: Array as PropType<ContentSystemMappingCandidate[]>,
+            required: false,
+            default: () => [],
         },
         isLoading: {
             type: Boolean,
@@ -45,6 +55,11 @@ export default Shopware.Component.wrapComponentConfig({
             required: false,
             default: null,
         },
+        currentScope: {
+            type: String as PropType<MappingScope>,
+            required: false,
+            default: 'root',
+        },
     },
 
     emits: [
@@ -61,55 +76,11 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     computed: {
-        matchingCandidates(): ContentSystemMappingCandidate[] {
-            const term = this.searchTerm.trim().toLowerCase();
-
-            if (term.length === 0) {
-                return this.candidates;
-            }
-
-            return this.candidates.filter((candidate) => {
-                const sourceLabel = this.getSourceLabel(candidate.source.type, candidate.source.id).toLowerCase();
-
-                return (
-                    this.getCandidateLabel(candidate).toLowerCase().includes(term) ||
-                    candidate.path.toLowerCase().includes(term) ||
-                    sourceLabel.includes(term)
-                );
-            });
-        },
-
         sourceGroups(): MappingSourceGroup[] {
-            const groups = new Map<string, MappingSourceGroup>();
-
-            for (const candidate of this.matchingCandidates) {
-                const key = this.getSourceKey(candidate);
-                const existingGroup = groups.get(key);
-
-                if (existingGroup) {
-                    existingGroup.candidates.push(candidate);
-                    continue;
-                }
-
-                groups.set(key, {
-                    key,
-                    type: candidate.source.type,
-                    id: candidate.source.id,
-                    candidates: [candidate],
-                });
-            }
-
-            return Array.from(groups.values()).sort((left, right) => {
-                if (left.type === 'root' && right.type !== 'root') {
-                    return -1;
-                }
-
-                if (right.type === 'root' && left.type !== 'root') {
-                    return 1;
-                }
-
-                return 0;
-            });
+            return [
+                ...this.groupBySource(this.filterCandidates(this.itemCandidates, 'item'), 'item'),
+                ...this.groupBySource(this.filterCandidates(this.candidates, 'root'), 'root'),
+            ];
         },
 
         activeSourceGroup(): MappingSourceGroup | null {
@@ -122,8 +93,10 @@ export default Shopware.Component.wrapComponentConfig({
                 return selected;
             }
 
-            const current = this.sourceGroups.find((group) =>
-                group.candidates.some((candidate) => candidate.path === this.currentPath),
+            const current = this.sourceGroups.find(
+                (group) =>
+                    group.scope === this.currentScope &&
+                    group.candidates.some((candidate) => candidate.path === this.currentPath),
             );
             if (current) {
                 return current;
@@ -137,7 +110,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         hasCandidates(): boolean {
-            return this.candidates.length > 0;
+            return this.candidates.length > 0 || this.itemCandidates.length > 0;
         },
 
         hasLoadError(): boolean {
@@ -160,19 +133,68 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     methods: {
-        getSourceKey(candidate: ContentSystemMappingCandidate): string {
-            return `${candidate.source.type}:${candidate.source.id}`;
+        filterCandidates(candidates: ContentSystemMappingCandidate[], scope: MappingScope): ContentSystemMappingCandidate[] {
+            const term = this.searchTerm.trim().toLowerCase();
+
+            if (term.length === 0) {
+                return candidates;
+            }
+
+            return candidates.filter((candidate) => {
+                const sourceLabel = this.getSourceLabel(scope, candidate.source.type, candidate.source.id).toLowerCase();
+
+                return (
+                    this.getCandidateLabel(candidate).toLowerCase().includes(term) ||
+                    candidate.path.toLowerCase().includes(term) ||
+                    sourceLabel.includes(term)
+                );
+            });
         },
 
-        getSourceLabel(type: string, id: string): string {
+        groupBySource(candidates: ContentSystemMappingCandidate[], scope: MappingScope): MappingSourceGroup[] {
+            const groups = new Map<string, MappingSourceGroup>();
+
+            for (const candidate of candidates) {
+                const key = `${scope}:${candidate.source.type}:${candidate.source.id}`;
+                const existingGroup = groups.get(key);
+
+                if (existingGroup) {
+                    existingGroup.candidates.push(candidate);
+                    continue;
+                }
+
+                groups.set(key, {
+                    key,
+                    scope,
+                    type: candidate.source.type,
+                    id: candidate.source.id,
+                    candidates: [candidate],
+                });
+            }
+
+            return Array.from(groups.values()).sort((left, right) => {
+                if (left.type === 'root' && right.type !== 'root') {
+                    return -1;
+                }
+
+                if (right.type === 'root' && left.type !== 'root') {
+                    return 1;
+                }
+
+                return 0;
+            });
+        },
+
+        getSourceLabel(scope: MappingScope, type: string, id: string): string {
             if (type === 'root') {
                 const entityLabelKey = `sw-experience-studio.createWizard.layoutTypes.${id}`;
                 const entityLabel = this.$te(entityLabelKey) ? this.$t(entityLabelKey) : id;
+                const sourceKey = scope === 'item' ? 'currentItem' : 'rootEntity';
 
-                return `${this.$t(`${SOURCE_SNIPPET_ROOT}.rootEntity`)} · ${entityLabel}`;
+                return `${this.$t(`${SOURCE_SNIPPET_ROOT}.${sourceKey}`)} · ${entityLabel}`;
             }
 
-            return `${type}: ${id}`;
+            return scope === 'item' ? `${this.$t(`${SOURCE_SNIPPET_ROOT}.currentItem`)} · ${type}: ${id}` : `${type}: ${id}`;
         },
 
         isSelectedSource(group: MappingSourceGroup): boolean {
@@ -221,12 +243,12 @@ export default Shopware.Component.wrapComponentConfig({
             return this.$te(key) ? this.$t(key) : group;
         },
 
-        isSelectedCandidate(candidate: ContentSystemMappingCandidate): boolean {
-            return this.currentPath === candidate.path;
+        isSelectedCandidate(candidate: ContentSystemMappingCandidate, scope: MappingScope): boolean {
+            return this.currentScope === scope && this.currentPath === candidate.path;
         },
 
-        onSelectCandidate(candidate: ContentSystemMappingCandidate): void {
-            this.$emit('select', candidate);
+        onSelectCandidate(candidate: ContentSystemMappingCandidate, scope: MappingScope): void {
+            this.$emit('select', candidate, scope);
         },
 
         onClose(): void {

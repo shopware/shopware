@@ -68,7 +68,7 @@ class CategoryContentLayoutDefinition extends AbstractContentLayoutAssignableDef
                 ProductListingDataLoader::SOURCE,
                 new ProductListingLoaderConfig(
                     property: 'categoryId',
-                    associations: ['cover', 'cover.media', 'cover.media.thumbnails', 'manufacturer'],
+                    associations: ['cover', 'cover.media', 'cover.media.thumbnails', 'manufacturer', 'media.media', 'properties.group'],
                 )
             ),
         ];

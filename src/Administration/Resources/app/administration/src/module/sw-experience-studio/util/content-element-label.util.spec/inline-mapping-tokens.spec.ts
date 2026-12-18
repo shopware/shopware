@@ -90,6 +90,26 @@ describe('module/sw-experience-studio/util/content-element-label.util inline map
     });
 
     /** @behavior */
+    it('passes the scope of each token to the resolver', () => {
+        const text = '{{ map:item@product.name }} in {{map:category.name}}';
+        const resolve = jest.fn((path: string, scope: string) => `${scope}:${path}`);
+
+        expect(
+            getContentElementLabelSegments(textElement(text), elementType(MAPPABLE_TEXT), [SYSTEM_LANGUAGE_ID], {
+                resolveMappingLabel: resolve,
+                tokens: [
+                    validToken(text, '{{ map:item@product.name }}', 'product.name', 'item'),
+                    validToken(text, '{{map:category.name}}', 'category.name'),
+                ],
+            }),
+        ).toEqual([
+            { kind: 'mapping', text: 'item:product.name' },
+            { kind: 'text', text: ' in ' },
+            { kind: 'mapping', text: 'root:category.name' },
+        ]);
+    });
+
+    /** @behavior */
     it.each(['', ' '])('names a token by its path when the resolved label is %j', (label) => {
         expect(
             getContentElementLabelSegments(textElement(TOKEN), elementType(MAPPABLE_TEXT), [SYSTEM_LANGUAGE_ID], {

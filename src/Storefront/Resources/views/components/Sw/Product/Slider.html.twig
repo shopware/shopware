@@ -9,6 +9,7 @@
     showScrollbar = true,
     itemSizing = 'fixed',
     scrollBehaviour = 'snap',
+    slots = [],
 %}
 
 {% set titleId = 'sw-product-slider-title-' ~ random() %}
@@ -63,9 +64,15 @@
         {% if not isEmpty %}
             <ul {{ attributes.nested('list').defaults({ class: 'sw-product-slider__list list-unstyled' }) }}>
                 {% block items %}
+                    {#~
+                        WHY: The server numbers the product-card items in the order of `products`, so the loop renders every product unfiltered. The slot sits inside the item, so a filled slot stays one slider item per product.
+                        SYNC-WITH: ContextDeliveryResolver::itemSequence() builds the item sequence this loop must walk.
+                    #}
                     {% for product in products %}
                         <li {{ attributes.nested('item').defaults({ class: 'sw-product-slider__item' }) }}>
-                            <twig:Sw:Product:Card :product="product"></twig:Sw:Product:Card>
+                            <twig:Slot name="product-card" :itemIndex="loop.index0">
+                                <twig:Sw:Product:Card :product="product"></twig:Sw:Product:Card>
+                            </twig:Slot>
                         </li>
                     {% endfor %}
                 {% endblock %}

@@ -50,6 +50,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
             tokens: [
                 {
                     path: 'category.description',
+                    scope: 'root',
                     match: '{{map:category.description}}',
                     canonicalToken: '{{map:category.description}}',
                     offset: 0,
@@ -75,6 +76,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
                 tokens: [
                     {
                         path: 'product.name',
+                        scope: 'root',
                         match: '{{map:product.name}}',
                         canonicalToken: '{{map:product.name}}',
                         offset: 3,
@@ -83,6 +85,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
                     },
                     {
                         path: 'product.nmae',
+                        scope: 'root',
                         match: '{{map:product.nmae}}',
                         canonicalToken: '{{map:product.nmae}}',
                         offset: 28,
@@ -186,6 +189,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
             tokens: [
                 {
                     path,
+                    scope: 'root',
                     match: value,
                     canonicalToken: null,
                     offset: 0,

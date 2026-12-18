@@ -6,14 +6,15 @@ use Shopware\Core\Framework\Log\Package;
 
 /**
  * Where a {@see ContextConsumer} takes its value from: `Parent` matches the context an ancestor provides,
- * `Root` matches the layout's root-ambient context. `Parent` is the default and the only scope a
- * `redistribute` chain carries.
+ * `Root` matches the layout's root-ambient context, and `Item` resolves a mapping against the current item of the
+ * enclosing repeated slot. `Parent` is the default and the only scope a `redistribute` chain carries.
  */
 #[Package('framework')]
 enum ConsumerScope: string
 {
     case Parent = 'parent';
     case Root = 'root';
+    case Item = 'item';
 
     /**
      * @return list<string>

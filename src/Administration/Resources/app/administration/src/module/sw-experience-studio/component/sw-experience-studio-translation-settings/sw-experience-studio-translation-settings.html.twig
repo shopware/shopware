@@ -46,7 +46,9 @@
                 :allow-mapping="false"
                 :selected-element-type="entry.elementType"
                 :mapping-candidates="mappingCandidates"
+                :item-mapping-candidates="getItemMappingCandidates(entry)"
                 :mappings="getMappings(entry)"
+                :item-mapping-keys="getItemMappingKeys(entry)"
                 :violations="violations.filter(violation => violation.elementId === entry.element.id)"
                 @update-field="onUpdateField(entry, $event)"
             />

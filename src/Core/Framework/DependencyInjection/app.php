@@ -187,6 +187,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\YamlTypeLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\ContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Serialization\ElementTypeSpecificationSerializer;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\ElementTypeCollisionDetector;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\SlotDefaultContentReferenceValidator;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Gateway\Context\Command\Executor\ContextGatewayCommandExecutor;
@@ -460,6 +461,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service('lock.factory'),
             service(ContentSystemLayoutPresetRegistry::class),
+            service(SlotDefaultContentReferenceValidator::class),
         ]);
 
     $services->set(ContentSystemElementTypeLifecycleHandler::class)

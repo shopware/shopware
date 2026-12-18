@@ -11,7 +11,8 @@ meta:
     hints:
       - "The listing is loaded per request from the page's category, no configuration needed."
       - "Filters are a separate Filter Panel element. Place one in the filters-panel slot or alongside the listing."
-      - "Use slots to customize the grid and pagination."
+      - "Use slots to customize the grid, the card rendered per product, and pagination."
+      - "A newly inserted listing holds a Product Card in its product-card slot that follows the shopper's layout switch; fill the card's slots to add content per product, or remove it to fall back to the built-in card."
 
 properties:
   listing:
@@ -65,8 +66,20 @@ slots:
   - name: product-grid
     title: "Product grid"
     titleSnippet: "sw-experience-studio.elements.product-listing.slots.product-grid.title"
-    description: "Container slot for product grid rendering."
+    description: "Container slot for product grid rendering. Filling it replaces the product grid, the product-card slot included."
     descriptionSnippet: "sw-experience-studio.elements.product-listing.slots.product-grid.description"
+  - name: product-card
+    title: "Product card"
+    titleSnippet: "sw-experience-studio.elements.product-listing.slots.product-card.title"
+    description: "Rendered once per product of the listing, in place of the default product card. Applies only while the product-grid slot keeps its default content. A newly inserted listing holds a Product Card here, which shows the standard card of each product, follows the shopper's layout switch and offers its own slots. An empty slot renders the default product card."
+    descriptionSnippet: "sw-experience-studio.elements.product-listing.slots.product-card.description"
+    repeat:
+      over: listing
+      as: product
+    defaultContent:
+      - component: Sw:Product:Card
+        properties:
+          layout: listing
   - name: pagination
     title: "Pagination"
     titleSnippet: "sw-experience-studio.elements.product-listing.slots.pagination.title"

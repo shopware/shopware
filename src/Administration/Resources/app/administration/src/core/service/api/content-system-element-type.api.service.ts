@@ -77,6 +77,16 @@ export interface ContentSystemElementTypeProperty {
 /**
  * @private
  */
+export interface ContentSystemElementTypeSlotRepeat {
+    /** The top-level property of the owning type that holds the collection. */
+    over: string;
+    /** The name under which one item of the collection is offered inside the slot. */
+    as: string;
+}
+
+/**
+ * @private
+ */
 export interface ContentSystemElementTypeSlot {
     name: string;
     maxElements: number | null;
@@ -85,6 +95,8 @@ export interface ContentSystemElementTypeSlot {
     titleSnippet?: string;
     description: string;
     descriptionSnippet?: string;
+    /** Set when the storefront renders the slot content once per item of a collection, `null` otherwise. */
+    repeat: ContentSystemElementTypeSlotRepeat | null;
 }
 
 /**

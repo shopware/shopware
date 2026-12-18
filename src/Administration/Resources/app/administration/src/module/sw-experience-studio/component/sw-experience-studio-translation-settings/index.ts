@@ -7,6 +7,7 @@ import {
     getElementPropertyStorageKey,
     resolveTranslatableFieldValue,
 } from '../../util/element-settings.util';
+import { findPropertyMapping } from '../../util/element-mapping.util';
 import { translateContentSystemText } from '../../util/content-system-translation.util';
 import template from './sw-experience-studio-translation-settings.html.twig';
 import './sw-experience-studio-translation-settings.scss';
@@ -50,6 +51,14 @@ export default Shopware.Component.wrapComponentConfig({
         mappingCandidates: {
             type: Array as PropType<ContentSystemMappingCandidate[]>,
             default: () => [],
+        },
+        /**
+         * The catalogue of the item source of the repeated slot enclosing an element, keyed by element id; an element
+         * outside every repeated slot has an empty list or no entry.
+         */
+        itemMappingCandidates: {
+            type: Object as PropType<Record<string, ContentSystemMappingCandidate[]>>,
+            default: () => ({}),
         },
         violations: {
             type: Array as PropType<ContentSystemViolation[]>,
@@ -130,6 +139,16 @@ export default Shopware.Component.wrapComponentConfig({
                 }
             }
             return mappings;
+        },
+
+        getItemMappingCandidates(group: TranslationElement): ContentSystemMappingCandidate[] {
+            return this.itemMappingCandidates[group.element.id] ?? [];
+        },
+
+        getItemMappingKeys(group: TranslationElement): string[] {
+            return group.entries
+                .filter(({ field }) => findPropertyMapping(group.element, field.key)?.consumer.scope === 'item')
+                .map(({ field }) => field.key);
         },
 
         onUpdateField(group: TranslationElement, payload: { key: string; value: unknown }): void {

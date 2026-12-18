@@ -9,6 +9,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSyste
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertySpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\PropertyType;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotContentNode;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\Log\Package;
 
@@ -121,6 +122,45 @@ class ContentSystemElementTypeSpecificationTest extends TestCase
     public function testToSchemaOmitsPreviewPropertyWhenNotDeclared(): void
     {
         static::assertArrayNotHasKey('previewProperty', $this->createSpecification(null, null)->toSchema());
+    }
+
+    #[TestDox('drops the default content of the named slot only and keeps every other field')]
+    public function testDropsTheDefaultContentOfOneSlot(): void
+    {
+        $spec = new ContentSystemElementTypeSpecification(
+            'Sw:Product:Listing',
+            'Listing',
+            'A listing',
+            'regular-products',
+            'commerce',
+            new CopilotSpecification('Listing', ['hint']),
+            ['limit' => new PropertySpecification('limit', new PropertyType('integer', false, null, 24), false, 'Limit', '', null)],
+            [
+                new SlotSpecification(
+                    'product-card',
+                    null,
+                    [],
+                    '',
+                    'Product card',
+                    'listing.slots.product-card.title',
+                    'listing.slots.product-card.description',
+                    defaultContent: [new SlotContentNode('Sw:Product:Card')],
+                ),
+                new SlotSpecification('pagination', null, [], '', defaultContent: [new SlotContentNode('Sw:Content:Pagination')]),
+            ],
+            'core',
+            100,
+            'product-listing',
+            'listing.label',
+            'listing.description',
+            'limit',
+        );
+
+        $dropped = $spec->withoutSlotDefaultContent('product-card');
+
+        static::assertSame($spec->toSchema(), $dropped->toSchema());
+        static::assertSame([], $dropped->slots()[0]->defaultContent());
+        static::assertEquals([new SlotContentNode('Sw:Content:Pagination')], $dropped->slots()[1]->defaultContent());
     }
 
     private function createSpecification(?string $icon, ?string $category): ContentSystemElementTypeSpecification

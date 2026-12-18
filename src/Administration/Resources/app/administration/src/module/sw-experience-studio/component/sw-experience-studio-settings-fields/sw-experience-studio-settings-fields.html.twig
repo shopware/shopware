@@ -219,6 +219,7 @@
                             :help-text="getPropertyHelpText(field.property)"
                             :value="String(getPropertyValue(field.key, field.property) ?? '')"
                             :candidates="inlineMappingCandidates"
+                            :item-candidates="inlineItemMappingCandidates"
                             :disabled="!allowEdit"
                             @update:value="onUpdateField(field.key, $event)"
                         />
@@ -430,10 +431,12 @@
     <sw-experience-studio-mapping-modal
         v-if="mappingModalField"
         :candidates="mappingModalCandidates"
+        :item-candidates="mappingModalItemCandidates"
         :is-loading="isLoadingMappingCandidates"
         :load-error="mappingCandidateLoadError"
         :property-title="getPropertyTitle(mappingModalField.property)"
         :current-path="getFieldMappingPath(mappingModalField)"
+        :current-scope="getFieldMappingScope(mappingModalField)"
         @select="onSelectMapping"
         @close="onCloseMappingModal"
         @retry="onRetryMappingCandidates"

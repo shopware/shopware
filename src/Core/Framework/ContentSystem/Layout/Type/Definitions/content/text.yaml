@@ -13,6 +13,7 @@ meta:
       - "Supports HTML content (sanitized at render time)."
       - "Can be rendered inline."
       - "Text may embed {{map:path}} tokens that resolve against the layout's root entity."
+      - "Inside a repeated slot, text may embed {{map:item@path}} tokens that resolve against the current item."
 
 properties:
   text:

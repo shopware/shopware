@@ -2,7 +2,9 @@
 
 namespace Shopware\Core\Framework\ContentSystem\Api;
 
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * @internal
@@ -21,6 +23,8 @@ final readonly class ContentLayoutMapPropertyRequest
         public array $source,
         public ?string $draftId = null,
         public ?string $expectedHeadRevisionId = null,
+        #[Assert\Choice(choices: [ConsumerScope::Root->value, ConsumerScope::Item->value])]
+        public string $scope = ConsumerScope::Root->value,
     ) {
     }
 }

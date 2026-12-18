@@ -7,7 +7,9 @@ import type {
 import { getInlineMappingPreviewText } from '../../util/content-element-label.util';
 import { hasInlineMappingParse, parseInlineMappingTokensOnce } from '../../util/inline-mapping-parse.util';
 import { findKnownMappingTokens, type KnownMappingToken } from '../../util/known-mapping-token.util';
+import type { MappingScope } from '../../util/element-mapping.util';
 import type { ExperienceStudioElementTypeStore } from '../../store/experience-studio-element-type.store';
+import type { ExperienceStudioMappingCandidateStore } from '../../store/experience-studio-mapping-candidate.store';
 
 /** Typing in a mapped text sends one request per pause of this length, like the inline text field. */
 const PREVIEW_PARSE_DEBOUNCE_MS = 800;
@@ -15,7 +17,7 @@ const PREVIEW_PARSE_DEBOUNCE_MS = 800;
 /**
  * The inline mapping tokens the server finds in the preview text of an element, `undefined` while the text holds none.
  * Until the server has answered for the current text, and after a failed request, they are provisional:
- * the token strings of the catalogue and the valid and malformed ones of the last answer for this element and language.
+ * the token strings of the root and item catalogues and the valid and malformed ones of the last answer for this element and language.
  *
  * @private
  * @sw-package discovery
@@ -25,6 +27,7 @@ export function usePreviewTextMappingTokens(
         element: ContentElementNode;
         languageIdChain: string[];
         mappingCandidates: ContentSystemMappingCandidate[];
+        itemSource: string | null;
     }>,
 ): ComputedRef<ContentSystemInlineMappingToken[] | undefined> {
     const parsedPreview = shallowRef<{ text: string; tokens: ContentSystemInlineMappingToken[] } | null>(null);
@@ -115,25 +118,36 @@ export function usePreviewTextMappingTokens(
             return parsedPreview.value.tokens;
         }
 
-        return findKnownMappingTokens(text, collectKnownTokens(props.mappingCandidates, parsedPreview.value?.tokens ?? []));
+        return findKnownMappingTokens(text, collectKnownTokens(props, parsedPreview.value?.tokens ?? []));
     });
 }
 
 /**
- * One verdict per token string, the last answer over the catalogue.
+ * One verdict per token string, the last answer over the root catalogue and the item catalogue of `itemSource`.
  * A token inside markup is not remembered, because the same string can be a mapping elsewhere in the text.
  */
 function collectKnownTokens(
-    mappingCandidates: ContentSystemMappingCandidate[],
+    { mappingCandidates, itemSource }: { mappingCandidates: ContentSystemMappingCandidate[]; itemSource: string | null },
     lastTokens: ContentSystemInlineMappingToken[],
 ): KnownMappingToken[] {
-    const offeredTokens = mappingCandidates.flatMap(({ path, canonicalToken }) =>
-        canonicalToken ? [{ path, match: canonicalToken, canonicalToken, insideMarkup: false, malformed: false }] : [],
+    const mappingCandidateStore = Shopware.Store.get(
+        'experienceStudioMappingCandidate' as never,
+    ) as ExperienceStudioMappingCandidateStore;
+    const itemMappingCandidates = mappingCandidateStore.getBySource(itemSource);
+    const offeredRootTokens = mappingCandidates.flatMap(({ path, canonicalToken }) =>
+        canonicalToken ? [offeredToken(path, 'root', canonicalToken)] : [],
+    );
+    const offeredItemTokens = itemMappingCandidates.flatMap(({ path, canonicalItemToken }) =>
+        canonicalItemToken ? [offeredToken(path, 'item', canonicalItemToken)] : [],
     );
     const rememberedTokens = lastTokens.filter((token) => token.malformed || !token.insideMarkup);
     const tokensByMatch = new Map<string, KnownMappingToken>(
-        [...offeredTokens, ...rememberedTokens].map((token) => [token.match, token]),
+        [...offeredRootTokens, ...offeredItemTokens, ...rememberedTokens].map((token) => [token.match, token]),
     );
 
     return [...tokensByMatch.values()];
+}
+
+function offeredToken(path: string, scope: MappingScope, canonicalToken: string): KnownMappingToken {
+    return { path, scope, match: canonicalToken, canonicalToken, insideMarkup: false, malformed: false };
 }

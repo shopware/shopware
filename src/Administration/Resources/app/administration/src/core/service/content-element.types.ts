@@ -13,7 +13,7 @@ export interface ContentElementContextConsumer {
     redistribute?: boolean;
     consumerAlias?: string | null;
     propertyAlias?: string | null;
-    scope?: 'parent' | 'root';
+    scope?: 'parent' | 'root' | 'item';
     source?: { type: string; id: string; config?: Record<string, unknown>; path?: string };
 }
 

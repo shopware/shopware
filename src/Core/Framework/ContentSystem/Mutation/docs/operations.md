@@ -12,6 +12,7 @@ Zero is a no-op, one is fill-applied and attributed to its own qualified id via 
 A `!scoped` config value of a key the default or the named specification writes, with no entry for the tree's root source or with no root source, throws `bindingRootSourceNotScoped` `400` with a null element id, because the scaffold's id is minted per request.
 With no parent it inserts at root; otherwise `$slot` is required (`mutationSlotRequired`), the parent must exist (`mutationTargetNotFound`), then it inserts into the slot.
 `affected = [newId]`; `created = [newId]`; `freshlyScaffolded = [newId]`.
+The runner then gives the new element's empty slots their [declared default content](runners.md#default-slot-content), which is not part of the operation itself.
 
 When `$bindingSpecificationId` is also given, the named specification is resolved **first**, before any tree change (unregistered → `bindingSpecificationNotFound`; `type()` ≠ `$type` → `bindingTypeMismatch`; both `400`, neither a client-defect code).
 It is then applied via `BindingApplicator::apply()` (overwrite) before the default is fill-applied (default underneath, explicit on top: [applying.md](../../Binding/docs/applying.md)), so a default key it wires is never resolved against the root source.
@@ -35,6 +36,8 @@ slot; a move under a different parent requires `$newSlot` (`mutationSlotRequired
 **post-removal** list. The element is lifted out before it is spliced back, so a same-parent "move to index N"
 counts the siblings that remain after removal, not their original positions. `spliceList` then clamps a
 null/negative/out-of-range index to append.
+
+A move that takes an element reading the current item out of its repeated slot's item source is rejected by the pipeline with `mutationItemBindingDetached`, see [item bindings](runners.md#item-bindings).
 
 ## ReplaceElement
 
@@ -70,6 +73,7 @@ data requirement keys plus accepted-context keys, de-duplicated, via `droppedWir
 The container's provided context is not in that set, so it is never a `droppedWiring` entry.
 A hoisted descendant that depended on it gets a `ViolationCode::BrokenRequiredChain` binding violation when a source
 is bound.
+Unwrapping a repeating container whose content reads the current item is rejected by the pipeline with `mutationItemBindingDetached`, see [item bindings](runners.md#item-bindings).
 
 ## AttachElement
 
@@ -85,12 +89,14 @@ No caller-supplied id is placed.
 The server-issued ids come back in `affected = subtreeIds($clone)`, and `created` carries the same full new-id set: every node in the spliced subtree is new to the layout.
 Placement mirrors `Op/InsertElement` (slot required with a parent → `mutationSlotRequired`; parent must exist → `mutationTargetNotFound`).
 Detaches nothing: `orphaned`/`droppedWiring`/`droppedProperties` stay empty.
+Attached content that reads the current item must land inside a repeated slot, else the pipeline rejects it with `mutationItemBindingDetached` ([item bindings](runners.md#item-bindings)).
 
 Ordinary attachment preserves authored mapping state, including a selected entity and deliberate unmapping. New IDs appear in `created()` but not `freshlyScaffolded()`, so mapping defaults and mirrored consumers are not recreated. Preset insertion passes the internal `isNewScaffold: true` option to initialize newly inserted content.
 
 ## AttachElements
 
-Attaches a list of caller-supplied element subtrees by running `AttachElement` over each one in list order, into the same parent slot (or the root). Every rule, error and result of `AttachElement` applies per element, so the first element that fails aborts the whole operation. With an `$index`, element `n` of the list is placed at `$index + n`, keeping list order; with none, each is appended. `affected` and `created` are the unions of the per-element sets. An empty list changes nothing. The preset-insert route passes `isNewScaffold: true`; that intent is forwarded to each attachment, whose IDs then also appear in `freshlyScaffolded()`.
+Attaches a list of caller-supplied element subtrees by running `AttachElement` over each one in list order, into the same parent slot (or the root). Every rule, error and result of `AttachElement` applies per element, so the first element that fails aborts the whole operation. With an `$index`, element `n` of the list is placed at `$index + n`, keeping list order; with none, each is appended. `affected` and `created` are the unions of the per-element sets. An empty list changes nothing.
+The preset-insert route and `SlotDefaultContentSeeder` pass `isNewScaffold: true`; that intent is forwarded to each attachment, whose IDs then also appear in `freshlyScaffolded()`.
 
 ## BindElement
 
@@ -138,8 +144,15 @@ privilege is checked. Key gate, rejection order and write privilege: [translate-
 
 ## MapProperty
 
-Maps one declared property to an exactly catalogued typed source, deriving cardinality through `StoredMappingInspector`. Reads the source from `StoredTree::$rootSource`; a missing source is an internal precondition fault (`MAPPING_ROOT_SOURCE_MISSING`, 500), while request validation rejects missing/blank or unknown sources with 400. The target must exist and its type be registered. Ordinary destination/base-key collisions are rejected; an existing typed mapping at that property may be replaced. Authored properties and loader wiring remain available for fallback. `affected = [elementId]`; no fresh scaffold is reported.
+Maps one declared property to an exactly catalogued typed source, deriving cardinality through `StoredMappingInspector`.
+The caller names the scope, root by default; the operation never infers it from the source.
+A root-scoped mapping is admitted against the catalogue of `StoredTree::$rootSource`; a missing source is an internal precondition fault (`MAPPING_ROOT_SOURCE_MISSING`, 500), while request validation rejects missing/blank or unknown sources with 400.
+An item-scoped mapping is admitted through `StoredMappingInspector::admitItemProperty()` against the catalogue of the item source of the repeated slot enclosing the target, with or without a root source; outside every repeated slot it throws `itemMappingOutsideRepeatedSlot` (400), and a source the item catalogue does not offer throws `unknownItemMappingPath`.
+The target must exist and its type be registered.
+Ordinary destination/base-key collisions are rejected; an existing typed mapping at that property is replaced, whatever its scope.
+Authored properties and loader wiring remain available for fallback.
+`affected = [elementId]`; no fresh scaffold is reported.
 
 ## UnmapProperty
 
-Removes only the source-bearing consumer at the destination property, preserving authored values and ordinary wiring. A missing target throws `mutationTargetNotFound`; an absent mapping returns the input tree unchanged. An actual removal reports `affected = [elementId]`. Neither saving nor ordinary attachment restores the removed mapping.
+Removes only the source-bearing consumer at the destination property, root- or item-scoped, preserving authored values and ordinary wiring. A missing target throws `mutationTargetNotFound`; an absent mapping returns the input tree unchanged. An actual removal reports `affected = [elementId]`. Neither saving nor ordinary attachment restores the removed mapping.

@@ -1,0 +1,244 @@
+---
+name: sw-ci-mapper
+description: >
+  Dig through the CI pipeline and document it as an inventory: every workflow, job and GitHub
+  action with what it is for, diagrams of what runs when, a decision diagram for each job that
+  decides something, the abandoned or stalled workflows, and the findings someone should act on.
+  Use to build the inventory the first time or to re-evaluate it against the current workflows.
+disable-model-invocation: true
+license: MIT
+allowed-tools: Bash(node .github/bin/js/ci-inventory.ts:*) Bash(npm ci:*) Bash(npx -y @mermaid-js/mermaid-cli:*) Bash(git worktree:*) Bash(git fetch:*) Bash(git show:*) Bash(git log:*) Bash(gh run list:*) Bash(gh api:*) Bash(gh workflow list:*) Read Glob Grep
+---
+
+# CI Mapper
+
+Dig through the workflow files of a checkout and turn them into documentation a person can read.
+The purpose is to dig out and highlight, not only to list.
+
+A run answers, for one target:
+
+- What runs when: on a pull request, in the merge queue, on a push, on a schedule.
+  A scheduled pipeline such as the nightly is kept apart from what a pull request starts.
+- What each workflow and each job is for.
+- Which workflows of other repositories the pipeline starts, the downstream pipelines.
+- How a job decides, for the jobs that decide something themselves.
+- Which GitHub actions the pipeline uses, the repository's own and those from outside.
+- Which workflows are abandoned or stalled.
+- What someone should act on.
+
+The facts come from `.github/bin/js/ci-inventory.ts`, never from memory.
+The skill adds what the files cannot state: purposes, decisions, the run history and the findings.
+The script renders the pages from both, so two runs give the same layout.
+
+## Invocation
+
+- `/sw-ci-mapper map` builds the inventory from scratch.
+- `/sw-ci-mapper review <earlier target.json> <earlier notes.json>` re-evaluates an existing inventory.
+
+Both accept a list of targets.
+The default targets are `trunk`, the oldest supported maintenance branch, the private mirror, and the downstream repositories.
+
+A downstream repository is one whose workflows this pipeline starts and waits for.
+The snapshot names them: every job with `dispatches` lists the repository and the workflow it starts.
+Map each of them as a target of its own, they are private, so the boundaries below apply.
+
+## Steps
+
+1. **Get one checkout per target.**
+   Use `git worktree add` for a branch of this repository.
+   Use a separate clone for another repository.
+   Never switch the branch of the user's working tree.
+   Run `npm ci` in `.github/bin/js` of the checkout: the script needs its dependencies, and some jobs take their logic from a package installed there.
+
+2. **Collect the facts.**
+   Run the script once per target and keep the JSON, it is the snapshot the next review compares against.
+
+   ```bash
+   node .github/bin/js/ci-inventory.ts <checkout> json > <target>.json
+   ```
+
+3. **Write the notes.**
+   The script renders the pages, the notes carry what the files cannot tell.
+   Keep one notes file per target, as JSON in the shape of the `Notes` type in `.github/bin/js/ci-inventory-pages.ts`.
+   Keep it next to the snapshot, outside the repository.
+   Start from the notes of the last run when there is one.
+
+4. **Describe each workflow and job in the notes.**
+   Read the workflow file and the scripts it references, then write one or two sentences on what it is for.
+   Say what it gates when you can show it: a required check, the merge queue, the nightly, a release.
+   Every job gets its own description under `jobs`, keyed `file#job id`.
+   Use `sharedJobs` only for a job id that means the same in every workflow.
+   Give a job its own diagram under `flows` when it takes a decision itself: which label to set, which status to report, who to notify.
+   Write it from the decision function of its script, one node per condition and one per outcome, and leave the API calls out.
+   When the job only calls a function of an npm package, read the built package under `.github/bin/js/node_modules`: the decision is there, not in the workflow.
+   A package update changes such a job without any workflow file changing, so re-read these jobs in every review.
+   Write the lines of a Mermaid flowchart, read top to bottom, with a decision as `id{"question"}` and a `yes` or `no` on each edge leaving it.
+   Add no colours, classes or layout hints: the script styles every diagram the same way.
+   Show a decision as a diagram only, not as a table of steps: a reader goes from the description of the job straight to the picture.
+   A job that runs a tool and fails on its findings gets none: PHPStan, a linter and a test run decide nothing, the tool does.
+   Leave an entry out when the files do not tell, the page then says "Purpose not established".
+   Do not guess from the name.
+   Put each workflow in one of the `groups`, they are the sections of the overview.
+
+5. **Record what the files do not show.**
+   - `requiredChecks`: the required status checks, from the branch protection of the target branch.
+   - `labelOptIn`: the workflows that only run when a pull request carries an opt-in label.
+   - `history`: every workflow registered in the repository with its state, run count and last run, from `gh api repos/<owner>/<repo>/actions/workflows` and the latest run of each.
+     Include the ones whose file is not in the checkout.
+     A workflow file that exists is not a workflow that runs, and this is how missing automation on a mirror shows up.
+   - `shortcuts`: for each job output that lets a workflow skip jobs, the words that complete "A pull request that ...", keyed by the output name, such as `docs_only`.
+     Without it the diagram reads "sets `<output>`": read the job that sets the output and say what kind of change it stands for.
+   - `staleAfterDays`: 90 unless the user names another threshold.
+   - `findings`: what the mapping turned up that someone should act on, each with a title and one sentence of detail.
+     The purpose of the inventory is to dig out and highlight, not only to list: a job that only logs, a workflow nobody runs, an action used at several versions.
+     State only what you verified in the files or the run history.
+
+6. **Render the pages.**
+
+   ```bash
+   node .github/bin/js/ci-inventory.ts <checkout> pages <notes.json> <output directory>
+   ```
+
+   The output directory is one the user names, outside the repository.
+   It gets five pages per target and the snapshot:
+   - `<target>.md`, the overview: who starts the pipeline, the downstream pipelines, the required checks, one diagram per moment (pull request, merge queue, push, scheduled pipelines, other schedules, issues and reviews), the shortcuts a change can take, and the abandoned or stalled workflows.
+     It stays short: a detail goes to a sub-page, and a relation is shown as a diagram, not as a table.
+   - `<target>-findings.md`, the findings: a short page of its own, because it is what a reader acts on.
+   - `<target>-workflows.md`, the workflows inventory: every workflow by group with its purpose, triggers, path filters, last run and jobs.
+   - `<target>-jobs.md`, the jobs inventory: an index with one row per job name, then every job once with its description and the condition it runs under.
+     A condition longer than 300 characters is not printed, the page points at the workflow file.
+   - `<target>-actions.md`, the actions inventory: every composite action of the repository with the jobs that use it, and the actions from outside that are not pinned to a commit or used at several versions.
+     An action from outside that is pinned to one commit is not listed, it needs no decision.
+
+   The command prints what the notes miss and what they describe without a file.
+   Go back to step 4 until `undescribedWorkflows` and `undescribedJobs` are empty or every remaining entry is a deliberate "purpose not established", and remove the `unknownNotes`.
+   Do not edit the rendered pages by hand, change the notes or the script.
+
+   The command also writes `diagrams/` into the output directory: one `.mmd` file per diagram, named `<page>-<number>` in page order, and `mermaid.json`, the drawing style.
+   The style is compact on purpose: right-angled arrows, small boxes, and a decision as a coloured hexagon, because a diamond grows with its text.
+   Change it in `DIAGRAM_CONFIG` and `styleDiagram` of the script, never in a single diagram.
+   Draw every diagram as an image with that style, the pages are published with images because Confluence shows a Mermaid block as code:
+
+   ```bash
+   npx -y @mermaid-js/mermaid-cli -c <output directory>/diagrams/mermaid.json -i <output directory>/diagrams/<page>-<number>.mmd -o <output directory>/diagrams/<page>-<number>.png -s 2
+   ```
+
+   A diagram that fails to draw does not parse: fix the notes until none fails.
+   Look at the largest images, a diagram that drew can still be unreadable.
+
+7. **Compare the targets.**
+   Build one table with a row per workflow and a column per target: runs, present without runs, or absent.
+   List the differences in jobs for workflows that exist on several targets.
+   The script does not render this page yet, write it by hand from the snapshots.
+
+## Review mode
+
+Run steps 1 and 2, then compare with the earlier snapshot.
+
+```bash
+node .github/bin/js/ci-inventory.ts <checkout> compare <earlier target.json>
+```
+
+Report what was added, removed and changed.
+Start from the earlier notes.
+Redo step 4 for those entries only, and leave the descriptions of unchanged entries alone.
+Re-read the jobs whose logic comes from an npm package when its version in `package-lock.json` changed.
+Redo the `history` and the `findings` of step 5 in full: a workflow stalls without any file changing, and a finding may be resolved.
+Then render the pages again.
+
+## A run is complete when
+
+- The command of step 6 reports no undescribed workflow or job, apart from deliberate "purpose not established" entries, and no unknown notes.
+- Every job that decides something has a diagram, and every diagram of every page was drawn as an image without an error.
+- The run history is from this run, not carried over from the last one.
+- The findings are written, or the run says in so many words that it found none.
+- Each finding and each description rests on a file or a run you read in this run.
+
+
+## Publishing
+
+The inventory lives in Confluence, as one page tree under a single parent page the owners name.
+The default result of a run is a draft: the Markdown files and the images of their diagrams, handed to the owners of the pipeline, who push them to Confluence.
+Never make a pull request depend on the inventory, and never run the mapping as part of one.
+
+Publish yourself only when the user asks for it and the session can write to Confluence:
+
+1. Show the user the draft and wait for their go-ahead.
+2. Check that the session can write to Confluence.
+   A connector that only offers read operations cannot publish: say so, hand over the draft, and stop.
+   Writing needs two permissions: the session may call the write operations, and the connection to Confluence was granted write access.
+   When a write is refused for a missing scope, the user has to connect the connector again and accept the write access, changing the setting of the session is not enough.
+   Never delete a page, an attachment or any other content, report what is left over instead.
+3. Write only under the inventory parent page, "CI pipeline inventory" unless the owners name another.
+   The tree has three levels, and only the parent page says "inventory":
+
+   ```text
+   CI pipeline inventory
+   ├── shopware/shopware, trunk: Overview
+   │   ├── shopware/shopware, trunk: Findings
+   │   ├── shopware/shopware, trunk: Workflows
+   │   ├── shopware/shopware, trunk: Jobs
+   │   └── shopware/shopware, trunk: Actions
+   ├── shopware/shopware, 6.7.x: Overview
+   └── shopware/SwagCommercial, trunk: Overview
+   ```
+
+   One overview page per target, a target being one branch of a repository, with its findings, workflows, jobs and actions pages as sub-pages.
+   There is no page per repository: the titles sort the targets of one repository together.
+   The comparison page sits directly under the parent page.
+   The title of a page is the first line of its Markdown file, which comes from `title` in the notes: write it as `<owner>/<repository>, <branch>`.
+   The script adds `: Overview`, `: Findings`, `: Workflows`, `: Jobs` and `: Actions`.
+   A sub-page repeats the title of its target because Confluence allows a title only once per space.
+   Update a page that exists, create it otherwise, and keep the titles stable so the next run finds them.
+   Never create, move or edit a page outside that tree.
+4. Put the commit and the date at the top of each page.
+5. Publish each page in three moves, the script writes the body Confluence accepts:
+   - Create the page with its title and a one-line body, or find the existing one, and note its content id.
+     The page has to exist before its images can be attached.
+   - Upload every image of `diagrams/` that belongs to the page as an attachment of that page, and note the file id each upload returns.
+   - Write a media file that names, per page, its content id and the file id of each image, then convert:
+
+     ```json
+     { "<page>": { "contentId": "<content id>", "files": { "<page>-1.png": "<file id>" } } }
+     ```
+
+     ```bash
+     node .github/bin/js/ci-inventory.ts <checkout> confluence <media.json> <output directory>
+     ```
+
+     It writes the body of each page into `confluence/` in the output directory, in parts: `<page>.part1.html`, `<page>.part2.html` and so on.
+     A body is the page without its title, each diagram as its image with the Mermaid source folded underneath.
+     A large page does not fit one request, so the command cuts it and prints, per part, how to send it.
+     It fails when an image of a page has no file id, so a page cannot be published with a diagram missing.
+   - Send the parts in order, each unchanged and in the HTML format.
+     Part 1 replaces the body of the page.
+     Each later part is an edit of the page that inserts the part after the block whose id the command printed for it, `insertNodeAfter` with that id as `localId` and the part as `value`.
+     A part holds no character a JSON string has to escape, pass it as it is.
+     Every request needs the snapshot token the previous one returned.
+     Read the token of a page you just created again before the first request: an automation of the space may have touched the page in between, and a stale token is refused.
+     Stop when a request is refused: the parts after it have no block to follow.
+
+   An attachment follows the access of its page, do not create whiteboards or other separate content for diagrams.
+   Read the page back after the update and check that it holds as many images as the Markdown page has diagrams.
+   A page without diagram needs no upload: give it an empty `files`.
+   An image uploaded under the name of an earlier one replaces it as a new version, so a rerun leaves no stale attachment as long as the diagram count does not shrink.
+   To change a small part of a published page, read it in full and use `deleteNode` and `insertNodeAfter` on the ids of its blocks instead of sending the whole body again.
+6. Attach the JSON snapshot and the notes file of a target to its page.
+   The next review starts from them.
+7. Check the restrictions of each page.
+   A page must not be readable by more people than the repository it describes.
+
+## Boundaries
+
+- The skill is started by a member of the organisation, by hand or on a schedule.
+  It must never be wired to a trigger that someone outside the organisation can fire, such as a comment or a label on a public issue or pull request.
+- The inventory describes the pipeline, it does not change it.
+  Report a gap, do not fix a workflow from this skill.
+- Secrets appear by name only.
+  Never print a value, and leave out anything a log shows by accident.
+- A private repository is mapped only with the access of the person running the skill.
+  When their own `gh` and `git` credentials cannot read it, skip that target and say so.
+  Never use another token, a cached copy, or someone else's snapshot to fill the gap.
+- Everything derived from a private repository stays private: its inventory, snapshot, diagrams and comparison.
+  Write those files outside any checkout of the public repository, so they cannot be committed by accident.
+  Keep them out of the public repository's issues, pull requests and comments, and out of the examples in this skill.

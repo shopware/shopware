@@ -129,7 +129,7 @@ export function computePrivilegeChips(requiredPrivileges: RequiredPrivileges | n
  *
  * @private
  */
-export function entityRequirements(requiredPrivileges: RequiredPrivileges | null | undefined): EntityRequirement[] {
+function entityRequirements(requiredPrivileges: RequiredPrivileges | null | undefined): EntityRequirement[] {
     if (Array.isArray(requiredPrivileges?.entityRequirements)) {
         return requiredPrivileges.entityRequirements.filter(
             (requirement) => !!requirement?.entityParam && (requirement.operations ?? []).length > 0,

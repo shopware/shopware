@@ -13,6 +13,7 @@ A person may have multiple roles, use several browsers and already have a passwo
 ## Decision
 
 Each scope has a single switch.
+Saving a rule uses the same `user-verified` check as resetting another user's authenticator.
 If any enabled rule matches, the user must enroll an authenticator before they can sign in with a local password.
 Every local password login by an enrolled user requires a new TOTP code, including a login from the same browser after logout.
 Disabling a rule leaves existing authenticators active.

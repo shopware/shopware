@@ -46,7 +46,7 @@
                 ],
                 "summary": "Revoke another user's authenticator and require setup",
                 "operationId": "resetUserMfa",
-                "description": "Requires a different administrator using the administration client and a user-verified token authenticated within the past five minutes.",
+                "description": "Requires a different administrator using the administration client with the user-verified scope.",
                 "security": [{ "oAuth": ["user-verified"] }],
                 "parameters": [
                     {

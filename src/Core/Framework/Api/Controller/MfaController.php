@@ -2,7 +2,6 @@
 
 namespace Shopware\Core\Framework\Api\Controller;
 
-use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Mfa\LocalMfa;
@@ -24,7 +23,7 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [ApiRouteScope::ID]])]
 final class MfaController
 {
-    public function __construct(private readonly LocalMfa $mfa, private readonly ClockInterface $clock, private readonly MfaPolicy $policy)
+    public function __construct(private readonly LocalMfa $mfa, private readonly MfaPolicy $policy)
     {
     }
 
@@ -74,9 +73,7 @@ final class MfaController
     private function requireVerified(Request $request): void
     {
         if ($request->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_CLIENT_ID) !== 'administration'
-            || !\in_array(UserVerifiedScope::IDENTIFIER, $request->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_SCOPES, []), true)
-            || $request->attributes->getInt('oauth_authenticated_at') > $this->clock->now()->getTimestamp()
-            || $request->attributes->getInt('oauth_authenticated_at') < $this->clock->now()->getTimestamp() - 300) {
+            || !\in_array(UserVerifiedScope::IDENTIFIER, $request->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_SCOPES, []), true)) {
             throw ApiException::invalidScopeAccessToken(UserVerifiedScope::IDENTIFIER);
         }
     }

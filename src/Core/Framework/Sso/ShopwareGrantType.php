@@ -66,9 +66,6 @@ class ShopwareGrantType extends AbstractGrant
         $accessToken = $this->issueAccessToken($lowerTTL, $client, $userIdentifier, $finalizedScopes);
         if ($accessToken instanceof AccessToken) {
             $accessToken->setLoginMethod('sso');
-            if ($user->authenticatedAt !== null) {
-                $accessToken->setAuthenticatedAt($user->authenticatedAt->getTimestamp());
-            }
         }
         $this->getEmitter()->emit(new RequestAccessTokenEvent(RequestEvent::ACCESS_TOKEN_ISSUED, $request, $accessToken));
         $responseType->setAccessToken($accessToken);

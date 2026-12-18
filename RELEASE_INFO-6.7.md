@@ -606,7 +606,7 @@ On `mfa_setup`, display the QR code privately and submit `mfa_action=confirm`, t
 ### Local MFA policy and enrollment
 
 Administrators can read and update rules at `/api/_action/user/mfa-policy`.
-POST updates only submitted scopes and requires the `user-verified` scope with authentication in the last five minutes.
+POST updates only submitted rules and requires an Administration access token with the `user-verified` scope.
 On `mfa_enrollment_required`, obtain an administrator-issued setup ticket and resubmit the password grant with `mfa_ticket`.
 Each rule specifies a scope and a boolean `enabled` value.
 When a rule starts applying, clients with a password-only session or an unknown login method must start a new login at the next refresh.

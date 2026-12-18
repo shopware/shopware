@@ -27,6 +27,8 @@ use Shopware\Core\Kernel;
 use Shopware\Core\Migration\Traits\StateMachineMigrationImporter;
 use Shopware\Core\Migration\V6_4\Migration1632721037OrderDocumentMailTemplate;
 use Shopware\Core\Migration\V6_5\Migration1672931011ReviewFormMailTemplate;
+use Shopware\Core\Migration\V6_7\Migration1797590733ImportLegacyTotpSecrets;
+use Shopware\Core\Migration\V6_8\Migration1797590747RemoveLegacyTotpSecrets;
 use Symfony\Component\Console\Command\Command;
 
 /**
@@ -65,6 +67,8 @@ class DomainExceptionRule implements Rule
         FastlyReverseProxyGateway::class => ReverseProxyException::class,
         Migration1672931011ReviewFormMailTemplate::class => MigrationException::class,
         Migration1632721037OrderDocumentMailTemplate::class => MigrationException::class,
+        Migration1797590733ImportLegacyTotpSecrets::class => MigrationException::class,
+        Migration1797590747RemoveLegacyTotpSecrets::class => MigrationException::class,
         StateMachineMigrationImporter::class => MigrationException::class,
         /** @deprecated tag:v6.9.0 - DocumentRoute keeps the v1 exception because its error codes are the Store api contract. Remove with document generation v1. */
         DocumentRoute::class => DocumentException::class,

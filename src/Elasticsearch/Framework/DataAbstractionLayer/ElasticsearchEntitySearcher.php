@@ -136,7 +136,7 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
             && !$criteria->hasState(Criteria::STATE_DISABLE_ELASTICSEARCH_MULTI_SEARCH)
             && $criteria->getTotalCountMode() === Criteria::TOTAL_COUNT_MODE_EXACT
             && \count($criteria->getGroupFields()) === 1
-            && $criteria->getGroupFields()[0]->getField() === 'displayGroup';
+            && \in_array($criteria->getGroupFields()[0]->getField(), ['displayGroup', 'displayGroupKey'], true);
     }
 
     /**

@@ -11,6 +11,7 @@ use OpenSearchDSL\Aggregation\Pipeline\MaxBucketAggregation;
 use OpenSearchDSL\Query\TermLevel\TermQuery;
 use OpenSearchDSL\Search;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Extension\ResolveListingIdsExtension;
@@ -75,7 +76,7 @@ final class ListingMultiSearchTest extends TestCase
             }
         });
         $parser = static::createStub(CriteriaParser::class);
-        $parser->method('buildAccessor')->willReturn('displayGroup');
+        $parser->method('buildAccessor')->willReturnArgument(1);
         $parser->method('parseFilter')->willReturn(new TermQuery('active', true));
         $this->dispatcher = new EventDispatcher();
         $this->searcher = new ElasticsearchEntitySearcher(
@@ -416,15 +417,27 @@ final class ListingMultiSearchTest extends TestCase
         static::assertFalse($result->hasExtension(ProductListingLoader::LISTING_AGGREGATIONS));
     }
 
-    public function testListingWithoutFacetsKeepsPostFilteredTotal(): void
+    /**
+     * @return \Generator<string, array{string}>
+     */
+    public static function listingGroupFields(): \Generator
     {
-        $criteria = $this->createListing();
+        yield 'original display group' => ['displayGroup'];
+        yield 'compact display group' => ['displayGroupKey'];
+    }
+
+    #[DataProvider('listingGroupFields')]
+    public function testListingWithoutFacetsKeepsPostFilteredTotal(string $field): void
+    {
+        $criteria = $this->createListing($field);
         $criteria->addPostFilter(new EqualsFilter('active', true));
-        $this->client->expects($this->once())->method('msearch')->willReturnCallback(static function (array $params): array {
+        $this->client->expects($this->never())->method('search');
+        $this->client->expects($this->once())->method('msearch')->willReturnCallback(static function (array $params) use ($field): array {
             static::assertCount(4, $params['body']);
+            static::assertSame($field, $params['body'][1]['collapse']['field']);
             $count = $params['body'][3]['aggregations']['total-filtered-count'];
             static::assertSame(['term' => ['active' => true]], $count['filter']);
-            static::assertSame('displayGroup', $count['aggregations']['total-count']['cardinality']['field']);
+            static::assertSame($field, $count['aggregations']['total-count']['cardinality']['field']);
 
             return ['responses' => [
                 ['hits' => ['hits' => [['_id' => 'p1', '_score' => null]]]],
@@ -436,6 +449,19 @@ final class ListingMultiSearchTest extends TestCase
 
         static::assertSame(7, $result->getTotal());
         static::assertSame(['p1'], $result->getIds());
+    }
+
+    public function testCustomGroupingKeepsTheCombinedSearch(): void
+    {
+        $this->client->expects($this->never())->method('msearch');
+        $this->client->expects($this->once())->method('search')->willReturn([
+            'hits' => ['hits' => []],
+            'aggregations' => ['total-count' => ['value' => 3]],
+        ]);
+
+        $result = $this->searcher->search(new ProductDefinition(), $this->createListing('manufacturerId'), Context::createDefaultContext());
+
+        static::assertSame(3, $result->getTotal());
     }
 
     public function testFailedCountRetriesOriginalGroupedSearch(): void
@@ -498,12 +524,12 @@ final class ListingMultiSearchTest extends TestCase
         );
     }
 
-    private function createListing(): Criteria
+    private function createListing(string $field = 'displayGroup'): Criteria
     {
         $criteria = new Criteria();
         $criteria->addState(ProductListingLoader::LISTING_AGGREGATIONS);
         $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
-        $criteria->addGroupField(new FieldGrouping('displayGroup'));
+        $criteria->addGroupField(new FieldGrouping($field));
 
         return $criteria;
     }

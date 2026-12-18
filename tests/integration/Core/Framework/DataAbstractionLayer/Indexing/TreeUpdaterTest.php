@@ -109,7 +109,8 @@ class TreeUpdaterTest extends TestCase
 
         $treeUpdater = new TreeUpdater(
             static::getContainer()->get(DefinitionInstanceRegistry::class),
-            static::getContainer()->get(Connection::class)
+            static::getContainer()->get(Connection::class),
+            indexingBatchSize: 2
         );
 
         $context = Context::createDefaultContext();
@@ -163,7 +164,7 @@ class TreeUpdaterTest extends TestCase
         $registry->method('getByEntityName')->willReturn($definition);
         $definition->compile($registry);
 
-        $treeUpdater = new TreeUpdater($registry, static::getContainer()->get(Connection::class));
+        $treeUpdater = new TreeUpdater($registry, static::getContainer()->get(Connection::class), indexingBatchSize: 2);
         $context = Context::createDefaultContext();
 
         $treeUpdater->batchUpdate($ids->getList(['r', 'a', 'b', 'aa', 'ab']), 'test_tree_without_version', $context, true);

@@ -8,34 +8,14 @@ import { BASELINE_FILE_NAME, writeBaselineFile } from '../baseline';
 import { checkExtensions } from '../check';
 import {
     cleanupTempProject,
+    copyRealTooling,
     createSkeletonAdmin,
     createTempProject,
-    realAdministrationRoot,
+    linkRealToolchain,
     syntheticEntitySchema,
     writeFile,
     writePluginsConfig,
 } from '../test-helpers';
-
-function linkRealToolchain(administrationRoot: string): void {
-    fs.rmSync(path.join(administrationRoot, 'node_modules'), { recursive: true, force: true });
-    fs.symlinkSync(path.join(realAdministrationRoot, 'node_modules'), path.join(administrationRoot, 'node_modules'), 'dir');
-}
-
-/**
- * Replaces the skeleton's stub extension-tooling assets with the real preset,
- * bridge factory, and type surface — required when a scaffolded (auto-bridged)
- * config must actually resolve as composing under the live probe.
- */
-function copyRealTooling(administrationRoot: string): void {
-    const toolingDir = path.join(administrationRoot, 'extension-tooling');
-
-    for (const toolingFile of fs.readdirSync(path.join(realAdministrationRoot, 'extension-tooling'))) {
-        fs.copyFileSync(
-            path.join(realAdministrationRoot, 'extension-tooling', toolingFile),
-            path.join(toolingDir, toolingFile),
-        );
-    }
-}
 
 describe('scripts/extensionTooling/check checkExtensions', () => {
     let projectRoot: string;
@@ -325,5 +305,39 @@ describe('scripts/extensionTooling/check checkExtensions', () => {
         expect(refusedUpdate.exitCode).toBe(1);
         expect(refusedUpdate.fatalDiagnostics.join('\n')).toContain('baseline not updated');
         expect(fs.readFileSync(baselinePath)).toEqual(baselineBefore);
+    }, 60000);
+
+    /** @characterization */
+    it('counts a clean ESLint run that skipped one target as skipped', async () => {
+        copyRealTooling(administrationRoot);
+        linkRealToolchain(administrationRoot);
+        writeFile(path.join(projectRoot, 'custom/plugins/Mixed/composer.json'), '{}\n');
+        writeFile(path.join(projectRoot, 'custom/plugins/Mixed/src/Resources/app/administration/src/main.js'), [
+            'export default {};',
+        ]);
+        writeFile(path.join(projectRoot, 'custom/plugins/Mixed/src/Legacy/Resources/app/administration/src/main.js'), [
+            'export default {};',
+        ]);
+        writeFile(path.join(projectRoot, 'custom/plugins/Mixed/src/Legacy/Resources/app/administration/eslint.config.mjs'), [
+            'export default [{ rules: {} }];',
+        ]);
+        writePluginsConfig(projectRoot, [
+            {
+                technicalName: 'Mixed',
+                basePath: 'custom/plugins/Mixed/src',
+                administrationPath: 'Resources/app/administration/src',
+            },
+            {
+                technicalName: 'MixedLegacy',
+                basePath: 'custom/plugins/Mixed/src/Legacy',
+                administrationPath: 'Resources/app/administration/src',
+            },
+        ]);
+
+        const check = await checkExtensions({ projectRoot, administrationRoot });
+        const strict = await checkExtensions({ projectRoot, administrationRoot, failOnSkipped: true });
+
+        expect(check.exitCode).toBe(0);
+        expect(strict.exitCode).toBe(1);
     }, 60000);
 });

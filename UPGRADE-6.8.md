@@ -737,6 +737,10 @@ Symfony's own `http_cache` service is no longer available, even if `framework.ht
 HTTP caching is handled by Shopware's own cache layer.
 Remove references to the `http_cache` service from your project.
 
+## `event_dispatcher` is no longer a `TraceableEventDispatcher` in debug mode
+
+If your tests used the `event_dispatcher` service as a `TraceableEventDispatcher`, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
+
 ## Customer group price fields are required
 
 `customer_group.display_gross` and `customer_group.price_basis` are required fields now. Both carry entity defaults (`displayGross: true`, `priceBasis: "gross"`), so create payloads that omit them keep working, and an explicit `null` is rejected. A create that omits `priceBasis` gets `gross` regardless of `displayGross`, it is no longer derived from the display mode: send `'net'` explicitly for net-display groups whose net prices should stay fixed. Accordingly, `CustomerGroupEntity::$priceBasis`, `getPriceBasis()` and `setPriceBasis()` are narrowed to non-nullable `string`.
@@ -1372,6 +1376,12 @@ Contribute API schema through the bundle schema JSON files under `Resources/Sche
 
 The class `Shopware\Core\System\Snippet\SnippetValidator` is now marked as internal and is supposed to be used for internal purposes only.
 Use on own risk as it may change without prior notice.
+
+## CheapestPriceContainer became final
+
+`Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer` became final and remains public for direct use.
+Do not subclass it: PHP serialization stores the concrete class name in `product.cheapest_price`, so a persisted plugin subclass cannot be restored as a usable container after its class is removed.
+Plugins with persisted subclasses must stop writing them and regenerate affected cheapest-price data with the standard product indexer while those classes are still available, before removing them.
 
 ## Persistent search configuration cache removed
 

@@ -305,7 +305,7 @@ class EntityHydrator
         // explode hexed ids
         $ids = explode('||', (string) $row[$accessor]);
 
-        $ids = array_map('strtolower', array_filter($ids));
+        $ids = array_map(strtolower(...), array_filter($ids));
 
         $mapping = $entity->getExtension(EntityReader::INTERNAL_MAPPING_STORAGE);
         if (!$mapping instanceof ArrayStruct) {

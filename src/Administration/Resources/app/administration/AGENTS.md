@@ -1,7 +1,7 @@
 # Shopware 6 Administration - AGENTS.md
 
 > **Full Documentation**: See `technical-docs/` for comprehensive guides
-> **Specific Areas**: See AGENTS.md in `src/core/`, `src/app/`, `src/module/`, `test/`
+> **Specific Areas**: See AGENTS.md in `src/core/`, `src/app/`, `src/module/`
 > **Skill**: For Admin JS/TS/Vue/Jest work, follow `shopware-admin-js` (`.agents/skills/shopware-admin-js/SKILL.md`) — it carries the mandatory coding + test rules.
 
 ## File Structure
@@ -9,14 +9,14 @@
 technical-docs/     # Full technical documentation
 src/
 ├── core/               # Vue indepedent code, Framework, repositories, services (AGENTS.md)
-|   ├── application.ts  # Application bootstrap (AGENTS.md)
-|   └── shopware.ts     # Global Shopware object in window (AGENTS.md)
+|   ├── application.ts  # Application bootstrap
+|   └── shopware.ts     # Global Shopware object in window
 ├── app/                # Vue specific code, UI, components, stores (AGENTS.md)
-│   ├── init/           # Boot sequence (AGENTS.md)
-│   ├── component/      # Global components (AGENTS.md)
-│   └── store/          # Pinia stores (AGENTS.md)
+│   ├── init/           # Boot sequence
+│   ├── component/      # Global components
+│   └── store/          # Pinia stores
 └── module/             # Business modules (AGENTS.md)
-test/                   # Only setup files, helper and mocks for tests (AGENTS.md)
+test/                   # Only setup files, helper and mocks for tests
 ```
 
 ## Technologies

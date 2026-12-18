@@ -252,7 +252,7 @@ class SystemConfigService implements ResetInterface
                 'SELECT configuration_key, id FROM system_config WHERE ' . $where . ' and configuration_key IN (:configurationKeys)',
                 [
                     'salesChannelId' => $salesChannelId ? Uuid::fromHexToBytes($salesChannelId) : null,
-                    'configurationKeys' => array_map('trim', array_keys($values)),
+                    'configurationKeys' => array_map(trim(...), array_keys($values)),
                 ],
                 [
                     'configurationKeys' => ArrayParameterType::STRING,

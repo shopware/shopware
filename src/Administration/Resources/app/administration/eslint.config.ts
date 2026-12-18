@@ -38,6 +38,7 @@ import shopwareAdminExtension, {
     swDeprecationRules,
     vueRuleOptions,
 } from './extension-tooling/eslint.mjs';
+import { readLiveVersion } from './eslint-rules/deprecation-rules/utils/live-version';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -181,7 +182,10 @@ const baseRules = {
     'sw-core-rules/native-setup-filename': 'error',
     'sw-deprecation-rules/private-feature-declarations': 'error',
     'sw-deprecation-rules/no-manual-deprecation-notices': 'error',
-    'sw-deprecation-rules/valid-api-markers': 'error',
+    'sw-deprecation-rules/valid-api-markers': [
+        'error',
+        { liveVersion: readLiveVersion(path.resolve(__dirname, '../../../../Core/Kernel.php')) },
+    ],
     'no-restricted-exports': 'off',
     'filename-rules/match': [
         2,

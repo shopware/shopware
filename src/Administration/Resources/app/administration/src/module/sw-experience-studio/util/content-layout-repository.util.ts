@@ -4,16 +4,18 @@ import type { ContentElementNode } from 'src/core/service/content-element.types'
 import type ContentSystemLayoutWriteApiService from 'src/core/service/api/content-system-layout-write.api.service';
 
 /**
- * A `content_layout` entity whose `layout` field carries the canonical element type. `liveRevisionId` is the live
+ * A `content_layout` entity whose `layout` field carries the canonical element type and whose
+ * `settings` field is named as the string-keyed map the server stores. `liveRevisionId` is the live
  * revision the next save replaces, read before the entity so a write in between is a conflict rather than lost;
  * without one the save creates the layout.
  *
  * @private
  * @sw-package discovery
  */
-export type ContentLayoutEntity = Omit<Entity<'content_layout'>, 'layout'> & {
+export type ContentLayoutEntity = Omit<Entity<'content_layout'>, 'layout' | 'settings'> & {
     layout: ContentElementNode[];
     liveRevisionId?: string | null;
+    settings?: Record<string, unknown> | null;
 };
 
 /**

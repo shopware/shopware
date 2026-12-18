@@ -15,6 +15,7 @@ type ContentSystemPreviewService = {
         entityId: string;
         salesChannelId: string;
         languageId?: string;
+        settings?: Record<string, unknown>;
     }) => Promise<string>;
 };
 
@@ -135,6 +136,13 @@ export default Shopware.Component.wrapComponentConfig({
         'layout.layout': {
             handler() {
                 this.latestRequestId += 1;
+                this.schedulePreviewReload();
+            },
+            deep: true,
+        },
+
+        'layout.settings': {
+            handler() {
                 this.schedulePreviewReload();
             },
             deep: true,
@@ -504,6 +512,7 @@ export default Shopware.Component.wrapComponentConfig({
             try {
                 // Working-tree layout data crossing an outbound boundary is cloned at the call site.
                 const previewLayout = cloneDeep(serializedLayout);
+                const previewSettings = cloneDeep<Record<string, unknown>>(layout?.settings ?? {});
 
                 const previewUrl = await previewService.previewEntityUrl({
                     layout: previewLayout,
@@ -511,6 +520,7 @@ export default Shopware.Component.wrapComponentConfig({
                     entityId,
                     salesChannelId,
                     ...(this.languageId ? { languageId: this.languageId } : {}),
+                    settings: previewSettings,
                 });
 
                 if (requestId !== this.latestRequestId) {

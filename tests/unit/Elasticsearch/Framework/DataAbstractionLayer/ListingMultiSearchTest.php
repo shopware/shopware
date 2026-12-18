@@ -424,6 +424,7 @@ final class ListingMultiSearchTest extends TestCase
     {
         yield 'original display group' => ['displayGroup'];
         yield 'compact display group' => ['displayGroupKey'];
+        yield 'custom grouping' => ['manufacturerId'];
     }
 
     #[DataProvider('listingGroupFields')]
@@ -451,15 +452,34 @@ final class ListingMultiSearchTest extends TestCase
         static::assertSame(['p1'], $result->getIds());
     }
 
-    public function testCustomGroupingKeepsTheCombinedSearch(): void
+    /**
+     * @return \Generator<string, array{list<string>}>
+     */
+    public static function unsupportedGroupings(): \Generator
     {
+        yield 'ungrouped' => [[]];
+        yield 'multiple groups' => [['displayGroup', 'manufacturerId']];
+    }
+
+    /**
+     * @param list<string> $fields
+     */
+    #[DataProvider('unsupportedGroupings')]
+    public function testListingWithoutExactlyOneGroupKeepsTheCombinedSearch(array $fields): void
+    {
+        $criteria = $this->createListing();
+        $criteria->resetGroupFields();
+        foreach ($fields as $field) {
+            $criteria->addGroupField(new FieldGrouping($field));
+        }
+
         $this->client->expects($this->never())->method('msearch');
         $this->client->expects($this->once())->method('search')->willReturn([
-            'hits' => ['hits' => []],
+            'hits' => ['hits' => [], 'total' => ['value' => 3]],
             'aggregations' => ['total-count' => ['value' => 3]],
         ]);
 
-        $result = $this->searcher->search(new ProductDefinition(), $this->createListing('manufacturerId'), Context::createDefaultContext());
+        $result = $this->searcher->search(new ProductDefinition(), $criteria, Context::createDefaultContext());
 
         static::assertSame(3, $result->getTotal());
     }

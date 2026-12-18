@@ -28,7 +28,7 @@ class PreviewPropertyValidatorTest extends TestCase
     #[DataProvider('acceptsValidDeclarationProvider')]
     public function testAcceptsValidDeclaration(ElementTypeSpecificationDto $dto): void
     {
-        static::assertCount(0, $this->validate($dto));
+        static::assertCount(0, $this->validateElementTypeSpecification($dto));
     }
 
     /**
@@ -37,21 +37,21 @@ class PreviewPropertyValidatorTest extends TestCase
     public static function acceptsValidDeclarationProvider(): iterable
     {
         yield 'no preview property declared' => [
-            self::dto(null, ['count' => self::property('count', 'integer')]),
+            self::createElementTypeSpecification(null, ['count' => self::createPropertySpecification('count', 'integer')]),
         ];
 
         yield 'names a plain string property' => [
-            self::dto('title', ['title' => self::property('title', 'string')]),
+            self::createElementTypeSpecification('title', ['title' => self::createPropertySpecification('title', 'string')]),
         ];
 
         yield 'names a translatable string property' => [
-            self::dto('title', ['title' => self::property('title', 'string', translatable: true)]),
+            self::createElementTypeSpecification('title', ['title' => self::createPropertySpecification('title', 'string', translatable: true)]),
         ];
     }
 
     public function testRejectsANameThatMatchesNoDeclaredProperty(): void
     {
-        $violations = $this->validate(self::dto('headline', ['title' => self::property('title', 'string')]));
+        $violations = $this->validateElementTypeSpecification(self::createElementTypeSpecification('headline', ['title' => self::createPropertySpecification('title', 'string')]));
 
         static::assertCount(1, $violations);
         static::assertSame('previewProperty', $violations->get(0)->getPropertyPath());
@@ -61,9 +61,9 @@ class PreviewPropertyValidatorTest extends TestCase
     public function testDoesNotResolveANameThroughNestedMembers(): void
     {
         $link = new PropertySpecificationDto('link', 'object', false, false, 'Link', 'Link.', null, null, null, [
-            'label' => self::property('label', 'string'),
+            'label' => self::createPropertySpecification('label', 'string'),
         ]);
-        $violations = $this->validate(self::dto('label', ['link' => $link]));
+        $violations = $this->validateElementTypeSpecification(self::createElementTypeSpecification('label', ['link' => $link]));
 
         static::assertCount(1, $violations);
         static::assertSame('previewProperty "label" names no declared property', $violations->get(0)->getMessage());
@@ -76,7 +76,7 @@ class PreviewPropertyValidatorTest extends TestCase
     #[TestDox('rejects a preview property that is not a lone string: $_dataName')]
     public function testRejectsAPropertyThatIsNotALoneString(string|array $type): void
     {
-        $violations = $this->validate(self::dto('value', ['value' => self::property('value', $type)]));
+        $violations = $this->validateElementTypeSpecification(self::createElementTypeSpecification('value', ['value' => self::createPropertySpecification('value', $type)]));
 
         static::assertCount(1, $violations);
         static::assertSame('previewProperty', $violations->get(0)->getPropertyPath());
@@ -100,7 +100,7 @@ class PreviewPropertyValidatorTest extends TestCase
 
     public function testLeavesABlankNameToTheNotBlankConstraint(): void
     {
-        $violations = $this->validate(self::dto('', ['title' => self::property('title', 'string')]));
+        $violations = $this->validateElementTypeSpecification(self::createElementTypeSpecification('', ['title' => self::createPropertySpecification('title', 'string')]));
 
         static::assertCount(1, $violations);
         static::assertSame('previewProperty', $violations->get(0)->getPropertyPath());
@@ -113,7 +113,7 @@ class PreviewPropertyValidatorTest extends TestCase
         $validator->initialize(static::createStub(ExecutionContextInterface::class));
 
         $this->expectExceptionObject(new UnexpectedTypeException(new NotBlank(), PreviewProperty::class));
-        $validator->validate(self::dto(null, []), new NotBlank());
+        $validator->validate(self::createElementTypeSpecification(null, []), new NotBlank());
     }
 
     public function testThrowsOnWrongValueType(): void
@@ -128,7 +128,7 @@ class PreviewPropertyValidatorTest extends TestCase
     /**
      * @param array<string, PropertySpecificationDto> $properties
      */
-    private static function dto(?string $previewProperty, array $properties): ElementTypeSpecificationDto
+    private static function createElementTypeSpecification(?string $previewProperty, array $properties): ElementTypeSpecificationDto
     {
         return new ElementTypeSpecificationDto(
             'Tab',
@@ -145,12 +145,12 @@ class PreviewPropertyValidatorTest extends TestCase
     /**
      * @param string|list<string> $type
      */
-    private static function property(string $name, string|array $type, bool $translatable = false): PropertySpecificationDto
+    private static function createPropertySpecification(string $name, string|array $type, bool $translatable = false): PropertySpecificationDto
     {
         return new PropertySpecificationDto($name, $type, false, $translatable, 'A title', 'A description.', null, null, null);
     }
 
-    private function validate(ElementTypeSpecificationDto $dto): ConstraintViolationListInterface
+    private function validateElementTypeSpecification(ElementTypeSpecificationDto $dto): ConstraintViolationListInterface
     {
         return Validation::createValidatorBuilder()
             ->enableAttributeMapping()

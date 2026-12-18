@@ -59,7 +59,7 @@ class EntitySearchTool extends McpToolResponse
         #[Schema(description: 'Free-text search across the entity\'s searchable fields. Prefer an exact "filter" in `criteria` when you know the field.')]
         string $term = '',
     ): McpToolResult {
-        $context = $this->contextProvider->getContext();
+        $context = $this->withInheritance($this->contextProvider->getContext());
 
         if (!$this->registry->has($entity)) {
             return $this->unknownEntityResult($this->registry, $entity);
@@ -104,13 +104,16 @@ class EntitySearchTool extends McpToolResponse
             return $this->missingPrivilegesResult($missing);
         }
 
-        $this->applyDefaultIncludes($definition, $criteriaObj);
+        $narrowedEntities = $this->applyDefaultIncludes($definition, $criteriaObj);
 
         $result = $repository->search($criteriaObj, $context);
 
         $limit = $criteriaObj->getLimit() ?? 25;
 
-        $encoded = $this->encoder->encode($criteriaObj, $definition, $result->getEntities(), '/api');
+        $encoded = array_map(
+            fn (array $row): array => $this->narrowTranslated($row, $definition, $criteriaObj, $narrowedEntities),
+            $this->encoder->encode($criteriaObj, $definition, $result->getEntities(), '/api'),
+        );
 
         return $this->successResult($encoded, [
             'total' => $result->getTotal(),

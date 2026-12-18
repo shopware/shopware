@@ -427,6 +427,36 @@ class EntityUpsertToolTest extends TestCase
         static::assertSame(['suggestion' => 'product_manufacturer'], $result->error->details);
     }
 
+    public function testKeepsTheRequestContextWithoutEnablingInheritance(): void
+    {
+        $requestContext = Context::createDefaultContext();
+        $seen = [];
+
+        $repository = static::createStub(EntityRepository::class);
+        $repository->method('getDefinition')->willReturn($this->taxDefinition());
+        $repository->method('upsert')->willReturnCallback(static function (array $data, Context $context) use (&$seen): void {
+            $seen[] = $context;
+
+            throw new \RuntimeException('stop after capturing the context');
+        });
+
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getRepository')->willReturn($repository);
+        $registry->method('getByEntityName')->willReturn($this->taxDefinition());
+
+        $contextProvider = static::createStub(McpContextProvider::class);
+        $contextProvider->method('getContext')->willReturn($requestContext);
+
+        try {
+            (new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence($registry, static::createStub(Connection::class)), new EventDispatcher()))('tax', '{"name":"x"}', false);
+        } catch (\RuntimeException) {
+        }
+
+        static::assertSame([$requestContext], $seen);
+        static::assertFalse($requestContext->considerInheritance());
+    }
+
     private function writtenEvents(): EntityWrittenContainerEvent
     {
         $events = static::createStub(EntityWrittenContainerEvent::class);

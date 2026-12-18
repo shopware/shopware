@@ -12,7 +12,7 @@
 import { isTemplateSourceFile } from '../../../public-api-source-files';
 import { byCodePoint } from '../../helpers/code-point-order';
 import type { Model } from '../../model/model';
-import { ADMINISTRATION_ROOT, currentMajorFlags } from '../../source/checkout';
+import { ADMINISTRATION_ROOT, currentSnapshotOptions } from '../../source/checkout';
 import { readSourceTree } from '../../source/source-tree';
 import type { SourceTree } from '../../source/source-tree';
 import { buildModel } from '../build-model';
@@ -59,7 +59,7 @@ function difference(inSources: string[], inSnapshot: string[]): string[] {
 
 describe('scripts/generate-public-api/read Extension SDK ids against the text of the sources', () => {
     const tree = readSourceTree(ADMINISTRATION_ROOT);
-    const model = buildModel(tree, { majorFlags: currentMajorFlags() });
+    const model = buildModel(tree, currentSnapshotOptions());
 
     it('lists every position identifier that a template of the Administration holds', () => {
         const noted = model.components.flatMap(({ notes }) => notes).filter((note) => note.startsWith(DYNAMIC));

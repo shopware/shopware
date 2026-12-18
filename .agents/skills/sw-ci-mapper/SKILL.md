@@ -153,6 +153,22 @@ Map each of them as a target of its own, they are private, so the boundaries bel
    List the differences in jobs for workflows that exist on several targets.
    The script does not render this page yet, write it by hand from the snapshots.
 
+## A target that mirrors another
+
+A mirror carries the workflow files of another target, so a full inventory of it repeats that target's pages.
+Before step 3, compare the `.github` directory of the checkout with the one of each target already mapped, with `diff -rq`.
+When they are identical, do not describe the workflows, jobs and actions again:
+
+- Still do step 5 in full: the run history, the branch rules and the findings are the mirror's own.
+- Publish an overview page that names the mirrored target and its commit, links to its overview, and holds only what differs:
+  the required checks, the jobs a repository guard such as `github.repository == '<owner>/<repository>'` skips, the jobs that run on another runner, and the abandoned or stalled workflows.
+  The script does not render this page yet, write it by hand from the snapshot and the notes.
+- Publish its audit results page as for any target.
+- Publish no workflows, jobs and actions pages.
+
+Compare again in every review.
+Once the directories differ, the mirror is a target like any other and gets the full pages.
+
 ## Review mode
 
 Run steps 1 and 2, then compare with the earlier snapshot.

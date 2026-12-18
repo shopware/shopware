@@ -74,7 +74,7 @@ describe('src/app/component/structure/sw-search-bar', () => {
         return mount(swSearchBarComponent, {
             global: {
                 stubs: {
-                    'sw-loader': true,
+                    'mt-loader': true,
                     'sw-search-more-results': true,
                     'sw-search-bar-item': await wrapTestComponent('sw-search-bar-item', { sync: true }),
                     'sw-search-preferences-modal': true,
@@ -522,6 +522,18 @@ describe('src/app/component/structure/sw-search-bar', () => {
         // Interactive children keep their own click behavior.
         await wrapper.find('.sw-search-bar__type--v2').trigger('click');
         expect(setFocusSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not focus the search input with the f shortcut while a modifier key is held', async () => {
+        wrapper = await createWrapper();
+
+        const shortcut = swSearchBarComponent.shortcuts.f;
+
+        expect(shortcut.method).toBe('setFocus');
+        expect(shortcut.active({ key: 'f' })).toBe(true);
+        expect(shortcut.active({ key: 'f', ctrlKey: true })).toBe(false);
+        expect(shortcut.active({ key: 'f', metaKey: true })).toBe(false);
+        expect(shortcut.active({ key: 'f', altKey: true })).toBe(false);
     });
 
     /**

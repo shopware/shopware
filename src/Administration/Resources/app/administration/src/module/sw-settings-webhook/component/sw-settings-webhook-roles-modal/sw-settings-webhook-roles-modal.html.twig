@@ -8,7 +8,10 @@
         :title="$t('sw-settings-webhook.roles.title', { name: webhook.name })"
     >
         <template #default>
-            <sw-loader v-if="isLoading" />
+            <mt-loader
+                v-if="isLoading"
+                :backdrop="false"
+            />
 
             <template v-else-if="editableWebhook && selectedRoles">
                 <sw-entity-multi-select

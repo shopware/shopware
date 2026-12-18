@@ -227,7 +227,7 @@ class WriteCommandExtractor
         }
 
         // call map with child associations only
-        $children = array_filter($fields, static fn (Field $field) => $field instanceof ChildrenAssociationField);
+        $children = array_filter($fields, static fn (Field $field): bool => $field instanceof ChildrenAssociationField);
 
         if ($children !== []) {
             $this->map($children, $stack, $existence, $parameters);

@@ -75,6 +75,7 @@ class DataAbstractionLayerException extends HttpException
      */
     public const PLUGIN_NOT_FOUND = 'FRAMEWORK__PLUGIN_NOT_FOUND';
     public const INVALID_FILTER_QUERY = 'FRAMEWORK__INVALID_FILTER_QUERY';
+    public const INVALID_GROUPING_QUERY = 'FRAMEWORK__INVALID_GROUPING_QUERY';
     public const INVALID_RANGE_FILTER_PARAMS = 'FRAMEWORK__INVALID_RANGE_FILTER_PARAMS';
     public const INVALID_SORT_QUERY = 'FRAMEWORK__INVALID_SORT_QUERY';
     /**
@@ -156,6 +157,8 @@ class DataAbstractionLayerException extends HttpException
     public const TREE_UPDATER_ERROR = 'FRAMEWORK__DAL_TREE_UPDATER_ERROR';
     public const ASSOCIATION_NOT_INHERITED = 'FRAMEWORK__DAL_ASSOCIATION_NOT_INHERITED';
     public const ENTITY_HYDRATOR_ERROR = 'FRAMEWORK__DAL_ENTITY_HYDRATOR_ERROR';
+    public const TRANSLATION_DEFINITION_PARENT_MISSING = 'FRAMEWORK__DAL_TRANSLATION_DEFINITION_PARENT_MISSING';
+    public const TRANSLATION_DEFINITION_PARENT_CLASS_NOT_IMPLEMENTED = 'FRAMEWORK__DAL_TRANSLATION_DEFINITION_PARENT_CLASS_NOT_IMPLEMENTED';
     public const UNABLE_TO_LOAD_PATH = 'FRAMEWORK__DAL_UNABLE_TO_LOAD_PATH';
 
     public const CRITERIA_FIELDS_AND_EXCLUDED_FIELDS_MUTUALLY_EXCLUSIVE = 'FRAMEWORK__DAL_CRITERIA_FIELDS_AND_EXCLUDED_FIELDS_MUTUALLY_EXCLUSIVE';
@@ -345,6 +348,16 @@ class DataAbstractionLayerException extends HttpException
         return new InvalidFilterQueryException(
             Response::HTTP_BAD_REQUEST,
             self::INVALID_FILTER_QUERY,
+            $message,
+            ['path' => $path]
+        );
+    }
+
+    public static function invalidGroupingQuery(string $message, string $path = ''): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_GROUPING_QUERY,
             $message,
             ['path' => $path]
         );
@@ -1382,6 +1395,24 @@ class DataAbstractionLayerException extends HttpException
             Response::HTTP_INTERNAL_SERVER_ERROR,
             self::ENTITY_HYDRATOR_ERROR,
             $message,
+        );
+    }
+
+    public static function translationDefinitionParentMissing(): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::TRANSLATION_DEFINITION_PARENT_MISSING,
+            'Translation entity definitions always need a parent definition',
+        );
+    }
+
+    public static function translationDefinitionParentClassNotImplemented(): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::TRANSLATION_DEFINITION_PARENT_CLASS_NOT_IMPLEMENTED,
+            '`getParentDefinitionClass` not implemented',
         );
     }
 

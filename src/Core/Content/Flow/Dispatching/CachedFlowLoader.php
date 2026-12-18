@@ -49,7 +49,7 @@ class CachedFlowLoader extends AbstractFlowLoader implements EventSubscriberInte
 
         $fresh = null;
 
-        $value = $this->cache->get(self::KEY, function (ItemInterface $item) use (&$fresh) {
+        $value = $this->cache->get(self::KEY, function (ItemInterface $item) use (&$fresh): string {
             $item->tag([self::KEY]);
 
             $fresh = $this->decorated->load();

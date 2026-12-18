@@ -310,6 +310,7 @@ properties
 
 methods
   getAll(): { [featureName: string]: boolean }
+  getSilencedMajors(): string[]  [private]
   init(flagConfig: { [featureName: string]: boolean }): void
   isActive(flagName: string): boolean
   isKnownMajor(majorFlag: string): boolean  [private]

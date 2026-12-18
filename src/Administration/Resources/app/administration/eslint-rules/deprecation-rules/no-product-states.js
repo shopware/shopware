@@ -96,7 +96,7 @@ function visitorsFor(scope) {
         };
         const targetsOf = (node) => {
             if (scope === 'script') {
-                return [api.targetAt(node)];
+                return api.targetsAt(node);
             }
 
             return targetsOfTemplate(context);

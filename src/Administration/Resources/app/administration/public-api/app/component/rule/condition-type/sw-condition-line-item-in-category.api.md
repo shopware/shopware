@@ -5,7 +5,7 @@
 API report of component `sw-condition-line-item-in-category` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-condition-line-item-in-category  public  js
+component sw-condition-line-item-in-category  public  js  [deprecated tag:v6.8.0]
   extends sw-condition-base-line-item
   registered src/app/component/index.ts
   source src/app/component/rule/condition-type/sw-condition-line-item-in-category/index.js

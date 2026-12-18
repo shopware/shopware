@@ -95,7 +95,7 @@ export default defineConfig({
                 viewport: { width: 1920, height: 1080 },
             },
             dependencies: ['Setup'],
-            grepInvert: /@Install|@Update|@PostUpdate|@Visual|@Setup.*/,
+            grepInvert: /@Install|@Update|@PreUpdate|@PostUpdate|@Visual|@Setup.*/,
         },
         {
             name: 'Install',
@@ -103,6 +103,15 @@ export default defineConfig({
                 ...devices['Desktop Chrome'],
             },
             grep: /@Install/,
+            retries: 0,
+        },
+        {
+            name: 'PreUpdate',
+            use: {
+                ...devices['Desktop Chrome'],
+            },
+            dependencies: [],
+            grep: /@PreUpdate/,
             retries: 0,
         },
         {

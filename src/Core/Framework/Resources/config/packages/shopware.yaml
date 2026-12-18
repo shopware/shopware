@@ -543,7 +543,7 @@ shopware:
                 - payment_token
                 - refresh_token
                 - secret_store
-                - user_totp
+                - user_mfa
                 - mfa_policy
                 - oauth_auth_code
                 - usage_data_entity_deletion

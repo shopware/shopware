@@ -1030,10 +1030,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             env('APP_SECRET'),
         ]);
     $services->set(RotateSecretsCommand::class)
-        ->args([
-            inline_service(SecretStore::class)->args([service(Connection::class), $rotationCipher]),
-            tagged_iterator('shopware.secret_store.legacy_importer'),
-        ])
+        ->args([inline_service(SecretStore::class)->args([service(Connection::class), $rotationCipher])])
         ->tag('console.command');
 
     $services->set(AbstractKeyValueStorage::class, MySQLKeyValueStorage::class)

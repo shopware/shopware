@@ -41,7 +41,7 @@ Its default key combines the username and client IP address, so attempts against
 A six-digit code has only one million possible values, and clock tolerance can make up to three codes valid at once.
 [NIST SP 800-63B-4, section 3.1.4.2](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/) requires account-level rate limiting for short OTPs.
 Shopware therefore uses the existing `time_backoff` policy with a separate `oauth_mfa` limit keyed by the user ID after password verification.
-This keeps the limit independent of the client IP address and lets operators configure it without storing counters in `user_totp`.
+This keeps the limit independent of the client IP address and lets operators configure it without storing counters in `user_mfa`.
 
 Login, sensitive actions and enrollment share the same limit.
 Only a submitted code that reaches verification consumes an attempt.
@@ -142,19 +142,35 @@ Future SSO work should examine how to align MFA for local and SSO logins.
 ## Upgrading from 6.6
 
 **Keep the original `APP_SECRET` and upgrade directly to a 6.7 release that supports local TOTP.**
-The regular database migrations move active and pending TOTP secrets from `user_totp` into the encrypted secret store for every account.
+The regular database migrations move active and pending TOTP secrets into the encrypted secret store for every account.
 No separate command or user login is required.
 Users keep their existing authenticator apps and do not need to scan a new QR code.
 
 Earlier 6.7 releases accept passwords alone, even for accounts that had MFA enabled on 6.6.
 If you must pass through one of those releases, keep Administration and Admin API traffic blocked and workers stopped until the upgrade is complete.
 
+### Why 6.6 needs a migration
+
+We limited the 6.6 backport to local TOTP so that shops on the maintenance branch can enable MFA without adopting the general secret store and its key management.
+Both versions use `user_mfa` for enrollment status, replay protection and the setup and reset tickets.
+Only the storage of the shared secrets differs.
+
+In 6.6, the nullable `totp_secrets` column holds one encrypted value per user.
+It contains the active seed, a pending seed during setup, or both while the user replaces an authenticator.
+This keeps the old authenticator usable until the user proves they have paired its replacement.
+Shopware derives an encryption key from `APP_SECRET` and encrypts the two named values together using XChaCha20-Poly1305 with a fresh nonce and the user ID as authenticated data.
+On login it decrypts the value to check the code.
+A reset clears the column and requires a new pairing.
+
+The 6.7 secret store uses a different encryption format and a separate entry for each purpose.
+Even when both versions use the same `APP_SECRET`, the upgrade must decrypt and re-encrypt each seed.
+
 ### Upgrade procedure
 
 1. Pause Administration and Admin API traffic and stop workers.
    Back up the 6.6 database and save its matching `APP_SECRET` separately.
    Rolling back after the migration requires restoring both.
-2. Run the normal upgrade with the original user IDs and `user_totp` table intact.
+2. Run the normal upgrade with the original user IDs and `user_mfa` table intact.
    The migration decrypts the 6.6 secrets with `APP_SECRET`.
    It encrypts them with the same `SHOPWARE_ENCRYPTION_KEY` as the application, falling back to `APP_SECRET` if no dedicated key is configured.
    Make these keys available in the migration process's environment.
@@ -176,10 +192,14 @@ Shopware rolls back the affected batch and keeps completed batches.
 Keep traffic paused, correct the reported problem and rerun the upgrade with the same target encryption key.
 The migration skips secrets it already moved.
 
-### What the importer preserves
+### What the migration preserves
 
-The importer locks up to 100 users per transaction and clears each legacy value in the same transaction that stores its encrypted replacement.
-Enrollment status, the last accepted time step and ticket expiry stay unchanged.
+The migration locks up to 100 users per transaction.
+For each user, it writes the active and pending seeds to separate entries in `secret_store` and sets `user_mfa.totp_secrets` to `NULL` in the same transaction.
+Enrollment status, the last accepted time step, ticket hashes and expiry times stay in the same row.
 Failed attempts live in the rate limiter cache and do not move with the database.
-The migration leaves unrelated secrets in the store untouched.
-The rotation command can still import leftover credentials, and login can read a legacy credential with the original `APP_SECRET`.
+
+Only the upgrade migration reads the 6.6 column.
+Login and key rotation use the encrypted secret store exclusively.
+New 6.7 installations omit the column.
+The 6.8 destructive migration drops it if present and refuses to proceed while any value remains.

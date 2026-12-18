@@ -74,7 +74,7 @@ final class MfaPolicy
             }
 
             // Do not let an unenrolled administrator lock themselves out.
-            if ($this->isRequired($actor) && !$this->connection->fetchOne('SELECT active FROM user_totp WHERE user_id = ?', [Uuid::fromHexToBytes($actor)])) {
+            if ($this->isRequired($actor) && !$this->connection->fetchOne('SELECT active FROM user_mfa WHERE user_id = ?', [Uuid::fromHexToBytes($actor)])) {
                 throw ApiException::invalidMfaRule();
             }
         });

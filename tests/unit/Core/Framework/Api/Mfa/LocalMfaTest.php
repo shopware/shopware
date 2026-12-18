@@ -35,8 +35,7 @@ class LocalMfaTest extends TestCase
         $clock = new MockClock('@' . $now);
         $connection = static::createStub(Connection::class);
         $id = Uuid::randomHex();
-        $appKey = random_bytes(32);
-        $mfa = $this->createMfa($connection, $clock, $appKey);
+        $mfa = $this->createMfa($connection, $clock);
         $ticket = bin2hex(random_bytes(24));
         $state = [
             'username' => 'alice',
@@ -58,22 +57,14 @@ class LocalMfaTest extends TestCase
         $clock = new MockClock('@' . $now);
         $connection = static::createStub(Connection::class);
         $id = Uuid::randomHex();
-        $appKey = random_bytes(32);
-        $mfa = $this->createMfa($connection, $clock, $appKey);
         $otp = TOTP::createFromSecret('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
-        $nonce = random_bytes(\SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
-        $encrypted = $nonce . sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(
-            $otp->getSecret(),
-            'administration.totp:' . $id,
-            $nonce,
-            Hasher::hashSecretBinary('admin-auth:' . $appKey)
-        );
+        $store = $this->createStoreWithSecret('administration.totp', $id, $otp->getSecret());
+        $mfa = $this->createMfa($connection, $clock, $store);
         $state = [
             'username' => 'alice',
             'active' => 1,
             'reset_hash' => null,
             'last_step' => intdiv($now, 30) - 1,
-            'legacy_secret' => $encrypted,
         ];
         $connection->method('fetchAssociative')->willReturn($state);
         $this->challenge($mfa, $id, [], 'mfa_required');
@@ -87,22 +78,15 @@ class LocalMfaTest extends TestCase
         $clock = new MockClock('@' . $now);
         $connection = static::createStub(Connection::class);
         $id = Uuid::randomHex();
-        $appKey = random_bytes(32);
-        $mfa = $this->createMfa($connection, $clock, $appKey);
         $otp = TOTP::generate();
-        $nonce = random_bytes(\SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
+        $store = $this->createStoreWithSecret('administration.totp.pending', $id, $otp->getSecret());
+        $mfa = $this->createMfa($connection, $clock, $store);
         $ticket = bin2hex(random_bytes(24));
         $state = [
             'active' => 0,
             'reset_hash' => null,
             'setup_hash' => Hasher::hashSecretBinary($ticket),
             'setup_until' => $now + 600,
-            'legacy_pending' => $nonce . sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(
-                $otp->getSecret(),
-                'administration.totp.pending:' . $id,
-                $nonce,
-                Hasher::hashSecretBinary('admin-auth:' . $appKey)
-            ),
         ];
         $connection->method('fetchAssociative')->willReturn($state);
         $revoked = [];
@@ -129,13 +113,13 @@ class LocalMfaTest extends TestCase
         $connection->method('transactional')->willReturnCallback(static fn (\Closure $callback): string => $callback());
         $state = [];
         $connection->method('update')->willReturnCallback(static function (string $table, array $values) use (&$state): int {
-            if ($table === 'user_totp') {
+            if ($table === 'user_mfa') {
                 $state = array_replace($state, $values);
             }
 
             return 1;
         });
-        $ticket = $this->createMfa($connection, $clock, random_bytes(32))->reset(Uuid::randomHex(), null);
+        $ticket = $this->createMfa($connection, $clock)->reset(Uuid::randomHex(), null);
         static::assertSame(Hasher::hashSecretBinary($ticket), $state['reset_hash']);
         static::assertSame($clock->now()->getTimestamp() + 900, $state['reset_until']);
         static::assertNull($state['setup_hash']);
@@ -147,7 +131,7 @@ class LocalMfaTest extends TestCase
         $connection = static::createStub(Connection::class);
         $connection->method('fetchOne')->willReturn(1);
         $connection->method('fetchAssociative')->willReturn(['active' => null, 'reset_hash' => null]);
-        $mfa = $this->createMfa($connection, new MockClock(), random_bytes(32));
+        $mfa = $this->createMfa($connection, new MockClock());
         $id = Uuid::randomHex();
         $this->challenge($mfa, $id, [], 'mfa_enrollment_required');
         $this->challenge($mfa, $id, ['mfa_action' => 'setup'], 'mfa_enrollment_required');
@@ -159,7 +143,7 @@ class LocalMfaTest extends TestCase
     {
         $connection = static::createStub(Connection::class);
         $connection->method('fetchOne')->willReturn(1);
-        $mfa = $this->createMfa($connection, new MockClock(), random_bytes(32));
+        $mfa = $this->createMfa($connection, new MockClock());
         $this->expectException(OAuthServerException::class);
         $mfa->ensureRefreshAllowed(Uuid::randomHex(), $method);
     }
@@ -170,7 +154,7 @@ class LocalMfaTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->never())->method('fetchOne');
-        $mfa = $this->createMfa($connection, new MockClock(), random_bytes(32));
+        $mfa = $this->createMfa($connection, new MockClock());
         $mfa->ensureRefreshAllowed(Uuid::randomHex(), $method);
     }
 
@@ -183,16 +167,26 @@ class LocalMfaTest extends TestCase
             ['user_id' => Uuid::fromHexToBytes($enabled), 'active' => 1],
             ['user_id' => Uuid::fromHexToBytes($reset), 'active' => 0],
         ]);
-        $mfa = $this->createMfa($connection, new MockClock(), random_bytes(32));
+        $mfa = $this->createMfa($connection, new MockClock());
         static::assertSame([$enabled => 'enabled', $reset => 'reset'], $mfa->states());
     }
 
-    private function createMfa(Connection $connection, MockClock $clock, string $appKey): LocalMfa
+    private function createStoreWithSecret(string $purpose, string $owner, string $secret): SecretStore
     {
-        $storeConnection = static::createStub(Connection::class);
-        $storeConnection->method('fetchAssociative')->willReturn(false);
-        $store = new SecretStore($storeConnection, new SecretCipher(random_bytes(32)));
-        $secrets = new TotpSecrets($connection, static fn (): SecretStore => $store, random_bytes(32), $appKey);
+        $cipher = new SecretCipher(random_bytes(32));
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAssociative')->willReturn([
+            'key_id' => $cipher->currentId,
+            'ciphertext' => $cipher->encrypt($purpose, $owner, $secret),
+        ]);
+
+        return new SecretStore($connection, $cipher);
+    }
+
+    private function createMfa(Connection $connection, MockClock $clock, ?SecretStore $store = null): LocalMfa
+    {
+        $store ??= new SecretStore(static::createStub(Connection::class), new SecretCipher(random_bytes(32)));
+        $secrets = new TotpSecrets(static fn (): SecretStore => $store);
 
         $logger = new NullLogger();
         $policy = new MfaPolicy($connection, $logger);

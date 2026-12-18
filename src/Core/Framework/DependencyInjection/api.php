@@ -489,13 +489,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ]);
 
     $services->set(TotpAuthenticator::class);
-    $totpSecretArgs = [service(Connection::class), service_closure(SecretStore::class), env('APP_SECRET')];
     $services->set(TotpSecrets::class)
-        ->args($totpSecretArgs)
+        ->args([service_closure(SecretStore::class)])
         ->tag('kernel.event_listener', ['event' => 'user.deleted', 'method' => 'onUserDeleted']);
-    $services->set('shopware.secret_store.legacy_totp_importer', TotpSecrets::class)
-        ->args([...$totpSecretArgs, env('SHOPWARE_PREVIOUS_ENCRYPTION_KEY')])
-        ->tag('shopware.secret_store.legacy_importer');
     $services->set(MfaPolicy::class)
         ->args([service(Connection::class), service('logger')]);
     $services->set(LocalMfa::class)

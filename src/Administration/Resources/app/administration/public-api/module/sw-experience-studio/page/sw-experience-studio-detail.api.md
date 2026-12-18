@@ -98,6 +98,7 @@ computed
   editorStore: any  [private]
   elementTypeStore: any  [private]
   frameContexts: Record<string, apiContext>  [private]
+  isBusy: boolean  [private]
   isPreviewLanguageContextReady: boolean  [private]
   layoutId: string  [private]
   layoutLoadCriteria: any  [private]

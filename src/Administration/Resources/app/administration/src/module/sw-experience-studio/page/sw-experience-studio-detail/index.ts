@@ -408,6 +408,14 @@ export default Shopware.Component.wrapComponentConfig({
                 .sort((first, second) => first.label.localeCompare(second.label));
         },
 
+        /**
+         * Loading a layout or a workspace, or a structural change on its way to the server: actions that replace the
+         * open layouts wait. Only loading shows the loader on the canvas, a change keeps the preview in sight.
+         */
+        isBusy(): boolean {
+            return this.isLoading || this.pendingMutationCount > 0;
+        },
+
         isPreviewLanguageContextReady(): boolean {
             return (
                 this.previewLanguageContext !== null &&
@@ -1065,6 +1073,7 @@ export default Shopware.Component.wrapComponentConfig({
                 this.isWorkspaceTransitioning ||
                 this.isSavingAll ||
                 this.isLoading ||
+                this.pendingMutationCount > 0 ||
                 this.openLayouts.some((item) => item.isSaving)
             ) {
                 return;
@@ -2527,7 +2536,6 @@ export default Shopware.Component.wrapComponentConfig({
             const frameId = this.activeFrameId;
             const rootSource = this.resolveMutationRootSource();
             this.pendingMutationCount += 1;
-            this.isLoading = true;
 
             const mutation = this.mutationQueue.then(async () => {
                 const openLayout = this.openLayouts.find((item) => item.layout === layout);
@@ -2571,7 +2579,6 @@ export default Shopware.Component.wrapComponentConfig({
                 .catch(() => undefined)
                 .finally(() => {
                     this.pendingMutationCount -= 1;
-                    this.isLoading = this.pendingMutationCount > 0;
                 });
 
             await mutation;

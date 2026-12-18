@@ -38,7 +38,7 @@ function buildConfig(options: Record<string, unknown>, factoryFile = factoryPath
 
 /**
  * Builds a config like `buildConfig`, with `environment` added to the node process, and returns it with the
- * extension baseline the factory hands to the Jest workers. An empty value leaves the variable unset.
+ * extension baseline the factory hands to the Jest workers.
  */
 function buildBaselineRun(
     options: Record<string, unknown>,
@@ -55,16 +55,15 @@ function buildBaselineRun(
         execFileSync(process.execPath, ['--input-type=module', '-e', probeScript], {
             encoding: 'utf8',
             stdio: ['ignore', 'pipe', 'pipe'],
-            env: Object.fromEntries(
-                Object.entries({
-                    ...process.env,
-                    DEPRECATION_BASELINE: '',
-                    DEPRECATION_BASELINE_SHARD_DIRECTORY: '',
-                    V6_8_0_0: '',
-                    FEATURE_ALL: '',
-                    ...environment,
-                }).filter(([, value]) => value !== ''),
-            ),
+            // Unset rather than empty: an empty `V6_8_0_0` switches the flag off, even under `FEATURE_ALL`.
+            env: {
+                ...process.env,
+                DEPRECATION_BASELINE: undefined,
+                DEPRECATION_BASELINE_SHARD_DIRECTORY: undefined,
+                V6_8_0_0: undefined,
+                FEATURE_ALL: undefined,
+                ...environment,
+            },
         }),
     ) as { config: Config; workerBaseline: string | undefined };
 }

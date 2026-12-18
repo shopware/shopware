@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearchDSL\Aggregation\Bucketing\CompositeAggregation;
 use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
+use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\Specialized\ScriptQuery;
 use OpenSearchDSL\Sort\FieldSort;
 use OpenSearchDSL\Sort\NestedSort;
@@ -386,6 +387,30 @@ class CriteriaParserTest extends TestCase
         $context->getRounding()->setDecimals(3);
 
         yield 'three decimals' => [$context];
+    }
+
+    public function testCheapestPriceFilterUsesTheScriptAboveSixteenPriceFields(): void
+    {
+        $parser = new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([]));
+        $filter = new RangeFilter('cheapestPrice', [RangeFilter::GTE => 10]);
+        $rules = array_map(static fn (int $rule): string => 'rule' . $rule, range(1, 15));
+        $context = Context::createDefaultContext();
+        $context->setRuleIds($rules);
+
+        $query = $parser->parseFilter($filter, $this->getDefinition(), ProductDefinition::ENTITY_NAME, $context);
+
+        static::assertInstanceOf(BoolQuery::class, $query);
+        static::assertCount(16, $query->getQueries(BoolQuery::SHOULD));
+
+        $context->setRuleIds([...$rules, 'rule16']);
+
+        $query = $parser->parseFilter($filter, $this->getDefinition(), ProductDefinition::ENTITY_NAME, $context);
+
+        static::assertInstanceOf(ScriptQuery::class, $query);
+        $params = $query->getParameter('params');
+        static::assertIsArray($params);
+        static::assertIsArray($params['fields']);
+        static::assertCount(17, $params['fields']);
     }
 
     public function testCheapestPriceStatsUseTheSameRulePriorityAsSorting(): void

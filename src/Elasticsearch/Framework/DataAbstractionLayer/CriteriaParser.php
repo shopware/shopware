@@ -80,6 +80,8 @@ use Shopware\Elasticsearch\Sort\CountSort;
 #[Package('framework')]
 class CriteriaParser
 {
+    private const CHEAPEST_PRICE_QUERY_MAX_FIELDS = 16;
+
     /**
      * Cache of the (immutable) Groovy script file contents. getScript() is called for every
      * cheapest-price sort/filter/aggregation and translated-field sort, i.e. multiple times per
@@ -470,6 +472,12 @@ class CriteriaParser
             && ($context->getCurrencyId() === Defaults::CURRENCY || $context->getCurrencyFactor() === 1.0);
     }
 
+    private function useCheapestPriceQuery(Context $context): bool
+    {
+        return $this->isSimpleCheapestPrice($context)
+            && \count($this->getCheapestPriceAccessors($context)) <= self::CHEAPEST_PRICE_QUERY_MAX_FIELDS;
+    }
+
     /**
      * @param array<string, float|null> $filter
      */
@@ -644,7 +652,7 @@ class CriteriaParser
         if ($this->isCheapestPriceField($filter->getField())) {
             $parameters = ['eq' => $filter->getValue() === null ? null : (float) $filter->getValue()];
 
-            if ($this->isSimpleCheapestPrice($context)) {
+            if ($this->useCheapestPriceQuery($context)) {
                 return $this->getCheapestPriceQuery($context, $parameters);
             }
 
@@ -865,7 +873,7 @@ class CriteriaParser
     private function parseRangeFilter(RangeFilter $filter, EntityDefinition $definition, Context $context): BuilderInterface
     {
         if ($this->isCheapestPriceField($filter->getField())) {
-            if ($this->isSimpleCheapestPrice($context)) {
+            if ($this->useCheapestPriceQuery($context)) {
                 return $this->getCheapestPriceQuery($context, $this->getRangeParameters($filter));
             }
 

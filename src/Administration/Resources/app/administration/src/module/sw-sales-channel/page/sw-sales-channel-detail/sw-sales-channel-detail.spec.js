@@ -166,9 +166,13 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
         async () => {
             mockGetSystemConfig.mockResolvedValueOnce([
                 {
-                    elements: [
+                    cards: [
                         {
-                            name: 'core.openAiProductExport.returnPolicyUrl',
+                            elements: [
+                                {
+                                    name: 'core.openAiProductExport.returnPolicyUrl',
+                                },
+                            ],
                         },
                     ],
                 },

@@ -72,6 +72,10 @@ export default {
     },
 
     computed: {
+        appliedFilterCount() {
+            return this.includeOptions.length;
+        },
+
         product() {
             return Shopware.Store.get('swProductDetail').product;
         },
@@ -244,6 +248,14 @@ export default {
 
     created() {
         this.createdComponent();
+    },
+
+    mounted() {
+        document.addEventListener('click', this.closeFilterMenuOnOutsideClick);
+    },
+
+    beforeUnmount() {
+        document.removeEventListener('click', this.closeFilterMenuOnOutsideClick);
     },
 
     methods: {
@@ -464,6 +476,16 @@ export default {
                 // Add to include option list
                 this.includeOptions = this.includeOptions.filter((includeOption) => includeOption.id !== option.id);
             }
+
+            this.getList();
+        },
+
+        closeFilterMenuOnOutsideClick(event) {
+            if (!this.filterWindowOpen || event.composedPath().includes(this.$refs.filterList)) {
+                return;
+            }
+
+            this.filterWindowOpen = false;
         },
 
         getFilterCriteria() {

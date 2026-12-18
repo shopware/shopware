@@ -415,12 +415,17 @@ describe('extension-tooling jest factory', () => {
 
         /** @characterization */
         it("keeps the Administration's own run on core's baseline", () => {
-            const { config, workerBaseline } = buildBaselineRun(
+            const { config, workerBaseline, workerUpdateCommand } = buildBaselineRun(
                 { rootDir: realAdministrationRoot },
-                { DEPRECATION_BASELINE: 'update', SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE: baselinePath },
+                {
+                    DEPRECATION_BASELINE: 'update',
+                    SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE: baselinePath,
+                    SHOPWARE_ADMIN_EXTENSION_DEPRECATION_UPDATE_COMMAND: 'composer admin:test-extensions',
+                },
             );
 
             expect(workerBaseline).toBeUndefined();
+            expect(workerUpdateCommand).toBeUndefined();
             expect(config.reporters).toBeUndefined();
         });
     });

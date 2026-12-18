@@ -47,11 +47,6 @@ function createExtension(): string {
     return root;
 }
 
-/** The baseline file of the extension, beside its `caller.js`. */
-function extensionBaselinePath(): string {
-    return join(extensionRoot, '.shopware-admin-deprecation-baseline.json');
-}
-
 /**
  * Makes this run the run of the extension on `extension-tooling/jest.mjs`, with `baseline` as its baseline file,
  * or without one before its first update run.
@@ -60,7 +55,7 @@ function extensionBaselinePath(): string {
  * useExtensionBaseline({ 'oldFunction() is deprecated.': { 'caller.js': ['default', 'major'] } });
  */
 function useExtensionBaseline(baseline?: object): void {
-    const baselinePath = extensionBaselinePath();
+    const baselinePath = join(extensionRoot, '.shopware-admin-deprecation-baseline.json');
 
     if (baseline === undefined) {
         rmSync(baselinePath, { force: true });

@@ -209,7 +209,7 @@ class EntitySyncTool extends McpToolResponse
             $counts['insert'],
             $counts['update'],
             $counts['delete'],
-            array_sum(array_map('count', $data['notFound'])),
+            array_sum(array_map(count(...), $data['notFound'])),
         );
 
         if ($sideWrites > 0) {
@@ -229,7 +229,7 @@ class EntitySyncTool extends McpToolResponse
      */
     private function locate(string $path, array $offsets): array
     {
-        $keys = array_map('strval', array_keys($offsets));
+        $keys = array_map(strval(...), array_keys($offsets));
         usort($keys, static fn (string $a, string $b): int => \strlen($b) <=> \strlen($a));
 
         foreach ($keys as $key) {

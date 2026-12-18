@@ -16,7 +16,7 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 class McpToolResultParser
 {
-    private const ENVELOPE_KEYS = ['success' => true, 'data' => true, '_meta' => true, 'error' => true, 'code' => true, 'pointer' => true, 'recordIndex' => true, 'details' => true];
+    private const ENVELOPE_KEYS = ['success' => true, 'data' => true, '_meta' => true, 'error' => true, 'code' => true];
 
     /**
      * Only read next to a string error, see {@see self::error()}. Anywhere else they stay metadata, as before.

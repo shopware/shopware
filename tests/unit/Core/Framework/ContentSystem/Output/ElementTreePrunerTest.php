@@ -9,6 +9,7 @@ use Shopware\Core\Framework\ContentSystem\Hydration\DataContext\ContextType;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextDependencyAnalyzer;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\BroadcastDistributionConfig;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\ElementStyle;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
@@ -324,7 +325,7 @@ class ElementTreePrunerTest extends TestCase
         static::assertSame(['card'], array_keys($pruned->slots));
         $keptContainer = $pruned->slots['card'][0];
         static::assertSame('container', $keptContainer->id);
-        static::assertSame(['price'], array_map(static fn ($child) => $child->id, $keptContainer->slots['content']));
+        static::assertSame(['price'], array_map(static fn (StoredElement $child): string => $child->id, $keptContainer->slots['content']));
     }
 
     #[TestDox('keeps the ancestors the repeated slot owner takes its own collection from')]

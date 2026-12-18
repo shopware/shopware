@@ -225,7 +225,7 @@ class McpToolAnalysisCompilerPassTest extends TestCase
 
         static::assertSame(['McpAnalysisTestNameLessTool'], $container->getParameter('shopware.mcp.tool_names'));
         static::assertSame(
-            ['McpAnalysisTestNameLessTool' => [['privilege' => 'system_config:read', 'entityParam' => null, 'operations' => [], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null]]],
+            ['McpAnalysisTestNameLessTool' => [['privilege' => 'system_config:read', 'entityParam' => null, 'operations' => [], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null, 'modeArgument' => null]]],
             $container->getParameter('shopware.mcp.tool_privilege_rules'),
             'the SDK names an invokable tool without a name after its class, so its privileges are enforced under that name',
         );
@@ -243,8 +243,8 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         (new McpToolAnalysisCompilerPass())->process($container);
 
         $rules = [
-            ['privilege' => 'order:read', 'entityParam' => null, 'operations' => [], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null],
-            ['privilege' => 'order:update', 'entityParam' => null, 'operations' => [], 'whenArgument' => 'orderId', 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null],
+            ['privilege' => 'order:read', 'entityParam' => null, 'operations' => [], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null, 'modeArgument' => null],
+            ['privilege' => 'order:update', 'entityParam' => null, 'operations' => [], 'whenArgument' => 'orderId', 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null, 'modeArgument' => null],
         ];
 
         static::assertSame(['my-analysis-method-tool', 'exportOrders'], $container->getParameter('shopware.mcp.tool_names'));

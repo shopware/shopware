@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Adapter\SecretStore;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\SecretStore\SecretCipher;
@@ -59,12 +60,49 @@ class SecretStoreTest extends TestCase
         $store->get('test', 'bob');
     }
 
-    public function testInvalidOwnerIsRejectedBeforePersistence(): void
+    #[DataProvider('invalidIdentifiers')]
+    public function testInvalidIdentifiersAreRejectedBeforePersistence(string $purpose, string $owner): void
     {
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->never())->method('executeStatement');
         $store = new SecretStore($connection, new SecretCipher(random_bytes(32)));
-        $this->expectException(AdapterException::class);
-        $store->put('test', str_repeat('x', 129), 'secret');
+        $this->expectExceptionObject(AdapterException::invalidSecretIdentifier());
+        $store->put($purpose, $owner, 'secret');
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidIdentifiers(): iterable
+    {
+        yield 'empty purpose' => ['', 'alice'];
+        yield 'empty owner' => ['test', ''];
+        yield 'oversized purpose' => [str_repeat('x', 129), 'alice'];
+        yield 'oversized owner' => ['test', str_repeat('x', 129)];
+        yield 'non-ASCII purpose' => ['tést', 'alice'];
+        yield 'non-ASCII owner' => ['test', 'älice'];
+        yield 'trailing space' => ['test', 'alice '];
+        yield 'embedded NUL' => ["test\0value", 'alice'];
+        yield 'trailing newline' => ['test', "alice\n"];
+        yield 'invalid byte' => ["\xff", 'alice'];
+        yield 'punctuation outside the allowlist' => ['test', 'alice/bob'];
+    }
+
+    public function testReadRejectsWhitespaceBeforeQuerying(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('fetchAssociative');
+        $store = new SecretStore($connection, new SecretCipher(random_bytes(32)));
+        $this->expectExceptionObject(AdapterException::invalidSecretIdentifier());
+        $store->get('test', "a\tb");
+    }
+
+    public function testDeleteRejectsNonAsciiPurposeBeforeQuerying(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('delete');
+        $store = new SecretStore($connection, new SecretCipher(random_bytes(32)));
+        $this->expectExceptionObject(AdapterException::invalidSecretIdentifier());
+        $store->delete('tést', 'alice');
     }
 }

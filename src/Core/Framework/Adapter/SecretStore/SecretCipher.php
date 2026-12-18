@@ -28,6 +28,11 @@ final class SecretCipher
         #[\SensitiveParameter]
         ?string $current = null,
     ) {
+        if (!\function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_encrypt')
+            || !\function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_decrypt')) {
+            throw AdapterException::secretEncryptionUnavailable();
+        }
+
         $this->currentId = $this->register($current === null ? $appSecret : $this->decode($current));
     }
 

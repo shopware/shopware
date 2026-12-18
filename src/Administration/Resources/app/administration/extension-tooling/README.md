@@ -395,6 +395,8 @@ A new usage fails until you fix it, assert it, or run the update again.
 A full run without filters fails on usages the baseline lists that no spec needs anymore;
 fix a usage, then run the update again to drop it.
 Deprecations the Administration's own baseline lists are its own debt: they pass and stay out of yours.
+Run each Jest config on its own: in Jest `projects`, every project checks against the baseline of the config loaded last,
+and neither the update nor the check for usages no spec needs runs.
 
 A run split with `--shard` cannot tell such a usage from one that another shard needs, so a shard skips that check.
 To check across the shards, let each passing shard write the usages it needed to `DEPRECATION_BASELINE_SHARD_DIRECTORY`,

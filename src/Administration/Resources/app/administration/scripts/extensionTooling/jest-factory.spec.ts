@@ -382,35 +382,35 @@ describe('extension-tooling jest factory', () => {
         });
 
         /**
-         * The Jest workers of one process check against one baseline, so `projects` cannot mix two.
+         * A config that imports the bridge, whose default export builds the config of the bridge's folder, and passes
+         * its own `rootDir` checks against its own baseline.
          * @characterization
          */
-        it('refuses a second config with another baseline in the same process', () => {
+        it('hands the workers the baseline of the config built last in the process', () => {
+            const otherRoot = path.join(extensionRoot, 'other');
             const probeScript = [
                 `const { shopwareAdminJest } = await import(${JSON.stringify(pathToFileURL(factoryPath).href)});`,
                 'shopwareAdminJest({ rootDir: process.argv[1] });',
                 'shopwareAdminJest({ rootDir: process.argv[2] });',
+                'process.stdout.write(process.env.SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE);',
             ].join('\n');
-            const buildTwoConfigs = (secondRoot: string) =>
-                execFileSync(
-                    process.execPath,
-                    [
-                        '--input-type=module',
-                        '-e',
-                        probeScript,
-                        extensionRoot,
-                        secondRoot,
-                    ],
-                    {
-                        encoding: 'utf8',
-                        stdio: ['ignore', 'pipe', 'pipe'],
-                    },
-                );
 
-            expect(() => buildTwoConfigs(extensionRoot)).not.toThrow();
-            expect(() => buildTwoConfigs(path.join(extensionRoot, 'other'))).toThrow(
-                `shopwareAdminJest() built configs with different deprecation baselines in one process: ${baselinePath} and`,
+            const workerBaseline = execFileSync(
+                process.execPath,
+                [
+                    '--input-type=module',
+                    '-e',
+                    probeScript,
+                    extensionRoot,
+                    otherRoot,
+                ],
+                {
+                    encoding: 'utf8',
+                    stdio: ['ignore', 'pipe', 'pipe'],
+                },
             );
+
+            expect(workerBaseline).toBe(path.join(otherRoot, '.shopware-admin-deprecation-baseline.json'));
         });
 
         /** @characterization */

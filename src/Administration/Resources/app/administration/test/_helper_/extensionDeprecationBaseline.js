@@ -14,10 +14,6 @@ const EXTENSION_DEPRECATION_BASELINE_FILE = '.shopware-admin-deprecation-baselin
 const PATH_VARIABLE = 'SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE';
 const UPDATE_COMMAND_VARIABLE = 'SHOPWARE_ADMIN_EXTENSION_DEPRECATION_UPDATE_COMMAND';
 
-// The baseline the first config of this process chose. The workers read one variable, so every config must agree.
-let hasChosenBaseline = false;
-let chosenBaselinePath;
-
 /**
  * The deprecation baseline of the extension whose specs run from `rootDir`, also before an update run creates its
  * file: until then it lists nothing. Undefined for the Administration itself, which keeps
@@ -41,8 +37,9 @@ function findExtensionDeprecationBaseline(rootDir, administrationRoot) {
 
 /**
  * Tells the Jest workers started afterwards which extension baseline applies, or that none does, and the command
- * whose update run rewrites it, for the failures that point to it. Throws when another config of the same process,
- * for example in `projects`, chose another baseline, since the workers can check against only one.
+ * whose update run rewrites it, for the failures that point to it. The config built last in the process wins, as
+ * when a config imports the bridge, whose default export builds the bridge folder's config, and passes its own
+ * `rootDir`.
  *
  * @private
  * @param {string | undefined} baselinePath
@@ -52,17 +49,6 @@ function findExtensionDeprecationBaseline(rootDir, administrationRoot) {
  * useExtensionDeprecationBaseline(baselinePath, 'composer admin:test-extensions -- --only=<extension>');
  */
 function useExtensionDeprecationBaseline(baselinePath, updateCommand) {
-    if (hasChosenBaseline && baselinePath !== chosenBaselinePath) {
-        throw new Error(
-            'shopwareAdminJest() built configs with different deprecation baselines in one process: ' +
-                `${chosenBaselinePath ?? "the Administration's own"} and ${baselinePath ?? "the Administration's own"}. ` +
-                'Their Jest workers can check against only one, so run each config on its own instead of in `projects`.',
-        );
-    }
-
-    hasChosenBaseline = true;
-    chosenBaselinePath = baselinePath;
-
     if (baselinePath) {
         process.env[PATH_VARIABLE] = baselinePath;
         process.env[UPDATE_COMMAND_VARIABLE] = updateCommand;

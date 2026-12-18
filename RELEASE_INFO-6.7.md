@@ -1298,6 +1298,12 @@ The core no longer renders it, and extensions have to be adjusted:
 
 ## Storefront
 
+### Wishlist page accepts a `limit` parameter
+
+The wishlist page and its pagination now read the number of products per page from the `limit` query parameter, for example `/wishlist?limit=48&p=2`.
+Without a valid `limit`, the page keeps showing 24 products.
+Values above `shopware.api.store.max_limit` (default `100`) are capped.
+
 ### Storefront sliders respect reduced motion
 
 Image and product sliders and image galleries skip slide animations and disable automatic rotation for shoppers who prefer reduced motion.

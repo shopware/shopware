@@ -787,6 +787,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(GenericPageLoader::class),
             service(LoadWishlistRoute::class),
             service('event_dispatcher'),
+            param('shopware.api.store.max_limit'),
         ]);
 
     $services->set(GuestWishlistPageLoader::class)

@@ -61,10 +61,6 @@ class EntityAggregateTool extends McpToolResponse
             return $this->unknownEntityResult($this->registry, $entity);
         }
 
-        if ($error = $this->requirePrivilegeResult($context, $entity . ':read')) {
-            return $error;
-        }
-
         $definition = $this->registry->getByEntityName($entity);
         $repository = $this->registry->getRepository($entity);
 

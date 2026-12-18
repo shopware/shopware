@@ -27,7 +27,7 @@ use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 )]
 #[McpToolDependsOn('shopware-entity-schema')]
 #[McpToolGroup('entity')]
-#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'])]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
 class EntityUpsertTool extends McpToolResponse
 {
     /**
@@ -62,31 +62,6 @@ class EntityUpsertTool extends McpToolResponse
 
         if (!\array_is_list($data)) {
             $data = [$data];
-        }
-
-        $needsCreate = false;
-        $needsUpdate = false;
-        foreach ($data as $item) {
-            if (isset($item['id'])) {
-                $needsUpdate = true;
-            } else {
-                $needsCreate = true;
-            }
-        }
-
-        $privileges = [];
-        if ($needsCreate) {
-            $privileges[] = $entity . ':create';
-        }
-        if ($needsUpdate) {
-            $privileges[] = $entity . ':update';
-        }
-        if ($privileges === []) {
-            $privileges[] = $entity . ':create';
-        }
-
-        if ($error = $this->requirePrivilegeResult($context, ...$privileges)) {
-            return $error;
         }
 
         // Before the dry run, so a dry run and a write reject the same payloads and nothing is written for either.

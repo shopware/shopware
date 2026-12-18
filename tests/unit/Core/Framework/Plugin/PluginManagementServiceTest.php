@@ -225,32 +225,8 @@ class PluginManagementServiceTest extends TestCase
         $pluginManagementService->deletePlugin($plugin, Context::createDefaultContext());
     }
 
-    public function testDeleteRejectsNullPath(): void
-    {
-        $fs = $this->createMock(Filesystem::class);
-        $fs->expects($this->never())->method('remove');
-
-        $pluginManagementService = new PluginManagementService(
-            '/var/www/shopware',
-            static::createStub(PluginZipDetector::class),
-            static::createStub(ExtensionExtractor::class),
-            static::createStub(PluginService::class),
-            $fs,
-            static::createStub(CacheClearer::class),
-            new Client(['handler' => new MockHandler()]),
-            static::createStub(EventDispatcherInterface::class)
-        );
-
-        $plugin = new PluginEntity();
-        $plugin->setManagedByComposer(false);
-        $plugin->setName('Test');
-
-        $this->expectExceptionObject(PluginException::cannotDeleteInvalidPath('Test'));
-        $pluginManagementService->deletePlugin($plugin, Context::createDefaultContext());
-    }
-
     #[DataProvider('invalidPluginPathProvider')]
-    public function testDeleteRejectsInvalidPath(string $path): void
+    public function testDeleteRejectsInvalidPath(?string $path): void
     {
         $fs = $this->createMock(Filesystem::class);
         $fs->expects($this->never())->method('remove');
@@ -268,7 +244,9 @@ class PluginManagementServiceTest extends TestCase
 
         $plugin = new PluginEntity();
         $plugin->setManagedByComposer(false);
-        $plugin->setPath($path);
+        if ($path !== null) {
+            $plugin->setPath($path);
+        }
         $plugin->setName('Test');
 
         $this->expectExceptionObject(PluginException::cannotDeleteInvalidPath('Test'));
@@ -277,6 +255,7 @@ class PluginManagementServiceTest extends TestCase
 
     public static function invalidPluginPathProvider(): \Generator
     {
+        yield 'null path' => [null];
         yield 'empty path' => [''];
         yield 'whitespace-only path' => ['   '];
         yield 'current directory resolving to project root' => ['.'];

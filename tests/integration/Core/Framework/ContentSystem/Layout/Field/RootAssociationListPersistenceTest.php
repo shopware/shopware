@@ -12,12 +12,15 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\Validator\Constraints\NotNull;
+use Symfony\Component\Validator\ConstraintViolationInterface;
 
 /**
  * The `rootAssociations` field of `content_layout` through the real DAL: the list round-trips, a missing or
@@ -76,14 +79,39 @@ class RootAssociationListPersistenceTest extends TestCase
         $this->repository()->create([[...$this->layout(), 'rootAssociations' => []]], $context);
         $update = [['id' => $this->ids->get('layout'), 'rootAssociations' => ['manufacturer']]];
 
-        WriteViolations::assertRejectedAt(
-            ['/0/rootAssociations' => null],
-            fn (): mixed => $context->scope(Context::USER_SCOPE, fn (Context $userScope): EntityWrittenContainerEvent => $this->repository()->update($update, $userScope)),
-        );
+        // The DAL raises a write-protection violation without a code, so the refusal is pinned by its pointer and
+        // by the message that names the scope it saw and the scopes it requires.
+        try {
+            $context->scope(Context::USER_SCOPE, fn (Context $userScope): EntityWrittenContainerEvent => $this->repository()->update($update, $userScope));
+            static::fail('Expected the write in the user scope to be rejected.');
+        } catch (WriteException $exception) {
+            $violations = array_map(
+                static fn (\Throwable $inner): array => $inner instanceof WriteConstraintViolationException
+                    ? array_map(static fn (ConstraintViolationInterface $violation): array => [$inner->getPath() . $violation->getPropertyPath(), $violation->getCode(), (string) $violation->getMessage()], iterator_to_array($inner->getViolations()))
+                    : [],
+                $exception->getExceptions(),
+            );
+            static::assertSame(
+                [[['/0/rootAssociations', null, \sprintf('This field is write-protected. (Got: "%s" scope and "%s or %s" is required)', Context::USER_SCOPE, LayoutRevisionService::WRITE_SCOPE, Context::SYSTEM_SCOPE)]]],
+                $violations,
+            );
+        }
+
+        static::assertSame([], $this->reload()->getRootAssociations());
 
         WriteViolations::assertAccepted(
             fn (): mixed => $context->scope(LayoutRevisionService::WRITE_SCOPE, fn (Context $writeScope): EntityWrittenContainerEvent => $this->repository()->update($update, $writeScope)),
         );
+
+        static::assertSame(['manufacturer'], $this->reload()->getRootAssociations());
+    }
+
+    private function reload(): ContentLayoutEntity
+    {
+        $layout = $this->repository()->search(new Criteria([$this->ids->get('layout')]), Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(ContentLayoutEntity::class, $layout);
+
+        return $layout;
     }
 
     /**

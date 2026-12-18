@@ -44,7 +44,7 @@ class LayoutGateTest extends TestCase
     public function testResolvabilityPassesStoredTreeWithProvidedRootContext(): void
     {
         $report = new DiagnosticsReport([]);
-        $tree = $this->tree();
+        $tree = new StoredTree($this->tree(), 'product', ['manufacturer']);
         $rootContext = [new ProvidedContext(
             contextKey: 'product',
             fqcn: StoredElement::class,
@@ -56,12 +56,12 @@ class LayoutGateTest extends TestCase
         $diagnostics = static::createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->once())
             ->method('analyze')
-            ->with(static::equalTo(new StoredTree($tree, 'product', [])), static::identicalTo($rootContext), false)
+            ->with(static::identicalTo($tree), static::identicalTo($rootContext), false)
             ->willReturn(new LayoutAnalysis($report, []));
 
         $gate = new LayoutGate($diagnostics);
 
-        static::assertSame($report, $gate->resolvability($tree, $rootContext, 'product'));
+        static::assertSame($report, $gate->resolvability($tree, $rootContext));
     }
 
     #[TestDox('hands an empty tree to the diagnostics pass unconverted')]
@@ -85,18 +85,18 @@ class LayoutGateTest extends TestCase
     public function testResolvabilityPassesEmptyRootContext(): void
     {
         $report = new DiagnosticsReport([]);
-        $tree = $this->tree();
+        $tree = new StoredTree($this->tree(), 'header', []);
         $rootContext = [];
 
         $diagnostics = static::createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->once())
             ->method('analyze')
-            ->with(static::equalTo(new StoredTree($tree, 'header', [])), static::identicalTo($rootContext), false)
+            ->with(static::identicalTo($tree), static::identicalTo($rootContext), false)
             ->willReturn(new LayoutAnalysis($report, []));
 
         $gate = new LayoutGate($diagnostics);
 
-        static::assertSame($report, $gate->resolvability($tree, $rootContext, 'header'));
+        static::assertSame($report, $gate->resolvability($tree, $rootContext));
     }
 
     /**

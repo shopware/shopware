@@ -14,7 +14,10 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationList;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Validation\LayoutGate;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -26,6 +29,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
@@ -426,6 +430,134 @@ class ContentLayoutWriteValidatorTest extends TestCase
         static::assertSame('renamed', $stored->getName());
     }
 
+    #[TestDox('stores root associations that resolve against the product root source: one segment, nested, and through a many-to-many association')]
+    public function testAcceptsRootAssociationsThatResolve(): void
+    {
+        $context = Context::createDefaultContext();
+        $layoutId = $this->ids->get('layout');
+
+        $this->repository()->create([[...$this->layout('product', TestElementTypeLoader::RESOLVABLE, $layoutId), 'rootAssociations' => ['manufacturer', 'manufacturer.media', 'categories.media']]], $context);
+
+        static::assertSame(['manufacturer', 'manufacturer.media', 'categories.media'], $this->storedRootAssociations($layoutId));
+    }
+
+    #[TestDox('rejects created root associations with an unknown segment or a scalar field segment at their list index')]
+    public function testRejectsUnresolvableRootAssociationsOnCreation(): void
+    {
+        $layoutId = $this->ids->get('layout');
+
+        WriteViolations::assertRejectedAt(
+            [
+                '/0/rootAssociations/1' => ContentSystemException::ROOT_ASSOCIATION_UNRESOLVABLE,
+                '/0/rootAssociations/2' => ContentSystemException::ROOT_ASSOCIATION_UNRESOLVABLE,
+                '/0/rootAssociations/3' => ContentSystemException::ROOT_ASSOCIATION_UNRESOLVABLE,
+            ],
+            fn (): EntityWrittenContainerEvent => $this->repository()->create(
+                [[...$this->layout('product', TestElementTypeLoader::RESOLVABLE, $layoutId), 'rootAssociations' => ['manufacturer', 'noSuchAssociation', 'name', 'manufacturer.name']]],
+                Context::createDefaultContext(),
+            ),
+        );
+
+        static::assertNull($this->repository()->searchIds(new Criteria([$layoutId]), Context::createDefaultContext())->firstId());
+    }
+
+    /**
+     * @param array<array-key, mixed>|string $rootAssociations
+     */
+    #[TestDox('refuses a DAL write of root associations that are $_dataName')]
+    #[DataProvider('malformedRootAssociationsProvider')]
+    public function testRefusesMalformedRootAssociationsOnADalWrite(array|string $rootAssociations, string $propertyPath): void
+    {
+        $context = Context::createDefaultContext();
+        $layoutId = $this->ids->get('layout');
+        $this->repository()->create([$this->layout('product', TestElementTypeLoader::RESOLVABLE, $layoutId)], $context);
+
+        WriteViolations::assertRejectedAt(
+            [$propertyPath => RootAssociationList::INVALID_ERROR],
+            fn (): EntityWrittenContainerEvent => $this->repository()->update([['id' => $layoutId, 'rootAssociations' => $rootAssociations]], $context),
+        );
+        static::assertSame([], $this->storedRootAssociations($layoutId));
+    }
+
+    /**
+     * @return iterable<string, array{array<array-key, mixed>|string, string}>
+     */
+    public static function malformedRootAssociationsProvider(): iterable
+    {
+        yield 'a string instead of a list' => ['manufacturer', '/0/rootAssociations'];
+        yield 'a string-keyed map instead of a list' => [['first' => 'manufacturer'], '/0/rootAssociations'];
+        yield 'a list holding a non-string entry' => [['manufacturer', 5], '/0/rootAssociations/1'];
+        yield 'a list holding an empty string' => [['manufacturer', ''], '/0/rootAssociations/1'];
+        yield 'a list holding a path with an empty segment' => [['manufacturer', 'manufacturer.'], '/0/rootAssociations/1'];
+    }
+
+    #[TestDox('judges root associations an update adds against the stored $rootSource root source')]
+    #[DataProvider('storedRootSourceProvider')]
+    public function testJudgesAddedRootAssociationsAgainstTheStoredRootSource(string $rootSource, ?string $expectedCode): void
+    {
+        $context = Context::createDefaultContext();
+        $layoutId = $this->ids->get('layout');
+        $this->repository()->create([$this->layout($rootSource, TestElementTypeLoader::RESOLVABLE, $layoutId)], $context);
+        $update = fn (): EntityWrittenContainerEvent => $this->repository()->update([['id' => $layoutId, 'rootAssociations' => ['manufacturer']]], $context);
+
+        if ($expectedCode === null) {
+            WriteViolations::assertAccepted($update);
+            static::assertSame(['manufacturer'], $this->storedRootAssociations($layoutId));
+
+            return;
+        }
+
+        WriteViolations::assertRejectedAt(['/0/rootAssociations/0' => $expectedCode], $update);
+        static::assertSame([], $this->storedRootAssociations($layoutId));
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function storedRootSourceProvider(): iterable
+    {
+        yield 'product, which has a manufacturer' => ['product', null];
+        yield 'category, which has none' => ['category', ContentSystemException::ROOT_ASSOCIATION_UNRESOLVABLE];
+    }
+
+    #[TestDox('accepts a DAL update that keeps a stored root association that no longer resolves and rejects one that adds an unresolvable path')]
+    public function testKeepsAStoredRootAssociationThatNoLongerResolvesOnADalWrite(): void
+    {
+        $context = Context::createDefaultContext();
+        $layoutId = $this->ids->get('layout');
+        $this->repository()->create([$this->layout('product', TestElementTypeLoader::RESOLVABLE, $layoutId)], $context);
+        $this->storeRootAssociationsBypassingTheGate($layoutId, ['gone', 'manufacturer']);
+
+        WriteViolations::assertAccepted(
+            fn (): EntityWrittenContainerEvent => $this->repository()->update([['id' => $layoutId, 'rootAssociations' => ['gone', 'manufacturer', 'media']]], $context),
+        );
+        static::assertSame(['gone', 'manufacturer', 'media'], $this->storedRootAssociations($layoutId));
+
+        WriteViolations::assertRejectedAt(
+            ['/0/rootAssociations/1' => ContentSystemException::ROOT_ASSOCIATION_UNRESOLVABLE],
+            fn (): EntityWrittenContainerEvent => $this->repository()->update([['id' => $layoutId, 'rootAssociations' => ['gone', 'bogus']]], $context),
+        );
+    }
+
+    #[TestDox('accepts a layout write action row that keeps a stored root association that no longer resolves and rejects one that adds an unresolvable path')]
+    public function testKeepsAStoredRootAssociationThatNoLongerResolvesOnALayoutWriteActionRow(): void
+    {
+        $context = Context::createDefaultContext();
+        $layoutId = $this->ids->get('layout');
+        $this->repository()->create([$this->layout('product', TestElementTypeLoader::RESOLVABLE, $layoutId)], $context);
+        $this->storeRootAssociationsBypassingTheGate($layoutId, ['gone']);
+        $revisions = $this->revisionService();
+
+        $revisions->write([$this->writeRow($layoutId, $revisions->liveRevisionId($layoutId), ['gone', 'manufacturer'])], $context);
+        static::assertSame(['gone', 'manufacturer'], $this->storedRootAssociations($layoutId));
+
+        WriteViolations::assertRejected(
+            [ContentSystemException::ROOT_ASSOCIATION_UNRESOLVABLE],
+            fn (): array => $revisions->write([$this->writeRow($layoutId, $revisions->liveRevisionId($layoutId), ['gone', 'manufacturer', 'bogus'])], $context),
+        );
+        static::assertSame(['gone', 'manufacturer'], $this->storedRootAssociations($layoutId));
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>, string}>
      */
@@ -500,6 +632,54 @@ class ContentLayoutWriteValidatorTest extends TestCase
             ],
             WriteContext::createFromContext($context)
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function storedRootAssociations(string $layoutId): array
+    {
+        $layout = $this->repository()->search(new Criteria([$layoutId]), Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(ContentLayoutEntity::class, $layout);
+
+        return $layout->getRootAssociations();
+    }
+
+    /**
+     * Stands in for a stored path that stopped resolving, for example after the plugin that added its association
+     * was uninstalled.
+     *
+     * @param list<string> $rootAssociations
+     */
+    private function storeRootAssociationsBypassingTheGate(string $layoutId, array $rootAssociations): void
+    {
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE `content_layout` SET `root_associations` = :rootAssociations WHERE `id` = :id',
+            ['rootAssociations' => Json::encode($rootAssociations), 'id' => Uuid::fromHexToBytes($layoutId)]
+        );
+    }
+
+    /**
+     * A row of the layout write action that keeps the stored tree and writes the given root associations.
+     *
+     * @param list<string> $rootAssociations
+     *
+     * @return array{id: string, expectedHeadRevisionId: string, layout: StoredTree, fields: array<string, mixed>}
+     */
+    private function writeRow(string $layoutId, string $expectedHeadRevisionId, array $rootAssociations): array
+    {
+        $layout = $this->repository()->search(new Criteria([$layoutId]), Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(ContentLayoutEntity::class, $layout);
+
+        return ['id' => $layoutId, 'expectedHeadRevisionId' => $expectedHeadRevisionId, 'layout' => new StoredTree($layout->getLayout(), null, $rootAssociations), 'fields' => []];
+    }
+
+    private function revisionService(): LayoutRevisionService
+    {
+        $service = $this->getContainer()->get(LayoutRevisionService::class);
+        static::assertInstanceOf(LayoutRevisionService::class, $service);
+
+        return $service;
     }
 
     private function writer(): EntityWriter

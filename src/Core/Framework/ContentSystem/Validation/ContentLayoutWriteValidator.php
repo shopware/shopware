@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValida
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Validator\ConstraintViolation;
@@ -23,10 +24,11 @@ use Symfony\Component\Validator\ConstraintViolationList;
 /**
  * The single ordered content_layout write gate: well-formedness on the decoded tree, then membership of the
  * record's root source in the registry, then resolvability of the tree against that source's root-ambient context,
- * then admissibility of the tree's data mappings against that same source.
+ * then admissibility of the tree's data mappings against that same source, then resolvability of the root
+ * associations the batch adds to the record against that same source.
  * Each layout record gets one verdict, on its state after the whole batch: the tree behind the layout value the
- * batch writes for the record, if it writes one, judged against its resulting root source, the created value or
- * else the stored one.
+ * batch writes for the record, if it writes one, and the root associations it writes, if it writes them, judged
+ * against its resulting root source, the created value or else the stored one.
  * The per-step rationale is inline in validateRecord().
  *
  * The tree is not decoded here: the gate judges the tree the layout field serializer memoized while encoding the
@@ -71,7 +73,7 @@ class ContentLayoutWriteValidator implements EventSubscriberInterface
 
         $rows = $this->writeOutcome->resultingRows(
             $event->getCommandsForEntity(ContentLayoutDefinition::ENTITY_NAME),
-            [ContentLayoutDefinition::ROOT_SOURCE_FIELD, ContentLayoutDefinition::LAYOUT_FIELD]
+            [ContentLayoutDefinition::ROOT_SOURCE_FIELD, ContentLayoutDefinition::LAYOUT_FIELD, ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD]
         );
 
         foreach ($rows as $row) {
@@ -111,7 +113,10 @@ class ContentLayoutWriteValidator implements EventSubscriberInterface
         // edit whose stored source reads null), so folding intrinsic out of step 1 to reuse this report would
         // entangle the three steps to spare one analyze() pass on a bounded admin write.
         if ($tree !== null && \is_string($rootSource)) {
-            $report = $this->gate->resolvability($tree->roots, $this->rootSourceRegistry->resolve($rootSource, $context), $rootSource);
+            $report = $this->gate->resolvability(
+                new StoredTree($tree->roots, $rootSource, $this->resultingRootAssociations($row)),
+                $this->rootSourceRegistry->resolve($rootSource, $context),
+            );
             $violations->addAll($this->violationMapper->toConstraintViolationList($report->bindingErrors()));
 
             // Step 4: admissibility of every stored data mapping against that same root source. It runs here
@@ -119,7 +124,75 @@ class ContentLayoutWriteValidator implements EventSubscriberInterface
             $violations->addAll($this->mappingValidator->validate($tree->roots, $rootSource));
         }
 
+        // Step 5: resolvability of the root associations the write adds against that same root source, also
+        // without a tree and without a root source, against which no path resolves.
+        $violations->addAll($this->unresolvableAddedRootAssociations($row, \is_string($rootSource) ? $rootSource : null));
+
         $this->collect($event, $row, $violations);
+    }
+
+    /**
+     * A violation on `/rootAssociations/{index}` for each path the written list holds that the stored list does not
+     * and that does not resolve. A stored path is never judged, so a write that keeps a path that no longer resolves
+     * passes; on create the stored list is empty, so every path is judged.
+     */
+    private function unresolvableAddedRootAssociations(OutcomeRow $row, ?string $rootSource): ConstraintViolationList
+    {
+        $violations = new ConstraintViolationList();
+
+        if (!$row->payloadContainsAny(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD)) {
+            return $violations;
+        }
+
+        $written = $this->decodeRootAssociations($row->getPayloadValue(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD));
+        $stored = $row->getStoredValue(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD);
+        $added = array_values(array_diff($written, $stored === null ? [] : $this->decodeRootAssociations($stored)));
+        $unresolvable = $this->rootAssociationResolver->unresolvable($rootSource, $added);
+
+        foreach ($written as $index => $path) {
+            if (\in_array($path, $unresolvable, true)) {
+                $violations->add(ContentSystemException::rootAssociationUnresolvableViolation($path, $rootSource, '/rootAssociations/' . $index));
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function resultingRootAssociations(OutcomeRow $row): array
+    {
+        $resulting = $row->getResultingValue(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD);
+
+        return $resulting === null ? [] : $this->decodeRootAssociations($resulting);
+    }
+
+    /**
+     * Decodes a `root_associations` column value; the field serializer wrote it from a validated list.
+     *
+     * @return list<string>
+     */
+    private function decodeRootAssociations(mixed $json): array
+    {
+        if (!\is_string($json)) {
+            throw ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'string', get_debug_type($json));
+        }
+
+        if (str_starts_with(ltrim($json), '{')) {
+            throw ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'list of association paths', 'object');
+        }
+
+        $paths = [];
+        foreach (Json::decodeToList($json, allowEmpty: false) as $path) {
+            if (!\is_string($path)) {
+                throw ContentSystemException::invalidFieldValueType(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, 'list of association paths', get_debug_type($path));
+            }
+
+            $paths[] = $path;
+        }
+
+        return $paths;
     }
 
     /**

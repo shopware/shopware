@@ -53,6 +53,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValida
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\UtilException;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
@@ -99,13 +100,13 @@ class ContentLayoutWriteValidatorTest extends TestCase
         static::assertCount(0, $event->getExceptions()->getExceptions());
     }
 
-    #[TestDox('resolves a layout-only edit against the stored root source of the write outcome')]
+    #[TestDox('resolves a layout-only edit against the stored root source and root associations of the write outcome')]
     public function testLayoutOnlyEditResolvesAgainstStoredRootSource(): void
     {
         $gate = $this->createMock(LayoutGate::class);
         $gate->method('wellFormedness')->willReturn(new DiagnosticsReport([]));
         $gate->expects($this->once())->method('resolvability')
-            ->with(static::anything(), static::anything(), 'category')
+            ->with(static::equalTo(new StoredTree($this->tree()->roots, 'category', ['manufacturer'])), static::anything())
             ->willReturn(new DiagnosticsReport([]));
 
         $registry = static::createStub(RootSourceRegistry::class);
@@ -113,7 +114,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
         $registry->method('resolve')->willReturn([]);
 
         $command = $this->layoutUpdate(['layout' => self::STORED_LAYOUT]);
-        $validator = $this->validator($gate, $registry, $this->storedRecord($command, 'category'));
+        $validator = $this->validator($gate, $registry, $this->storedRecord($command, 'category', rootAssociations: '["manufacturer"]'));
 
         $event = $this->event([$command]);
         $validator->preValidate($event);
@@ -136,7 +137,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
         $gate = $this->createMock(LayoutGate::class);
         $gate->method('wellFormedness')->willReturn(new DiagnosticsReport([]));
         $gate->expects($this->once())->method('resolvability')
-            ->with($resultingTree->roots, static::anything(), 'product')
+            ->with(static::equalTo(new StoredTree($resultingTree->roots, 'product', [])), static::anything())
             ->willReturn(new DiagnosticsReport([new Violation(ViolationCode::UnresolvedRequired, 'el-resulting', 'target', 'unresolved')]));
 
         $write = WriteContext::createFromContext(Context::createDefaultContext());
@@ -413,33 +414,145 @@ class ContentLayoutWriteValidatorTest extends TestCase
         static::assertSame(ContentSystemException::UNKNOWN_ROOT_SOURCE, $violation->getCode());
     }
 
+    #[DataProvider('rootSourcesWithoutAnEntityProvider')]
+    #[TestDox('rejects a root association created against $_dataName on its list index')]
+    public function testRejectsARootAssociationCreatedAgainstARootSourceWithoutAnEntity(string $rootSource): void
+    {
+        $registry = static::createStub(RootSourceRegistry::class);
+        $registry->method('knownRootSources')->willReturn(['product', $rootSource]);
+        $registry->method('entityRootSources')->willReturn(['product']);
+        $validator = $this->validator(registry: $registry);
+
+        $event = $this->event([$this->layoutCreate(['root_source' => $rootSource, 'root_associations' => '["manufacturer"]'])]);
+        $validator->preValidate($event);
+
+        $violation = $this->onlyViolation($event);
+        static::assertSame(ContentSystemException::ROOT_ASSOCIATION_UNRESOLVABLE, $violation->getCode());
+        static::assertSame('/rootAssociations/0', $violation->getPropertyPath());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function rootSourcesWithoutAnEntityProvider(): iterable
+    {
+        yield 'the none root source' => ['none'];
+        yield 'a section root source' => ['header'];
+    }
+
+    #[TestDox('rejects a root association added to a stored layout without a root source')]
+    public function testRejectsARootAssociationAddedToALayoutWithoutARootSource(): void
+    {
+        $command = $this->layoutUpdate(['root_associations' => '["manufacturer"]']);
+        $validator = $this->validator(writeOutcome: $this->storedRecord($command, null, rootAssociations: '[]'));
+
+        $event = $this->event([$command]);
+        $validator->preValidate($event);
+
+        $violation = $this->onlyViolation($event);
+        static::assertSame(ContentSystemException::ROOT_ASSOCIATION_UNRESOLVABLE, $violation->getCode());
+        static::assertSame('/rootAssociations/0', $violation->getPropertyPath());
+    }
+
+    /**
+     * Against `none` no path resolves, so a violation on the stored path would show that it was judged.
+     */
+    #[TestDox('judges only the root associations a write adds, never one the stored list already holds')]
+    public function testJudgesOnlyTheRootAssociationsTheWriteAdds(): void
+    {
+        $command = $this->layoutUpdate(['root_associations' => '["stale","manufacturer"]']);
+        $validator = $this->validator(writeOutcome: $this->storedRecord($command, 'none', rootAssociations: '["stale"]'));
+
+        $event = $this->event([$command]);
+        $validator->preValidate($event);
+
+        $violation = $this->onlyViolation($event);
+        static::assertSame(ContentSystemException::ROOT_ASSOCIATION_UNRESOLVABLE, $violation->getCode());
+        static::assertSame('/rootAssociations/1', $violation->getPropertyPath());
+    }
+
+    #[TestDox('accepts a write that keeps only stored root associations, against a root source no path resolves for')]
+    public function testAcceptsAWriteKeepingOnlyStoredRootAssociations(): void
+    {
+        $command = $this->layoutUpdate(['root_associations' => '["stale"]']);
+        $validator = $this->validator(writeOutcome: $this->storedRecord($command, 'none', rootAssociations: '["stale","other"]'));
+
+        $event = $this->event([$command]);
+        $validator->preValidate($event);
+
+        static::assertCount(0, $event->getExceptions()->getExceptions());
+    }
+
+    /**
+     * @param class-string<\Throwable> $exception
+     */
+    #[DataProvider('undecodableStoredRootAssociationsProvider')]
+    #[TestDox('fails on a stored root associations value that is $_dataName instead of guessing an empty list')]
+    public function testFailsOnUndecodableStoredRootAssociations(string $stored, string $exception): void
+    {
+        $command = $this->layoutUpdate(['root_associations' => '["manufacturer"]']);
+        $validator = $this->validator(writeOutcome: $this->storedRecord($command, 'product', rootAssociations: $stored));
+
+        $this->expectException($exception);
+
+        $validator->preValidate($this->event([$command]));
+    }
+
+    /**
+     * @return iterable<string, array{string, class-string<\Throwable>}>
+     */
+    public static function undecodableStoredRootAssociationsProvider(): iterable
+    {
+        yield 'an empty JSON object' => ['{}', ContentSystemException::class];
+        yield 'an empty string' => ['', UtilException::class];
+    }
+
+    #[TestDox('rejects a creation with an unregistered root source on the root source alone, without judging its root associations')]
+    public function testUnregisteredRootSourceLeavesTheRootAssociationsUnjudged(): void
+    {
+        $validator = $this->validatorRejectingBeforeResolvability();
+
+        $event = $this->event([$this->layoutCreate(['root_source' => 'bogus', 'root_associations' => '["manufacturer"]'])]);
+        $validator->preValidate($event);
+
+        $violation = $this->onlyViolation($event);
+        static::assertSame(ContentSystemException::UNKNOWN_ROOT_SOURCE, $violation->getCode());
+        static::assertSame('/rootSource', $violation->getPropertyPath());
+    }
+
     private function validator(
         ?LayoutGate $gate = null,
         ?RootSourceRegistry $registry = null,
         ?WriteOutcome $writeOutcome = null,
     ): ContentLayoutWriteValidator {
         $gate ??= $this->cleanGate();
+        $registry ??= $this->registryKnowing(['product', 'category', 'none']);
 
         return new ContentLayoutWriteValidator(
             $gate,
             new ViolationConstraintMapper(),
             $this->admission($gate),
-            $registry ?? $this->registryKnowing(['product', 'category', 'none']),
+            $registry,
             $writeOutcome ?? new WriteOutcome(static::createStub(RowLoader::class)),
             $this->cleanMappingValidator(),
-            new RootAssociationResolver(static::createStub(RootSourceRegistry::class), static::createStub(DefinitionInstanceRegistry::class), static::createStub(SalesChannelDefinitionInstanceRegistry::class)),
+            new RootAssociationResolver($registry, static::createStub(DefinitionInstanceRegistry::class), static::createStub(SalesChannelDefinitionInstanceRegistry::class)),
         );
     }
 
     /**
-     * A write outcome over a database that stores the command's layout record with the given root source and
-     * layout value.
+     * A write outcome over a database that stores the command's layout record with the given root source, layout
+     * value and root associations value.
      */
-    private function storedRecord(WriteCommand $command, ?string $rootSource, ?string $layout = null): WriteOutcome
+    private function storedRecord(WriteCommand $command, ?string $rootSource, ?string $layout = null, ?string $rootAssociations = null): WriteOutcome
     {
         $rowLoader = static::createStub(RowLoader::class);
         $rowLoader->method('load')->willReturn([
-            [...$command->getPrimaryKey(), ContentLayoutDefinition::ROOT_SOURCE_FIELD => $rootSource, ContentLayoutDefinition::LAYOUT_FIELD => $layout],
+            [
+                ...$command->getPrimaryKey(),
+                ContentLayoutDefinition::ROOT_SOURCE_FIELD => $rootSource,
+                ContentLayoutDefinition::LAYOUT_FIELD => $layout,
+                ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD => $rootAssociations,
+            ],
         ]);
 
         return new WriteOutcome($rowLoader);

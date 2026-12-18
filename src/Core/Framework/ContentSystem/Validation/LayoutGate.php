@@ -34,7 +34,8 @@ class LayoutGate
     }
 
     /**
-     * Structural validity and validity of present wiring only — the persistence gate.
+     * Structural validity and validity of present wiring only — the persistence gate. Its callers hold only the
+     * forest, and intrinsic errors depend on no root source and no root associations, so the tree carries neither.
      *
      * @param list<StoredElement> $tree
      */
@@ -46,11 +47,10 @@ class LayoutGate
     /**
      * Full resolvability for a bound source's root context — the serving gate.
      *
-     * @param list<StoredElement> $tree
      * @param list<ProvidedContext> $providedRootContext
      */
-    public function resolvability(array $tree, array $providedRootContext, ?string $rootSource = null): DiagnosticsReport
+    public function resolvability(StoredTree $tree, array $providedRootContext): DiagnosticsReport
     {
-        return $this->diagnostics->analyze(new StoredTree($tree, $rootSource, []), $providedRootContext, reportMappingProblems: false)->report;
+        return $this->diagnostics->analyze($tree, $providedRootContext, reportMappingProblems: false)->report;
     }
 }

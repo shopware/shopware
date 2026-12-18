@@ -8,6 +8,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteContext;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
+use Shopware\Core\Framework\ContentSystem\Validation\ContentLayoutWriteValidator;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
@@ -197,6 +198,9 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
      * The forest to store, from either payload shape the write path carries: elements the caller already built,
      * which are taken as they are, and raw element arrays, which the codec decodes. A payload mixing the two is
      * not a shape the write path produces, and decode rejects it rather than guessing per entry.
+     *
+     * The tree carries no root source and no root associations: {@see encode()} sees only the `layout` value, and
+     * {@see ContentLayoutWriteValidator} reads both from the record's resulting row.
      *
      * @param array<array-key, mixed> $value
      */

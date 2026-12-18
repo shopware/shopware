@@ -105,6 +105,7 @@ class RemoteThumbnailLoader implements ResetInterface
                     'width' => (int) $size['width'],
                     'height' => (int) $size['height'],
                     'url' => $url,
+                    'aiOrigin' => $mediaEntity->has('aiOrigin') ? $mediaEntity->get('aiOrigin') : null,
                 ]);
 
                 $thumbnails->add($thumbnail);

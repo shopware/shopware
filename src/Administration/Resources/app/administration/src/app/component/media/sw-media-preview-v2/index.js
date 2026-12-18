@@ -26,7 +26,7 @@ export default {
 
     inject: ['repositoryFactory', 'feature'],
 
-    emits: ['click', 'media-preview-play'],
+    emits: ['click', 'media-preview-play', 'media-preview-load-error'],
 
     placeholderThumbnailsBasePath: '/administration/administration/static/img/media-preview/',
 
@@ -100,6 +100,15 @@ export default {
         },
 
         mediaIsPrivate: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
+
+        /**
+         * Hides the play button of a video or audio preview, for places that show the preview but cannot play it.
+         */
+        hidePlayButton: {
             type: Boolean,
             required: false,
             default: false,
@@ -209,6 +218,10 @@ export default {
             }
 
             if (this.isFile) {
+                if (this.mimeTypeGroup === 'video') {
+                    return this.getObjectUrlFromFile();
+                }
+
                 this.getDataUrlFromFile();
                 return this.dataUrl;
             }
@@ -333,6 +346,10 @@ export default {
 
     methods: {
         createdComponent() {
+            // Not reactive on purpose: the object URL is created while the preview URL is computed.
+            this.objectUrlFile = null;
+            this.objectUrl = '';
+
             this.fetchSourceIfNecessary();
             EventBus.on('sw-media-library-item-updated', this.onMediaLibraryItemUpdated);
         },
@@ -340,6 +357,7 @@ export default {
         beforeUnmountedComponent() {
             EventBus.off('sw-media-library-item-updated', this.onMediaLibraryItemUpdated);
             this.releaseCaptionTracks();
+            this.releaseObjectUrl();
         },
 
         releaseCaptionTracks() {
@@ -416,6 +434,36 @@ export default {
             }
 
             this.dataUrl = await fileReader.readAsDataURL(this.trueSource);
+        },
+
+        /**
+         * A video file is too large to read as a data URL, the browser plays it from an object URL instead.
+         * The URL is kept for the file it was created for, as each call would create a new one.
+         */
+        getObjectUrlFromFile() {
+            if (this.objectUrlFile !== this.trueSource) {
+                this.releaseObjectUrl();
+                this.objectUrlFile = this.trueSource;
+                this.objectUrl = URL.createObjectURL(this.trueSource);
+            }
+
+            return this.objectUrl;
+        },
+
+        releaseObjectUrl() {
+            if (this.objectUrl) {
+                URL.revokeObjectURL(this.objectUrl);
+            }
+
+            this.objectUrlFile = null;
+            this.objectUrl = '';
+        },
+
+        /**
+         * The browser could not load the video, e.g. as the file is broken or its codec is not supported.
+         */
+        onMediaLoadError() {
+            this.$emit('media-preview-load-error', { item: this.trueSource });
         },
 
         reloadMediaElement() {

@@ -128,11 +128,47 @@
 
             {% block sw_media_upload_v2_preview %}
             <template v-if="variant === 'regular'">
+                {# @deprecated tag:v6.8.0 - Use `sw_media_upload_v2_regular_preview_file_icon` and `sw_media_upload_v2_regular_preview_media` instead. #}
                 {% block sw_media_upload_v2_regular_preview_file %}
                 <sw-media-preview-v2
-                    v-if="showPreview && (source || preview)"
+                    v-if="!feature.isActive('v6.8.0.0') && showPreview && (source || preview)"
                     class="sw-media-upload-v2__preview"
                     :source="source || preview"
+                />
+                {% endblock %}
+                {% block sw_media_upload_v2_regular_preview_file_icon %}
+                <div
+                    v-else-if="feature.isActive('v6.8.0.0') && showPreview && showFileIcon"
+                    class="sw-media-upload-v2__preview is--file-icon"
+                >
+                    <mt-file-icon
+                        class="sw-media-upload-v2__file-icon"
+                        :file-name="previewFileName"
+                        :mime-type="previewMimeType"
+                        :format="previewFileFormat"
+                        :label="previewFileLabel"
+                        :size="64"
+                        show-format
+                    />
+                    {% block sw_media_upload_v2_regular_preview_file_icon_unsupported_format_warning %}
+                    <mt-icon
+                        v-if="showUnsupportedFormatWarning"
+                        v-tooltip.bottom="{ message: $t('global.sw-media-preview-v2.warningUnsupportedFormat', { format: previewMimeType }) }"
+                        class="sw-media-upload-v2__warning-icon"
+                        name="regular-exclamation-triangle"
+                        size="16px"
+                        color="var(--color-warning-500)"
+                    />
+                    {% endblock %}
+                </div>
+                {% endblock %}
+                {% block sw_media_upload_v2_regular_preview_media %}
+                <sw-media-preview-v2
+                    v-else-if="feature.isActive('v6.8.0.0') && showPreview && (source || preview)"
+                    class="sw-media-upload-v2__preview"
+                    :source="source || preview"
+                    hide-play-button
+                    @media-preview-load-error="videoPreviewFailed = true"
                 />
                 {% endblock %}
                 {% block sw_media_upload_v2_regular_preview_fallback %}

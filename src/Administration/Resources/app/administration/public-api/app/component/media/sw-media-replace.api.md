@@ -39,7 +39,10 @@ blocks
         sw_media_upload_v2_preview  [inherited]
           sw_media_upload_v2_regular_caption  [inherited]
           sw_media_upload_v2_regular_preview_fallback  [inherited] [after v-if]
-          sw_media_upload_v2_regular_preview_file  [inherited]
+          sw_media_upload_v2_regular_preview_file  [inherited] [deprecated tag:v6.8.0]
+          sw_media_upload_v2_regular_preview_file_icon  [inherited] [after v-if]
+            sw_media_upload_v2_regular_preview_file_icon_unsupported_format_warning  [inherited] [from v6.8.0]
+          sw_media_upload_v2_regular_preview_media  [inherited] [after v-if]
       sw_media_upload_v2_regular_header  [inherited]
         sw_media_upload_v2_regular_header_helptext  [inherited] [after v-if]
         sw_media_upload_v2_regular_header_label  [inherited]
@@ -48,7 +51,9 @@ blocks
           sw_media_upload_v2_regular_header_switch_url_upload  [inherited] [after v-if]
 
 crossings
-  v-if  sw_media_upload_v2_regular_preview_file -> sw_media_upload_v2_regular_preview_fallback
+  v-if  sw_media_upload_v2_regular_preview_file -> sw_media_upload_v2_regular_preview_file_icon
+  v-if  sw_media_upload_v2_regular_preview_file_icon -> sw_media_upload_v2_regular_preview_media
+  v-if  sw_media_upload_v2_regular_preview_media -> sw_media_upload_v2_regular_preview_fallback
 
 refs
   dropzone  -> div  block=sw_media_upload_v2_regular_drop_zone

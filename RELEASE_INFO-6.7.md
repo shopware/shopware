@@ -681,6 +681,7 @@ The deprecated tool `shopware-order-state` no longer wraps its transitions in on
 It applies the transitions one by one and still skips a record that does not offer the action.
 It stops at the first transition that fails and returns an error whose `details` lists every transition.
 Each transition carries a `status` of `applied`, `skipped`, `failed`, `notAttempted` or `indeterminate`, and the transitions applied before the failure are kept.
+
 ### Get the debug event dispatcher from `debug.event_dispatcher`
 
 From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatcher` in debug mode.

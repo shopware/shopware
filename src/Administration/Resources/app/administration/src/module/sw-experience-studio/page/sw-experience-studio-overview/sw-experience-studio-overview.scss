@@ -1,0 +1,38 @@
+.sw-experience-studio-overview {
+    display: flex;
+    position: relative;
+    overflow: hidden;
+    height: 100%;
+    min-height: 0;
+    color: var(--color-text-primary-default);
+    font-size: var(--font-size-xs);
+
+    // Stage: header, toolbar and the list
+    &__stage {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-width: 0;
+        background: var(--color-elevation-surface-sunken);
+    }
+
+    &__list {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto;
+    }
+
+    // The buttons of an empty list side by side: search all items, and reset the view.
+    &__empty-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: var(--scale-size-8);
+    }
+
+    // Below the list, so it stays visible while the list scrolls.
+    &__pagination {
+        flex: none;
+    }
+}

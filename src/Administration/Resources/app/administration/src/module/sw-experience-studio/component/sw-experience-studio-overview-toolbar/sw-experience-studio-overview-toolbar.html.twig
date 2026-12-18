@@ -1,0 +1,101 @@
+{% block sw_experience_studio_overview_toolbar %}
+<div class="sw-experience-studio-overview-toolbar">
+    <mt-search
+        class="sw-experience-studio-overview-toolbar__search"
+        size="small"
+        :model-value="search"
+        :placeholder="$t('sw-experience-studio.overview.searchPlaceholder')"
+        @update:model-value="$emit('update:search', $event)"
+    />
+
+    <div class="sw-experience-studio-overview-toolbar__tools">
+        <sw-experience-studio-overview-filter-menu
+            :groups="filterGroups"
+            :flags="filterFlags"
+            @toggle-value="toggleValue"
+            @toggle-flag="toggleFlag"
+        />
+
+        <sw-experience-studio-overview-column-menu
+            v-if="displayMode === 'table'"
+            :columns="columns"
+            :model-value="selectedColumns"
+            @update:model-value="$emit('update:selectedColumns', $event)"
+        />
+
+        <sw-experience-studio-overview-filter-pills
+            :pills="pills"
+            @remove="removePill"
+        />
+
+        <mt-button
+            v-if="isViewChanged"
+            class="sw-experience-studio-overview-toolbar__reset"
+            variant="tertiary"
+            size="small"
+            @click="$emit('reset')"
+        >
+            {{ $t('sw-experience-studio.overview.filter.reset') }}
+        </mt-button>
+
+        <mt-button
+            v-if="isViewChanged && allowSaveView"
+            class="sw-experience-studio-overview-toolbar__save-view"
+            variant="secondary"
+            size="small"
+            @click="$emit('save-view')"
+        >
+            {{ $t('sw-experience-studio.overview.savedView.save') }}
+        </mt-button>
+    </div>
+
+    <div class="sw-experience-studio-overview-toolbar__actions">
+        <template v-if="displayMode === 'grid'">
+            <!-- The select hands no name to its input, so the group names it. -->
+            <div
+                class="sw-experience-studio-overview-toolbar__sort"
+                role="group"
+                :aria-label="$t('sw-experience-studio.overview.sort.label')"
+            >
+                <mt-select
+                    class="sw-experience-studio-overview-toolbar__sort-field"
+                    small
+                    hide-clearable-button
+                    :options="sortFieldOptions"
+                    :model-value="sort.field"
+                    @update:model-value="$emit('sort', $event, sort.direction)"
+                />
+            </div>
+
+            <mt-button
+                class="sw-experience-studio-overview-toolbar__sort-direction"
+                variant="secondary"
+                size="small"
+                square
+                :aria-label="$t('sw-experience-studio.overview.sort.reverse')"
+                @click="reverseSort"
+            >
+                <mt-icon
+                    :name="sort.direction === 'asc' ? 'regular-long-arrow-up' : 'regular-long-arrow-down'"
+                    size="14"
+                    aria-hidden="true"
+                />
+            </mt-button>
+        </template>
+
+        <mt-segmented-control
+            class="sw-experience-studio-overview-toolbar__display-mode"
+            :actions="displayModeActions"
+            :aria-label="$t('sw-experience-studio.overview.displayMode.label')"
+        >
+            <template #label__grid>
+                <span class="visually-hidden">{{ $t('sw-experience-studio.overview.displayMode.grid') }}</span>
+            </template>
+
+            <template #label__table>
+                <span class="visually-hidden">{{ $t('sw-experience-studio.overview.displayMode.table') }}</span>
+            </template>
+        </mt-segmented-control>
+    </div>
+</div>
+{% endblock %}

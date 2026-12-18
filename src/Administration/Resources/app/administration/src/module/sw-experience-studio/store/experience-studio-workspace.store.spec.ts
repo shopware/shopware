@@ -2,7 +2,7 @@ import type Repository from 'src/core/data/repository.data';
 import type CriteriaType from 'src/core/data/criteria.data';
 import './experience-studio-workspace.store';
 import type { ExperienceStudioWorkspaceStore } from './experience-studio-workspace.store';
-import { createWorkspaceConfiguration } from '../util/workspace-configuration.util';
+import { addLayoutFrames, createWorkspaceConfiguration } from '../util/workspace-configuration.util';
 import type { ContentWorkspace } from '../types/workspace.types';
 
 function workspace(id = 'workspace-a'): ContentWorkspace {
@@ -16,7 +16,7 @@ describe('Experience Studio workspaces', () => {
     let search: jest.Mock<Promise<ContentWorkspace[] & { total: number }>, [CriteriaType, apiContext]>;
     beforeEach(() => {
         jest.useFakeTimers();
-        store = Shopware.Store.get('experienceStudioWorkspace' as never) as ExperienceStudioWorkspaceStore;
+        store = Shopware.Store.get('experienceStudioWorkspace');
         store.$reset();
         jest.spyOn(Shopware.Service('acl'), 'can').mockImplementation((privilege) => privilege === 'user:read');
         save = jest.fn<Promise<void>, [ContentWorkspace, apiContext]>().mockResolvedValue(undefined);
@@ -25,6 +25,7 @@ describe('Experience Studio workspaces', () => {
             .fn<Promise<ContentWorkspace[] & { total: number }>, [CriteriaType, apiContext]>()
             .mockResolvedValue(Object.assign([workspace()], { total: 1 }));
         jest.spyOn(Shopware.Service('repositoryFactory'), 'create').mockReturnValue({
+            create: jest.fn(() => ({ id: 'workspace-new' })),
             get,
             save,
             search,
@@ -160,6 +161,30 @@ describe('Experience Studio workspaces', () => {
         await store.flush();
         expect(save.mock.calls[0][0].name).toBe('Renamed elsewhere');
     });
+    /**
+     * The layouts that the Overview adds to a workspace that is open in a different editor stay, also after the next
+     * autosave of that editor, which does not know them.
+     * @characterization
+     */
+    it('keeps the layouts that a different request added to the workspace when it saves the canvas', async () => {
+        const added = addLayoutFrames(createWorkspaceConfiguration(), ['shipping']).configuration;
+        get.mockImplementation((id: string) => Promise.resolve({ ...workspace(id), configuration: added }));
+        const configuration = createWorkspaceConfiguration();
+
+        configuration.canvas.panX = 10;
+        store.schedule(configuration);
+        await store.flush();
+        configuration.canvas.panX = 20;
+        store.schedule(configuration);
+        await store.flush();
+
+        expect(save).toHaveBeenCalledTimes(2);
+        save.mock.calls.forEach(([saved], index) => {
+            expect(saved.configuration.frames.map((frame) => frame.layoutId)).toEqual(['shipping']);
+            expect(saved.configuration.canvas.panX).toBe((index + 1) * 10);
+        });
+    });
+
     it('recovers when another user deletes the workspace during autosave', async () => {
         get.mockResolvedValueOnce(null as unknown as ContentWorkspace);
         const configuration = createWorkspaceConfiguration();
@@ -178,5 +203,65 @@ describe('Experience Studio workspaces', () => {
         expect(save.mock.calls[0][0].name).toBe('New name');
         expect(save.mock.calls[0][0].configuration).toEqual(createWorkspaceConfiguration());
         expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('creates a workspace with a frame for each selected layout', async () => {
+        await store.create(' Service pages ', [
+            'colour-family',
+            'inspiration',
+        ]);
+
+        expect(save.mock.calls[0][0].name).toBe('Service pages');
+        expect(save.mock.calls[0][0].configuration.frames.map((frame) => frame.layoutId)).toEqual([
+            'colour-family',
+            'inspiration',
+        ]);
+        expect(get).toHaveBeenCalledWith('workspace-new', Shopware.Context.api);
+    });
+
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('adds only the layouts that a workspace does not show yet, after the waiting changes of its canvas', async () => {
+        const shown = addLayoutFrames(createWorkspaceConfiguration(), ['community']).configuration;
+        get.mockImplementation((id: string) => Promise.resolve({ ...workspace(id), configuration: shown }));
+        const waiting = createWorkspaceConfiguration();
+        waiting.canvas.panX = 10;
+        store.schedule(waiting);
+
+        const added = await store.addLayouts('workspace-a', [
+            'community',
+            'shipping',
+        ]);
+
+        expect(added).toEqual(['shipping']);
+        expect(save).toHaveBeenCalledTimes(2);
+        expect(save.mock.calls[0][0].configuration.canvas.panX).toBe(10);
+        expect(save.mock.calls[1][0].configuration.frames.map((frame) => frame.layoutId)).toEqual([
+            'community',
+            'shipping',
+        ]);
+        expect(store.activeWorkspace?.id).toBe('workspace-a');
+        expect(store.pendingConfiguration).toBeNull();
+    });
+
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('saves nothing when the workspace shows all layouts already', async () => {
+        const shown = addLayoutFrames(createWorkspaceConfiguration(), ['community']).configuration;
+        get.mockImplementation((id: string) => Promise.resolve({ ...workspace(id), configuration: shown }));
+
+        expect(await store.addLayouts('workspace-b', ['community'])).toEqual([]);
+        expect(save).not.toHaveBeenCalled();
     });
 });

@@ -26,4 +26,7 @@ Connects CMS-capable entities (Product, Category, Landing Page) to the rendering
 ## Subdirectories
 
 - **Entity/** - Abstract base classes for the assignment side: `AbstractContentLayoutAssignmentEntity` (the assignment-record entity) and `AbstractContentLayoutAssignableDefinition` (the `EntityDefinition` base for assignable entity types). Assignments are unidirectional: the assignment points at the parent entity (Product, Category, Landing Page), and the parent entity has no awareness of ContentSystem.
+  `ContentLayoutAssignableIndex` looks up the assignment definitions by the entity type they assign layouts to, computed once from the definition registry.
+  `ContentLayoutDefaultReader` reads the default layouts that the `system_config` rows of their default config keys name.
+  It keeps the rule that the row of a sales channel replaces the row for all sales channels, so no other service reads these rows.
 - **FactoryHelper/** - Shared resolution logic (EntityLayoutResolver, EntityLayoutContextFactory, NavigationAliasResolver). `EntityLayoutContextFactory::providedRootContext()` delegates to `Diagnostics/RootContextMapper`, and its `buildSpecificationData()` is the assignment-free assembly entry point all three entity sources call.

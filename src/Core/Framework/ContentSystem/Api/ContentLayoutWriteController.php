@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem\Api;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutCreator;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
@@ -64,11 +65,28 @@ readonly class ContentLayoutWriteController
                 'id' => $row['id'],
                 'expectedHeadRevisionId' => $row['expectedHeadRevisionId'],
                 'layout' => $this->decode($row['layout'], '/' . $index),
-                'fields' => $row['fields'] ?? [],
+                'fields' => self::trimName($row['fields'] ?? []),
             ];
         }
 
         return new JsonResponse(['liveRevisionIds' => $this->revisionService->write($rows, $context)]);
+    }
+
+    /**
+     * A layout is named and renamed without the spaces around its name, as {@see LayoutCreator} names a new one, so the
+     * DAL checks and stores the name the merchant reads.
+     *
+     * @param array{name?: string, version?: string, rootSource?: string} $fields
+     *
+     * @return array{name?: string, version?: string, rootSource?: string}
+     */
+    private static function trimName(array $fields): array
+    {
+        if (isset($fields['name'])) {
+            $fields['name'] = trim($fields['name']);
+        }
+
+        return $fields;
     }
 
     /**

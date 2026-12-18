@@ -1,0 +1,12 @@
+.sw-experience-studio-overview-confirm-delete-modal {
+    &__error {
+        margin-top: var(--scale-size-16);
+    }
+
+    &__footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--scale-size-8);
+        width: 100%;
+    }
+}

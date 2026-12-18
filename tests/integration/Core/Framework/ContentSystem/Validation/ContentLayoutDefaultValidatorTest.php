@@ -81,7 +81,7 @@ class ContentLayoutDefaultValidatorTest extends TestCase
     {
         $this->systemConfigService->set(ProductContentLayoutDefinition::CONFIG_KEY_DEFAULT_CONTENT_LAYOUT, $this->ids->get('product-layout'));
 
-        $this->expectExceptionObject(ContentSystemException::defaultContentLayoutDeletion([$this->ids->get('product-layout')]));
+        $this->expectExceptionObject(ContentSystemException::layoutIsDefault($this->ids->get('product-layout')));
 
         $this->layoutRepository()->delete([['id' => $this->ids->get('product-layout')]], Context::createDefaultContext());
     }

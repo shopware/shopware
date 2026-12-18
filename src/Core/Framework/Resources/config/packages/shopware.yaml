@@ -555,6 +555,9 @@ shopware:
                 - webhook_stream
                 - content_layout_revision
                 - content_layout_draft
+                - content_layout_label
+                - content_layout_label_mapping
+                - content_layout_overview_view
                 # @deprecated tag:v6.8.0 - Remove, user recovery is managed outside of the DAL entirely.
                 - user_recovery
 

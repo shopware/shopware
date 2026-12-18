@@ -783,6 +783,20 @@ declare module 'shopware:stores/experienceStudioEditor' {
 }
 
 /** @experimental stableVersion:v6.8.0 */
+declare module 'shopware:stores/experienceStudioShell' {
+    const useStore: () => PiniaRootState['experienceStudioShell'];
+
+    export default useStore;
+}
+
+/** @experimental stableVersion:v6.8.0 */
+declare module 'shopware:stores/experienceStudioWorkspace' {
+    const useStore: () => PiniaRootState['experienceStudioWorkspace'];
+
+    export default useStore;
+}
+
+/** @experimental stableVersion:v6.8.0 */
 declare module 'shopware:stores/context' {
     const useStore: () => PiniaRootState['context'];
 

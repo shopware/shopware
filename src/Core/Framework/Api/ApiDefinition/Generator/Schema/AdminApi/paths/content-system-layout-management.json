@@ -1,0 +1,310 @@
+{
+    "openapi": "3.1.0",
+    "info": [],
+    "paths": {
+        "/_action/content-system/layout/{layoutId}/copy": {
+            "post": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Copy a layout of the Layout overview",
+                "operationId": "contentSystemLayoutCopy",
+                "description": "Creates a new `content_layout` with the live tree and the root source of the layout. The copy has none of the changes of the drafts of the layout, and nothing uses it: it has no assignment, no landing page and no label. Its name is the name of the layout with ` (Copy)` at the end, or ` (Copy 2)` and higher when a layout has that name already. Requires the `content_layout:read` and `content_layout:create` privileges.",
+                "parameters": [
+                    {
+                        "name": "layoutId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the layout to copy.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The copy was created.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "id",
+                                        "name",
+                                        "originalHasUnpublishedChanges"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$",
+                                            "description": "Id of the new `content_layout`.",
+                                            "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3c"
+                                        },
+                                        "name": {
+                                            "type": "string",
+                                            "description": "Name of the copy.",
+                                            "example": "Summer sale (Copy)"
+                                        },
+                                        "originalHasUnpublishedChanges": {
+                                            "type": "boolean",
+                                            "description": "`true` when a draft of the layout has changes, which the copy does not have."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing privileges, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing created. The route requires `content_layout:read` and `content_layout:create`."
+                    },
+                    "404": {
+                        "description": "No layout has this id, for example because a different user deleted it: `CONTENT_SYSTEM__CONTENT_LAYOUT_NOT_FOUND`."
+                    }
+                }
+            }
+        },
+        "/_action/content-system/layout/{layoutId}": {
+            "delete": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Delete a layout of the Layout overview",
+                "operationId": "contentSystemLayoutDelete",
+                "description": "Deletes a `content_layout` with its revisions, drafts and labels, its assignments to products, categories and landing pages, and its frames on the canvas of each workspace. For the root source `landing_page` it also deletes each landing page that shows the layout, with all its assignments. A landing page that has something else to show stays: a landing page that shows a different layout for all sales channels, or that has a Shopping Experiences layout. It loses only its assignments to the deleted layout, so these sales channels then show the layout for all sales channels, or the Shopping Experiences layout. All of it commits in one transaction, so a rejected request deletes nothing. A layout that is the default of its kind, for all sales channels or for one, is not deleted. Requires the `content_layout:delete` privilege. The assignments and the landing pages are deleted as part of the layout and need no privilege of their own.",
+                "parameters": [
+                    {
+                        "name": "layoutId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the layout to delete.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    },
+                    {
+                        "name": "landingPageCount",
+                        "in": "query",
+                        "required": false,
+                        "description": "The number of landing pages the caller confirmed the delete of a page with, as `assignedCount` of the overview names it. The delete refuses with `CONTENT_SYSTEM__LAYOUT_LANDING_PAGES_CHANGED` when it would remove a different number. Without it, the delete does not check the number.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 0
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The layout was deleted, and with it its assignments, frames and, for a page, its landing pages."
+                    },
+                    "400": {
+                        "description": "`landingPageCount` is no whole number of at least 0. Nothing is deleted."
+                    },
+                    "403": {
+                        "description": "Missing privileges, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing deleted. The route requires `content_layout:delete`."
+                    },
+                    "404": {
+                        "description": "No layout has this id, for example because a different user deleted it: `CONTENT_SYSTEM__CONTENT_LAYOUT_NOT_FOUND`."
+                    },
+                    "409": {
+                        "description": "The layout is the default of its kind, for all sales channels or for one, also when it became a default while the delete ran: `CONTENT_SYSTEM__LAYOUT_IS_DEFAULT`. Or the delete of a page would remove a different number of landing pages than `landingPageCount`: `CONTENT_SYSTEM__LAYOUT_LANDING_PAGES_CHANGED`. Nothing is deleted."
+                    }
+                }
+            }
+        },
+        "/_action/content-system/layout/{layoutId}/assignments": {
+            "post": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Change the products or categories of a template of the Layout overview",
+                "operationId": "contentSystemLayoutChangeAssignments",
+                "description": "Assigns products to a product template, or categories to a category template, for all sales channels, and ends such assignments. It changes only the `product_content_layout` or `category_content_layout` rows without a sales channel. A product or category assigned to a different template for all sales channels changes to this template; a row for a single sales channel stays. An id of a product or category that does not exist is skipped. All changes commit in one transaction, so a rejected request changes nothing. Requires the `content_layout:read` privilege, and the `create`, `update` or `delete` privilege of the assignment entity for each kind of change it makes.",
+                "parameters": [
+                    {
+                        "name": "layoutId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the product or category template.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "assign": {
+                                        "type": "array",
+                                        "description": "Ids of the products or categories that get the template for all sales channels, at most 500.",
+                                        "maxItems": 500,
+                                        "uniqueItems": true,
+                                        "items": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$"
+                                        }
+                                    },
+                                    "unassign": {
+                                        "type": "array",
+                                        "description": "Ids of the products or categories whose assignment to the template for all sales channels ends, at most 500. An id is in at most one of the two lists.",
+                                        "maxItems": 500,
+                                        "uniqueItems": true,
+                                        "items": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The assignments were changed."
+                    },
+                    "400": {
+                        "description": "The body is not valid, for example an id is in both lists or a list has more than 500 ids, or the layout is no product or category template: `CONTENT_SYSTEM__LAYOUT_NOT_ASSIGNABLE`. Nothing is changed."
+                    },
+                    "403": {
+                        "description": "Missing privileges, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing changed. The route requires `content_layout:read`; the changes additionally require `product_content_layout:create`, `:update` or `:delete`, or the same privileges of `category_content_layout`. A caller who has none of the privileges the lists can need, `create` or `update` for `assign` and `delete` for `unassign`, is rejected before a product or category is locked."
+                    },
+                    "404": {
+                        "description": "No layout has this id, for example because a different user deleted it: `CONTENT_SYSTEM__CONTENT_LAYOUT_NOT_FOUND`."
+                    }
+                }
+            }
+        },
+        "/_action/content-system/layout/{layoutId}/default": {
+            "get": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Name the sales channels that keep their own default when a template of the Layout overview becomes the default",
+                "operationId": "contentSystemLayoutKeptDefaults",
+                "description": "Lists each sales channel whose own default of the kind of the template is a different product or category template, as the `product_content_layout` or `category_content_layout` default config key with that sales channel names it. These sales channels keep their default when the template becomes the default for all sales channels. The list is ordered by the name of the sales channel and then by its id. Changes nothing. Requires the `content_layout:read` privilege; a caller without the `sales_channel:read` privilege gets each sales channel without its name.",
+                "parameters": [
+                    {
+                        "name": "layoutId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the product or category template.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The sales channels that keep their own default.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "keptDefaults"
+                                    ],
+                                    "properties": {
+                                        "keptDefaults": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": [
+                                                    "salesChannelId",
+                                                    "salesChannelName",
+                                                    "layoutId",
+                                                    "layoutName"
+                                                ],
+                                                "properties": {
+                                                    "salesChannelId": {
+                                                        "type": "string",
+                                                        "pattern": "^[0-9a-f]{32}$",
+                                                        "description": "Id of the sales channel."
+                                                    },
+                                                    "salesChannelName": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "description": "Name of the sales channel in the language of the request. `null` for a caller without the `sales_channel:read` privilege.",
+                                                        "example": "Madame Pinsel B2B"
+                                                    },
+                                                    "layoutId": {
+                                                        "type": "string",
+                                                        "pattern": "^[0-9a-f]{32}$",
+                                                        "description": "Id of the template that stays the default of the sales channel."
+                                                    },
+                                                    "layoutName": {
+                                                        "type": "string",
+                                                        "description": "Name of that template.",
+                                                        "example": "Product Detail B2B"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The layout is no product or category template, for example a page: `CONTENT_SYSTEM__LAYOUT_CANNOT_BE_DEFAULT`."
+                    },
+                    "403": {
+                        "description": "Missing privileges, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`. The route requires `content_layout:read`."
+                    },
+                    "404": {
+                        "description": "No layout has this id, for example because a different user deleted it: `CONTENT_SYSTEM__CONTENT_LAYOUT_NOT_FOUND`."
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "Make a template of the Layout overview the default for all sales channels",
+                "operationId": "contentSystemLayoutMakeDefault",
+                "description": "Makes the product or category template the default of its kind for all sales channels: each product or category without a template of its own uses it. It writes the default config key of the kind without a sales channel, so the previous default is no longer the default. A sales channel with a default of its own keeps it. Takes no body. Requires the `content_layout:update`, `system_config:update` and `system_config:create` privileges.",
+                "parameters": [
+                    {
+                        "name": "layoutId",
+                        "in": "path",
+                        "required": true,
+                        "description": "Id of the product or category template.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        },
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The template is the default for all sales channels."
+                    },
+                    "400": {
+                        "description": "The layout is no product or category template, for example a page: `CONTENT_SYSTEM__LAYOUT_CANNOT_BE_DEFAULT`. Nothing is changed."
+                    },
+                    "403": {
+                        "description": "Missing privileges, rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing changed. The route requires `content_layout:update`, `system_config:update` and `system_config:create`."
+                    },
+                    "404": {
+                        "description": "No layout has this id, for example because a different user deleted it: `CONTENT_SYSTEM__CONTENT_LAYOUT_NOT_FOUND`."
+                    }
+                }
+            }
+        }
+    }
+}

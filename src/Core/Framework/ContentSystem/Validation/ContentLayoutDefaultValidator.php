@@ -2,12 +2,10 @@
 
 namespace Shopware\Core\Framework\ContentSystem\Validation;
 
-use Doctrine\DBAL\ArrayParameterType;
-use Doctrine\DBAL\Connection;
-use Shopware\Core\Framework\ContentSystem\Adapter\Entity\AbstractContentLayoutAssignableDefinition;
+use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutAssignableIndex;
+use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutDefaultReader;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
-use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeleteEvent;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\Event\BeforeSystemConfigChangedEvent;
@@ -17,7 +15,8 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * The default-layout gate, the system-config counterpart of the entity-assignment gate: a default layout config value
  * must name an existing layout whose immutable root source matches the key's entity type, and a layout that is a
  * default in any sales channel cannot be deleted. A null value unsets the default. The guarded keys are the ones the
- * assignment definitions declare through `getContentLayoutDefaultConfigKey()`, the same hook resolution reads.
+ * assignment definitions declare through `getContentLayoutDefaultConfigKey()`, the same hook resolution reads; the
+ * {@see ContentLayoutAssignableIndex} collects them, and the {@see ContentLayoutDefaultReader} reads the defaults.
  *
  * @internal
  */
@@ -25,9 +24,9 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 class ContentLayoutDefaultValidator implements EventSubscriberInterface
 {
     public function __construct(
-        private readonly DefinitionInstanceRegistry $definitionRegistry,
+        private readonly ContentLayoutAssignableIndex $assignableIndex,
+        private readonly ContentLayoutDefaultReader $defaultReader,
         private readonly LayoutRootSourceReader $rootSourceReader,
-        private readonly Connection $connection,
     ) {
     }
 
@@ -41,7 +40,7 @@ class ContentLayoutDefaultValidator implements EventSubscriberInterface
 
     public function validateDefaultChange(BeforeSystemConfigChangedEvent $event): void
     {
-        $expected = $this->defaultLayoutConfigKeys()[$event->getKey()] ?? null;
+        $expected = $this->assignableIndex->getDefaultConfigKeys()[$event->getKey()] ?? null;
         $layoutId = $event->getValue();
 
         if ($expected === null || $layoutId === null || $layoutId === '') {
@@ -71,56 +70,14 @@ class ContentLayoutDefaultValidator implements EventSubscriberInterface
             return;
         }
 
-        $defaultLayoutIds = array_values(array_intersect($layoutIds, $this->fetchDefaultLayoutIds()));
+        $defaults = $this->defaultReader->getDefaultLayoutIds();
+        $defaultLayoutIds = array_values(array_filter(
+            $layoutIds,
+            static fn (string $layoutId): bool => \in_array(strtolower($layoutId), $defaults, true),
+        ));
 
         if ($defaultLayoutIds !== []) {
-            throw ContentSystemException::defaultContentLayoutDeletion($defaultLayoutIds);
+            throw ContentSystemException::layoutIsDefault(...$defaultLayoutIds);
         }
-    }
-
-    /**
-     * @return array<string, string> config key => entity type
-     */
-    private function defaultLayoutConfigKeys(): array
-    {
-        $keys = [];
-
-        foreach ($this->definitionRegistry->getDefinitions() as $definition) {
-            if (!$definition instanceof AbstractContentLayoutAssignableDefinition) {
-                continue;
-            }
-
-            $key = $definition->getContentLayoutDefaultConfigKey();
-
-            if ($key !== null) {
-                $keys[$key] = $definition->getContentLayoutEntityType();
-            }
-        }
-
-        return $keys;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function fetchDefaultLayoutIds(): array
-    {
-        $values = $this->connection->fetchFirstColumn(
-            'SELECT configuration_value FROM system_config WHERE configuration_key IN (:configKeys)',
-            ['configKeys' => array_keys($this->defaultLayoutConfigKeys())],
-            ['configKeys' => ArrayParameterType::STRING]
-        );
-
-        $layoutIds = [];
-
-        foreach ($values as $value) {
-            $layoutId = json_decode((string) $value, true, 512, \JSON_THROW_ON_ERROR)['_value'] ?? null;
-
-            if (\is_string($layoutId) && $layoutId !== '') {
-                $layoutIds[] = $layoutId;
-            }
-        }
-
-        return $layoutIds;
     }
 }

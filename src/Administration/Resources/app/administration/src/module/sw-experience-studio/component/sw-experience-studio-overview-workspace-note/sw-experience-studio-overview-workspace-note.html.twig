@@ -1,0 +1,24 @@
+{% block sw_experience_studio_overview_workspace_note %}
+<span
+    v-if="notes.length > 0"
+    class="sw-experience-studio-overview-workspace-note"
+    :class="`sw-experience-studio-overview-workspace-note--${variant}`"
+>
+    <button
+        v-for="note in notes"
+        :key="note.workspace.id"
+        type="button"
+        class="sw-experience-studio-overview-workspace-note__note"
+        :data-workspace="note.workspace.id"
+        :title="note.text"
+        @click.stop="$emit('open-workspace', note.workspace.id, item.id)"
+    >
+        <mt-icon
+            name="regular-folder"
+            size="12"
+            aria-hidden="true"
+        />
+        <span class="sw-experience-studio-overview-workspace-note__text">{{ note.text }}</span>
+    </button>
+</span>
+{% endblock %}

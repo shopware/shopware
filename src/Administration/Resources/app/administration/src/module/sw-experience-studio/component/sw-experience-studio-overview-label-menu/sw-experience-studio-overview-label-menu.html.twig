@@ -1,0 +1,72 @@
+{% block sw_experience_studio_overview_label_menu %}
+<mt-action-menu
+    class="sw-experience-studio-overview-label-menu"
+    :is-sub-menu="isSubMenu"
+    @keydown.capture="onMenuKeydown"
+>
+    <mt-action-menu-group>
+        <mt-search
+            class="sw-experience-studio-overview-label-menu__search"
+            size="small"
+            :model-value="term"
+            :placeholder="$t('sw-experience-studio.overview.label.menu.searchPlaceholder')"
+            @update:model-value="term = $event ?? ''"
+            @keydown="onSearchKeydown"
+        />
+    </mt-action-menu-group>
+
+    <mt-action-menu-group
+        v-if="shownLabels.length > 0"
+        class="sw-experience-studio-overview-label-menu__labels"
+    >
+        <mt-action-menu-item
+            v-for="{ label, state } in shownLabels"
+            :key="label.id"
+            class="sw-experience-studio-overview-label-menu__label"
+            role="menuitemcheckbox"
+            :aria-checked="ariaChecked(state)"
+            :data-label="label.id"
+            @select="toggle(label, $event)"
+        >
+            <span class="sw-experience-studio-overview-label-menu__row">
+                <sw-experience-studio-overview-label-chip
+                    :color="label.color"
+                    dot
+                />
+                <span class="sw-experience-studio-overview-label-menu__name">{{ label.name }}</span>
+                <mt-icon
+                    v-if="state !== 'none'"
+                    class="sw-experience-studio-overview-label-menu__state"
+                    :name="state === 'all' ? 'regular-checkmark-xs' : 'regular-minus-xs'"
+                    size="12"
+                    aria-hidden="true"
+                />
+            </span>
+        </mt-action-menu-item>
+    </mt-action-menu-group>
+
+    <mt-action-menu-group v-if="canCreate">
+        <mt-action-menu-item
+            class="sw-experience-studio-overview-label-menu__create"
+            icon="regular-plus-xs"
+            @select="create($event)"
+        >
+            <span class="sw-experience-studio-overview-label-menu__row">
+                {{ $t('sw-experience-studio.overview.label.menu.create') }}
+                <sw-experience-studio-overview-label-chip
+                    :name="trimmedTerm"
+                    :color="nextColor"
+                />
+            </span>
+        </mt-action-menu-item>
+    </mt-action-menu-group>
+
+    <mt-text
+        v-if="shownLabels.length === 0 && !canCreate"
+        class="sw-experience-studio-overview-label-menu__empty"
+        size="xs"
+    >
+        {{ $t(labels.length === 0 ? 'sw-experience-studio.overview.label.menu.empty' : 'sw-experience-studio.overview.label.menu.noResult') }}
+    </mt-text>
+</mt-action-menu>
+{% endblock %}

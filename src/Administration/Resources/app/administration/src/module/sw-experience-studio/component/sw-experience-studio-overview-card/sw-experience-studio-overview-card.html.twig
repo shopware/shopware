@@ -1,0 +1,78 @@
+{% block sw_experience_studio_overview_card %}
+<div
+    class="sw-experience-studio-overview-card"
+    :class="{ 'is--selected': selected, 'is--checked': checked }"
+>
+    <span
+        class="sw-experience-studio-overview-card__picture"
+        aria-hidden="true"
+    >
+        <mt-icon
+            :name="description.kindIcon"
+            size="32"
+        />
+    </span>
+
+    <mt-checkbox
+        v-if="allowCheck"
+        class="sw-experience-studio-overview-card__check"
+        :label="$t('sw-experience-studio.overview.bulk.selectItem', { name: item.name })"
+        :model-value="checked"
+        :data-check-item="item.id"
+        @update:model-value="$emit('check', $event)"
+    />
+
+    <div class="sw-experience-studio-overview-card__foot">
+        <button
+            type="button"
+            class="sw-experience-studio-overview-card__body"
+            :aria-pressed="selected"
+            :data-item-id="item.id"
+            @click="$emit('click', $event)"
+            @dblclick="$emit('dblclick', $event)"
+            @keydown="$emit('keydown', $event)"
+        >
+            <span class="sw-experience-studio-overview-card__name">{{ item.name }}</span>
+            <mt-badge
+                v-if="description.defaultLabel"
+                class="sw-experience-studio-overview-card__default"
+                variant="neutral"
+                size="s"
+            >
+                {{ $t('sw-experience-studio.overview.default.chip') }}
+            </mt-badge>
+
+            <span class="sw-experience-studio-overview-card__facts">
+                <span
+                    v-if="description.kindLabel"
+                    class="sw-experience-studio-overview-card__kind"
+                >{{ description.kindLabel }}</span>
+                <sw-experience-studio-overview-item-status :status="item.status" />
+                <span
+                    class="sw-experience-studio-overview-card__fact"
+                    :class="{ 'is--unused': item.usage !== null && item.unused }"
+                >{{ description.factLabel }}</span>
+            </span>
+
+            <span
+                v-if="itemLabels.length > 0"
+                class="sw-experience-studio-overview-card__labels"
+            >
+                <sw-experience-studio-overview-label-chip
+                    v-for="label in itemLabels"
+                    :key="label.id"
+                    :name="label.name"
+                    :color="label.color"
+                />
+            </span>
+        </button>
+
+        <div
+            v-if="$slots.actions"
+            class="sw-experience-studio-overview-card__actions"
+        >
+            <slot name="actions"></slot>
+        </div>
+    </div>
+</div>
+{% endblock %}

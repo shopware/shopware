@@ -258,6 +258,7 @@ describe('ASYNC app/adapter/view/vue.adapter.js - initialization', () => {
             'mt-email-field',
             'mt-number-field',
             'mt-password-field',
+            'mt-segmented-control',
             'mt-select',
             'mt-switch',
             'mt-text-field',

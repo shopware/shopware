@@ -1,0 +1,105 @@
+{% block sw_experience_studio_overview_assignment_flyout %}
+<mt-floating-ui
+    class="sw-experience-studio-overview-assignment-flyout"
+    :is-opened="true"
+    :anchor-element="anchorElement"
+    :offset="4"
+    :floating-ui-options="{ placement: 'bottom-start' }"
+    match-reference-width
+    detached
+>
+    <section
+        ref="panel"
+        class="sw-experience-studio-overview-assignment-flyout__panel"
+        role="dialog"
+        tabindex="-1"
+        :aria-label="title"
+        @keydown.esc.capture="onEscape"
+    >
+        <mt-text
+            class="sw-experience-studio-overview-assignment-flyout__title"
+            as="h3"
+            size="s"
+            weight="semibold"
+        >
+            {{ title }}
+        </mt-text>
+
+        <mt-text
+            class="sw-experience-studio-overview-assignment-flyout__description"
+            size="xs"
+        >
+            {{ description }}
+        </mt-text>
+
+        <mt-banner
+            v-if="errorSnippet"
+            class="sw-experience-studio-overview-assignment-flyout__banner"
+            variant="critical"
+        >
+            {{ $t(errorSnippet, { name: item.name }) }}
+        </mt-banner>
+
+        <sw-entity-multi-id-select
+            class="sw-experience-studio-overview-assignment-flyout__select"
+            :repository="entityRepository"
+            :criteria="entityCriteria"
+            :label="label"
+            :value="selectedIds"
+            :disabled="isSelectionDisabled || undefined"
+            @item-add="onAddEntity"
+            @item-remove="onRemoveEntity"
+        />
+
+        <div
+            v-if="otherTemplates.length > 0"
+            class="sw-experience-studio-overview-assignment-flyout__other-templates"
+        >
+            <mt-text
+                class="sw-experience-studio-overview-assignment-flyout__other-templates-title"
+                size="xs"
+            >
+                {{ $t(`sw-experience-studio.overview.assignment.otherTemplates${kindSuffix}`) }}
+            </mt-text>
+            <ul class="sw-experience-studio-overview-assignment-flyout__other-templates-list">
+                <li
+                    v-for="entry in otherTemplates"
+                    :key="entry.id"
+                    class="sw-experience-studio-overview-assignment-flyout__other-template"
+                >
+                    {{ $t('sw-experience-studio.overview.assignment.otherTemplate', { name: entry.name, layout: entry.layout, salesChannel: entry.salesChannel }) }}
+                </li>
+                <li
+                    v-if="moreOtherTemplates > 0"
+                    class="sw-experience-studio-overview-assignment-flyout__other-template"
+                >
+                    {{ $t('sw-experience-studio.overview.assignment.otherTemplatesMore', { count: moreOtherTemplates }) }}
+                </li>
+            </ul>
+        </div>
+
+        <footer class="sw-experience-studio-overview-assignment-flyout__footer">
+            <mt-button
+                class="sw-experience-studio-overview-assignment-flyout__cancel"
+                variant="secondary"
+                size="small"
+                :disabled="isSaving"
+                @click="onCancel"
+            >
+                {{ $t('global.default.cancel') }}
+            </mt-button>
+
+            <mt-button
+                class="sw-experience-studio-overview-assignment-flyout__save"
+                variant="primary"
+                size="small"
+                :disabled="!hasChanges || isLoading || hasLoadError"
+                :is-loading="isSaving"
+                @click="save"
+            >
+                {{ $t('global.default.save') }}
+            </mt-button>
+        </footer>
+    </section>
+</mt-floating-ui>
+{% endblock %}

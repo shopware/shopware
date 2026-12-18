@@ -177,15 +177,6 @@ class CacheResponseSubscriber implements EventSubscriberInterface
             return;
         }
 
-        // No cache when dynamic calculation says so
-        if ($cacheHashEvent && !$cacheHashEvent->shouldResponseBeCached()) {
-            // Response is not cacheable because of dynamic calculation, giving a hint to the reverse proxy
-            $response->headers->set(HttpCacheKeyGenerator::HEADER_DYNAMIC_CACHE_BYPASS, '1');
-            $this->noCache($request, $response, $area);
-
-            return;
-        }
-
         $cacheHash = $cacheHashEvent?->getHash();
         // No cache when client cache hash does not match the expected one. This protects from cache poisoning,
         // e.g. a client with an expired session still sending the hash of a logged-in context
@@ -193,7 +184,7 @@ class CacheResponseSubscriber implements EventSubscriberInterface
             $request->cookies->get(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, '');
         $expectedHash = $cacheHash ?? '';
 
-        if ($clientHash !== $expectedHash) {
+        if (($cacheHashEvent && !$cacheHashEvent->shouldResponseBeCached()) || $clientHash !== $expectedHash) {
             $response->headers->set(HttpCacheKeyGenerator::HEADER_DYNAMIC_CACHE_BYPASS, '1');
             $this->noCache($request, $response, $area);
             if (!Feature::isActive('CACHE_REWORK')) {

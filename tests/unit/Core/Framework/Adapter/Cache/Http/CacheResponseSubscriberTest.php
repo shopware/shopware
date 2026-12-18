@@ -538,6 +538,40 @@ class CacheResponseSubscriberTest extends TestCase
     /**
      * @deprecated tag:v6.8.0 - Will be removed without replacement
      */
+    #[DisabledFeatures(['CACHE_REWORK', 'v6.8.0.0'])]
+    public function testDoNotStoreWithStaleCacheHashWithoutCacheRework(): void
+    {
+        $context = static::createStub(SalesChannelContext::class);
+        $request = new Request();
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, $context);
+        $request->cookies->set(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, 'stale-hash');
+
+        $cacheHashEvent = new HttpCacheCookieEvent($request, $context, [HttpCacheCookieEvent::LOGGED_IN_STATE => CacheHeadersService::LOGGED_IN_STATE_LOGGED_IN]);
+        $cacheHashEvent->doNotStore = true;
+
+        $this->cartService->expects($this->once())
+            ->method('getCart');
+        $this->cacheHeadersService->expects($this->once())
+            ->method('applyCacheHash')
+            ->willReturn($cacheHashEvent);
+
+        $response = new Response();
+        $response->setSharedMaxAge(60);
+
+        $this->subscriber->setResponseCache($this->createResponseEvent($request, $response));
+
+        static::assertFalse($response->isCacheable());
+        static::assertFalse($response->headers->hasCacheControlDirective('s-maxage'));
+        static::assertFalse($response->headers->hasCacheControlDirective('public'));
+        static::assertTrue($response->headers->hasCacheControlDirective('private'));
+        static::assertTrue($response->headers->hasCacheControlDirective('no-store'));
+        static::assertSame('1', $response->headers->get(HttpCacheKeyGenerator::HEADER_DYNAMIC_CACHE_BYPASS));
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement
+     */
     #[DataProvider('noStoreWithoutCacheReworkProvider')]
     #[DisabledFeatures(['CACHE_REWORK', 'v6.8.0.0'])]
     public function testNoStoreAppliedWithoutCacheRework(string $method, bool $withHttpCache): void

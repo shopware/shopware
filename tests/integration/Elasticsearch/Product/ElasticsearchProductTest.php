@@ -83,11 +83,11 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
 use Shopware\Elasticsearch\Framework\AbstractElasticsearchDefinition;
+use Shopware\Elasticsearch\Framework\DataAbstractionLayer\CriteriaParser;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntityAggregator;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntitySearcher;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\ElasticsearchIndexingUtils;
-use Shopware\Elasticsearch\Product\DisplayGroupKeySwitch;
 use Shopware\Elasticsearch\Product\ElasticsearchOptimizeSwitch;
 use Shopware\Elasticsearch\Product\ElasticsearchProductDefinition;
 use Shopware\Elasticsearch\Test\ElasticsearchTestTestBehaviour;
@@ -601,7 +601,8 @@ class ElasticsearchProductTest extends TestCase
 
     public function testFreshProductIndexCollapsesAndCountsByDisplayGroupKey(): void
     {
-        static::assertTrue(static::getContainer()->get(DisplayGroupKeySwitch::class)->isActive());
+        $parser = static::getContainer()->get(CriteriaParser::class);
+        static::assertSame('displayGroupKey', $parser->buildAccessor($this->productDefinition, 'displayGroupKey', $this->context));
         $ids = self::$indexedIds->getList(['product-1', 'p.2', 'v.2.1', 'v.2.2']);
         $criteria = new Criteria($ids);
         $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);

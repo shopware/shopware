@@ -10,6 +10,7 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Elasticsearch\ElasticsearchException;
@@ -316,7 +317,8 @@ class ElasticsearchIndexer
 
         $data = $definition->fetch(Uuid::fromHexToBytesList($ids), $context);
 
-        if ($data !== []) {
+        // @deprecated tag:v6.8.0 - Remove the mapping guard and the switch after the mandatory product index rebuild.
+        if ($data !== [] && !Feature::isActive('v6.8.0.0')) {
             $this->displayGroupKeySwitch?->prepareWrite($index);
         }
 

@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use OpenSearch\Client;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -39,6 +40,8 @@ class ElasticsearchIndexerTest extends TestCase
 
     public function testIncrementalWriteToLegacyIndexPreservesLongMappingWithoutSwitchingReads(): void
     {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
         $client = static::getContainer()->get(Client::class);
         $alias = static::getContainer()->get(ElasticsearchHelper::class)->getIndexName(static::getContainer()->get(ProductDefinition::class));
         $index = $alias . '_legacy';

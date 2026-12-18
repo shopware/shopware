@@ -40,10 +40,15 @@ class ProductCriteriaParser extends CriteriaParser
         parent::__construct($helper, $customFieldService, $storage, $precisionThreshold);
     }
 
+    // @deprecated tag:v6.8.0 - Remove this override and the switch once the product index rebuild is mandatory.
     public function buildAccessor(EntityDefinition $definition, string $fieldName, Context $context): string
     {
         $accessor = parent::buildAccessor($definition, $fieldName, $context);
-        if ($definition instanceof ProductDefinition && $accessor === 'displayGroupKey' && !$this->displayGroupKeySwitch?->isActive()) {
+        if ($accessor === 'displayGroupKey'
+            && $definition instanceof ProductDefinition
+            && !Feature::isActive('v6.8.0.0')
+            && !$this->displayGroupKeySwitch?->isActive()
+        ) {
             return 'displayGroup';
         }
 

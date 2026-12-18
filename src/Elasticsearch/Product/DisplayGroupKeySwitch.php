@@ -5,6 +5,7 @@ namespace Shopware\Elasticsearch\Product;
 use OpenSearch\Client;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Elasticsearch\Framework\Indexing\Event\ElasticsearchIndexAliasSwitchedEvent;
 use Shopware\Elasticsearch\Framework\Indexing\Event\ElasticsearchIndexCreatedEvent;
@@ -12,6 +13,8 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
  * @internal
+ *
+ * @deprecated tag:v6.8.0 - All product indexes must contain displayGroupKey after a full rebuild.
  */
 #[Package('inventory')]
 class DisplayGroupKeySwitch implements EventSubscriberInterface
@@ -28,6 +31,10 @@ class DisplayGroupKeySwitch implements EventSubscriberInterface
 
     public static function getSubscribedEvents(): array
     {
+        if (Feature::isActive('v6.8.0.0')) {
+            return [];
+        }
+
         return [
             ElasticsearchIndexCreatedEvent::class => 'onIndexCreated',
             ElasticsearchIndexAliasSwitchedEvent::class => 'onAliasSwitched',
@@ -36,11 +43,15 @@ class DisplayGroupKeySwitch implements EventSubscriberInterface
 
     public function isActive(): bool
     {
+        Feature::throwIfActive('v6.8.0.0', Feature::deprecatedClassMessage(self::class, 'v6.8.0.0'));
+
         return $this->storage->has('displayGroupKey.active.' . $this->alias);
     }
 
     public function prepareWrite(string $index): void
     {
+        Feature::throwIfActive('v6.8.0.0', Feature::deprecatedClassMessage(self::class, 'v6.8.0.0'));
+
         if ($index !== $this->alias || $this->isActive() || $this->storage->has('displayGroupKey.mapped.' . $this->alias)) {
             return;
         }
@@ -56,6 +67,8 @@ class DisplayGroupKeySwitch implements EventSubscriberInterface
 
     public function onIndexCreated(ElasticsearchIndexCreatedEvent $event): void
     {
+        Feature::throwIfActive('v6.8.0.0', Feature::deprecatedClassMessage(self::class, 'v6.8.0.0'));
+
         if (!$event->getDefinition()->getEntityDefinition() instanceof ProductDefinition) {
             return;
         }
@@ -71,6 +84,8 @@ class DisplayGroupKeySwitch implements EventSubscriberInterface
 
     public function onAliasSwitched(ElasticsearchIndexAliasSwitchedEvent $event): void
     {
+        Feature::throwIfActive('v6.8.0.0', Feature::deprecatedClassMessage(self::class, 'v6.8.0.0'));
+
         $index = array_search($this->alias, $event->getChanges(), true);
         if ($index === false) {
             return;

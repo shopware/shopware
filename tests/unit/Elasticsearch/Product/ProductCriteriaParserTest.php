@@ -75,6 +75,20 @@ class ProductCriteriaParserTest extends TestCase
         $this->context = new Context(new SystemSource());
     }
 
+    public function testRebuiltIndexIsRequiredForGroupingIn68(): void
+    {
+        $this->decoratedParser->expects($this->never())->method('parseFilter');
+        $parser = new ProductCriteriaParser($this->helper, $this->customFieldService, new ArrayKeyValueStorage(), $this->decoratedParser);
+
+        Feature::fake(['v6.8.0.0'], function () use ($parser): void {
+            static::assertSame([], DisplayGroupKeySwitch::getSubscribedEvents());
+            static::assertSame('displayGroupKey', $parser->buildAccessor($this->productDefinition, 'displayGroupKey', $this->context));
+            $filter = new NotEqualsFilter('displayGroupKey', null);
+            static::assertSame(['exists' => ['field' => 'displayGroupKey']], $parser->parseFilter($filter, $this->productDefinition, 'product', $this->context)->toArray());
+        });
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
     public function testGroupingAndExistenceFilterSwitchTogetherWhenTheNewIndexGoesLive(): void
     {
         $this->decoratedParser->expects($this->never())->method('parseFilter');

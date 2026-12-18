@@ -534,7 +534,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('elasticsearch.indexing_batch_size'),
             service(ClockInterface::class),
             param('elasticsearch.refresh_after_bulk'),
-            service(DisplayGroupKeySwitch::class),
+            service(DisplayGroupKeySwitch::class)->nullOnInvalid(),
         ])
         ->tag('messenger.message_handler');
 
@@ -820,12 +820,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AbstractKeyValueStorage::class),
             service(ProductCriteriaParser::class . '.inner'),
             param('elasticsearch.search.precision_threshold'),
-            service(DisplayGroupKeySwitch::class),
+            service(DisplayGroupKeySwitch::class)->nullOnInvalid(),
         ]);
 
     $services->set(DisplayGroupKeySwitch::class)
         ->args([service(AbstractKeyValueStorage::class), service(Client::class), param('elasticsearch.index_prefix')])
-        ->tag('kernel.event_subscriber');
+        ->tag('kernel.event_subscriber')
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 
     $services->set(ElasticsearchOptimizeSwitch::class)
         ->args([

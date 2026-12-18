@@ -146,6 +146,34 @@ class ProductExportGenerateTaskHandlerTest extends TestCase
         static::assertInstanceOf(\DateTimeInterface::class, $newExport->getGeneratedAt());
     }
 
+    public function testSchedulerRunWithoutProductsReplacesTheFeedWithAnEmptyOne(): void
+    {
+        $this->createProductStream();
+        $exportId = $this->createTestEntity(null, 10, 'EmptyTestexport.csv');
+        $filePath = \sprintf('%s/%s', static::getContainer()->getParameter('product_export.directory'), 'EmptyTestexport.csv');
+
+        $this->generateScheduledExports();
+        static::assertStringContainsString('Test', $this->fileSystem->read($filePath));
+
+        $emptyStreamId = Uuid::randomHex();
+        static::getContainer()->get(Connection::class)->insert('product_stream', [
+            'id' => Uuid::fromHexToBytes($emptyStreamId),
+            'api_filter' => json_encode([['type' => 'multi', 'operator' => 'OR', 'queries' => [['type' => 'equals', 'field' => 'product.productNumber', 'value' => 'does-not-exist']]]], \JSON_THROW_ON_ERROR),
+            'invalid' => 0,
+            'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
+        $this->productExportRepository->update([['id' => $exportId, 'productStreamId' => $emptyStreamId]], $this->context);
+
+        $this->generateScheduledExports();
+
+        static::assertSame('name,url', trim($this->fileSystem->read($filePath)));
+
+        $newExport = $this->productExportRepository->search(new Criteria([$exportId]), $this->context)->getEntities()->first();
+        static::assertNotNull($newExport);
+        static::assertFalse($newExport->getIsRunning());
+        static::assertInstanceOf(\DateTimeInterface::class, $newExport->getGeneratedAt());
+    }
+
     protected function createSecondStorefrontSalesChannel(): void
     {
         /** @var EntityRepository<SalesChannelCollection> $salesChannelRepository */
@@ -178,6 +206,17 @@ class ProductExportGenerateTaskHandlerTest extends TestCase
             'countryId' => $this->getValidCountryId(),
         ];
         $salesChannelRepository->create([$data], $this->context);
+    }
+
+    private function generateScheduledExports(): void
+    {
+        $this->clearQueue();
+        $this->getTaskHandler()->run();
+
+        $client = $this->getBrowser();
+        $client->request('POST', '/api/_action/message-queue/consume', ['receiver' => 'async']);
+
+        static::assertSame(200, $client->getResponse()->getStatusCode());
     }
 
     private function getTaskHandler(): ProductExportGenerateTaskHandler

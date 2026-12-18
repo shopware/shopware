@@ -521,6 +521,7 @@ Make sure that the scheduled tasks and the message queue run, or run `bin/consol
 The scheduled task now also generates these exports when their storefront sales channel is inactive.
 Changing such an export no longer deletes its feed file, unless you change its file name or access key.
 The feed URL serves the previous file until the scheduled task has generated the new one.
+If the export contains no products, the scheduled task writes a feed file with only the header and footer, instead of keeping the previous file.
 Exports with the interval "Live" are still generated on every request.
 On large catalogs, the export could not finish within a request, and every attempt put load on the database.
 

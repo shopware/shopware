@@ -315,7 +315,7 @@ Someone with access to the Cloudflare account sets up the rest once, because the
   A silent gap in the snapshot would look like a removed API.
 - The same sources always give the same bytes.
   Everything is sorted with `byCodePoint`, and the files contain no absolute paths, line numbers or dates.
-- The major flags are an argument of `generateSnapshot`.
+- The major and the released flags are arguments of `generateSnapshot`.
   The feature flags that are active in the process have no effect on the result.
 
 ## Tests

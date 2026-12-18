@@ -15,7 +15,7 @@ export interface UpgradeCase {
     files: Record<string, string[]>;
     /**
      * The spots the report lists as manual work, as `<file>:<line>` after the upgrade, sorted.
-     * Scripts report the marked line, templates the line of the codemod comment above it.
+     * Every spot is the marked line, below its codemod comment.
      */
     spots: string[];
 }
@@ -283,7 +283,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
             ],
         },
         spots: [
-            'src/extension/sw-order-promotion-field/sw-order-promotion-field.html.twig:2',
+            'src/extension/sw-order-promotion-field/sw-order-promotion-field.html.twig:3',
         ],
     },
     {
@@ -334,8 +334,8 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
         },
         spots: [
             'src/extension/sw-order-detail-details/index.js:8',
-            'src/extension/sw-order-detail-details/sw-order-detail-details.html.twig:3',
-            'src/extension/sw-order-detail-details/sw-order-detail-details.html.twig:3',
+            'src/extension/sw-order-detail-details/sw-order-detail-details.html.twig:4',
+            'src/extension/sw-order-detail-details/sw-order-detail-details.html.twig:4',
         ],
     },
     {
@@ -470,7 +470,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
             ],
         },
         spots: [
-            'src/extension/sw-sales-channel-detail-base/sw-sales-channel-detail-base.html.twig:4',
+            'src/extension/sw-sales-channel-detail-base/sw-sales-channel-detail-base.html.twig:5',
         ],
     },
     {
@@ -507,7 +507,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
             ],
         },
         spots: [
-            'src/component/acme-media-picker/acme-media-picker.html.twig:2',
+            'src/component/acme-media-picker/acme-media-picker.html.twig:3',
         ],
     },
     {
@@ -536,7 +536,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
             ],
         },
         spots: [
-            'src/extension/sw-promotion-v2-cart-condition-form/sw-promotion-v2-cart-condition-form.html.twig:2',
+            'src/extension/sw-promotion-v2-cart-condition-form/sw-promotion-v2-cart-condition-form.html.twig:3',
         ],
     },
     {

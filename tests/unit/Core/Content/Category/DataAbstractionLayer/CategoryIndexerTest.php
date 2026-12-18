@@ -11,6 +11,7 @@ use Shopware\Core\Content\Category\Aggregate\CategoryTranslation\CategoryTransla
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Category\DataAbstractionLayer\CategoryBreadcrumbUpdater;
 use Shopware\Core\Content\Category\DataAbstractionLayer\CategoryIndexer;
+use Shopware\Core\Content\Category\DataAbstractionLayer\CategoryIndexingMessage;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingMessage;
 use Shopware\Core\Framework\Context;
@@ -20,11 +21,15 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\Telemetry\IndexerMetricsInstrumentor;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\TreeUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\ArrayEntity;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Stub\MessageBus\CollectingMessageBus;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -57,6 +62,7 @@ class CategoryIndexerTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             static::createStub(MessageBusInterface::class),
             static::createStub(ProductIndexer::class),
+            static::createStub(EntityIndexerRegistry::class),
         );
     }
 
@@ -160,6 +166,7 @@ class CategoryIndexerTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             static::createStub(MessageBusInterface::class),
             static::createStub(ProductIndexer::class),
+            static::createStub(EntityIndexerRegistry::class),
         );
 
         $parentId = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4';
@@ -174,12 +181,74 @@ class CategoryIndexerTest extends TestCase
         static::assertNotContains($parentId, $treeUpdateIds, 'Parent id leaked into the tree updater.');
     }
 
-    public function testMovedCategoryQueuesItsProductsWithOnlyTheCategoryRelatedUpdaters(): void
+    public function testOnlySelectedUpdatersRunForQueuedCategoriesAndProductsAfterAMove(): void
     {
-        $productId = Uuid::randomHex();
+        $children = array_map(static fn (): string => Uuid::randomHex(), range(1, 50));
+        $this->connectionMock->method('fetchFirstColumn')->willReturn([Uuid::randomHex()], $children);
+        $decorator = static::createStub(CategoryIndexer::class);
+        $decorator->method('getOptions')->willReturn([...$this->indexer->getOptions(), 'category.plugin']);
+        $decorator->method('getName')->willReturn('category.indexer');
+        $registry = new EntityIndexerRegistry(
+            [$decorator],
+            static::createStub(MessageBusInterface::class),
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(IndexerMetricsInstrumentor::class),
+        );
+        $this->connectionMock->method('transactional')->willReturnCallback(fn (\Closure $closure) => $closure($this->connectionMock));
+        $productIndexer = static::createStub(ProductIndexer::class);
+        $productIndexer->method('getOptions')->willReturn([ProductIndexer::STOCK_UPDATER, ProductIndexer::STREAM_UPDATER, ProductIndexer::CATEGORY_DENORMALIZER_UPDATER]);
+        $messages = [];
+        $bus = static::createStub(MessageBusInterface::class);
+        $bus->method('dispatch')->willReturnCallback(static function (object $message) use (&$messages): Envelope {
+            $messages[$message::class] = $message;
+
+            return new Envelope($message);
+        });
+        $indexer = new CategoryIndexer(
+            $this->connectionMock,
+            static::createStub(IteratorFactory::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(ChildCountUpdater::class),
+            static::createStub(TreeUpdater::class),
+            static::createStub(CategoryBreadcrumbUpdater::class),
+            static::createStub(EventDispatcherInterface::class),
+            $bus,
+            $productIndexer,
+            $registry,
+            indexingBatchSize: 50,
+        );
+        $event = $this->createCategoryWrittenEvent(['parentId' => Uuid::randomHex()], EntityWriteResult::OPERATION_UPDATE);
+        $event->getContext()->addExtension(EntityIndexerRegistry::EXTENSION_INDEXER_ONLY, new ArrayEntity([
+            'onlies' => [CategoryIndexer::TREE_UPDATER, ProductIndexer::STREAM_UPDATER, ProductIndexer::STOCK_UPDATER],
+        ]));
+        $indexer->update($event);
+
+        $category = $messages[CategoryIndexingMessage::class] ?? null;
+        static::assertInstanceOf(CategoryIndexingMessage::class, $category);
+        static::assertEqualsCanonicalizing(
+            [CategoryIndexer::BREADCRUMB_UPDATER, CategoryIndexer::CHILD_COUNT_UPDATER, 'category.plugin'],
+            array_values($category->getSkip())
+        );
+
+        $product = $messages[ProductIndexingMessage::class] ?? null;
+        static::assertInstanceOf(ProductIndexingMessage::class, $product);
+        static::assertEqualsCanonicalizing(
+            [ProductIndexer::STOCK_UPDATER, ProductIndexer::CATEGORY_DENORMALIZER_UPDATER],
+            array_values($product->getSkip())
+        );
+    }
+
+    /**
+     * @param positive-int $batchSize
+     * @param list<int> $expectedSizes
+     */
+    #[DataProvider('productBatchCases')]
+    public function testMovedCategoryQueuesItsProductsWithOnlyTheCategoryRelatedUpdaters(int $batchSize, int $productCount, array $expectedSizes): void
+    {
+        $productIds = array_map(static fn (): string => Uuid::randomHex(), range(1, $productCount));
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturn([$productId]);
+        $connection->method('fetchFirstColumn')->willReturn($productIds, []);
         $connection->method('getTransactionNestingLevel')->willReturn(0);
         $connection->method('transactional')->willReturnCallback(static fn (\Closure $closure) => $closure($connection));
 
@@ -212,6 +281,8 @@ class CategoryIndexerTest extends TestCase
             static::createStub(EventDispatcherInterface::class),
             $messageBus,
             $productIndexer,
+            static::createStub(EntityIndexerRegistry::class),
+            indexingBatchSize: $batchSize,
         );
 
         $indexer->update($this->createCategoryWrittenEvent(
@@ -224,13 +295,93 @@ class CategoryIndexerTest extends TestCase
             static fn (object $message): bool => $message instanceof ProductIndexingMessage
         ));
 
-        static::assertCount(1, $productMessages);
-        static::assertSame([$productId], $productMessages[0]->getData());
-        static::assertSame('product.indexer', $productMessages[0]->getIndexer());
-        static::assertEqualsCanonicalizing(
-            [ProductIndexer::STOCK_UPDATER, 'product.added-later'],
-            array_values($productMessages[0]->getSkip())
+        $indexedIds = [];
+        $sizes = [];
+        foreach ($productMessages as $message) {
+            static::assertInstanceOf(ProductIndexingMessage::class, $message);
+            $ids = $message->getData();
+            static::assertIsArray($ids);
+            $sizes[] = \count($ids);
+            $indexedIds = [...$indexedIds, ...$ids];
+            static::assertSame('product.indexer', $message->getIndexer());
+            static::assertEqualsCanonicalizing(
+                [ProductIndexer::STOCK_UPDATER, 'product.added-later'],
+                array_values($message->getSkip())
+            );
+        }
+        static::assertSame($expectedSizes, $sizes);
+        static::assertSame($productIds, $indexedIds);
+    }
+
+    public static function productBatchCases(): \Generator
+    {
+        yield 'default product batch size' => [ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE, 501, [500, 1]];
+        yield 'custom product batch size' => [250, 501, [250, 250, 1]];
+        yield 'previous product batch size' => [50, 51, [50, 1]];
+    }
+
+    /**
+     * @param positive-int $batchSize
+     * @param list<int> $expectedSizes
+     */
+    #[DataProvider('categoryBatchCases')]
+    public function testUpdateChunksCategoriesUsingTheConfiguredBatchSize(int $batchSize, int $count, array $expectedSizes, bool $descendants): void
+    {
+        $ids = array_map(static fn (): string => Uuid::randomHex(), range(1, $count));
+        $written = $descendants ? [$ids[0]] : $ids;
+        $context = Context::createDefaultContext();
+        $event = new EntityWrittenContainerEvent($context, new NestedEventCollection([
+            new EntityWrittenEvent(CategoryDefinition::ENTITY_NAME, array_map(
+                static fn (string $id): EntityWriteResult => new EntityWriteResult($id, [], CategoryDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
+                $written
+            ), $context),
+        ]), []);
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn($descendants ? \array_slice($ids, 1) : []);
+        $bus = new CollectingMessageBus();
+        $indexer = new CategoryIndexer(
+            $connection,
+            static::createStub(IteratorFactory::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(ChildCountUpdater::class),
+            static::createStub(TreeUpdater::class),
+            static::createStub(CategoryBreadcrumbUpdater::class),
+            static::createStub(EventDispatcherInterface::class),
+            $bus,
+            static::createStub(ProductIndexer::class),
+            static::createStub(EntityIndexerRegistry::class),
+            indexingBatchSize: $batchSize,
         );
+
+        $first = $indexer->update($event);
+
+        static::assertInstanceOf(CategoryIndexingMessage::class, $first);
+        $messages = [$first];
+        foreach ($bus->getMessages() as $envelope) {
+            $message = $envelope->getMessage();
+            static::assertInstanceOf(CategoryIndexingMessage::class, $message);
+            $messages[] = $message;
+        }
+        $sizes = [];
+        $indexed = [];
+        foreach ($messages as $message) {
+            $data = $message->getData();
+            static::assertIsArray($data);
+            $sizes[] = \count($data);
+            $indexed = [...$indexed, ...$data];
+        }
+        static::assertSame($expectedSizes, $sizes);
+        static::assertSame($ids, $indexed);
+    }
+
+    public static function categoryBatchCases(): \Generator
+    {
+        yield 'default size for written categories' => [500, 501, [500, 1], false];
+        yield 'custom size for written categories' => [250, 501, [250, 250, 1], false];
+        yield 'previous limit for written categories' => [50, 51, [50, 1], false];
+        yield 'default size includes descendants' => [500, 501, [500, 1], true];
+        yield 'custom size includes descendants' => [250, 501, [250, 250, 1], true];
+        yield 'previous limit includes descendants' => [50, 51, [50, 1], true];
     }
 
     /**

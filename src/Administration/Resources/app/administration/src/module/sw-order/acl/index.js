@@ -88,7 +88,7 @@ Shopware.Service('privileges')
                     'order_address:create',
                     'number_range:read',
                 ],
-                dependencies: ['order.viewer'],
+                dependencies: ['order.viewer', 'document.viewer'],
             },
             creator: {
                 privileges: [

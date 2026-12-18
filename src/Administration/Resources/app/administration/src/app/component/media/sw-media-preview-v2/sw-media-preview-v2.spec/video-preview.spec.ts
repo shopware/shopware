@@ -1,9 +1,11 @@
 /**
  * @sw-package discovery
  */
-import { mount } from '@vue/test-utils';
+import { mount, type VueWrapper } from '@vue/test-utils';
 
-async function createWrapper(source) {
+const wrappers: VueWrapper[] = [];
+
+async function createWrapper(source: unknown) {
     const wrapper = mount(await wrapTestComponent('sw-media-preview-v2', { sync: true }), {
         props: { source },
         global: {
@@ -16,28 +18,32 @@ async function createWrapper(source) {
             },
         },
     });
+    wrappers.push(wrapper);
     await flushPromises();
 
     return wrapper;
 }
 
+const createObjectURL = jest.fn<string, [Blob | MediaSource]>();
+const revokeObjectURL = jest.fn<void, [string]>();
+
 describe('src/app/component/media/sw-media-preview-v2 video preview', () => {
-    let originalMediaLoad;
-
-    beforeAll(() => {
-        originalMediaLoad = HTMLMediaElement.prototype.load;
-        HTMLMediaElement.prototype.load = jest.fn();
-    });
-
     beforeEach(() => {
-        window.URL.createObjectURL = jest.fn((file) => `blob:${file.name}`);
-        window.URL.revokeObjectURL = jest.fn();
+        // jsdom implements neither loading media nor object URLs
+        jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+        createObjectURL.mockImplementation((file: Blob | MediaSource) => `blob:${(file as File).name}`);
+        window.URL.createObjectURL = createObjectURL;
+        window.URL.revokeObjectURL = revokeObjectURL;
     });
 
-    afterAll(() => {
-        HTMLMediaElement.prototype.load = originalMediaLoad;
+    afterEach(() => {
+        wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+        jest.restoreAllMocks();
+        createObjectURL.mockReset();
+        revokeObjectURL.mockReset();
     });
 
+    /** @characterization */
     it.each([
         ['video', 'video/mp4'],
         ['audio', 'audio/mpeg'],
@@ -51,6 +57,7 @@ describe('src/app/component/media/sw-media-preview-v2 video preview', () => {
         expect(wrapper.find('.sw-media-preview-v2__play-button').exists()).toBe(false);
     });
 
+    /** @characterization */
     it('reports a video the browser could not load', async () => {
         const source = { mimeType: 'video/mp4', url: 'broken-video-url' };
         const wrapper = await createWrapper(source);
@@ -60,6 +67,7 @@ describe('src/app/component/media/sw-media-preview-v2 video preview', () => {
         expect(wrapper.emitted('media-preview-load-error')).toStrictEqual([[{ item: source }]]);
     });
 
+    /** @characterization */
     it('plays a picked video file from an object url, created once and released with the preview', async () => {
         const wrapper = await createWrapper(new File(['video'], 'trailer.mp4', { type: 'video/mp4' }));
 
@@ -67,13 +75,14 @@ describe('src/app/component/media/sw-media-preview-v2 video preview', () => {
 
         await wrapper.setProps({ hidePlayButton: true });
 
-        expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1);
+        expect(createObjectURL).toHaveBeenCalledTimes(1);
 
         wrapper.unmount();
 
-        expect(window.URL.revokeObjectURL).toHaveBeenCalledWith('blob:trailer.mp4');
+        expect(revokeObjectURL).toHaveBeenCalledWith('blob:trailer.mp4');
     });
 
+    /** @characterization */
     it('releases the object url of a video file that is replaced', async () => {
         const wrapper = await createWrapper(new File(['video'], 'first.mp4', { type: 'video/mp4' }));
 
@@ -81,6 +90,6 @@ describe('src/app/component/media/sw-media-preview-v2 video preview', () => {
         await flushPromises();
 
         expect(wrapper.find('video source').attributes('src')).toBe('blob:second.mp4');
-        expect(window.URL.revokeObjectURL).toHaveBeenCalledWith('blob:first.mp4');
+        expect(revokeObjectURL).toHaveBeenCalledWith('blob:first.mp4');
     });
 });

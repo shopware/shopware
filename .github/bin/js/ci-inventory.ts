@@ -21,7 +21,7 @@ import {
     extractDiagrams,
     findNoteGaps,
     renderActionsPage,
-    renderFindingsPage,
+    renderAuditPage,
     renderConfluencePage,
     splitConfluencePage,
     renderJobsPage,
@@ -260,7 +260,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
             const pages = {
                 [notes.target]: renderOverviewPage(inventory, notes),
-                [`${notes.target}-findings`]: renderFindingsPage(notes),
+                [`${notes.target}-audit`]: renderAuditPage(notes),
                 [`${notes.target}-workflows`]: renderWorkflowsPage(inventory, notes),
                 [`${notes.target}-jobs`]: renderJobsPage(inventory, notes),
                 [`${notes.target}-actions`]: renderActionsPage(inventory, notes),

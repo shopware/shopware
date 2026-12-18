@@ -89,8 +89,17 @@ Map each of them as a target of its own, they are private, so the boundaries bel
    - `shortcuts`: for each job output that lets a workflow skip jobs, the words that complete "A pull request that ...", keyed by the output name, such as `docs_only`.
      Without it the diagram reads "sets `<output>`": read the job that sets the output and say what kind of change it stands for.
    - `staleAfterDays`: 90 unless the user names another threshold.
-   - `findings`: what the mapping turned up that someone should act on, each with a title and one sentence of detail.
+   - `findings`: the audit results, what the mapping turned up that someone should act on.
      The purpose of the inventory is to dig out and highlight, not only to list: a job that only logs, a workflow nobody runs, an action used at several versions.
+     They get a page of their own, so write each one out for a reader who has not seen the pipeline:
+     - `title`: the result in one line, without a closing period, it becomes a heading.
+     - `detail`: what you found, with the figures and names that prove it: the schedule, the hardcoded value, the run count, the date of the last run.
+       A count needs its unit, and the largest case its numbers: "3 different pins: v7.1.0 in 24 places, v7.0.0 in 12 and v6.4.0 in 1", not "used at 3".
+     - `where`: the workflow files, or `<file>#<job>` for jobs, the result is about.
+       Leave it out when the detail already names them all.
+     - `impact`: why it matters, as the consequence someone can observe today, not a general risk.
+     - `action`: what to do about it.
+       When it needs a decision first, name the decision and both outcomes.
      State only what you verified in the files or the run history.
 
 6. **Render the pages.**
@@ -103,7 +112,7 @@ Map each of them as a target of its own, they are private, so the boundaries bel
    It gets five pages per target and the snapshot:
    - `<target>.md`, the overview: who starts the pipeline, the downstream pipelines, the required checks, one diagram per moment (pull request, merge queue, push, scheduled pipelines, other schedules, issues and reviews), the shortcuts a change can take, and the abandoned or stalled workflows.
      It stays short: a detail goes to a sub-page, and a relation is shown as a diagram, not as a table.
-   - `<target>-findings.md`, the findings: a short page of its own, because it is what a reader acts on.
+   - `<target>-audit.md`, the audit results: a page of its own, because it is what a reader acts on, with one section per result.
    - `<target>-workflows.md`, the workflows inventory: every workflow by group with its purpose, triggers, path filters, last run and jobs.
    - `<target>-jobs.md`, the jobs inventory: an index with one row per job name, then every job once with its description and the condition it runs under.
      A condition longer than 300 characters is not printed, the page points at the workflow file.
@@ -151,7 +160,7 @@ Then render the pages again.
 - The command of step 6 reports no undescribed workflow or job, apart from deliberate "purpose not established" entries, and no unknown notes.
 - Every job that decides something has a diagram, and every diagram of every page was drawn as an image without an error.
 - The run history is from this run, not carried over from the last one.
-- The findings are written, or the run says in so many words that it found none.
+- The findings are written, each with what was found, why it matters and what to do, or the run says in so many words that it found none.
 - Each finding and each description rests on a file or a run you read in this run.
 
 
@@ -175,7 +184,7 @@ Publish yourself only when the user asks for it and the session can write to Con
    ```text
    CI pipeline inventory
    ├── shopware/shopware, trunk: Overview
-   │   ├── shopware/shopware, trunk: Findings
+   │   ├── shopware/shopware, trunk: Audit results
    │   ├── shopware/shopware, trunk: Workflows
    │   ├── shopware/shopware, trunk: Jobs
    │   └── shopware/shopware, trunk: Actions
@@ -183,11 +192,11 @@ Publish yourself only when the user asks for it and the session can write to Con
    └── shopware/SwagCommercial, trunk: Overview
    ```
 
-   One overview page per target, a target being one branch of a repository, with its findings, workflows, jobs and actions pages as sub-pages.
+   One overview page per target, a target being one branch of a repository, with its audit results, workflows, jobs and actions pages as sub-pages.
    There is no page per repository: the titles sort the targets of one repository together.
    The comparison page sits directly under the parent page.
    The title of a page is the first line of its Markdown file, which comes from `title` in the notes: write it as `<owner>/<repository>, <branch>`.
-   The script adds `: Overview`, `: Findings`, `: Workflows`, `: Jobs` and `: Actions`.
+   The script adds `: Overview`, `: Audit results`, `: Workflows`, `: Jobs` and `: Actions`.
    A sub-page repeats the title of its target because Confluence allows a title only once per space.
    Update a page that exists, create it otherwise, and keep the titles stable so the next run finds them.
    Never create, move or edit a page outside that tree.

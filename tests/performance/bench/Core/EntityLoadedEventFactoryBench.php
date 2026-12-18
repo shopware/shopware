@@ -3,8 +3,7 @@
 namespace Shopware\Tests\Bench\Core;
 
 use PhpBench\Attributes\BeforeMethods;
-use PhpBench\Attributes\Iterations;
-use PhpBench\Attributes\Revs;
+use PhpBench\Attributes\Groups;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
@@ -13,6 +12,7 @@ use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityLoadedEventFactory;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
@@ -25,6 +25,7 @@ use Symfony\Component\Validator\Validation;
  * The shape of a read of line items with the association "order.lineItems.product": the DAL assigns one order object to
  * all line items of that order.
  */
+#[Groups(['base'])]
 class EntityLoadedEventFactoryBench
 {
     private const ORDER_COUNT = 25;
@@ -65,22 +66,20 @@ class EntityLoadedEventFactoryBench
     }
 
     #[BeforeMethods(['setUp'])]
-    #[Revs(5)]
-    #[Iterations(5)]
     public function bench_create_events_for_line_items_sharing_their_order(): void
     {
         $this->factory->create([$this->lineItems], Context::createDefaultContext());
     }
 
     /**
-     * @template TEntity of \Shopware\Core\Framework\DataAbstractionLayer\Entity
+     * @template TEntity of Entity
      *
      * @param TEntity $entity
      * @param array<string, mixed> $data
      *
      * @return TEntity
      */
-    private static function entity(object $entity, string $entityName, array $data = []): object
+    private static function entity(Entity $entity, string $entityName, array $data = []): Entity
     {
         $id = Uuid::randomHex();
         $entity->assign(['id' => $id, '_uniqueIdentifier' => $id, '_entityName' => $entityName, ...$data]);

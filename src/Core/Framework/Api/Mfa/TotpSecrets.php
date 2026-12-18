@@ -27,9 +27,9 @@ final class TotpSecrets implements LegacySecretImporter
         private readonly Connection $connection,
         private readonly \Closure $store,
         #[\SensitiveParameter]
-        private readonly string $appSecret,
+        private readonly string $legacyKey,
         #[\SensitiveParameter]
-        private readonly ?string $previousAppSecret,
+        private readonly ?string $previousKey = null,
     ) {
     }
 
@@ -114,7 +114,7 @@ final class TotpSecrets implements LegacySecretImporter
             return null;
         }
 
-        foreach ([$this->appSecret, $this->previousAppSecret] as $key) {
+        foreach ([$this->legacyKey, $this->previousKey] as $key) {
             if ($key === null || $key === '') {
                 continue;
             }

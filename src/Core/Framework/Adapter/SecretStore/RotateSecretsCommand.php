@@ -22,10 +22,6 @@ use Symfony\Component\Console\Output\OutputInterface;
         For any other rotation, supply the former encryption key or APP_SECRET verbatim only for this command.
 
             <info>SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_KEY" %command.full_name%</info>
-
-        If APP_SECRET changed since the legacy credentials were written, pass its former raw value only for this run.
-
-            <info>SHOPWARE_PREVIOUS_APP_SECRET="$OLD_APP_SECRET" %command.full_name%</info>
         HELP,
 )]
 final class RotateSecretsCommand extends Command

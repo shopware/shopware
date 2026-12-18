@@ -67,13 +67,17 @@ bin/console system:secret-store:rotate
 If `APP_SECRET` changed, supply the original raw 6.6 value from your secret manager only for this invocation.
 
 ```sh
-SHOPWARE_PREVIOUS_APP_SECRET="$OLD_APP_SECRET" bin/console system:secret-store:rotate
+SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_APP_SECRET" bin/console system:secret-store:rotate
 ```
+
+If you also need to replace a different dedicated key, keep `APP_SECRET` unchanged for the import and supply the old dedicated key in `SHOPWARE_PREVIOUS_ENCRYPTION_KEY`.
+Change `APP_SECRET` after import succeeds with the new dedicated key.
 
 The importer locks up to 100 users per transaction.
 It writes each credential with the current store key and clears the corresponding legacy column in the same transaction.
 Enrollment state, replay counters, throttling and ticket expiry stay unchanged.
-Login can still import an individual credential under the same lock.
+Login can still import an individual credential using the current `APP_SECRET` under the same lock.
+Only the rotation command receives the previous key.
 An unreadable or conflicting credential stops the command and rolls back its batch.
 Resolve the reported user's key or data issue and retry with the required keys.
 Completed batches remain committed.

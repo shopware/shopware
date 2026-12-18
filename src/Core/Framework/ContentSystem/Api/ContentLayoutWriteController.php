@@ -19,8 +19,8 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 
 /**
- * The write path of the `layout` column for API clients, see {@see LayoutRevisionService::write()}, and the live
- * revision ids a write expects.
+ * The write path of the `layout` and `root_associations` columns for API clients, see
+ * {@see LayoutRevisionService::write()}, and the live revision ids a write expects.
  *
  * @internal
  *
@@ -63,7 +63,7 @@ readonly class ContentLayoutWriteController
             $rows[] = [
                 'id' => $row['id'],
                 'expectedHeadRevisionId' => $row['expectedHeadRevisionId'],
-                'layout' => $this->decode($row['layout'], '/' . $index),
+                'layout' => $this->decode($row['layout'], $row['rootAssociations'], '/' . $index),
                 'fields' => $row['fields'] ?? [],
             ];
         }
@@ -76,11 +76,12 @@ readonly class ContentLayoutWriteController
      * {@see \Shopware\Core\Framework\ContentSystem\Layout\Field\StoredElementListFieldSerializer::normalize()}.
      *
      * @param list<mixed> $layout
+     * @param list<string> $rootAssociations
      */
-    private function decode(array $layout, string $writePath): StoredTree
+    private function decode(array $layout, array $rootAssociations, string $writePath): StoredTree
     {
         try {
-            return $this->treeCodec->decode($layout);
+            return new StoredTree($this->treeCodec->decode($layout), null, $rootAssociations);
         } catch (ContentSystemException $exception) {
             if (!ContentSystemException::isClientDefect($exception)) {
                 throw $exception;

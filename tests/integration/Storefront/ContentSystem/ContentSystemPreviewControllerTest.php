@@ -70,6 +70,7 @@ class ContentSystemPreviewControllerTest extends TestCase
     {
         $payload = new ContentPreviewRequest(
             layout: [],
+            rootAssociations: [],
             entityType: 'product',
             entityId: $this->createProduct(),
             salesChannelId: $this->getSalesChannelId(),
@@ -156,6 +157,7 @@ class ContentSystemPreviewControllerTest extends TestCase
                     'acceptsContext' => ['product' => ['type' => 'single', 'required' => false, 'scope' => 'root']],
                 ]]],
             ]],
+            rootAssociations: [],
             entityType: 'product',
             entityId: $productId,
             salesChannelId: $this->getSalesChannelId(),
@@ -222,6 +224,7 @@ class ContentSystemPreviewControllerTest extends TestCase
                     Uuid::randomHex() => '<p>Unreachable copy</p>',
                 ]],
             ]],
+            rootAssociations: [],
             entityType: 'product',
             entityId: $productId,
             salesChannelId: $this->getSalesChannelId(),
@@ -245,6 +248,7 @@ class ContentSystemPreviewControllerTest extends TestCase
     {
         $token = $this->storePreviewRequest(new ContentPreviewRequest(
             layout: [],
+            rootAssociations: [],
             entityType: 'product',
             entityId: $this->createProduct(),
             salesChannelId: $this->getSalesChannelId(),
@@ -355,6 +359,7 @@ class ContentSystemPreviewControllerTest extends TestCase
     {
         return $this->storePreviewRequest(new ContentPreviewRequest(
             layout: [],
+            rootAssociations: [],
             entityType: 'product',
             entityId: $this->createProduct(),
             salesChannelId: $this->getSalesChannelId(),

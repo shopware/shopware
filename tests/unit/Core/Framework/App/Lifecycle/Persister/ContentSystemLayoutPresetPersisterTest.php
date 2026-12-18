@@ -82,6 +82,36 @@ class ContentSystemLayoutPresetPersisterTest extends TestCase
         static::assertSame([], $repo->deletes);
     }
 
+    #[TestDox('stores the root associations in the schema and upserts a preset whose list changed')]
+    public function testStoresRootAssociationsAndUpsertsWhenTheListChanges(): void
+    {
+        $before = new LayoutPresetSpecificationDto('Hero', 'A preset.', 'regular-star', [], []);
+        $after = new LayoutPresetSpecificationDto('Hero', 'A preset.', 'regular-star', [], ['manufacturer.media', 'media.media']);
+
+        $repo = new StaticEntityRepository([
+            new AppContentSystemLayoutPresetCollection([$this->existingEntity('preset-hero', 'DemoApp:Hero', $this->hashOf($before))]),
+        ]);
+
+        $this->buildPersister($repo, $this->dtoLoader(['DemoApp:Hero' => $after]))->persist($this->buildContext());
+
+        static::assertCount(1, $repo->upserts);
+        static::assertSame(['manufacturer.media', 'media.media'], $repo->upserts[0][0]['schema']['rootAssociations']);
+    }
+
+    #[TestDox('skips the upsert when the stored hash covers the same root associations')]
+    public function testSkipsUpsertWhenTheStoredHashCoversTheSameRootAssociations(): void
+    {
+        $dto = new LayoutPresetSpecificationDto('Hero', 'A preset.', 'regular-star', [], ['manufacturer.media']);
+
+        $repo = new StaticEntityRepository([
+            new AppContentSystemLayoutPresetCollection([$this->existingEntity('preset-hero', 'DemoApp:Hero', $this->hashOf($dto))]),
+        ]);
+
+        $this->buildPersister($repo, $this->dtoLoader(['DemoApp:Hero' => $dto]))->persist($this->buildContext());
+
+        static::assertSame([], $repo->upserts);
+    }
+
     #[TestDox('updates an existing preset when its hash changes, reusing the row id')]
     #[Group('spec:ES-PRESETS-010')]
     public function testUpdatesExistingPresetWhenHashChanges(): void
@@ -296,7 +326,7 @@ class ContentSystemLayoutPresetPersisterTest extends TestCase
     public function testRejectsUnresolvablePresetReference(): void
     {
         $loader = $this->dtoLoader([
-            'DemoApp:Hero' => new LayoutPresetSpecificationDto('Hero', 'A preset.', 'regular-star', [['preset' => 'Sw:ProductReviewz']]),
+            'DemoApp:Hero' => new LayoutPresetSpecificationDto('Hero', 'A preset.', 'regular-star', [['preset' => 'Sw:ProductReviewz']], []),
         ]);
 
         $repo = StaticEntityRepository::of(AppContentSystemLayoutPresetCollection::class, []);
@@ -355,7 +385,7 @@ class ContentSystemLayoutPresetPersisterTest extends TestCase
 
     private function dto(string $name): LayoutPresetSpecificationDto
     {
-        return new LayoutPresetSpecificationDto($name, 'A preset.', 'regular-star', []);
+        return new LayoutPresetSpecificationDto($name, 'A preset.', 'regular-star', [], []);
     }
 
     /**

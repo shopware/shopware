@@ -27,6 +27,8 @@ properties:
       config:
         entity: product
         property: productIds
+        associations:
+          - options.group
     adminUI:
       component: "entity-multi"
       entity: "product"

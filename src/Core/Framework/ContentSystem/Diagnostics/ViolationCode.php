@@ -27,6 +27,7 @@ enum ViolationCode: string
     case UnknownStyleOption = 'unknown_style_option';
     case DanglingLanguage = 'dangling_language';
     case InvalidMapping = 'invalid_mapping';
+    case MissingRootAssociation = 'missing_root_association';
 
     public function scope(): ViolationScope
     {
@@ -47,7 +48,8 @@ enum ViolationCode: string
             // Binding rather than intrinsic, and not a judgement call: a mapping is admissible only against
             // a particular root source's catalogue, so the same tree is legal under one bound source and not
             // under another. That dependence on the binding is exactly what the scope names.
-            self::InvalidMapping => ViolationScope::Binding,
+            self::InvalidMapping,
+            self::MissingRootAssociation => ViolationScope::Binding,
         };
     }
 
@@ -67,7 +69,8 @@ enum ViolationCode: string
             self::InvalidMapping => ViolationSeverity::Error,
             self::UnresolvedOptional,
             self::DanglingLanguage,
-            self::OrphanedProvider => ViolationSeverity::Warning,
+            self::OrphanedProvider,
+            self::MissingRootAssociation => ViolationSeverity::Warning,
         };
     }
 }

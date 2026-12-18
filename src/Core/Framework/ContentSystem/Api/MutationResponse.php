@@ -24,6 +24,7 @@ class MutationResponse implements \JsonSerializable
 {
     /**
      * @param list<array<string, mixed>> $layout serialized element tree
+     * @param list<string> $rootAssociations the layout's root associations after the mutation
      * @param array<string, list<array<string, mixed>>> $resolutions per-element resolutions
      * @param array<string, mixed> $diagnostics normalized diagnostics report
      * @param list<string> $affectedElementIds
@@ -33,6 +34,7 @@ class MutationResponse implements \JsonSerializable
      */
     private function __construct(
         public array $layout,
+        public array $rootAssociations,
         public array $resolutions,
         public array $diagnostics,
         public array $affectedElementIds,
@@ -53,6 +55,7 @@ class MutationResponse implements \JsonSerializable
 
         return new self(
             array_map($elementCodec->encode(...), $result->layout->roots),
+            $result->layout->rootAssociations,
             $normalizer->normalizeResolutions($result->resolutions),
             $normalizer->normalizeReport($result->diagnostics),
             $result->affectedElementIds,
@@ -69,6 +72,7 @@ class MutationResponse implements \JsonSerializable
     {
         return [
             'layout' => $this->layout,
+            'rootAssociations' => $this->rootAssociations,
             'resolutions' => (object) $this->resolutions,
             'diagnostics' => $this->diagnostics,
             'affectedElementIds' => $this->affectedElementIds,

@@ -6,6 +6,7 @@ icon: "regular-boxes"
 illustration: "preset-category-page"
 category: "commerce"
 priority: 200
+rootAssociations: []
 layout:
   - component: Sw:Grid:Container
     slots:

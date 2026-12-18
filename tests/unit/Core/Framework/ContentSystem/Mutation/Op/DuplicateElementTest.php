@@ -35,7 +35,7 @@ class DuplicateElementTest extends TestCase
     #[TestDox('inserts the clone as the next sibling with a fresh id')]
     public function testDuplicateInsertsCloneAsNextSibling(): void
     {
-        $tree = new StoredTree([new StoredElement('original', 'Sw:Card'), new StoredElement('other', 'Sw:Block')]);
+        $tree = new StoredTree([new StoredElement('original', 'Sw:Card'), new StoredElement('other', 'Sw:Block')], null, []);
 
         $result = (new DuplicateElement('original'))->apply($tree);
 
@@ -51,7 +51,7 @@ class DuplicateElementTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('root', 'Sw:Block', [], [], [
             'content' => [new StoredElement('child', 'Sw:Block')],
-        ])]);
+        ])], null, []);
 
         $duplicate = new DuplicateElement('root');
         $result = $duplicate->apply($tree);
@@ -69,7 +69,7 @@ class DuplicateElementTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('root', 'Sw:Block', [], [], [
             'content' => [new StoredElement('child', 'Sw:Block')],
-        ])]);
+        ])], null, []);
 
         $duplicate = new DuplicateElement('root');
         $result = $duplicate->apply($tree);
@@ -88,7 +88,7 @@ class DuplicateElementTest extends TestCase
         $tree = new StoredTree([
             new StoredElement('original', 'Sw:Card', [], ['headline' => $headline]),
             new StoredElement('other', 'Sw:Block'),
-        ]);
+        ], null, []);
 
         $duplicate = new DuplicateElement('original');
         $result = $duplicate->apply($tree);
@@ -108,7 +108,7 @@ class DuplicateElementTest extends TestCase
         $translations = [Defaults::LANGUAGE_SYSTEM => 'Autumn sale', $german => 'Herbstschlussverkauf'];
         $original = StoredElementBuilder::create('Sw:Card', 'original')->withProperty('text', $translations)->build();
 
-        $result = (new DuplicateElement('original'))->apply(new StoredTree([$original]));
+        $result = (new DuplicateElement('original'))->apply(new StoredTree([$original], null, []));
 
         $carried = $result->roots[1]->property('text');
         static::assertNotNull($carried);
@@ -121,7 +121,7 @@ class DuplicateElementTest extends TestCase
         $requirement = new DataRequirement('product', 'entity', static::createStub(AbstractContentDataLoaderConfig::class));
         $contextDefinitions = new ContextDefinitions(['list' => new ContextProvider(ContextType::Single, BroadcastDistributionConfig::simple())], []);
         $style = new ElementStyle(['col-span' => ['md' => 6]]);
-        $tree = new StoredTree([new StoredElement('original', 'Sw:Card', ['product' => $requirement], [], [], $contextDefinitions, $style)]);
+        $tree = new StoredTree([new StoredElement('original', 'Sw:Card', ['product' => $requirement], [], [], $contextDefinitions, $style)], null, []);
 
         $result = (new DuplicateElement('original'))->apply($tree);
 
@@ -143,7 +143,7 @@ class DuplicateElementTest extends TestCase
         $original = StoredElementBuilder::create('Sw:Card', 'original')
             ->withConsumer('text', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::fromRootPath('product.name'))
             ->build();
-        $tree = new StoredTree([$original]);
+        $tree = new StoredTree([$original], null, []);
 
         $result = (new DuplicateElement('original'))->apply($tree);
 
@@ -161,7 +161,7 @@ class DuplicateElementTest extends TestCase
         $original = StoredElementBuilder::create('Sw:Card', 'original')
             ->withAttributedSpecification('product', 'spec-1')
             ->build();
-        $tree = new StoredTree([$original, new StoredElement('other', 'Sw:Block')]);
+        $tree = new StoredTree([$original, new StoredElement('other', 'Sw:Block')], null, []);
 
         $result = (new DuplicateElement('original'))->apply($tree);
 
@@ -175,7 +175,7 @@ class DuplicateElementTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('parent', 'Sw:Block', [], [], [
             'content' => [new StoredElement('original', 'Sw:Card')],
-        ])]);
+        ])], null, []);
 
         $result = (new DuplicateElement('original'))->apply($tree);
 
@@ -189,7 +189,7 @@ class DuplicateElementTest extends TestCase
     #[TestDox('inserts the clone at an explicit index when given')]
     public function testDuplicateAtExplicitIndex(): void
     {
-        $tree = new StoredTree([new StoredElement('original', 'Sw:Card'), new StoredElement('other', 'Sw:Block')]);
+        $tree = new StoredTree([new StoredElement('original', 'Sw:Card'), new StoredElement('other', 'Sw:Block')], null, []);
 
         $result = (new DuplicateElement('original', 0))->apply($tree);
 
@@ -213,7 +213,7 @@ class DuplicateElementTest extends TestCase
                 ]),
                 new StoredElement('sibling', 'Sw:Card'),
             ],
-        ])]);
+        ])], null, []);
 
         $result = (new DuplicateElement('root'))->apply($tree);
 
@@ -236,7 +236,7 @@ class DuplicateElementTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('parent', 'Sw:Block', [], [], [
             'content' => [new StoredElement('original', 'Sw:Card')],
-        ])]);
+        ])], null, []);
 
         $result = (new DuplicateElement('original', 0))->apply($tree);
 
@@ -252,6 +252,6 @@ class DuplicateElementTest extends TestCase
         $duplicate = new DuplicateElement('ghost');
 
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('ghost'));
-        $duplicate->apply(new StoredTree([new StoredElement('other', 'Sw:Block')]));
+        $duplicate->apply(new StoredTree([new StoredElement('other', 'Sw:Block')], null, []));
     }
 }

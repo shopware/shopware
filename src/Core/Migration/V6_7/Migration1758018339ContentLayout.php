@@ -26,6 +26,7 @@ class Migration1758018339ContentLayout extends MigrationStep
                 `version` VARCHAR(20) NOT NULL,
                 `layout` JSON NOT NULL,
                 `root_source` VARCHAR(255) NOT NULL,
+                `root_associations` JSON NOT NULL,
                 `created_at` DATETIME(3) NOT NULL,
                 `updated_at` DATETIME(3) NULL,
                 PRIMARY KEY (`id`),

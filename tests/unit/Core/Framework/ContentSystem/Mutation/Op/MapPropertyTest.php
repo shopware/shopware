@@ -35,7 +35,7 @@ class MapPropertyTest extends TestCase
     #[DataProvider('unboundSources')]
     public function testRejectsMappingAnUnboundTree(?string $rootSource): void
     {
-        $tree = new StoredTree([new StoredElement('element-1', 'Sw:Text')], $rootSource);
+        $tree = new StoredTree([new StoredElement('element-1', 'Sw:Text')], $rootSource, []);
 
         $this->expectExceptionObject(ContentSystemException::mappingRootSourceMissing('element-1', 'text'));
 
@@ -58,7 +58,7 @@ class MapPropertyTest extends TestCase
                 ->withProperty('text', 'Text fallback')
                 ->withProperty('headline', 'Headline fallback')
                 ->build(),
-        ], 'product');
+        ], 'product', []);
 
         $tree = $this->map('text', 'product.name')->apply($tree);
         $tree = $this->map('headline', 'product.name')->apply($tree);
@@ -73,7 +73,7 @@ class MapPropertyTest extends TestCase
         $element = StoredElementBuilder::create('Sw:Text', 'element-1')
             ->withConsumer('selectedHeadline', ContextType::Single, propertyAlias: 'headline')
             ->build();
-        $tree = new StoredTree([$element], 'product');
+        $tree = new StoredTree([$element], 'product', []);
         $tree = $this->map('text', 'product.name')->apply($tree);
         $tree = $this->map('text', 'product.metaTitle')->apply($tree);
 
@@ -90,7 +90,7 @@ class MapPropertyTest extends TestCase
         $element = StoredElementBuilder::create('Sw:Text', 'element-1')
             ->withConsumer($contextKey, ContextType::Single, propertyAlias: $propertyAlias)
             ->build();
-        $tree = new StoredTree([$element], 'product');
+        $tree = new StoredTree([$element], 'product', []);
 
         $this->expectExceptionObject(ContentSystemException::propertyAliasCollision('text', $contextKey, 'text'));
 
@@ -114,7 +114,7 @@ class MapPropertyTest extends TestCase
             ->withConsumer('text.description', ContextType::Single, propertyAlias: 'headline')
             ->build();
 
-        $mapped = $this->map('text', 'product.name')->apply(new StoredTree([$element], 'product'))->roots[0];
+        $mapped = $this->map('text', 'product.name')->apply(new StoredTree([$element], 'product', []))->roots[0];
 
         $consumers = $mapped->contextDefinitions->getAllConsumers();
         static::assertCount(2, $consumers);
@@ -128,7 +128,7 @@ class MapPropertyTest extends TestCase
             ->withDataRequirement('selectedProduct', 'entity', new StubLoaderConfig())
             ->build();
 
-        $mapped = $this->map('text', 'product.name')->apply(new StoredTree([$element], 'product'))->roots[0];
+        $mapped = $this->map('text', 'product.name')->apply(new StoredTree([$element], 'product', []))->roots[0];
 
         static::assertSame($element->dataRequirements, $mapped->dataRequirements);
         static::assertSame('product.name', $mapped->contextDefinitions->getAllConsumers()['text']->source?->displayName());
@@ -136,7 +136,7 @@ class MapPropertyTest extends TestCase
 
     public function testRejectsAnIncompatibleCandidateBeforeWriting(): void
     {
-        $tree = new StoredTree([new StoredElement('element-1', 'Sw:Text')], 'product');
+        $tree = new StoredTree([new StoredElement('element-1', 'Sw:Text')], 'product', []);
 
         $this->expectExceptionObject(ContentSystemException::mappingTypeMismatch('text', 'string', MediaEntity::class));
 
@@ -148,7 +148,7 @@ class MapPropertyTest extends TestCase
         $operation = $this->map('text', 'product.name');
         static::assertSame([], $operation->affected());
 
-        $operation->apply(new StoredTree([new StoredElement('element-1', 'Sw:Text')], 'product'));
+        $operation->apply(new StoredTree([new StoredElement('element-1', 'Sw:Text')], 'product', []));
 
         static::assertSame(['element-1'], $operation->affected());
     }
@@ -157,14 +157,14 @@ class MapPropertyTest extends TestCase
     {
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('element-1'));
 
-        $this->map('text', 'product.name')->apply(new StoredTree([], 'product'));
+        $this->map('text', 'product.name')->apply(new StoredTree([], 'product', []));
     }
 
     public function testRejectsAnUnregisteredElementType(): void
     {
         $this->expectExceptionObject(ContentSystemException::mutationUnknownType('Sw:Unknown'));
 
-        $this->map('text', 'product.name')->apply(new StoredTree([new StoredElement('element-1', 'Sw:Unknown')], 'product'));
+        $this->map('text', 'product.name')->apply(new StoredTree([new StoredElement('element-1', 'Sw:Unknown')], 'product', []));
     }
 
     private function map(string $propertyKey, string $sourcePath): MapProperty

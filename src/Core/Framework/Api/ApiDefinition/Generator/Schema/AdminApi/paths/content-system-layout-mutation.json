@@ -9,7 +9,7 @@
         ],
         "summary": "Insert an element into a draft layout",
         "operationId": "contentSystemLayoutInsertElement",
-        "description": "Applies a single structural edit to an unsaved draft layout and returns the re-resolved tree plus a diagnostics report, without persisting. Inserts a new element of the given `type` at the root, or into `parentElementId`/`slot` at the optional `index` (a null, negative, or out-of-range index appends). When the optional `bindingSpecificationId` is given, the named binding specification's wiring is applied onto the fresh element atomically after scaffold (data requirements, seeded input defaults, and attribution), in the same edit; an unregistered id is rejected with `400` (`bindingSpecificationNotFound`) and a specification whose declared `type` does not match the inserted `type` with `400` (`bindingTypeMismatch`), and nothing is inserted on either failure. An applied specification, named or the type default, whose config carries a `!scoped` value, for a key it writes, with no entry for the request's `rootSource`, or with no `rootSource` set is rejected with `400` (`bindingRootSourceNotScoped`). A type with more than one default binding specification (only reachable via a database row created outside the app lifecycle) is rejected with `409` (`bindingSpecificationDefaultAmbiguous`). The optional `rootSource` resolves the draft against a root source's context so resolvability is evaluated; with it absent or empty, intrinsic well-formedness is checked and inline tokens in opted-in properties that require a source report `invalid_mapping`, while whole-field mappings and other binding checks remain unjudged. Requires the `content_layout:read` privilege. Structural impossibilities (`mutationSlotRequired`, `mutationUnknownType`, a malformed layout) are rejected with `400`; resolvability problems are reported in the `diagnostics` body at `200`, not as errors. A non-empty `rootSource` that is not a registered root source is rejected with `400` (`unknownRootSource`). Unknown request fields are rejected with `400` (`unknownRequestField`).",
+        "description": "Applies a single structural edit to an unsaved draft layout and returns the re-resolved tree plus a diagnostics report, without persisting. Inserts a new element of the given `type` at the root, or into `parentElementId`/`slot` at the optional `index` (a null, negative, or out-of-range index appends). Default mappings seeded onto the fresh element add the associations they need to `rootAssociations`; a path the request's list does not hold is resolved against `rootSource`, and one that does not resolve is rejected with `400` (`CONTENT_SYSTEM__ROOT_ASSOCIATION_UNRESOLVABLE`). When the optional `bindingSpecificationId` is given, the named binding specification's wiring is applied onto the fresh element atomically after scaffold (data requirements, seeded input defaults, and attribution), in the same edit; an unregistered id is rejected with `400` (`bindingSpecificationNotFound`) and a specification whose declared `type` does not match the inserted `type` with `400` (`bindingTypeMismatch`), and nothing is inserted on either failure. An applied specification, named or the type default, whose config carries a `!scoped` value, for a key it writes, with no entry for the request's `rootSource`, or with no `rootSource` set is rejected with `400` (`bindingRootSourceNotScoped`). A type with more than one default binding specification (only reachable via a database row created outside the app lifecycle) is rejected with `409` (`bindingSpecificationDefaultAmbiguous`). The optional `rootSource` resolves the draft against a root source's context so resolvability is evaluated; with it absent or empty, intrinsic well-formedness is checked and inline tokens in opted-in properties that require a source report `invalid_mapping`, while whole-field mappings and other binding checks remain unjudged. Requires the `content_layout:read` privilege. Structural impossibilities (`mutationSlotRequired`, `mutationUnknownType`, a malformed layout) are rejected with `400`; resolvability problems are reported in the `diagnostics` body at `200`, not as errors. A non-empty `rootSource` that is not a registered root source is rejected with `400` (`unknownRootSource`). Unknown request fields are rejected with `400` (`unknownRequestField`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -21,12 +21,14 @@
                 "minimal": {
                   "summary": "Insert at the root",
                   "value": {
+                    "rootAssociations": [],
                     "type": "Sw:Content:Text"
                   }
                 },
                 "withOptionalPlacement": {
                   "summary": "Insert into a slot at a position, resolved against a product root source",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
@@ -46,6 +48,7 @@
                 "withBinding": {
                   "summary": "Insert an image and apply a binding specification atomically",
                   "value": {
+                    "rootAssociations": [],
                     "type": "Sw:Media:Image",
                     "bindingSpecificationId": "core:Sw:Media:Image"
                   }
@@ -113,7 +116,7 @@
         ],
         "summary": "Insert a preset into a draft layout",
         "operationId": "contentSystemLayoutInsertPreset",
-        "description": "Applies a registered layout preset (a named, ready-made element subtree) to an unsaved draft layout and returns the re-resolved tree plus a diagnostics report, without persisting. The preset subtree is inserted at the root, or into `parentElementId`/`slot`, with every element id freshly minted and each element fill-applied its type's default binding, exactly like a manual insert. New preset elements receive compatible default mappings when a root source is bound; supplied mappings are preserved. Requires the `content_layout:read` privilege. The type's default specification, applied to each preset element, whose config carries a `!scoped` value, for a key it writes, with no entry for the request's `rootSource`, or with no `rootSource` set is rejected with `400` (`bindingRootSourceNotScoped`). A type with more than one default binding specification (only reachable via a database row created outside the app lifecycle) is rejected with `409` (`bindingSpecificationDefaultAmbiguous`). An unknown `presetId` is rejected with `404` (`CONTENT_SYSTEM__LAYOUT_PRESET_NOT_FOUND`). Structural impossibilities (a malformed layout, `mutationSlotRequired`) are rejected with `400`; resolvability problems are reported in the `diagnostics` body at `200`, not as errors. A non-empty `rootSource` that is not a registered root source is rejected with `400` (`unknownRootSource`). Unknown request fields are rejected with `400` (`unknownRequestField`).",
+        "description": "Applies a registered layout preset (a named, ready-made element subtree) to an unsaved draft layout and returns the re-resolved tree plus a diagnostics report, without persisting. The preset subtree is inserted at the root, or into `parentElementId`/`slot`, with every element id freshly minted and each element fill-applied its type's default binding, exactly like a manual insert. New preset elements receive compatible default mappings when a root source is bound; supplied mappings are preserved. The seeded mappings add the associations they need to `rootAssociations`, and so do the paths of the preset's own `rootAssociations` that the list does not hold yet; a path the request's list does not hold is resolved against `rootSource`, and one that does not resolve is rejected with `400` (`CONTENT_SYSTEM__ROOT_ASSOCIATION_UNRESOLVABLE`). Requires the `content_layout:read` privilege. The type's default specification, applied to each preset element, whose config carries a `!scoped` value, for a key it writes, with no entry for the request's `rootSource`, or with no `rootSource` set is rejected with `400` (`bindingRootSourceNotScoped`). A type with more than one default binding specification (only reachable via a database row created outside the app lifecycle) is rejected with `409` (`bindingSpecificationDefaultAmbiguous`). An unknown `presetId` is rejected with `404` (`CONTENT_SYSTEM__LAYOUT_PRESET_NOT_FOUND`). Structural impossibilities (a malformed layout, `mutationSlotRequired`) are rejected with `400`; resolvability problems are reported in the `diagnostics` body at `200`, not as errors. A non-empty `rootSource` that is not a registered root source is rejected with `400` (`unknownRootSource`). Unknown request fields are rejected with `400` (`unknownRequestField`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -125,12 +128,14 @@
                 "minimal": {
                   "summary": "Insert a preset at the root",
                   "value": {
+                    "rootAssociations": [],
                     "presetId": "core.media-and-text"
                   }
                 },
                 "withPlacement": {
                   "summary": "Insert a preset into a slot, resolved against a product root source",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
@@ -189,6 +194,7 @@
                 "minimal": {
                   "summary": "Remove an element by id",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
@@ -249,6 +255,7 @@
                 "minimal": {
                   "summary": "Move an element to the root",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
@@ -272,6 +279,7 @@
                 "withOptionalPlacement": {
                   "summary": "Move into another slot at a position",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
@@ -324,7 +332,7 @@
         ],
         "summary": "Replace an element's type in a draft layout",
         "operationId": "contentSystemLayoutReplaceElement",
-        "description": "Applies a single structural edit to an unsaved draft layout and returns the re-resolved tree plus diagnostics, without persisting. Replaces the type of `elementId` with `newType`. Anything the new type cannot keep is returned, never silently lost: detached children in `orphaned` (re-place them with `attach-element`), wiring keys in `droppedWiring`, and static property values in `droppedProperties`. Requires the `content_layout:read` privilege. An unregistered `newType` (`mutationUnknownType`) or a malformed layout is rejected with `400`. The type's default specification, applied here, whose config carries a `!scoped` value, for a key it writes, with no entry for the request's `rootSource`, or with no `rootSource` set is rejected with `400` (`bindingRootSourceNotScoped`). A type with more than one default binding specification (only reachable via a database row created outside the app lifecycle) is rejected with `409` (`bindingSpecificationDefaultAmbiguous`). A non-empty `rootSource` that is not a registered root source is rejected with `400` (`unknownRootSource`). Unknown request fields are rejected with `400` (`unknownRequestField`).",
+        "description": "Applies a single structural edit to an unsaved draft layout and returns the re-resolved tree plus diagnostics, without persisting. Replaces the type of `elementId` with `newType`. Default mappings seeded onto the replacement add the associations they need to `rootAssociations`, while a mapping carried over unchanged adds nothing; a path the request's list does not hold is resolved against `rootSource`, and one that does not resolve is rejected with `400` (`CONTENT_SYSTEM__ROOT_ASSOCIATION_UNRESOLVABLE`). Anything the new type cannot keep is returned, never silently lost: detached children in `orphaned` (re-place them with `attach-element`), wiring keys in `droppedWiring`, and static property values in `droppedProperties`. Requires the `content_layout:read` privilege. An unregistered `newType` (`mutationUnknownType`) or a malformed layout is rejected with `400`. The type's default specification, applied here, whose config carries a `!scoped` value, for a key it writes, with no entry for the request's `rootSource`, or with no `rootSource` set is rejected with `400` (`bindingRootSourceNotScoped`). A type with more than one default binding specification (only reachable via a database row created outside the app lifecycle) is rejected with `409` (`bindingSpecificationDefaultAmbiguous`). A non-empty `rootSource` that is not a registered root source is rejected with `400` (`unknownRootSource`). Unknown request fields are rejected with `400` (`unknownRequestField`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -336,6 +344,7 @@
                 "minimal": {
                   "summary": "Replace an element's type",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40",
@@ -430,6 +439,7 @@
                 "minimal": {
                   "summary": "Duplicate an element as its next sibling",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40",
@@ -470,7 +480,7 @@
         ],
         "summary": "Wrap sibling elements in a new container",
         "operationId": "contentSystemLayoutWrapElements",
-        "description": "Applies a single structural edit to an unsaved draft layout and returns the re-resolved tree plus diagnostics, without persisting. Wraps `elementIds` (a non-empty, duplicate-free set of siblings in one slot, or all roots) in a new container of `containerType`, placed into its `slot`. Requires the `content_layout:read` privilege. Empty or non-sibling targets (`mutationInvalidWrapTargets`), an unregistered `containerType` (`mutationUnknownType`), or a missing slot (`mutationSlotRequired`) is rejected with `400`. A non-empty `rootSource` that is not a registered root source is rejected with `400` (`unknownRootSource`). Unknown request fields are rejected with `400` (`unknownRequestField`).",
+        "description": "Applies a single structural edit to an unsaved draft layout and returns the re-resolved tree plus diagnostics, without persisting. Wraps `elementIds` (a non-empty, duplicate-free set of siblings in one slot, or all roots) in a new container of `containerType`, placed into its `slot`. Default mappings seeded onto the new container add the associations they need to `rootAssociations`; a path the request's list does not hold is resolved against `rootSource`, and one that does not resolve is rejected with `400` (`CONTENT_SYSTEM__ROOT_ASSOCIATION_UNRESOLVABLE`). Requires the `content_layout:read` privilege. Empty or non-sibling targets (`mutationInvalidWrapTargets`), an unregistered `containerType` (`mutationUnknownType`), or a missing slot (`mutationSlotRequired`) is rejected with `400`. A non-empty `rootSource` that is not a registered root source is rejected with `400` (`unknownRootSource`). Unknown request fields are rejected with `400` (`unknownRequestField`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -482,6 +492,7 @@
                 "minimal": {
                   "summary": "Wrap two root elements in a container",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40",
@@ -546,6 +557,7 @@
                 "minimal": {
                   "summary": "Unwrap a container",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
@@ -606,6 +618,7 @@
                 "minimal": {
                   "summary": "Attach a subtree at the root",
                   "value": {
+                    "rootAssociations": [],
                     "element": {
                       "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40",
                       "component": "shopware/product-heading",
@@ -618,6 +631,7 @@
                 "withOptionalPlacement": {
                   "summary": "Attach an orphaned subtree into a slot",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
@@ -679,6 +693,7 @@
                 "minimal": {
                   "summary": "Bind a specification to an element",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40",
@@ -732,6 +747,7 @@
                 "minimal": {
                   "summary": "Write a translatable property's language map",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40",
@@ -755,6 +771,7 @@
                 "withRemoval": {
                   "summary": "Drop a property key",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40",
@@ -798,7 +815,7 @@
         ],
         "summary": "Replace the language maps of an element's translatable properties in a draft layout",
         "operationId": "contentSystemLayoutTranslateElement",
-        "description": "Applies a single translation edit to an unsaved draft layout and returns the re-resolved tree plus diagnostics, without persisting. Replaces the whole language map of every translatable property named in `values` on `elementId`. Maps are written as supplied, with no normalization and no type-default overlay; a map without the system-language entry is accepted, and with a `rootSource` given, a required property carrying such a map surfaces as an `unresolved_required` violation in the response diagnostics. Every property key the request does not name is carried verbatim, and wiring, style, attribution and children are untouched. Requires the `content_layout:read` privilege. A request with an empty or absent `values` is rejected with `400`. Rejected with `400` in this order: an element id that is not in the layout (`mutationTargetNotFound`), an element whose component is not a registered type (`mutationUnknownType`), a key that is not a property the type declares translatable, an undeclared key included (`mutationPropertyNotTranslatable`), a map that does not match its declared type, which includes a map keyed `0` to `n-1` in ascending order because it decodes as a list (`mutationPropertyValueRejected`), and a map carrying a key that is not a language id in lowercase UUID hex (`mutationPropertyLanguageKeyInvalid`). The first failing rule reports. A non-empty `rootSource` that is not a registered root source is rejected with `400` (`unknownRootSource`). Unknown request fields are rejected with `400` (`unknownRequestField`).",
+        "description": "Applies a single translation edit to an unsaved draft layout and returns the re-resolved tree plus diagnostics, without persisting. Replaces the whole language map of every translatable property named in `values` on `elementId`. `rootAssociations` is returned unchanged. Maps are written as supplied, with no normalization and no type-default overlay; a map without the system-language entry is accepted, and with a `rootSource` given, a required property carrying such a map surfaces as an `unresolved_required` violation in the response diagnostics. Every property key the request does not name is carried verbatim, and wiring, style, attribution and children are untouched. Requires the `content_layout:read` privilege. A request with an empty or absent `values` is rejected with `400`. Rejected with `400` in this order: an element id that is not in the layout (`mutationTargetNotFound`), an element whose component is not a registered type (`mutationUnknownType`), a key that is not a property the type declares translatable, an undeclared key included (`mutationPropertyNotTranslatable`), a map that does not match its declared type, which includes a map keyed `0` to `n-1` in ascending order because it decodes as a list (`mutationPropertyValueRejected`), and a map carrying a key that is not a language id in lowercase UUID hex (`mutationPropertyLanguageKeyInvalid`). The first failing rule reports. A non-empty `rootSource` that is not a registered root source is rejected with `400` (`unknownRootSource`). Unknown request fields are rejected with `400` (`unknownRequestField`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -810,6 +827,7 @@
                 "minimal": {
                   "summary": "Replace a translatable property's language map",
                   "value": {
+                    "rootAssociations": [],
                     "layout": [
                       {
                         "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40",
@@ -857,7 +875,7 @@
         "tags": ["Content System"],
         "summary": "Map a property in a draft layout",
         "operationId": "contentSystemLayoutMapProperty",
-        "description": "Maps one mappable property to a catalogued path for the required root source. Context cardinality is derived by the server. The authored property value remains stored as fallback. A malformed source returns 400 with code CONTENT_SYSTEM__INVALID_MAPPING_SOURCE.",
+        "description": "Maps one mappable property to a catalogued path for the required root source. Context cardinality is derived by the server. The authored property value remains stored as fallback. The associations the mapped candidate declares, and for a whole-entity root mapping those the property's default specification declares, are appended to `rootAssociations` when the list does not hold them; a path the request's list does not hold is resolved against `rootSource`, and one that does not resolve is rejected with `400` (`CONTENT_SYSTEM__ROOT_ASSOCIATION_UNRESOLVABLE`). A malformed source returns 400 with code CONTENT_SYSTEM__INVALID_MAPPING_SOURCE.",
         "requestBody": {
           "required": true,
           "content": {
@@ -879,12 +897,51 @@
         }
       }
     },
+    "/_action/content-system/layout/update-root-associations": {
+      "post": {
+        "tags": ["Content System"],
+        "summary": "Update the root associations of a draft layout",
+        "operationId": "contentSystemLayoutUpdateRootAssociations",
+        "description": "Edits the draft's `rootAssociations` and no element, and returns the tree plus diagnostics, without persisting. The paths of `remove` are dropped first and the paths of `add` the list does not hold are appended second, so a path in both lists ends up listed. Adding a listed path and removing a path that is not listed change nothing. A path of `add` the request's list does not hold is resolved against `rootSource`, and one that does not resolve is rejected with `400` (`CONTENT_SYSTEM__ROOT_ASSOCIATION_UNRESOLVABLE`); a removed path is not resolved. A request whose `add` and `remove` are both empty is rejected with `400`. Requires the `content_layout:read` privilege. A non-empty `rootSource` that is not a registered root source is rejected with `400` (`unknownRootSource`). Unknown request fields are rejected with `400` (`unknownRequestField`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ContentLayoutUpdateRootAssociationsRequest" },
+              "examples": {
+                "addAndRemove": {
+                  "summary": "Replace a stale path with a resolvable one",
+                  "value": {
+                    "rootAssociations": ["manufacturer.media", "legacyAssociation"],
+                    "layout": [],
+                    "rootSource": "product",
+                    "add": ["properties.group"],
+                    "remove": ["legacyAssociation"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The draft layout with its updated root associations plus diagnostics. Not persisted.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ContentLayoutMutationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/400" }
+        }
+      }
+    },
     "/_action/content-system/layout/unmap-property": {
       "post": {
         "tags": ["Content System"],
         "summary": "Unmap a property in a draft layout",
         "operationId": "contentSystemLayoutUnmapProperty",
-        "description": "Removes one property mapping and exposes its retained authored fallback value.",
+        "description": "Removes one property mapping and exposes its retained authored fallback value. `rootAssociations` is returned unchanged.",
         "requestBody": {
           "required": true,
           "content": {

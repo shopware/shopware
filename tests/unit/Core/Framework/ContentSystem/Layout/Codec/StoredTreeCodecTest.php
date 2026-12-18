@@ -3,13 +3,17 @@
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Layout\Codec;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\DataLoaderConfigSerializerProvider;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredElementCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\UtilException;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfig;
 
 /**
@@ -35,7 +39,7 @@ class StoredTreeCodecTest extends TestCase
     #[TestDox('decode delegates each root to the element codec, so a nested child is decoded too')]
     public function testDecodeDelegatesNestedElementsToTheElementCodec(): void
     {
-        $tree = $this->codec()->decode([
+        $tree = new StoredTree($this->codec()->decode([
             [
                 'id' => 'root-1',
                 'component' => 'core:section',
@@ -46,7 +50,7 @@ class StoredTreeCodecTest extends TestCase
                     ],
                 ],
             ],
-        ]);
+        ]), null, []);
 
         static::assertSame(['root-1', 'child-1'], $tree->ids());
         static::assertSame('Hello', $tree->find('child-1')?->property('title')?->asString());
@@ -95,10 +99,10 @@ class StoredTreeCodecTest extends TestCase
     {
         // Uniqueness is a whole-forest invariant, so the codec — which sees one element at a time — must not
         // rule on it. StoredTree::duplicateElementIds() is the surface that reports it.
-        $tree = $this->codec()->decode([
+        $tree = new StoredTree($this->codec()->decode([
             ['id' => 'root-1', 'component' => 'core:text', 'properties' => []],
             ['id' => 'root-1', 'component' => 'core:text', 'properties' => []],
-        ]);
+        ]), null, []);
 
         static::assertSame(['root-1'], $tree->duplicateElementIds());
     }
@@ -147,11 +151,48 @@ class StoredTreeCodecTest extends TestCase
         $this->codec()->decodeJson('{"0":{"id":"root-1","component":"core:text","properties":{}}}');
     }
 
+    #[TestDox('reads back the root associations it stored, in their order')]
+    public function testRootAssociationsRoundTrip(): void
+    {
+        $codec = $this->codec();
+
+        static::assertSame('["manufacturer","manufacturer.media"]', $codec->encodeRootAssociationsToJson(['manufacturer', 'manufacturer.media']));
+        static::assertSame(['manufacturer', 'manufacturer.media'], $codec->decodeRootAssociationsJson('["manufacturer","manufacturer.media"]'));
+        static::assertSame([], $codec->decodeRootAssociationsJson('[]'));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function malformedStoredRootAssociationsProvider(): iterable
+    {
+        yield 'a JSON object with sequential numeric keys' => ['{"0":"manufacturer"}', 'object'];
+        yield 'a list with a malformed path' => ['["manufacturer","media."]', 'array'];
+        yield 'a list with a non-string entry' => ['["manufacturer",1]', 'array'];
+    }
+
+    #[DataProvider('malformedStoredRootAssociationsProvider')]
+    #[TestDox('rejects stored root associations that are $_dataName')]
+    public function testDecodeRootAssociationsJsonRejectsAMalformedRow(string $json, string $given): void
+    {
+        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType('rootAssociations', 'list of association paths', $given));
+
+        $this->codec()->decodeRootAssociationsJson($json);
+    }
+
+    #[TestDox('rejects an empty stored root associations string instead of reading it as an empty list')]
+    public function testDecodeRootAssociationsJsonRejectsAnEmptyString(): void
+    {
+        $this->expectException(UtilException::class);
+
+        $this->codec()->decodeRootAssociationsJson('');
+    }
+
     private function codec(): StoredTreeCodec
     {
         $configProvider = static::createStub(DataLoaderConfigSerializerProvider::class);
         $configProvider->method('decode')->willReturn(new StubLoaderConfig());
 
-        return new StoredTreeCodec(new StoredElementCodec($configProvider));
+        return new StoredTreeCodec(new StoredElementCodec($configProvider), new RootAssociationPathRule());
     }
 }

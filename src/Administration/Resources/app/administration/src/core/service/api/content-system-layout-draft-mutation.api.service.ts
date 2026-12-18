@@ -9,6 +9,7 @@ import ApiService from '../api.service';
 
 type ContentLayoutDraftMutationEnvelope = {
     layout: ContentElementNode[];
+    rootAssociations: string[];
     rootSource: string | null;
 };
 
@@ -135,6 +136,7 @@ export type ContentSystemPropertyResolution = {
  */
 export type ContentLayoutDraftMutationResponse = {
     layout: ContentElementNode[];
+    rootAssociations: string[];
     resolutions: Record<string, ContentSystemPropertyResolution[]>;
     diagnostics: ContentLayoutDraftDiagnostics;
     affectedElementIds: string[];

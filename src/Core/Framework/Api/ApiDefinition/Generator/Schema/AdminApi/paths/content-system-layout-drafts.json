@@ -61,7 +61,7 @@
                 ],
                 "summary": "Read a draft of a stored layout",
                 "operationId": "contentSystemLayoutReadDraft",
-                "description": "Returns the draft and the element tree of its head revision. Requires the `content_layout:read` privilege.",
+                "description": "Returns the draft and the element tree and root associations of its head revision. Requires the `content_layout:read` privilege.",
                 "parameters": [
                     {
                         "name": "layoutId",
@@ -88,14 +88,15 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The draft and its head tree.",
+                        "description": "The draft and its head tree and root associations.",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "required": [
                                         "draft",
-                                        "layout"
+                                        "layout",
+                                        "rootAssociations"
                                     ],
                                     "properties": {
                                         "draft": {
@@ -107,6 +108,15 @@
                                             "items": {
                                                 "$ref": "#/components/schemas/StoredContentElement"
                                             }
+                                        },
+                                        "rootAssociations": {
+                                            "type": "array",
+                                            "description": "The root associations of the draft head, the list publishing the draft writes to the layout. A new draft starts from the list of the revision it is opened from.",
+                                            "items": {
+                                                "type": "string",
+                                                "pattern": "^[^.]+(\\.[^.]+)*$"
+                                            },
+                                            "example": ["manufacturer.media"]
                                         }
                                     }
                                 }
@@ -129,7 +139,7 @@
                 ],
                 "summary": "List the published revisions of a stored layout",
                 "operationId": "contentSystemLayoutListPublishedRevisions",
-                "description": "Lists the revisions of the stored layout named by `{layoutId}` that have been live, most recently live first: the revisions `create-draft` accepts as `fromRevisionId` to roll back. A system-scope write of the `layout` field, such as a clone or a migration, is listed only after the next layout or draft write adopts it. Requires the `content_layout:read` privilege.",
+                "description": "Lists the revisions of the stored layout named by `{layoutId}` that have been live, most recently live first: the revisions `create-draft` accepts as `fromRevisionId` to roll back. A system-scope write of the `layout` or `rootAssociations` field, such as a clone or a migration, is listed only after the next layout or draft write adopts it. Requires the `content_layout:read` privilege.",
                 "parameters": [
                     {
                         "name": "layoutId",

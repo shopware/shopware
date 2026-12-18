@@ -256,7 +256,7 @@ class ContentWorkspaceTest extends TestCase
         $context = Context::createDefaultContext();
         $layoutId = Uuid::randomHex();
         $layoutRepository = $this->getContainer()->get('content_layout.repository');
-        $layoutRepository->create([['id' => $layoutId, 'name' => 'Layout', 'version' => '1.0.0', 'rootSource' => 'none', 'layout' => [['id' => Uuid::randomHex(), 'component' => TestElementTypeLoader::DEFAULTED_PRIMITIVE, 'properties' => []]]]], $context);
+        $layoutRepository->create([['id' => $layoutId, 'name' => 'Layout', 'version' => '1.0.0', 'rootSource' => 'none', 'rootAssociations' => [], 'layout' => [['id' => Uuid::randomHex(), 'component' => TestElementTypeLoader::DEFAULTED_PRIMITIVE, 'properties' => []]]]], $context);
         $workspaceId = Uuid::randomHex();
         $repository = $this->getContainer()->get('content_workspace.repository');
         $repository->create([[

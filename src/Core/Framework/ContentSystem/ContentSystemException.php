@@ -118,6 +118,7 @@ class ContentSystemException extends HttpException
     public const INLINE_MAPPING_VALUE_NOT_STRINGIFIABLE = 'CONTENT_SYSTEM__INLINE_MAPPING_VALUE_NOT_STRINGIFIABLE';
     public const INLINE_MAPPING_TOKEN_IN_MARKUP = 'CONTENT_SYSTEM__INLINE_MAPPING_TOKEN_IN_MARKUP';
     public const INLINE_MAPPING_REQUIRES_ROOT_SOURCE = 'CONTENT_SYSTEM__INLINE_MAPPING_REQUIRES_ROOT_SOURCE';
+    public const INLINE_MAPPING_REQUIRES_ROOT_ASSOCIATION = 'CONTENT_SYSTEM__INLINE_MAPPING_REQUIRES_ROOT_ASSOCIATION';
     public const INLINE_MAPPING_INPUT_TOO_LARGE = 'CONTENT_SYSTEM__INLINE_MAPPING_INPUT_TOO_LARGE';
     public const INLINE_MAPPING_EXPANSION_TOO_LARGE = 'CONTENT_SYSTEM__INLINE_MAPPING_EXPANSION_TOO_LARGE';
     public const INLINE_MAPPING_PARSING_FAILED = 'CONTENT_SYSTEM__INLINE_MAPPING_PARSING_FAILED';
@@ -136,6 +137,8 @@ class ContentSystemException extends HttpException
     public const UNSUPPORTED_PROPERTY_VALUE_TYPE = 'CONTENT_SYSTEM__UNSUPPORTED_PROPERTY_VALUE_TYPE';
     public const INVALID_ELEMENT_ID = 'CONTENT_SYSTEM__INVALID_ELEMENT_ID';
     public const TRANSLATION_SHAPE_INVALID = 'CONTENT_SYSTEM__TRANSLATION_SHAPE_INVALID';
+    public const ROOT_ASSOCIATION_UNRESOLVABLE = 'CONTENT_SYSTEM__ROOT_ASSOCIATION_UNRESOLVABLE';
+    public const ROOT_ASSOCIATIONS_WITHOUT_ENTITY_REQUIREMENT = 'CONTENT_SYSTEM__ROOT_ASSOCIATIONS_WITHOUT_ENTITY_REQUIREMENT';
 
     /**
      * Error codes that mark a defect in client-supplied layout input rather than an internal fault. The
@@ -1259,6 +1262,22 @@ class ContentSystemException extends HttpException
         );
     }
 
+    /**
+     * The catalogue offers the path, but its value needs root associations loaded, and an inline token adds
+     * nothing to the layout's root associations.
+     *
+     * @param list<string> $associations
+     */
+    public static function inlineMappingRequiresRootAssociation(string $path, array $associations): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INLINE_MAPPING_REQUIRES_ROOT_ASSOCIATION,
+            'Inline mapping path "{{ path }}" needs the root associations "{{ associations }}" loaded, which an inline token does not add to the layout. Map it to a whole property instead.',
+            ['path' => $path, 'associations' => implode('", "', $associations)]
+        );
+    }
+
     // A token inside an HTML tag or inside a script, style, textarea or title element, rather than in text content.
     // A sanitized or escaped value is safe in text context only; in attribute context it can still terminate a
     // quoted attribute, and supporting that properly would mean HTML-aware interpolation rather than string
@@ -1614,6 +1633,55 @@ class ContentSystemException extends HttpException
             $rootSource,
             null,
             $exception->getErrorCode(),
+        );
+    }
+
+    /**
+     * An added root association path that does not resolve against the entity behind the layout's root source.
+     * Deliberately outside {@see CLIENT_DEFECT_CODES}: that list classifies defects in a stored or submitted
+     * element tree, and the list of root associations is not part of the tree.
+     */
+    public static function rootAssociationUnresolvable(string $path, ?string $rootSource): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::ROOT_ASSOCIATION_UNRESOLVABLE,
+            'The root association "{{ path }}" does not resolve against the root source "{{ rootSource }}".',
+            ['path' => $path, 'rootSource' => $rootSource ?? 'null']
+        );
+    }
+
+    // The DAL write violation of an unresolvable root association, built like the assignment-mismatch violation
+    // below. $propertyPath points at the list entry, `/rootAssociations/{index}`.
+    public static function rootAssociationUnresolvableViolation(string $path, ?string $rootSource, string $propertyPath): ConstraintViolation
+    {
+        $exception = self::rootAssociationUnresolvable($path, $rootSource);
+
+        return new ConstraintViolation(
+            $exception->getMessage(),
+            $exception->getMessage(),
+            [],
+            null,
+            $propertyPath,
+            $path,
+            null,
+            $exception->getErrorCode(),
+        );
+    }
+
+    /**
+     * A render of a layout that lists root associations, when the rendering specification has no page requirement
+     * named after the layout's root source to load them on. A missing registration, not a client defect.
+     *
+     * @param list<string> $rootAssociations
+     */
+    public static function rootAssociationsWithoutEntityRequirement(?string $rootSource, array $rootAssociations): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::ROOT_ASSOCIATIONS_WITHOUT_ENTITY_REQUIREMENT,
+            'The layout lists the root associations "{{ rootAssociations }}", but the rendering specification has no entity requirement for the root source "{{ rootSource }}" to load them on.',
+            ['rootSource' => $rootSource ?? 'null', 'rootAssociations' => implode('", "', $rootAssociations)]
         );
     }
 

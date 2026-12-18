@@ -47,7 +47,7 @@ class InsertElementTest extends TestCase
     #[TestDox('appends a fresh element of the type to the root with a server-minted id, no seeded style, and no wiring when the type has no default specification')]
     public function testInsertAppendsFreshRootElement(): void
     {
-        $tree = new StoredTree([new StoredElement('existing', 'Sw:Block')]);
+        $tree = new StoredTree([new StoredElement('existing', 'Sw:Block')], null, []);
 
         $insert = new InsertElement($this->registryWith('Sw:Card'), 'Sw:Card', $this->bindingRegistry([]), $this->unboundApplicator());
         $result = $insert->apply($tree);
@@ -65,7 +65,7 @@ class InsertElementTest extends TestCase
     public function testInsertReportsMintedIdInBothChangeSets(): void
     {
         $insert = new InsertElement($this->registryWith('Sw:Card'), 'Sw:Card', $this->bindingRegistry([]), $this->unboundApplicator());
-        $result = $insert->apply(new StoredTree([new StoredElement('existing', 'Sw:Block')]));
+        $result = $insert->apply(new StoredTree([new StoredElement('existing', 'Sw:Block')], null, []));
 
         static::assertSame([$result->roots[1]->id], $insert->affected());
         static::assertSame([$result->roots[1]->id], $insert->created());
@@ -81,7 +81,7 @@ class InsertElementTest extends TestCase
         ], new ContextDefinitions([], []), $style);
 
         $insert = new InsertElement($this->registryWith('Sw:Card'), 'Sw:Card', $this->bindingRegistry([]), $this->unboundApplicator(), parentElementId: 'parent', slot: 'content', index: 1);
-        $result = $insert->apply(new StoredTree([$parent]));
+        $result = $insert->apply(new StoredTree([$parent], null, []));
 
         $children = $result->roots[0]->slots['content'];
         static::assertSame(['a', 'Sw:Card', 'b'], [$children[0]->id, $children[1]->component, $children[2]->id]);
@@ -91,7 +91,7 @@ class InsertElementTest extends TestCase
     #[TestDox('prepends to the root when index zero is given without a parent')]
     public function testInsertAtRootIndexZero(): void
     {
-        $tree = new StoredTree([new StoredElement('existing', 'Sw:Block')]);
+        $tree = new StoredTree([new StoredElement('existing', 'Sw:Block')], null, []);
 
         $insert = new InsertElement($this->registryWith('Sw:Card'), 'Sw:Card', $this->bindingRegistry([]), $this->unboundApplicator(), index: 0);
         $result = $insert->apply($tree);
@@ -110,7 +110,7 @@ class InsertElementTest extends TestCase
         ]);
 
         $insert = new InsertElement($this->registry(['Sw:Card' => $spec]), 'Sw:Card', $this->bindingRegistry([]), $this->unboundApplicator());
-        $result = $insert->apply(new StoredTree([]));
+        $result = $insert->apply(new StoredTree([], null, []));
 
         static::assertSame(['headline' => 'Hello'], $this->rawProperties($result->roots[0]));
     }
@@ -139,7 +139,7 @@ class InsertElementTest extends TestCase
         ]);
 
         $insert = new InsertElement($this->registry(['Sw:Grid:Container' => $spec]), 'Sw:Grid:Container', $this->bindingRegistry([]), $this->unboundApplicator());
-        $result = $insert->apply(new StoredTree([]));
+        $result = $insert->apply(new StoredTree([], null, []));
 
         static::assertSame(
             ['padding' => ['xs' => '0 20px 0 20px', 'sm' => '0 20px 0 20px']],
@@ -167,7 +167,7 @@ class InsertElementTest extends TestCase
             $this->applicator($config),
             'core:media-picker',
         );
-        $result = $insert->apply(new StoredTree([]));
+        $result = $insert->apply(new StoredTree([], null, []));
 
         static::assertEquals(['media' => new DataRequirement('media', 'entity', $config)], $result->roots[0]->dataRequirements);
         static::assertSame('seeded', $result->roots[0]->property('mediaId')?->jsonSerialize());
@@ -191,7 +191,7 @@ class InsertElementTest extends TestCase
             $this->applicator(static::createStub(AbstractContentDataLoaderConfig::class), $typeRegistry),
             'core:text-seed',
         );
-        $result = $insert->apply(new StoredTree([]));
+        $result = $insert->apply(new StoredTree([], null, []));
 
         static::assertSame([Defaults::LANGUAGE_SYSTEM => 'Autumn sale'], $result->roots[0]->property('text')?->jsonSerialize());
     }
@@ -215,7 +215,7 @@ class InsertElementTest extends TestCase
             $this->bindingRegistry(['core:Sw:Media:Image' => $default]),
             $this->applicator($config),
         );
-        $result = $insert->apply(new StoredTree([]));
+        $result = $insert->apply(new StoredTree([], null, []));
 
         static::assertEquals(['media' => new DataRequirement('media', 'entity', $config)], $result->roots[0]->dataRequirements);
         static::assertSame(['media' => 'core:Sw:Media:Image'], $result->roots[0]->attributedSpecifications);
@@ -246,7 +246,7 @@ class InsertElementTest extends TestCase
             $this->applicator($config),
             'core:gallery-pick',
         );
-        $result = $insert->apply(new StoredTree([]));
+        $result = $insert->apply(new StoredTree([], null, []));
 
         static::assertSame(['media' => 'core:gallery-pick', 'gallery' => 'core:Sw:Media:Image'], $result->roots[0]->attributedSpecifications);
     }
@@ -275,7 +275,7 @@ class InsertElementTest extends TestCase
             $this->applicator($config),
             'core:gallery-pick',
         );
-        $result = $insert->apply(new StoredTree([], 'category'));
+        $result = $insert->apply(new StoredTree([], 'category', []));
 
         static::assertSame(['media', 'cover'], array_keys($result->roots[0]->dataRequirements));
         static::assertSame(['media' => 'core:gallery-pick', 'cover' => 'core:gallery-pick'], $result->roots[0]->attributedSpecifications);
@@ -294,7 +294,7 @@ class InsertElementTest extends TestCase
             $this->unboundApplicator(),
             'core:gallery-pick',
         );
-        $result = $insert->apply(new StoredTree([]));
+        $result = $insert->apply(new StoredTree([], null, []));
 
         static::assertSame('from-named', $result->roots[0]->property('title')?->jsonSerialize());
     }
@@ -302,7 +302,7 @@ class InsertElementTest extends TestCase
     #[TestDox('keeps a default-only key under the default attribution while the shared key carries the named specification')]
     public function testInsertDefaultOnlyKeyLandsWithDefaultAttributionUnderNamedSpecification(): void
     {
-        $result = $this->insertWithProductScopedGalleryDefault()->apply(new StoredTree([], 'product'));
+        $result = $this->insertWithProductScopedGalleryDefault()->apply(new StoredTree([], 'product', []));
 
         static::assertSame(['media', 'gallery'], array_keys($result->roots[0]->dataRequirements));
         static::assertSame(['media' => 'core:gallery-pick', 'gallery' => 'core:Sw:Media:Image'], $result->roots[0]->attributedSpecifications);
@@ -394,7 +394,7 @@ class InsertElementTest extends TestCase
 
         $this->expectExceptionObject(ContentSystemException::bindingRootSourceNotScoped('core:Sw:Media:Image', 'gallery', null, $rootSource));
 
-        $insert->apply(new StoredTree([], $rootSource));
+        $insert->apply(new StoredTree([], $rootSource, []));
     }
 
     /**
@@ -423,7 +423,7 @@ class InsertElementTest extends TestCase
 
         $this->expectExceptionObject(ContentSystemException::bindingRootSourceNotScoped($expectedSpecificationId, $expectedKey, null, $rootSource));
 
-        $insert->apply(new StoredTree([], $rootSource));
+        $insert->apply(new StoredTree([], $rootSource, []));
     }
 
     /**
@@ -469,7 +469,7 @@ class InsertElementTest extends TestCase
         $insert = new InsertElement($this->registry([]), 'Sw:Ghost', $this->bindingRegistry([]), $this->unboundApplicator());
 
         $this->expectExceptionObject(ContentSystemException::mutationUnknownType('Sw:Ghost'));
-        $insert->apply(new StoredTree([]));
+        $insert->apply(new StoredTree([], null, []));
     }
 
     #[TestDox('rejects a parented insert without a slot with a 400')]
@@ -480,7 +480,7 @@ class InsertElementTest extends TestCase
         $insert = new InsertElement($this->registryWith('Sw:Card'), 'Sw:Card', $this->bindingRegistry([]), $this->unboundApplicator(), parentElementId: 'parent');
 
         $this->expectExceptionObject(ContentSystemException::mutationSlotRequired());
-        $insert->apply(new StoredTree([$parent]));
+        $insert->apply(new StoredTree([$parent], null, []));
     }
 
     #[TestDox('rejects an insert into a missing parent with a 400')]
@@ -489,7 +489,7 @@ class InsertElementTest extends TestCase
         $insert = new InsertElement($this->registryWith('Sw:Card'), 'Sw:Card', $this->bindingRegistry([]), $this->unboundApplicator(), parentElementId: 'ghost', slot: 'content');
 
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('ghost'));
-        $insert->apply(new StoredTree([new StoredElement('other', 'Sw:Block')]));
+        $insert->apply(new StoredTree([new StoredElement('other', 'Sw:Block')], null, []));
     }
 
     #[TestDox('rejects a type with more than one default specification with a 409 naming the colliding qualified ids')]
@@ -506,7 +506,7 @@ class InsertElementTest extends TestCase
         );
 
         $this->expectExceptionObject(ContentSystemException::bindingSpecificationDefaultAmbiguous('Sw:Media:Image', ['core:Sw:Media:Image', 'app1:Sw:Media:Image']));
-        $insert->apply(new StoredTree([]));
+        $insert->apply(new StoredTree([], null, []));
     }
 
     #[TestDox('rejects an unknown bindingSpecificationId with a 400 before any tree change')]
@@ -521,7 +521,7 @@ class InsertElementTest extends TestCase
         );
 
         $this->expectExceptionObject(ContentSystemException::bindingSpecificationNotFound('core:ghost'));
-        $insert->apply(new StoredTree([new StoredElement('existing', 'Sw:Block')]));
+        $insert->apply(new StoredTree([new StoredElement('existing', 'Sw:Block')], null, []));
     }
 
     #[TestDox('rejects a binding specification whose type does not match the inserted type with a 400 before any tree change')]
@@ -538,7 +538,7 @@ class InsertElementTest extends TestCase
         );
 
         $this->expectExceptionObject(ContentSystemException::bindingTypeMismatch('core:media-picker', 'Sw:Other', 'Sw:Media:Image', null));
-        $insert->apply(new StoredTree([new StoredElement('existing', 'Sw:Block')]));
+        $insert->apply(new StoredTree([new StoredElement('existing', 'Sw:Block')], null, []));
     }
 
     /**
@@ -565,7 +565,7 @@ class InsertElementTest extends TestCase
             ->seed([StoredElementBuilder::create('Sw:Block', 'el')->build()]);
 
         $insert = new InsertElement($registry, 'Sw:Block', $this->bindingRegistry([]), $this->unboundApplicator());
-        $result = $insert->apply(new StoredTree([]));
+        $result = $insert->apply(new StoredTree([], null, []));
 
         return [
             'provider' => (new StoredDefaultProvider())->forType($registry, 'Sw:Block'),

@@ -37,7 +37,7 @@ class ContextConsumerMirrorTest extends TestCase
     public function testMirrorsParentOriginAsParentScopeConsumer(): void
     {
         [$tree, $resolutions, $created] = self::parentOriginReferenceScenario();
-        $tree = new StoredTree($tree->roots, 'category');
+        $tree = new StoredTree($tree->roots, 'category', []);
 
         $wired = (new ContextConsumerMirror())->apply($tree, $resolutions, $created);
 
@@ -635,7 +635,7 @@ class ContextConsumerMirrorTest extends TestCase
 
     private static function plainTree(): StoredTree
     {
-        return new StoredTree([StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')->build()]);
+        return new StoredTree([StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')->build()], null, []);
     }
 
     /**
@@ -645,7 +645,7 @@ class ContextConsumerMirrorTest extends TestCase
      */
     private static function baseKeyCollisionScenario(StoredElement $element, PropertyResolution $resolution): array
     {
-        return [new StoredTree([$element]), ['p1' => [$resolution]], ['p1']];
+        return [new StoredTree([$element], null, []), ['p1' => [$resolution]], ['p1']];
     }
 
     /**
@@ -740,7 +740,7 @@ class ContextConsumerMirrorTest extends TestCase
                 StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')
                     ->withProvider('product', BroadcastDistributionConfig::simple())
                     ->build(),
-            ]),
+            ], null, []),
             ['p1' => [self::reference('crossSellProduct', true, self::candidate(CandidateOrigin::Parent, 'product'))]],
             ['p1'],
         ];
@@ -770,7 +770,7 @@ class ContextConsumerMirrorTest extends TestCase
                         StoredElementBuilder::create('Sw:Product:PriceDisplay', 'price')->build(),
                     ])->build(),
                 ])->build(),
-            ]),
+            ], null, []),
             ['price' => [self::reference('product', false, self::candidate(CandidateOrigin::Parent, 'product'))]],
             ['price'],
         ];
@@ -786,7 +786,7 @@ class ContextConsumerMirrorTest extends TestCase
                 StoredElementBuilder::create('Sw:Grid:Container', 'outer')->withSlot('content', [
                     StoredElementBuilder::create('Sw:Product:PriceDisplay', 'price')->build(),
                 ])->build(),
-            ]),
+            ], null, []),
             [
                 'outer' => [self::reference('page', true, self::candidate(CandidateOrigin::Root, 'page'))],
                 'price' => [self::reference('product', true, self::candidate(CandidateOrigin::Parent, 'product'))],
@@ -820,7 +820,7 @@ class ContextConsumerMirrorTest extends TestCase
                 StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')
                     ->withDataRequirement('product', 'entity', new StubLoaderConfig())
                     ->build(),
-            ]),
+            ], null, []),
             ['p1' => [self::reference('crossSellProduct', true, self::candidate(CandidateOrigin::Parent, 'product'))]],
             ['p1'],
         ];
@@ -835,7 +835,7 @@ class ContextConsumerMirrorTest extends TestCase
             new StoredTree([
                 StoredElementBuilder::create('Sw:Grid:Container', 'root0')->build(),
                 StoredElementBuilder::create('Sw:Product:PriceDisplay', 'root1')->build(),
-            ]),
+            ], null, []),
             ['root1' => [self::reference('product', true, self::candidate(CandidateOrigin::Parent, 'product'))]],
             ['root1'],
         ];
@@ -866,7 +866,7 @@ class ContextConsumerMirrorTest extends TestCase
                 StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')
                     ->withConsumer('other', ContextType::Single)
                     ->build(),
-            ]),
+            ], null, []),
             ['p1' => [self::reference('product', true, self::candidate(CandidateOrigin::Parent, 'product'))]],
             ['p1'],
         ];
@@ -882,7 +882,7 @@ class ContextConsumerMirrorTest extends TestCase
                 StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')
                     ->withConsumer('product', ContextType::Collection, true, false, null, 'item')
                     ->build(),
-            ]),
+            ], null, []),
             ['p1' => [self::reference('product', false, self::candidate(CandidateOrigin::Parent, 'product'))]],
             ['p1'],
         ];
@@ -898,7 +898,7 @@ class ContextConsumerMirrorTest extends TestCase
                 StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')
                     ->withDataRequirement('product', 'entity', new StubLoaderConfig())
                     ->build(),
-            ]),
+            ], null, []),
             ['p1' => [self::reference('product', false, self::candidate(CandidateOrigin::Parent, 'product'))]],
             ['p1'],
         ];
@@ -914,7 +914,7 @@ class ContextConsumerMirrorTest extends TestCase
                 StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')
                     ->withProvider('product', BroadcastDistributionConfig::simple())
                     ->build(),
-            ]),
+            ], null, []),
             ['p1' => [self::reference('product', false, self::candidate(CandidateOrigin::Parent, 'product'))]],
             ['p1'],
         ];
@@ -930,7 +930,7 @@ class ContextConsumerMirrorTest extends TestCase
                 StoredElementBuilder::create('Sw:Product:PriceDisplay', 'p1')
                     ->withConsumer('authored', ContextType::Single)
                     ->build(),
-            ]),
+            ], null, []),
             ['p1' => [
                 self::reference('product', true, self::candidate(CandidateOrigin::Parent, 'product')),
                 self::reference('page', true, self::candidate(CandidateOrigin::Root, 'page')),

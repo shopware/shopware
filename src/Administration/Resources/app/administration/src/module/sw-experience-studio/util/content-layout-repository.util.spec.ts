@@ -21,6 +21,7 @@ function createStoredEntity(elements: ContentElementNode[]): unknown {
         version: '1.0.0',
         rootSource: 'landing_page',
         layout: elements,
+        rootAssociations: ['manufacturer.media'],
     };
 }
 
@@ -139,7 +140,11 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
 
     it('returns valid search results unchanged and in repository order', async () => {
         const first = createStoredEntity([]);
-        const second = { id: 'layout-2', layout: [{ id: 'text', component: 'Sw:Text:Text' }] };
+        const second = {
+            id: 'layout-2',
+            layout: [{ id: 'text', component: 'Sw:Text:Text' }],
+            rootAssociations: [],
+        };
         const search = jest.fn().mockResolvedValue([second, first]);
         const repository = createContentLayoutRepository({ search } as unknown as Repository<'content_layout'>);
         const criteria = criteriaFor('layout-1', 'layout-2');
@@ -161,7 +166,7 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
     });
 
     it.each([undefined, null])('search passes through a layout that is %s', async (layout) => {
-        const stored = { id: 'layout-1', layout };
+        const stored = { id: 'layout-1', layout, rootAssociations: [] };
         const repository = createContentLayoutRepository(createFakeRepository(stored));
 
         const entities = await repository.search(criteriaFor('layout-1'), Shopware.Context.api);
@@ -182,6 +187,7 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
             name: 'Landing page',
             version: '1.0.0',
             rootSource: 'landing_page',
+            rootAssociations: [],
         };
         const repository = createContentLayoutRepository(createFakeRepository(entityWithoutLayout));
 
@@ -263,7 +269,7 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
     it('carries the live revision of each layout a search names by id, and none for a missing one', async () => {
         const search = jest.fn().mockResolvedValue([
             createStoredEntity([]),
-            { id: 'layout-2', layout: [] },
+            { id: 'layout-2', layout: [], rootAssociations: [] },
         ]);
         const repository = createContentLayoutRepository(
             { search } as unknown as Repository<'content_layout'>,
@@ -290,7 +296,7 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
 
             return Promise.resolve([
                 createStoredEntity([]),
-                { id: 'layout-2', layout: [] },
+                { id: 'layout-2', layout: [], rootAssociations: [] },
             ]);
         });
         const repository = createContentLayoutRepository(
@@ -323,10 +329,44 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
                 id: 'layout-1',
                 expectedHeadRevisionId: null,
                 layout: [],
+                rootAssociations: ['manufacturer.media'],
                 fields: { name: 'Landing page', version: '1.0.0', rootSource: 'landing_page' },
             },
         ]);
         expect(layout.liveRevisionId).toBe('written-layout-1');
+    });
+
+    /** @characterization */
+    it('sends the current root associations in the write row of a stored layout', async () => {
+        const writeService = createWriteService({ 'layout-1': 'live-1' });
+        const repository = createContentLayoutRepository(createFakeRepository(createStoredEntity([])), writeService);
+        const layout = (await repository.get('layout-1', Shopware.Context.api, new Criteria(1, 1))) as ContentLayoutEntity;
+        layout.rootAssociations = [
+            'manufacturer.media',
+            'cover',
+        ];
+
+        await repository.save(layout);
+
+        expect(writeService.write.mock.calls[0][0][0].rootAssociations).toEqual([
+            'manufacturer.media',
+            'cover',
+        ]);
+    });
+
+    /** @characterization */
+    it.each(['get', 'search'])('%s throws when the stored root associations are not an array', async (method) => {
+        const stored = { ...(createStoredEntity([]) as object), rootAssociations: undefined };
+        const repository = createContentLayoutRepository(createFakeRepository(stored));
+
+        const result =
+            method === 'get'
+                ? repository.get('layout-1', Shopware.Context.api, new Criteria(1, 1))
+                : repository.search(criteriaFor('layout-1'), Shopware.Context.api);
+
+        await expect(result).rejects.toThrow(
+            'content_layout entity "layout-1" has no rootAssociations list: expected an array, received undefined.',
+        );
     });
 
     it('names the live revision it read on save and the one it wrote on the next save', async () => {

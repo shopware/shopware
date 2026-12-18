@@ -4,13 +4,14 @@ This area covers the revision graph of a layout, the row lock, adoption, publish
 
 ## The `layout` column holds the live revision's tree
 
-Storefront reads stay on the `layout` column.
-After every locked write, the column holds the live revision's tree.
+A revision's state is its tree and its root associations together.
+Storefront reads stay on the `layout` and `root_associations` columns.
+After every locked write, the two columns hold the live revision's tree and root associations.
 After every locked write, exactly one revision per layout carries the live pointer.
 Between a system-scope write and the next locked write, the column may hold a state that no revision holds, see [adoption](#a-column-state-that-no-revision-holds-is-adopted-before-the-next-write).
 A [layout draft](README.md#terms-that-are-easy-to-confuse) is a named set of three pointers into the layout's revision graph.
 `base` names the revision the draft was opened from, `head` its current state, and `liveAtOpen` the revision live when it was opened.
-Each revision stores its full tree, and that tree never changes after insert.
+Each revision stores its full tree and its root associations, and neither changes after insert.
 Revisions and drafts live in `content_layout_revision` and `content_layout_draft`.
 Only `LayoutRevisionStore` reads and writes these tables, over the connection.
 
@@ -20,18 +21,22 @@ Decided against: The DAL's versioning of the layout row, whose merge of a draft 
 
 In code:
 
-- `LayoutRevisionStore::publication()` reads the live pointer of a layout and whether the column still holds its tree.
+- `LayoutRevisionStore::publication()` reads the live pointer of a layout and whether the row still holds its tree and root associations.
 - `RevisionGraph` holds the revisions, the drafts and the live pointer of one layout, without any tree.
-- `LayoutRevisionStore::insertRevision()` stores the full tree of a revision.
+- `LayoutRevisionStore::insertRevision()` stores the full tree and the root associations of a revision.
 - The integration test `LayoutRevisionServiceTest::testPublishingADraft` pins that publishing writes the head to the column and moves the live pointer onto it.
+- The integration test `LayoutRevisionServiceTest::testADraftCarriesItsRootAssociationsToTheLayoutOnlyOnPublish` pins that a draft edit stores its root associations on the appended revision and leaves the row's list unchanged, and that publishing writes the head's list to the row.
+- The integration test `LayoutRevisionServiceTest::testARollbackRestoresTheRootAssociations` pins that a draft starts from the root associations of the revision it is opened from, and that publishing a rollback restores that revision's list.
 - The integration test `LayoutRevisionServiceTest::testAnOpenDraftKeepsItsLiveAtOpenRevision` pins that a draft opened from an older revision names the revision live at opening as `liveAtOpen`, not as its `base`.
 - The migration test `Migration1793099454AddContentLayoutRevisionTablesTest::testTheLiveKeyAllowsOneLiveRevisionPerLayout` pins a UNIQUE key on `live_content_layout_id`, so no two revisions carry the same live pointer value.
-- No test pins that storefront reads stay on the column, that the column holds the live revision's tree after every locked write, or that one revision always carries the live pointer. No test pins that a live pointer names its revision's own layout, that `base` names the revision a draft was opened from, or that a revision's tree never changes. No test pins that only `LayoutRevisionStore` reads and writes the two tables.
+- No test pins that storefront reads stay on the columns, that the columns hold the live revision's state after every locked write, or that one revision always carries the live pointer.
+  No test pins that a live pointer names its revision's own layout, that `base` names the revision a draft was opened from, or that a revision's tree and root associations never change.
+  No test pins that only `LayoutRevisionStore` reads and writes the two tables.
 - See [Layout/README.md](../../Layout/README.md) and [persisted-mutation.md](../../Api/docs/persisted-mutation.md#drafts).
 
 ## Every write of the `layout` column goes through the revision service under the layout's row lock
 
-The `layout` field is write-protected to `LayoutRevisionService::WRITE_SCOPE` and the system scope.
+The `layout` and `rootAssociations` fields are write-protected to `LayoutRevisionService::WRITE_SCOPE` and the system scope.
 Every write of an existing layout's column through the revision service, by a persisted mutation, a publish or the layout write route, takes the layout's row lock.
 It records the written tree as the new live revision.
 It runs in the dedicated write scope, which keeps the caller's ACL, or in the system scope for a mutation that checked its own write privilege.
@@ -61,7 +66,7 @@ In code:
 
 - `LayoutRowLock::run()` locks the layout row before the operation reads anything.
 - `LayoutRowLock::runAll()` locks every existing layout of a write and hands an id without a layout to the operation as missing.
-- `ContentLayoutDefinition` flags the `layout` field `WriteProtected` to `LayoutRevisionService::WRITE_SCOPE` and the system scope.
+- `ContentLayoutDefinition` flags the `layout` and `rootAssociations` fields `WriteProtected` to `LayoutRevisionService::WRITE_SCOPE` and the system scope.
 - The integration test `LayoutRowLockConcurrencyTest::testAnotherWriterWaitsForTheLock` pins that another writer cannot lock the layout row while an operation holds the lock, and can once it finished.
 - The integration test `LayoutRowLockConcurrencyTest::testDeadlockBeforeAWriteIsRetried` pins that a deadlock before any DAL write retries the whole operation, and `testDeadlockAfterAWriteIsNotRetried` that a deadlock after a DAL write is not retried and writes nothing.
 - `LayoutRevisionServiceTest::testRunsInsideTheRowLock` pins that creating, editing, publishing and discarding a draft enter the row lock before they read the live state.
@@ -77,7 +82,8 @@ In code:
 
 ## A column state that no revision holds is adopted before the next write
 
-Before every locked write, a column state that no revision holds becomes the live revision, with an id derived from the layout id and the column's checksum.
+Before every locked write, a column state that no revision holds becomes the live revision, with an id derived from the layout id and one checksum over the `layout` and `root_associations` columns.
+A write that changes only the root associations is therefore adopted like a write that changes the tree.
 Only a system-scope write, such as a clone or a migration that seeds a layout, and raw SQL produce such a state.
 A layout that has no revision yet is adopted the same way on its first locked write.
 The adoption before a write records no author.
@@ -96,7 +102,8 @@ Why: The system scope stays able to write the column, so a clone keeps its tree.
 In code:
 
 - `LayoutRevisionService` adopts the column under the row lock before every locked write.
-- `LayoutRevisionStore::adoptLayoutColumn()` copies the column into a revision and keeps the existing row of a revision id that already exists.
+- `LayoutRevisionStore::adoptLayoutColumn()` copies the `layout` and `root_associations` columns into a revision and keeps the existing row of a revision id that already exists.
+- The integration test `LayoutRevisionServiceTest::testARootAssociationsOnlyWriteIsAdopted` pins that a system-scope write of only the root associations becomes a new live revision, a child of the previous one under a different id.
 - `LayoutRevisionService::liveRevisionId()` answers the adoption id without taking the lock.
 - The integration test `LayoutRevisionServiceTest::testDirectLayoutWriteIsAdopted` pins that a system-scope write is adopted as a child of the previous live revision, and that a draft opened before it fails to publish with `LAYOUT_PUBLISH_CONFLICT`.
 - The integration test `LayoutRevisionServiceTest::testFirstWriteAdoptsTheLayoutColumn` pins that two writes over an unchanged column leave one revision, live and unpublished, which both writes name as the live revision.
@@ -111,7 +118,7 @@ In code:
 A publish succeeds only when live is the draft's `liveAtOpen` revision, or descends from it while the draft head descends from live, and no rollback happened since the draft was opened.
 Any other publish is a `409` `LAYOUT_PUBLISH_CONFLICT`, and a head that is no longer `expectedHeadRevisionId` a `409` `LAYOUT_VERSION_CONFLICT`.
 The live epoch counts the moves onto a revision that does not descend from the previous live one, other than an adoption, so a draft can tell that a rollback happened since it was opened.
-A publish writes the draft head to the `layout` column in the dedicated write scope, which the field's `WriteProtected` flag admits.
+A publish writes the draft head's tree and root associations to the layout row in one update, in the dedicated write scope, which the fields' `WriteProtected` flags admit.
 The write gate still checks the tree, and a rejected tree leaves the draft and the live pointer unchanged.
 A rollback is a publish of a draft opened from an older revision.
 

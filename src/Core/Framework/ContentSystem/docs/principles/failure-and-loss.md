@@ -35,6 +35,11 @@ In code:
 - See [architecture.md](../../Layout/Type/docs/architecture.md).
 
 Exceptions: Curated mapping candidates have a defined runtime collision policy: exclude every owner of the ambiguous name and warn, while unrelated candidates remain available. Stable declared collisions fail compilation, and provider load faults still propagate. This is separate from skipping malformed installed declaration rows. See [mapping overrides and collisions](data-mapping.md#intentional-overrides-cannot-skip-source-admission).
+A loader checks the shape of an `associations` path in a declaration and does not resolve it.
+A path that names no association loads nothing.
+A layout assignment definition without a page requirement fails the first render of a layout whose `rootAssociations` list is not empty.
+The associations a non-root candidate declares fail where a mapping uses them.
+A stored `rootAssociations` path that stops resolving after a registry change loads nothing.
 
 ## The module drops nothing silently and reports every loss
 

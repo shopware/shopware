@@ -270,7 +270,7 @@ class MappingProviderExtensionTest extends TestCase
             ]]],
         ]];
 
-        $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/diagnose', ['layout' => $elements, 'rootSource' => 'product']);
+        $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/diagnose', ['layout' => $elements, 'rootSource' => 'product', 'rootAssociations' => []]);
         $response = $this->getBrowser()->getResponse();
         static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
         $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
@@ -311,7 +311,7 @@ class MappingProviderExtensionTest extends TestCase
             'acceptsContext' => ['image' => ['type' => 'single', 'required' => false, 'scope' => 'root', 'source' => $source->jsonSerialize()]],
         ] + $picker;
 
-        $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/diagnose', ['layout' => [$element], 'rootSource' => 'product']);
+        $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/diagnose', ['layout' => [$element], 'rootSource' => 'product', 'rootAssociations' => []]);
         $response = $this->getBrowser()->getResponse();
         static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
         $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
@@ -550,6 +550,7 @@ class MappingProviderExtensionTest extends TestCase
         static::getContainer()->get('content_layout.repository')->create([[
             'id' => $id, 'name' => 'Mapping extension ' . $id, 'version' => '1.0.0',
             'rootSource' => 'product', 'layout' => $elements,
+            'rootAssociations' => [],
         ]], Context::createDefaultContext());
 
         return $id;

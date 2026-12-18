@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\ContentSystem\Api;
 
 use Psr\Cache\CacheItemPoolInterface;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -28,6 +29,7 @@ class ContentPreviewPayloadStore
     public function __construct(
         private readonly CacheItemPoolInterface $cache,
         private readonly ValidatorInterface $validator,
+        private readonly RootAssociationPathRule $rootAssociationPathRule,
     ) {
     }
 
@@ -74,6 +76,7 @@ class ContentPreviewPayloadStore
     {
         return [
             'layout' => $payload->layout,
+            'rootAssociations' => $payload->rootAssociations,
             'entityType' => $payload->entityType,
             'entityId' => $payload->entityId,
             'salesChannelId' => $payload->salesChannelId,
@@ -101,6 +104,7 @@ class ContentPreviewPayloadStore
 
         $request = new ContentPreviewRequest(
             layout: $this->arrayField($payload, 'layout'),
+            rootAssociations: $this->rootAssociationListField($payload, 'rootAssociations'),
             entityType: $this->stringField($payload, 'entityType'),
             entityId: $this->stringField($payload, 'entityId'),
             salesChannelId: $this->stringField($payload, 'salesChannelId'),
@@ -178,6 +182,29 @@ class ContentPreviewPayloadStore
 
         if (!\is_array($value)) {
             throw ContentSystemException::previewPayloadInvalid($field, 'array', get_debug_type($value));
+        }
+
+        return $value;
+    }
+
+    /**
+     * The stored value must be a list of association paths: a list, every entry a string of the shape
+     * {@see RootAssociationPathRule} states. Whether a path resolves is not judged here.
+     *
+     * @param array<array-key, mixed> $payload
+     *
+     * @return list<non-empty-string>
+     */
+    private function rootAssociationListField(array $payload, string $field): array
+    {
+        $value = $this->arrayField($payload, $field);
+
+        if (!array_is_list($value)) {
+            throw ContentSystemException::previewPayloadInvalid($field, 'list', 'array with non-list keys');
+        }
+
+        if (!$this->rootAssociationPathRule->isValidList($value)) {
+            throw ContentSystemException::previewPayloadInvalid($field, 'list of association paths', 'a list holding an entry that is not an association path');
         }
 
         return $value;

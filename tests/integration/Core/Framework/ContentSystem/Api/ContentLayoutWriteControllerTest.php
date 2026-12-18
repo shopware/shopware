@@ -10,6 +10,7 @@ use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionStore;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -113,6 +114,49 @@ class ContentLayoutWriteControllerTest extends TestCase
         static::assertSame($written[$layoutId], $this->liveRevision($layoutId));
     }
 
+    #[TestDox('replaces the root associations of the layout with the row\'s list and stores it on the new live revision')]
+    public function testWriteReplacesTheRootAssociations(): void
+    {
+        $layoutId = $this->createLayout();
+
+        $first = $this->json('POST', 'write', ['rows' => [$this->row($layoutId, $this->liveRevision($layoutId), ['first'], ['media', 'tags'])]])['liveRevisionIds'][$layoutId];
+        static::assertSame(['media', 'tags'], $this->reload($layoutId)->getRootAssociations());
+        static::assertSame(['media', 'tags'], $this->revisionRootAssociations($layoutId, $first));
+
+        $second = $this->json('POST', 'write', ['rows' => [$this->row($layoutId, $first, ['first'], ['tags'])]])['liveRevisionIds'][$layoutId];
+        static::assertSame(['tags'], $this->reload($layoutId)->getRootAssociations(), 'The row\'s list replaces the stored one; nothing is merged.');
+        static::assertSame(['tags'], $this->revisionRootAssociations($layoutId, $second));
+    }
+
+    #[TestDox('stores the list of a creating row as the new layout\'s root associations')]
+    public function testWriteCreatesALayoutWithItsRootAssociations(): void
+    {
+        $layoutId = Uuid::randomHex();
+
+        $written = $this->json('POST', 'write', ['rows' => [[
+            ...$this->row($layoutId, null, ['created'], ['media']),
+            'fields' => ['name' => 'created', 'version' => '1.0.0', 'rootSource' => 'category'],
+        ]]])['liveRevisionIds'];
+
+        static::assertSame(['media'], $this->reload($layoutId)->getRootAssociations());
+        static::assertSame(['media'], $this->revisionRootAssociations($layoutId, $written[$layoutId]));
+    }
+
+    #[TestDox('rejects a row without root associations as a bad request and writes nothing')]
+    public function testWriteRowWithoutRootAssociationsIsABadRequest(): void
+    {
+        $layoutId = $this->createLayout();
+        $live = $this->liveRevision($layoutId);
+        $row = $this->row($layoutId, $live, ['first']);
+        unset($row['rootAssociations']);
+
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'write', ['rows' => [$row]]);
+
+        $this->errors(Response::HTTP_BAD_REQUEST);
+        static::assertSame(['live'], $this->liveIds($layoutId));
+        static::assertSame($live, $this->liveRevision($layoutId));
+    }
+
     #[TestDox('rejects a tree the codec rejects as a write rejection pointing at the row\'s layout')]
     public function testUndecodableTreeIsAWriteRejection(): void
     {
@@ -123,6 +167,7 @@ class ContentLayoutWriteControllerTest extends TestCase
             'id' => $layoutId,
             'expectedHeadRevisionId' => $live,
             'layout' => ['not-an-element'],
+            'rootAssociations' => [],
         ]]]);
 
         $error = $this->errors(Response::HTTP_BAD_REQUEST)[0];
@@ -253,6 +298,7 @@ class ContentLayoutWriteControllerTest extends TestCase
             'id' => Uuid::randomHex(),
             'expectedHeadRevisionId' => null,
             'layout' => $layout,
+            'rootAssociations' => [],
             'fields' => $fields,
         ];
 
@@ -293,7 +339,7 @@ class ContentLayoutWriteControllerTest extends TestCase
      */
     public static function invalidRowProvider(): iterable
     {
-        $valid = ['id' => str_repeat('a', 32), 'expectedHeadRevisionId' => str_repeat('b', 32), 'layout' => []];
+        $valid = ['id' => str_repeat('a', 32), 'expectedHeadRevisionId' => str_repeat('b', 32), 'layout' => [], 'rootAssociations' => []];
 
         yield 'an upper-case layout id' => [[...$valid, 'id' => str_repeat('A', 32)]];
         yield 'an upper-case live revision id' => [[...$valid, 'expectedHeadRevisionId' => str_repeat('B', 32)]];
@@ -431,6 +477,17 @@ class ContentLayoutWriteControllerTest extends TestCase
         static::assertNull($this->find($layoutId));
     }
 
+    /**
+     * @return list<string>
+     */
+    private function revisionRootAssociations(string $layoutId, string $revisionId): array
+    {
+        $tree = static::getContainer()->get(LayoutRevisionStore::class)->tree($layoutId, $revisionId);
+        static::assertNotNull($tree);
+
+        return $tree['rootAssociations'];
+    }
+
     private function liveRevision(string $layoutId): string
     {
         return $this->json('POST', 'live-revisions', ['ids' => [$layoutId]])['liveRevisionIds'][$layoutId];
@@ -438,15 +495,17 @@ class ContentLayoutWriteControllerTest extends TestCase
 
     /**
      * @param list<string> $elementIds
+     * @param list<string> $rootAssociations
      *
-     * @return array{id: string, expectedHeadRevisionId: string|null, layout: list<array<string, mixed>>}
+     * @return array{id: string, expectedHeadRevisionId: string|null, layout: list<array<string, mixed>>, rootAssociations: list<string>}
      */
-    private function row(string $layoutId, ?string $expectedHeadRevisionId, array $elementIds): array
+    private function row(string $layoutId, ?string $expectedHeadRevisionId, array $elementIds, array $rootAssociations = []): array
     {
         return [
             'id' => $layoutId,
             'expectedHeadRevisionId' => $expectedHeadRevisionId,
             'layout' => array_map(static fn (string $id): array => ['id' => $id, 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []], $elementIds),
+            'rootAssociations' => $rootAssociations,
         ];
     }
 
@@ -519,6 +578,7 @@ class ContentLayoutWriteControllerTest extends TestCase
             'name' => 'write-' . $id,
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => [['id' => 'live', 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []]],
         ]], Context::createDefaultContext());
 

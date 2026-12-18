@@ -5,6 +5,7 @@ descriptionSnippet: "sw-experience-studio.presets.buy-box.description"
 icon: "regular-shopping-cart"
 illustration: "preset-buy-box"
 category: "commerce"
+rootAssociations: []
 layout:
   - component: Sw:Grid:Container
     properties:

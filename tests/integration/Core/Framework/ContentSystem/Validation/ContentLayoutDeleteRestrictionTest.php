@@ -105,6 +105,7 @@ class ContentLayoutDeleteRestrictionTest extends TestCase
             'name' => 'delete-restriction-layout',
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => [
                 ['id' => $this->ids->get('element'), 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []],
             ],

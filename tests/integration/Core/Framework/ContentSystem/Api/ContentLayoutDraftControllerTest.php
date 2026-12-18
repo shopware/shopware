@@ -10,6 +10,8 @@ use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -71,6 +73,24 @@ class ContentLayoutDraftControllerTest extends TestCase
 
         static::assertSame($edited['draft']['headRevisionId'], $detail['draft']['headRevisionId']);
         static::assertSame(['live'], array_column($detail['layout'], 'id'));
+    }
+
+    #[TestDox('reads the root associations of the draft head beside its tree, not those of the live layout')]
+    public function testReadDraftDetailReturnsTheHeadsRootAssociations(): void
+    {
+        $layoutId = $this->createLayout(['media']);
+        $draft = $this->requestJson('POST', $layoutId . '/create-draft')['draft'];
+        static::getContainer()->get(LayoutRevisionService::class)->appendRevision(
+            $layoutId,
+            $draft['id'],
+            $draft['headRevisionId'],
+            static fn (array $head, array $rootAssociations): StoredTree => new StoredTree($head, null, [...$rootAssociations, 'tags']),
+            Context::createDefaultContext(),
+        );
+
+        $detail = $this->requestJson('GET', $layoutId . '/drafts/' . $draft['id']);
+
+        static::assertSame(['media', 'tags'], $detail['rootAssociations']);
     }
 
     #[TestDox('publishes an edited draft to the live layout and removes the draft')]
@@ -428,7 +448,10 @@ class ContentLayoutDraftControllerTest extends TestCase
         return json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
     }
 
-    private function createLayout(): string
+    /**
+     * @param list<string> $rootAssociations
+     */
+    private function createLayout(array $rootAssociations = []): string
     {
         $id = Uuid::randomHex();
 
@@ -437,6 +460,7 @@ class ContentLayoutDraftControllerTest extends TestCase
             'name' => 'draft-' . $id,
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => $rootAssociations,
             'layout' => [$this->createElement('live'), $this->createElement('other')],
         ]], Context::createDefaultContext());
 

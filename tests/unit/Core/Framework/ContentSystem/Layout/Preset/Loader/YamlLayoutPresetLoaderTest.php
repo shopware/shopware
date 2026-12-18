@@ -10,7 +10,10 @@ use Shopware\Core\Framework\ContentSystem\Layout\Preset\Loader\LayoutPresetNameR
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Loader\LayoutPresetSourceDirectory;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Loader\YamlLayoutPresetLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Serialization\LayoutPresetSpecificationSerializer;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationListValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -47,6 +50,40 @@ class YamlLayoutPresetLoaderTest extends TestCase
     public function testRejectsBlankCategory(): void
     {
         $this->assertLoadFailsWith(self::FIXTURES_DIR . '/blank-category', ContentSystemException::LAYOUT_PRESETS_INVALID);
+    }
+
+    #[TestDox('loads the declared root associations in their order, as the list the preset declares')]
+    public function testLoadsRootAssociations(): void
+    {
+        $dtos = $this->loader()->loadDtosFromDirectory(self::FIXTURES_DIR . '/root-associations', 'core', 'Sw');
+
+        static::assertSame(['manufacturer.media', 'properties.group'], $dtos['Sw:TextBlock']->rootAssociations);
+    }
+
+    #[TestDox('loads a well-formed root association that names no association, as the loader checks shape only')]
+    public function testLoadsAWellFormedRootAssociationThatResolvesToNothing(): void
+    {
+        $dtos = $this->loader()->loadDtosFromDirectory(self::FIXTURES_DIR . '/root-associations', 'core', 'Sw');
+
+        static::assertSame(['noSuchAssociation.media'], $dtos['Sw:UnresolvableAssociation']->rootAssociations);
+    }
+
+    #[TestDox('fails the load when a root association is not of path shape')]
+    public function testRejectsAMalformedRootAssociation(): void
+    {
+        $this->assertLoadFailsWith(self::FIXTURES_DIR . '/malformed-root-association', ContentSystemException::LAYOUT_PRESETS_INVALID);
+    }
+
+    #[TestDox('fails the load when the root associations are a map with keys instead of a list')]
+    public function testRejectsRootAssociationsThatAreAMap(): void
+    {
+        $this->assertLoadFailsWith(self::FIXTURES_DIR . '/map-root-associations', ContentSystemException::LAYOUT_PRESETS_INVALID);
+    }
+
+    #[TestDox('fails the load when the declaration omits the root associations')]
+    public function testRejectsAnOmittedRootAssociationList(): void
+    {
+        $this->assertLoadFailsWith(self::FIXTURES_DIR . '/omitted-root-associations', ContentSystemException::LAYOUT_PRESETS_INVALID);
     }
 
     #[TestDox('returns an empty array for a directory that does not exist')]
@@ -132,6 +169,6 @@ class YamlLayoutPresetLoaderTest extends TestCase
 
     private function validator(): ValidatorInterface
     {
-        return Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
+        return Validation::createValidatorBuilder()->enableAttributeMapping()->setConstraintValidatorFactory(new ConstraintValidatorFactory([RootAssociationListValidator::class => new RootAssociationListValidator(new RootAssociationPathRule())]))->getValidator();
     }
 }

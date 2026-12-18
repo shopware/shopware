@@ -110,6 +110,7 @@ class HttpCacheIntegrationTest extends TestCase
             'id' => $ids->get('layout'),
             'name' => 'Cache-safe landing page',
             'rootSource' => 'landing_page',
+            'rootAssociations' => [],
             'version' => '1.0.0',
             'layout' => [[
                 'id' => $ids->get('text'),

@@ -20,11 +20,16 @@ function deferred<T>() {
     return { promise, resolve, reject };
 }
 
-function response(layout: ContentElementNode[], affectedElementId: string): ContentLayoutDraftMutationResponse {
+function response(
+    layout: ContentElementNode[],
+    affectedElementId: string,
+    rootAssociations: string[] = [],
+): ContentLayoutDraftMutationResponse {
     return {
         layout,
         affectedElementIds: [affectedElementId],
         diagnostics: { wellFormed: true, resolvable: true, violations: [] },
+        rootAssociations,
         resolutions: {},
         orphaned: [],
         droppedWiring: [],
@@ -34,8 +39,20 @@ function response(layout: ContentElementNode[], affectedElementId: string): Cont
 
 function createEditor(duplicateElement: jest.Mock) {
     const layouts = [
-        { id: 'layout-a', name: 'A', rootSource: 'product', layout: [{ id: 'a', component: 'Sw:Content:Text' }] },
-        { id: 'layout-b', name: 'B', rootSource: 'category', layout: [{ id: 'b', component: 'Sw:Content:Text' }] },
+        {
+            id: 'layout-a',
+            name: 'A',
+            rootSource: 'product',
+            layout: [{ id: 'a', component: 'Sw:Content:Text' }],
+            rootAssociations: [] as string[],
+        },
+        {
+            id: 'layout-b',
+            name: 'B',
+            rootSource: 'category',
+            layout: [{ id: 'b', component: 'Sw:Content:Text' }],
+            rootAssociations: [] as string[],
+        },
     ];
     const editorStore = Shopware.Store.get('experienceStudioEditor');
     editorStore.initialize('layout-a');
@@ -69,6 +86,9 @@ function createEditor(duplicateElement: jest.Mock) {
         diagnoseRequestSequence: 0,
         latestDiagnoseRequestId: 0,
         editorStore,
+        get canRedo() {
+            return editorStore.canRedo;
+        },
         get canUndo() {
             return editorStore.canUndo;
         },
@@ -85,6 +105,7 @@ function createEditor(duplicateElement: jest.Mock) {
         getLayoutFrameId: methods.getLayoutFrameId,
         clearInvalidFrameSelections: methods.clearInvalidFrameSelections,
         onUndo: methods.onUndo,
+        onRedo: methods.onRedo,
         scheduleDiagnoseLayout: jest.fn(),
         diagnoseLayout: jest.fn(),
         notifyMutationError: jest.fn(),
@@ -277,5 +298,44 @@ describe('structural mutations keep their originating layout', () => {
         expect(editorStore.canUndoLayout('layout-b')).toBe(false);
         expect(editor.notifyMutationError).toHaveBeenCalledTimes(1);
         expect(editor.isLoading).toBe(false);
+    });
+
+    /** @characterization */
+    it('takes the root associations from a draft response and keeps them when undo and redo restore the tree', async () => {
+        const duplicateElement = jest.fn().mockResolvedValue(
+            response(
+                [
+                    { id: 'a', component: 'Sw:Content:Text' },
+                    { id: 'a-copy', component: 'Sw:Content:Text' },
+                ],
+                'a-copy',
+                ['manufacturer.media'],
+            ),
+        );
+        const { editor, layouts } = createEditor(duplicateElement);
+
+        await methods.onDuplicateElement.call(editor, 'a');
+        expect(layouts[0].rootAssociations).toEqual(['manufacturer.media']);
+
+        editor.onUndo();
+
+        expect(layouts[0].layout.map((element) => element.id)).toEqual(['a']);
+        expect(layouts[0].rootAssociations).toEqual(['manufacturer.media']);
+
+        editor.onRedo();
+
+        expect(layouts[0].layout.map((element) => element.id)).toEqual(['a', 'a-copy']);
+        expect(layouts[0].rootAssociations).toEqual(['manufacturer.media']);
+    });
+
+    /** @characterization */
+    it('sends the current root associations of the layout in the draft envelope', async () => {
+        const duplicateElement = jest.fn().mockResolvedValue(response([], 'a', ['cover']));
+        const { editor, layouts } = createEditor(duplicateElement);
+        layouts[0].rootAssociations = ['cover'];
+
+        await methods.onDuplicateElement.call(editor, 'a');
+
+        expect(duplicateElement).toHaveBeenCalledWith(expect.objectContaining({ rootAssociations: ['cover'] }));
     });
 });

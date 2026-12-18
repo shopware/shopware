@@ -21,6 +21,7 @@ use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\Enti
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoaderConfigSerializer;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\LoaderInputs;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\DataRequirement\DataRequirement;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
@@ -200,7 +201,7 @@ class EntityCollectionLoaderTest extends TestCase
             $input[$key] = $key . '-value';
         }
 
-        $config = (new EntityCollectionLoaderConfigSerializer(new EntityLoaderConfigSerializer()))->decode($input);
+        $config = (new EntityCollectionLoaderConfigSerializer(new EntityLoaderConfigSerializer(new RootAssociationPathRule())))->decode($input);
 
         static::assertInstanceOf(EntityLoaderConfig::class, $config);
         static::assertSame('entity-value', $config->entity);

@@ -11,10 +11,11 @@ The things that run an operation: `MutationPipeline`, the stateless runner over 
 
 1. Apply the mutation.
 2. Seed compatible default mappings on its explicit `freshlyScaffolded()` IDs.
-3. Diagnose the whole new tree, passing the source from `StoredTree::$rootSource`.
-4. Mirror proven consumers onto the same fresh scaffolds.
-5. Re-diagnose only if mirroring returned a different `StoredTree` instance.
-6. Assemble the result from the wired tree, surviving analysis, and mutation reports.
+3. Update the root associations, described [below](#root-associations).
+4. Diagnose the whole new tree, passing the source from `StoredTree::$rootSource`.
+5. Mirror proven consumers onto the same fresh scaffolds.
+6. Re-diagnose only if mirroring returned a different `StoredTree` instance.
+7. Assemble the result from the wired tree, surviving analysis, and mutation reports.
 
 The draft controller initializes the tree's source from the request; null remains valid for unbound drafts. Mapping actions validate or load a bound source first. Copies and ordinary reattachments report created IDs without fresh scaffolds; presets explicitly opt in. Preserve the source with `StoredTree::withRoots()` rather than duplicating it in operation constructors or runner/seeder arguments.
 
@@ -23,6 +24,24 @@ no consumer, so the common case stays at one analysis pass. A response never car
 mirroring.
 
 `$rootContext` is the bound source's root context (`list<ProvidedContext>`). `null` skips ordinary binding checks; explicit inline tokens can still report a missing bound source. See [mapping checks](../../Diagnostics/README.md#mapping-checks).
+
+### Root associations
+
+The pipeline starts from the input tree's `rootAssociations` list and builds the output list in this order:
+
+1. Drop every path in `removedRootAssociations()`.
+2. Append every path in `requestedRootAssociations()` that the list does not hold yet.
+   `Op/UpdateRootAssociations` requests its `add` paths, and `Op/AttachElements` the preset's own list on `insert-preset`.
+3. Append the associations every new whole-field mapping needs, from `Mapping/MappingAssociationResolver::forWholeFieldMapping()`, skipping paths already listed.
+
+A new whole-field mapping is one that `LayoutMutation::introducedMappings()` reports, which only `Op/MapProperty` does, or one that default seeding added to a fresh scaffold.
+That covers `insert-element`, `replace-element`'s new scaffold, `wrap-elements`' new container, `insert-preset` and preset provisioning.
+A mapping that a copy, a reattachment or a replacement carries over unchanged adds nothing, and neither do `unmap-property`, `translate-element` and inline tokens.
+No operation other than `Op/UpdateRootAssociations` removes a path.
+
+Every path the output list holds and the input list did not is resolved against the tree's root source with `Layout/RootAssociation/RootAssociationResolver`.
+The first that does not resolve aborts the run with `rootAssociationUnresolvable` (400).
+A path the input list already held is never judged, so a stored stale path survives every mutation until `update-root-associations` removes it.
 
 ## PersistedLayoutMutator
 

@@ -3,12 +3,14 @@
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\TestWithJson;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoaderConfig;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoaderConfigSerializer;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfig;
 
@@ -23,7 +25,7 @@ class EntityLoaderConfigSerializerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->serializer = new EntityLoaderConfigSerializer();
+        $this->serializer = new EntityLoaderConfigSerializer(new RootAssociationPathRule());
     }
 
     #[TestDox('returns entity source identifier')]
@@ -52,24 +54,41 @@ class EntityLoaderConfigSerializerTest extends TestCase
         $result = $this->serializer->decode([
             'entity' => 'product',
             'property' => 'productId',
-            'associations' => ['manufacturer', 'cover'],
+            'associations' => ['manufacturer.media', 'cover'],
         ]);
 
         static::assertInstanceOf(EntityLoaderConfig::class, $result);
-        static::assertSame(['manufacturer', 'cover'], $result->associations);
+        static::assertSame(['manufacturer.media', 'cover'], $result->associations);
     }
 
-    #[TestDox('decodes config with null associations into EntityLoaderConfig with empty associations')]
-    public function testDecodeWithNullAssociationsReturnsEmptyAssociations(): void
+    #[DataProvider('malformedAssociationsProvider')]
+    #[TestDox('rejects $_dataName as the associations value')]
+    public function testDecodeRejectsMalformedAssociations(mixed $associations, string $field, string $expectedType, string $actualType): void
     {
-        $result = $this->serializer->decode([
+        $this->expectExceptionObject(
+            ContentSystemException::invalidFieldValueType($field, $expectedType, $actualType)
+        );
+
+        $this->serializer->decode([
             'entity' => 'product',
             'property' => 'productId',
-            'associations' => null,
+            'associations' => $associations,
         ]);
+    }
 
-        static::assertInstanceOf(EntityLoaderConfig::class, $result);
-        static::assertSame([], $result->associations);
+    /**
+     * @return iterable<string, array{mixed, string, string, string}>
+     */
+    public static function malformedAssociationsProvider(): iterable
+    {
+        yield 'null' => [null, 'associations', 'list of association paths', 'null'];
+        yield 'a string' => ['manufacturer', 'associations', 'list of association paths', 'string'];
+        yield 'a string-keyed map' => [['first' => 'manufacturer'], 'associations', 'list of association paths', 'array'];
+        yield 'a list with an integer entry' => [[42], 'associations.0', 'association path', 'int'];
+        yield 'a list with an empty entry' => [[''], 'associations.0', 'association path', '\'\''];
+        yield 'a list with an empty segment' => [['manufacturer..media'], 'associations.0', 'association path', '\'manufacturer..media\''];
+        yield 'a list with a trailing dot' => [['manufacturer.'], 'associations.0', 'association path', '\'manufacturer.\''];
+        yield 'a list whose second entry is malformed' => [['manufacturer', 'cover.'], 'associations.1', 'association path', '\'cover.\''];
     }
 
     /**
@@ -102,48 +121,6 @@ class EntityLoaderConfigSerializerTest extends TestCase
         );
 
         $this->serializer->decode($data);
-    }
-
-    #[TestDox('throws exception when associations is not an array')]
-    public function testDecodeInvalidAssociationsTypeThrowsException(): void
-    {
-        $this->expectExceptionObject(
-            ContentSystemException::invalidFieldValueType('associations', 'array', 'string')
-        );
-
-        $this->serializer->decode([
-            'entity' => 'product',
-            'property' => 'productId',
-            'associations' => 'manufacturer',
-        ]);
-    }
-
-    #[TestDox('throws exception when an association entry is an integer')]
-    public function testDecodeAssociationEntryIntegerThrowsException(): void
-    {
-        $this->expectExceptionObject(
-            ContentSystemException::invalidFieldValueType('associations.0', 'non-empty string', 'integer')
-        );
-
-        $this->serializer->decode([
-            'entity' => 'product',
-            'property' => 'productId',
-            'associations' => [42],
-        ]);
-    }
-
-    #[TestDox('throws exception when an association entry is an empty string')]
-    public function testDecodeAssociationEntryEmptyStringThrowsException(): void
-    {
-        $this->expectExceptionObject(
-            ContentSystemException::invalidFieldValueType('associations.0', 'non-empty string', 'string')
-        );
-
-        $this->serializer->decode([
-            'entity' => 'product',
-            'property' => 'productId',
-            'associations' => [''],
-        ]);
     }
 
     #[TestDox('encodes EntityLoaderConfig without associations into array without associations key')]

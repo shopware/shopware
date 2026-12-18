@@ -11,6 +11,7 @@ import ApiService from '../api.service';
  */
 type ContentSystemPreviewRequestPayload = {
     layout: unknown[];
+    rootAssociations: string[];
     entityType: string;
     entityId: string;
     salesChannelId: string;

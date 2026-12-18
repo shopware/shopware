@@ -67,6 +67,7 @@ class GridPatternWriteTest extends TestCase
             'name' => 'grid-layout',
             'version' => '1.0.0',
             'rootSource' => 'none',
+            'rootAssociations' => [],
             'layout' => [[
                 'id' => $ids->get('element'),
                 'component' => 'Sw:Grid:Container',

@@ -14,6 +14,29 @@ properties:
 
 Its value is a `resolves` entry value and goes through the same three sugar tiers as an authored entry. A bare string is the standard case. The single-key and canonical forms also apply (see [authoring-sugar.md](authoring-sugar.md)). `DefaultBindingSpecificationSynthesizer`, injected into `YamlBindingSpecificationLoader`, turns every `resolvedBy` property of a type file into one synthesized specification for the file. `id` is the type name itself (see [default-specification.md](default-specification.md)). `label` is `meta.label` falling back to the type name. `resolves` carries one entry per `resolvedBy` property fed through the standard load path. The specification carries no `inputs`, because the canonicalizer's input synthesis skips undeclared storage keys and requiredness already lives on the reference property. Synthesis reads the raw parsed `properties` map before any type-pipeline validation runs. Property-level malformation is therefore its own hard load error naming the file: a non-array property entry, a missing or non-string `type`, a non-reference `type`, the id-length cap, or either storage-key collision. A malformed resolvedBy *value* (null, a non-string scalar, an empty array, a multi-key map) is a `resolves` entry value like any authored one. It fails hard downstream through the shared sugar tiers, as a canonicalization error (`bindingSpecificationCanonicalizationFailed`) keyed on the synthesized id.
 
+## Associations
+
+A type declares the associations its component reads in the `associations` config of its `resolvedBy` value, in the single-key or the canonical form.
+In the single-key form the `entity` value is derived from the reference property's type:
+
+```yaml
+properties:
+  product:
+    type: Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity
+    resolvedBy:
+      entity:
+        property: productId
+        associations:
+          - manufacturer.media
+```
+
+The synthesized default specification carries the list in the entry's config.
+`EntityLoaderConfigSerializer` checks its shape at load: a value that is not a list of paths of one or more non-empty segments joined by `.` fails the load.
+No loader resolves a path, so a path that names no association loads and loads nothing at render.
+A declaration lists only what the sales-channel product read does not load on its own.
+The shipped `Sw:Product:Manufacturer`, `Sw:Product:Properties` and `Sw:Product:Slider` types declare `manufacturer.media`, `properties.group` and `options.group`.
+How the list reaches the element's own load and the layout's root associations: [default-specification.md](default-specification.md#associations).
+
 A config value may carry the `!scoped` tag, stored as a `$scoped` map keyed by root source.
 Load-time rules for it are in [validation.md](validation.md), its application in [applying.md](applying.md).
 

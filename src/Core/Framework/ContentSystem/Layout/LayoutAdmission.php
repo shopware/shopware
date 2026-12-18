@@ -92,9 +92,9 @@ final readonly class LayoutAdmission
      */
     public function admit(StoredTree $tree, string $fieldKey, bool $required): array
     {
-        $tree = $this->normalize($tree, $fieldKey, $this->treeCodec->encode($tree), self::WRITE_PATH);
+        $tree = $this->normalize($tree, $fieldKey, $this->treeCodec->encode($tree->roots), self::WRITE_PATH);
 
-        $violations = $this->constraintViolations($this->treeCodec->encode($tree), $fieldKey, $required);
+        $violations = $this->constraintViolations($this->treeCodec->encode($tree->roots), $fieldKey, $required);
 
         if ($violations->count() === 0) {
             $violations = $this->wellFormednessViolations($tree->roots);

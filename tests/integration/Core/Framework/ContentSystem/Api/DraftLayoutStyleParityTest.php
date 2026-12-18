@@ -8,6 +8,7 @@ use Shopware\Core\Framework\ContentSystem\Api\DraftLayoutDecoder;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredTreeCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Breakpoint;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
@@ -40,7 +41,7 @@ class DraftLayoutStyleParityTest extends TestCase
             ->decode($raw)[0]->style->toArray();
 
         $written = static::getContainer()->get(LayoutWriteBoundary::class)
-            ->apply(static::getContainer()->get(StoredTreeCodec::class)->decode($raw));
+            ->apply(new StoredTree(static::getContainer()->get(StoredTreeCodec::class)->decode($raw), null, []));
         $writtenStyle = $written->roots[0]->style->toArray();
 
         static::assertSame($writtenStyle, $draftStyle);

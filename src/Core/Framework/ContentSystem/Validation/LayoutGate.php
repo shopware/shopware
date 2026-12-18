@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\ContentSystem\Validation;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\DiagnosticsReport;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Resolution\ProvidedContext;
 use Shopware\Core\Framework\Log\Package;
 
@@ -33,23 +34,23 @@ class LayoutGate
     }
 
     /**
-     * Structural validity and validity of present wiring only — the persistence gate.
+     * Structural validity and validity of present wiring only — the persistence gate. Its callers hold only the
+     * forest, and intrinsic errors depend on no root source and no root associations, so the tree carries neither.
      *
      * @param list<StoredElement> $tree
      */
     public function wellFormedness(array $tree): DiagnosticsReport
     {
-        return $this->diagnostics->analyze($tree, null)->report;
+        return $this->diagnostics->analyze(new StoredTree($tree, null, []), null)->report;
     }
 
     /**
      * Full resolvability for a bound source's root context — the serving gate.
      *
-     * @param list<StoredElement> $tree
      * @param list<ProvidedContext> $providedRootContext
      */
-    public function resolvability(array $tree, array $providedRootContext, ?string $rootSource = null): DiagnosticsReport
+    public function resolvability(StoredTree $tree, array $providedRootContext): DiagnosticsReport
     {
-        return $this->diagnostics->analyze($tree, $providedRootContext, $rootSource, reportMappingProblems: false)->report;
+        return $this->diagnostics->analyze($tree, $providedRootContext, reportMappingProblems: false)->report;
     }
 }

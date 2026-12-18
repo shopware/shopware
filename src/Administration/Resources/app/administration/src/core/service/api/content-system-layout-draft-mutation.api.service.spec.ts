@@ -20,10 +20,11 @@ function createService(): { service: ContentSystemLayoutDraftMutationApiService;
 }
 
 describe('contentSystemLayoutDraftMutationService', () => {
-    it('diagnoses a draft layout with its root source', async () => {
+    it('diagnoses a draft layout with its root source and root associations', async () => {
         const { service, clientMock } = createService();
         const payload = {
             layout: [{ id: 'text', component: 'Sw:Content:Text' }],
+            rootAssociations: ['media', 'manufacturer.media'],
             rootSource: 'category',
         };
         const response = {
@@ -63,9 +64,10 @@ describe('contentSystemLayoutDraftMutationService', () => {
         ],
     ] as const)('posts %s to the dedicated endpoint', async (method, endpoint, operationPayload) => {
         const { service, clientMock } = createService();
-        const payload = { layout: [], rootSource: 'product', ...operationPayload };
+        const payload = { layout: [], rootAssociations: ['media'], rootSource: 'product', ...operationPayload };
         const response = {
             layout: [],
+            rootAssociations: ['media', 'manufacturer'],
             resolutions: {},
             diagnostics: { wellFormed: true, resolvable: true, violations: [] },
             affectedElementIds: ['element-1'],

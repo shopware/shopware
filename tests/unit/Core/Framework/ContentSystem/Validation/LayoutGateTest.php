@@ -11,6 +11,7 @@ use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutDiagnostics;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataContext\ContextType;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\Distribution\DistributionStrategy;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Resolution\ProvidedContext;
 use Shopware\Core\Framework\ContentSystem\Validation\LayoutGate;
 use Shopware\Core\Framework\Log\Package;
@@ -31,7 +32,7 @@ class LayoutGateTest extends TestCase
         $diagnostics = static::createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->once())
             ->method('analyze')
-            ->with(static::identicalTo($tree), null)
+            ->with(static::equalTo(new StoredTree($tree, null, [])), null)
             ->willReturn(new LayoutAnalysis($report, []));
 
         $gate = new LayoutGate($diagnostics);
@@ -43,7 +44,7 @@ class LayoutGateTest extends TestCase
     public function testResolvabilityPassesStoredTreeWithProvidedRootContext(): void
     {
         $report = new DiagnosticsReport([]);
-        $tree = $this->tree();
+        $tree = new StoredTree($this->tree(), 'product', ['manufacturer']);
         $rootContext = [new ProvidedContext(
             contextKey: 'product',
             fqcn: StoredElement::class,
@@ -55,12 +56,12 @@ class LayoutGateTest extends TestCase
         $diagnostics = static::createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->once())
             ->method('analyze')
-            ->with(static::identicalTo($tree), static::identicalTo($rootContext), 'product', false)
+            ->with(static::identicalTo($tree), static::identicalTo($rootContext), false)
             ->willReturn(new LayoutAnalysis($report, []));
 
         $gate = new LayoutGate($diagnostics);
 
-        static::assertSame($report, $gate->resolvability($tree, $rootContext, 'product'));
+        static::assertSame($report, $gate->resolvability($tree, $rootContext));
     }
 
     #[TestDox('hands an empty tree to the diagnostics pass unconverted')]
@@ -72,7 +73,7 @@ class LayoutGateTest extends TestCase
         $diagnostics = static::createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->once())
             ->method('analyze')
-            ->with(static::identicalTo($tree), null)
+            ->with(static::equalTo(new StoredTree($tree, null, [])), null)
             ->willReturn(new LayoutAnalysis($report, []));
 
         $gate = new LayoutGate($diagnostics);
@@ -84,18 +85,18 @@ class LayoutGateTest extends TestCase
     public function testResolvabilityPassesEmptyRootContext(): void
     {
         $report = new DiagnosticsReport([]);
-        $tree = $this->tree();
+        $tree = new StoredTree($this->tree(), 'header', []);
         $rootContext = [];
 
         $diagnostics = static::createMock(LayoutDiagnostics::class);
         $diagnostics->expects($this->once())
             ->method('analyze')
-            ->with(static::identicalTo($tree), static::identicalTo($rootContext), 'header', false)
+            ->with(static::identicalTo($tree), static::identicalTo($rootContext), false)
             ->willReturn(new LayoutAnalysis($report, []));
 
         $gate = new LayoutGate($diagnostics);
 
-        static::assertSame($report, $gate->resolvability($tree, $rootContext, 'header'));
+        static::assertSame($report, $gate->resolvability($tree, $rootContext));
     }
 
     /**

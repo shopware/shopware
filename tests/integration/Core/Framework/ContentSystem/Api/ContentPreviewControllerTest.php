@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Api;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
@@ -33,6 +34,7 @@ class ContentPreviewControllerTest extends TestCase
         $this->getBrowser()->jsonRequest('POST', self::PREVIEW_URL_URL, [
             'layout' => [],
             'entityType' => 'product',
+            'rootAssociations' => [],
             'entityId' => 'some-product-id',
             'salesChannelId' => TestDefaults::SALES_CHANNEL,
         ]);
@@ -60,6 +62,7 @@ class ContentPreviewControllerTest extends TestCase
                 'properties' => [1 => 'x'],
             ]],
             'entityType' => 'product',
+            'rootAssociations' => [],
             'entityId' => 'some-product-id',
             'salesChannelId' => TestDefaults::SALES_CHANNEL,
         ]);
@@ -96,6 +99,7 @@ class ContentPreviewControllerTest extends TestCase
         $this->getBrowser()->jsonRequest('POST', self::PREVIEW_URL_URL, [
             'layout' => [['id' => 'el-1', 'component' => $component]],
             'entityType' => 'product',
+            'rootAssociations' => [],
             'entityId' => 'some-product-id',
             'salesChannelId' => TestDefaults::SALES_CHANNEL,
             'queryParameters' => ['0' => 'x'],
@@ -118,6 +122,7 @@ class ContentPreviewControllerTest extends TestCase
         $this->getBrowser()->jsonRequest('POST', self::PREVIEW_URL_URL, [
             'layout' => [['id' => 'el-1', 'component' => 'Sw:Test:PreviewProbe']],
             'entityType' => 'product',
+            'rootAssociations' => [],
             'entityId' => 'some-product-id',
             'salesChannelId' => TestDefaults::SALES_CHANNEL,
         ]);
@@ -139,6 +144,7 @@ class ContentPreviewControllerTest extends TestCase
         $this->getBrowser()->jsonRequest('POST', self::PREVIEW_URL_URL, [
             // entityType deliberately omitted
             'layout' => [['id' => 'el-1', 'component' => 'Sw:Test:PreviewProbe']],
+            'rootAssociations' => [],
             'entityId' => 'does-not-matter',
             'salesChannelId' => TestDefaults::SALES_CHANNEL,
         ]);
@@ -170,6 +176,7 @@ class ContentPreviewControllerTest extends TestCase
                 'properties' => ['text' => 'A bare string where a language map belongs'],
             ]],
             'entityType' => 'product',
+            'rootAssociations' => [],
             'entityId' => 'some-product-id',
             'salesChannelId' => TestDefaults::SALES_CHANNEL,
         ]);
@@ -200,6 +207,7 @@ class ContentPreviewControllerTest extends TestCase
                 'properties' => ['text' => [Defaults::LANGUAGE_SYSTEM => 'Some text']],
             ]],
             'entityType' => 'product',
+            'rootAssociations' => [],
             'entityId' => Uuid::fromStringToHex('preview-product'),
             'salesChannelId' => TestDefaults::SALES_CHANNEL,
         ]);
@@ -228,6 +236,7 @@ class ContentPreviewControllerTest extends TestCase
                 'style' => ['definitely-not-a-style-option' => ['xs' => 'x']],
             ]],
             'entityType' => 'product',
+            'rootAssociations' => [],
             'entityId' => 'some-product-id',
             'salesChannelId' => TestDefaults::SALES_CHANNEL,
         ]);
@@ -249,6 +258,7 @@ class ContentPreviewControllerTest extends TestCase
         $this->getBrowser()->jsonRequest('POST', self::PREVIEW_URL_URL . '?includes[content_page][]=id', [
             'layout' => [['id' => 'el-1', 'component' => 'Sw:Test:PreviewProbe']],
             'entityType' => 'product',
+            'rootAssociations' => [],
             'entityId' => 'some-product-id',
             'salesChannelId' => TestDefaults::SALES_CHANNEL,
         ]);
@@ -273,6 +283,7 @@ class ContentPreviewControllerTest extends TestCase
         $this->getBrowser()->jsonRequest('POST', self::PREVIEW_URL_URL, [
             'layout' => [['id' => 'el-1', 'component' => 'Sw:Test:PreviewProbe']],
             'entityType' => 'not_a_real_entity_type',
+            'rootAssociations' => [],
             'entityId' => 'some-id',
             'salesChannelId' => TestDefaults::SALES_CHANNEL,
         ]);
@@ -281,5 +292,73 @@ class ContentPreviewControllerTest extends TestCase
 
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
         static::assertStringContainsString('CONTENT_SYSTEM__UNKNOWN_ENTITY_TYPE', (string) $response->getContent());
+    }
+
+    #[TestDox('previewUrl rejects a payload without root associations with 400 and mints no token')]
+    public function testPreviewUrlReturns400WithoutRootAssociations(): void
+    {
+        $this->getBrowser()->jsonRequest('POST', self::PREVIEW_URL_URL, [
+            'layout' => [],
+            'entityType' => 'product',
+            'entityId' => 'some-product-id',
+            'salesChannelId' => TestDefaults::SALES_CHANNEL,
+        ]);
+
+        $response = $this->getBrowser()->getResponse();
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringNotContainsString('"url"', (string) $response->getContent());
+    }
+
+    #[DataProvider('malformedRootAssociationsProvider')]
+    #[TestDox('previewUrl rejects a payload whose root associations are $_dataName with 400 and mints no token')]
+    public function testPreviewUrlReturns400ForMalformedRootAssociations(mixed $rootAssociations): void
+    {
+        $this->getBrowser()->jsonRequest('POST', self::PREVIEW_URL_URL, [
+            'layout' => [],
+            'rootAssociations' => $rootAssociations,
+            'entityType' => 'product',
+            'entityId' => 'some-product-id',
+            'salesChannelId' => TestDefaults::SALES_CHANNEL,
+        ]);
+
+        $response = $this->getBrowser()->getResponse();
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+        static::assertStringNotContainsString('"url"', (string) $response->getContent());
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function malformedRootAssociationsProvider(): iterable
+    {
+        yield 'a string instead of a list' => ['manufacturer.media'];
+        yield 'a map instead of a list' => [['first' => 'manufacturer.media']];
+        yield 'a list holding a non-string entry' => [[42]];
+        yield 'a list holding a path with an empty segment' => [['manufacturer..media']];
+    }
+
+    /**
+     * Only the shape of the list is judged; a well-formed path that names no association of the product is
+     * carried, not refused.
+     */
+    #[TestDox('previewUrl mints a token for root associations holding a path that does not resolve')]
+    public function testPreviewUrlMintsATokenForAnUnresolvableRootAssociation(): void
+    {
+        $this->getBrowser()->jsonRequest('POST', self::PREVIEW_URL_URL, [
+            'layout' => [],
+            'rootAssociations' => ['manufacturer.media', 'noSuchAssociation'],
+            'entityType' => 'product',
+            'entityId' => 'some-product-id',
+            'salesChannelId' => TestDefaults::SALES_CHANNEL,
+        ]);
+
+        $response = $this->getBrowser()->getResponse();
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+
+        $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertIsString($body['url'] ?? null);
     }
 }

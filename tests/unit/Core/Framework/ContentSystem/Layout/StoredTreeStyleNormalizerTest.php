@@ -35,7 +35,7 @@ class StoredTreeStyleNormalizerTest extends TestCase
             ->withStyle(new ElementStyle([self::BREAKPOINT_AWARE => false]))
             ->build();
 
-        $result = $this->normalizer()->normalize(new StoredTree([$root], 'product'));
+        $result = $this->normalizer()->normalize(new StoredTree([$root], 'product', []));
 
         static::assertSame('product', $result->rootSource);
         static::assertSame([self::BREAKPOINT_AWARE => self::EXPANDED], $result->roots[0]->style->toArray());
@@ -52,7 +52,7 @@ class StoredTreeStyleNormalizerTest extends TestCase
         $child = StoredElementBuilder::create('Sw:Block', 'child-1')->withSlot('inner', [$grandchild])->build();
         $root = StoredElementBuilder::create('Sw:Block', 'el-1')->withSlot('content', [$child])->build();
 
-        $result = $this->normalizer()->normalize(new StoredTree([$root]));
+        $result = $this->normalizer()->normalize(new StoredTree([$root], null, []));
 
         static::assertSame(
             [self::BREAKPOINT_AWARE => self::EXPANDED],
@@ -69,7 +69,7 @@ class StoredTreeStyleNormalizerTest extends TestCase
 
         $normalizer = $this->normalizer();
 
-        $once = $normalizer->normalize(new StoredTree([$root]));
+        $once = $normalizer->normalize(new StoredTree([$root], null, []));
         $twice = $normalizer->normalize($once);
 
         static::assertSame([self::BREAKPOINT_AWARE => self::EXPANDED], $twice->roots[0]->style->toArray());
@@ -83,7 +83,7 @@ class StoredTreeStyleNormalizerTest extends TestCase
             ->withStyle(new ElementStyle([self::BREAKPOINT_AWARE => false]))
             ->build();
 
-        $tree = new StoredTree([$root]);
+        $tree = new StoredTree([$root], null, []);
 
         $this->normalizer()->normalize($tree);
 
@@ -99,7 +99,7 @@ class StoredTreeStyleNormalizerTest extends TestCase
             ->withStyle(new ElementStyle([self::BREAKPOINT_AWARE => ['xs' => false]]))
             ->build();
 
-        $result = $this->normalizer()->normalize(new StoredTree([$root]));
+        $result = $this->normalizer()->normalize(new StoredTree([$root], null, []));
 
         static::assertSame(['headline'], array_keys($result->roots[0]->properties()));
         static::assertSame(['media' => 'core:media-picker'], $result->roots[0]->attributedSpecifications);

@@ -39,7 +39,7 @@ class PropertyMappingMutationFactoryTest extends TestCase
                 'Sw:Text',
                 properties: ['text' => StoredValue::ofString('fallback')],
             ),
-        ], 'product');
+        ], 'product', []);
 
         $mapped = $factory->map(
             'element-1',
@@ -56,7 +56,7 @@ class PropertyMappingMutationFactoryTest extends TestCase
         $element = StoredElementBuilder::create('Sw:Text', 'element-1')
             ->withProperty('text', 'fallback')
             ->withConsumer('text', ContextType::Single, scope: ConsumerScope::Root, source: MappingSourceReference::root('product', 'name'))->build();
-        $tree = new StoredTree([$element], 'product');
+        $tree = new StoredTree([$element], 'product', []);
 
         $result = $this->factory()->unmap('element-1', 'text')->apply($tree);
 

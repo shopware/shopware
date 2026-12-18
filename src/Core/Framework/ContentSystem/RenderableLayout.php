@@ -11,26 +11,30 @@ final readonly class RenderableLayout
 {
     /**
      * @param list<StoredElement> $elements
+     * @param list<string> $rootAssociations the associations the page entity is loaded with
      */
     private function __construct(
         public LayoutReference $reference,
         public array $elements,
+        public array $rootAssociations,
     ) {
     }
 
     /**
      * @param list<StoredElement> $elements
+     * @param list<string> $rootAssociations
      */
-    public static function create(LayoutReference $reference, array $elements): self
+    public static function create(LayoutReference $reference, array $elements, array $rootAssociations): self
     {
-        return new self($reference, $elements);
+        return new self($reference, $elements, $rootAssociations);
     }
 
     public static function fromEntity(ContentLayoutEntity $entity): self
     {
         return self::create(
             LayoutReference::fromEntity($entity),
-            $entity->getLayout()
+            $entity->getLayout(),
+            $entity->getRootAssociations(),
         );
     }
 }

@@ -74,6 +74,7 @@ class ContentPreviewPageBuilder
         $renderableLayout = RenderableLayout::create(
             LayoutReference::create(Uuid::randomHex(), 'preview', null),
             $stored,
+            $payload->rootAssociations,
         );
 
         $result = $this->contentPipeline->load(

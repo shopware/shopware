@@ -150,7 +150,7 @@ class LayoutRevisionConcurrencyTest extends TestCase
             $this->service()->edit($layoutId, $liveBefore, static function (array $tree) use (&$derived): StoredTree {
                 $derived = true;
 
-                return new StoredTree($tree);
+                return new StoredTree($tree, null, []);
             }, false, $this->context);
             static::fail('The live edit must conflict with the write it waited for.');
         } catch (ContentSystemException $exception) {
@@ -178,7 +178,7 @@ class LayoutRevisionConcurrencyTest extends TestCase
     {
         $params = $this->connection->getParams();
         $dsn = \sprintf('mysql:host=%s;port=%d;dbname=%s', $params['host'] ?? '127.0.0.1', $params['port'] ?? 3306, $params['dbname'] ?? '');
-        $layout = static::getContainer()->get(StoredTreeCodec::class)->encodeToJson(new StoredTree($tree));
+        $layout = static::getContainer()->get(StoredTreeCodec::class)->encodeToJson($tree);
 
         return new PhpProcess(\sprintf(
             <<<'PHP'
@@ -214,6 +214,7 @@ class LayoutRevisionConcurrencyTest extends TestCase
             'name' => 'revision-concurrency-' . $id,
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => [['id' => 'element', 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []]],
         ]], $this->context);
     }

@@ -3,12 +3,14 @@
 namespace Shopware\Tests\Migration\Core\V6_7;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Util\Database\Column;
 use Shopware\Core\Framework\Util\Database\TableHelper;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Migration\V6_7\Migration1793099454AddContentLayoutRevisionTables;
 
 /**
@@ -19,7 +21,7 @@ use Shopware\Core\Migration\V6_7\Migration1793099454AddContentLayoutRevisionTabl
 class Migration1793099454AddContentLayoutRevisionTablesTest extends TestCase
 {
     private const TABLES = [
-        'content_layout_revision' => ['id', 'content_layout_id', 'parent_id', 'layout', 'created_by_id', 'published_at', 'published_by_id', 'last_live_at', 'live_sequence', 'live_epoch', 'live_content_layout_id', 'created_at'],
+        'content_layout_revision' => ['id', 'content_layout_id', 'parent_id', 'layout', 'root_associations', 'created_by_id', 'published_at', 'published_by_id', 'last_live_at', 'live_sequence', 'live_epoch', 'live_content_layout_id', 'created_at'],
         'content_layout_draft' => ['id', 'content_layout_id', 'name', 'created_by_id', 'base_revision_id', 'head_revision_id', 'live_at_open_revision_id', 'live_epoch_at_open', 'created_at', 'updated_at'],
     ];
 
@@ -80,6 +82,44 @@ class Migration1793099454AddContentLayoutRevisionTablesTest extends TestCase
 
             static::assertIsString($clause);
             static::assertMatchesRegularExpression('/^json_valid\(`layout`\)$/i', $clause);
+        });
+    }
+
+    public function testTheRevisionRootAssociationsAreRequiredValidJson(): void
+    {
+        $this->recreatingTheTables(function (Migration1793099454AddContentLayoutRevisionTables $migration): void {
+            $migration->update($this->connection);
+
+            $column = TableHelper::getColumnOfTable($this->connection, 'content_layout_revision', 'root_associations');
+            static::assertTrue($column->isNotNull);
+            static::assertNull($column->defaultValue);
+
+            $clause = $this->connection->fetchOne(
+                'SELECT `check`.`CHECK_CLAUSE`
+                    FROM information_schema.TABLE_CONSTRAINTS `constraint`
+                    INNER JOIN information_schema.CHECK_CONSTRAINTS `check`
+                        ON `check`.`CONSTRAINT_SCHEMA` = `constraint`.`CONSTRAINT_SCHEMA` AND `check`.`CONSTRAINT_NAME` = `constraint`.`CONSTRAINT_NAME`
+                    WHERE `constraint`.`TABLE_SCHEMA` = DATABASE() AND `constraint`.`TABLE_NAME` = \'content_layout_revision\'
+                        AND `constraint`.`CONSTRAINT_TYPE` = \'CHECK\' AND `constraint`.`CONSTRAINT_NAME` = \'json.content_layout_revision.root_associations\'',
+            );
+
+            static::assertIsString($clause);
+            static::assertMatchesRegularExpression('/^json_valid\(`root_associations`\)$/i', $clause);
+        });
+    }
+
+    public function testARevisionWithoutRootAssociationsCannotBeInserted(): void
+    {
+        $this->recreatingTheTables(function (Migration1793099454AddContentLayoutRevisionTables $migration): void {
+            $migration->update($this->connection);
+
+            $this->expectException(NotNullConstraintViolationException::class);
+
+            $this->connection->executeStatement(
+                'INSERT INTO `content_layout_revision` (`id`, `content_layout_id`, `layout`, `created_at`)
+                    VALUES (:id, :layoutId, \'{}\', NOW(3))',
+                ['id' => Uuid::randomBytes(), 'layoutId' => Uuid::randomBytes()],
+            );
         });
     }
 

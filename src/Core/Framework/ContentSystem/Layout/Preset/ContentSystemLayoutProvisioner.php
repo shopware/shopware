@@ -52,8 +52,8 @@ class ContentSystemLayoutProvisioner
         $definition = $entityId === null ? null : $this->assignmentDefinition($rootSource);
         $preset = $this->presetRegistry->get($presetId);
 
-        $mutation = new AttachElements($this->typeRegistry, $this->decoder->decode($preset->payload), $this->bindingRegistry, $this->bindingApplicator, isNewScaffold: true);
-        $result = $this->pipeline->run($mutation, new StoredTree([], $rootSource), $this->rootSourceRegistry->resolveGated($rootSource, $context));
+        $mutation = new AttachElements($this->typeRegistry, $this->decoder->decode($preset->payload), $preset->rootAssociations, $this->bindingRegistry, $this->bindingApplicator, isNewScaffold: true);
+        $result = $this->pipeline->run($mutation, new StoredTree([], $rootSource, []), $this->rootSourceRegistry->resolveGated($rootSource, $context));
 
         $layoutId ??= Uuid::randomHex();
 

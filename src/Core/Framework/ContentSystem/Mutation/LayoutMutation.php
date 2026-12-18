@@ -69,4 +69,22 @@ interface LayoutMutation
      * {@see MutationPipeline} persists nothing and never reads it.
      */
     public function writePrivilege(): ?string;
+
+    /**
+     * @return list<string> root association paths the op asks to add to the layout's list, in order; the pipeline
+     *                      appends those the list does not hold yet
+     */
+    public function requestedRootAssociations(): array;
+
+    /**
+     * @return list<string> root association paths the op asks to remove from the layout's list; the pipeline
+     *                      removes them before it adds any path
+     */
+    public function removedRootAssociations(): array;
+
+    /**
+     * @return list<IntroducedMapping> the whole-field mappings the op set; a mapping the op carried unchanged is
+     *                                 not one of them
+     */
+    public function introducedMappings(): array;
 }

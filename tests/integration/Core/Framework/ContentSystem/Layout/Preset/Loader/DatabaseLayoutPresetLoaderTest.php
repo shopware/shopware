@@ -60,6 +60,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
         try {
             $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/insert-preset', [
                 'presetId' => 'AcmeInvalidPresets:Broken',
+                'rootAssociations' => [],
                 'layout' => [],
             ]);
 
@@ -92,7 +93,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
             'id' => $presetId,
             'appId' => $appId,
             'name' => $presetName,
-            'schema' => ['name' => 'Hero', 'nameSnippet' => 'acme.preset.hero.name', 'description' => 'A hero.', 'icon' => 'regular-star', 'layout' => []],
+            'schema' => ['name' => 'Hero', 'nameSnippet' => 'acme.preset.hero.name', 'description' => 'A hero.', 'icon' => 'regular-star', 'layout' => [], 'rootAssociations' => []],
             'hash' => 'hero-hash',
         ]], Context::createDefaultContext());
     }

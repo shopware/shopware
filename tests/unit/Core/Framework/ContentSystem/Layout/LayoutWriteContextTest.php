@@ -111,6 +111,6 @@ class LayoutWriteContextTest extends TestCase
 
     private function tree(string $elementId): StoredTree
     {
-        return new StoredTree([new StoredElement($elementId, 'Sw:Block')]);
+        return new StoredTree([new StoredElement($elementId, 'Sw:Block')], null, []);
     }
 }

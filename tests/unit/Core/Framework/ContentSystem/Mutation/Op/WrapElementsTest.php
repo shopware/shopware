@@ -33,7 +33,7 @@ class WrapElementsTest extends TestCase
             new StoredElement('a', 'Sw:Block'),
             new StoredElement('b', 'Sw:Block'),
             new StoredElement('y', 'Sw:Block'),
-        ]);
+        ], null, []);
 
         $wrap = new WrapElements($this->registry('Sw:Container'), ['b', 'a'], 'Sw:Container', 'content');
         $result = $wrap->apply($tree);
@@ -47,7 +47,7 @@ class WrapElementsTest extends TestCase
     #[TestDox('reports only the minted container as created, never the wrapped targets it moved')]
     public function testCreatedIsTheContainerOnly(): void
     {
-        $tree = new StoredTree([new StoredElement('a', 'Sw:Block'), new StoredElement('b', 'Sw:Block')]);
+        $tree = new StoredTree([new StoredElement('a', 'Sw:Block'), new StoredElement('b', 'Sw:Block')], null, []);
 
         $wrap = new WrapElements($this->registry('Sw:Container'), ['a', 'b'], 'Sw:Container', 'content');
         $result = $wrap->apply($tree);
@@ -62,7 +62,7 @@ class WrapElementsTest extends TestCase
     {
         $tree = new StoredTree([new StoredElement('parent', 'Sw:Block', [], [], [
             'content' => [new StoredElement('a', 'Sw:Block'), new StoredElement('b', 'Sw:Block')],
-        ])]);
+        ])], null, []);
 
         $result = (new WrapElements($this->registry('Sw:Container'), ['a', 'b'], 'Sw:Container', 'items'))->apply($tree);
 
@@ -79,7 +79,7 @@ class WrapElementsTest extends TestCase
         $translations = [Defaults::LANGUAGE_SYSTEM => 'Autumn sale', $german => 'Herbstschlussverkauf'];
         $target = StoredElementBuilder::create('Sw:Block', 'a')->withProperty('text', $translations)->build();
 
-        $result = (new WrapElements($this->registry('Sw:Container'), ['a'], 'Sw:Container', 'content'))->apply(new StoredTree([$target]));
+        $result = (new WrapElements($this->registry('Sw:Container'), ['a'], 'Sw:Container', 'content'))->apply(new StoredTree([$target], null, []));
 
         $carried = $result->roots[0]->slots['content'][0]->property('text');
         static::assertNotNull($carried);
@@ -92,7 +92,7 @@ class WrapElementsTest extends TestCase
         $wrap = new WrapElements($this->registry('Sw:Container'), [], 'Sw:Container', 'content');
 
         $this->expectExceptionObject(ContentSystemException::mutationInvalidWrapTargets('at least one element is required'));
-        $wrap->apply(new StoredTree([new StoredElement('a', 'Sw:Block')]));
+        $wrap->apply(new StoredTree([new StoredElement('a', 'Sw:Block')], null, []));
     }
 
     #[TestDox('rejects wrapping non-sibling elements with a 400')]
@@ -103,7 +103,7 @@ class WrapElementsTest extends TestCase
             new StoredElement('parent', 'Sw:Block', [], [], [
                 'content' => [new StoredElement('b', 'Sw:Block')],
             ]),
-        ]);
+        ], null, []);
 
         $wrap = new WrapElements($this->registry('Sw:Container'), ['a', 'b'], 'Sw:Container', 'content');
 
@@ -114,7 +114,7 @@ class WrapElementsTest extends TestCase
     #[TestDox('rejects an unregistered container type with a 400')]
     public function testWrapUnknownContainerTypeRejected(): void
     {
-        $tree = new StoredTree([new StoredElement('a', 'Sw:Block')]);
+        $tree = new StoredTree([new StoredElement('a', 'Sw:Block')], null, []);
 
         $wrap = new WrapElements($this->registry('Sw:Container'), ['a'], 'Sw:Ghost', 'content');
 
@@ -125,7 +125,7 @@ class WrapElementsTest extends TestCase
     #[TestDox('rejects wrapping without a container slot with a 400')]
     public function testWrapWithoutSlotRejected(): void
     {
-        $tree = new StoredTree([new StoredElement('a', 'Sw:Block')]);
+        $tree = new StoredTree([new StoredElement('a', 'Sw:Block')], null, []);
 
         $wrap = new WrapElements($this->registry('Sw:Container'), ['a'], 'Sw:Container', null);
 
@@ -136,7 +136,7 @@ class WrapElementsTest extends TestCase
     #[TestDox('rejects wrapping when a target is missing from the tree with a 400')]
     public function testWrapMissingElementRejected(): void
     {
-        $tree = new StoredTree([new StoredElement('a', 'Sw:Block')]);
+        $tree = new StoredTree([new StoredElement('a', 'Sw:Block')], null, []);
 
         $wrap = new WrapElements($this->registry('Sw:Container'), ['a', 'ghost'], 'Sw:Container', 'content');
 
@@ -150,7 +150,7 @@ class WrapElementsTest extends TestCase
         $tree = new StoredTree([new StoredElement('parent', 'Sw:Block', [], [], [
             'left' => [new StoredElement('a', 'Sw:Block')],
             'right' => [new StoredElement('b', 'Sw:Block')],
-        ])]);
+        ])], null, []);
 
         $wrap = new WrapElements($this->registry('Sw:Container'), ['a', 'b'], 'Sw:Container', 'content');
 
@@ -164,7 +164,7 @@ class WrapElementsTest extends TestCase
         $wrap = new WrapElements($this->registry('Sw:Container'), ['a', 'a'], 'Sw:Container', 'content');
 
         $this->expectExceptionObject(ContentSystemException::mutationInvalidWrapTargets('they must be distinct'));
-        $wrap->apply(new StoredTree([new StoredElement('a', 'Sw:Block'), new StoredElement('b', 'Sw:Block')]));
+        $wrap->apply(new StoredTree([new StoredElement('a', 'Sw:Block'), new StoredElement('b', 'Sw:Block')], null, []));
     }
 
     private function registry(string $type): AbstractContentSystemElementTypeRegistry

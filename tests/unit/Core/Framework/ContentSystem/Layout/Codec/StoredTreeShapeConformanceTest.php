@@ -17,6 +17,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Registry\Abstract
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\StyleOptionSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\StyleOptionValueType;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Validation\StyleOptionConstraintDeriver;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
@@ -920,7 +921,7 @@ class StoredTreeShapeConformanceTest extends TestCase
         $configProvider = static::createStub(DataLoaderConfigSerializerProvider::class);
         $configProvider->method('decode')->willReturn(new StubLoaderConfig());
 
-        return new StoredTreeCodec(new StoredElementCodec($configProvider));
+        return new StoredTreeCodec(new StoredElementCodec($configProvider), new RootAssociationPathRule());
     }
 
     /**

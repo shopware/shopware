@@ -22,6 +22,8 @@ use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\ConfigCanonicaliz
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\ContentDataLoaderResult;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\DataLoaderConfigSerializerProvider;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\DataLoaderProvider;
+use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoader;
+use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoaderConfig;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\LoaderConfigSpecification;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\LoaderInputResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
@@ -31,6 +33,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ProviderDeliver
 use Shopware\Core\Framework\ContentSystem\Layout\Element\DataRequirement\DataRequirement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\StoredTreePreparer;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
@@ -1171,7 +1174,8 @@ class ContentPipelineTest extends TestCase
             ->build();
         $layout = RenderableLayout::create(
             LayoutReference::create($this->ids->get('layout'), 'Scope Layout', '1.0'),
-            [$rootScoped, $parentScoped]
+            [$rootScoped, $parentScoped],
+            []
         );
 
         $pageData = new StubStruct();
@@ -1334,7 +1338,8 @@ class ContentPipelineTest extends TestCase
                 StoredElementBuilder::create('section', 'second-id')
                     ->withConsumer('language', ContextType::Single, scope: ConsumerScope::Root)
                     ->build(),
-            ]
+            ],
+            []
         );
 
         $this->lowering = $this->createLowering(['language' => $this->pageLoaderReturning(new StubStruct())]);
@@ -1465,7 +1470,8 @@ class ContentPipelineTest extends TestCase
             ->build();
         $layout = RenderableLayout::create(
             LayoutReference::create($this->ids->get('layout'), 'Context Layout', '1.0'),
-            [$provider]
+            [$provider],
+            []
         );
 
         $this->eventDispatcher->method('dispatch')->willReturnArgument(0);
@@ -1576,7 +1582,8 @@ class ContentPipelineTest extends TestCase
                 StoredElementBuilder::create('text', 'twin-id')
                     ->withProperty('title', 'in-the-discarded-root')
                     ->build(),
-            ]
+            ],
+            []
         );
         $specification = new RenderingSpecification([], PlaceholderValues::from([]), new Request(), 'target-id');
 
@@ -1732,6 +1739,176 @@ class ContentPipelineTest extends TestCase
         }
     }
 
+    #[DataProvider('supportsRenderingModeProvider')]
+    #[TestDox('appends the layout root associations to the page requirement before the preparation event and leaves the rest of the specification as it was')]
+    public function testPreparationSubscribersSeeTheRootAssociationsAfterThePageRequirementsOwn(RenderingMode $mode): void
+    {
+        $language = new DataRequirement('language', 'language', new LanguageLoaderConfig());
+        $manufacturer = new DataRequirement('manufacturer', EntityLoader::SOURCE, new EntityLoaderConfig('product_manufacturer', 'manufacturerId', ['media']));
+        $request = new Request();
+        $placeholderValues = PlaceholderValues::from(['productId' => 'prod-1']);
+        $specification = new RenderingSpecification(
+            [
+                $language,
+                new DataRequirement('product', EntityLoader::SOURCE, new EntityLoaderConfig('product', 'productId', ['cover'])),
+                $manufacturer,
+            ],
+            $placeholderValues,
+            $request,
+            'target-id',
+            ['product-tag'],
+            'product',
+        );
+
+        $observed = $this->specificationSeenByPreparation(['manufacturer.media', 'properties.group'], $specification, $mode);
+
+        static::assertEquals(
+            new RenderingSpecification(
+                [
+                    $language,
+                    new DataRequirement('product', EntityLoader::SOURCE, new EntityLoaderConfig('product', 'productId', ['cover', 'manufacturer.media', 'properties.group'])),
+                    $manufacturer,
+                ],
+                $placeholderValues,
+                $request,
+                'target-id',
+                ['product-tag'],
+                'product',
+            ),
+            $observed,
+        );
+        static::assertSame($language, $observed->dataRequirements[0]);
+        static::assertSame($manufacturer, $observed->dataRequirements[2]);
+        static::assertSame($request, $observed->request);
+        static::assertEquals(
+            new EntityLoaderConfig('product', 'productId', ['cover']),
+            $specification->dataRequirements[1]->config,
+            'the specification the caller passed is left as it was',
+        );
+    }
+
+    #[DataProvider('supportsRenderingModeProvider')]
+    #[TestDox('hands the given specification to the preparation event unchanged when the layout lists no root associations')]
+    public function testEmptyRootAssociationsPassTheSpecificationThrough(RenderingMode $mode): void
+    {
+        $specification = new RenderingSpecification(
+            [new DataRequirement('product', EntityLoader::SOURCE, new EntityLoaderConfig('product', 'productId', []))],
+            PlaceholderValues::from([]),
+            new Request(),
+            rootSource: 'product',
+        );
+
+        static::assertSame($specification, $this->specificationSeenByPreparation([], $specification, $mode));
+    }
+
+    #[DataProvider('malformedRootAssociationProvider')]
+    #[TestDox('fails the render before the preparation event for a layout whose root association is $_dataName')]
+    public function testMalformedRootAssociationsFailTheRender(string $path): void
+    {
+        $prepared = false;
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(
+            ContentTreePreparationEvent::class,
+            static function () use (&$prepared): void {
+                $prepared = true;
+            }
+        );
+        $specification = new RenderingSpecification(
+            [new DataRequirement('product', EntityLoader::SOURCE, new EntityLoaderConfig('product', 'productId', []))],
+            PlaceholderValues::from([]),
+            new Request(),
+            rootSource: 'product',
+        );
+
+        try {
+            $this->createPipeline($dispatcher)->load(
+                $this->createRootAssociationLayout([$path]),
+                $specification,
+                new RenderingCacheContext(),
+                RenderingMode::SKELETON,
+                false,
+                Generator::generateSalesChannelContext(),
+            );
+            static::fail('A malformed root association must not render.');
+        } catch (ContentSystemException $exception) {
+            static::assertSame(ContentSystemException::INVALID_FIELD_VALUE_TYPE, $exception->getErrorCode());
+        }
+
+        static::assertFalse($prepared);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function malformedRootAssociationProvider(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'an empty segment' => ['manufacturer..media'];
+        yield 'a leading dot' => ['.manufacturer'];
+    }
+
+    #[DataProvider('rootAssociationsWithoutPageRequirementProvider')]
+    #[TestDox('fails the render before the preparation event when $_dataName')]
+    public function testRootAssociationsWithoutAPageRequirementFailTheRender(RenderingSpecification $specification, RenderingMode $mode): void
+    {
+        $prepared = false;
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(
+            ContentTreePreparationEvent::class,
+            static function () use (&$prepared): void {
+                $prepared = true;
+            }
+        );
+
+        try {
+            $this->createPipeline($dispatcher)->load(
+                $this->createRootAssociationLayout(['manufacturer.media']),
+                $specification,
+                new RenderingCacheContext(),
+                $mode,
+                false,
+                Generator::generateSalesChannelContext(),
+            );
+            static::fail('A layout with root associations and no page requirement must not render.');
+        } catch (ContentSystemException $exception) {
+            static::assertSame(ContentSystemException::ROOT_ASSOCIATIONS_WITHOUT_ENTITY_REQUIREMENT, $exception->getErrorCode());
+            static::assertSame(500, $exception->getStatusCode());
+        }
+
+        static::assertFalse($prepared);
+    }
+
+    /**
+     * @return iterable<string, array{RenderingSpecification, RenderingMode}>
+     */
+    public static function rootAssociationsWithoutPageRequirementProvider(): iterable
+    {
+        $cases = [
+            'no requirement is named after the root source' => new RenderingSpecification(
+                [new DataRequirement('category', EntityLoader::SOURCE, new EntityLoaderConfig('category', 'categoryId', []))],
+                PlaceholderValues::from([]),
+                new Request(),
+                rootSource: 'product',
+            ),
+            'the requirement named after the root source is loaded by another loader' => new RenderingSpecification(
+                [new DataRequirement('product', 'stub', new StubLoaderConfig())],
+                PlaceholderValues::from([]),
+                new Request(),
+                rootSource: 'product',
+            ),
+            'the specification has no root source' => new RenderingSpecification(
+                [new DataRequirement('product', EntityLoader::SOURCE, new EntityLoaderConfig('product', 'productId', []))],
+                PlaceholderValues::from([]),
+                new Request(),
+            ),
+        ];
+
+        foreach ($cases as $name => $specification) {
+            yield $name . ' in SKELETON mode' => [$specification, RenderingMode::SKELETON];
+            yield $name . ' in FULL mode' => [$specification, RenderingMode::FULL];
+        }
+    }
+
     /**
      * @return iterable<string, array{RenderingMode}>
      */
@@ -1835,6 +2012,7 @@ class ContentPipelineTest extends TestCase
             new VirtualRootWrapper(),
             new PartialRenderer(new ElementTreePruner(), new ContextDependencyAnalyzer(), new SubTreeExtractor()),
             new ResolvedValueIndexFactory($this->typeRegistry(), new ValueFingerprinter()),
+            new RootAssociationPathRule(),
         );
     }
 
@@ -1979,11 +2157,61 @@ class ContentPipelineTest extends TestCase
             ->build();
     }
 
+    /**
+     * The specification the preparation event carries. The listener stops the render right after recording it,
+     * so the page requirement needs no entity loader behind it.
+     *
+     * @param list<string> $rootAssociations
+     */
+    private function specificationSeenByPreparation(array $rootAssociations, RenderingSpecification $specification, RenderingMode $mode): RenderingSpecification
+    {
+        $observed = null;
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(
+            ContentTreePreparationEvent::class,
+            static function (ContentTreePreparationEvent $event) use (&$observed): void {
+                $observed = $event->specification;
+
+                throw new \LogicException('stop after the preparation event');
+            }
+        );
+
+        try {
+            $this->createPipeline($dispatcher)->load(
+                $this->createRootAssociationLayout($rootAssociations),
+                $specification,
+                new RenderingCacheContext(),
+                $mode,
+                false,
+                Generator::generateSalesChannelContext(),
+            );
+        } catch (\LogicException $exception) {
+            static::assertSame('stop after the preparation event', $exception->getMessage());
+        }
+
+        static::assertInstanceOf(RenderingSpecification::class, $observed);
+
+        return $observed;
+    }
+
+    /**
+     * @param list<string> $rootAssociations
+     */
+    private function createRootAssociationLayout(array $rootAssociations): RenderableLayout
+    {
+        return RenderableLayout::create(
+            LayoutReference::create($this->ids->get('layout'), 'Root Association Layout', '1.0'),
+            [StoredElementBuilder::create('section', 'root-id')->build()],
+            $rootAssociations,
+        );
+    }
+
     private function createSingleRootLayout(StoredElement $root): RenderableLayout
     {
         return RenderableLayout::create(
             LayoutReference::create($this->ids->get('layout'), 'Single Root Layout', '1.0'),
-            [$root]
+            [$root],
+            []
         );
     }
 
@@ -2007,7 +2235,8 @@ class ContentPipelineTest extends TestCase
                         StoredElementBuilder::create('text', $twinId)->withProperty('title', 'in-root-b')->build(),
                     ])
                     ->build(),
-            ]
+            ],
+            []
         );
     }
 
@@ -2049,7 +2278,8 @@ class ContentPipelineTest extends TestCase
 
         return RenderableLayout::create(
             LayoutReference::create($this->ids->get('layout'), 'Partial Layout', '1.0'),
-            [$root]
+            [$root],
+            []
         );
     }
 
@@ -2142,6 +2372,7 @@ class ContentPipelineTest extends TestCase
         $entity->setName($name);
         $entity->setVersion('1.0');
         $entity->setLayout([$element]);
+        $entity->setRootAssociations([]);
 
         return $entity;
     }

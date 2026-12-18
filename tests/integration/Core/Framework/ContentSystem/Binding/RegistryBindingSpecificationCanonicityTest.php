@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Binding;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Binding\Loader\DatabaseBindingSpecificationLoader;
@@ -125,9 +126,37 @@ class RegistryBindingSpecificationCanonicityTest extends TestCase
         static::assertInstanceOf(LoaderBinding::class, $productsBinding);
         static::assertSame('entity_collection', $productsBinding->loader);
         static::assertSame(
-            ['entity' => 'product', 'property' => 'productIds'],
+            ['entity' => 'product', 'property' => 'productIds', 'associations' => ['options.group']],
             $productsBinding->config,
         );
+    }
+
+    /**
+     * @param list<string> $associations
+     */
+    #[DataProvider('shippedTypeDefaultAssociationsProvider')]
+    #[TestDox('the core $qualifiedId default loads its $property reference with the associations its component reads')]
+    public function testShippedProductTypeDefaultDeclaresTheAssociationsItsComponentReads(string $qualifiedId, string $property, array $associations): void
+    {
+        $specification = $this->registry()->get($qualifiedId);
+
+        static::assertInstanceOf(BindingSpecification::class, $specification);
+        static::assertTrue($specification->isDefault());
+
+        $binding = $specification->resolves()[$property] ?? null;
+        static::assertInstanceOf(LoaderBinding::class, $binding);
+        static::assertSame('product', $binding->config['entity'] ?? null);
+        static::assertSame($associations, $binding->config['associations'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, list<string>}>
+     */
+    public static function shippedTypeDefaultAssociationsProvider(): iterable
+    {
+        yield 'manufacturer' => ['core:Sw:Product:Manufacturer', 'product', ['manufacturer.media']];
+        yield 'properties' => ['core:Sw:Product:Properties', 'product', ['properties.group']];
+        yield 'slider' => ['core:Sw:Product:Slider', 'products', ['options.group']];
     }
 
     private function registry(): ContentSystemBindingSpecificationRegistry

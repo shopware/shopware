@@ -1,6 +1,10 @@
 # Product Detail Page Example
 
+The root element below loads its own product through an element-level `dataRequirements` entry, so the associations it needs are declared in that entry's `config`.
+An element that reads the page product through a root-scoped consumer instead receives the product loaded with the layout's `rootAssociations` ([automatic data loading](../Adapter/docs/automatic-data-loading.md)).
+
 **Layout Configuration:**
+
 ```json
 {
   "id": "product-detail-page",

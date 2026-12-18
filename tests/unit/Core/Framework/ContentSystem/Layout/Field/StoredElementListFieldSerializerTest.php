@@ -27,6 +27,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutDefaultSeeder;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteContext;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
@@ -200,7 +201,7 @@ class StoredElementListFieldSerializerTest extends TestCase
         $failure = ContentSystemException::invalidFieldType('expected', 'actual');
         $provider = static::createStub(DataLoaderConfigSerializerProvider::class);
         $provider->method('decode')->willThrowException($failure);
-        $codec = new StoredTreeCodec(new StoredElementCodec($provider));
+        $codec = new StoredTreeCodec(new StoredElementCodec($provider), new RootAssociationPathRule());
 
         $this->expectExceptionObject($failure);
 
@@ -461,7 +462,7 @@ class StoredElementListFieldSerializerTest extends TestCase
         $failure = ContentSystemException::invalidFieldType('expected', 'actual');
         $configProvider = static::createStub(DataLoaderConfigSerializerProvider::class);
         $configProvider->method('decode')->willThrowException($failure);
-        $codec = new StoredTreeCodec(new StoredElementCodec($configProvider));
+        $codec = new StoredTreeCodec(new StoredElementCodec($configProvider), new RootAssociationPathRule());
         $kvPair = new KeyValuePair('elements', [[
             'id' => 'elem-1',
             'component' => 'text',
@@ -916,7 +917,7 @@ class StoredElementListFieldSerializerTest extends TestCase
         $configProvider = static::createStub(DataLoaderConfigSerializerProvider::class);
         $configProvider->method('decode')->willReturn(new StubLoaderConfig());
 
-        return new StoredTreeCodec(new StoredElementCodec($configProvider));
+        return new StoredTreeCodec(new StoredElementCodec($configProvider), new RootAssociationPathRule());
     }
 
     /**

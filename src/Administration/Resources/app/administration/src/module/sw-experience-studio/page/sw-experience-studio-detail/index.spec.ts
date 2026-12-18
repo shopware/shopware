@@ -10,6 +10,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
         affectedElementIds: string[] = [],
     ): ContentLayoutDraftMutationResponse => ({
         layout,
+        rootAssociations: [],
         resolutions: {},
         diagnostics: {
             wellFormed: true,
@@ -55,6 +56,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
             candidates: [],
         };
         const diagnose = jest.fn().mockResolvedValue({
+            rootAssociations: [],
             resolutions: {},
             diagnostics: {
                 wellFormed: true,
@@ -65,6 +67,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
         const vm = {
             layout: {
                 layout: [{ id: 'element-1', component: 'Sw:Content:Text' }],
+                rootAssociations: ['manufacturer.media'],
             },
             diagnostics: [],
             diagnoseRequestSequence: 0,
@@ -77,6 +80,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
 
         expect(diagnose).toHaveBeenCalledWith({
             layout: [{ id: 'element-1', component: 'Sw:Content:Text' }],
+            rootAssociations: ['manufacturer.media'],
             rootSource: 'category',
         });
         expect(vm.diagnostics).toEqual([violation]);
@@ -111,7 +115,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
         jest.useRealTimers();
     });
 
-    it('creates draft mutation payload from typed layout elements and rootSource', () => {
+    it('creates draft mutation payload from typed layout elements, root associations and rootSource', () => {
         const element: ContentElementNode = {
             id: 'element-1',
             component: 'Sw:Content:Text',
@@ -123,12 +127,24 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
             resolveMutationRootSource: () => null,
         };
 
-        const payload = methods.createDraftMutationPayload.call(vm, [element], {
-            type: 'Sw:Content:Text',
-        });
+        const payload = methods.createDraftMutationPayload.call(
+            vm,
+            [element],
+            [
+                'manufacturer.media',
+                'cover',
+            ],
+            {
+                type: 'Sw:Content:Text',
+            },
+        );
 
         expect(payload).toEqual({
             layout: [element],
+            rootAssociations: [
+                'manufacturer.media',
+                'cover',
+            ],
             rootSource: null,
             type: 'Sw:Content:Text',
         });
@@ -147,7 +163,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
             resolveMutationRootSource: () => null,
         };
 
-        const payload = methods.createDraftMutationPayload.call(vm, [element], {}) as { layout: ContentElementNode[] };
+        const payload = methods.createDraftMutationPayload.call(vm, [element], [], {}) as { layout: ContentElementNode[] };
 
         expect(payload.layout[0].attributedSpecifications).toEqual({
             'Sw:Content:Text': 'SwagBlog',

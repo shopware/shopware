@@ -62,6 +62,11 @@ abstract class AbstractLayoutMutation implements LayoutMutation
     protected array $droppedProperties = [];
 
     /**
+     * @var list<IntroducedMapping>
+     */
+    protected array $introducedMappings = [];
+
+    /**
      * @return list<string>
      */
     public function affected(): array
@@ -115,6 +120,30 @@ abstract class AbstractLayoutMutation implements LayoutMutation
     }
 
     /**
+     * @return list<string>
+     */
+    public function requestedRootAssociations(): array
+    {
+        return [];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function removedRootAssociations(): array
+    {
+        return [];
+    }
+
+    /**
+     * @return list<IntroducedMapping>
+     */
+    public function introducedMappings(): array
+    {
+        return $this->introducedMappings;
+    }
+
+    /**
      * The typed view of {@see StoredTree::locate()}: the same coordinates, as objects the ops can destructure
      * by name. The array the tree returns stays the single source; this adds no rule of its own.
      */
@@ -147,7 +176,7 @@ abstract class AbstractLayoutMutation implements LayoutMutation
      */
     protected function subtreeIds(StoredElement $node): array
     {
-        return (new StoredTree([$node]))->ids();
+        return (new StoredTree([$node], null, []))->ids();
     }
 
     /**

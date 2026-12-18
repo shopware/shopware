@@ -6,6 +6,7 @@ icon: "regular-window"
 illustration: "preset-tab-panel"
 category: "layout"
 priority: 100
+rootAssociations: []
 layout:
   - component: Sw:Tabs:Panel
     slots:

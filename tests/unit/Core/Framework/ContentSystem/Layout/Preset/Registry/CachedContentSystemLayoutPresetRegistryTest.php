@@ -126,6 +126,6 @@ class CachedContentSystemLayoutPresetRegistryTest extends TestCase
 
     private function createPreset(string $id): ContentSystemLayoutPresetSpecification
     {
-        return new ContentSystemLayoutPresetSpecification($id, 'Name', null, null, []);
+        return new ContentSystemLayoutPresetSpecification($id, 'Name', null, null, [], []);
     }
 }

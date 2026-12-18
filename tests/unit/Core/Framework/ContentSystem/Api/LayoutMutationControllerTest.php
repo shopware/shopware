@@ -75,10 +75,10 @@ class LayoutMutationControllerTest extends TestCase
     #[TestDox('serializes the mutation result into the layout, resolutions, diagnostics and affected ids')]
     public function testInsertSerializesMutationResult(): void
     {
-        $result = MutationResult::fromParts(new StoredTree([new StoredElement('el-1', 'Sw:Card')]), ['el-1' => []], new DiagnosticsReport([]), ['el-1']);
+        $result = MutationResult::fromParts(new StoredTree([new StoredElement('el-1', 'Sw:Card')], null, []), ['el-1' => []], new DiagnosticsReport([]), ['el-1']);
         $controller = $this->controller($this->pipelineReturning($result));
 
-        $response = $controller->insert(new InsertElementRequest('Sw:Card'), Context::createDefaultContext());
+        $response = $controller->insert(new InsertElementRequest('Sw:Card', rootAssociations: []), Context::createDefaultContext());
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         $body = $this->decode($response);
@@ -101,7 +101,7 @@ class LayoutMutationControllerTest extends TestCase
         $pipeline->method('run')->willReturnCallback(function (LayoutMutation $mutation) use (&$captured): MutationResult {
             $captured = $mutation;
 
-            return MutationResult::fromParts(new StoredTree([]), [], new DiagnosticsReport([]), []);
+            return MutationResult::fromParts(new StoredTree([], null, []), [], new DiagnosticsReport([]), []);
         });
 
         $invoke($this->controller($pipeline));
@@ -118,7 +118,7 @@ class LayoutMutationControllerTest extends TestCase
     {
         $controller = $this->controller($this->pipelineReturning($result));
 
-        $response = $controller->replace(new ReplaceElementRequest('el', 'Sw:New'), Context::createDefaultContext());
+        $response = $controller->replace(new ReplaceElementRequest('el', 'Sw:New', rootAssociations: []), Context::createDefaultContext());
 
         static::assertSame($expected, $accessor($this->decode($response)[$field]));
     }
@@ -142,7 +142,7 @@ class LayoutMutationControllerTest extends TestCase
         $threadedRootContext = 'unset';
         $controller = $this->controller($this->capturingPipeline($threadedRootContext), $registry);
 
-        $controller->insert(new InsertElementRequest('Sw:Card', rootSource: $rootSource), Context::createDefaultContext());
+        $controller->insert(new InsertElementRequest('Sw:Card', rootSource: $rootSource, rootAssociations: []), Context::createDefaultContext());
 
         static::assertSame($resolved, $threadedRootContext);
     }
@@ -169,10 +169,10 @@ class LayoutMutationControllerTest extends TestCase
     #[TestDox('encodes an empty resolutions map as a JSON object, not an array')]
     public function testEmptyResolutionsEncodeAsJsonObject(): void
     {
-        $result = MutationResult::fromParts(new StoredTree([]), [], new DiagnosticsReport([]), []);
+        $result = MutationResult::fromParts(new StoredTree([], null, []), [], new DiagnosticsReport([]), []);
         $controller = $this->controller($this->pipelineReturning($result));
 
-        $response = $controller->remove(new RemoveElementRequest('el'), Context::createDefaultContext());
+        $response = $controller->remove(new RemoveElementRequest('el', rootAssociations: []), Context::createDefaultContext());
 
         $content = $response->getContent();
         static::assertIsString($content);
@@ -190,7 +190,7 @@ class LayoutMutationControllerTest extends TestCase
         $controller = $this->controller(rootSourceRegistry: $registry);
 
         try {
-            $controller->insert(new InsertElementRequest('Sw:Card', rootSource: 'definitely-not-a-root-source'), Context::createDefaultContext());
+            $controller->insert(new InsertElementRequest('Sw:Card', rootSource: 'definitely-not-a-root-source', rootAssociations: []), Context::createDefaultContext());
             static::fail('Expected a ContentSystemException for the unknown root source.');
         } catch (ContentSystemException $exception) {
             static::assertSame(ContentSystemException::UNKNOWN_ROOT_SOURCE, $exception->getErrorCode());
@@ -204,18 +204,18 @@ class LayoutMutationControllerTest extends TestCase
     {
         $context = Context::createDefaultContext();
 
-        yield 'insert' => [static fn (LayoutMutationController $c): Response => $c->insert(new InsertElementRequest('Sw:Card'), $context), InsertElement::class];
-        yield 'remove' => [static fn (LayoutMutationController $c): Response => $c->remove(new RemoveElementRequest('el'), $context), RemoveElement::class];
-        yield 'move' => [static fn (LayoutMutationController $c): Response => $c->move(new MoveElementRequest('el'), $context), MoveElement::class];
-        yield 'replace' => [static fn (LayoutMutationController $c): Response => $c->replace(new ReplaceElementRequest('el', 'Sw:New'), $context), ReplaceElement::class];
-        yield 'duplicate' => [static fn (LayoutMutationController $c): Response => $c->duplicate(new DuplicateElementRequest('el'), $context), DuplicateElement::class];
-        yield 'wrap' => [static fn (LayoutMutationController $c): Response => $c->wrap(new WrapElementsRequest(['a'], 'Sw:Container'), $context), WrapElements::class];
-        yield 'unwrap' => [static fn (LayoutMutationController $c): Response => $c->unwrap(new UnwrapElementRequest('el'), $context), UnwrapElement::class];
-        yield 'attach' => [static fn (LayoutMutationController $c): Response => $c->attach(new AttachElementRequest(['id' => 'incoming', 'component' => 'Sw:Card']), $context), AttachElement::class];
-        yield 'map property' => [static fn (LayoutMutationController $c): Response => $c->mapProperty(new MapPropertyRequest('el', 'text', ['type' => 'root', 'id' => 'product', 'path' => 'name'], 'product'), $context), MapProperty::class];
-        yield 'unmap property' => [static fn (LayoutMutationController $c): Response => $c->unmapProperty(new UnmapPropertyRequest('el', 'text'), $context), UnmapProperty::class];
-        yield 'bind' => [static fn (LayoutMutationController $c): Response => $c->bind(new BindElementRequest('el', 'source:spec'), $context), BindElement::class];
-        yield 'translate' => [static fn (LayoutMutationController $c): Response => $c->translate(new TranslateElementRequest('el', values: ['headline' => []]), $context), TranslateElement::class];
+        yield 'insert' => [static fn (LayoutMutationController $c): Response => $c->insert(new InsertElementRequest('Sw:Card', rootAssociations: []), $context), InsertElement::class];
+        yield 'remove' => [static fn (LayoutMutationController $c): Response => $c->remove(new RemoveElementRequest('el', rootAssociations: []), $context), RemoveElement::class];
+        yield 'move' => [static fn (LayoutMutationController $c): Response => $c->move(new MoveElementRequest('el', rootAssociations: []), $context), MoveElement::class];
+        yield 'replace' => [static fn (LayoutMutationController $c): Response => $c->replace(new ReplaceElementRequest('el', 'Sw:New', rootAssociations: []), $context), ReplaceElement::class];
+        yield 'duplicate' => [static fn (LayoutMutationController $c): Response => $c->duplicate(new DuplicateElementRequest('el', rootAssociations: []), $context), DuplicateElement::class];
+        yield 'wrap' => [static fn (LayoutMutationController $c): Response => $c->wrap(new WrapElementsRequest(['a'], 'Sw:Container', rootAssociations: []), $context), WrapElements::class];
+        yield 'unwrap' => [static fn (LayoutMutationController $c): Response => $c->unwrap(new UnwrapElementRequest('el', rootAssociations: []), $context), UnwrapElement::class];
+        yield 'attach' => [static fn (LayoutMutationController $c): Response => $c->attach(new AttachElementRequest(['id' => 'incoming', 'component' => 'Sw:Card'], rootAssociations: []), $context), AttachElement::class];
+        yield 'map property' => [static fn (LayoutMutationController $c): Response => $c->mapProperty(new MapPropertyRequest('el', 'text', ['type' => 'root', 'id' => 'product', 'path' => 'name'], 'product', rootAssociations: []), $context), MapProperty::class];
+        yield 'unmap property' => [static fn (LayoutMutationController $c): Response => $c->unmapProperty(new UnmapPropertyRequest('el', 'text', rootAssociations: []), $context), UnmapProperty::class];
+        yield 'bind' => [static fn (LayoutMutationController $c): Response => $c->bind(new BindElementRequest('el', 'source:spec', rootAssociations: []), $context), BindElement::class];
+        yield 'translate' => [static fn (LayoutMutationController $c): Response => $c->translate(new TranslateElementRequest('el', values: ['headline' => []], rootAssociations: []), $context), TranslateElement::class];
     }
 
     /**
@@ -224,21 +224,21 @@ class LayoutMutationControllerTest extends TestCase
     public static function replaceOptionalFieldsProvider(): iterable
     {
         yield 'orphaned subtrees surface for re-attachment' => [
-            MutationResult::fromParts(new StoredTree([new StoredElement('el', 'Sw:New')]), [], new DiagnosticsReport([]), ['el'], [new StoredElement('orphan', 'Sw:Block')]),
+            MutationResult::fromParts(new StoredTree([new StoredElement('el', 'Sw:New')], null, []), [], new DiagnosticsReport([]), ['el'], [new StoredElement('orphan', 'Sw:Block')]),
             'orphaned',
             static fn (mixed $value): mixed => $value[0]['id'],
             'orphan',
         ];
 
         yield 'dropped wiring keys are reported' => [
-            MutationResult::fromParts(new StoredTree([new StoredElement('el', 'Sw:New')]), [], new DiagnosticsReport([]), ['el'], [], ['legacy']),
+            MutationResult::fromParts(new StoredTree([new StoredElement('el', 'Sw:New')], null, []), [], new DiagnosticsReport([]), ['el'], [], ['legacy']),
             'droppedWiring',
             static fn (mixed $value): mixed => $value,
             ['legacy'],
         ];
 
         yield 'dropped property values are reported' => [
-            MutationResult::fromParts(new StoredTree([new StoredElement('el', 'Sw:New')]), [], new DiagnosticsReport([]), ['el'], [], [], ['headline' => StoredValue::ofString('Old headline')]),
+            MutationResult::fromParts(new StoredTree([new StoredElement('el', 'Sw:New')], null, []), [], new DiagnosticsReport([]), ['el'], [], [], ['headline' => StoredValue::ofString('Old headline')]),
             'droppedProperties',
             static fn (mixed $value): mixed => $value['headline'],
             'Old headline',
@@ -262,7 +262,7 @@ class LayoutMutationControllerTest extends TestCase
 
         return new LayoutMutationController(
             $this->decoder(),
-            $pipeline ?? $this->pipelineReturning(MutationResult::fromParts(new StoredTree([]), [], new DiagnosticsReport([]), [])),
+            $pipeline ?? $this->pipelineReturning(MutationResult::fromParts(new StoredTree([], null, []), [], new DiagnosticsReport([]), [])),
             $typeRegistry,
             $rootSourceRegistry ?? static::createStub(RootSourceRegistry::class),
             $this->elementCodec(),
@@ -286,7 +286,7 @@ class LayoutMutationControllerTest extends TestCase
             function (LayoutMutation $mutation, StoredTree $tree, ?array $analyzedRootContext) use (&$captured): MutationResult {
                 $captured = $analyzedRootContext;
 
-                return MutationResult::fromParts(new StoredTree([]), [], new DiagnosticsReport([]), []);
+                return MutationResult::fromParts(new StoredTree([], null, []), [], new DiagnosticsReport([]), []);
             }
         );
 

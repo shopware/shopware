@@ -5,6 +5,14 @@ namespace Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
+use Shopware\Core\Framework\ContentSystem\Layout\Field\RootAssociationListField;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
@@ -188,6 +196,41 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
         } finally {
             $definition->removeExtension($extension);
         }
+    }
+
+    public function testRootAssociationListFieldIsPublishedAsReadOnlyListOfAssociationPaths(): void
+    {
+        $definition = new class extends EntityDefinition {
+            public function getEntityName(): string
+            {
+                return 'root_association_holder';
+            }
+
+            protected function defineFields(): FieldCollection
+            {
+                return new FieldCollection([
+                    (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey(), new Required()),
+                    (new RootAssociationListField('root_associations', 'rootAssociations'))->addFlags(new ApiAware(), new Required(), new WriteProtected()),
+                ]);
+            }
+        };
+        new StaticDefinitionInstanceRegistry(
+            [$definition],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class)
+        );
+
+        $schema = $this->schemaBuilder->getSchemaByDefinition($definition, '/root-association-holder', false);
+        $flatProperties = json_decode($schema['RootAssociationHolder']->toJson(), true, flags: \JSON_THROW_ON_ERROR)['properties'];
+        $jsonApiProperties = json_decode($schema['RootAssociationHolderJsonApi']->toJson(), true, flags: \JSON_THROW_ON_ERROR)['allOf'][1]['properties'];
+
+        $expected = [
+            'type' => 'array',
+            'items' => ['type' => 'string', 'pattern' => '^[^.]+(\.[^.]+)*$'],
+            'readOnly' => true,
+        ];
+        static::assertSame($expected, $flatProperties['rootAssociations']);
+        static::assertSame($expected, $jsonApiProperties['rootAssociations']);
     }
 
     public function testAssociationDescriptions(): void

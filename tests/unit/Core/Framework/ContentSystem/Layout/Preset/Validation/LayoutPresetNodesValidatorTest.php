@@ -9,8 +9,11 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Specification\Dto\LayoutPresetSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Validation\LayoutPresetNodes;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Validation\LayoutPresetNodesValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationListValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
@@ -129,8 +132,9 @@ class LayoutPresetNodesValidatorTest extends TestCase
     {
         $validator = Validation::createValidatorBuilder()
             ->enableAttributeMapping()
+            ->setConstraintValidatorFactory(new ConstraintValidatorFactory([RootAssociationListValidator::class => new RootAssociationListValidator(new RootAssociationPathRule())]))
             ->getValidator();
 
-        return $validator->validate(new LayoutPresetSpecificationDto('Preset', 'A preset.', 'regular-box', $layout));
+        return $validator->validate(new LayoutPresetSpecificationDto('Preset', 'A preset.', 'regular-box', $layout, []));
     }
 }

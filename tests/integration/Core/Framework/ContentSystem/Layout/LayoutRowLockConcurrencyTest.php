@@ -42,6 +42,7 @@ class LayoutRowLockConcurrencyTest extends TestCase
             'name' => 'row-lock-' . $this->layoutId,
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => [['id' => 'element', 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []]],
         ]], Context::createDefaultContext());
     }

@@ -6,6 +6,7 @@ icon: "regular-image"
 illustration: "preset-image-slider"
 category: "content"
 priority: 100
+rootAssociations: []
 layout:
   - component: Sw:Media:Gallery
     properties:

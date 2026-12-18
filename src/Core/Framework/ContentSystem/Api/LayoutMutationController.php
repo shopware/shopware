@@ -23,6 +23,7 @@ use Shopware\Core\Framework\ContentSystem\Mutation\Op\ReplaceElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\TranslateElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\UnwrapElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\UpdateElementProperties;
+use Shopware\Core\Framework\ContentSystem\Mutation\Op\UpdateRootAssociations;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\WrapElements;
 use Shopware\Core\Framework\ContentSystem\Mutation\PropertyMappingMutationFactory;
 use Shopware\Core\Framework\Context;
@@ -72,7 +73,7 @@ class LayoutMutationController
     ): Response {
         $mutation = new InsertElement($this->registry, $payload->type, $this->bindingRegistry, $this->bindingApplicator, bindingSpecificationId: $payload->bindingSpecificationId, parentElementId: $payload->parentElementId, index: $payload->index, slot: $payload->slot);
 
-        return $this->respond($mutation, $payload->layout, $payload->rootSource, $context);
+        return $this->respond($mutation, $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     #[Route(path: '/api/_action/content-system/layout/remove-element', name: 'api.action.content_system.layout.remove_element', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
@@ -81,7 +82,7 @@ class LayoutMutationController
         RemoveElementRequest $payload,
         Context $context,
     ): Response {
-        return $this->respond(new RemoveElement($payload->elementId), $payload->layout, $payload->rootSource, $context);
+        return $this->respond(new RemoveElement($payload->elementId), $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     #[Route(path: '/api/_action/content-system/layout/move-element', name: 'api.action.content_system.layout.move_element', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
@@ -92,7 +93,7 @@ class LayoutMutationController
     ): Response {
         $mutation = new MoveElement($payload->elementId, $payload->newParentId, $payload->newSlot, $payload->index);
 
-        return $this->respond($mutation, $payload->layout, $payload->rootSource, $context);
+        return $this->respond($mutation, $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     #[Route(path: '/api/_action/content-system/layout/replace-element', name: 'api.action.content_system.layout.replace_element', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
@@ -110,7 +111,7 @@ class LayoutMutationController
             $this->mappingInspector,
         );
 
-        return $this->respond($mutation, $payload->layout, $payload->rootSource, $context);
+        return $this->respond($mutation, $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     #[Route(path: '/api/_action/content-system/layout/duplicate-element', name: 'api.action.content_system.layout.duplicate_element', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
@@ -119,7 +120,7 @@ class LayoutMutationController
         DuplicateElementRequest $payload,
         Context $context,
     ): Response {
-        return $this->respond(new DuplicateElement($payload->elementId, $payload->index), $payload->layout, $payload->rootSource, $context);
+        return $this->respond(new DuplicateElement($payload->elementId, $payload->index), $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     #[Route(path: '/api/_action/content-system/layout/wrap-elements', name: 'api.action.content_system.layout.wrap_elements', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
@@ -130,7 +131,7 @@ class LayoutMutationController
     ): Response {
         $mutation = new WrapElements($this->registry, $payload->elementIds, $payload->containerType, $payload->slot);
 
-        return $this->respond($mutation, $payload->layout, $payload->rootSource, $context);
+        return $this->respond($mutation, $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     #[Route(path: '/api/_action/content-system/layout/unwrap-element', name: 'api.action.content_system.layout.unwrap_element', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
@@ -139,7 +140,7 @@ class LayoutMutationController
         UnwrapElementRequest $payload,
         Context $context,
     ): Response {
-        return $this->respond(new UnwrapElement($payload->containerElementId), $payload->layout, $payload->rootSource, $context);
+        return $this->respond(new UnwrapElement($payload->containerElementId), $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     #[Route(path: '/api/_action/content-system/layout/attach-element', name: 'api.action.content_system.layout.attach_element', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
@@ -151,7 +152,7 @@ class LayoutMutationController
         $element = $this->decoder->decodeOne($payload->element);
         $mutation = new AttachElement($this->registry, $element, $this->bindingRegistry, $this->bindingApplicator, $payload->parentElementId, $payload->slot, $payload->index);
 
-        return $this->respond($mutation, $payload->layout, $payload->rootSource, $context);
+        return $this->respond($mutation, $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     #[Route(path: '/api/_action/content-system/layout/insert-preset', name: 'api.action.content_system.layout.insert_preset', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
@@ -162,9 +163,9 @@ class LayoutMutationController
     ): Response {
         $preset = $this->presetRegistry->get($payload->presetId);
         $elements = $this->decoder->decode($preset->payload);
-        $mutation = new AttachElements($this->registry, $elements, $this->bindingRegistry, $this->bindingApplicator, $payload->parentElementId, $payload->slot, isNewScaffold: true);
+        $mutation = new AttachElements($this->registry, $elements, $preset->rootAssociations, $this->bindingRegistry, $this->bindingApplicator, $payload->parentElementId, $payload->slot, isNewScaffold: true);
 
-        return $this->respond($mutation, $payload->layout, $payload->rootSource, $context);
+        return $this->respond($mutation, $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     #[Route(path: '/api/_action/content-system/layout/bind-element', name: 'api.action.content_system.layout.bind_element', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
@@ -175,7 +176,7 @@ class LayoutMutationController
     ): Response {
         $mutation = new BindElement($this->bindingRegistry, $payload->bindingSpecificationId, $payload->elementId, $this->bindingApplicator);
 
-        return $this->respond($mutation, $payload->layout, $payload->rootSource, $context);
+        return $this->respond($mutation, $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     #[Route(path: '/api/_action/content-system/layout/update-element-properties', name: 'api.action.content_system.layout.update_element_properties', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
@@ -186,7 +187,7 @@ class LayoutMutationController
     ): Response {
         $mutation = new UpdateElementProperties($this->registry, $payload->elementId, $payload->values, $payload->removeKeys);
 
-        return $this->respond($mutation, $payload->layout, $payload->rootSource, $context);
+        return $this->respond($mutation, $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     #[Route(path: '/api/_action/content-system/layout/translate-element', name: 'api.action.content_system.layout.translate_element', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
@@ -197,7 +198,7 @@ class LayoutMutationController
     ): Response {
         $mutation = new TranslateElement($this->registry, $payload->elementId, $payload->values);
 
-        return $this->respond($mutation, $payload->layout, $payload->rootSource, $context);
+        return $this->respond($mutation, $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     #[Route(path: '/api/_action/content-system/layout/map-property', name: 'api.action.content_system.layout.map_property', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
@@ -208,7 +209,7 @@ class LayoutMutationController
     ): Response {
         $mutation = $this->propertyMappingMutations->map($payload->elementId, $payload->propertyKey, MappingSourceRequestDecoder::decode($payload->source));
 
-        return $this->respond($mutation, $payload->layout, $payload->rootSource, $context);
+        return $this->respond($mutation, $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     #[Route(path: '/api/_action/content-system/layout/unmap-property', name: 'api.action.content_system.layout.unmap_property', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
@@ -219,16 +220,26 @@ class LayoutMutationController
     ): Response {
         $mutation = $this->propertyMappingMutations->unmap($payload->elementId, $payload->propertyKey);
 
-        return $this->respond($mutation, $payload->layout, $payload->rootSource, $context);
+        return $this->respond($mutation, $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
+    }
+
+    #[Route(path: '/api/_action/content-system/layout/update-root-associations', name: 'api.action.content_system.layout.update_root_associations', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:read']], methods: [Request::METHOD_POST])]
+    public function updateRootAssociations(
+        #[MapRequestPayload(serializationContext: [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false], validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]
+        UpdateRootAssociationsRequest $payload,
+        Context $context,
+    ): Response {
+        return $this->respond(new UpdateRootAssociations($payload->add, $payload->remove), $payload->layout, $payload->rootSource, $payload->rootAssociations, $context);
     }
 
     /**
      * @param array<int|string, mixed> $layout
+     * @param list<string> $rootAssociations
      */
-    private function respond(LayoutMutation $mutation, array $layout, ?string $rootSource, Context $context): JsonResponse
+    private function respond(LayoutMutation $mutation, array $layout, ?string $rootSource, array $rootAssociations, Context $context): JsonResponse
     {
         $rootSource = $rootSource === '' ? null : $rootSource;
-        $tree = new StoredTree($this->decoder->decode($layout), $rootSource);
+        $tree = new StoredTree($this->decoder->decode($layout), $rootSource, $rootAssociations);
         $rootContext = $this->rootSourceRegistry->resolveGated($tree->rootSource, $context);
         $result = $this->pipeline->run($mutation, $tree, $rootContext);
 

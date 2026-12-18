@@ -7,9 +7,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryEntity;
+use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
+use Shopware\Core\Framework\ContentSystem\Binding\Specification\BindingSpecification;
+use Shopware\Core\Framework\ContentSystem\Binding\Specification\LoaderBinding;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\DiagnosticsReport;
 use Shopware\Core\Framework\ContentSystem\Diagnostics\LayoutAnalysis;
@@ -36,9 +40,12 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\ElementStyle;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Registry\AbstractContentSystemStyleOptionRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\StyleOptionSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Specification\StyleOptionValueType;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingAssociationResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
@@ -74,7 +81,7 @@ class LayoutDiagnosticsTest extends TestCase
         $tree = [new StoredElement('root-1', 'Sw:Block')];
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('product', SalesChannelProductEntity::class, required: true)->build()])
-            ->analyze($tree, $this->rootAmbientProductContext())->report;
+            ->analyze(new StoredTree($tree, null, []), $this->rootAmbientProductContext())->report;
 
         static::assertSame([], $report->bindingErrors());
     }
@@ -95,7 +102,7 @@ class LayoutDiagnosticsTest extends TestCase
             // specification (here: no propertyReference keys, so unfilled_required_input never fires).
             map: $this->loaderConfigMap('entity', new LoaderConfigSpecification([])),
             loaderProvider: $this->loaderProvider($loader),
-        )->analyze([$element], []);
+        )->analyze(new StoredTree([$element], null, []), []);
 
         static::assertTrue($analysis->report->isWellFormed());
         static::assertSame([], $analysis->report->bindingErrors());
@@ -111,7 +118,7 @@ class LayoutDiagnosticsTest extends TestCase
             ->withSlot('content', [new StoredElement('child-1', 'Sw:Block')])
             ->build();
 
-        $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])->analyze([$root], null)->report;
+        $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])->analyze(new StoredTree([$root], null, []), null)->report;
 
         static::assertTrue($report->isWellFormed());
         $warning = $this->single(array_filter($report->violations, static fn (Violation $v): bool => $v->code === ViolationCode::OrphanedProvider));
@@ -124,7 +131,7 @@ class LayoutDiagnosticsTest extends TestCase
         $tree = [StoredElementBuilder::create('Sw:Block', 'el-1')->withProperty('count', 5)->build()];
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('count', 'integer')->build()])
-            ->analyze($tree, null)->report;
+            ->analyze(new StoredTree($tree, null, []), null)->report;
 
         static::assertTrue($report->isWellFormed());
         static::assertSame([], $report->intrinsicErrors());
@@ -154,7 +161,7 @@ class LayoutDiagnosticsTest extends TestCase
             ])),
             $this->encodingSerializers(['property' => 'productId']),
             $this->storedLoaderProvider(CategoryEntity::class),
-        )->analyze([$element], $rootContext)->report;
+        )->analyze(new StoredTree([$element], null, []), $rootContext)->report;
 
         static::assertSame([], $report->bindingErrors());
     }
@@ -185,7 +192,7 @@ class LayoutDiagnosticsTest extends TestCase
             ],
             map: $this->loaderConfigMap('entity', new LoaderConfigSpecification([])),
             loaderProvider: $this->loaderProvider($loader),
-        )->analyze([$root], [])->report;
+        )->analyze(new StoredTree([$root], null, []), [])->report;
 
         static::assertSame([], $report->bindingErrors());
     }
@@ -201,7 +208,7 @@ class LayoutDiagnosticsTest extends TestCase
             ->build();
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])
-            ->analyze([$element], $this->rootAmbientProductContext())->report;
+            ->analyze(new StoredTree([$element], null, []), $this->rootAmbientProductContext())->report;
 
         $error = $this->onlyBindingError($report->bindingErrors());
         static::assertSame(ViolationCode::BrokenRequiredChain, $error->code);
@@ -223,7 +230,7 @@ class LayoutDiagnosticsTest extends TestCase
             ->build();
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])
-            ->analyze([$root], $this->rootAmbientProductContext())->report;
+            ->analyze(new StoredTree([$root], null, []), $this->rootAmbientProductContext())->report;
 
         static::assertSame([], $report->bindingErrors());
     }
@@ -236,7 +243,7 @@ class LayoutDiagnosticsTest extends TestCase
             ->build();
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])
-            ->analyze([$element], $this->rootAmbientProductContext())->report;
+            ->analyze(new StoredTree([$element], null, []), $this->rootAmbientProductContext())->report;
 
         $error = $this->onlyBindingError($report->bindingErrors());
         static::assertSame(ViolationCode::BrokenRequiredChain, $error->code);
@@ -267,7 +274,7 @@ class LayoutDiagnosticsTest extends TestCase
             ],
             map: $this->loaderConfigMap('entity', new LoaderConfigSpecification([])),
             loaderProvider: $this->loaderProvider($loader),
-        )->analyze([$root], [])->report;
+        )->analyze(new StoredTree([$root], null, []), [])->report;
 
         $error = $this->onlyBindingError($report->bindingErrors());
         static::assertSame(ViolationCode::BrokenRequiredChain, $error->code);
@@ -299,7 +306,7 @@ class LayoutDiagnosticsTest extends TestCase
             ],
             map: $this->loaderConfigMap('entity', new LoaderConfigSpecification([])),
             loaderProvider: $this->loaderProvider($loader),
-        )->analyze([$root], [])->report;
+        )->analyze(new StoredTree([$root], null, []), [])->report;
 
         static::assertSame([], $report->bindingErrors());
     }
@@ -318,7 +325,7 @@ class LayoutDiagnosticsTest extends TestCase
             ->build();
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])
-            ->analyze([$root], $this->rootAmbientProductContext())->report;
+            ->analyze(new StoredTree([$root], null, []), $this->rootAmbientProductContext())->report;
 
         static::assertSame([], $report->bindingErrors());
     }
@@ -336,7 +343,7 @@ class LayoutDiagnosticsTest extends TestCase
             ->withSlot('content', [$child])
             ->build();
 
-        $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])->analyze([$root], null)->report;
+        $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])->analyze(new StoredTree([$root], null, []), null)->report;
 
         $warning = $this->single(array_filter($report->violations, static fn (Violation $v): bool => $v->code === ViolationCode::OrphanedProvider));
         static::assertSame('root-1', $warning->elementId);
@@ -357,7 +364,7 @@ class LayoutDiagnosticsTest extends TestCase
             ->withSlot('content', [$child])
             ->build();
 
-        $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])->analyze([$root], null)->report;
+        $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])->analyze(new StoredTree([$root], null, []), null)->report;
 
         static::assertSame([], array_values(array_filter($report->violations, static fn (Violation $v): bool => $v->code === ViolationCode::OrphanedProvider)));
     }
@@ -380,7 +387,7 @@ class LayoutDiagnosticsTest extends TestCase
         ];
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('product', SalesChannelProductEntity::class, required: true)->build()])
-            ->analyze($tree, $rootContext)->report;
+            ->analyze(new StoredTree($tree, null, []), $rootContext)->report;
 
         $error = $this->onlyBindingError($report->bindingErrors());
         static::assertSame(ViolationCode::AmbiguousRequired, $error->code);
@@ -413,7 +420,7 @@ class LayoutDiagnosticsTest extends TestCase
                 'Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build(),
             ],
             loaderProvider: $this->loaderProvider($loader),
-        )->analyze([$root], []);
+        )->analyze(new StoredTree([$root], null, []), []);
 
         static::assertSame([], $analysis->report->bindingErrors());
         static::assertNotNull($analysis->resolutions['root-1'][0]->resolved);
@@ -426,7 +433,7 @@ class LayoutDiagnosticsTest extends TestCase
         $tree = [new StoredElement('el-1', 'Sw:Block')];
 
         $analysis = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('product', SalesChannelProductEntity::class, required: true)->build()])
-            ->analyze($tree, null);
+            ->analyze(new StoredTree($tree, null, []), null);
 
         static::assertTrue($analysis->report->isWellFormed());
         static::assertSame([], $analysis->report->bindingErrors());
@@ -458,7 +465,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('category', CategoryEntity::class, required: true)->build()],
             $map,
-        )->analyze($tree, [])->report;
+        )->analyze(new StoredTree($tree, null, []), [])->report;
 
         $error = $this->onlyBindingError($report->bindingErrors());
         static::assertSame(ViolationCode::UnresolvedRequired, $error->code);
@@ -472,7 +479,7 @@ class LayoutDiagnosticsTest extends TestCase
             ->withConsumer('product', ContextType::Single, required: true)
             ->build();
 
-        $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])->analyze([$element], [])->report;
+        $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])->analyze(new StoredTree([$element], null, []), [])->report;
 
         static::assertSame(ViolationCode::BrokenRequiredChain, $this->onlyBindingError($report->bindingErrors())->code);
     }
@@ -502,7 +509,7 @@ class LayoutDiagnosticsTest extends TestCase
                 ['product_loader' => new LoaderConfigSpecification([])],
             ),
             $this->decodingSerializers(),
-        )->analyze([$root], [])->report;
+        )->analyze(new StoredTree([$root], null, []), [])->report;
 
         $error = $this->onlyBindingError($report->bindingErrors());
         static::assertSame(ViolationCode::BrokenRequiredChain, $error->code);
@@ -523,7 +530,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics([
             'Sw:Provider' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Provider')->reference('product', SalesChannelProductEntity::class)->build(),
             'Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build(),
-        ])->analyze([$root], [])->report;
+        ])->analyze(new StoredTree([$root], null, []), [])->report;
 
         $error = $this->onlyBindingError($report->bindingErrors());
         static::assertSame(ViolationCode::BrokenRequiredChain, $error->code);
@@ -535,7 +542,7 @@ class LayoutDiagnosticsTest extends TestCase
     {
         $tree = [new StoredElement('dup', 'Sw:Block'), new StoredElement('dup', 'Sw:Block')];
 
-        $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])->analyze($tree, null)->report;
+        $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])->analyze(new StoredTree($tree, null, []), null)->report;
 
         static::assertFalse($report->isWellFormed());
         static::assertSame(ViolationCode::DuplicateElementId, $this->onlyIntrinsicError($report->intrinsicErrors())->code);
@@ -546,7 +553,7 @@ class LayoutDiagnosticsTest extends TestCase
     {
         $tree = [new StoredElement('el-1', 'Sw:Missing')];
 
-        $report = $this->diagnostics([])->analyze($tree, null)->report;
+        $report = $this->diagnostics([])->analyze(new StoredTree($tree, null, []), null)->report;
 
         static::assertFalse($report->isWellFormed());
         static::assertSame(ViolationCode::UnregisteredComponent, $this->onlyIntrinsicError($report->intrinsicErrors())->code);
@@ -558,7 +565,7 @@ class LayoutDiagnosticsTest extends TestCase
         $tree = [StoredElementBuilder::create('Sw:Block', 'el-1')->withProperty('count', 'not-an-int')->build()];
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('count', 'integer')->build()])
-            ->analyze($tree, null)->report;
+            ->analyze(new StoredTree($tree, null, []), null)->report;
 
         $violation = $this->onlyIntrinsicError($report->intrinsicErrors());
 
@@ -588,7 +595,7 @@ class LayoutDiagnosticsTest extends TestCase
             ->build();
 
         $violations = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])
-            ->analyze([$ownerA, $ownerB], null)->report->intrinsicErrors();
+            ->analyze(new StoredTree([$ownerA, $ownerB], null, []), null)->report->intrinsicErrors();
 
         static::assertSame(
             ['el-owner-a', 'el-owner-b'],
@@ -602,7 +609,7 @@ class LayoutDiagnosticsTest extends TestCase
         $tree = [new StoredElement('el-1', 'Sw:Block')];
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('product', SalesChannelProductEntity::class, required: true)->build()])
-            ->analyze($tree, [])->report;
+            ->analyze(new StoredTree($tree, null, []), [])->report;
 
         static::assertSame(ViolationCode::UnresolvedRequired, $this->onlyBindingError($report->bindingErrors())->code);
     }
@@ -627,7 +634,7 @@ class LayoutDiagnosticsTest extends TestCase
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('category', CategoryEntity::class, required: true)->build()],
             $map,
             $this->decodingSerializers(),
-        )->analyze($tree, [])->report;
+        )->analyze(new StoredTree($tree, null, []), [])->report;
 
         $error = $this->onlyBindingError($report->bindingErrors());
         static::assertSame(ViolationCode::AmbiguousRequired, $error->code);
@@ -640,7 +647,7 @@ class LayoutDiagnosticsTest extends TestCase
         $tree = [new StoredElement('el-1', 'Sw:Block')];
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('product', SalesChannelProductEntity::class)->build()])
-            ->analyze($tree, [])->report;
+            ->analyze(new StoredTree($tree, null, []), [])->report;
 
         $warning = $this->single($report->violations);
         static::assertSame(ViolationCode::UnresolvedOptional, $warning->code);
@@ -667,7 +674,7 @@ class LayoutDiagnosticsTest extends TestCase
         ];
 
         $analysis = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('product', SalesChannelProductEntity::class)->build()])
-            ->analyze([new StoredElement('el-1', 'Sw:Block')], $rootContext);
+            ->analyze(new StoredTree([new StoredElement('el-1', 'Sw:Block')], null, []), $rootContext);
 
         // Pins the state this case turns on: the optional reference is unresolved while candidates exist, so only
         // the empty-candidates condition keeps the unresolved_optional warning from firing.
@@ -689,7 +696,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('product', SalesChannelProductEntity::class, required: true)->build()],
             loaderProvider: $this->loaderProvider($loader),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
 
         $mismatch = $this->onlyIntrinsicError($report->intrinsicErrors());
 
@@ -716,7 +723,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('product', ProductEntity::class)->build()],
             loaderProvider: $this->loaderProvider($loader),
-        )->analyze([$element], null)->report;
+        )->analyze(new StoredTree([$element], null, []), null)->report;
 
         static::assertSame([], $report->intrinsicErrors());
     }
@@ -738,7 +745,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->declared('product', $declaredType)->build()],
             loaderProvider: $this->loaderProvider($loader),
-        )->analyze([$element], null)->report;
+        )->analyze(new StoredTree([$element], null, []), null)->report;
 
         static::assertSame([], $report->intrinsicErrors());
     }
@@ -756,7 +763,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()],
             loaderProvider: $this->loaderProvider($loader),
-        )->analyze([$element], null)->report;
+        )->analyze(new StoredTree([$element], null, []), null)->report;
 
         static::assertSame([], $report->intrinsicErrors());
     }
@@ -780,7 +787,7 @@ class LayoutDiagnosticsTest extends TestCase
             ])),
             $this->encodingSerializers(['idProperty' => 'productId', 'skuProperty' => 'productSku']),
             $this->storedLoaderProvider(SalesChannelProductEntity::class),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
 
         $errors = $report->bindingErrors();
         static::assertCount(2, $errors);
@@ -805,7 +812,7 @@ class LayoutDiagnosticsTest extends TestCase
 
         $this->expectExceptionObject(ContentSystemException::layoutNotFound('x'));
 
-        $diagnostics->analyze([$element], null);
+        $diagnostics->analyze(new StoredTree([$element], null, []), null);
     }
 
     /**
@@ -818,7 +825,7 @@ class LayoutDiagnosticsTest extends TestCase
         $element = StoredElementBuilder::create('Sw:Block', 'el-1')->withProperty('text', $value)->build();
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('text', 'string', translatable: true)->build()])
-            ->analyze([$element], null)->report;
+            ->analyze(new StoredTree([$element], null, []), null)->report;
 
         $violation = $this->onlyIntrinsicError($report->intrinsicErrors());
 
@@ -842,7 +849,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('text', 'string', translatable: true)->build()],
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM),
-        )->analyze([$element], null)->report;
+        )->analyze(new StoredTree([$element], null, []), null)->report;
 
         // single() also discriminates the anchor entry, whose language the loader reports as existing.
         $warning = $this->single(array_filter($report->violations, static fn (Violation $v): bool => $v->code === ViolationCode::DanglingLanguage));
@@ -864,7 +871,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('text', 'string', translatable: true)->build()],
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM),
-        )->analyze([$element], null)->report;
+        )->analyze(new StoredTree([$element], null, []), null)->report;
 
         static::assertCount(1, $report->violations);
         static::assertSame(ViolationCode::DanglingLanguage, $report->violations[0]->code);
@@ -882,7 +889,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('text', 'string')->build()],
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM),
-        )->analyze([$element], null)->report;
+        )->analyze(new StoredTree([$element], null, []), null)->report;
 
         static::assertSame(ViolationCode::MismatchedPropertyType, $this->single($report->violations)->code);
     }
@@ -902,7 +909,7 @@ class LayoutDiagnosticsTest extends TestCase
                 ->primitive('text', 'string', translatable: true)
                 ->build()],
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM),
-        )->analyze([$element], null)->report;
+        )->analyze(new StoredTree([$element], null, []), null)->report;
 
         $warning = $this->single(array_filter($report->violations, static fn (Violation $v): bool => $v->code === ViolationCode::DanglingLanguage));
         static::assertSame('el-1', $warning->elementId);
@@ -928,7 +935,7 @@ class LayoutDiagnosticsTest extends TestCase
                 ->primitive('text', 'string', translatable: true)
                 ->build()],
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM),
-        )->analyze([$element], null)->report;
+        )->analyze(new StoredTree([$element], null, []), null)->report;
 
         $warning = $this->single(array_filter($report->violations, static fn (Violation $v): bool => $v->code === ViolationCode::DanglingLanguage));
         static::assertSame('text', $warning->key);
@@ -950,7 +957,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('text', 'string', translatable: true)->build()],
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM),
-        )->analyze([$element], null)->report;
+        )->analyze(new StoredTree([$element], null, []), null)->report;
 
         $warnings = array_values(array_filter($report->violations, static fn (Violation $v): bool => $v->code === ViolationCode::DanglingLanguage));
         static::assertCount(2, $warnings);
@@ -974,7 +981,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()],
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM),
-        )->analyze([$element], null)->report;
+        )->analyze(new StoredTree([$element], null, []), null)->report;
 
         static::assertSame([], $report->violations);
     }
@@ -992,7 +999,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('headline', 'string')->build()],
             languageLoader: $languageLoader,
-        )->analyze([$element], null)->report;
+        )->analyze(new StoredTree([$element], null, []), null)->report;
 
         static::assertTrue($report->isWellFormed());
     }
@@ -1016,7 +1023,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('text', 'string', translatable: true)->build()],
             languageLoader: $languageLoader,
-        )->analyze([$first, $second], null)->report;
+        )->analyze(new StoredTree([$first, $second], null, []), null)->report;
 
         static::assertCount(1, $report->violations);
         static::assertSame(ViolationCode::DanglingLanguage, $report->violations[0]->code);
@@ -1040,8 +1047,8 @@ class LayoutDiagnosticsTest extends TestCase
             languageLoader: $languageLoader,
         );
 
-        $before = $diagnostics->analyze([$element], null)->report;
-        $after = $diagnostics->analyze([$element], null)->report;
+        $before = $diagnostics->analyze(new StoredTree([$element], null, []), null)->report;
+        $after = $diagnostics->analyze(new StoredTree([$element], null, []), null)->report;
 
         static::assertCount(1, $before->violations);
         static::assertSame(ViolationCode::DanglingLanguage, $before->violations[0]->code);
@@ -1054,7 +1061,7 @@ class LayoutDiagnosticsTest extends TestCase
         $tree = [StoredElementBuilder::create('Sw:Block', 'el-1')->withProperty('headline', 'Authored headline')->build()];
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('headline', 'string', required: true)->build()])
-            ->analyze($tree, [])->report;
+            ->analyze(new StoredTree($tree, null, []), [])->report;
 
         static::assertSame([], $report->bindingErrors());
     }
@@ -1091,7 +1098,7 @@ class LayoutDiagnosticsTest extends TestCase
         // The intrinsic ERROR subset: the owner's two providers are consumed by nobody, so the full list
         // also carries two orphaned_provider warnings that say nothing about the collision.
         $violations = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])
-            ->analyze([$owner], null)->report->intrinsicErrors();
+            ->analyze(new StoredTree([$owner], null, []), null)->report->intrinsicErrors();
 
         static::assertCount(1, $violations);
         static::assertSame('el-owner', $violations[0]->elementId);
@@ -1110,7 +1117,7 @@ class LayoutDiagnosticsTest extends TestCase
         static::assertNull($element->property('headline'));
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('headline', 'string', required: true)->build()])
-            ->analyze([$element], [])->report;
+            ->analyze(new StoredTree([$element], null, []), [])->report;
 
         static::assertSame(ViolationCode::UnresolvedRequired, $this->onlyBindingError($report->bindingErrors())->code);
     }
@@ -1121,7 +1128,7 @@ class LayoutDiagnosticsTest extends TestCase
         $tree = [new StoredElement('el-1', 'Sw:Block')];
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('headline', 'string', required: true, default: 'Default headline')->build()])
-            ->analyze($tree, [])->report;
+            ->analyze(new StoredTree($tree, null, []), [])->report;
 
         static::assertSame(ViolationCode::UnresolvedRequired, $this->onlyBindingError($report->bindingErrors())->code);
     }
@@ -1153,7 +1160,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('text', 'string', required: true, translatable: true)->build()],
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
 
         $error = $this->onlyBindingError($report->bindingErrors());
         static::assertSame(ViolationCode::UnresolvedRequired, $error->code);
@@ -1171,7 +1178,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('text', $declaredType, required: true, translatable: true)->build()],
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
 
         static::assertSame([], $report->bindingErrors());
     }
@@ -1187,7 +1194,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('text', $declaredType, required: true, translatable: true)->build()],
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
 
         static::assertSame(ViolationCode::UnresolvedRequired, $this->onlyBindingError($report->bindingErrors())->code);
     }
@@ -1203,7 +1210,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('text', 'string', required: true, translatable: true)->build()],
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM, $otherLanguageId),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
 
         // Pins the state this case turns on: a present, non-empty map whose anchor key is ABSENT — the state a
         // present-and-not-null satisfaction test would credit as resolved.
@@ -1233,7 +1240,7 @@ class LayoutDiagnosticsTest extends TestCase
             $this->encodingSerializers(['property' => 'productId']),
             $this->storedLoaderProvider(SalesChannelProductEntity::class),
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM, $otherLanguageId),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
 
         $error = $this->onlyBindingError($report->bindingErrors());
         static::assertSame(ViolationCode::UnfilledRequiredInput, $error->code);
@@ -1279,7 +1286,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()],
             styleOptionRegistry: $this->styleOptionRegistry(['align-self']),
-        )->analyze($tree, null)->report;
+        )->analyze(new StoredTree($tree, null, []), null)->report;
 
         static::assertTrue($report->isWellFormed());
         static::assertSame([], $report->intrinsicErrors());
@@ -1302,7 +1309,7 @@ class LayoutDiagnosticsTest extends TestCase
             ])),
             $this->encodingSerializers(['property' => 'productId']),
             $this->storedLoaderProvider(SalesChannelProductEntity::class),
-        )->analyze([$element], []);
+        )->analyze(new StoredTree([$element], null, []), []);
 
         // The Stored pick is the state the required/optional guard is being isolated from: without it, an
         // unresolved optional reference exits at the next guard and still reports no binding error.
@@ -1328,7 +1335,7 @@ class LayoutDiagnosticsTest extends TestCase
             ])),
             $this->encodingSerializers(['activeProperty' => 'activeProperty']),
             $this->storedLoaderProvider(SalesChannelProductEntity::class),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
 
         static::assertSame([], $report->bindingErrors());
     }
@@ -1350,7 +1357,7 @@ class LayoutDiagnosticsTest extends TestCase
             ])),
             $this->encodingSerializers(['property' => ['not', 'a', 'string']]),
             $this->storedLoaderProvider(SalesChannelProductEntity::class),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
 
         static::assertSame([], $report->bindingErrors());
     }
@@ -1371,7 +1378,7 @@ class LayoutDiagnosticsTest extends TestCase
             ])),
             $this->encodingSerializers(['property' => 'ghostProperty']),
             $this->storedLoaderProvider(SalesChannelProductEntity::class),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
 
         $error = $this->onlyBindingError($report->bindingErrors());
         static::assertSame(ViolationCode::UnfilledRequiredInput, $error->code);
@@ -1396,7 +1403,7 @@ class LayoutDiagnosticsTest extends TestCase
             ])),
             $this->encodingSerializers(['property' => 'ghostProperty']),
             $this->storedLoaderProvider(SalesChannelProductEntity::class),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
 
         static::assertTrue($report->isResolvable());
         static::assertSame([], $report->bindingErrors());
@@ -1410,7 +1417,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()],
             styleOptionRegistry: $this->styleOptionRegistry(['align-self']),
-        )->analyze($tree, null)->report;
+        )->analyze(new StoredTree($tree, null, []), null)->report;
 
         $violation = $this->onlyIntrinsicError($report->intrinsicErrors());
 
@@ -1426,7 +1433,7 @@ class LayoutDiagnosticsTest extends TestCase
         $tree = [StoredElementBuilder::create('Sw:Block', 'el-1')->withProperty('count', null)->build()];
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('count', 'integer')->build()])
-            ->analyze($tree, null)->report;
+            ->analyze(new StoredTree($tree, null, []), null)->report;
 
         static::assertTrue($report->isWellFormed());
         static::assertSame([], $report->intrinsicErrors());
@@ -1442,7 +1449,7 @@ class LayoutDiagnosticsTest extends TestCase
         $stored = $element->property('headline');
 
         $report = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('headline', 'string', required: true)->build()])
-            ->analyze([$element], [])->report;
+            ->analyze(new StoredTree([$element], null, []), [])->report;
 
         static::assertNotNull($stored);
         static::assertTrue($stored->isNull());
@@ -1478,7 +1485,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->primitive('text', 'string', required: true, translatable: true)->build()],
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
 
         // Pins the state this case turns on, and separates it from the absent-anchor case below: the anchor key
         // is PRESENT and its stored value's variant is null.
@@ -1504,7 +1511,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->reference('product', SalesChannelProductEntity::class, required: true)->build()],
             loaderProvider: $this->loaderProvider($loader),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
 
         static::assertFalse($report->isWellFormed());
         static::assertSame(ViolationCode::InvalidConfig, $this->onlyIntrinsicError($report->intrinsicErrors())->code);
@@ -1523,7 +1530,7 @@ class LayoutDiagnosticsTest extends TestCase
             ->build();
 
         $analysis = $this->diagnostics(['Sw:Block' => ContentSystemElementTypeSpecificationBuilder::create()->build()])
-            ->analyze([$element], null);
+            ->analyze(new StoredTree([$element], null, []), null);
 
         static::assertFalse($analysis->report->isWellFormed());
         $error = $this->onlyIntrinsicError($analysis->report->intrinsicErrors());
@@ -1573,7 +1580,7 @@ class LayoutDiagnosticsTest extends TestCase
         $analysis = $this->diagnostics(
             ['Sw:MappedReference' => $specification],
             candidates: $offered ? [$source->displayName() => $candidate] : [],
-        )->analyze([$element], [], 'product');
+        )->analyze(new StoredTree([$element], 'product', []), []);
 
         $resolved = $analysis->resolutions['el-1'][0]->resolved;
         static::assertNotNull($resolved);
@@ -1609,7 +1616,7 @@ class LayoutDiagnosticsTest extends TestCase
         $analysis = $this->diagnostics(
             ['Sw:MappedPrimitive' => $specification],
             candidates: [$source->displayName() => $candidate],
-        )->analyze([$element], [], 'product');
+        )->analyze(new StoredTree([$element], 'product', []), []);
 
         $resolved = $analysis->resolutions['el-1'][0]->resolved;
         static::assertNotNull($resolved);
@@ -1644,7 +1651,7 @@ class LayoutDiagnosticsTest extends TestCase
             'Sw:Content:Text' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Content:Text')
                 ->primitive('text', 'string', inlineMappable: true)
                 ->build(),
-        ])->analyze([$element], [], 'product')->report;
+        ])->analyze(new StoredTree([$element], 'product', []), [])->report;
 
         static::assertCount(1, $report->bindingErrors());
         static::assertSame(ViolationCode::InvalidMapping, $report->bindingErrors()[0]->code);
@@ -1675,7 +1682,7 @@ class LayoutDiagnosticsTest extends TestCase
                     ->build(),
             ],
             candidates: [$candidate->path => $candidate],
-        )->analyze([$element], [], 'product')->report;
+        )->analyze(new StoredTree([$element], 'product', []), [])->report;
 
         static::assertCount(1, $report->bindingErrors());
         static::assertSame(ViolationCode::InvalidMapping, $report->bindingErrors()[0]->code);
@@ -1701,7 +1708,7 @@ class LayoutDiagnosticsTest extends TestCase
         $report = $this->diagnostics(
             ['Sw:Content:Text' => $specification],
             candidates: [$candidate->path => $candidate],
-        )->analyze([$element], [], 'product')->report;
+        )->analyze(new StoredTree([$element], 'product', []), [])->report;
 
         static::assertSame([], $report->bindingErrors());
         static::assertTrue($report->isResolvable());
@@ -1750,7 +1757,7 @@ class LayoutDiagnosticsTest extends TestCase
             'Sw:Content:Text' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Content:Text')
                 ->primitive('text', 'string', inlineMappable: true)
                 ->build(),
-        ])->analyze([$element], null)->report;
+        ])->analyze(new StoredTree([$element], null, []), null)->report;
 
         static::assertCount(1, $report->bindingErrors());
         static::assertSame(ViolationCode::InvalidMapping, $report->bindingErrors()[0]->code);
@@ -1770,7 +1777,7 @@ class LayoutDiagnosticsTest extends TestCase
             'Sw:Content:Text' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Content:Text')
                 ->primitive('text', 'string', inlineMappable: true)
                 ->build(),
-        ])->analyze([$element], [])->report;
+        ])->analyze(new StoredTree([$element], null, []), [])->report;
 
         static::assertSame([], $report->bindingErrors());
         static::assertTrue($report->isWellFormed());
@@ -1833,6 +1840,157 @@ class LayoutDiagnosticsTest extends TestCase
         yield 'a present null' => [null, 'null'];
     }
 
+    #[TestDox('reports one missing_root_association warning per admitted mapping, naming the source and every missing path')]
+    public function testMappingWhoseCandidateNeedsUnlistedAssociationsIsReportedOnceWithEveryMissingPath(): void
+    {
+        $analysis = $this->analyzeAssociationMapping(
+            MappingSourceReference::root('product', 'cover'),
+            candidateAssociations: ['cover.media', 'cover.media.thumbnails'],
+            rootAssociations: ['manufacturer'],
+        );
+
+        $violation = $this->single($this->violationsWithCode($analysis->report, ViolationCode::MissingRootAssociation));
+        static::assertSame('el-1', $violation->elementId);
+        static::assertSame('media', $violation->key);
+        static::assertSame(
+            'Mapping "product.cover" needs the root associations "cover.media", "cover.media.thumbnails", which the layout does not list.',
+            $violation->message,
+        );
+        static::assertSame([], $analysis->report->bindingErrors(), 'A missing root association is a warning and rejects nothing.');
+    }
+
+    #[TestDox('reports only the needed paths the list does not hold')]
+    public function testOnlyUnlistedPathsAreNamed(): void
+    {
+        $analysis = $this->analyzeAssociationMapping(
+            MappingSourceReference::root('product', 'cover'),
+            candidateAssociations: ['cover.media', 'cover.media.thumbnails'],
+            rootAssociations: ['cover.media'],
+        );
+
+        $violation = $this->single($this->violationsWithCode($analysis->report, ViolationCode::MissingRootAssociation));
+        static::assertSame(
+            'Mapping "product.cover" needs the root associations "cover.media.thumbnails", which the layout does not list.',
+            $violation->message,
+        );
+    }
+
+    #[TestDox('reports nothing when the list holds every path the mapping needs')]
+    public function testMappingWhoseAssociationsAreListedIsNotReported(): void
+    {
+        $analysis = $this->analyzeAssociationMapping(
+            MappingSourceReference::root('product', 'cover'),
+            candidateAssociations: ['cover.media'],
+            rootAssociations: ['cover.media'],
+        );
+
+        static::assertSame([], $this->violationsWithCode($analysis->report, ViolationCode::MissingRootAssociation));
+    }
+
+    #[TestDox('reports a whole-entity root mapping whose default specification declares an unlisted association')]
+    public function testWholeEntityMappingWhoseDefaultSpecificationNeedsAnUnlistedAssociationIsReported(): void
+    {
+        $source = MappingSourceReference::root('product');
+        $element = StoredElementBuilder::create('Sw:Product:Manufacturer', 'el-1')
+            ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Root, source: $source)
+            ->build();
+        $candidate = new MappingCandidate('product', 'Product', '', 'basic', SalesChannelProductEntity::class, source: $source);
+
+        $analysis = $this->diagnostics(
+            ['Sw:Product:Manufacturer' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Product:Manufacturer')
+                ->reference('product', SalesChannelProductEntity::class, mappable: true)
+                ->build()],
+            candidates: [$candidate->path => $candidate],
+            bindingSpecifications: [new BindingSpecification(
+                'Sw:Product:Manufacturer',
+                'Sw:Product:Manufacturer',
+                'Product Manufacturer',
+                ['product' => new LoaderBinding('entity', ['entity' => 'product', 'property' => 'productId', 'associations' => ['manufacturer.media']])],
+                [],
+                'core',
+            )],
+        )->analyze(new StoredTree([$element], 'product', []), []);
+
+        $violation = $this->single($this->violationsWithCode($analysis->report, ViolationCode::MissingRootAssociation));
+        static::assertSame('product', $violation->key);
+        static::assertSame(
+            'Mapping "product" needs the root associations "manufacturer.media", which the layout does not list.',
+            $violation->message,
+        );
+    }
+
+    #[TestDox('reports an inadmissible mapping as invalid_mapping only, never also as missing_root_association')]
+    public function testInadmissibleMappingIsNotReportedAsMissingRootAssociation(): void
+    {
+        $source = MappingSourceReference::root('product', 'cover');
+        $element = StoredElementBuilder::create('Sw:MappedText', 'el-1')
+            ->withConsumer('text', ContextType::Single, scope: ConsumerScope::Root, source: $source)
+            ->build();
+        $candidate = new MappingCandidate('product.cover', 'Cover', '', 'media', MediaEntity::class, associations: ['cover.media']);
+
+        $report = $this->diagnostics(
+            ['Sw:MappedText' => ContentSystemElementTypeSpecificationBuilder::create('Sw:MappedText')
+                ->primitive('text', 'string', mappable: true)
+                ->build()],
+            candidates: [$candidate->path => $candidate],
+        )->analyze(new StoredTree([$element], 'product', []), [])->report;
+
+        static::assertSame([ViolationCode::InvalidMapping], array_column($report->bindingErrors(), 'code'));
+        static::assertSame([], $this->violationsWithCode($report, ViolationCode::MissingRootAssociation));
+    }
+
+    #[TestDox('refuses an inline token of a candidate that declares associations as invalid_mapping, since a token adds none to the layout')]
+    public function testInlineTokenOfACandidateNeedingAssociationsIsRefused(): void
+    {
+        $element = StoredElementBuilder::create('Sw:Content:Text', 'el-1')
+            ->withProperty('text', 'Made by {{map:product.manufacturerName}}')
+            ->build();
+        $candidate = new MappingCandidate('product.manufacturerName', 'Manufacturer', '', 'basic', 'string', associations: ['manufacturer']);
+
+        $report = $this->diagnostics(
+            ['Sw:Content:Text' => ContentSystemElementTypeSpecificationBuilder::create('Sw:Content:Text')
+                ->primitive('text', 'string', inlineMappable: true)
+                ->build()],
+            candidates: [$candidate->path => $candidate],
+        )->analyze(new StoredTree([$element], 'product', []), [])->report;
+
+        static::assertCount(1, $report->bindingErrors());
+        static::assertSame(ViolationCode::InvalidMapping, $report->bindingErrors()[0]->code);
+        static::assertSame('text', $report->bindingErrors()[0]->key);
+        static::assertSame(
+            ContentSystemException::inlineMappingRequiresRootAssociation('product.manufacturerName', ['manufacturer'])->getMessage(),
+            $report->bindingErrors()[0]->message,
+        );
+        static::assertSame([], $this->violationsWithCode($report, ViolationCode::MissingRootAssociation));
+    }
+
+    /**
+     * @param list<string> $candidateAssociations
+     * @param list<string> $rootAssociations
+     */
+    private function analyzeAssociationMapping(MappingSourceReference $source, array $candidateAssociations, array $rootAssociations): LayoutAnalysis
+    {
+        $element = StoredElementBuilder::create('Sw:MappedMedia', 'el-1')
+            ->withConsumer('media', ContextType::Single, scope: ConsumerScope::Root, source: $source)
+            ->build();
+        $candidate = new MappingCandidate($source->displayName(), 'Cover', '', 'media', MediaEntity::class, associations: $candidateAssociations);
+
+        return $this->diagnostics(
+            ['Sw:MappedMedia' => ContentSystemElementTypeSpecificationBuilder::create('Sw:MappedMedia')
+                ->reference('media', MediaEntity::class, mappable: true)
+                ->build()],
+            candidates: [$candidate->path => $candidate],
+        )->analyze(new StoredTree([$element], 'product', $rootAssociations), []);
+    }
+
+    /**
+     * @return list<Violation>
+     */
+    private function violationsWithCode(DiagnosticsReport $report, ViolationCode $code): array
+    {
+        return array_values(array_filter($report->violations, static fn (Violation $violation): bool => $violation->code === $code));
+    }
+
     /**
      * @param array<string, MappingCandidate> $candidates defaults to an empty catalogue, so the path below is uncatalogued
      */
@@ -1847,7 +2005,7 @@ class LayoutDiagnosticsTest extends TestCase
                 ->primitive('text', 'string', mappable: true)
                 ->build()],
             candidates: $candidates,
-        )->analyze([$element], [], $rootSource);
+        )->analyze(new StoredTree([$element], $rootSource, []), []);
     }
 
     /**
@@ -1898,7 +2056,7 @@ class LayoutDiagnosticsTest extends TestCase
             $this->encodingSerializers(['property' => 'productId']),
             $this->storedLoaderProvider(SalesChannelProductEntity::class),
             languageLoader: $this->languageLoader(Defaults::LANGUAGE_SYSTEM),
-        )->analyze([$element], [])->report;
+        )->analyze(new StoredTree([$element], null, []), [])->report;
     }
 
     /**
@@ -1916,6 +2074,7 @@ class LayoutDiagnosticsTest extends TestCase
     /**
      * @param array<string, ContentSystemElementTypeSpecification> $specs
      * @param array<string, MappingCandidate>|null $candidates the mapping catalogue, read only by an analyze() call that passes a root source
+     * @param list<BindingSpecification> $bindingSpecifications the registered binding specifications, read only for an admitted whole-entity root mapping
      */
     private function diagnostics(
         array $specs,
@@ -1925,6 +2084,7 @@ class LayoutDiagnosticsTest extends TestCase
         ?AbstractContentSystemStyleOptionRegistry $styleOptionRegistry = null,
         ?LanguageLoaderInterface $languageLoader = null,
         ?array $candidates = null,
+        array $bindingSpecifications = [],
     ): LayoutDiagnostics {
         $registry = $this->registry($specs);
 
@@ -1944,7 +2104,15 @@ class LayoutDiagnosticsTest extends TestCase
             new MappingConsumers(),
         );
 
-        $mappingInspector = $this->mappingInspector($registry, $candidates ?? []);
+        $candidateRegistry = $this->candidateRegistry($candidates ?? []);
+        $mappingInspector = $this->mappingInspector($registry, $candidateRegistry);
+
+        $keyedBindingSpecifications = [];
+        foreach ($bindingSpecifications as $bindingSpecification) {
+            $keyedBindingSpecifications[$bindingSpecification->qualifiedId()] = $bindingSpecification;
+        }
+        $bindingRegistry = static::createStub(AbstractContentSystemBindingSpecificationRegistry::class);
+        $bindingRegistry->method('all')->willReturn($keyedBindingSpecifications);
 
         return new LayoutDiagnostics(
             new AvailableContextResolver($registry, $elementResolver, new ProviderDeliveryKeyResolver(), new ContextPathResolver(), $mappingInspector),
@@ -1958,6 +2126,7 @@ class LayoutDiagnosticsTest extends TestCase
             $languageLoader ?? $this->languageLoader(),
             new MappingConsumers(),
             $mappingInspector,
+            new MappingAssociationResolver($candidateRegistry, $bindingRegistry, new RootAssociationPathRule()),
         );
     }
 
@@ -1967,11 +2136,16 @@ class LayoutDiagnosticsTest extends TestCase
      *
      * @param array<string, MappingCandidate> $candidates
      */
-    private function mappingInspector(AbstractContentSystemElementTypeRegistry $registry, array $candidates): StoredMappingInspector
+    private function candidateRegistry(array $candidates): AbstractContentSystemMappingCandidateRegistry
     {
         $candidateRegistry = static::createStub(AbstractContentSystemMappingCandidateRegistry::class);
         $candidateRegistry->method('forRootSource')->willReturnCallback(static fn (string $rootSource): array => array_filter($candidates, static fn (MappingCandidate $candidate): bool => $candidate->source->type !== 'root' || $candidate->source->id === $rootSource));
 
+        return $candidateRegistry;
+    }
+
+    private function mappingInspector(AbstractContentSystemElementTypeRegistry $registry, AbstractContentSystemMappingCandidateRegistry $candidateRegistry): StoredMappingInspector
+    {
         return new StoredMappingInspector(
             $registry,
             $candidateRegistry,

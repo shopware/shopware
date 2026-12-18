@@ -21,6 +21,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Preset\Specification\ContentSys
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Mutation\LayoutMutation;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationPipeline;
 use Shopware\Core\Framework\ContentSystem\Mutation\MutationResult;
 use Shopware\Core\Framework\Context;
@@ -39,6 +40,11 @@ class ContentSystemLayoutProvisionerTest extends TestCase
      * @var list<list<array{id: string, expectedHeadRevisionId: string|null, layout: StoredTree, fields: array<string, mixed>}>>
      */
     private array $writes = [];
+
+    /**
+     * @var list<array{mutation: LayoutMutation, tree: StoredTree}>
+     */
+    private array $runs = [];
 
     /**
      * @var StaticEntityRepository<ProductContentLayoutCollection>
@@ -62,6 +68,19 @@ class ContentSystemLayoutProvisionerTest extends TestCase
         static::assertSame(['name' => 'Product page', 'version' => '1.0.0', 'rootSource' => 'product'], $layout['fields']);
         static::assertSame(['el-1'], array_map(static fn (StoredElement $element): string => $element->id, $layout['layout']->roots));
         static::assertSame([], $this->assignmentRepository->creates);
+    }
+
+    #[TestDox('inserts the preset into an empty tree and an empty list, and writes the list the pipeline answers with the tree')]
+    public function testInsertsThePresetIntoAnEmptyListAndWritesTheResultingList(): void
+    {
+        $this->provisioner()->provisionFromPreset('Product page', 'Sw:ProductDetailPage', 'product', Context::createDefaultContext());
+
+        static::assertCount(1, $this->runs);
+        static::assertSame([], $this->runs[0]['tree']->roots);
+        static::assertSame([], $this->runs[0]['tree']->rootAssociations);
+        static::assertSame('product', $this->runs[0]['tree']->rootSource);
+        static::assertSame(['manufacturer.media', 'media.media'], $this->runs[0]['mutation']->requestedRootAssociations());
+        static::assertSame(['manufacturer.media', 'media.media', 'seeded.path'], $this->writes[0][0]['layout']->rootAssociations);
     }
 
     #[TestDox('replaces the live revision of an existing layout, writing the given name, version and its root source')]
@@ -116,15 +135,19 @@ class ContentSystemLayoutProvisionerTest extends TestCase
         );
 
         $presets = static::createStub(AbstractContentSystemLayoutPresetRegistry::class);
-        $presets->method('get')->willReturn(new ContentSystemLayoutPresetSpecification('Sw:ProductDetailPage', 'Product detail page', null, null, []));
+        $presets->method('get')->willReturn(new ContentSystemLayoutPresetSpecification('Sw:ProductDetailPage', 'Product detail page', null, null, [], ['manufacturer.media', 'media.media']));
 
         $pipeline = static::createStub(MutationPipeline::class);
-        $pipeline->method('run')->willReturnCallback(static fn (mixed $mutation, StoredTree $tree): MutationResult => MutationResult::fromParts(
-            new StoredTree([new StoredElement('el-1', 'Sw:Content:Text')], $tree->rootSource),
-            [],
-            new DiagnosticsReport([]),
-            [],
-        ));
+        $pipeline->method('run')->willReturnCallback(function (LayoutMutation $mutation, StoredTree $tree): MutationResult {
+            $this->runs[] = ['mutation' => $mutation, 'tree' => $tree];
+
+            return MutationResult::fromParts(
+                new StoredTree([new StoredElement('el-1', 'Sw:Content:Text')], $tree->rootSource, [...$mutation->requestedRootAssociations(), 'seeded.path']),
+                [],
+                new DiagnosticsReport([]),
+                [],
+            );
+        });
 
         $assignment = static::createStub(AbstractContentLayoutAssignableDefinition::class);
         $assignment->method('getContentLayoutEntityType')->willReturn('product');

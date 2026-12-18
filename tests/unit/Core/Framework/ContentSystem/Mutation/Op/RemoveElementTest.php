@@ -32,7 +32,7 @@ class RemoveElementTest extends TestCase
             new StoredElement('drop', 'Sw:Block', [], [], [
                 'content' => [new StoredElement('child', 'Sw:Block')],
             ]),
-        ]);
+        ], null, []);
 
         $remove = new RemoveElement('drop');
         $result = $remove->apply($tree);
@@ -53,7 +53,7 @@ class RemoveElementTest extends TestCase
             ],
         ]);
 
-        $result = (new RemoveElement('a'))->apply(new StoredTree([$parent]));
+        $result = (new RemoveElement('a'))->apply(new StoredTree([$parent], null, []));
 
         static::assertSame(['b'], array_map(static fn (StoredElement $e): string => $e->id, $result->roots[0]->slots['content']));
     }
@@ -63,7 +63,7 @@ class RemoveElementTest extends TestCase
     {
         $requirement = new DataRequirement('product', 'entity', static::createStub(AbstractContentDataLoaderConfig::class));
         $survivor = new StoredElement('survivor', 'Sw:Block', ['product' => $requirement]);
-        $tree = new StoredTree([$survivor, new StoredElement('drop', 'Sw:Block')]);
+        $tree = new StoredTree([$survivor, new StoredElement('drop', 'Sw:Block')], null, []);
 
         $result = (new RemoveElement('drop'))->apply($tree);
 
@@ -77,7 +77,7 @@ class RemoveElementTest extends TestCase
         $translations = [Defaults::LANGUAGE_SYSTEM => 'Autumn sale', $german => 'Herbstschlussverkauf'];
         $survivor = StoredElementBuilder::create('Sw:Block', 'survivor')->withProperty('text', $translations)->build();
 
-        $result = (new RemoveElement('drop'))->apply(new StoredTree([$survivor, new StoredElement('drop', 'Sw:Block')]));
+        $result = (new RemoveElement('drop'))->apply(new StoredTree([$survivor, new StoredElement('drop', 'Sw:Block')], null, []));
 
         $carried = $result->roots[0]->property('text');
         static::assertNotNull($carried);
@@ -90,6 +90,6 @@ class RemoveElementTest extends TestCase
         $remove = new RemoveElement('ghost');
 
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('ghost'));
-        $remove->apply(new StoredTree([new StoredElement('other', 'Sw:Block')]));
+        $remove->apply(new StoredTree([new StoredElement('other', 'Sw:Block')], null, []));
     }
 }

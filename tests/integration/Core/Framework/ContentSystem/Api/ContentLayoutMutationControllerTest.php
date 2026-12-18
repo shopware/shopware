@@ -1281,6 +1281,7 @@ class ContentLayoutMutationControllerTest extends TestCase
             'name' => 'mutation-' . $id,
             'version' => '1.0.0',
             'rootSource' => $rootSource,
+            'rootAssociations' => [],
             'layout' => $tree,
         ]], Context::createDefaultContext());
 

@@ -36,7 +36,7 @@ use Symfony\Component\Validator\ConstraintViolationList;
 #[CoversClass(ContentPreviewPageBuilder::class)]
 class ContentPreviewPageBuilderTest extends TestCase
 {
-    #[TestDox('checks the decoded stored tree and hands the same tree to the pipeline in full mode, returning the render result and synthesized context')]
+    #[TestDox('checks the decoded stored tree and hands the same tree with the root associations of the request to the pipeline in full mode, returning the render result and synthesized context')]
     public function testBuildChecksStoredTreeAndRendersItThroughThePipeline(): void
     {
         $specification = $this->specification('product');
@@ -59,6 +59,7 @@ class ContentPreviewPageBuilderTest extends TestCase
             ->with(
                 static::callback(static function (RenderableLayout $layout) use ($stored): bool {
                     static::assertSame($stored, $layout->elements);
+                    static::assertSame(['manufacturer.media', 'properties.group'], $layout->rootAssociations);
                     static::assertSame('preview', $layout->reference->name);
                     static::assertNull($layout->reference->version);
 
@@ -151,6 +152,7 @@ class ContentPreviewPageBuilderTest extends TestCase
     {
         return new ContentPreviewRequest(
             layout: [['id' => 'e1', 'component' => 'Sw:Content:Heading']],
+            rootAssociations: ['manufacturer.media', 'properties.group'],
             entityType: 'product',
             entityId: 'prod-1',
             salesChannelId: 'sc-1',

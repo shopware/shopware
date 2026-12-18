@@ -9,8 +9,11 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewPayloadStore;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewRequest;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationListValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -24,9 +27,10 @@ class ContentPreviewPayloadStoreTest extends TestCase
     #[TestDox('returns the stored request unchanged for the token store minted')]
     public function testRoundTripsTheStoredRequest(): void
     {
-        $store = new ContentPreviewPayloadStore(new ArrayAdapter(), self::validator());
+        $store = new ContentPreviewPayloadStore(new ArrayAdapter(), self::validator(), new RootAssociationPathRule());
         $payload = new ContentPreviewRequest(
             layout: [['id' => 'el-1', 'component' => 'Sw:Block']],
+            rootAssociations: ['manufacturer.media', 'properties.group'],
             entityType: 'product',
             entityId: 'prod-1',
             salesChannelId: 'sales-channel-1',
@@ -48,6 +52,7 @@ class ContentPreviewPayloadStoreTest extends TestCase
         static::assertEquals(
             new ContentPreviewRequest(
                 layout: [['id' => 'el-1', 'component' => 'Sw:Block']],
+                rootAssociations: [],
                 entityType: 'product',
                 entityId: 'prod-1',
                 salesChannelId: 'sales-channel-1',
@@ -67,6 +72,7 @@ class ContentPreviewPayloadStoreTest extends TestCase
         static::assertEquals(
             new ContentPreviewRequest(
                 layout: [],
+                rootAssociations: [],
                 entityType: 'product',
                 entityId: 'prod-1',
                 salesChannelId: 'sales-channel-1',
@@ -78,7 +84,7 @@ class ContentPreviewPayloadStoreTest extends TestCase
     #[TestDox('returns null for a token that addresses no entry')]
     public function testLoadReturnsNullForUnknownToken(): void
     {
-        $store = new ContentPreviewPayloadStore(new ArrayAdapter(), self::validator());
+        $store = new ContentPreviewPayloadStore(new ArrayAdapter(), self::validator(), new RootAssociationPathRule());
 
         static::assertNull($store->load('no-such-token'));
     }
@@ -91,7 +97,7 @@ class ContentPreviewPayloadStoreTest extends TestCase
         $item->set('not-an-array');
         $cache->save($item);
 
-        $store = new ContentPreviewPayloadStore($cache, self::validator());
+        $store = new ContentPreviewPayloadStore($cache, self::validator(), new RootAssociationPathRule());
 
         $this->expectExceptionObject(ContentSystemException::previewPayloadInvalid('payload', 'array', 'string'));
 
@@ -125,6 +131,36 @@ class ContentPreviewPayloadStoreTest extends TestCase
         yield 'layout not an array' => [
             self::envelope(['layout' => 'garbage']),
             ContentSystemException::previewPayloadInvalid('layout', 'array', 'string'),
+        ];
+
+        yield 'rootAssociations not an array' => [
+            self::envelope(['rootAssociations' => 'manufacturer.media']),
+            ContentSystemException::previewPayloadInvalid('rootAssociations', 'array', 'string'),
+        ];
+
+        yield 'rootAssociations not a list' => [
+            self::envelope(['rootAssociations' => ['first' => 'manufacturer.media']]),
+            ContentSystemException::previewPayloadInvalid('rootAssociations', 'list', 'array with non-list keys'),
+        ];
+
+        yield 'rootAssociations entry not a string' => [
+            self::envelope(['rootAssociations' => [42]]),
+            self::notAPathList(),
+        ];
+
+        yield 'rootAssociations empty path' => [
+            self::envelope(['rootAssociations' => ['']]),
+            self::notAPathList(),
+        ];
+
+        yield 'rootAssociations path with an empty segment' => [
+            self::envelope(['rootAssociations' => ['manufacturer..media']]),
+            self::notAPathList(),
+        ];
+
+        yield 'rootAssociations path with a leading dot' => [
+            self::envelope(['rootAssociations' => ['.manufacturer']]),
+            self::notAPathList(),
         ];
 
         yield 'entityType null' => [
@@ -191,6 +227,11 @@ class ContentPreviewPayloadStoreTest extends TestCase
         );
     }
 
+    private static function notAPathList(): ContentSystemException
+    {
+        return ContentSystemException::previewPayloadInvalid('rootAssociations', 'list of association paths', 'a list holding an entry that is not an association path');
+    }
+
     /**
      * The container's validator has attribute mapping enabled (`framework.validation.enable_attributes`), and
      * the DTO declares its constraints as attributes, so a bare validator would find none and the
@@ -198,7 +239,12 @@ class ContentPreviewPayloadStoreTest extends TestCase
      */
     private static function validator(): ValidatorInterface
     {
-        return Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
+        return Validation::createValidatorBuilder()
+            ->enableAttributeMapping()
+            ->setConstraintValidatorFactory(new ConstraintValidatorFactory([
+                RootAssociationListValidator::class => new RootAssociationListValidator(new RootAssociationPathRule()),
+            ]))
+            ->getValidator();
     }
 
     /**
@@ -211,7 +257,7 @@ class ContentPreviewPayloadStoreTest extends TestCase
         $item->set($stored);
         $cache->save($item);
 
-        return new ContentPreviewPayloadStore($cache, self::validator());
+        return new ContentPreviewPayloadStore($cache, self::validator(), new RootAssociationPathRule());
     }
 
     /**
@@ -223,6 +269,7 @@ class ContentPreviewPayloadStoreTest extends TestCase
     {
         return [
             'layout' => [['id' => 'el-1', 'component' => 'Sw:Block']],
+            'rootAssociations' => [],
             'entityType' => 'product',
             'entityId' => 'prod-1',
             'salesChannelId' => 'sales-channel-1',

@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
+use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Validation\LayoutGate;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -44,6 +45,7 @@ class ContentLayoutDefaultSeedingTest extends TestCase
             'name' => 'seeder-test',
             'version' => '1.0.0',
             'rootSource' => 'none',
+            'rootAssociations' => [],
             'layout' => [['id' => $this->ids->get('element'), 'component' => TestElementTypeLoader::DEFAULTED_PRIMITIVE, 'properties' => []]],
         ]], $context);
 
@@ -59,7 +61,7 @@ class ContentLayoutDefaultSeedingTest extends TestCase
 
         // Pass [] (a bound source contributing no root context), not null: a null root context skips the
         // binding-scope checks, so isResolvable() would hold trivially. [] runs them against the seeded primitive.
-        static::assertTrue($this->gate()->resolvability($tree, [])->isResolvable());
+        static::assertTrue($this->gate()->resolvability(new StoredTree($tree, null, []), [])->isResolvable());
     }
 
     /**

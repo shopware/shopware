@@ -7,8 +7,11 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\Log\Package;
 
 /**
- * The forest of stored roots plus the algebra over it. Every edit returns a new forest and leaves the one it
- * was called on untouched.
+ * The forest of stored roots, the layout's root source and its root associations, plus the algebra over the
+ * forest. The root associations are the association paths, relative to the entity behind the root source, the
+ * page entity is loaded with; every operation carries the root source and the list over unchanged, and only
+ * {@see withRootAssociations()} replaces the list.
+ * Every edit returns a new forest and leaves the one it was called on untouched.
  *
  * {@see remove()}, {@see replace()} and {@see insertIntoSlot()} walk the forest and rebuild every node the walk
  * visits through {@see StoredElement::withSlots()}, whether or not anything below that node changed; a mutating
@@ -32,21 +35,33 @@ final readonly class StoredTree
     /**
      * @param list<StoredElement> $roots
      * @param string|null $rootSource the mutation layout source; null for an unbound draft
+     * @param list<string> $rootAssociations the layout's root associations, in the order they were added
      */
     public function __construct(
         public array $roots,
-        public ?string $rootSource = null,
+        public ?string $rootSource,
+        public array $rootAssociations,
     ) {
     }
 
     /**
-     * Rebuild the forest while retaining the layout's root source.
+     * Rebuild the forest while retaining the layout's root source and root associations.
      *
      * @param list<StoredElement> $roots
      */
     public function withRoots(array $roots): self
     {
-        return new self($roots, $this->rootSource);
+        return new self($roots, $this->rootSource, $this->rootAssociations);
+    }
+
+    /**
+     * Replace the root associations while retaining the forest and the root source.
+     *
+     * @param list<string> $rootAssociations
+     */
+    public function withRootAssociations(array $rootAssociations): self
+    {
+        return new self($this->roots, $this->rootSource, $rootAssociations);
     }
 
     public function find(string $id): ?StoredElement
@@ -91,7 +106,7 @@ final readonly class StoredTree
 
     public function remove(string $id): self
     {
-        return new self($this->removeFrom($this->roots, $id), $this->rootSource);
+        return new self($this->removeFrom($this->roots, $id), $this->rootSource, $this->rootAssociations);
     }
 
     /**
@@ -101,7 +116,7 @@ final readonly class StoredTree
      */
     public function insertAtRoot(?int $index, array $nodes): self
     {
-        return new self($this->splice($this->roots, $index, $nodes), $this->rootSource);
+        return new self($this->splice($this->roots, $index, $nodes), $this->rootSource, $this->rootAssociations);
     }
 
     /**
@@ -112,12 +127,12 @@ final readonly class StoredTree
      */
     public function insertIntoSlot(string $parentId, string $slot, ?int $index, array $nodes): self
     {
-        return new self($this->insertInto($this->roots, $parentId, $slot, $index, $nodes), $this->rootSource);
+        return new self($this->insertInto($this->roots, $parentId, $slot, $index, $nodes), $this->rootSource, $this->rootAssociations);
     }
 
     public function replace(string $id, StoredElement $replacement): self
     {
-        return new self($this->replaceIn($this->roots, $id, $replacement), $this->rootSource);
+        return new self($this->replaceIn($this->roots, $id, $replacement), $this->rootSource, $this->rootAssociations);
     }
 
     /**

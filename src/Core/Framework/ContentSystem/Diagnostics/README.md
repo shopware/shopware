@@ -29,12 +29,14 @@ Produces a `LayoutAnalysis` for a layout element tree: per-element property reso
 | `UnfilledRequiredInput` | Binding | Error |
 | `InvalidMapping` | Binding | Error |
 | `UnresolvedOptional` | Binding | Warning |
+| `MissingRootAssociation` | Binding | Warning |
 
 The per-violation reporting rules, `MismatchedReferenceType`, `DanglingLanguage` and `UnfilledRequiredInput` included, are in [docs/violation-rules.md](docs/violation-rules.md).
 
 ## Mapping checks
 
 `InvalidMapping` flags stored whole-field or inline mappings not admitted by the bound source's catalogue: missing opt-in, an unavailable source, incompatible cardinality, or an incompatible effective type. Findings are keyed on the mapped property.
+`MissingRootAssociation` warns about an admitted whole-field mapping whose needed associations the layout's `rootAssociations` list does not hold; see [docs/violation-rules.md](docs/violation-rules.md#missing-root-association).
 
 The catalogue lookup needs a root source ID, which cannot be inferred from the resolved root context. Without a source ID, whole-field mappings remain unjudged. Explicit inline tokens in opted-in properties report that a bound source is required only when the root context is also null. With a supplied root context and no source ID, no mapping checks run.
 

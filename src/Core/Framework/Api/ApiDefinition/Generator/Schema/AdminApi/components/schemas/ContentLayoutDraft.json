@@ -32,7 +32,7 @@
                     },
                     "liveAtOpenRevisionId": {
                         "type": "string",
-                        "description": "Id of the revision that was live when the draft was opened. While it is still live, publishing cannot conflict with live; once live moved, publishing succeeds only if live moved forward into the draft, otherwise it answers `409` `LAYOUT_PUBLISH_CONFLICT`. Comparing it with the live entry of `published-revisions` is a hint only, since a system-scope write of the `layout` field, such as a clone or a migration, moves live only once the next layout or draft write adopts it.",
+                        "description": "Id of the revision that was live when the draft was opened. While it is still live, publishing cannot conflict with live; once live moved, publishing succeeds only if live moved forward into the draft, otherwise it answers `409` `LAYOUT_PUBLISH_CONFLICT`. Comparing it with the live entry of `published-revisions` is a hint only, since a system-scope write of the `layout` or `rootAssociations` field, such as a clone or a migration, moves live only once the next layout or draft write adopts it.",
                         "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
                     },
                     "createdAt": {
@@ -65,7 +65,7 @@
                     },
                     "live": {
                         "type": "boolean",
-                        "description": "Whether the live pointer is on this revision. A system-scope write of the `layout` field, such as a clone or a migration, moves the pointer only when the next layout or draft write adopts it."
+                        "description": "Whether the live pointer is on this revision. A system-scope write of the `layout` or `rootAssociations` field, such as a clone or a migration, moves the pointer only when the next layout or draft write adopts it."
                     },
                     "createdAt": {
                         "type": "string",

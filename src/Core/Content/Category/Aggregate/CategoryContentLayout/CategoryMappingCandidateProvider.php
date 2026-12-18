@@ -16,7 +16,8 @@ use Shopware\Core\Framework\Log\Package;
  * The mapping catalogue for a listing page layout: the category fields an author may bind a mappable element
  * property to.
  *
- * `media` is offered because `CategoryContentLayoutDefinition::getEntityAssociations()` eager-loads it.
+ * `media` declares the `media` association, so a mapping to it lists that association in the layout's root
+ * associations.
  *
  * @internal
  */
@@ -60,6 +61,7 @@ class CategoryMappingCandidateProvider extends AbstractMappingCandidateProvider
                 description: self::SNIPPET_ROOT . '.media.description',
                 group: 'media',
                 valueType: MediaEntity::class,
+                associations: ['media'],
             ),
         ];
     }

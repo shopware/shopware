@@ -32,7 +32,7 @@ class UpdateElementPropertiesTest extends TestCase
     #[TestDox('replaces one property value and carries every other key verbatim, the undeclared storage key included')]
     public function testReplacesOneValueAndCarriesTheRest(): void
     {
-        $tree = new StoredTree([$this->target()]);
+        $tree = new StoredTree([$this->target()], null, []);
 
         $result = (new UpdateElementProperties($this->registry(), 'block-a', ['headline' => 'New'], []))->apply($tree);
 
@@ -48,7 +48,7 @@ class UpdateElementPropertiesTest extends TestCase
     {
         $element = StoredElementBuilder::create(self::TYPE, 'block-a')->build();
 
-        $result = (new UpdateElementProperties($this->registry(), 'block-a', ['columns' => 3], []))->apply(new StoredTree([$element]));
+        $result = (new UpdateElementProperties($this->registry(), 'block-a', ['columns' => 3], []))->apply(new StoredTree([$element], null, []));
 
         static::assertSame(3, $this->propertiesOf($result, 'block-a')['columns']);
     }
@@ -60,7 +60,7 @@ class UpdateElementPropertiesTest extends TestCase
     #[TestDox('writes $_dataName exactly as supplied')]
     public function testWritesATypedLanguageMapAsSupplied(string $key, array $map): void
     {
-        $result = (new UpdateElementProperties($this->registry(), 'block-a', [$key => $map], []))->apply(new StoredTree([$this->target()]));
+        $result = (new UpdateElementProperties($this->registry(), 'block-a', [$key => $map], []))->apply(new StoredTree([$this->target()], null, []));
 
         static::assertSame($map, $this->propertiesOf($result, 'block-a')[$key]);
     }
@@ -90,7 +90,7 @@ class UpdateElementPropertiesTest extends TestCase
     #[TestDox('drops exactly the named property key and leaves every other key in place')]
     public function testRemovesAKey(): void
     {
-        $result = (new UpdateElementProperties($this->registry(), 'block-a', [], ['headline']))->apply(new StoredTree([$this->target()]));
+        $result = (new UpdateElementProperties($this->registry(), 'block-a', [], ['headline']))->apply(new StoredTree([$this->target()], null, []));
 
         static::assertSame(['tag', 'label', 'mediaId'], array_keys($this->propertiesOf($result, 'block-a')));
     }
@@ -98,7 +98,7 @@ class UpdateElementPropertiesTest extends TestCase
     #[TestDox('leaves a removed key with a declared type default absent instead of reseeding it')]
     public function testRemovedDefaultedKeyStaysAbsent(): void
     {
-        $result = (new UpdateElementProperties($this->registry(), 'block-a', [], ['tag']))->apply(new StoredTree([$this->target()]));
+        $result = (new UpdateElementProperties($this->registry(), 'block-a', [], ['tag']))->apply(new StoredTree([$this->target()], null, []));
 
         static::assertArrayNotHasKey('tag', $this->propertiesOf($result, 'block-a'));
     }
@@ -108,7 +108,7 @@ class UpdateElementPropertiesTest extends TestCase
     {
         // The removal gate reads only "declared and primitive", and a translatable property declares `string`,
         // so the op admits it without consulting requiredness; that distinction is drawn above the op.
-        $result = (new UpdateElementProperties($this->registry(), 'block-a', [], ['label']))->apply(new StoredTree([$this->target()]));
+        $result = (new UpdateElementProperties($this->registry(), 'block-a', [], ['label']))->apply(new StoredTree([$this->target()], null, []));
 
         static::assertSame(['headline', 'tag', 'mediaId'], array_keys($this->propertiesOf($result, 'block-a')));
     }
@@ -117,7 +117,7 @@ class UpdateElementPropertiesTest extends TestCase
     public function testReportsTheTargetAsAffectedNotCreated(): void
     {
         $update = new UpdateElementProperties($this->registry(), 'block-a', ['headline' => 'New'], []);
-        $update->apply(new StoredTree([$this->target(), StoredElementBuilder::create(self::TYPE, 'block-b')->build()]));
+        $update->apply(new StoredTree([$this->target(), StoredElementBuilder::create(self::TYPE, 'block-b')->build()], null, []));
 
         static::assertSame(['block-a'], $update->affected());
         static::assertSame([], $update->created());
@@ -133,7 +133,7 @@ class UpdateElementPropertiesTest extends TestCase
             ->withSlot('content', [$child])
             ->build();
 
-        $result = (new UpdateElementProperties($this->registry(), 'block-a', ['headline' => 'New'], []))->apply(new StoredTree([$parent]));
+        $result = (new UpdateElementProperties($this->registry(), 'block-a', ['headline' => 'New'], []))->apply(new StoredTree([$parent], null, []));
 
         $keptChild = $result->roots[0]->slots['content'][0];
         static::assertSame($child, $keptChild);
@@ -146,7 +146,7 @@ class UpdateElementPropertiesTest extends TestCase
         $sibling = StoredElementBuilder::create(self::TYPE, 'block-b')->withProperty('headline', 'Sibling')->build();
 
         $result = (new UpdateElementProperties($this->registry(), 'block-a', ['headline' => 'New'], []))
-            ->apply(new StoredTree([$this->target(), $sibling]));
+            ->apply(new StoredTree([$this->target(), $sibling], null, []));
 
         // Instance identity is deliberately unasserted: the module contract permits a result tree to alias an
         // input subtree by reference, so whether the sibling comes back as the same instance or an equal one is
@@ -157,7 +157,7 @@ class UpdateElementPropertiesTest extends TestCase
     #[TestDox('writes a present null under a non-translatable primitive')]
     public function testWritesAPresentNull(): void
     {
-        $result = (new UpdateElementProperties($this->registry(), 'block-a', ['headline' => null], []))->apply(new StoredTree([$this->target()]));
+        $result = (new UpdateElementProperties($this->registry(), 'block-a', ['headline' => null], []))->apply(new StoredTree([$this->target()], null, []));
 
         $stored = $this->elementOf($result, 'block-a')->property('headline');
         static::assertNotNull($stored, 'the key is present, carrying the null variant');
@@ -168,7 +168,7 @@ class UpdateElementPropertiesTest extends TestCase
     public function testDetachmentChannelsStayEmpty(): void
     {
         $update = new UpdateElementProperties($this->registry(), 'block-a', ['headline' => 'New'], ['tag']);
-        $update->apply(new StoredTree([$this->target()]));
+        $update->apply(new StoredTree([$this->target()], null, []));
 
         static::assertSame([], $update->orphaned());
         static::assertSame([], $update->droppedWiring());
@@ -181,7 +181,7 @@ class UpdateElementPropertiesTest extends TestCase
         $update = new UpdateElementProperties($this->registry(), 'ghost', ['headline' => 'New'], []);
 
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('ghost'));
-        $update->apply(new StoredTree([$this->target()]));
+        $update->apply(new StoredTree([$this->target()], null, []));
     }
 
     #[TestDox('rejects an element whose component is not a registered type with a 400')]
@@ -191,7 +191,7 @@ class UpdateElementPropertiesTest extends TestCase
         $update = new UpdateElementProperties($this->registry(), 'block-a', ['headline' => 'New'], []);
 
         $this->expectExceptionObject(ContentSystemException::mutationUnknownType('Sw:Test:Ghost'));
-        $update->apply(new StoredTree([$element]));
+        $update->apply(new StoredTree([$element], null, []));
     }
 
     /**
@@ -205,7 +205,7 @@ class UpdateElementPropertiesTest extends TestCase
         $update = new UpdateElementProperties($this->registry(), 'block-a', $values, $removeKeys);
 
         $this->expectExceptionObject(ContentSystemException::mutationPropertyUnknown('block-a', $rejectedKey));
-        $update->apply(new StoredTree([$this->target()]));
+        $update->apply(new StoredTree([$this->target()], null, []));
     }
 
     /**
@@ -248,7 +248,7 @@ class UpdateElementPropertiesTest extends TestCase
         $update = new UpdateElementProperties($this->registry(), 'block-a', $values, []);
 
         $this->expectExceptionObject($expected);
-        $update->apply(new StoredTree([$this->target()]));
+        $update->apply(new StoredTree([$this->target()], null, []));
     }
 
     /**
@@ -317,7 +317,7 @@ class UpdateElementPropertiesTest extends TestCase
         $update = new UpdateElementProperties($this->registry(), 'block-a', ['columns' => \INF], []);
 
         try {
-            $update->apply(new StoredTree([$this->target()]));
+            $update->apply(new StoredTree([$this->target()], null, []));
             static::fail('Expected the non-finite float to be rejected.');
         } catch (ContentSystemException $exception) {
             static::assertSame(400, $exception->getStatusCode());
@@ -335,7 +335,7 @@ class UpdateElementPropertiesTest extends TestCase
         $update = new UpdateElementProperties($this->registry(), 'block-a', ['label' => $map], []);
 
         $this->expectExceptionObject(ContentSystemException::mutationPropertyLanguageKeyInvalid('block-a', 'label', $rejectedKey));
-        $update->apply(new StoredTree([$this->target()]));
+        $update->apply(new StoredTree([$this->target()], null, []));
     }
 
     /**
@@ -367,7 +367,7 @@ class UpdateElementPropertiesTest extends TestCase
         $update = new UpdateElementProperties($this->registry(), 'block-a', $values, $removeKeys);
 
         $this->expectExceptionObject($expected);
-        $update->apply(new StoredTree([$this->target()]));
+        $update->apply(new StoredTree([$this->target()], null, []));
     }
 
     /**

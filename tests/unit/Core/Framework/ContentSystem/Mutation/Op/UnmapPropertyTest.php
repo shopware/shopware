@@ -47,7 +47,7 @@ class UnmapPropertyTest extends TestCase
             dataRequirements: ['selectedProduct' => new DataRequirement('selectedProduct', 'entity', new StubLoaderConfig())],
             contextDefinitions: new ContextDefinitions(providers: ['headline' => $provider], consumers: ['text' => $mapped, 'headline' => $other]),
         );
-        $tree = new StoredTree([$element]);
+        $tree = new StoredTree([$element], null, []);
 
         $mutation = new UnmapProperty('element-1', 'text');
         $unmapped = $mutation->apply($tree);
@@ -70,7 +70,7 @@ class UnmapPropertyTest extends TestCase
             'Sw:Text',
             contextDefinitions: new ContextDefinitions(consumers: ['text' => $consumer]),
         );
-        $tree = new StoredTree([$element]);
+        $tree = new StoredTree([$element], null, []);
 
         static::assertSame($tree, (new UnmapProperty('element-1', 'text'))->apply($tree));
     }
@@ -79,6 +79,6 @@ class UnmapPropertyTest extends TestCase
     {
         $this->expectExceptionObject(ContentSystemException::mutationTargetNotFound('missing'));
 
-        (new UnmapProperty('missing', 'text'))->apply(new StoredTree([]));
+        (new UnmapProperty('missing', 'text'))->apply(new StoredTree([], null, []));
     }
 }

@@ -308,7 +308,8 @@ class WiringPlannerTest extends TestCase
     {
         return RenderableLayout::create(
             LayoutReference::create($this->ids->get('layout'), 'Single Root Layout', '1.0'),
-            [$root]
+            [$root],
+            []
         );
     }
 }

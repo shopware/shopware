@@ -19,6 +19,7 @@ use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\Enti
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoaderConfigSerializer;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\LoaderInputs;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\DataRequirement\DataRequirement;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
@@ -198,7 +199,7 @@ class EntityLoaderTest extends TestCase
             $input[$key] = 'product';
         }
 
-        (new EntityLoaderConfigSerializer())->decode($input);
+        (new EntityLoaderConfigSerializer(new RootAssociationPathRule()))->decode($input);
     }
 
     #[TestDox('returns cached result with cache tag when entity is loaded via sales channel repository')]

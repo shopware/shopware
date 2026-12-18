@@ -220,6 +220,7 @@ class StoreApiSeoResolverTest extends TestCase
             'name' => 'store-api-seo-resolver',
             'version' => '1.0.0',
             'rootSource' => 'category',
+            'rootAssociations' => [],
             'layout' => [[
                 'id' => $this->ids->create('content-root'),
                 'component' => 'Sw:Grid:Container',

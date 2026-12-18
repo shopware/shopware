@@ -74,6 +74,7 @@ class LandingPageLayoutDataMappingTest extends TestCase
             'name' => 'landing-page-data-mapping',
             'version' => '1.0.0',
             'rootSource' => 'landing_page',
+            'rootAssociations' => [],
             'layout' => [[
                 'id' => $this->ids->create('root-grid'),
                 'component' => 'Sw:Grid:Container',

@@ -1,4 +1,5 @@
 name: 'Text block'
+rootAssociations: []
 layout:
     not: 'a list'
 description: 'A preset.'

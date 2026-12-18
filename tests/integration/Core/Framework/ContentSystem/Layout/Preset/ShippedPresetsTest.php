@@ -14,6 +14,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Preset\LayoutPresetPayloadCompi
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Loader\YamlLayoutPresetLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Registry\ContentSystemLayoutPresetRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Validation\ContentSystemLayoutPresetValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\LayoutReference;
 use Shopware\Core\Framework\ContentSystem\PlaceholderValues;
 use Shopware\Core\Framework\ContentSystem\RenderableLayout;
@@ -47,6 +48,7 @@ class ShippedPresetsTest extends TestCase
             static::getContainer()->get(LayoutPresetPayloadCompiler::class),
             static::getContainer()->get(ContentSystemLayoutPresetValidator::class),
             $logger,
+            new RootAssociationPathRule(),
         ))->all();
 
         static::assertNotSame([], $presets);
@@ -60,7 +62,7 @@ class ShippedPresetsTest extends TestCase
             static::assertCount(0, $violations, \sprintf('The "%s" preset must be a valid layout: %s', $id, $violations));
 
             $result = static::getContainer()->get(ContentPipeline::class)->load(
-                RenderableLayout::create(LayoutReference::create(Uuid::randomHex(), $id, null), $elements),
+                RenderableLayout::create(LayoutReference::create(Uuid::randomHex(), $id, null), $elements, []),
                 new RenderingSpecification([], PlaceholderValues::from([]), new Request()),
                 new RenderingCacheContext(),
                 RenderingMode::FULL,

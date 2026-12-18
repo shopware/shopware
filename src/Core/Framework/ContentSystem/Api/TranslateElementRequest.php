@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\ContentSystem\Api;
 
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationList;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -15,10 +16,13 @@ final class TranslateElementRequest
 {
     /**
      * @param array<int|string, mixed> $layout
+     * @param list<string> $rootAssociations
      * @param array<array-key, mixed> $values
      */
     public function __construct(
         public readonly string $elementId,
+        #[RootAssociationList]
+        public readonly array $rootAssociations,
         public readonly array $layout = [],
         #[Assert\Count(min: 1)]
         public readonly array $values = [],

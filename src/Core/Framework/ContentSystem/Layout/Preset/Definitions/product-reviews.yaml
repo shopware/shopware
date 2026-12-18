@@ -6,6 +6,7 @@ icon: "regular-star"
 illustration: "preset-product-reviews"
 category: "commerce"
 priority: 100
+rootAssociations: []
 layout:
   - component: Sw:Grid:Container
     properties:

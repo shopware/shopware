@@ -18,6 +18,7 @@ use Shopware\Core\Framework\ContentSystem\Mutation\Op\ReplaceElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\TranslateElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\UnwrapElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\UpdateElementProperties;
+use Shopware\Core\Framework\ContentSystem\Mutation\Op\UpdateRootAssociations;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\WrapElements;
 use Shopware\Core\Framework\ContentSystem\Mutation\PersistedLayoutMutator;
 use Shopware\Core\Framework\ContentSystem\Mutation\PropertyMappingMutationFactory;
@@ -227,6 +228,16 @@ readonly class ContentLayoutMutationController
             $this->propertyMappingMutations->unmap($payload->elementId, $payload->propertyKey),
             $context,
         );
+    }
+
+    #[Route(path: '/api/_action/content-system/layout/{layoutId}/update-root-associations', name: 'api.action.content_system.layout.persisted_update_root_associations', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['content_layout:update']], methods: [Request::METHOD_POST])]
+    public function updateRootAssociations(
+        string $layoutId,
+        #[MapRequestPayload(serializationContext: [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false], validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]
+        ContentLayoutUpdateRootAssociationsRequest $payload,
+        Context $context,
+    ): Response {
+        return $this->respond($layoutId, $payload->target(), new UpdateRootAssociations($payload->add, $payload->remove), $context);
     }
 
     private function respond(string $layoutId, MutationTarget $target, LayoutMutation $mutation, Context $context): JsonResponse

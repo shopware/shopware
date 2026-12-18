@@ -31,6 +31,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevision;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionStore;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\RevisionGraph;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTreeStyleNormalizer;
 use Shopware\Core\Framework\ContentSystem\Validation\LayoutGate;
@@ -100,7 +101,7 @@ class LayoutRevisionServiceTest extends TestCase
                 self::LAYOUT_ID,
                 self::DRAFT_ID,
                 self::HEAD,
-                static fn (): StoredTree => new StoredTree([StoredElementBuilder::create('Sw:Block', 'el')->build()]),
+                static fn (): StoredTree => new StoredTree([StoredElementBuilder::create('Sw:Block', 'el')->build()], null, []),
                 Context::createDefaultContext(),
             ),
             ['draft', 'tree', 'insertRevision', 'graph'],
@@ -243,7 +244,7 @@ class LayoutRevisionServiceTest extends TestCase
                 static fn (): StoredTree => new StoredTree([
                     StoredElementBuilder::create('Sw:Block', 'twin')->build(),
                     StoredElementBuilder::create('Sw:Block', 'twin')->build(),
-                ]),
+                ], null, []),
                 Context::createDefaultContext(),
             ),
         );
@@ -279,7 +280,7 @@ class LayoutRevisionServiceTest extends TestCase
             return EntityWrittenContainerEvent::createWithWrittenEvents([], Context::createDefaultContext(), []);
         });
         $rows = array_map(
-            static fn (string $id): array => ['id' => $id, 'expectedHeadRevisionId' => self::LIVE, 'layout' => new StoredTree([]), 'fields' => []],
+            static fn (string $id): array => ['id' => $id, 'expectedHeadRevisionId' => self::LIVE, 'layout' => new StoredTree([], null, []), 'fields' => []],
             ['first', 'second', 'third'],
         );
 
@@ -321,7 +322,7 @@ class LayoutRevisionServiceTest extends TestCase
         $repository = static::createStub(EntityRepository::class);
         $repository->method('update')->willThrowException((new WriteException())->add($rejection));
         $rows = [
-            ['id' => 'first', 'expectedHeadRevisionId' => self::LIVE, 'layout' => new StoredTree([]), 'fields' => []],
+            ['id' => 'first', 'expectedHeadRevisionId' => self::LIVE, 'layout' => new StoredTree([], null, []), 'fields' => []],
         ];
 
         try {
@@ -348,7 +349,7 @@ class LayoutRevisionServiceTest extends TestCase
             self::LAYOUT_ID,
             self::DRAFT_ID,
             self::HEAD,
-            static fn (): StoredTree => new StoredTree([StoredElementBuilder::create('Sw:Block', 'el')->build()]),
+            static fn (): StoredTree => new StoredTree([StoredElementBuilder::create('Sw:Block', 'el')->build()], null, []),
             Context::createDefaultContext(),
         );
     }
@@ -401,12 +402,12 @@ class LayoutRevisionServiceTest extends TestCase
         $store = static::createStub(LayoutRevisionStore::class);
         $store->method('publication')->willReturn(['revisionId' => self::LIVE, 'current' => true, 'writtenAt' => $now, 'checksum' => '']);
         $store->method('draft')->willReturn(new LayoutDraft(self::DRAFT_ID, 'Draft', self::LIVE, self::HEAD, self::LIVE, 0, $now, null, $now));
-        $store->method('tree')->willReturn([]);
+        $store->method('tree')->willReturn(['layout' => [], 'rootAssociations' => []]);
         $store->method('divergentLayoutChecksum')->willReturn($checksum);
         $store->method('graph')->willReturn(new RevisionGraph([self::LIVE => new LayoutRevision(self::LIVE, null, $now, null)], [], self::LIVE));
-        $store->method('insertRevision')->willReturnCallback(static function (string $layoutId, LayoutRevision $revision, array $tree) use (&$events, &$inserted): void {
+        $store->method('insertRevision')->willReturnCallback(static function (string $layoutId, LayoutRevision $revision, StoredTree $tree) use (&$events, &$inserted): void {
             $events[] = 'insertRevision ' . $revision->id;
-            $inserted[] = ['revision' => $revision, 'tree' => $tree];
+            $inserted[] = ['revision' => $revision, 'tree' => $tree->roots];
         });
         $store->method('adoptLayoutColumn')->willReturnCallback(static function (string $layoutId, string $revisionId, ?string $parentId) use (&$events): void {
             $events[] = 'adoptLayoutColumn ' . $revisionId . ' onto ' . $parentId;
@@ -447,7 +448,7 @@ class LayoutRevisionServiceTest extends TestCase
         $store->method('tree')->willReturnCallback(static function () use ($record): array {
             $record('tree');
 
-            return [];
+            return ['layout' => [], 'rootAssociations' => []];
         });
         $store->method('graph')->willReturnCallback(static function () use ($record, $now): RevisionGraph {
             $record('graph');
@@ -515,7 +516,7 @@ class LayoutRevisionServiceTest extends TestCase
             $rowLock,
             $store,
             new LayoutAdmission(
-                $codec = new StoredTreeCodec(new StoredElementCodec($configProvider)),
+                $codec = new StoredTreeCodec(new StoredElementCodec($configProvider), new RootAssociationPathRule()),
                 new LayoutWriteBoundary(
                     $seeder,
                     new StoredTreeStyleNormalizer(new ElementStyleNormalizer($styleOptions, new BoxSpacingNormalizer())),

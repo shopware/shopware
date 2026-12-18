@@ -24,6 +24,7 @@ function response(layout: ContentElementNode[], affectedElementId: string): Cont
         layout,
         affectedElementIds: [affectedElementId],
         diagnostics: { wellFormed: true, resolvable: true, violations: [] },
+        rootAssociations: [],
         resolutions: {},
         orphaned: [],
         droppedWiring: [],
@@ -40,6 +41,7 @@ function createEditor(elements: ContentElementNode[]) {
         name: 'Edited layout',
         rootSource: 'category',
         layout: elements,
+        rootAssociations: [] as string[],
     });
     const write = deferred<void>();
     const reloaded = { ...layout, layout: cloneDeep(elements) };
@@ -151,7 +153,7 @@ describe('saving while structural draft mutations are pending', () => {
             expect(editor.requestDraftMutation).toHaveBeenNthCalledWith(
                 2,
                 'duplicate',
-                [elements[1]],
+                { layout: [elements[1]], rootAssociations: [] },
                 { elementId: 'remaining' },
                 'category',
             );

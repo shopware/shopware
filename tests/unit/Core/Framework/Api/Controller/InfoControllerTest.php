@@ -160,8 +160,9 @@ class InfoControllerTest extends TestCase
             illustration: 'content-text',
             nameSnippet: 'plugin.preset.name',
             descriptionSnippet: 'plugin.preset.description',
+            rootAssociations: [],
         );
-        $legacyPreset = new ContentSystemLayoutPresetSpecification('Sw:Legacy', 'Legacy', null, null, []);
+        $legacyPreset = new ContentSystemLayoutPresetSpecification('Sw:Legacy', 'Legacy', null, null, [], []);
         $registry = static::createStub(AbstractContentSystemLayoutPresetRegistry::class);
         $registry->method('all')->willReturn(['Sw:TextBlock' => $preset, 'Sw:Legacy' => $legacyPreset]);
 
@@ -220,8 +221,8 @@ class InfoControllerTest extends TestCase
         $unrestrictedPayload = [['id' => 'unrestricted-root']];
         $presetRegistry = static::createStub(AbstractContentSystemLayoutPresetRegistry::class);
         $presetRegistry->method('all')->willReturn([
-            'Test:Restricted' => new ContentSystemLayoutPresetSpecification('Test:Restricted', 'Restricted', null, null, $restrictedPayload),
-            'Test:Unrestricted' => new ContentSystemLayoutPresetSpecification('Test:Unrestricted', 'Unrestricted', null, null, $unrestrictedPayload),
+            'Test:Restricted' => new ContentSystemLayoutPresetSpecification('Test:Restricted', 'Restricted', null, null, $restrictedPayload, ['manufacturer']),
+            'Test:Unrestricted' => new ContentSystemLayoutPresetSpecification('Test:Unrestricted', 'Unrestricted', null, null, $unrestrictedPayload, []),
         ]);
 
         $decoder = static::createStub(DraftLayoutDecoder::class);
@@ -247,6 +248,7 @@ class InfoControllerTest extends TestCase
             'category' => null,
             'priority' => 0,
             'payload' => $restrictedPayload,
+            'rootAssociations' => ['manufacturer'],
             'defaultBindingRootSources' => ['category', 'product'],
         ], $data['presets'][0]);
         static::assertArrayHasKey('defaultBindingRootSources', $data['presets'][1]);
@@ -324,6 +326,7 @@ class InfoControllerTest extends TestCase
                     'compatibleTypes' => ['string'],
                     'inlineMappable' => true,
                     'contextType' => 'single',
+                    'associations' => [],
                     'labelTranslations' => [],
                     'descriptionTranslations' => [],
                     'canonicalToken' => '{{map:category.name}}',

@@ -208,7 +208,7 @@ class CategoryMediaMappingCacheInvalidationTest extends TestCase
     {
         $id = Uuid::randomHex();
         static::getContainer()->get('content_layout.repository')->create([[
-            'id' => $id, 'name' => 'Media dependency ' . $id, 'version' => '1.0.0', 'rootSource' => 'category',
+            'id' => $id, 'name' => 'Media dependency ' . $id, 'version' => '1.0.0', 'rootSource' => 'category', 'rootAssociations' => ['media'],
             'layout' => [['id' => Uuid::randomHex(), 'component' => 'Sw:Grid:Container', 'slots' => ['content' => [$element]]]],
         ]], Context::createDefaultContext());
 

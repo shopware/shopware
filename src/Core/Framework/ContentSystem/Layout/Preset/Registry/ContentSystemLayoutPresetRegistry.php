@@ -7,7 +7,9 @@ use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\LayoutPresetPayloadCompiler;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Loader\AbstractContentSystemLayoutPresetLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Specification\ContentSystemLayoutPresetSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Preset\Specification\Dto\LayoutPresetSpecificationDto;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Validation\ContentSystemLayoutPresetValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 
@@ -25,6 +27,7 @@ class ContentSystemLayoutPresetRegistry extends AbstractContentSystemLayoutPrese
         private readonly LayoutPresetPayloadCompiler $compiler,
         private readonly ContentSystemLayoutPresetValidator $validator,
         private readonly LoggerInterface $logger,
+        private readonly RootAssociationPathRule $rootAssociationPathRule,
     ) {
     }
 
@@ -68,6 +71,7 @@ class ContentSystemLayoutPresetRegistry extends AbstractContentSystemLayoutPrese
                 $dto->description,
                 $dto->icon,
                 $this->compiler->compile($dto->layout, $dtos, [$id]),
+                $this->rootAssociations($dto),
                 $dto->category,
                 $dto->priority,
                 $dto->illustration,
@@ -91,5 +95,22 @@ class ContentSystemLayoutPresetRegistry extends AbstractContentSystemLayoutPrese
     public function get(string $id): ContentSystemLayoutPresetSpecification
     {
         return $this->all()[$id] ?? throw ContentSystemException::layoutPresetNotFound($id);
+    }
+
+    /**
+     * Every loader validates the declaration's shape, so a value that is not a list of association paths here is a
+     * loader that skipped that validation.
+     *
+     * @return list<non-empty-string>
+     */
+    private function rootAssociations(LayoutPresetSpecificationDto $dto): array
+    {
+        $rootAssociations = $dto->rootAssociations;
+
+        if (!$this->rootAssociationPathRule->isValidList($rootAssociations)) {
+            throw ContentSystemException::invalidFieldValueType('rootAssociations', 'list of association paths', get_debug_type($rootAssociations));
+        }
+
+        return $rootAssociations;
     }
 }

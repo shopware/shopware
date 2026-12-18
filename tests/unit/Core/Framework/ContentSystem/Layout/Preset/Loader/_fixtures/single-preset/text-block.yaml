@@ -1,4 +1,5 @@
 name: 'Text block'
+rootAssociations: []
 layout: []
 description: 'A preset.'
 icon: regular-circle

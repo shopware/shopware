@@ -179,6 +179,7 @@ class LandingPageControllerTest extends TestCase
             'id' => $this->ids->create('content-layout'),
             'name' => 'Landing campaign',
             'rootSource' => 'landing_page',
+            'rootAssociations' => [],
             'version' => '1.0.0',
             'layout' => [[
                 'id' => $this->ids->create('content-root'),

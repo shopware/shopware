@@ -59,6 +59,7 @@ class BindingAttributionPersistenceTest extends TestCase
             'name' => 'raw-scaffold-' . $layoutId,
             'version' => '1.0.0',
             'rootSource' => 'none',
+            'rootAssociations' => [],
             'layout' => [['id' => $elementId, 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []]],
         ]], $context);
 
@@ -78,6 +79,7 @@ class BindingAttributionPersistenceTest extends TestCase
             'name' => 'bound-element-' . $layoutId,
             'version' => '1.0.0',
             'rootSource' => 'none',
+            'rootAssociations' => [],
             'layout' => [$this->boundImageElement($elementId)],
         ]], $context);
 
@@ -100,6 +102,7 @@ class BindingAttributionPersistenceTest extends TestCase
             'name' => 'reconcile-dal-' . $layoutId,
             'version' => '1.0.0',
             'rootSource' => 'none',
+            'rootAssociations' => [],
             'layout' => [$this->boundImageElement($elementId)],
         ]], $context);
 
@@ -134,6 +137,7 @@ class BindingAttributionPersistenceTest extends TestCase
             'name' => 'reconcile-write-route-' . $layoutId,
             'version' => '1.0.0',
             'rootSource' => 'none',
+            'rootAssociations' => [],
             'layout' => [$this->boundImageElement($elementId)],
         ]], $context);
 
@@ -141,6 +145,7 @@ class BindingAttributionPersistenceTest extends TestCase
             'id' => $layoutId,
             'expectedHeadRevisionId' => static::getContainer()->get(LayoutRevisionService::class)->liveRevisionId($layoutId),
             'layout' => [$this->boundImageElement($elementId, 'somethingElse')],
+            'rootAssociations' => [],
         ]]]);
 
         $response = $this->getBrowser()->getResponse();
@@ -167,6 +172,7 @@ class BindingAttributionPersistenceTest extends TestCase
             'name' => 'reconcile-dangling-' . $layoutId,
             'version' => '1.0.0',
             'rootSource' => 'none',
+            'rootAssociations' => [],
             'layout' => [$this->boundImageElement($elementId, specificationId: 'app:GhostApp:removed-binding')],
         ]], $context);
 
@@ -194,6 +200,7 @@ class BindingAttributionPersistenceTest extends TestCase
             'name' => 'reconcile-unrequired-' . $layoutId,
             'version' => '1.0.0',
             'rootSource' => 'none',
+            'rootAssociations' => [],
             'layout' => [$element],
         ]], Context::createDefaultContext());
 
@@ -233,6 +240,7 @@ class BindingAttributionPersistenceTest extends TestCase
                 'name' => 'malformed-domain-loader-config-' . $layoutId,
                 'version' => '1.0.0',
                 'rootSource' => 'none',
+                'rootAssociations' => [],
                 'layout' => [$element],
             ]], $context);
             static::fail('Expected the write to reject the malformed domain-loader config.');
@@ -260,6 +268,7 @@ class BindingAttributionPersistenceTest extends TestCase
             'name' => 'reconcile-nested-' . $layoutId,
             'version' => '1.0.0',
             'rootSource' => 'none',
+            'rootAssociations' => [],
             'layout' => [[
                 'id' => $parentId,
                 'component' => TestElementTypeLoader::RESOLVABLE,

@@ -6,13 +6,17 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
+use Shopware\Core\Framework\ContentSystem\Layout\Field\RootAssociationListField;
 use Shopware\Core\Framework\ContentSystem\Layout\Field\StoredElementListField;
+use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Immutable;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\RestrictDelete;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
@@ -59,6 +63,15 @@ class ContentLayoutDefinitionTest extends TestCase
         static::assertTrue($rootSource->is(ApiAware::class));
         static::assertTrue($rootSource->is(Required::class));
         static::assertTrue($rootSource->is(Immutable::class));
+
+        $rootAssociations = $fields->get('rootAssociations');
+        static::assertInstanceOf(RootAssociationListField::class, $rootAssociations);
+        static::assertSame(ContentLayoutDefinition::ROOT_ASSOCIATIONS_FIELD, $rootAssociations->getStorageName());
+        static::assertTrue($rootAssociations->is(ApiAware::class));
+        static::assertTrue($rootAssociations->is(Required::class));
+        $writeProtection = $rootAssociations->getFlag(WriteProtected::class);
+        static::assertInstanceOf(WriteProtected::class, $writeProtection);
+        static::assertSame([LayoutRevisionService::WRITE_SCOPE, Context::SYSTEM_SCOPE], $writeProtection->getAllowedScopes());
 
         $productAssociation = $fields->get('productContentLayouts');
         static::assertInstanceOf(OneToManyAssociationField::class, $productAssociation);

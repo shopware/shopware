@@ -1,0 +1,6 @@
+name: 'Unresolvable association'
+description: 'A preset.'
+icon: regular-circle
+rootAssociations:
+  - noSuchAssociation.media
+layout: []

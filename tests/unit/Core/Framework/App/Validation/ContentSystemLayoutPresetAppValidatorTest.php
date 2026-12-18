@@ -65,7 +65,7 @@ class ContentSystemLayoutPresetAppValidatorTest extends TestCase
     {
         $loader = static::createStub(YamlLayoutPresetLoader::class);
         $loader->method('loadDtosFromDirectory')->willReturn([
-            'TestApp:Hero' => new LayoutPresetSpecificationDto('Hero', 'A preset.', 'regular-box', [['preset' => 'Sw:ProductReviewz']]),
+            'TestApp:Hero' => new LayoutPresetSpecificationDto('Hero', 'A preset.', 'regular-box', [['preset' => 'Sw:ProductReviewz']], []),
         ]);
 
         $validator = new ContentSystemLayoutPresetAppValidator(new ContentSystemLayoutPresetAppLoader($loader, static::createStub(DatabaseLayoutPresetLoader::class), new ContentSystemLayoutPresetValidator()));

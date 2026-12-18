@@ -53,8 +53,8 @@ readonly class PersistedLayoutMutator
         $edited = $this->revisions->edit(
             $layoutId,
             $expectedHeadRevisionId,
-            function (array $live) use ($layoutId, $mutation, $context, &$run): StoredTree {
-                $run = $this->run($layoutId, $mutation, $live, $context);
+            function (array $live, array $rootAssociations) use ($layoutId, $mutation, $context, &$run): StoredTree {
+                $run = $this->run($layoutId, $mutation, $live, $rootAssociations, $context);
 
                 return $run['result']->layout;
             },
@@ -64,7 +64,7 @@ readonly class PersistedLayoutMutator
 
         \assert($run !== null);
 
-        return new LiveMutationResult($this->stored($run, $edited['layout']), $edited['revisionId']);
+        return new LiveMutationResult($this->stored($run, $edited['layout'], $edited['rootAssociations']), $edited['revisionId']);
     }
 
     /**
@@ -80,8 +80,8 @@ readonly class PersistedLayoutMutator
             $layoutId,
             $draftId,
             $expectedHeadRevisionId,
-            function (array $head) use ($layoutId, $mutation, $context, &$run): StoredTree {
-                $run = $this->run($layoutId, $mutation, $head, $context);
+            function (array $head, array $rootAssociations) use ($layoutId, $mutation, $context, &$run): StoredTree {
+                $run = $this->run($layoutId, $mutation, $head, $rootAssociations, $context);
 
                 return $run['result']->layout;
             },
@@ -90,7 +90,7 @@ readonly class PersistedLayoutMutator
 
         \assert($run !== null);
 
-        return new DraftMutationResult($this->stored($run, $appended['layout']), $appended['draft']);
+        return new DraftMutationResult($this->stored($run, $appended['layout'], $appended['rootAssociations']), $appended['draft']);
     }
 
     /**
@@ -110,16 +110,17 @@ readonly class PersistedLayoutMutator
 
     /**
      * @param list<StoredElement> $tree
+     * @param list<string> $rootAssociations
      *
      * @return array{result: MutationResult, rootSource: ?string, rootContext: list<ProvidedContext>|null}
      */
-    private function run(string $layoutId, LayoutMutation $mutation, array $tree, Context $context): array
+    private function run(string $layoutId, LayoutMutation $mutation, array $tree, array $rootAssociations, Context $context): array
     {
         $rootSource = $this->load($layoutId, $context)->getRootSource();
         $rootContext = $this->rootSourceRegistry->resolveGated($rootSource, $context);
 
         return [
-            'result' => $this->pipeline->run($mutation, new StoredTree($tree, $rootSource), $rootContext),
+            'result' => $this->pipeline->run($mutation, new StoredTree($tree, $rootSource, $rootAssociations), $rootContext),
             'rootSource' => $rootSource,
             'rootContext' => $rootContext,
         ];
@@ -128,13 +129,13 @@ readonly class PersistedLayoutMutator
     /**
      * @param array{result: MutationResult, rootSource: ?string, rootContext: list<ProvidedContext>|null} $run
      * @param list<StoredElement> $stored
+     * @param list<string> $rootAssociations
      */
-    private function stored(array $run, array $stored): MutationResult
+    private function stored(array $run, array $stored, array $rootAssociations): MutationResult
     {
-        return $run['result']->withStoredLayout(
-            new StoredTree($stored, $run['rootSource']),
-            $this->diagnostics->analyze($stored, $run['rootContext'], $run['rootSource']),
-        );
+        $layout = new StoredTree($stored, $run['rootSource'], $rootAssociations);
+
+        return $run['result']->withStoredLayout($layout, $this->diagnostics->analyze($layout, $run['rootContext']));
     }
 
     private function load(string $layoutId, Context $context): ContentLayoutEntity

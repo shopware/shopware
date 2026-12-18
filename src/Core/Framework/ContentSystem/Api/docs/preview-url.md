@@ -17,6 +17,7 @@ The `ContentPreviewRequest` envelope:
 | Field | Required | Notes |
 |---|---|---|
 | `layout` | yes | Raw element-tree array; decoded through the same path as a stored layout (`Layout/Codec/StoredElementCodec::decode()`). |
+| `rootAssociations` | yes | The association paths the page entity is loaded with, relative to the entity behind the root source of `entityType`, such as `manufacturer.media`. Only the shape is checked (`Layout/RootAssociation/RootAssociationList`): a list of paths of one or more non-empty segments joined by `.`. A path that does not resolve is carried and loads nothing. The token keeps the list, so the opened URL renders with it ([automatic data loading](../../Adapter/docs/automatic-data-loading.md)). |
 | `entityType` | yes | One of the `content-system-entity-types.json` values; selected by exact match, never as a URL segment. |
 | `entityId` | yes | Id of the entity to hydrate against; the entity must exist. |
 | `salesChannelId` | yes | Sales channel whose context is synthesized for rendering. |
@@ -45,6 +46,7 @@ Malformed requests and layouts are rejected with `400 Bad Request` (`ContentSyst
 | Layout has any intrinsic-scope error `LayoutDiagnostics` reports | 400 | `elementTypesInvalid` (via `DraftLayoutChecker`, which surfaces every intrinsic-scope error from `LayoutDiagnostics`; the message carries the violation, not its code) |
 | Collective validation fails or a per-file/per-row load step raises the matching `*_LOAD_FAILED` code for the element-type or style-option registry | 500 | `ELEMENT_TYPE_LOAD_FAILED` or `STYLE_OPTION_LOAD_FAILED` propagates from the registry read |
 | Data-loader source not registered | 500 | `ContentSystemException::dataLoaderNotRegistered`, thrown while resolving the loader for a source (`DataLoaderProvider`), outside any loader's `load()` |
+| A non-empty `rootAssociations` while the specification of `entityType` has no page requirement named after its root source and loaded by `EntityLoader` | 500 | `rootAssociationsWithoutEntityRequirement` (`CONTENT_SYSTEM__ROOT_ASSOCIATIONS_WITHOUT_ENTITY_REQUIREMENT`), thrown by `ContentPipeline::load()`; no token is stored |
 | Non-degradable hydration fault (`\TypeError`, a database failure, any exception outside `ShopwareHttpException`) | 500 | propagates through `load()` by design |
 | Invalid sales channel id | 404 / 412 | `SalesChannelException` (not a `ContentSystemException`) |
 | Inline mapping exceeds 1 MiB per property or 4 MiB per render | 500 | `inlineMappingExpansionTooLarge` (`CONTENT_SYSTEM__INLINE_MAPPING_EXPANSION_TOO_LARGE`); no token is stored |

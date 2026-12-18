@@ -23,6 +23,7 @@ The optional `rootSource` selects a registered source through `Adapter/RootSourc
       "acceptsContext": {}
     }
   ],
+  "rootAssociations": ["manufacturer.media"],
   "rootSource": "product"
 }
 ```
@@ -30,6 +31,7 @@ The optional `rootSource` selects a registered source through `Adapter/RootSourc
 | Field        | Required | Notes                                                                                                                                                                                                                         |
 |--------------|----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `layout`     | no       | Raw element-tree array; decoded through the same path as a stored layout (`Layout/Codec/StoredElementCodec::decode()`). Defaults to an empty tree when omitted.                                                          |
+| `rootAssociations` | yes | The draft layout's list of association paths, relative to the root source's entity. Each path is one or more non-empty segments joined by `.`; a missing list or a malformed path is rejected with 400. No path is checked for resolvability. Diagnostics compare each mapping's needed associations against the list and report `missing_root_association` (see [mapping findings](diagnose-response.md#mapping-findings)). |
 | `rootSource` | no       | The root source whose context the draft is checked against: an entity type (a value from `content-system-entity-types.json`), a section key (an id of kind `section` from `GET /api/_info/content-system-root-sources.json`), or `none`. Resolved through `Adapter/RootSourceRegistry`. An unknown non-empty value is rejected with 400 (`unknownRootSource`). |
 
 ## Errors

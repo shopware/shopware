@@ -44,6 +44,7 @@ trait ContentLayoutFixtureBehaviour
             'name' => $name,
             'version' => $version,
             'rootSource' => $rootSource,
+            'rootAssociations' => [],
             'layout' => $tree,
         ]], Context::createDefaultContext());
     }

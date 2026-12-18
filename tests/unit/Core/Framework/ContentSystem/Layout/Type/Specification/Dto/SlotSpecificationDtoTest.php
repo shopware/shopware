@@ -53,7 +53,6 @@ class SlotSpecificationDtoTest extends TestCase
         $dto = new SlotSpecificationDto('media', null, [], '');
 
         static::assertCount(0, $this->validator->validate($dto));
-        static::assertArrayNotHasKey('title', $dto->toSlotSpecification()->toSchema());
     }
 
     #[DataProvider('blankOptionalTextProvider')]

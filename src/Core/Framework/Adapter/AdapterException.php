@@ -21,6 +21,22 @@ use Twig\Source;
 #[Package('checkout')]
 class AdapterException extends HttpException
 {
+    /**
+     * @internal
+     */
+    final public const SECRET_STORE_INVALID_KEY = 'FRAMEWORK__SECRET_STORE_INVALID_KEY';
+    /**
+     * @internal
+     */
+    final public const SECRET_STORE_AUTHENTICATION_FAILED = 'FRAMEWORK__SECRET_STORE_AUTHENTICATION_FAILED';
+    /**
+     * @internal
+     */
+    final public const SECRET_STORE_INVALID_IDENTIFIER = 'FRAMEWORK__SECRET_STORE_INVALID_IDENTIFIER';
+    /**
+     * @internal
+     */
+    final public const SECRET_STORE_ENCRYPTION_UNAVAILABLE = 'FRAMEWORK__SECRET_STORE_ENCRYPTION_UNAVAILABLE';
     public const UNEXPECTED_TWIG_EXPRESSION = 'FRAMEWORK__UNEXPECTED_TWIG_EXPRESSION';
     public const MISSING_EXTENDING_TWIG_TEMPLATE = 'FRAMEWORK__MISSING_EXTENDING_TWIG_TEMPLATE';
     public const TEMPLATE_SCOPE_DEFINITION_ERROR = 'FRAMEWORK__TEMPLATE_SCOPE_DEFINITION_ERROR';
@@ -170,6 +186,38 @@ class AdapterException extends HttpException
                 'connectionName' => $connectionName,
             ],
         );
+    }
+
+    /**
+     * @internal
+     */
+    public static function invalidSecretKey(): self
+    {
+        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, self::SECRET_STORE_INVALID_KEY, 'Secret store keys must each contain at least 32 bytes.');
+    }
+
+    /**
+     * @internal
+     */
+    public static function secretAuthenticationFailed(): self
+    {
+        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, self::SECRET_STORE_AUTHENTICATION_FAILED, 'Secret store authentication failed. Check the configured keys and stored data.');
+    }
+
+    /**
+     * @internal
+     */
+    public static function invalidSecretIdentifier(): self
+    {
+        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, self::SECRET_STORE_INVALID_IDENTIFIER, 'Secret purpose and owner must each contain 1 to 128 ASCII letters, digits, dots, underscores, colons or hyphens.');
+    }
+
+    /**
+     * @internal
+     */
+    public static function secretEncryptionUnavailable(): self
+    {
+        return new self(Response::HTTP_INTERNAL_SERVER_ERROR, self::SECRET_STORE_ENCRYPTION_UNAVAILABLE, 'The secret store requires the PHP sodium extension with XChaCha20-Poly1305 support.');
     }
 
     public static function invalidAssetUrl(InvalidArgumentException $previous): self

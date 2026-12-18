@@ -25,6 +25,9 @@ use Shopware\Core\Framework\Adapter\Kernel\EnvIntOrNullProcessor;
 use Shopware\Core\Framework\Adapter\Kernel\HttpCacheKernel;
 use Shopware\Core\Framework\Adapter\Kernel\HttpKernel;
 use Shopware\Core\Framework\Adapter\Redis\RedisConnectionProvider;
+use Shopware\Core\Framework\Adapter\SecretStore\RotateSecretsCommand;
+use Shopware\Core\Framework\Adapter\SecretStore\SecretCipher;
+use Shopware\Core\Framework\Adapter\SecretStore\SecretStore;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Adapter\Storage\MySQLKeyValueStorage;
 use Shopware\Core\Framework\Adapter\Translation\ConstraintViolationTranslator;
@@ -178,6 +181,7 @@ use Twig\Extra\Intl\IntlExtension;
 use Twig\Extra\String\StringExtension;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service_closure;
@@ -186,6 +190,8 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     $parameters = $containerConfigurator->parameters();
+    $parameters->set('env(SHOPWARE_ENCRYPTION_KEY)', env('APP_SECRET'));
+    $parameters->set('env(SHOPWARE_PREVIOUS_ENCRYPTION_KEY)', null);
 
     $parameters->set('shopware.slug.config', [
         'regexp' => '/([^A-Za-z0-9\.]|-)+/',
@@ -1010,6 +1016,22 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('request_stack'),
         ]);
+
+    $services->set(SecretCipher::class)
+        ->args([env('SHOPWARE_ENCRYPTION_KEY')]);
+    $services->set(SecretStore::class)
+        ->args([service(Connection::class), service(SecretCipher::class)]);
+
+    $rotationCipher = inline_service(SecretCipher::class)
+        ->factory([SecretCipher::class, 'createForRotation'])
+        ->args([
+            env('SHOPWARE_ENCRYPTION_KEY'),
+            env('SHOPWARE_PREVIOUS_ENCRYPTION_KEY'),
+            env('APP_SECRET'),
+        ]);
+    $services->set(RotateSecretsCommand::class)
+        ->args([inline_service(SecretStore::class)->args([service(Connection::class), $rotationCipher])])
+        ->tag('console.command');
 
     $services->set(AbstractKeyValueStorage::class, MySQLKeyValueStorage::class)
         ->public()

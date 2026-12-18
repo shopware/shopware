@@ -43,6 +43,12 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Entity loaded events contain a shared entity once
+
+When several loaded entities reference the same to-one association, for example many order line items of one order, the DAL assigns them one shared object.
+The `*.loaded` events now contain such an entity once instead of once per reference, and the entities below it are collected once.
+Before, a read of many line items with a deep association tree on their shared order could spend most of its time collecting the events.
+
 ### `SalesChannelApiTestBehaviour` creates its customers without running flows
 
 Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.

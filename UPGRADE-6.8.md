@@ -1867,6 +1867,7 @@ A privilege that not every call needs is declared on the attribute:
 #[McpToolRequires('media:create')]
 #[McpToolRequires('product:update', whenArgument: 'productId')]
 #[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
 #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
 ```
 

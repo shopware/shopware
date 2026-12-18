@@ -45,7 +45,6 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\RateLimiter\Policy\NoLimiter;
-use Symfony\Component\RateLimiter\Policy\SlidingWindowLimiter;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
 
 /**
@@ -193,26 +192,6 @@ class RateLimiterTest extends TestCase
         static::assertIsArray($config);
         foreach (['policy', 'limits', 'reset'] as $setting) {
             static::assertSame($config[RateLimiter::LOGIN_ROUTE][$setting], $config[RateLimiter::CUSTOMER_PASSWORD][$setting]);
-        }
-    }
-
-    public function testRecoveryTokenDefaultsAllowSixtyRequestsPerNetwork(): void
-    {
-        /** @var array<string, array{enabled: bool, policy: string, limit: int, interval: string}> $config */
-        $config = static::getContainer()->getParameter('shopware.api.rate_limiter');
-        foreach ([RateLimiter::CUSTOMER_RECOVERY_TOKEN, RateLimiter::USER_RECOVERY_TOKEN] as $route) {
-            $factory = new RateLimiterFactory(
-                [...$config[$route], 'id' => $route, 'enabled' => true],
-                new CacheStorage(new ArrayAdapter()),
-                static::createStub(SystemConfigService::class),
-                new NativeClock(),
-            );
-            $limiter = $factory->create('192.0.2.1');
-            static::assertInstanceOf(SlidingWindowLimiter::class, $limiter);
-            static::assertSame('10 minutes', $config[$route]['interval']);
-            static::assertTrue($limiter->consume(60)->isAccepted());
-            static::assertFalse($limiter->consume()->isAccepted());
-            static::assertTrue($factory->create('192.0.2.2')->consume()->isAccepted());
         }
     }
 

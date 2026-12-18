@@ -181,6 +181,7 @@ use Twig\Extra\Intl\IntlExtension;
 use Twig\Extra\String\StringExtension;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service_closure;
@@ -190,6 +191,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
 return static function (ContainerConfigurator $containerConfigurator): void {
     $parameters = $containerConfigurator->parameters();
     $parameters->set('env(SHOPWARE_ENCRYPTION_KEY)', null);
+    $parameters->set('env(SHOPWARE_PREVIOUS_ENCRYPTION_KEY)', null);
 
     $parameters->set('shopware.slug.config', [
         'regexp' => '/([^A-Za-z0-9\.]|-)+/',
@@ -1016,16 +1018,20 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ]);
 
     $services->set(SecretCipher::class)
+        ->args([env('APP_SECRET'), env('SHOPWARE_ENCRYPTION_KEY')]);
+    $services->set(SecretStore::class)
+        ->args([service(Connection::class), service(SecretCipher::class)]);
+
+    $rotationCipher = inline_service(SecretCipher::class)
+        ->factory([SecretCipher::class, 'forRotation'])
         ->args([
             env('APP_SECRET'),
             env('SHOPWARE_ENCRYPTION_KEY'),
-            env('default::SHOPWARE_PREVIOUS_ENCRYPTION_KEY'),
+            env('SHOPWARE_PREVIOUS_ENCRYPTION_KEY'),
             env('default::SHOPWARE_PREVIOUS_APP_SECRET'),
         ]);
-    $services->set(SecretStore::class)
-        ->args([service(Connection::class), service(SecretCipher::class)]);
     $services->set(RotateSecretsCommand::class)
-        ->args([service(SecretStore::class)])
+        ->args([inline_service(SecretStore::class)->args([service(Connection::class), $rotationCipher])])
         ->tag('console.command');
 
     $services->set(AbstractKeyValueStorage::class, MySQLKeyValueStorage::class)

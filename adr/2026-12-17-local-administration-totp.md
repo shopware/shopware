@@ -43,11 +43,15 @@ Recovery codes are outside this decision.
 ## Consequences
 
 Keep both the database and encryption keys available.
-Normal store rotation re-encrypts the same seed and preserves the phone pairing.
+[Secret store rotation](2026-12-17-encrypted-secret-store.md#rotating-the-encryption-key) re-encrypts the same seed and preserves the phone pairing.
+Supply `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only to the rotation command when replacing a dedicated key.
+
 The 6.6 backport writes authenticated ciphertext bound to the user and purpose under a key derived directly from APP_SECRET.
 Its table and migration timestamp match this version.
 When reading a legacy value, decrypt with the current or previous application secret, write it to the encrypted store and clear the legacy value under the same lock.
-Keep the old application secret available as SHOPWARE_PREVIOUS_APP_SECRET until all legacy rows have migrated or been reset.
+The rotation command processes only values already in the secret store.
+If `APP_SECRET` is unchanged, the importer needs no additional configuration.
+If it changed, keep the 6.6 value available to the application as `SHOPWARE_PREVIOUS_APP_SECRET` until all legacy values have migrated or been reset.
 A missing key or corrupt ciphertext must fail closed.
 
 Upgrade directly to a release containing this grant.

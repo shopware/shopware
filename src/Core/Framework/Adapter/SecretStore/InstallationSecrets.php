@@ -14,7 +14,7 @@ final class InstallationSecrets
     {
         if (is_file($path)) {
             // Preserve key material verbatim, including references and the fallback on legacy installations.
-            preg_match_all('/^(?:export\s+)?(?:SHOPWARE_(?:ENCRYPTION_KEY|PREVIOUS_ENCRYPTION_KEY|PREVIOUS_APP_SECRET)|APP_SECRET)=.*$/m', (string) file_get_contents($path), $matches);
+            preg_match_all('/^(?:export\s+)?(?:SHOPWARE_(?:ENCRYPTION_KEY|PREVIOUS_APP_SECRET)|APP_SECRET)=.*$/m', (string) file_get_contents($path), $matches);
             if ($matches[0] !== []) {
                 $keys = implode(\PHP_EOL, $matches[0]) . \PHP_EOL;
 

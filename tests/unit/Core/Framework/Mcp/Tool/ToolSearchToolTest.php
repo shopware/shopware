@@ -54,6 +54,29 @@ class ToolSearchToolTest extends TestCase
         static::assertStringContainsString('Before you call it', $data->meta['usage'], 'clients that call only advertised tools refuse a call made before the toolset is enabled');
     }
 
+    public function testEmptyResultCarriesNoUsageHint(): void
+    {
+        $tool = new ToolSearchTool($this->registry(), new ToolSearch());
+
+        $data = $tool('xylophone');
+
+        static::assertSame([], $data->data);
+        static::assertArrayNotHasKey('usage', $data->meta, 'a hint to enable a toolset costs the model two useless steps when nothing matched');
+    }
+
+    public function testStatelessEmptyResultCarriesNoUsageHint(): void
+    {
+        $requestStack = new RequestStack();
+        $requestStack->push(self::statelessRequest('tools/call'));
+
+        $tool = new ToolSearchTool($this->registry(), new ToolSearch(), null, $this->toolsetRegistry(), $requestStack);
+
+        $data = $tool('xylophone', 20);
+
+        static::assertSame([], $data->data);
+        static::assertArrayNotHasKey('usage', $data->meta);
+    }
+
     public function testHandshakeResultNamesNoToolset(): void
     {
         $requestStack = new RequestStack();

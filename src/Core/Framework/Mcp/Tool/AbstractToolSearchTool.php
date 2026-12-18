@@ -104,7 +104,8 @@ abstract class AbstractToolSearchTool extends McpToolResponse
             'totalCandidates' => \count($tools),
         ];
 
-        $usage = $stateless ? $this->statelessUsageHint() : $this->usageHint();
+        // A hint how to call a matched tool only sends the model on useless steps when nothing matched.
+        $usage = $results === [] ? null : ($stateless ? $this->statelessUsageHint() : $this->usageHint());
         if ($usage !== null) {
             $meta['usage'] = $usage;
         }
@@ -114,8 +115,8 @@ abstract class AbstractToolSearchTool extends McpToolResponse
 
     /**
      * Optional guidance appended to the search result telling the model how to make a matched
-     * tool callable when the client cannot invoke it directly from the inline result. Null when
-     * the scope has no progressive disclosure (e.g. Store API advertises all tools).
+     * tool callable when the client cannot invoke it directly from the inline result. Only added
+     * when the search matched a tool. Null when the scope has no progressive disclosure.
      */
     protected function usageHint(): ?string
     {

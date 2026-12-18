@@ -471,7 +471,11 @@ function discoverUpgradeProjects(
 }
 
 /** The folders named via --extension, resolved against the project root, or why they cannot be upgraded. */
-function resolveExtensionRoots(projectRoot: string, paths: string[]): { roots: string[] } | { diagnostics: string[] } {
+function resolveExtensionRoots(
+    projectRoot: string,
+    administrationRoot: string,
+    paths: string[],
+): { roots: string[] } | { diagnostics: string[] } {
     const missing = paths.filter(
         (entry) => !fs.statSync(path.resolve(projectRoot, entry), { throwIfNoEntry: false })?.isDirectory(),
     );
@@ -480,23 +484,31 @@ function resolveExtensionRoots(projectRoot: string, paths: string[]): { roots: s
         return { diagnostics: missing.map((entry) => `--extension names no folder: ${entry}`) };
     }
 
-    // The same folder given twice, or once through a symlink, is upgraded once.
-    const roots = [
-        ...new Map(
-            paths.map((entry) => {
-                const root = path.resolve(projectRoot, entry);
+    // The same folder given twice, or once through a symlink, is upgraded once, under the path given first.
+    const byCanonicalPath = new Map<string, string>();
 
-                return [canonicalizePath(root), root];
-            }),
-        ).values(),
-    ];
+    for (const entry of paths) {
+        const root = path.resolve(projectRoot, entry);
+        const canonical = canonicalizePath(root);
+
+        if (!byCanonicalPath.has(canonical)) {
+            byCanonicalPath.set(canonical, root);
+        }
+    }
+
+    const roots = [...byCanonicalPath.values()];
+    // A shop root, or any folder around the Administration, is not one extension.
+    const aroundAdministration = roots
+        .filter((root) => isWithin(canonicalizePath(administrationRoot), canonicalizePath(root)))
+        .map((root) => `--extension folder ${root} contains the Administration. Name the folder of one extension.`);
     const overlaps = roots.flatMap((outer) =>
         roots
             .filter((inner) => inner !== outer && isWithin(canonicalizePath(inner), canonicalizePath(outer)))
             .map((inner) => `--extension folders overlap: ${outer} contains ${inner}. Name each extension once.`),
     );
+    const diagnostics = [...aroundAdministration, ...overlaps];
 
-    return overlaps.length > 0 ? { diagnostics: overlaps } : { roots };
+    return diagnostics.length > 0 ? { diagnostics } : { roots };
 }
 
 /** The extensions in the folders named via --extension; a folder without Administration sources is reported as skipped. */
@@ -542,7 +554,7 @@ export async function upgradeExtensions(options: UpgradeExtensionsOptions): Prom
     let discovered: ExtensionToolingProject[];
 
     if (extensionPaths.length > 0) {
-        const resolved = resolveExtensionRoots(projectRoot, extensionPaths);
+        const resolved = resolveExtensionRoots(projectRoot, administrationRoot, extensionPaths);
 
         if ('diagnostics' in resolved) {
             return { ...result, fatalDiagnostics: resolved.diagnostics, exitCode: 1 };

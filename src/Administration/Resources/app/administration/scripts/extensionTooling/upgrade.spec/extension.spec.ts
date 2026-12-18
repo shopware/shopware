@@ -47,6 +47,7 @@ describe('scripts/extensionTooling/upgrade --extension', () => {
             writeFile(path.join(root, 'src/B2B/QuoteManagement', ADMIN_SOURCE, 'main.js'), 'export {};');
             writeFile(path.join(root, 'node_modules/acme/src', ADMIN_SOURCE, 'main.js'), 'export {};');
             writeFile(path.join(root, 'vendor/acme/plugin/src', ADMIN_SOURCE, 'main.js'), 'export {};');
+            writeFile(path.join(root, 'tests/fixtures', ADMIN_SOURCE, 'main.js'), 'export {};');
 
             const bundles = extensionBundles(root);
 
@@ -72,6 +73,16 @@ describe('scripts/extensionTooling/upgrade --extension', () => {
                 basePath: path.relative(projectRoot, root).split(path.sep).join('/'),
             });
             expect(projects[0].targets).toHaveLength(2);
+        });
+
+        it('finds the sources of an app in the folder itself', () => {
+            const root = path.join(outside, 'AcmeApp');
+
+            writeFile(path.join(root, ADMIN_SOURCE, 'main.js'), 'export {};');
+
+            expect(extensionBundles(root)).toEqual([
+                { technicalName: 'AcmeApp', basePath: root, administration: { path: ADMIN_SOURCE } },
+            ]);
         });
 
         it('keeps sources out that leave the named folder through a symlink', () => {
@@ -145,6 +156,23 @@ describe('scripts/extensionTooling/upgrade --extension', () => {
         ).toContain('<mt-button');
     });
 
+    it('upgrades a folder once when it is named twice or through a symlink', async () => {
+        const plugin = path.join(projectRoot, 'custom/plugins/AcmeUpgrade');
+        const alias = path.join(outside, 'AcmeAlias');
+
+        fs.symlinkSync(plugin, alias, 'dir');
+
+        const result = await upgradeExtensions({
+            projectRoot,
+            administrationRoot,
+            extensions: ['custom/plugins/AcmeUpgrade', plugin, alias],
+        });
+
+        expect(result.fatalDiagnostics).toEqual([]);
+        expect(result.extensionPaths).toEqual(['custom/plugins/AcmeUpgrade']);
+        expect(result.extensions.map((extension) => extension.name)).toEqual(['AcmeUpgrade']);
+    });
+
     it('reports a folder without Administration sources as skipped', async () => {
         writeComposer(path.join(outside, 'AcmeBackendOnly'), 'Acme\\AcmeBackendOnly');
 
@@ -163,7 +191,7 @@ describe('scripts/extensionTooling/upgrade --extension', () => {
         ]);
     });
 
-    it('refuses folders that do not exist or lie inside each other', async () => {
+    it('refuses folders that do not exist, lie inside each other or hold the Administration', async () => {
         const missing = await upgradeExtensions({
             projectRoot,
             administrationRoot,
@@ -185,5 +213,12 @@ describe('scripts/extensionTooling/upgrade --extension', () => {
             `--extension folders overlap: ${plugin} contains ${plugin}/src. Name each extension once.`,
         ]);
         expect(overlapping.extensions).toEqual([]);
+
+        const shop = await upgradeExtensions({ projectRoot, administrationRoot, extensions: ['.'] });
+
+        expect(shop.exitCode).toBe(1);
+        expect(shop.fatalDiagnostics).toEqual([
+            `--extension folder ${projectRoot} contains the Administration. Name the folder of one extension.`,
+        ]);
     });
 });

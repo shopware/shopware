@@ -58,9 +58,9 @@ function extensionTechnicalName(extensionRoot: string): string {
 
 /**
  * The bundles of an extension folder, found the way var/plugins.json would list them: one per Administration
- * source root below the folder, so a package of several bundles fits too. The bundle in the folder itself or in
- * its `src/` is the plugin and carries the plugin class name, because a CI checkout folder is rarely named like
- * the plugin. Any other bundle is named after its own folder.
+ * source root in the folder itself (an app) or below its `src/` (a plugin, or a package of several bundles).
+ * The bundle in the folder itself or in its `src/` is the plugin and carries the plugin class name, because a
+ * CI checkout folder is rarely named like the plugin. Any other bundle is named after its own folder.
  *
  * @example
  * extensionBundles('/dev/swag-paypal');
@@ -70,7 +70,7 @@ export function extensionBundles(extensionRoot: string): BundleConfig[] {
     const root = path.resolve(extensionRoot);
     const pluginName = extensionTechnicalName(root);
 
-    return globSync('**/Resources/app/administration/src/', {
+    return globSync('{Resources,src/**/Resources}/app/administration/src/', {
         cwd: root,
         ignore: ['**/node_modules/**', '**/vendor/**'],
     })

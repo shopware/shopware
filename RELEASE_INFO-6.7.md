@@ -587,12 +587,9 @@ In the tabbed layout of 6.8, the mixin writes the search term into the route, wh
 
 ### SFC migration converts components registered with their options
 
-`--with=sfc-migration` of `administration:upgrade-extensions` and `codemod:sfc-migration` now also convert components whose `index.js` registers them with their options, `Component.register('swag-foo', { … })`.
-Before, they were not found, and an extension registering all its components this way got no change and no message.
-With `--replace-originals`, `codemod:sfc-migration` turns such a call into `Shopware.Component.register('swag-foo', () => import('./swag-foo.vue'))`.
-It keeps the `index.js` instead when the file also runs code at plugin boot, for example `import './store';` or `const store = Shopware.Store.register(…);`.
-An import with bindings is moved into the `.vue` file, so check the result if such a module registers something as it loads.
-`administration:upgrade-extensions` now lists the registered components the codemod did not convert under "Needs manual work", with the reason.
+`codemod:sfc-migration` and `--with=sfc-migration` of `administration:upgrade-extensions` now also convert components registered with an options object, `Component.register('swag-foo', { … })`.
+With `--replace-originals`, `codemod:sfc-migration` replaces such a call with a lazy registration of the `.vue` file, unless the `index.js` runs other code at plugin boot.
+`administration:upgrade-extensions` lists the components it did not convert under "Needs manual work".
 
 ## Storefront
 

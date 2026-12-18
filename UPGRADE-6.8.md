@@ -98,6 +98,12 @@ The `@experimental` annotations on the v2 surface were removed. The classes list
 
 The shared document classes moved into `Shopware\Core\Checkout\DocumentV2` with 6.7.16.0 (see "Shared document classes moved to `DocumentV2`" in `UPGRADE-6.7.md`). Their previous class names and service IDs remained available as aliases throughout 6.8 and were removed with 6.9.
 
+## Product indexing batch-size constant removed
+
+`ProductIndexer::UPDATE_IDS_CHUNK_SIZE` was removed.
+Use `ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE` for the default of 500, or inject `shopware.dal.indexing_batch_size` for the configured batch size.
+The deprecated constant retained the legacy value of 50 throughout 6.7.
+
 ## State machine actions enforce a single destination per source state
 
 A state machine action now maps to exactly one destination state per source state:
@@ -564,6 +570,14 @@ If your plugin, app, or integration relied on reading custom top-level keys from
 ## Changed returned status code for `/store-api/document/download/` when no documents are found
 
 The Store API route `/store-api/document/download` returns now a standard Shopware domain exception with status code `404` and the code `DOCUMENT_FILETYPE_UNAVAILABLE` when the document has no generated document with the requested mime type, instead of returning a `204` status code.
+
+## Search requests without `limit` report the full `total`
+
+A Store API or Admin API search request without `limit` and without `total-count-mode` was cut off at `shopware.api.store.max_limit` (Store API) or `shopware.api.max_limit` (Admin API), and `total` was the number of returned entities.
+Such a request now uses the `exact` total count mode: `total` is the number of all entities that match the request's filters and search term, for example the addresses of `/store-api/account/list-address`.
+Counting costs an additional count query when the result reaches the max limit.
+If your client does not need the total, send `"total-count-mode": "none"` to keep the previous behaviour.
+Requests that send `limit` or `total-count-mode` are unchanged.
 
 ## Removal of `/api/_info/queue.json` endpoint
 
@@ -1359,6 +1373,12 @@ Contribute API schema through the bundle schema JSON files under `Resources/Sche
 The class `Shopware\Core\System\Snippet\SnippetValidator` is now marked as internal and is supposed to be used for internal purposes only.
 Use on own risk as it may change without prior notice.
 
+## CheapestPriceContainer became final
+
+`Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer` became final and remains public for direct use.
+Do not subclass it: PHP serialization stores the concrete class name in `product.cheapest_price`, so a persisted plugin subclass cannot be restored as a usable container after its class is removed.
+Plugins with persisted subclasses must stop writing them and regenerate affected cheapest-price data with the standard product indexer while those classes are still available, before removing them.
+
 ## Persistent search configuration cache removed
 
 `CachedSearchConfigLoader` was deprecated and is removed in 6.8.
@@ -1846,6 +1866,7 @@ A privilege that not every call needs is declared on the attribute:
 
 A condition reads an argument the call leaves out with the PHP default of the `__invoke()` parameter, as the tool receives it.
 So `exceptDryRun` skips the privilege by default only for `bool $dryRun = true`.
+A condition that names an argument the tool method does not have, for example a misspelled `whenArgument`, fails the container build.
 
 App tools are checked against `<required-privileges>` of their `mcp.xml` as well.
 An integration whose role lacks one of them can no longer call the tool.
@@ -2249,8 +2270,8 @@ Overrides must no longer hide content based on it.
 
 ## Legacy rule condition components are removed
 
-The rule builder condition components `sw-condition-line-item-in-category`, `sw-condition-line-item-purchase-price` and `sw-condition-is-net-select` were removed.
-The core renders `cartLineItemInCategory` and `cartLineItemPurchasePrice` with `sw-condition-generic-line-item`, configured by `Rule::getConfig()` of the PHP rule.
+The rule builder condition components `sw-condition-line-item-in-category`, `sw-condition-line-item-purchase-price`, `sw-condition-time-range` and `sw-condition-is-net-select` were removed.
+The core renders `cartLineItemInCategory` and `cartLineItemPurchasePrice` with `sw-condition-generic-line-item` and `timeRange` with `sw-condition-generic`, configured by `Rule::getConfig()` of the PHP rule.
 Since 6.7.13.0 `cartLineItemPurchasePrice` stores `type` (`gross` or `net`) instead of `isNet`.
 
 Extensions that extend or override these components, render `<sw-condition-is-net-select>` or register them with `ruleConditionDataProviderService.addCondition(type, { component })` must use `sw-condition-generic-line-item` for line item conditions and `sw-condition-generic` otherwise, and describe their fields in `Rule::getConfig()`.

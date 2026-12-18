@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\DependencyInjection\CompilerPass;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Schema\ToolAnnotations;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpToolAnalysisCompilerPass;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpToolAttributeReader;
@@ -210,6 +211,93 @@ class McpToolAnalysisCompilerPassTest extends TestCase
             $container->getParameter('shopware.mcp.tool_names'),
             'a class without #[McpTool] is no tool',
         );
+    }
+
+    public function testAToolWithoutANameGetsTheNameTheSdkGivesIt(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestNameLessTool::class);
+        $def->addTag('mcp.tool', ['method' => '__invoke']);
+        $container->setDefinition('tool.name-less', $def);
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        static::assertSame(['McpAnalysisTestNameLessTool'], $container->getParameter('shopware.mcp.tool_names'));
+        static::assertSame(
+            ['McpAnalysisTestNameLessTool' => [['privilege' => 'system_config:read', 'entityParam' => null, 'operations' => [], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null]]],
+            $container->getParameter('shopware.mcp.tool_privilege_rules'),
+            'the SDK names an invokable tool without a name after its class, so its privileges are enforced under that name',
+        );
+    }
+
+    public function testEveryToolOnAMethodGetsThePrivilegesItsClassDeclares(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestMethodLevelTools::class);
+        $def->addTag('mcp.tool', ['method' => 'listOrders']);
+        $def->addTag('mcp.tool', ['method' => 'exportOrders']);
+        $container->setDefinition('tool.method-level', $def);
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        $rules = [
+            ['privilege' => 'order:read', 'entityParam' => null, 'operations' => [], 'whenArgument' => null, 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null],
+            ['privilege' => 'order:update', 'entityParam' => null, 'operations' => [], 'whenArgument' => 'orderId', 'whenArgumentEquals' => null, 'exceptDryRun' => false, 'recordsArgument' => null],
+        ];
+
+        static::assertSame(['my-analysis-method-tool', 'exportOrders'], $container->getParameter('shopware.mcp.tool_names'));
+        static::assertSame(
+            ['my-analysis-method-tool' => $rules, 'exportOrders' => $rules],
+            $container->getParameter('shopware.mcp.tool_privilege_rules'),
+            'a tool without a name on a method is named after the method, like the SDK names it',
+        );
+        static::assertSame(
+            ['my-analysis-method-tool' => ['orderId' => 'abc']],
+            $container->getParameter('shopware.mcp.tool_argument_defaults'),
+            'the defaults are read from the method the tool runs',
+        );
+    }
+
+    /**
+     * @param class-string $class
+     */
+    #[DataProvider('toolsNamingAnUnknownArgument')]
+    public function testAConditionNamingAnArgumentTheToolDoesNotHaveFailsTheBuild(string $class, string $toolName, string $argument): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition($class);
+        $def->addTag('mcp.tool');
+        $container->setDefinition('tool.typo', $def);
+
+        $this->expectExceptionObject(DependencyInjectionException::unknownMcpToolPrivilegeArgument($toolName, '__invoke', $argument));
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+    }
+
+    /**
+     * @return iterable<string, array{class-string, string, string}>
+     */
+    public static function toolsNamingAnUnknownArgument(): iterable
+    {
+        yield 'whenArgument' => [McpAnalysisTestWhenArgumentTypoTool::class, 'my-analysis-when-argument-typo-tool', 'prodcutId'];
+        yield 'recordsArgument' => [McpAnalysisTestRecordsArgumentTypoTool::class, 'my-analysis-records-argument-typo-tool', 'paylaod'];
+        yield 'exceptDryRun without a dryRun argument' => [McpAnalysisTestExceptDryRunWithoutDryRunTool::class, 'my-analysis-except-dry-run-tool', 'dryRun'];
+    }
+
+    public function testAConditionNamingAnArgumentOnlyAnotherMethodHasFailsTheBuild(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestMethodLevelTools::class);
+        $def->addTag('mcp.tool', ['method' => 'withoutOrderId']);
+        $container->setDefinition('tool.method-level', $def);
+
+        $this->expectExceptionObject(DependencyInjectionException::unknownMcpToolPrivilegeArgument('my-analysis-method-tool-without-order-id', 'withoutOrderId', 'orderId'));
+
+        (new McpToolAnalysisCompilerPass())->process($container);
     }
 
     public function testToolPrivilegeRulesAreEmptyWithoutPrivileges(): void
@@ -614,7 +702,85 @@ class McpAnalysisTestDefaultedPrivilegeTool extends McpToolResponse
 #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
 class McpAnalysisTestConditionalPrivilegeTool extends McpToolResponse
 {
+    public function __invoke(string $action, bool $dryRun, string $entity, string $payload): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(description: 'tool without a name')]
+#[McpToolRequires('system_config:read')]
+class McpAnalysisTestNameLessTool extends McpToolResponse
+{
     public function __invoke(): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpToolRequires('order:read')]
+#[McpToolRequires('order:update', whenArgument: 'orderId')]
+class McpAnalysisTestMethodLevelTools extends McpToolResponse
+{
+    #[McpTool(name: 'my-analysis-method-tool', description: 'tool on a method')]
+    public function listOrders(string $orderId = 'abc'): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+
+    #[McpTool(description: 'tool without a name on a method')]
+    public function exportOrders(?string $orderId = null): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+
+    #[McpTool(name: 'my-analysis-method-tool-without-order-id', description: 'tool on a method without the argument a rule reads')]
+    public function withoutOrderId(): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-when-argument-typo-tool', description: 'tool whose condition names an unknown argument')]
+#[McpToolRequires('product:update', whenArgument: 'prodcutId')]
+class McpAnalysisTestWhenArgumentTypoTool extends McpToolResponse
+{
+    public function __invoke(?string $productId = null): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-records-argument-typo-tool', description: 'tool whose records argument is unknown')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'paylaod')]
+class McpAnalysisTestRecordsArgumentTypoTool extends McpToolResponse
+{
+    public function __invoke(string $entity, string $payload): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-except-dry-run-tool', description: 'tool that skips a privilege on a dry run it does not have')]
+#[McpToolRequires('order:update', exceptDryRun: true)]
+class McpAnalysisTestExceptDryRunWithoutDryRunTool extends McpToolResponse
+{
+    public function __invoke(string $orderId): McpToolResult
     {
         return McpToolResult::success([]);
     }

@@ -5,7 +5,7 @@
 API report of component `sw-settings-services-dashboard-banner` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-settings-services-dashboard-banner  private  ts  [private]
+component sw-settings-services-dashboard-banner  private  ts  [deprecated tag:v6.8.0] [private]
   registered src/module/sw-settings-services/index.ts  [private]
   source src/module/sw-settings-services/component/sw-settings-services-dashboard-banner/index.ts  [private]
   template src/module/sw-settings-services/component/sw-settings-services-dashboard-banner/sw-settings-services-dashboard-banner.html.twig  [private]

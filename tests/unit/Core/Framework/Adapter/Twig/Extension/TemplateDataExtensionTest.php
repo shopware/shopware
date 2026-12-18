@@ -121,6 +121,7 @@ class TemplateDataExtensionTest extends TestCase
      */
     public function testLegacyControllerGlobalsAreRemovedWithV69(): void
     {
+        Feature::registerFeature('v6.8.0.0');
         Feature::registerFeature('v6.9.0.0', ['default' => true]);
 
         $request = new Request(attributes: [

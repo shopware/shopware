@@ -36,7 +36,7 @@ describe('plugin/google-analytics/events/select-item.event', () => {
     const shirt = { id: 'product-1', name: 'Shirt', brand: 'Acme', price: 19.99, sku: 'SW10000', variant: 'Red, L' };
     const mug = { id: 'product-2', name: 'Mug', price: 4.99, sku: 'SW10001' };
 
-    test('supportsContext every route', () => {
+    test('is supported on every route', () => {
         expect(selectItemEvent.supportsContext()).toBe(true);
     });
 

@@ -8,6 +8,7 @@ describe('plugin/google-analytics/analytics-event', () => {
     });
 
     afterEach(() => {
+        delete window.debug;
         jest.clearAllMocks();
     });
 
@@ -20,7 +21,10 @@ describe('plugin/google-analytics/analytics-event', () => {
         warnSpy.mockRestore();
     });
 
-    test('the deprecated supports answers with supportsContext and the active route', () => {
+    test('calling supports directly warns and forwards the active route to supportsContext', () => {
+        const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        window.debug = true;
+
         class RouteEvent extends AnalyticsEvent {
             supportsContext({ activeRoute }) {
                 return activeRoute === 'frontend.detail.page';
@@ -29,6 +33,7 @@ describe('plugin/google-analytics/analytics-event', () => {
 
         expect(new RouteEvent().supports('product', 'index', 'frontend.detail.page')).toBe(true);
         expect(new RouteEvent().supports('product', 'index', 'frontend.home.page')).toBe(false);
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringMatching(/^\[Deprecated\].*supportsContext/));
     });
 
     test('pushes an event through gtag for a Google tag', () => {

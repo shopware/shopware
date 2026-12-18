@@ -21,7 +21,6 @@ import ViewCartEvent from 'src/plugin/google-analytics/events/view-cart.event';
 import ViewItemEvent from 'src/plugin/google-analytics/events/view-item.event';
 import ViewItemListEvent from 'src/plugin/google-analytics/events/view-item-list.event';
 import ViewSearchResultsEvent from 'src/plugin/google-analytics/events/view-search-results';
-import AnalyticsEvent from 'src/plugin/google-analytics/analytics-event';
 import Plugin from 'src/plugin-system/plugin.class';
 
 /**
@@ -115,7 +114,7 @@ export default class GoogleAnalyticsPlugin extends Plugin
      */
     _isSupported(event) {
         // @deprecated tag:v6.9.0 - Only `supportsContext` will be called.
-        if (event.supports !== AnalyticsEvent.prototype.supports) {
+        if (typeof event.supports === 'function' && event.supports !== event.constructor?._defaultSupports) {
             Feature.triggerDeprecationOrThrow(
                 'v6.9.0.0',
                 `Method 'supports(controllerName, actionName, activeRoute)' of \`${event.constructor.name}\` is deprecated, override 'supportsContext({ activeRoute })' instead.`,

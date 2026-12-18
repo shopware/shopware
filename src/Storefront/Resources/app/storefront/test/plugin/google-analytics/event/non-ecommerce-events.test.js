@@ -235,7 +235,7 @@ describe('plugin/google-analytics/events without ecommerce data', () => {
         expect(window.gtag).not.toHaveBeenCalled();
     });
 
-    test('the deprecated checkout_progress supportsContext only the cart page', () => {
+    test('the deprecated checkout_progress is only supported on the cart page', () => {
         const event = new CheckoutProgressEvent();
 
         expect(event.supportsContext({ activeRoute: 'frontend.checkout.cart.page' })).toBe(true);

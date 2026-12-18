@@ -7,44 +7,73 @@ tags: [authentication, mfa, administration]
 
 ## Context
 
-A local Administration password can be reused by anyone who learns it.
-Administrators also need a safe way to recover when a phone is lost.
-An existing SSO provider can have its own authentication methods and proof format.
+A data breach in an unrelated application can expose a local Administration user's password if they reuse it across both systems.
+Even if the password is strong, an attacker who obtains it can sign in to Shopware with all of the user's permissions.
+
+An attacker can also brute-force a weak password through repeated login attempts.
+Rate limits slow down guessing, but a leaked password can work on the first attempt.
 
 ## Decision
 
-Enforce the second factor inside the local OAuth password grant after password verification and before issuing tokens.
-The Administration keeps credentials only for the pending request sequence and repeats the password grant with the same scope.
-Sensitive actions use the same flow with the user-verified scope.
-SSO, integrations and API access keys have independent authentication lifecycles.
-A future SSO adapter must verify the provider's proof and timestamp before contributing to MFA policy.
+Local Administration users can enable multi-factor authentication (MFA) by pairing an authenticator app with their account.
+Once enrolled, they must enter a time-based one-time password (TOTP) from the app on every local password login.
+The app generates codes offline, so users can sign in without relying on a separate delivery service.
 
-OTPHP implements [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238).
-Use six digits and a 30-second step, accepting at most one step either side.
-Lock the user through issuance and consume each accepted step once.
-Apply the OAuth throttles and an account-level cooldown after five failed codes.
-Keep the pending secret separate for ten minutes and require the current factor before replacement.
-Generate the QR locally and show the setup key only while enrolling.
-Bind a random setup ticket to the user and retain only its digest.
-Clear the old refresh tokens and authorization codes and advance the existing bearer revocation timestamp when a factor changes.
+### Login and sensitive actions
 
-Another administrator must reauthenticate within five minutes to reset the factor.
-An operator can use `bin/console user:reset-mfa USERNAME`.
-Verify the user's identity independently before handing over the 15-minute one-time ticket via a private channel.
-The next password login requires this ticket and successful enrollment.
-An expired or interrupted reset needs a fresh ticket.
-Log enrollment and resets with identifiers only.
-Recovery codes are outside this decision.
+Shopware checks the second factor in the OAuth password grant after verifying the password and before issuing tokens.
+This also protects accounts when a client calls the token endpoint directly.
+The Administration keeps the credentials only while the challenge is pending and repeats the grant with the code and the original scope.
+Sensitive actions follow the same flow with the `user-verified` scope.
 
 ![Local second factor challenge](assets/administration-mfa-login.png)
+
+Shopware uses OTPHP's implementation of [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238) with six-digit codes and 30-second time steps.
+To allow for clock differences, Shopware accepts the current step and one step on either side.
+Shopware locks the user row until token issuance and records the last accepted step so concurrent requests cannot reuse a code.
+In addition to the OAuth rate limits, five failed codes trigger a five-minute cooldown for the account.
+
+### Enrollment and replacement
+
+Users start enrollment in their profile.
+Shopware generates the QR code locally and shows the setup key only during enrollment.
+It stores the pending secret separately and gives the user ten minutes to confirm it with a code from the app.
+A random setup ticket ties the confirmation to the user, and Shopware stores only its digest.
+Replacing an existing authenticator also requires a code from the current app.
 
 ![Enrollment status in the user list](assets/administration-mfa-users.png)
 
 ## Consequences
 
+### Recovery after losing an authenticator
+
+Once a user enables MFA, losing access to the authenticator can lock them out even if they still know their password.
+Allowing the password alone to reset the authenticator would let an attacker with a leaked password bypass MFA.
+
+Another administrator can reset the authenticator if they have reauthenticated in the last five minutes.
+If no other administrator is available, an operator can run `bin/console user:reset-mfa USERNAME`.
+Both paths issue a single-use ticket valid for 15 minutes.
+The administrator or operator must verify the user's identity independently and deliver the ticket through a private channel.
+At the next login, the user must enter their password and the ticket, then confirm a code from the new authenticator before Shopware issues tokens.
+If the ticket expires or the user abandons setup, they need a new ticket.
+This flow provides assisted recovery without issuing recovery codes.
+
+### Sessions and secret storage
+
+When a user enrolls, replaces or resets an authenticator, Shopware deletes existing refresh tokens and authorization codes and advances the bearer token revocation timestamp.
+Shopware logs enrollment and reset events using identifiers only.
+
 Keep both the database and encryption keys available.
 [Secret store rotation](2026-12-17-encrypted-secret-store.md#rotating-the-encryption-key) re-encrypts the same seed and preserves the phone pairing.
 Supply `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only to the rotation command when replacing a dedicated key.
+
+### Single sign-on and other login methods
+
+The TOTP check applies only to the local password grant.
+Integrations and API access keys keep their existing authentication flows.
+
+Single sign-on (SSO) providers decide how to authenticate their users.
+To count an SSO login toward a future MFA requirement, Shopware must validate the provider's proof of which factors it verified and when.
 
 ## Upgrading from 6.6
 

@@ -104,9 +104,19 @@ class RootAssociationsMutationTest extends TestCase
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'insert-element', [
             'type' => TestElementTypeLoader::RESOLVABLE,
+            'rootSource' => 'category',
         ]);
 
-        $this->body(Response::HTTP_BAD_REQUEST);
+        $body = $this->body(Response::HTTP_BAD_REQUEST);
+        static::assertStringContainsString('rootAssociations:', $body['errors'][0]['meta']['previous'][0]['detail'] ?? '');
+
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'insert-element', [
+            'rootAssociations' => [],
+            'type' => TestElementTypeLoader::RESOLVABLE,
+            'rootSource' => 'category',
+        ]);
+
+        $this->body(Response::HTTP_OK);
     }
 
     #[TestDox('carries a listed path that does not resolve through an unrelated draft mutation')]
@@ -119,6 +129,37 @@ class RootAssociationsMutationTest extends TestCase
         ]);
 
         static::assertSame(['vendor'], $this->body(Response::HTTP_OK)['rootAssociations']);
+    }
+
+    #[TestDox('keeps the list through a replace-element that carries a mapping over and still diagnoses the mapping as missing its association')]
+    public function testDraftReplaceKeepsTheListAndDiagnosesACarriedMapping(): void
+    {
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'replace-element', [
+            'rootAssociations' => [],
+            'rootSource' => 'product',
+            'layout' => [$this->mappedGallery('mapped')],
+            'elementId' => 'mapped',
+            'newType' => 'Sw:Media:Gallery',
+        ]);
+        $body = $this->body(Response::HTTP_OK);
+
+        static::assertSame([], $body['rootAssociations']);
+        $this->assertMissingRootAssociationWarning($body, 'mapped');
+    }
+
+    #[TestDox('keeps the list through an attach-element whose subtree carries a mapping and still diagnoses the mapping as missing its association')]
+    public function testDraftAttachKeepsTheListAndDiagnosesACarriedMapping(): void
+    {
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'attach-element', [
+            'rootAssociations' => [],
+            'rootSource' => 'product',
+            'layout' => [$this->element('block-a')],
+            'element' => $this->mappedGallery('incoming'),
+        ]);
+        $body = $this->body(Response::HTTP_OK);
+
+        static::assertSame([], $body['rootAssociations']);
+        $this->assertMissingRootAssociationWarning($body, $body['affectedElementIds'][0]);
     }
 
     #[TestDox('refuses a draft envelope whose rootAssociations list holds a malformed path')]
@@ -335,6 +376,44 @@ class RootAssociationsMutationTest extends TestCase
             'UPDATE `content_layout_revision` SET `root_associations` = :rootAssociations WHERE `id` = :id',
             ['rootAssociations' => $encoded, 'id' => Uuid::fromHexToBytes($this->revisions()->liveRevisionId($layoutId))]
         );
+    }
+
+    /**
+     * A gallery whose `mediaItems` property is mapped to the product's media, which needs the `media.media`
+     * association.
+     *
+     * @return array<string, mixed>
+     */
+    private function mappedGallery(string $id): array
+    {
+        return [
+            'id' => $id,
+            'component' => 'Sw:Media:Gallery',
+            'properties' => ['mediaIds' => [Uuid::randomHex()]],
+            'dataRequirements' => [
+                'mediaItems' => ['source' => 'entity_collection', 'config' => ['entity' => 'media', 'property' => 'mediaIds']],
+            ],
+            'acceptsContext' => [
+                'mediaItems' => ['type' => 'collection', 'required' => false, 'scope' => 'root', 'source' => ['type' => 'root', 'id' => 'product', 'path' => 'media']],
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function assertMissingRootAssociationWarning(array $body, string $elementId): void
+    {
+        $warnings = array_values(array_filter(
+            $body['diagnostics']['violations'],
+            static fn (array $violation): bool => $violation['code'] === 'missing_root_association',
+        ));
+
+        static::assertCount(1, $warnings);
+        static::assertSame('warning', $warnings[0]['severity']);
+        static::assertSame($elementId, $warnings[0]['elementId']);
+        static::assertSame('mediaItems', $warnings[0]['key']);
+        static::assertSame('Mapping "product.media" needs the root associations "media.media", which the layout does not list.', $warnings[0]['message']);
     }
 
     /**

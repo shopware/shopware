@@ -39,10 +39,7 @@ interface IssuePayload {
 const MAX_TESTS_PER_DOMAIN = 40;
 const UNROUTED_LABEL = 'needs manual routing';
 
-// Package key → domain label. KEEP IN SYNC with the canonical catalogue in
-// .agents/skills/sw-triage/references/DOMAINS.md (also mirrored by
-// .github/bin/js/validate-sw-triage-output.ts). Keys that map to no label
-// there (innovation, buyers-experience) intentionally stay unrouted here.
+// Package key to domain label; keys without a label (innovation, buyers-experience) stay unrouted
 const PACKAGE_LABELS: Record<string, string> = {
     framework: 'domain/framework',
     'fundamentals@framework': 'domain/framework',
@@ -76,8 +73,7 @@ function parseAttributes(tag: string): Record<string, string> {
     return attributes;
 }
 
-// PHPUnit prefixes the failure text with the "Class::test" identifier line;
-// the first line after that is the actual message.
+// PHPUnit starts the failure text with the "Class::test" line, the message follows
 function firstMessageLine(failureText: string): string {
     const lines = failureText
         .split('\n')
@@ -92,7 +88,7 @@ function firstMessageLine(failureText: string): string {
     return message.length > 200 ? `${message.slice(0, 200)}…` : message;
 }
 
-// junit.xml testcases report absolute runner paths; reduce to repo-relative.
+// junit.xml names absolute runner paths, make them relative to the repository
 function toRepoRelative(file: string): string {
     const match = file.match(/(?:^|\/)((?:tests|src)\/.*)$/);
     return match ? match[1] : file;
@@ -124,19 +120,13 @@ export function parseJUnitReport(xml: string): FailedTest[] {
     return failures;
 }
 
-/**
- * jest-junit reports carry no file attribute and duplicate the describe chain into both
- * classname and name; the testsuite name is the root describe title. The spec file is
- * recovered from the failure stack trace, falling back to the suite title when it is a
- * component path by convention.
- */
+/** jest-junit reports name no file: take the spec file from the failure stack trace, else from a path-like suite title. */
 export function parseJestJUnitReport(xml: string, appRoot: string): FailedTest[] {
     const failures: FailedTest[] = [];
 
     for (const suite of xml.matchAll(/<testsuite\b([^>]*)>([\s\S]*?)<\/testsuite>/g)) {
         const suiteName = parseAttributes(suite[1])['name'] ?? 'unknown';
-        // any stack trace in the suite names the spec file; a path-like suite title is the
-        // component directory by convention — either carries the routing @sw-package marker
+        // The spec file from a stack trace, or a path-like suite title: both carry the @sw-package marker
         const suiteSpecFile = suite[2].match(/[^\s():]+\.spec\.[jt]s/)?.[0];
         const suiteFile = suiteSpecFile
             ? toRepoRelative(suiteSpecFile)
@@ -176,7 +166,7 @@ function tryReadPackageKey(file: string): string | null {
     }
 }
 
-// Dominant package key among the PHP/JS/TS files of one directory (non-recursive).
+// The most frequent package key among the PHP, JS and TS files of one directory, not recursive
 function dominantPackageKey(directory: string): string | null {
     let entries;
     try {
@@ -229,8 +219,7 @@ export function resolvePackageKey(testFile: string, repoRoot: string): string | 
         return dominantPackageKey(join(repoRoot, dirname(testFile)));
     }
 
-    // tests/{integration,unit}/ mirrors src/, tests/migration/<Bundle>/ mirrors
-    // src/<Bundle>/Migration/ — fall back to the mirrored directory.
+    // Fall back to the mirrored src directory: tests/{integration,unit}/ mirror src/, tests/migration/<Bundle>/ mirrors src/<Bundle>/Migration/
     const mirrored = testFile
         .replace(/^tests\/(?:integration|unit)\//, 'src/')
         .replace(/^tests\/migration\/([^/]+)\//, 'src/$1/Migration/');
@@ -278,9 +267,7 @@ const TRIAGE_NOTE =
     "Grouping uses the test files' `#[Package]`/`@sw-package` markers only. Root-cause clustering, routing overrides, " +
     'and re-routing between the per-domain issues are the deep-triage pass, see `.agents/skills/nightly-triage/SKILL.md`.';
 
-// A run can fail without producing any junit report (infrastructure failure,
-// a shard dying before reporting). That still needs an issue — a run that
-// reports nothing must not look like a run without failures.
+// A run without any junit report still gets an issue, it must not look like a green run
 function buildNoReportsIssue(issueTitle: string, runUrl: string): DomainIssue {
     const marker = '<!-- nightly-phpunit-failures:no-reports -->';
     const title = `${issueTitle}: no test reports`;
@@ -315,8 +302,7 @@ function buildNoReportsIssue(issueTitle: string, runUrl: string): DomainIssue {
     };
 }
 
-// The junit-phpunit-* artifacts are only uploaded by failed jobs; one without a
-// failing testcase is a red lane the per-test aggregation cannot represent.
+// Only failed jobs upload a junit artifact: one without a failing testcase is a red lane without a test to list
 function buildSilentLanesIssue(issueTitle: string, silentLanes: string[], runUrl: string): DomainIssue {
     const marker = '<!-- nightly-phpunit-failures:failed-lane-without-test-failures -->';
     const title = `${issueTitle}: failed lane without test failures`;
@@ -356,7 +342,7 @@ function buildSilentLanesIssue(issueTitle: string, silentLanes: string[], runUrl
 }
 
 function buildDomainLines(group: DomainGroup, runUrl: string): string[] {
-    // the listing folds behind the count, so long updates stay scannable on the issue
+    // The listing folds behind the count, long updates stay readable
     const lines = [
         `Run: ${runUrl}`,
         '<details>',
@@ -442,19 +428,12 @@ function collectXmlFiles(directory: string): string[] {
     });
 }
 
-// The tracking issues only reflect trunk and the maintenance branches; a nightly
-// dispatched manually on any other branch runs without reporting. The shapes mirror
-// the branch globs of release-gate.yml (6.6.x minor lines, 6.7.11.x patch lines).
+// Only trunk and maintenance branches (6.6.x, 6.7.11.x) are reported
 export function isNightlyBranch(refName: string): boolean {
     return refName === 'trunk' || /^\d+\.\d+(\.\d+)?\.x$/.test(refName);
 }
 
-/**
- * Walks the downloaded artifact directories. Every junit-phpunit-* artifact stems
- * from a failed job (their upload steps run on `if: failure()`), so an artifact
- * whose reports contain no failing testcase marks a red lane that testcase-level
- * aggregation cannot see.
- */
+/** An artifact without a failing testcase is a red lane the testcase list cannot show. */
 export function scanReports(reportDirectory: string): { failures: FailedTest[]; silentLanes: string[]; reports: number } {
     const seen = new Set<string>();
     const failures: FailedTest[] = [];
@@ -494,8 +473,7 @@ export function scanReports(reportDirectory: string): { failures: FailedTest[]; 
             laneFailures += register(xmlFile);
         }
 
-        // an artifact directory without any junit.xml (a lane that died before
-        // reporting) is silent too: collectXmlFiles finds nothing, laneFailures stays 0
+        // A lane that died before reporting has no junit.xml and is silent too
         if (entry.name.startsWith('junit-phpunit-') && laneFailures === 0) {
             silentLanes.push(entry.name);
         }

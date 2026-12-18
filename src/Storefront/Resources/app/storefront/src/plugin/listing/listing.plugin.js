@@ -399,6 +399,10 @@ export default class ListingPlugin extends Plugin {
             this._showResetAll = !!Object.keys(mapped).length;
         }
 
+        if (!Object.hasOwn(mapped, 'limit') && this._urlFilterParams.limit) {
+            mapped.limit = this._urlFilterParams.limit;
+        }
+
         if (this.options.params) {
             Object.keys(this.options.params).forEach((key) => {
                 mapped[key] = this.options.params[key];

@@ -1305,6 +1305,12 @@ Without a valid `limit`, the page keeps showing 24 products.
 Values above `shopware.api.store.max_limit` (default `100`) are capped.
 The guest wishlist now loads up to `shopware.api.store.max_limit` products instead of a fixed 100.
 
+### Pagination keeps the `limit` parameter
+
+Product listings and the wishlist keep the `limit` query parameter when the shopper changes the page.
+The links of `component/pagination.html.twig` contain `limit` when the current request has one.
+A listing filter plugin that returns its own `limit` from `getValues()` takes precedence over the `limit` of the URL.
+
 ### Storefront sliders respect reduced motion
 
 Image and product sliders and image galleries skip slide animations and disable automatic rotation for shoppers who prefer reduced motion.

@@ -22,7 +22,7 @@ class SecretStoreTest extends TestCase
     {
         $oldKey = random_bytes(32);
         $old = new SecretCipher($oldKey);
-        $cipher = SecretCipher::forRotation(random_bytes(32), null, previousAppSecret: $oldKey);
+        $cipher = new SecretCipher(random_bytes(32), $oldKey);
         $original = $old->encrypt('test', 'alice', 'seed');
         $connection = $this->createMock(Connection::class);
         $connection->method('transactional')->willReturnCallback(static fn (\Closure $rotate): int => $rotate());
@@ -42,6 +42,17 @@ class SecretStoreTest extends TestCase
             }
         );
         static::assertSame(1, (new SecretStore($connection, $cipher))->rotate());
+    }
+
+    public function testReadUsesAPlainSelectRegardlessOfTransactionState(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('isTransactionActive');
+        $connection->expects($this->once())->method('fetchAssociative')
+            ->with(static::logicalNot(static::stringContains('FOR UPDATE')), ['test', 'alice'])
+            ->willReturn(false);
+        $store = new SecretStore($connection, new SecretCipher(random_bytes(32)));
+        static::assertNull($store->get('test', 'alice'));
     }
 
     public function testMissingValuesAreDistinctFromUnreadableValues(): void

@@ -52,8 +52,10 @@ SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_KEY" bin/console system:secret-store:rota
 Users can set up or replace a TOTP authenticator in their profile.
 Another administrator can reset a factor in Users & permissions, or an operator can run `bin/console user:reset-mfa USERNAME`.
 Verify the user before sharing the one-time setup ticket privately.
-If upgrading from 6.6 with MFA, keep the same `APP_SECRET` and upgrade directly to an MFA-capable release.
-See the [authentication ADR](adr/2026-12-17-local-administration-totp.md) for key migration and older 6.7 releases.
+When upgrading from 6.6 with MFA, upgrade directly to an MFA-capable release.
+After database migrations, run `bin/console system:secret-store:rotate` to import active and pending credentials without waiting for users to sign in.
+If `APP_SECRET` changed, pass its original 6.6 value as `SHOPWARE_PREVIOUS_APP_SECRET` only for this command.
+Follow the [upgrade procedure](adr/2026-12-17-local-administration-totp.md#upgrading-from-66) before resuming Administration traffic.
 
 ### Require local MFA by role
 

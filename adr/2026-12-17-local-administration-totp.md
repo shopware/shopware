@@ -46,15 +46,37 @@ Keep both the database and encryption keys available.
 [Secret store rotation](2026-12-17-encrypted-secret-store.md#rotating-the-encryption-key) re-encrypts the same seed and preserves the phone pairing.
 Supply `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only to the rotation command when replacing a dedicated key.
 
-The 6.6 backport writes authenticated ciphertext bound to the user and purpose under a key derived directly from APP_SECRET.
-Its table and migration timestamp match this version.
-When reading a legacy value, decrypt with the current or previous application secret, write it to the encrypted store and clear the legacy value under the same lock.
-The rotation command processes only values already in the secret store.
-If `APP_SECRET` is unchanged, the importer needs no additional configuration.
-If it changed, keep the 6.6 value available to the application as `SHOPWARE_PREVIOUS_APP_SECRET` until all legacy values have migrated or been reset.
-A missing key or corrupt ciphertext must fail closed.
+## Upgrading from 6.6
 
 Upgrade directly to a release containing this grant.
 Earlier 6.7 releases do not enforce the second factor.
-If an intermediate release is needed for maintenance, block access to the Administration and Admin API throughout and preserve the user_totp table, database and keys.
+Keep Administration and Admin API traffic paused and stop workers throughout the upgrade, including any intermediate maintenance step.
+Preserve the database, user IDs and keys.
 Once a secret has moved to the new store, returning to 6.6 requires restoring the matching backup.
+
+The 6.6 backport encrypts each credential with a key derived from `APP_SECRET` and binds it to the user and purpose.
+After the target database migrations, run the rotation command once per shared database to import all active and pending credentials, including those of dormant users.
+The command runs the import even when the secret store is empty or the encryption key is unchanged.
+
+If `APP_SECRET` is unchanged, run the command without a previous key.
+
+```sh
+bin/console system:secret-store:rotate
+```
+
+If `APP_SECRET` changed, supply the original raw 6.6 value from your secret manager only for this invocation.
+
+```sh
+SHOPWARE_PREVIOUS_APP_SECRET="$OLD_APP_SECRET" bin/console system:secret-store:rotate
+```
+
+The importer locks up to 100 users per transaction.
+It writes each credential with the current store key and clears the corresponding legacy column in the same transaction.
+Enrollment state, replay counters, throttling and ticket expiry stay unchanged.
+Login can still import an individual credential under the same lock.
+An unreadable or conflicting credential stops the command and rolls back its batch.
+Resolve the reported user's key or data issue and retry with the required keys.
+Completed batches remain committed.
+
+After success, rerun the command without previous keys and verify that both counts are zero.
+Resume traffic without the old application secret and retain the original keys separately for backups.

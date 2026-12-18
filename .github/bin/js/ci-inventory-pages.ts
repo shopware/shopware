@@ -347,7 +347,7 @@ export function renderMoments(inventory: Inventory, notes: Notes): string[] {
         '',
         'One diagram per moment.',
         'A pull request never starts a scheduled pipeline: those run on their own schedule and call the test workflows themselves.',
-        '"required" names the status check that must pass, "on label" marks a workflow that only runs when the pull request carries the opt-in label.',
+        `${hasRequiredChecks(notes) ? '"required" names the status check that must pass, "on label"' : '"on label"'} marks a workflow that only runs when the pull request carries the opt-in label.`,
         '',
         ...renderEvent(notes, 'On a pull request', 'Pull request opened or updated', pullRequest),
         ...renderEvent(notes, 'In the merge queue', 'Pull request enters the merge queue', startedBy('merge_group')),
@@ -446,7 +446,9 @@ function renderDownstreamDependency(inventory: Inventory, notes: Notes): string[
         '',
         `This pipeline does not stand alone: it starts workflows in ${code(repositories)} and waits for their result.`,
         'A dotted arrow starts a workflow in another repository, a failure there fails the job here.',
-        '"required" names the status check the workflow feeds: there a downstream failure blocks the merge.',
+        ...(hasRequiredChecks(notes)
+            ? ['"required" names the status check the workflow feeds: there a downstream failure blocks the merge.']
+            : []),
         'Each downstream repository has an inventory of its own.',
         '',
         ...diagram,
@@ -613,6 +615,19 @@ function renderFinding({ title, detail, where, impact, action }: Finding): strin
     ];
 }
 
+function hasRequiredChecks(notes: Notes): boolean {
+    return Object.keys(notes.requiredChecks).length > 0;
+}
+
+function renderRequiredChecks(notes: Notes): string[] {
+    const checks = Object.entries(notes.requiredChecks);
+    if (checks.length === 0) {
+        return ['No status check is required on the branch: the checks run, none of them has to pass before a merge.'];
+    }
+
+    return ['| Check | Workflow |', '|---|---|', ...checks.map(([file, check]) => `| \`${check}\` | \`${file}\` |`)];
+}
+
 export function renderOverviewPage(inventory: Inventory, notes: Notes): string {
     const jobs = inventory.workflows.flatMap((workflow) => workflow.jobs);
     const scheduled = inventory.workflows.filter((workflow) => workflow.schedules.length > 0);
@@ -640,9 +655,7 @@ export function renderOverviewPage(inventory: Inventory, notes: Notes): string {
         ...renderDownstreamDependency(inventory, notes),
         '## Required checks',
         '',
-        '| Check | Workflow |',
-        '|---|---|',
-        ...Object.entries(notes.requiredChecks).map(([file, check]) => `| \`${check}\` | \`${file}\` |`),
+        ...renderRequiredChecks(notes),
         '',
         ...renderMoments(inventory, notes),
         ...renderShortcuts(inventory, notes),

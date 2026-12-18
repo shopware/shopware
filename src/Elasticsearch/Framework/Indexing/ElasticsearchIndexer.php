@@ -334,25 +334,21 @@ class ElasticsearchIndexer
 
         $result = $this->client->bulk($arguments);
 
-        $exception = null;
-
         if (\is_array($result) && isset($result['errors']) && $result['errors']) {
             $errors = $this->parseErrors($result);
-            $exception = ElasticsearchException::indexingError($errors);
-        } else {
-            $this->connection->executeStatement('UPDATE elasticsearch_index_task SET `doc_count` = `doc_count` - :idCount WHERE `index` = :index', [
-                'idCount' => \count($ids),
-                'index' => $index,
-            ]);
+            $this->helper->logAndThrowException(ElasticsearchException::indexingError($errors));
+
+            return;
         }
+
+        $this->connection->executeStatement('UPDATE elasticsearch_index_task SET `doc_count` = `doc_count` - :idCount WHERE `index` = :index', [
+            'idCount' => \count($ids),
+            'index' => $index,
+        ]);
 
         if ($message->isLastMessage()) {
             $event = new ElasticsearchIndexingFinishedEvent();
             $this->eventDispatcher->dispatch($event);
-        }
-
-        if ($exception) {
-            $this->helper->logAndThrowException($exception);
         }
     }
 

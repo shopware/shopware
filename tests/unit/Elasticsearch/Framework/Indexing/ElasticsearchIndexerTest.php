@@ -24,6 +24,7 @@ use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\ElasticsearchRegistry;
 use Shopware\Elasticsearch\Framework\Indexing\ElasticsearchIndexer;
 use Shopware\Elasticsearch\Framework\Indexing\ElasticsearchIndexingMessage;
+use Shopware\Elasticsearch\Framework\Indexing\Event\ElasticsearchIndexingFinishedEvent;
 use Shopware\Elasticsearch\Framework\Indexing\Event\ElasticsearchIndexIteratorEvent;
 use Shopware\Elasticsearch\Framework\Indexing\IndexCreator;
 use Shopware\Elasticsearch\Framework\Indexing\IndexerOffset;
@@ -392,11 +393,23 @@ class ElasticsearchIndexerTest extends TestCase
                 return 1;
             });
 
-        $indexer = $this->getIndexer(connection: $connection, client: $client);
+        $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
+        $eventDispatcher->expects($this->once())
+            ->method('dispatch')
+            ->with(static::isInstanceOf(ElasticsearchIndexingFinishedEvent::class))
+            ->willReturnCallback(static function (object $event) use (&$calls): object {
+                $calls[] = 'finished';
+
+                return $event;
+            });
+
+        $message->markAsLastMessage();
+
+        $indexer = $this->getIndexer(eventDispatcher: $eventDispatcher, connection: $connection, client: $client);
 
         $indexer($message);
 
-        static::assertSame(['bulk', 'decrement'], $calls);
+        static::assertSame(['bulk', 'decrement', 'finished'], $calls);
     }
 
     public function testHandleIndexingFails(): void
@@ -455,7 +468,12 @@ class ElasticsearchIndexerTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->never())->method('executeStatement');
 
-        $indexer = $this->getIndexer($logger, connection: $connection, helper: $helper);
+        $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
+        $eventDispatcher->expects($this->never())->method('dispatch');
+
+        $message->markAsLastMessage();
+
+        $indexer = $this->getIndexer($logger, $eventDispatcher, $connection, $helper);
 
         $indexer($message);
     }

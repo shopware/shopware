@@ -4,7 +4,7 @@
     <sw-modal
         v-if="currentAddress"
         :title="modalTitle"
-        @modal-close="currentAddress = null"
+        @modal-close="onCancelAddress"
     >
         {% block sw_order_address_modal_content %}
         <sw-customer-address-form
@@ -28,7 +28,7 @@
                 size="small"
                 variant="secondary"
                 data-analytics-id="sw-order-address-selection.cancel"
-                @click="currentAddress = null"
+                @click="onCancelAddress"
             >
                 {{ $t('global.default.cancel') }}
             </mt-button>
@@ -94,6 +94,18 @@
                     </p>
                     <p class="text-gray">
                         {{ item.street }}
+                    </p>
+                    <p
+                        v-if="item.additionalAddressLine1"
+                        class="text-gray"
+                    >
+                        {{ item.additionalAddressLine1 }}
+                    </p>
+                    <p
+                        v-if="item.additionalAddressLine2"
+                        class="text-gray"
+                    >
+                        {{ item.additionalAddressLine2 }}
                     </p>
                     <p class="text-gray">
                         {{ item.zipcode }} {{ item.city }}

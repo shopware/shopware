@@ -219,7 +219,7 @@ class CartLineItemControllerTest extends TestCase
                     $matcher,
                     $expectedLineItemData,
                     $expectedLineItemData2
-                ) {
+                ): LineItem {
                     match ($matcher->numberOfInvocations()) {
                         default => static::fail('to many calls of create'),
                         2 => static::assertEquals($expectedLineItemData2, $lineItemDataPar),
@@ -810,7 +810,7 @@ class CartLineItemControllerTest extends TestCase
         $session = new Session(new MockArraySessionStorage());
         $stack->method('getSession')->willReturn($session);
         $this->container->method('get')
-            ->willReturnCallback(function ($id) use ($stack) {
+            ->willReturnCallback(function ($id) use ($stack): ?Stub {
                 if ($id === 'translator') {
                     return $this->createStub(TranslatorInterface::class);
                 }
@@ -979,7 +979,7 @@ class CartLineItemControllerTest extends TestCase
         $session = new Session(new MockArraySessionStorage());
         $stack->method('getSession')->willReturn($session);
         $this->container->method('get')
-            ->willReturnCallback(function ($id) use ($stack) {
+            ->willReturnCallback(function ($id) use ($stack): ?Stub {
                 if ($id === 'translator') {
                     return $this->createStub(TranslatorInterface::class);
                 }
@@ -1028,7 +1028,7 @@ class CartLineItemControllerTest extends TestCase
         $stack = static::createStub(RequestStack::class);
         $stack->method('getSession')->willReturn($session);
         $this->container->method('get')
-            ->willReturnCallback(function ($id) use ($stack) {
+            ->willReturnCallback(function ($id) use ($stack): ?Stub {
                 if ($id === 'translator') {
                     return $this->createStub(TranslatorInterface::class);
                 }

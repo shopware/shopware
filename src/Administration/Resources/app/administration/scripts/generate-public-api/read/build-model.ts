@@ -3,30 +3,38 @@
  *
  * Builds the model of a source tree: finds the registered components, merges their templates along the extend
  * chains, and reads the blocks and members of each one. The services come from `services/service-units.ts`
- * the stores from `stores/store-units.ts`, and the units of the `Shopware` object from `globals/global-units.ts`.
+ * the stores from `stores/store-units.ts`, the units of the `Shopware` object from `globals/global-units.ts`,
+ * the modules from `admin-modules/module-units.ts`, the snippet folders from `snippets/snippet-units.ts`, and the
+ * folders that register filters, directives and privileges from `registries/registry-units.ts`.
  */
 import { isTemplateSourceFile } from '../../public-api-source-files';
 import { byCodePoint } from '../helpers/code-point-order';
 import { createFlagContext, existingIn, FLAG_STATES } from '../model/flag-states';
-import type { FlagContext } from '../model/flag-states';
+import type { FlagContext, FlagOptions } from '../model/flag-states';
 import type { UnitMembers } from '../model/members';
 import type { ComponentUnit, Model, Registration, UnusedBlock } from '../model/model';
 import type { SourceTree } from '../source/source-tree';
 import { componentCalls, markupOf } from './component-registry';
+import { readDataSets, withInheritedDataSets } from './data-sets';
 import { Declarations } from './declarations';
 import { globalUnits } from './globals/global-units';
 import type { ComponentCalls, Override } from './component-registry';
+import { moduleUnits } from './admin-modules/module-units';
 import { componentOptions } from './options/component-options';
 import { readOptionMembers } from './options/option-members';
 import { readStructure } from './template/block-structure';
 import { listBlocks } from './template/block-tree';
+import { registryUnits } from './registries/registry-units';
 import { serviceUnits } from './services/service-units';
+import { snippetUnits } from './snippets/snippet-units';
 import { storeUnits } from './stores/store-units';
 import { resolveTemplates } from './template/extend-chain';
 import type { ComponentTemplate, OverrideTemplate, ResolvedTemplate, TemplateSource } from './template/extend-chain';
 import { renderTemplate } from './template/rendered-template';
 import { templateTree } from './template/template-blocks';
+import { withRelayedPositions } from './template/relayed-positions';
 import { readTemplateMembers } from './template/template-members';
+import type { BareHost, Relay } from './template/template-members';
 
 /**
  * A component file is named after the component and sits beside the folder of the component:
@@ -73,14 +81,9 @@ function assertUniqueNames(registrations: Registration[], flags: FlagContext): v
     });
 }
 
-function unusedBlocks(
-    { registrations, overrides }: ComponentCalls,
-    templates: ReadonlyMap<string, TemplateSource>,
-): UnusedBlock[] {
-    const used = new Set([...registrations.map(markupOf), ...overrides.map(({ template }) => template)]);
-
+function unusedBlocks({ usedTemplates }: ComponentCalls, templates: ReadonlyMap<string, TemplateSource>): UnusedBlock[] {
     return [...templates.values()]
-        .filter(({ file }) => !used.has(file))
+        .filter(({ file }) => !usedTemplates.has(file))
         .flatMap(({ file, tree }) => listBlocks(tree).map(({ name }) => ({ block: name, file })));
 }
 
@@ -144,43 +147,51 @@ function mergeMembers(...parts: UnitMembers[]): UnitMembers {
 }
 
 /** A source without an options object that can be read declares members the snapshot does not know. */
-function declaredMembers(registration: Registration, sources: SourceTree): UnitMembers {
+function declaredMembers(registration: Registration, sources: SourceTree, declarations: Declarations): UnitMembers {
     const options = componentOptions(registration, sources);
 
     return options === undefined
         ? { ...NO_MEMBERS, notes: [`unresolved options ${registration.sfc ?? registration.source}`] }
-        : readOptionMembers(options);
+        : readOptionMembers(options, declarations);
 }
 
+/** The component, the relays of the position identifier that it takes, and the components it renders without one. */
 function componentUnit(
     registration: Registration,
     { tree, states }: ResolvedTemplate,
     sources: SourceTree,
+    declarations: Declarations,
     flags: FlagContext,
-): ComponentUnit {
+): { unit: ComponentUnit; relays: Relay[]; bare: BareHost[] } {
     const template = renderTemplate(tree);
     const { contexts, crossings } = readStructure(template);
-    const members = mergeMembers(declaredMembers(registration, sources), readTemplateMembers(template, flags));
+    const { relays, bare, ...templateMembers } = readTemplateMembers(template, flags);
+    const members = mergeMembers(
+        declaredMembers(registration, sources, declarations),
+        readDataSets(registration, sources),
+        templateMembers,
+    );
 
     return {
-        ...registration,
-        ...members,
-        file: snapshotFile(registration.name, registration.source),
-        blocks: existingIn(states, listBlocks(tree, contexts)),
-        crossings: existingIn(states, crossings),
-        members: existingIn(states, members.members),
+        unit: {
+            ...registration,
+            ...members,
+            file: snapshotFile(registration.name, registration.source),
+            blocks: existingIn(states, listBlocks(tree, contexts)),
+            crossings: existingIn(states, crossings),
+            members: existingIn(states, members.members),
+        },
+        relays: existingIn(states, relays),
+        bare: existingIn(states, bare),
     };
 }
 
 /** @private */
-export interface SnapshotOptions {
-    /** The feature flags that are on in the major state, for example `v6.8.0.0`. */
-    majorFlags: readonly string[];
-}
+export type SnapshotOptions = FlagOptions;
 
 /** @private */
 export function buildModel(tree: SourceTree, options: SnapshotOptions): Model {
-    const flags = createFlagContext(options.majorFlags);
+    const flags = createFlagContext(options);
     const templates = new Map(
         tree.files
             .filter(isTemplateSourceFile)
@@ -195,9 +206,10 @@ export function buildModel(tree: SourceTree, options: SnapshotOptions): Model {
     assertEveryOverrideCoversItsComponent(calls, flags);
 
     const resolved = resolveTemplates(componentTemplates(calls, templates));
-    const components = registrations
-        .map((registration, index) => componentUnit(registration, resolved[index], tree, flags))
-        .sort((a, b) => byCodePoint(a.name, b.name));
+    const read = registrations.map((registration, index) =>
+        componentUnit(registration, resolved[index], tree, declarations, flags),
+    );
+    const components = withInheritedDataSets(withRelayedPositions(read)).sort((a, b) => byCodePoint(a.name, b.name));
     const droppedBlocks = resolved
         .flatMap(({ dropped }) => dropped)
         .sort((a, b) => byCodePoint(a.file, b.file) || byCodePoint(a.block, b.block));
@@ -208,6 +220,8 @@ export function buildModel(tree: SourceTree, options: SnapshotOptions): Model {
         ...serviceUnits(tree, declarations, flags),
         stores: storeUnits(tree, declarations, flags),
         globals: globalUnits(declarations),
+        modules: moduleUnits(tree, declarations, flags),
+        folders: { snippets: snippetUnits(tree), ...registryUnits(tree, declarations, flags) },
         droppedBlocks,
         unusedBlocks: unusedBlocks(calls, templates),
     };

@@ -57,6 +57,13 @@ If your plugin or app ships its own `vite.config.*` or Vite plugins, follow the 
 
 # Changed Functionality
 
+## UUID cursors for entity indexing
+
+Indexing iterators switched from row offsets to hex UUID cursors for entities whose only primary key is `id` and which have no auto-increment field.
+The cursor returned by `IterableQuery::getOffset()` and carried by `EntityIndexingMessage`, `IterateEntityIndexerMessage` and `IndexerOffset` can contain a string as well as an integer.
+Update custom `EntityIndexer::iterate()` implementations and cursor consumers to accept `array{offset: int|string|null}|null` and pass the cursor through unchanged instead of casting or incrementing it.
+Update all indexing workers before starting new indexing runs.
+
 <details>
 
 ## Reorder form line item blocks removed
@@ -91,6 +98,12 @@ The `@experimental` annotations on the v2 surface were removed. The classes list
 
 The shared document classes moved into `Shopware\Core\Checkout\DocumentV2` with 6.7.16.0 (see "Shared document classes moved to `DocumentV2`" in `UPGRADE-6.7.md`). Their previous class names and service IDs remained available as aliases throughout 6.8 and were removed with 6.9.
 
+## Product indexing batch-size constant removed
+
+`ProductIndexer::UPDATE_IDS_CHUNK_SIZE` was removed.
+Use `ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE` for the default of 500, or inject `shopware.dal.indexing_batch_size` for the configured batch size.
+The deprecated constant retained the legacy value of 50 throughout 6.7.
+
 ## State machine actions enforce a single destination per source state
 
 A state machine action now maps to exactly one destination state per source state:
@@ -116,6 +129,46 @@ HAVING COUNT(*) > 1;
 Remove the webhook from your manifest. The events remain available in Flow Builder.
 
 Events are opted out of webhook delivery with the `#[Shopware\Core\Framework\Webhook\NotHookable]` attribute.
+
+## Password recovery tokens are no longer stored in plaintext
+
+`customer_recovery.hash` holds a keyed HMAC-SHA256 digest of the recovery token instead of the token itself, so a copy of the database no longer yields a usable reset link.
+The link the customer receives is unchanged.
+For admin users see "Administration password recovery" and "The Administration `user_recovery` DAL entity was removed".
+A reset requested before the update, or before a rotation of `APP_SECRET`, has to be requested again.
+
+Nothing changes for code that resets passwords through the Store API or the Storefront form.
+Code that works with the recovery rows directly has to change:
+
+- **Rows written with the plaintext token are not accepted, and a lookup by the submitted token finds nothing.**
+  Use `Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService`.
+  It exists since 6.7.18.0 and works with and without the digest, so you can migrate before updating.
+  To support older versions from the same plugin build, inject `CustomerRecoveryService` as optional (`on-invalid="null"`) and keep the previous code as the fallback while it is `null`.
+- **`CustomerRecoveryEntity::getHash()` returns the digest.**
+  A custom mail template that builds its own link from `customerRecovery.hash` gets the digest; use `resetUrl` as the core templates do.
+
+`CustomerRecoveryService::generateRecovery($customerId, $salesChannelContext, $storefrontUrl)` replaces writing the row, building the URL and dispatching `CustomerAccountRecoverRequestEvent`;
+`$storefrontUrl` is the sales channel domain the link is built on.
+`resetPassword($token, $newPassword, $context)` redeems the token and returns the customer; `isTokenExpired($token, $context)` checks it.
+To mail a customer that passes the Store API checks (active, no guest, bound to the sales channel), `AbstractSendPasswordRecoveryMailRoute::sendRecoveryMail()` exists on all supported versions.
+
+<details>
+<summary>Example: replacing a self-written customer recovery row</summary>
+
+```php
+// Before:
+$this->customerRecoveryRepository->create([['customerId' => $customerId, 'hash' => Random::getAlphanumericString(32)]], $context->getContext());
+$recovery = $this->customerRecoveryRepository->search($criteria, $context->getContext())->getEntities()->first();
+$resetUrl = $storefrontUrl . '/account/recover/password?hash=' . $recovery->getHash();
+$this->eventDispatcher->dispatch(new CustomerAccountRecoverRequestEvent($context, $recovery, $resetUrl), CustomerAccountRecoverRequestEvent::EVENT_NAME);
+```
+
+```php
+// After:
+$this->customerRecoveryService->generateRecovery($customerId, $context, $storefrontUrl);
+```
+
+</details>
 
 ## `EventDataCollection` is final
 
@@ -405,7 +458,22 @@ Fix CMS text elements that still contain double-encoded entities, because they a
 
 After a customer logs out, the storefront session now holds the context token that `\Shopware\Core\Checkout\Customer\SalesChannel\LogoutRoute` created and returned in its response body, instead of a separately generated one. Both are fresh anonymous tokens, so no action is required unless an extension relied on the session token differing from the one the logout response returned.
 
+## Input field names in `config.xml` are unique across tabs
+
+`config.xsd` rejects a `config.xml` whose `<input-field>` names repeated across cards inside `<tab>` elements, or between a card inside a tab and one outside.
+Before, only cards directly under `<config>` were checked.
+Installing, updating or uninstalling a plugin or app with such a duplicate fails with an XML parsing error, and so does loading its configuration page in the Administration.
+
+Give each input field a unique name across all cards and tabs of your `config.xml`.
+
 # API
+
+## Product export validation returns HTTP 422 for invalid exports
+
+`POST /api/_action/product-export/validate` changed from HTTP 200 to HTTP 422 when the export renders but fails validation.
+Handle HTTP 422 in your client's error path and read `content` and `errors[].message` from the response body.
+Template rendering failures return the standard HTTP 400 error response.
+Successful validation returns HTTP 204.
 
 ## Business account registration requires a company
 
@@ -413,6 +481,22 @@ After a customer logs out, the storefront session now holds the context token th
 Send `billingAddress.company` when you register a business account, or `shippingAddress.company` when the registration has no billing address.
 
 <details>
+
+## Administration password recovery
+
+`GET /api/_action/user/user-recovery/hash` was removed, because it carried the reset token in the query
+string where proxies, access logs and browser history record it.
+Use `POST /api/_action/user/user-recovery/token/check` with the token in the JSON body's `token` field.
+
+`PATCH /api/_action/user/user-recovery/password` no longer accepts the token under `hash`; send it under
+`token` alongside `password` and `passwordConfirm`.
+
+Start recovery with `POST /api/_action/user/user-recovery` and the user's email address. If your integration
+created recovery records through the Admin API or Sync API, use that route instead; the 6.7 security update
+already restricted direct DAL access to user and system scope.
+
+The class `Shopware\Core\System\User\Recovery\UserRecoveryService` is now marked as internal and is supposed
+to be used for internal purposes only. Use the recovery routes above instead.
 
 ## Plain JSON is the default Admin API response format
 
@@ -487,6 +571,14 @@ If your plugin, app, or integration relied on reading custom top-level keys from
 
 The Store API route `/store-api/document/download` returns now a standard Shopware domain exception with status code `404` and the code `DOCUMENT_FILETYPE_UNAVAILABLE` when the document has no generated document with the requested mime type, instead of returning a `204` status code.
 
+## Search requests without `limit` report the full `total`
+
+A Store API or Admin API search request without `limit` and without `total-count-mode` was cut off at `shopware.api.store.max_limit` (Store API) or `shopware.api.max_limit` (Admin API), and `total` was the number of returned entities.
+Such a request now uses the `exact` total count mode: `total` is the number of all entities that match the request's filters and search term, for example the addresses of `/store-api/account/list-address`.
+Counting costs an additional count query when the result reaches the max limit.
+If your client does not need the total, send `"total-count-mode": "none"` to keep the previous behaviour.
+Requests that send `limit` or `total-count-mode` are unchanged.
+
 ## Removal of `/api/_info/queue.json` endpoint
 
 The `/api/_info/queue.json` endpoint has been removed. You may `/api/_info/message-stats.json` as alternative to get statistics for message queues.
@@ -511,10 +603,31 @@ To check that a mail template renders, call `/api/_action/mail-template/preview`
 The Admin API detail routes `/api/customer/{customerId}/default-billing-address`, `/api/customer/{customerId}/default-shipping-address`, and `/api/order/{orderId}/billing-address` now resolve their configured reference only.
 Previously, these routes could return unrelated records or fail because the underlying DAL associations were not modeled as one-to-one associations.
 
+## Store API OpenAPI error for invalid `type`
+
+For an invalid `type` query parameter on `/store-api/_info/openapi3.json`, the exception changed from `RoutingException` to `SalesChannelException`.
+Update error handlers to use `SYSTEM__INVALID_REQUEST_PARAMETER` in place of `FRAMEWORK__INVALID_REQUEST_PARAMETER`.
+
 </details>
 
 # Core
 
+## Cheapest-price blob storage
+
+Serialized cheapest prices started migrating from `product.cheapest_price` to `product.cheapest_price_blob` during normal product indexing.
+Each indexing write stores the blob and clears the legacy value atomically.
+Reads prefer a non-null legacy value, which can be newer than the blob after an older application instance wrote it, and otherwise use the blob.
+This fallback remains available throughout 6.8, including for inherited product prices.
+There is no full-table cheapest-price backfill during the 6.8 upgrade.
+
+Update extensions that read these SQL columns directly to handle both storage states; prefer the product APIs instead.
+Writes should use the product APIs and indexing instead of modifying the serialized payload.
+The JSON data in `cheapest_price_accessor` is unchanged.
+
+Upgrade all remaining 6.7 instances and workers to a release with the blob read fallback before starting 6.8 indexing writes, or stop those instances.
+Older releases that only read `cheapest_price` cannot read products whose legacy values have been cleared.
+Clearing legacy payloads allows InnoDB to reuse storage after purge, but does not automatically shrink its tablespace files.
+The remaining legacy values are copied without recalculating prices during the 6.9 upgrade, before removal of the legacy column.
 ## Removed the denormalized media thumbnail column
 
 The destructive migration removed `media.thumbnails_ro`.
@@ -527,6 +640,54 @@ Remove direct calls to `CacheInvalidationSubscriber::invalidateMedia()`; DAL med
 
 `UserEntity::getRecoveryUser()`, `UserEntity::setRecoveryUser()`, `CustomerEntity::getRecoveryCustomer()`, and `CustomerEntity::setRecoveryCustomer()` were removed.
 Remove criteria using the `user.recoveryUser` or `customer.recoveryCustomer` associations, which were removed in a security update.
+
+## The Administration `user_recovery` DAL entity was removed
+
+`UserRecoveryDefinition`, `UserRecoveryEntity` and `UserRecoveryCollection` were removed, together with the
+`user_recovery.repository` service, the `user_recovery` DAL events, and the mail data provider for that
+entity. The table remains and is written only by `UserRecoveryService`, which stores a SHA-256 verifier of
+the reset token rather than the token.
+
+Keep subscribing to `user.recovery.request`. `UserRecoveryRequestEvent::getUserRecovery()` was removed; read
+`getRecoveryData()` instead, which returns a `Shopware\Core\System\User\Recovery\UserRecoveryStruct`:
+
+```php
+$recovery = $event->getRecoveryData();
+
+$recovery->getRecoveryId();          // identifies the record a queued flow refers to
+$recovery->getUserId();
+$recovery->getUsername();
+$recovery->getUser()->getEmail();
+$recovery->getUser()->getFirstName();
+$recovery->getUser()->getLastName();
+```
+
+The event constructor now takes that struct as its first argument instead of the entity.
+
+`UserRecoveryRequestEvent::getUserId()` returns the user's id. It previously returned the recovery record's
+id, which never matched the `UserAware` contract. Use `getRecoveryId()` where the record id is what you need.
+
+Listeners that detected issuance through DAL write events must move to `user.recovery.request`. Extensions
+relying on DAL searches, hydration or deletion hooks for this entity need to be reviewed separately, because
+the issuance event only covers new requests.
+
+Flow mail templates need no change: `userRecovery.user.firstName`, `userRecovery.user.lastName` and
+`resetUrl` keep resolving. Custom templates that referenced other fields of the removed entity, or that
+rebuilt the reset link from `userRecovery.hash`, must be updated — the token is no longer stored.
+
+### Renamed recovery methods
+
+All of these were deprecated in 6.7.
+
+| Removed | Replacement |
+| --- | --- |
+| `UserRecoveryService::checkHash()` | `UserRecoveryService::checkToken()` |
+| `UserRecoveryService::getUserByHash()` | `UserRecoveryService::getRecoveryByToken()` |
+| `UserRecoveryService::updatePassword($hash, …)` | `UserRecoveryService::updatePassword($token, …)` |
+| `userRecoveryService.checkHash()` (Administration) | `userRecoveryService.checkToken()` |
+
+`getUserByHash()` returned a `UserEntity`; `getRecoveryByToken()` returns the recovery struct. Only callers
+using named arguments are affected by the `updatePassword()` parameter rename.
 
 <details>
 
@@ -576,6 +737,10 @@ Symfony's own `http_cache` service is no longer available, even if `framework.ht
 HTTP caching is handled by Shopware's own cache layer.
 Remove references to the `http_cache` service from your project.
 
+## `event_dispatcher` is no longer a `TraceableEventDispatcher` in debug mode
+
+If your tests used the `event_dispatcher` service as a `TraceableEventDispatcher`, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
+
 ## Customer group price fields are required
 
 `customer_group.display_gross` and `customer_group.price_basis` are required fields now. Both carry entity defaults (`displayGross: true`, `priceBasis: "gross"`), so create payloads that omit them keep working, and an explicit `null` is rejected. A create that omits `priceBasis` gets `gross` regardless of `displayGross`, it is no longer derived from the display mode: send `'net'` explicitly for net-display groups whose net prices should stay fixed. Accordingly, `CustomerGroupEntity::$priceBasis`, `getPriceBasis()` and `setPriceBasis()` are narrowed to non-nullable `string`.
@@ -585,6 +750,11 @@ Remove references to the `http_cache` service from your project.
 `Shopware\Core\Framework\Rule\Container\Container::__unserialize()` no longer calls subclass `__wakeup()` hooks.
 Move custom rule container initialization from `__wakeup()` into `__unserialize(array $data): void` and call `parent::__unserialize($data)` before running it.
 Remove the old `__wakeup()` implementation to avoid duplicate initialization when supporting earlier Shopware versions that provide the compatibility call.
+
+## Rule conditions with a float constraint require numbers
+
+Acceptance of numeric strings in fields validated by `RuleConstraints::float()` was removed.
+When creating or updating affected rule conditions, pass an integer or float in PHP and a JSON number in API requests.
 
 ## Invalid price definition exceptions
 
@@ -917,6 +1087,31 @@ $lineItem = $lineItemFactoryRegistry->create([
 ], $salesChannelContext);
 ```
 
+## Removal of the `$hash` parameter of the customer recovery hash exceptions
+
+The submitted recovery token is a secret and is no longer part of the exception message or parameters, so the `$hash` parameter of these methods is removed:
+
+```
+\Shopware\Core\Checkout\Customer\CustomerException::customerNotFoundByHash()
+\Shopware\Core\Checkout\Customer\CustomerException::customerRecoveryHashExpired()
+\Shopware\Core\Checkout\Customer\Exception\CustomerNotFoundByHashException::__construct()
+\Shopware\Core\Checkout\Customer\Exception\CustomerRecoveryHashExpiredException::__construct()
+```
+
+```php
+// Before:
+throw CustomerException::customerNotFoundByHash($hash);
+throw new CustomerRecoveryHashExpiredException($hash);
+```
+
+```php
+// After:
+throw CustomerException::customerNotFoundByHash();
+throw new CustomerRecoveryHashExpiredException();
+```
+
+Catching the exceptions, their error codes and their HTTP status codes are unchanged.
+
 ## Removal of `$options` parameter in custom validator's constraints
 
 The `$options` of all Shopware's custom validator constraint are removed, if you use one of them, please use named argument instead
@@ -1023,10 +1218,14 @@ Get the latest order transaction with `order.primaryOrderTransaction` so you sho
 The Administration's order detail no longer treats every delivery besides the primary one as a shipping discount.
 A delivery with negative shipping costs is a discount, every other delivery is a shipment, which matches how `Shopware\Core\Checkout\Cart\Order\RecalculationService` already tells the two apart.
 The general tab shows one shipping cost row per shipment and the details tab one delivery card per shipment, sorted by delivery `position` like the storefront, mails and documents.
-The order overview, the order list, the state history and the bulk edit keep showing and changing the primary delivery.
+The order overview, the order list and the bulk edit keep showing and changing the primary delivery.
+The state history leaves out shipping discounts and names the shipment of each delivery state change.
+Each of its rows shows the state of every shipment that existed by then; a shipment created after the first state change of the order gets a row of its own when it was created.
 
 Overrides of the Twig blocks inside `sw_order_detail_details_shipping` of `sw-order-detail-details` run once per shipment and must use the loop variable `shipment` instead of the `delivery` computed, which still points at the primary delivery.
 App component sections at the `sw-order-details-state-delivery` positions are rendered in every shipment card as well.
+Overrides of the `sw_order_state_history_modal_content_columns_delivery_state` block of `sw-order-state-history-modal` replace that list of shipment states; each row carries it in `shipmentStates`, which holds `undefined` for a shipment that did not exist yet.
+A row's `delivery` holds the state of the first shipment.
 
 ## Fixed `ListField` overwrites during entity clone
 
@@ -1155,14 +1354,34 @@ In 6.8, `RequestParamHelper::get()` no longer checks request attributes. Previou
 
 The method `\Shopware\Core\Checkout\Document\Zugferd\ZugferdDocument::getPrice()` was removed, replace calls to `ZugferdDocument::getPrice()` with `ZugferdDocument::getPriceWithFallback()`.
 
+## Removal of the intra-community delivery helpers in `AbstractDocumentRenderer`
+
+`Shopware\Core\Checkout\Document\Renderer\AbstractDocumentRenderer::isAllowIntraCommunityDelivery()` and `isValidVat()` were removed.
+Inject `Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver` and call `isIntraCommunityDelivery($order)` instead.
+It replaces both checks and only returns `true` for tax-free orders (`order.price.taxStatus` is `tax-free`).
+The renderer still reads the `displayAdditionalNoteDelivery` document config itself and passes the result to the templates as `intraCommunityDelivery`.
+Orders whose products are all digital and whose cart was decided by the billing address are no intra-community delivery: call `isReverseCharge($order)` for those and pass the result to the templates as `reverseCharge`.
+
 ## Removed `TaskScheduler::getNextExecutionTime()`
 
 The `\Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler::getNextExecutionTime()` method was not used anymore and was removed.
+
+## OpenAPI builders are internal
+
+The classes `OpenApiSchemaBuilder`, `OpenApiPathBuilder` and `OpenApiDefinitionSchemaBuilder` in `Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi` are internal, and `DeactivateValidationAnalysis` was removed without replacement.
+Do not call, extend or decorate the builders.
+Contribute API schema through the bundle schema JSON files under `Resources/Schema/`, which did not change.
 
 ## SnippetValidator becomes internal
 
 The class `Shopware\Core\System\Snippet\SnippetValidator` is now marked as internal and is supposed to be used for internal purposes only.
 Use on own risk as it may change without prior notice.
+
+## CheapestPriceContainer became final
+
+`Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer` became final and remains public for direct use.
+Do not subclass it: PHP serialization stores the concrete class name in `product.cheapest_price`, so a persisted plugin subclass cannot be restored as a usable container after its class is removed.
+Plugins with persisted subclasses must stop writing them and regenerate affected cheapest-price data with the standard product indexer while those classes are still available, before removing them.
 
 ## Persistent search configuration cache removed
 
@@ -2021,8 +2240,8 @@ Overrides must no longer hide content based on it.
 
 ## Legacy rule condition components are removed
 
-The rule builder condition components `sw-condition-line-item-in-category`, `sw-condition-line-item-purchase-price` and `sw-condition-is-net-select` were removed.
-The core renders `cartLineItemInCategory` and `cartLineItemPurchasePrice` with `sw-condition-generic-line-item`, configured by `Rule::getConfig()` of the PHP rule.
+The rule builder condition components `sw-condition-line-item-in-category`, `sw-condition-line-item-purchase-price`, `sw-condition-time-range` and `sw-condition-is-net-select` were removed.
+The core renders `cartLineItemInCategory` and `cartLineItemPurchasePrice` with `sw-condition-generic-line-item` and `timeRange` with `sw-condition-generic`, configured by `Rule::getConfig()` of the PHP rule.
 Since 6.7.13.0 `cartLineItemPurchasePrice` stores `type` (`gross` or `net`) instead of `isNet`.
 
 Extensions that extend or override these components, render `<sw-condition-is-net-select>` or register them with `ruleConditionDataProviderService.addCondition(type, { component })` must use `sw-condition-generic-line-item` for line item conditions and `sw-condition-generic` otherwise, and describe their fields in `Rule::getConfig()`.
@@ -2084,6 +2303,12 @@ These Administration changes are active with the `v6.8.0.0` feature flag in 6.7 
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.
+
+## Removed `ssoSettingsService` injection from the profile and role pages
+
+The `ssoSettingsService` injection of `sw-profile-index`, `sw-users-permissions-role-detail` and `sw-users-permissions-role-listing` is deprecated and will be removed.
+These components verify the user through `userVerificationService.verify()`, which handles SSO sessions itself.
+Extensions that read `this.ssoSettingsService` in an override of these components should inject the service themselves.
 
 ## Address and canonical variant selects based on `sw-entity-single-select`
 
@@ -3048,6 +3273,8 @@ The following Administration Twig blocks were deprecated in 6.7 and have been re
   - `sw-product-properties`: `sw_product_properties_filled_state_body_empty_state_image` -> `sw_product_properties_filled_state_body_empty_state` and `sw_product_properties_empty_state_image` -> `sw_product_properties_empty_state`
   - `sw-sales-channel-detail-products`: `sw_sales_channel_detail_products_card_section_primary_image` -> `sw_sales_channel_detail_products_card_section_primary_empty_state` and `sw_sales_channel_detail_products_empty_state_image` -> `sw_sales_channel_detail_products_empty_state`
   - `sw-promotion-v2-list`: `sw_promotion_v2_list_empty_state_actions` -> `sw_promotion_v2_list_empty_state`
+- `sw-promotion-v2-cart-condition-form`: `sw_promotion_v2_cart_condition_setgroup_card_title`, without replacement, because the set group title is the `title` property of the card.
+  Extend `sw_promotion_v2_cart_condition_setgroup_card` instead.
 - `sw-product-detail`: `sw_product_settings_mode`, without replacement.
   The `sw-product-settings-mode` component and its blocks are removed as well.
 - `sw-promotion-v2-empty-state-hero`: the component and its blocks are removed without replacement.
@@ -4067,3 +4294,7 @@ If your extension relied on a restored `SalesChannelContext` (for example, custo
 `\Shopware\Core\Content\ProductStream\Service\ProductStreamBuilderInterface` and its `buildFilters()` method have been removed. Use `\Shopware\Core\Content\ProductStream\Service\AbstractProductStreamBuilder::enrichCriteria()` instead, which applies both the stream filters and the grouping state to the passed `Criteria`.
 
 If your extension decorates the `ProductStreamBuilder` service or applies variant grouping manually, `extends AbstractProductStreamBuilder` and respect `\Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingLoader::STATE_SKIP_ADD_GROUPING` on the `Criteria` to keep matching variants ungrouped.
+
+## `CountryStateSelectPlugin` shipping address toggle methods removed
+
+`CountryStateSelectPlugin::_getFormFieldToggleInstance()` and `_onFormFieldToggleChange()` were removed, as the VAT ID field follows the billing country in every case. Override `_updateVatIdField()` instead.

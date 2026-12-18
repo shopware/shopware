@@ -124,7 +124,7 @@ class ShippingMethodLifecycleHandler extends AbstractLifecycleHandler
         $criteria->addFilter(new EqualsFilter('appName', $appName));
         $criteria->addAssociation('shippingMethod');
 
-        return $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($criteria) {
+        return $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($criteria): EntityCollection {
             return $this->appShippingMethodRepository->search($criteria, $context)->getEntities();
         });
     }

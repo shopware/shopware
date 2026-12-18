@@ -75,7 +75,7 @@ class EntityDeleteTool extends McpToolResponse
         $repository = $this->registry->getRepository($entity);
 
         if ($dryRun) {
-            return $this->executeWithDryRunResult($this->connection, $context, function () use ($repository, $deletePayload, $context) {
+            return $this->executeWithDryRunResult($this->connection, $context, function () use ($repository, $deletePayload, $context): McpToolResult {
                 return $this->result($repository->delete($deletePayload, $context), \count($deletePayload), true);
             });
         }
@@ -99,7 +99,7 @@ class EntityDeleteTool extends McpToolResponse
         }
 
         if ($notFound !== [] && \count($notFound) >= $requested) {
-            return $this->errorResult(\sprintf('Nothing was deleted, none of these rows exist: %s', json_encode($notFound, \JSON_THROW_ON_ERROR)));
+            return $this->errorResult(\sprintf('Nothing was deleted, none of these rows exist: %s', json_encode($notFound, \JSON_THROW_ON_ERROR)), McpToolError::NOT_FOUND);
         }
 
         $meta = ['dryRun' => $dryRun];
@@ -159,7 +159,7 @@ class EntityDeleteTool extends McpToolResponse
         $decoded = json_decode($ids, true);
 
         if (\count($keyFields) <= 1) {
-            $idList = \is_array($decoded) ? $decoded : array_map('trim', explode(',', $ids));
+            $idList = \is_array($decoded) ? $decoded : array_map(trim(...), explode(',', $ids));
             $idList = array_values(array_filter(
                 $idList,
                 static fn (mixed $id): bool => \is_string($id) && $id !== '',

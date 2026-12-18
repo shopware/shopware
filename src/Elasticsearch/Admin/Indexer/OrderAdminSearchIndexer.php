@@ -109,7 +109,7 @@ final class OrderAdminSearchIndexer extends AbstractAdminIndexer
             }
         }
 
-        return array_values(array_unique(array_filter($orderIds, '\is_string')));
+        return array_values(array_unique(array_filter($orderIds, \is_string(...))));
     }
 
     public function mapping(array $mapping): array
@@ -498,7 +498,7 @@ SQL;
      */
     private function parseLineItems(array $row): array
     {
-        return array_values(array_map(static function (array $item) {
+        return array_values(array_map(static function (array $item): array {
             return [
                 'id' => (string) ($item['id'] ?? ''),
                 '_count' => 1,

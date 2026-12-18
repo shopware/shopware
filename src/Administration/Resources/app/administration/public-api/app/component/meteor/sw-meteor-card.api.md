@@ -73,4 +73,9 @@ blocks
       sw_meteor_card_toolbar  [after v-if] [private]
         sw_meteor_card_toolbar_inner  [private]
           sw_meteor_card_slot_toolbar  [private]
+
+position-ids
+  sw-meteor-card  tabs  host=sw-tabs>mt-tabs  block=sw_meteor_card_tabs  [public]
+  sw-meteor-card  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_meteor_card_tabs  [public]
+  sw-meteor-card  tabs  host=mt-tabs  block=sw_meteor_card_mt_tabs  [from v6.8.0] [public]
 ```

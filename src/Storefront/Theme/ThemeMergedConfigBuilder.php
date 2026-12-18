@@ -136,7 +136,7 @@ class ThemeMergedConfigBuilder
             throw ThemeException::couldNotFindThemeById($themeId);
         }
 
-        $baseTheme = $this->themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getTechnicalName() === StorefrontPluginRegistry::BASE_THEME_NAME)->first();
+        $baseTheme = $this->themes->filter(static fn (ThemeEntity $themeEntry): bool => $themeEntry->getTechnicalName() === StorefrontPluginRegistry::BASE_THEME_NAME)->first();
         if ($baseTheme === null) {
             throw ThemeException::couldNotFindThemeByName(StorefrontPluginRegistry::BASE_THEME_NAME);
         }
@@ -196,7 +196,7 @@ class ThemeMergedConfigBuilder
         // Check if the theme is a database copy of a physical theme.
         // If so, use the technical name of the parent theme.
         if ($theme->getTechnicalName() === null && $theme->getParentThemeId() !== null) {
-            $parentTheme = $this->themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getId() === $theme->getParentThemeId())->first();
+            $parentTheme = $this->themes->filter(static fn (ThemeEntity $themeEntry): bool => $themeEntry->getId() === $theme->getParentThemeId())->first();
 
             if ($parentTheme instanceof ThemeEntity) {
                 $themeConfig['themeTechnicalName'] = $parentTheme->getTechnicalName();
@@ -281,30 +281,52 @@ class ThemeMergedConfigBuilder
      *
      * @return array<string, ThemeEntity>
      */
-    private function getParentThemes(ThemeCollection $themes, ThemeEntity $mainTheme, array $parentThemes = []): array
+    private function getParentThemes(ThemeCollection $themes, ThemeEntity $theme, array $parentThemes = [], bool $isAncestor = false): array
     {
-        foreach ($this->getConfigInheritance($mainTheme) as $parentThemeName) {
-            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getTechnicalName() === str_replace('@', '', (string) $parentThemeName))->first();
+        foreach ($this->getConfigInheritance($theme) as $parentThemeName) {
+            // The base theme is merged first anyway, from an ancestor's list it would be merged again over the themes listed before.
+            if ($isAncestor && $parentThemeName === '@' . StorefrontPluginRegistry::BASE_THEME_NAME) {
+                continue;
+            }
+
+            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry): bool => $themeEntry->getTechnicalName() === str_replace('@', '', (string) $parentThemeName))->first();
 
             if ($parentTheme instanceof ThemeEntity && !\array_key_exists($parentTheme->getId(), $parentThemes)) {
-                $parentThemes[$parentTheme->getId()] = $parentTheme;
-
-                if ($parentTheme->getParentThemeId()) {
-                    $parentThemes = $this->getParentThemes($themes, $mainTheme, $parentThemes);
-                }
+                $parentThemes = $this->addParentThemeAfterItsAncestors($themes, $parentTheme, $parentThemes);
             }
         }
 
-        if ($mainTheme->getParentThemeId()) {
-            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getId() === $mainTheme->getParentThemeId())->first();
+        if ($theme->getParentThemeId()) {
+            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry): bool => $themeEntry->getId() === $theme->getParentThemeId())->first();
 
             if ($parentTheme instanceof ThemeEntity && !\array_key_exists($parentTheme->getId(), $parentThemes)) {
-                $parentThemes[$parentTheme->getId()] = $parentTheme;
-                if ($parentTheme->getParentThemeId()) {
-                    $parentThemes = $this->getParentThemes($themes, $mainTheme, $parentThemes);
-                }
+                $parentThemes = $this->addParentThemeAfterItsAncestors($themes, $parentTheme, $parentThemes);
             }
         }
+
+        return $parentThemes;
+    }
+
+    /**
+     * The themes are merged in list order, so every theme has to come after its own ancestors to override them.
+     *
+     * @param array<string, ThemeEntity> $parentThemes
+     *
+     * @return array<string, ThemeEntity>
+     */
+    private function addParentThemeAfterItsAncestors(ThemeCollection $themes, ThemeEntity $parentTheme, array $parentThemes): array
+    {
+        // Listed before its ancestors are collected, so a cycle in the parent chain ends here.
+        $parentThemes[$parentTheme->getId()] = $parentTheme;
+
+        if ($parentTheme->getParentThemeId() === null) {
+            return $parentThemes;
+        }
+
+        $parentThemes = $this->getParentThemes($themes, $parentTheme, $parentThemes, true);
+
+        unset($parentThemes[$parentTheme->getId()]);
+        $parentThemes[$parentTheme->getId()] = $parentTheme;
 
         return $parentThemes;
     }

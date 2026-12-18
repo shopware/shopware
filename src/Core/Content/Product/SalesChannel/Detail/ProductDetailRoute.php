@@ -6,11 +6,11 @@ use Doctrine\DBAL\Connection;
 use Shopware\Core\Content\Category\CategoryEntity;
 use Shopware\Core\Content\Category\Service\CategoryBreadcrumbBuilder;
 use Shopware\Core\Content\Cms\CmsPageEntity;
-use Shopware\Core\Content\Cms\DataResolver\ResolverContext\EntityResolverContext;
 use Shopware\Core\Content\Cms\SalesChannel\SalesChannelCmsPageLoaderInterface;
 use Shopware\Core\Content\Cms\Service\EntityCmsSlotConfigInheritanceBuilder;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
+use Shopware\Core\Content\Product\Cms\ProductDetailResolverContext;
 use Shopware\Core\Content\Product\Extension\ProductDetailRouteExtension;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductException;
@@ -104,7 +104,7 @@ class ProductDetailRoute extends AbstractProductDetailRoute
 
     private function _load(string $productId, Request $request, SalesChannelContext $context, Criteria $criteria): ProductDetailRouteResponse
     {
-        return Profiler::trace('product-detail-route', function () use ($productId, $request, $context, $criteria) {
+        return Profiler::trace('product-detail-route', function () use ($productId, $request, $context, $criteria): ProductDetailRouteResponse {
             $requestedProductId = $productId;
             [$mainVariantId, $parentProductId] = $this->checkVariantListingConfig($productId, $context);
             $searchVariantId = $this->resolveSearchVariantId(
@@ -166,7 +166,7 @@ class ProductDetailRoute extends AbstractProductDetailRoute
                 $slotConfig = $this->buildMergedCmsSlotConfig($product, $context);
 
                 // clone product to prevent recursion encoding (see NEXT-17603)
-                $resolverContext = new EntityResolverContext($context, $request, $this->productDefinition, clone $product);
+                $resolverContext = new ProductDetailResolverContext($context, $request, $this->productDefinition, clone $product, $configurator);
 
                 $pages = $this->cmsPageLoader->load(
                     $request,
@@ -208,7 +208,7 @@ class ProductDetailRoute extends AbstractProductDetailRoute
 
     private function loadProductTranslations(SalesChannelProductEntity $product, SalesChannelContext $context): ?ProductTranslationCollection
     {
-        $productIds = array_filter([$product->getParentId(), $product->getId()]);
+        $productIds = array_values(array_filter([$product->getParentId(), $product->getId()]));
 
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsAnyFilter('productId', $productIds));

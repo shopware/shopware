@@ -55,7 +55,7 @@ class RefreshHttpCacheMessageHandlerTest extends TestCase
         $this->kernel->expects($this->once())
             ->method('handle')
             ->with(
-                static::callback(static function (Request $request) {
+                static::callback(static function (Request $request): bool {
                     return $request->query->get('query') === 'value'
                         && $request->attributes->get('attribute') === 'value'
                         && $request->cookies->get('cookie') === 'value'
@@ -124,7 +124,7 @@ class RefreshHttpCacheMessageHandlerTest extends TestCase
 
         $this->kernel->expects($this->once())
             ->method('handle')
-            ->willReturnCallback(static function () {
+            ->willReturnCallback(static function (): Response {
                 static::assertSame(['192.168.1.1', '10.0.0.1'], Request::getTrustedProxies());
                 static::assertSame(Request::HEADER_X_FORWARDED_FOR, Request::getTrustedHeaderSet());
 
@@ -180,7 +180,7 @@ class RefreshHttpCacheMessageHandlerTest extends TestCase
         $this->kernel->expects($this->once())
             ->method('handle')
             ->with(
-                static::callback(static function (Request $request) {
+                static::callback(static function (Request $request): bool {
                     return $request->hasSession(true)
                         && $request->getSession() instanceof Session;
                 }),

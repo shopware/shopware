@@ -27,6 +27,7 @@ data
   languageContext: any  [private]
   languageId: any  [private]
   layout: any  [private]
+  requestSequence: any  [private]
   salesChannelId: any  [private]
   viewport: any  [private]
 

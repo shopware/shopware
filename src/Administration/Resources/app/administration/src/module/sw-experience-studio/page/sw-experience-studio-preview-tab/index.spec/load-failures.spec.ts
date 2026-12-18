@@ -64,6 +64,21 @@ describe('module/sw-experience-studio/page/sw-experience-studio-preview-tab load
         expect(previewTabData.router.replace).not.toHaveBeenCalled();
     });
 
+    /** @behavior */
+    it('says that the preview could not be loaded when the entity types cannot be read @spec:ES-PREVIEW-TAB-029', async () => {
+        previewTabData.entityTypeReadError = new Error('Network Error');
+        const wrapper = await createWrapper();
+
+        expect(wrapper.find('.sw-experience-studio-preview-tab__load-error').exists()).toBe(true);
+        expect(wrapper.findComponent(previewStub).exists()).toBe(false);
+
+        previewTabData.entityTypeReadError = null;
+        await wrapper.get('.sw-experience-studio-preview-tab__load-error button').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.get('.preview-stub').text()).toBe('Summer Sale');
+    });
+
     /** A malformed layout ID in a link is rejected as a bad request. @characterization */
     it('shows "Layout not found" for a link whose layout ID is malformed', async () => {
         previewTabData.layoutReadError = requestError(400);

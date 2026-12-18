@@ -1072,8 +1072,7 @@ export default Shopware.Component.wrapComponentConfig({
             if (
                 this.isWorkspaceTransitioning ||
                 this.isSavingAll ||
-                this.isLoading ||
-                this.pendingMutationCount > 0 ||
+                this.isBusy ||
                 this.openLayouts.some((item) => item.isSaving)
             ) {
                 return;
@@ -1370,7 +1369,8 @@ export default Shopware.Component.wrapComponentConfig({
 
         /**
          * Opens the saved state of the frame's layout in a new browser tab, starting with the frame's selections.
-         * The viewport is left out, so the tab starts at Full width whatever width the frame shows.
+         * The viewport is left out, so the tab starts with the desktop viewport, which fills the browser tab,
+         * whatever width the frame shows.
          * A layout that was never saved has no saved state, so its frame offers no preview tab yet.
          */
         openPreviewInNewTab(frameId: string): void {

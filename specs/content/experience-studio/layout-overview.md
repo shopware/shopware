@@ -155,6 +155,7 @@ Then merchants can find a layout without its name, remove layouts that nothing u
   The preview shows the newest state of the item: the draft that a user changed last.
   When no draft has changes, the preview shows the published version.
   The preview tells the merchant when it shows changes that are not published.
+  Until the preview tab can show drafts, it shows the saved state, as its rule R3 describes.
   Why: Merchants check a page before it goes live, and before they delete it.
   The merchant selects the sales channel and the product in the preview, so a question in the Overview adds only a step.
   A template opens with a product that shoppers get with this template.

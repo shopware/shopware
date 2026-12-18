@@ -25,6 +25,8 @@ describe('content layout preview bridge modes', () => {
                 <a class="product-link" href="/beach-sandal">Beach Sandal</a>
                 <a class="external-link" href="https://example.com/">Partner</a>
                 <a class="anchor-link" href="#reviews">Reviews</a>
+                <form class="variant-switch" data-variant-switch="true"><input class="variant-option" type="radio"></form>
+                <form class="newsletter"><input class="newsletter-option" type="checkbox"></form>
             </div>
         </body></html>`, {
             url: `https://shop.example/content-system/preview/token-1${query}`,
@@ -86,6 +88,20 @@ describe('content layout preview bridge modes', () => {
             expect(click(document, selector, 'click', { metaKey: true }).defaultPrevented).toBe(true);
             expect(click(document, selector, 'click', { shiftKey: true }).defaultPrevented).toBe(true);
         });
+    });
+
+    it('keeps the previewed page when the shopper selects a variant in view mode @spec:ES-PREVIEW-TAB-020', () => {
+        const document = openPreview('?mode=view');
+        const variantSwitch = jest.fn();
+        const otherForm = jest.fn();
+        document.querySelector('.variant-switch').addEventListener('change', variantSwitch);
+        document.querySelector('.newsletter').addEventListener('change', otherForm);
+
+        document.querySelector('.variant-option').dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+        document.querySelector('.newsletter-option').dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+
+        expect(variantSwitch).not.toHaveBeenCalled();
+        expect(otherForm).toHaveBeenCalledTimes(1);
     });
 
     it('follows links within the previewed page in view mode', () => {

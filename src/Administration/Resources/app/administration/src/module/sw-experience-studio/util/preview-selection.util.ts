@@ -2,12 +2,8 @@ import type CriteriaType from 'src/core/data/criteria.data';
 import type Repository from 'src/core/data/repository.data';
 import { getStorefrontSalesChannelCriteria } from './sales-channel-criteria.util';
 
-/**
- * The fallbacks of the preview selections that a frame of the Experience Studio and the preview tab share,
- * so a saved or linked selection that can no longer be used falls back the same way in both.
- *
- * @sw-package discovery
- */
+// The fallbacks of the preview selections that a frame of the Experience Studio and the preview tab share,
+// so a saved or linked selection that can no longer be used falls back the same way in both.
 
 const { Criteria } = Shopware.Data;
 
@@ -15,6 +11,7 @@ const { Criteria } = Shopware.Data;
  * The active languages of a sales channel, and the one a preview starts with.
  *
  * @private
+ * @sw-package discovery
  */
 export type PreviewLanguageContext = {
     salesChannelId: string;
@@ -25,6 +22,7 @@ export type PreviewLanguageContext = {
 
 /**
  * @private
+ * @sw-package discovery
  */
 export type PreviewSalesChannel = {
     salesChannelId: string | null;
@@ -38,6 +36,7 @@ export type PreviewSalesChannel = {
  * language. The default language of the sales channel comes first when it is active, otherwise its first active one.
  *
  * @private
+ * @sw-package discovery
  */
 export async function loadPreviewLanguageContext(
     salesChannelRepository: Repository<'sales_channel'>,
@@ -95,27 +94,28 @@ async function findStorefrontSalesChannel(
  *
  * @param defaultCriteria finds the sales channel to fall back to; it must not be changed
  * @private
+ * @sw-package discovery
  */
 export async function resolvePreviewSalesChannel(
     salesChannelRepository: Repository<'sales_channel'>,
     requestedId: string | null,
     defaultCriteria: CriteriaType = getStorefrontSalesChannelCriteria(1),
 ): Promise<PreviewSalesChannel> {
-    const requested = await findStorefrontSalesChannel(salesChannelRepository, requestedId, defaultCriteria);
-    const languageContext = await loadPreviewLanguageContext(salesChannelRepository, requested.salesChannelId);
+    const resolved = await findStorefrontSalesChannel(salesChannelRepository, requestedId, defaultCriteria);
+    const languageContext = await loadPreviewLanguageContext(salesChannelRepository, resolved.salesChannelId);
 
-    if (!requested.salesChannelId || languageContext) {
+    if (!resolved.salesChannelId || languageContext) {
         return {
-            salesChannelId: requested.salesChannelId,
+            salesChannelId: resolved.salesChannelId,
             languageContext,
-            missingSalesChannel: requested.missingReference,
+            missingSalesChannel: resolved.missingReference,
         };
     }
 
     const fallback = await findStorefrontSalesChannel(salesChannelRepository, null, defaultCriteria);
 
-    if (!fallback.salesChannelId || fallback.salesChannelId === requested.salesChannelId) {
-        return { salesChannelId: requested.salesChannelId, languageContext: null, missingSalesChannel: true };
+    if (!fallback.salesChannelId || fallback.salesChannelId === resolved.salesChannelId) {
+        return { salesChannelId: resolved.salesChannelId, languageContext: null, missingSalesChannel: true };
     }
 
     return {
@@ -130,6 +130,7 @@ export async function resolvePreviewSalesChannel(
  * the repository's type, or to none when there is no entity of that type.
  *
  * @private
+ * @sw-package discovery
  */
 export async function resolvePreviewEntityId(
     entityRepository: Pick<Repository<keyof EntitySchema.EntityKeys>, 'search' | 'searchIds'>,

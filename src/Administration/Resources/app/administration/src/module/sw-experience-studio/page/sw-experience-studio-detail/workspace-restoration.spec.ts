@@ -5,6 +5,7 @@ import { getStorefrontSalesChannelCriteria } from '../../util/sales-channel-crit
 import { createRestore } from './index.spec/workspace-restoration.fixtures';
 
 const methods = (detailComponent as unknown as { methods: Record<string, (...args: unknown[]) => unknown> }).methods;
+const computed = (detailComponent as unknown as { computed: Record<string, (this: unknown) => unknown> }).computed;
 
 describe('Experience Studio workspace preview reference restoration', () => {
     it('rejects a workspace action while the opening workspace waits for entity types', async () => {
@@ -25,6 +26,9 @@ describe('Experience Studio workspace preview reference restoration', () => {
             syncActiveLayoutState: jest.fn(),
             isLayoutDirty: () => false,
             executeWorkspaceAction,
+            get isBusy(): boolean {
+                return computed.isBusy.call(this) as boolean;
+            },
         };
 
         const open = methods.openWorkspace.call(workspaceEditor, target.id);

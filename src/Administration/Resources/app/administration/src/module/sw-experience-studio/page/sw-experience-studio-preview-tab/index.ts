@@ -91,6 +91,8 @@ export default Shopware.Component.wrapComponentConfig({
             languageId: null as string | null,
             entityId: null as string | null,
             viewport: 'desktop' as ViewportPreset,
+            // Only the latest load and the latest sales channel change may write their result.
+            requestSequence: 0,
         };
     },
 
@@ -153,25 +155,37 @@ export default Shopware.Component.wrapComponentConfig({
         },
     },
 
+    watch: {
+        // The route keeps this component when a link to another layout is opened in the same browser tab.
+        layoutId(): void {
+            this.layout = null;
+            this.salesChannelId = null;
+            this.languageContext = null;
+            this.languageId = null;
+            this.entityId = null;
+            void this.loadPreview();
+        },
+    },
+
     created() {
         void this.loadPreview();
     },
 
     methods: {
         async loadPreview(): Promise<void> {
+            const requestId = ++this.requestSequence;
             this.isLoading = true;
             this.hasLoadError = false;
 
             try {
+                // Without the entity types no layout can be told to need a preview entity, so their failure is a load error.
                 const [layout, layoutTypes] = await Promise.all([
                     this.loadLayout(),
-                    (Shopware.Service('contentSystemEntityTypeService') as ContentSystemEntityTypeService)
-                        .getEntityTypes()
-                        .catch(() => {
-                            // Without entity types only assigned layouts can be previewed, as in a frame of the editor.
-                            return [] as string[];
-                        }),
+                    (Shopware.Service('contentSystemEntityTypeService') as ContentSystemEntityTypeService).getEntityTypes(),
                 ]);
+                if (requestId !== this.requestSequence) {
+                    return;
+                }
 
                 this.layout = layout;
                 this.availableLayoutTypes = layoutTypes;
@@ -185,14 +199,29 @@ export default Shopware.Component.wrapComponentConfig({
                     this.salesChannelRepository,
                     this.selection.salesChannelId ?? null,
                 );
+                if (requestId !== this.requestSequence) {
+                    return;
+                }
+
                 this.applySalesChannel(salesChannelId, languageContext);
-                this.entityId = await this.resolveEntityId(this.selection.entityId ?? this.previewContext?.entityId);
+                const entityId = await this.resolveEntityId(this.selection.entityId ?? this.previewContext?.entityId);
+                if (requestId !== this.requestSequence) {
+                    return;
+                }
+
+                this.entityId = entityId;
                 this.updateLink();
             } catch {
+                if (requestId !== this.requestSequence) {
+                    return;
+                }
+
                 // Only a layout that does not exist is "not found"; a failed request is told as such, with a retry.
                 this.hasLoadError = true;
             } finally {
-                this.isLoading = false;
+                if (requestId === this.requestSequence) {
+                    this.isLoading = false;
+                }
             }
         },
 
@@ -255,13 +284,19 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
+            const requestId = ++this.requestSequence;
+
             try {
-                this.applySalesChannel(
-                    salesChannelId,
-                    await loadPreviewLanguageContext(this.salesChannelRepository, salesChannelId),
-                );
+                const context = await loadPreviewLanguageContext(this.salesChannelRepository, salesChannelId);
+                if (requestId !== this.requestSequence) {
+                    return;
+                }
+
+                this.applySalesChannel(salesChannelId, context);
             } catch {
-                this.hasLoadError = true;
+                if (requestId === this.requestSequence) {
+                    this.hasLoadError = true;
+                }
 
                 return;
             }

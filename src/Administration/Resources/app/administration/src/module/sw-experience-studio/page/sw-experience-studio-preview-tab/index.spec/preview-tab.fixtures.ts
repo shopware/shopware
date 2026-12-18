@@ -26,6 +26,9 @@ export const previewTabData = {
     salesChannelReadError: null as Error | null,
     categories: [] as string[],
     entityTypes: [] as string[],
+    entityTypeReadError: null as Error | null,
+    /** Reads of these sales channels wait for their promise, to answer requests out of order. */
+    salesChannelReadGates: {} as Record<string, Promise<void>>,
     router: { replace: jest.fn() },
 };
 
@@ -65,6 +68,8 @@ export function resetPreviewTabData(): void {
     previewTabData.entityTypes = ['product', 'category', 'landing_page'];
     previewTabData.layoutReadError = null;
     previewTabData.salesChannelReadError = null;
+    previewTabData.entityTypeReadError = null;
+    previewTabData.salesChannelReadGates = {};
     previewTabData.router = { replace: jest.fn() };
     document.title = '';
 }
@@ -73,7 +78,10 @@ export function resetPreviewTabData(): void {
 export function registerEntityTypeService(): void {
     // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations -- Register the local entity type service stub for this suite.
     Shopware.Service().register('contentSystemEntityTypeService', () => ({
-        getEntityTypes: () => Promise.resolve(previewTabData.entityTypes),
+        getEntityTypes: () =>
+            previewTabData.entityTypeReadError
+                ? Promise.reject(previewTabData.entityTypeReadError)
+                : Promise.resolve(previewTabData.entityTypes),
     }));
 }
 
@@ -112,12 +120,15 @@ const repositoryFactory = {
                         collection(previewTabData.salesChannels.filter((channel) => !id || channel.id === id)),
                     );
                 },
-                get: (id: string) => {
+                get: async (id: string) => {
+                    await previewTabData.salesChannelReadGates[id];
                     const { salesChannels, salesChannelReadError } = previewTabData;
 
-                    return salesChannelReadError
-                        ? Promise.reject(salesChannelReadError)
-                        : Promise.resolve(salesChannels.find((channel) => channel.id === id) ?? null);
+                    if (salesChannelReadError) {
+                        throw salesChannelReadError;
+                    }
+
+                    return salesChannels.find((channel) => channel.id === id) ?? null;
                 },
             };
         }

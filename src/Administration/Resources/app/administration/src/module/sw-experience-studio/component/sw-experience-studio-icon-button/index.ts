@@ -3,7 +3,8 @@ import template from './sw-experience-studio-icon-button.html.twig';
 import './sw-experience-studio-icon-button.scss';
 
 /**
- * An icon button of the Experience Studio toolbars, for toolbars where the Meteor buttons are too large.
+ * An icon button of the Experience Studio toolbars. It is not a Meteor button, because that has no pressed state
+ * and a different look than these toolbars.
  * The label names the button for screen readers and explains it in a tooltip.
  *
  * @private

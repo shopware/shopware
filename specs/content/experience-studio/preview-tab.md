@@ -284,7 +284,7 @@ Rule: R13
 
 ## Out of scope
 
-- Previewing unsaved changes or drafts; this comes with the draft system.
+- Previewing unsaved changes or drafts; this comes with the draft system, and then as [Layout overview](layout-overview.md) R11 describes.
 - Updating an open preview tab automatically after a save.
 - Editing the layout, selecting elements or jumping to an element in the Experience Studio from the preview tab.
 - Previewing a whole workspace or several layouts in one tab.

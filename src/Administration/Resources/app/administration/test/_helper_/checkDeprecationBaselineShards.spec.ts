@@ -129,6 +129,19 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
 
             expect(checkShardFiles(directory, baselinePath).failed).toBe(false);
         });
+
+        /**
+         * An empty baseline would let a mistyped path pass every check.
+         * @characterization
+         */
+        it('fails without the baseline instead of reading it as empty', () => {
+            const missingBaselinePath = join(directory, 'missing-baseline.json');
+
+            const result = checkShardFiles(directory, missingBaselinePath);
+
+            expect(result.failed).toBe(true);
+            expect(result.message).toContain(`could not run, found no baseline at ${missingBaselinePath}.`);
+        });
     });
 
     describe('run as a script, as CI does', () => {

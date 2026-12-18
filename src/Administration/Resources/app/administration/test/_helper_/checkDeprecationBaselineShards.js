@@ -10,7 +10,7 @@
  *
  * Plain CommonJS without dependencies, so CI runs it without installing the Administration.
  */
-const { readdirSync, readFileSync } = require('node:fs');
+const { existsSync, readdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { findStale, countListed, staleMessage } = require('./deprecationBaselineReporter');
 
@@ -74,7 +74,8 @@ function failure(reason) {
 }
 
 /**
- * Reads the files the shards wrote into `directory` and checks the baseline at `baselinePath` against them.
+ * Reads the files the shards wrote into `directory` and checks the baseline at `baselinePath` against them. A missing
+ * baseline fails the check instead of counting as empty, so a mistyped path cannot pass.
  *
  * @param {string} directory
  * @param {string} baselinePath
@@ -86,6 +87,13 @@ function checkShardFiles(directory, baselinePath) {
     const shards = readdirSync(directory)
         .filter((file) => FILE_PATTERN.test(file))
         .map((file) => JSON.parse(readFileSync(join(directory, file), 'utf8')));
+
+    if (!existsSync(baselinePath)) {
+        return failure(
+            `found no baseline at ${baselinePath}. ` +
+                'A full run under DEPRECATION_BASELINE=update writes it, also when no usage needs to be listed.',
+        );
+    }
 
     return checkShards(JSON.parse(readFileSync(baselinePath, 'utf8')), shards, baselinePath);
 }

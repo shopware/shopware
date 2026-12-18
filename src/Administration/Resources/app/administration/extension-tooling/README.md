@@ -394,14 +394,16 @@ To check across the shards, let each passing shard write the usages it needed to
 then check the baseline against the files of all shards:
 
 ```bash
-DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=1/2
-DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=2/2
+DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=1/2 --passWithNoTests
+DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=2/2 --passWithNoTests
 node <administration>/test/_helper_/checkDeprecationBaselineShards.js build/deprecation-baseline <path to your .shopware-admin-deprecation-baseline.json>
 ```
 
+`--passWithNoTests` lets a shard that gets no spec file pass and write its file.
 A relative `DEPRECATION_BASELINE_SHARD_DIRECTORY` is resolved against the folder of the baseline.
 In CI, where each shard runs in its own job, collect the files of all shards into one folder for the check, for example as job artifacts.
-The check also fails when the file of a shard is missing, because a failed shard writes none.
+The check also fails when the file of a shard is missing, because a failed shard writes none,
+and when the baseline is missing: commit it, even when the update run leaves it empty.
 
 The decision is in `adr/2026-12-15-administration-extension-deprecation-baseline.md`.
 

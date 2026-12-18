@@ -381,6 +381,38 @@ describe('extension-tooling jest factory', () => {
             expect(config.reporters?.[1]).toEqual([reporterPath, expect.objectContaining({ baselinePath })]);
         });
 
+        /**
+         * The Jest workers of one process check against one baseline, so `projects` cannot mix two.
+         * @characterization
+         */
+        it('refuses a second config with another baseline in the same process', () => {
+            const probeScript = [
+                `const { shopwareAdminJest } = await import(${JSON.stringify(pathToFileURL(factoryPath).href)});`,
+                'shopwareAdminJest({ rootDir: process.argv[1] });',
+                'shopwareAdminJest({ rootDir: process.argv[2] });',
+            ].join('\n');
+            const buildTwoConfigs = (secondRoot: string) =>
+                execFileSync(
+                    process.execPath,
+                    [
+                        '--input-type=module',
+                        '-e',
+                        probeScript,
+                        extensionRoot,
+                        secondRoot,
+                    ],
+                    {
+                        encoding: 'utf8',
+                        stdio: ['ignore', 'pipe', 'pipe'],
+                    },
+                );
+
+            expect(() => buildTwoConfigs(extensionRoot)).not.toThrow();
+            expect(() => buildTwoConfigs(path.join(extensionRoot, 'other'))).toThrow(
+                `shopwareAdminJest() built configs with different deprecation baselines in one process: ${baselinePath} and`,
+            );
+        });
+
         /** @characterization */
         it("keeps the Administration's own run on core's baseline", () => {
             const { config, workerBaseline } = buildBaselineRun(

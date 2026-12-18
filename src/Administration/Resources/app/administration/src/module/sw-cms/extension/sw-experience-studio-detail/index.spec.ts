@@ -4,6 +4,7 @@
 import type { ContentElementNode } from 'src/core/service/content-element.types';
 
 type Config = {
+    provide: () => Record<string, unknown>;
     methods: Record<string, (this: unknown, ...args: unknown[]) => unknown>;
 };
 
@@ -37,6 +38,14 @@ describe('module/sw-cms/extension/sw-experience-studio-detail', () => {
 
         return editor;
     }
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24349#discussion_r4976941298
+     */
+    it('lets the creation wizard offer starting from an old CMS page', () => {
+        expect(config.provide()).toEqual({ canOpenMigratedLayout: true });
+    });
 
     /** @characterization */
     it('opens the layout the wizard created with the migrated tree', () => {

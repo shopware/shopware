@@ -37,6 +37,11 @@ class CmsPageMigrator
     private const LAYOUT_VERSION = '1.0.0';
 
     /**
+     * The most characters a layout name takes, as in LayoutCopier.
+     */
+    private const MAX_NAME_LENGTH = 255;
+
+    /**
      * The root source a page type is migrated to. Shop pages are assigned to categories in the old CMS.
      */
     private const ROOT_SOURCES = [
@@ -107,7 +112,9 @@ class CmsPageMigrator
         // The database compares, as its unique index does, so a name differing only in case or accents counts as taken.
         $candidate = $name;
         for ($counter = 2; $this->isLayoutNameTaken($candidate); ++$counter) {
-            $candidate = \sprintf('%s (%d)', $name, $counter);
+            // The name is shortened for the counter, so a long name that is taken stays within the limit.
+            $suffix = \sprintf(' (%d)', $counter);
+            $candidate = mb_substr($name, 0, self::MAX_NAME_LENGTH - mb_strlen($suffix)) . $suffix;
         }
 
         return $candidate;

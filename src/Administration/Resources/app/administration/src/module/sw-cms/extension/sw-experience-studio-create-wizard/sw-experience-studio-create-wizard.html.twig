@@ -14,6 +14,8 @@
 </template>
 
 <template v-else>
+    <mt-loader v-if="isMigrating" />
+
     <p class="sw-experience-studio-create-wizard__description">
         {{ $t('sw-cms.extension.sw-experience-studio-create-wizard.migrationDescription') }}
     </p>

@@ -476,6 +476,7 @@ keys
   sw-cms.extension.sw-experience-studio-create-wizard.cmsPageLabel
   sw-cms.extension.sw-experience-studio-create-wizard.cmsPagePlaceholder
   sw-cms.extension.sw-experience-studio-create-wizard.migrationDescription
+  sw-cms.extension.sw-experience-studio-create-wizard.migrationElementNotMapped  {elementType}
   sw-cms.extension.sw-experience-studio-create-wizard.migrationError
   sw-cms.extension.sw-experience-studio-create-wizard.migrationTab
   sw-cms.general.createNewLayout

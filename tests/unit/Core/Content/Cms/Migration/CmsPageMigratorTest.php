@@ -106,6 +106,20 @@ class CmsPageMigratorTest extends TestCase
         static::assertSame('Listing (3)', $result->name);
     }
 
+    public function testShortensALongNameForTheCounter(): void
+    {
+        $name = str_repeat('a', 255);
+        $page = $this->page('page', $name, []);
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchOne')->willReturnCallback(
+            static fn (string $sql, array $parameters): string|false => $parameters['name'] === $name ? '1' : false,
+        );
+
+        $result = $this->migrator([$page], connection: $connection)->migrate($page->getId(), Context::createDefaultContext());
+
+        static::assertSame(str_repeat('a', 251) . ' (2)', $result->name);
+    }
+
     public function testFallsBackToThePageIdForAPageWithoutName(): void
     {
         $page = $this->page('page', null, []);

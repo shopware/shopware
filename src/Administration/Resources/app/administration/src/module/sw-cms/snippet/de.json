@@ -902,7 +902,8 @@
         "migrationDescription": "Starte mit einem bestehenden Erlebniswelten-Layout. Seine Sektionen, Blöcke und Elemente werden mit Experience-Studio-Elementen nachgebaut. Ein Layout mit Elementen ohne Entsprechung kann nicht migriert werden, und alles, was noch einen Wert braucht, musst du vor dem Speichern ergänzen.",
         "cmsPageLabel": "Erlebniswelten-Layout",
         "cmsPagePlaceholder": "Layout auswählen...",
-        "migrationError": "Das Layout konnte nicht migriert werden."
+        "migrationError": "Das Layout konnte nicht migriert werden.",
+        "migrationElementNotMapped": "Das Layout konnte nicht migriert werden: Für das Element „{elementType}“ gibt es noch keine Entsprechung."
       }
     }
   },

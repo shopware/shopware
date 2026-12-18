@@ -29440,6 +29440,9 @@
         "sw-cms.extension.sw-experience-studio-create-wizard.migrationDescription": [
             "sw-cms"
         ],
+        "sw-cms.extension.sw-experience-studio-create-wizard.migrationElementNotMapped": [
+            "sw-cms"
+        ],
         "sw-cms.extension.sw-experience-studio-create-wizard.migrationError": [
             "sw-cms"
         ],

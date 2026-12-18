@@ -17,6 +17,8 @@ async function loadOverride(): Promise<Config> {
     )?.[1] as unknown as Config;
 }
 
+let config: Config;
+
 function createWizard(overrides: Record<string, unknown> = {}) {
     return {
         isMigrationTab: true,
@@ -24,25 +26,40 @@ function createWizard(overrides: Record<string, unknown> = {}) {
         isMigrating: false,
         isCompletable: true,
         cmsService: { migratePageToContentLayout: jest.fn<Promise<CmsPageMigration>, [string]>() },
-        $t: (key: string) => key,
+        $t: (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
         $emit: jest.fn(),
         $super: jest.fn(),
         createNotificationError: jest.fn(),
+        migrationErrorMessage(error: unknown): string {
+            return config.methods.migrationErrorMessage.call(this, error) as string;
+        },
         ...overrides,
     };
 }
 
 describe('module/sw-cms/extension/sw-experience-studio-create-wizard', () => {
-    let config: Config;
-
     beforeAll(async () => {
         config = await loadOverride();
     });
 
     /** @characterization */
     it('offers the CMS page tab only to users who may read CMS pages', () => {
-        expect(config.computed.canMigrateCmsPages.call({ acl: { can: () => true } })).toBe(true);
-        expect(config.computed.canMigrateCmsPages.call({ acl: { can: () => false } })).toBe(false);
+        expect(config.computed.canMigrateCmsPages.call({ canOpenMigratedLayout: true, acl: { can: () => true } })).toBe(
+            true,
+        );
+        expect(config.computed.canMigrateCmsPages.call({ canOpenMigratedLayout: true, acl: { can: () => false } })).toBe(
+            false,
+        );
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24349#discussion_r4976941298
+     */
+    it('offers the CMS page tab only where the migrated layout can be opened', () => {
+        expect(config.computed.canMigrateCmsPages.call({ canOpenMigratedLayout: false, acl: { can: () => true } })).toBe(
+            false,
+        );
     });
 
     /** @characterization */
@@ -102,6 +119,32 @@ describe('module/sw-cms/extension/sw-experience-studio-create-wizard', () => {
             message: 'sw-cms.extension.sw-experience-studio-create-wizard.migrationError',
         });
         expect(wizard.$emit).not.toHaveBeenCalled();
+    });
+
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/24349#discussion_r4976968587
+     */
+    it('names the element without an equivalent that fails the migration', async () => {
+        const wizard = createWizard();
+        wizard.cmsService.migratePageToContentLayout.mockRejectedValue({
+            response: {
+                data: {
+                    errors: [
+                        {
+                            code: 'CONTENT__CMS_PAGE_MIGRATION_ELEMENT_NOT_MAPPED',
+                            meta: { parameters: { elementType: 'form' } },
+                        },
+                    ],
+                },
+            },
+        });
+
+        await config.methods.onComplete.call(wizard);
+
+        expect(wizard.createNotificationError).toHaveBeenCalledWith({
+            message: 'sw-cms.extension.sw-experience-studio-create-wizard.migrationElementNotMapped {"elementType":"form"}',
+        });
     });
 
     /** @characterization */

@@ -15,8 +15,10 @@ type CreateWizard = {
     isMigrationTab: boolean;
     isCompletable: boolean;
     acl: { can: (privilege: string) => boolean };
+    canOpenMigratedLayout: boolean;
     cmsService: CmsService;
-    $t: (key: string) => string;
+    $t: (key: string, values?: Record<string, unknown>) => string;
+    migrationErrorMessage: (error: unknown) => string;
     $emit: (event: string, ...args: unknown[]) => void;
     $super: (name: string) => unknown;
     createNotificationError: (notification: { message: string }) => void;
@@ -32,10 +34,12 @@ type CreateWizard = {
 Shopware.Component.override('sw-experience-studio-create-wizard', {
     template,
 
-    inject: [
-        'cmsService',
-        'acl',
-    ],
+    inject: {
+        cmsService: 'cmsService',
+        acl: 'acl',
+        // Only the editor opens a migrated, unsaved layout; the Overview saves what the wizard creates.
+        canOpenMigratedLayout: { default: false },
+    },
 
     mixins: [Shopware.Mixin.getByName('notification')],
 
@@ -66,7 +70,7 @@ Shopware.Component.override('sw-experience-studio-create-wizard', {
         },
 
         canMigrateCmsPages(this: CreateWizard): boolean {
-            return this.acl.can('cms.viewer');
+            return this.canOpenMigratedLayout && this.acl.can('cms.viewer');
         },
 
         isMigrationTab(this: CreateWizard): boolean {
@@ -107,13 +111,33 @@ Shopware.Component.override('sw-experience-studio-create-wizard', {
                 const migration = await this.cmsService.migratePageToContentLayout(this.cmsPageId);
 
                 this.$emit('complete', { name: migration.name, type: migration.rootSource, layout: migration.layout });
-            } catch {
-                this.createNotificationError({
-                    message: this.$t('sw-cms.extension.sw-experience-studio-create-wizard.migrationError'),
-                });
+            } catch (error) {
+                this.createNotificationError({ message: this.migrationErrorMessage(error) });
             } finally {
                 this.isMigrating = false;
             }
+        },
+
+        /**
+         * Names the element without an equivalent when the server reports one, as the tab description announces.
+         */
+        migrationErrorMessage(this: CreateWizard, error: unknown): string {
+            const serverError = (
+                error as {
+                    response?: {
+                        data?: { errors?: Array<{ code?: string; meta?: { parameters?: { elementType?: unknown } } }> };
+                    };
+                }
+            )?.response?.data?.errors?.[0];
+            const elementType = serverError?.meta?.parameters?.elementType;
+
+            if (serverError?.code === 'CONTENT__CMS_PAGE_MIGRATION_ELEMENT_NOT_MAPPED' && typeof elementType === 'string') {
+                return this.$t('sw-cms.extension.sw-experience-studio-create-wizard.migrationElementNotMapped', {
+                    elementType,
+                });
+            }
+
+            return this.$t('sw-cms.extension.sw-experience-studio-create-wizard.migrationError');
         },
     },
 });

@@ -18,6 +18,13 @@ type ExperienceStudioDetail = {
  * @sw-package discovery
  */
 Shopware.Component.override('sw-experience-studio-detail', {
+    provide() {
+        return {
+            // The creation wizard offers starting from an old CMS page only here, where a migrated layout opens.
+            canOpenMigratedLayout: true,
+        };
+    },
+
     methods: {
         onCreateWizardComplete(
             this: ExperienceStudioDetail,

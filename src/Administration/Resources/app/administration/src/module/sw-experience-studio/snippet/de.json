@@ -1195,8 +1195,8 @@
         "description": "Kategorieseite in voller Breite mit Produktliste und Filtern."
       },
       "cms-block-gallery-buybox": {
-        "name": "Galerie & Kaufbox",
-        "description": "Die Bildergalerie des Produkts neben seiner Kaufbox, auf kleineren Bildschirmen untereinander."
+        "name": "Galerie & Buybox",
+        "description": "Die Bildergalerie des Produkts neben seiner Buybox, auf kleineren Bildschirmen untereinander."
       },
       "cms-block-image-simple-grid": {
         "name": "Bilderraster",

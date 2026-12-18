@@ -60,10 +60,13 @@
                         "description": "The page holds an element without a migration mapping (`CONTENT__CMS_PAGE_MIGRATION_ELEMENT_NOT_MAPPED`)."
                     },
                     "403": {
-                        "description": "Missing privileges. The route requires the `cms_page:read` privilege."
+                        "description": "Missing privileges. The route requires the `cms_page:read`, `cms_section:read`, `cms_block:read`, `cms_slot:read` and `cms_slot_translation:read` privileges."
                     },
                     "404": {
                         "$ref": "#/components/responses/404"
+                    },
+                    "500": {
+                        "description": "A core, plugin or app migration mapping is invalid (`CONTENT__CMS_PAGE_MIGRATION_INVALID_MAPPING`)."
                     }
                 }
             }

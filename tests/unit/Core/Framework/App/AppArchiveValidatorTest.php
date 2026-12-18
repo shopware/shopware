@@ -88,28 +88,28 @@ class AppArchiveValidatorTest extends TestCase
         $validator->validate($archive, 'TestApp');
     }
 
-    public function testExceptionIsThrownForSiblingDirectoryWithSharedPrefix(): void
+    #[DataProvider('invalidPrefixEntryProvider')]
+    public function testExceptionIsThrownForInvalidPrefixEntry(string $invalidEntry): void
     {
         $archive = $this->createArchiveWithEntries([
             'TestApp/manifest.xml',
-            'TestAppSibling/evil.php',
+            $invalidEntry,
         ]);
 
-        $this->expectExceptionObject(AppArchiveValidationFailure::invalidPrefix('TestAppSibling/evil.php', 'TestApp'));
+        $this->expectExceptionObject(AppArchiveValidationFailure::invalidPrefix($invalidEntry, 'TestApp'));
 
         (new AppArchiveValidator())->validate($archive, 'TestApp');
     }
 
-    public function testExceptionIsThrownForBackslashEntry(): void
+    /**
+     * @return iterable<string, array{invalidEntry: string}>
+     */
+    public static function invalidPrefixEntryProvider(): iterable
     {
-        $archive = $this->createArchiveWithEntries([
-            'TestApp/manifest.xml',
-            'TestApp\\marker.txt',
-        ]);
-
-        $this->expectExceptionObject(AppArchiveValidationFailure::invalidPrefix('TestApp\\marker.txt', 'TestApp'));
-
-        (new AppArchiveValidator())->validate($archive, 'TestApp');
+        yield 'sibling directory with shared prefix' => ['invalidEntry' => 'TestAppSibling/evil.php'];
+        yield 'backslash entry' => ['invalidEntry' => 'TestApp\\marker.txt'];
+        yield 'backslash traversal' => ['invalidEntry' => 'TestApp\\..\\evil.php'];
+        yield 'absolute path entry' => ['invalidEntry' => '/etc/passwd'];
     }
 
     /**
@@ -195,6 +195,33 @@ class AppArchiveValidatorTest extends TestCase
         $validator->validate($archive);
     }
 
+    /**
+     * @param list<string> $entries
+     */
+    #[DataProvider('validArchiveEntriesProvider')]
+    public function testWithValidArchiveLayouts(array $entries): void
+    {
+        $archive = $this->createArchiveWithEntries($entries);
+
+        (new AppArchiveValidator())->validate($archive, 'TestApp');
+    }
+
+    /**
+     * @return iterable<string, array{entries: list<string>}>
+     */
+    public static function validArchiveEntriesProvider(): iterable
+    {
+        yield 'top-level directory entry first' => [
+            'entries' => ['TestApp/', 'TestApp/manifest.xml'],
+        ];
+        yield 'nested files' => [
+            'entries' => ['TestApp/manifest.xml', 'TestApp/Resources/app/x.js'],
+        ];
+        yield 'double dots inside segment name' => [
+            'entries' => ['TestApp/manifest.xml', 'TestApp/foo../bar'],
+        ];
+    }
+
     private function openArchive(string $fixture): \ZipArchive
     {
         $archive = new \ZipArchive();
@@ -225,12 +252,39 @@ class AppArchiveValidatorTest extends TestCase
 
             public function statIndex(int $index, int $flags = 0): array|false
             {
-                return isset($this->entries[$index]) ? ['name' => $this->entries[$index]] : false;
+                if (!isset($this->entries[$index])) {
+                    return false;
+                }
+
+                return [
+                    'name' => $this->entries[$index],
+                    'index' => $index,
+                    'crc' => 0,
+                    'size' => 0,
+                    'mtime' => 0,
+                    'comp_size' => 0,
+                    'comp_method' => 0,
+                    'encryption_method' => 0,
+                ];
             }
 
             public function statName(string $name, int $flags = 0): array|false
             {
-                return \in_array($name, $this->entries, true) ? ['name' => $name] : false;
+                $index = array_search($name, $this->entries, true);
+                if ($index === false) {
+                    return false;
+                }
+
+                return [
+                    'name' => $name,
+                    'index' => $index,
+                    'crc' => 0,
+                    'size' => 0,
+                    'mtime' => 0,
+                    'comp_size' => 0,
+                    'comp_method' => 0,
+                    'encryption_method' => 0,
+                ];
             }
         };
 

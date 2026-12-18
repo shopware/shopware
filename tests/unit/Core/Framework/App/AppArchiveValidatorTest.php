@@ -90,66 +90,66 @@ class AppArchiveValidatorTest extends TestCase
 
     public function testExceptionIsThrownForSiblingDirectoryWithSharedPrefix(): void
     {
-        $this->withTempArchive([
-            'TestApp/manifest.xml' => '<manifest/>',
-            'TestAppSibling/evil.php' => '<?php',
-        ], function (\ZipArchive $archive): void {
-            $this->expectExceptionObject(AppArchiveValidationFailure::invalidPrefix('TestAppSibling/evil.php', 'TestApp'));
+        $archive = $this->createArchiveWithEntries([
+            'TestApp/manifest.xml',
+            'TestAppSibling/evil.php',
+        ]);
 
-            (new AppArchiveValidator())->validate($archive, 'TestApp');
-        });
+        $this->expectExceptionObject(AppArchiveValidationFailure::invalidPrefix('TestAppSibling/evil.php', 'TestApp'));
+
+        (new AppArchiveValidator())->validate($archive, 'TestApp');
     }
 
     public function testExceptionIsThrownForBackslashEntry(): void
     {
-        $this->withTempArchive([
-            'TestApp/manifest.xml' => '<manifest/>',
-            'TestApp\\marker.txt' => 'evil',
-        ], function (\ZipArchive $archive): void {
-            $this->expectExceptionObject(AppArchiveValidationFailure::invalidPrefix('TestApp\\marker.txt', 'TestApp'));
+        $archive = $this->createArchiveWithEntries([
+            'TestApp/manifest.xml',
+            'TestApp\\marker.txt',
+        ]);
 
-            (new AppArchiveValidator())->validate($archive, 'TestApp');
-        });
+        $this->expectExceptionObject(AppArchiveValidationFailure::invalidPrefix('TestApp\\marker.txt', 'TestApp'));
+
+        (new AppArchiveValidator())->validate($archive, 'TestApp');
     }
 
     /**
-     * @param array<string, string> $entries
+     * @param list<string> $entries
      */
     #[DataProvider('invalidTopLevelFolderProvider')]
     public function testExceptionIsThrownForInvalidTopLevelFolder(array $entries): void
     {
-        $this->withTempArchive($entries, function (\ZipArchive $archive): void {
-            $this->expectExceptionObject(AppArchiveValidationFailure::noTopLevelFolder());
+        $archive = $this->createArchiveWithEntries($entries);
 
-            (new AppArchiveValidator())->validate($archive);
-        });
+        $this->expectExceptionObject(AppArchiveValidationFailure::noTopLevelFolder());
+
+        (new AppArchiveValidator())->validate($archive);
     }
 
     /**
-     * @return iterable<string, array{entries: array<string, string>}>
+     * @return iterable<string, array{entries: list<string>}>
      */
     public static function invalidTopLevelFolderProvider(): iterable
     {
         yield 'dot prefix' => [
             'entries' => [
-                './manifest.xml' => '<manifest/>',
-                './OtherApp/evil.php' => '<?php',
+                './manifest.xml',
+                './OtherApp/evil.php',
             ],
         ];
         yield 'dot-dot prefix' => [
             'entries' => [
-                '../manifest.xml' => '<manifest/>',
+                '../manifest.xml',
             ],
         ];
         yield 'leading slash' => [
             'entries' => [
-                '/manifest.xml' => '<manifest/>',
-                '/OtherApp/evil.php' => '<?php',
+                '/manifest.xml',
+                '/OtherApp/evil.php',
             ],
         ];
         yield 'backslash in top-level folder' => [
             'entries' => [
-                'Evil\\App/manifest.xml' => '<manifest/>',
+                'Evil\\App/manifest.xml',
             ],
         ];
     }
@@ -157,14 +157,14 @@ class AppArchiveValidatorTest extends TestCase
     #[DataProvider('directoryTraversalEntryProvider')]
     public function testExceptionIsThrownForDirectoryTraversalEntry(string $maliciousEntry): void
     {
-        $this->withTempArchive([
-            'TestApp/manifest.xml' => '<manifest/>',
-            $maliciousEntry => 'evil',
-        ], function (\ZipArchive $archive): void {
-            $this->expectExceptionObject(AppArchiveValidationFailure::directoryTraversal());
+        $archive = $this->createArchiveWithEntries([
+            'TestApp/manifest.xml',
+            $maliciousEntry,
+        ]);
 
-            (new AppArchiveValidator())->validate($archive, 'TestApp');
-        });
+        $this->expectExceptionObject(AppArchiveValidationFailure::directoryTraversal());
+
+        (new AppArchiveValidator())->validate($archive, 'TestApp');
     }
 
     /**
@@ -204,30 +204,39 @@ class AppArchiveValidatorTest extends TestCase
     }
 
     /**
-     * @param array<string, string> $entries
-     * @param callable(\ZipArchive): void $callback
+     * @param list<string> $entries
      */
-    private function withTempArchive(array $entries, callable $callback): void
+    private function createArchiveWithEntries(array $entries): \ZipArchive
     {
-        $zipPath = sys_get_temp_dir() . '/' . uniqid('app-archive-validator-test-', true) . '.zip';
-        $archive = new \ZipArchive();
-        static::assertTrue($archive->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE));
+        $fixture = match (\count($entries)) {
+            1 => 'AppNoTobLevelFolder.zip',
+            2 => 'App.zip',
+            3 => 'AppInvalidPrefix.zip',
+            default => throw new \InvalidArgumentException('Unsupported entry count: ' . \count($entries)),
+        };
 
-        foreach ($entries as $name => $content) {
-            static::assertTrue($archive->addFromString($name, $content));
-        }
-        $archive->close();
-
-        $readonly = new \ZipArchive();
-        static::assertTrue($readonly->open($zipPath, \ZipArchive::RDONLY));
-
-        try {
-            $callback($readonly);
-        } finally {
-            $readonly->close();
-            if (is_file($zipPath)) {
-                unlink($zipPath);
+        $archive = new class($entries) extends \ZipArchive {
+            /**
+             * @param list<string> $entries
+             */
+            public function __construct(private readonly array $entries)
+            {
             }
-        }
+
+            public function statIndex(int $index, int $flags = 0): array|false
+            {
+                return isset($this->entries[$index]) ? ['name' => $this->entries[$index]] : false;
+            }
+
+            public function statName(string $name, int $flags = 0): array|false
+            {
+                return \in_array($name, $this->entries, true) ? ['name' => $name] : false;
+            }
+        };
+
+        $archive->open(__DIR__ . '/_fixtures/' . $fixture, \ZipArchive::RDONLY);
+        static::assertSame(\count($entries), $archive->numFiles);
+
+        return $archive;
     }
 }

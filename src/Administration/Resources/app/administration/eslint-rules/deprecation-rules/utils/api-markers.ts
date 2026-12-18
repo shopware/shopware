@@ -55,6 +55,8 @@ export type MarkerMatch = { offset: number; length: number } & ({ marker: Marker
 const TAG_LINE = /^[ \t*]*@(?<name>[\w-]+)(?:(?<stray>[:,])|(?=[ \t]|$))[ \t]*(?<rest>.*?)[ \t]*$/gm;
 const DEPRECATED_PARTS = /^(?<first>\S*)[ \t]*(?<text>.*)$/;
 const DEPRECATED_TEXT = /^-[ \t]+\S/;
+// The spelling of `@bc-change BecomesPrivate` that the Administration used before that marker, and still teaches.
+const BECOMES_PRIVATE_TEXT = /^-[ \t]+will be @?private\b/i;
 const TEMPLATE_COMMENT = /\{#-?(?<twig>[\s\S]*?)-?#\}|<!--(?<html>[\s\S]*?)-->/dg;
 const VERSION = /^v\d+\.\d+\.\d+$/;
 const KEY_VALUE = /^(?<key>[A-Za-z]+):(?<value>.+)$/;
@@ -111,7 +113,13 @@ function parseDeprecated(rest: string): Marker | string[] {
         ...textErrors(text),
     ];
 
-    return errors.length > 0 ? errors : { tag: 'deprecated', version };
+    if (errors.length > 0) {
+        return errors;
+    }
+
+    return BECOMES_PRIVATE_TEXT.test(text)
+        ? { tag: 'bc-change', kind: 'BecomesPrivate', version, parameters: {} }
+        : { tag: 'deprecated', version };
 }
 
 function parameterErrors(kind: BcChangeKind, parameters: Record<string, string>): string[] {

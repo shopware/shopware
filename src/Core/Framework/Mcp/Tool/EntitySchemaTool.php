@@ -15,6 +15,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Immutable;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
@@ -42,7 +43,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
-use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 
 /**
@@ -53,7 +53,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
     name: 'shopware-entity-schema',
     title: 'Entity Schema',
     annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: false),
-    description: 'Get the field and association schema of a Shopware entity definition: field names, types, and associations for building shopware-entity-search criteria. Fields add description, readOnly, immutable (set on create, rejected on update), maxLength, requiredOnCreate and allowedValues when they apply; strict says whether the write layer rejects values outside allowedValues (false: extensions may store their own, e.g. category.type). Many-to-many associations name their mappingEntity (e.g. "product_category"), which shopware-entity-delete uses to remove a link. Returns {success, data: {fields: [...], associations: [...]}}. See shopware://entities resource for all available entity names.'
+    description: 'Get the field and association schema of a Shopware entity definition: field names, types, and associations for building shopware-entity-search criteria. Fields add description, readOnly, immutable (set on create, rejected on update), maxLength, requiredOnCreate and allowedValues when they apply; strict says whether the write layer rejects values outside allowedValues (false: extensions may store their own, e.g. category.type). Many-to-many associations name their mappingEntity (e.g. "product_category"), which shopware-entity-delete uses to remove a link. Fields and associations marked "inheritable": true can hold the parent\'s value on a variant, and reads return that inherited value. A variant can leave out required fields that are inheritable. On a variant, write only the fields you change: writing back an inherited value stops the variant from inheriting it, and deleting records of an inherited association, such as product_media, deletes them from the parent. Returns {success, data: {fields: [...], associations: [...]}}. See shopware://entities resource for all available entity names.'
 )]
 #[McpToolGroup('entity')]
 #[McpToolRequires(entityParam: 'entity', operations: ['read'], whenArgument: 'includeStoredValues')]
@@ -78,7 +78,7 @@ class EntitySchemaTool extends McpToolResponse
         bool $includeStoredValues = false,
     ): McpToolResult {
         if (!$this->registry->has($entity)) {
-            return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
+            return $this->unknownEntityResult($this->registry, $entity);
         }
 
         $definition = $this->registry->getByEntityName($entity);
@@ -107,6 +107,10 @@ class EntitySchemaTool extends McpToolResponse
 
                 if ($field instanceof ManyToManyAssociationField) {
                     $association['mappingEntity'] = $field->getMappingDefinition()->getEntityName();
+                }
+
+                if ($field->is(Inherited::class)) {
+                    $association['inheritable'] = true;
                 }
 
                 if ($field->getDescription() !== '') {
@@ -166,6 +170,10 @@ class EntitySchemaTool extends McpToolResponse
                 if (!$allowedValues->strict) {
                     $storedValueFields[$field->getPropertyName()] = $allowedValues->values;
                 }
+            }
+
+            if ($field->is(Inherited::class)) {
+                $entry['inheritable'] = true;
             }
 
             $fields[] = $entry;

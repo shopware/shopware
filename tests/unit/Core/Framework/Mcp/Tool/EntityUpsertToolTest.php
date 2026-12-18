@@ -139,7 +139,7 @@ class EntityUpsertToolTest extends TestCase
         static::assertSame(['abc'], $result->data[0]['ids']);
     }
 
-    public function testDryRunReturnsErrorWhenUpsertThrows(): void
+    public function testDryRunRollsBackAndRethrowsWhenUpsertThrows(): void
     {
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('beginTransaction');
@@ -149,10 +149,10 @@ class EntityUpsertToolTest extends TestCase
         $repository->expects($this->once())->method('upsert')->willThrowException(new \RuntimeException('Constraint violation'));
 
         $tool = $this->createTool($repository, $connection);
-        $result = ($tool)('product', '[{"name": "Test"}]', true);
 
-        static::assertTrue($result->isError());
-        static::assertSame('Constraint violation', $result->error->message);
+        $this->expectExceptionObject(new \RuntimeException('Constraint violation'));
+
+        ($tool)('product', '[{"name": "Test"}]', true);
     }
 
     public function testRealUpsertDoesNotRollBack(): void

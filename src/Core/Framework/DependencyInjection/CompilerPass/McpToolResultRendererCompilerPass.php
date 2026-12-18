@@ -7,6 +7,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeReferenceHandler;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultParser;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultRenderer;
@@ -67,6 +68,7 @@ class McpToolResultRendererCompilerPass implements CompilerPassInterface
                 $inner,
                 new Reference(McpToolResultRenderer::class),
                 new Reference(McpToolResultParser::class),
+                new Reference(McpToolErrorMapper::class),
             ])]);
         }
     }

@@ -10,7 +10,7 @@ import {
     renderActors,
     renderConfluencePage,
     splitConfluencePage,
-    renderFindingsPage,
+    renderAuditPage,
     renderJobsPage,
     renderMoments,
     renderOverviewPage,
@@ -394,28 +394,59 @@ test('renderOverviewPage leaves the workflows to their own page', () => {
     assert.equal(page.includes('- Triggers:'), false);
 });
 
-test('renderOverviewPage leaves the findings to their own page and points to its sub-pages', () => {
+test('renderOverviewPage leaves the audit results to their own page and points to its sub-pages', () => {
     const page = renderOverviewPage(
         inventory(),
         notes({ findings: [{ title: 'Stale jobs only log.', detail: 'Both run with a hardcoded dry run.' }] }),
     );
 
     assert.equal(page.includes('Stale jobs only log.'), false);
-    assert.ok(page.includes('Sub-pages:\n\n- Findings: what the mapping turned up'));
+    assert.ok(page.includes('Sub-pages:\n\n- Audit results: what the audit turned up'));
     assert.ok(page.includes('\n- Workflows: every workflow by group'));
     assert.ok(page.includes('\n- Jobs: every job'));
     assert.ok(page.includes('\n- Actions: every composite action'));
     assert.equal(page.includes('.md'), false);
 });
 
-test('renderFindingsPage lists the findings, and says so when there is none', () => {
-    const page = renderFindingsPage(
-        notes({ findings: [{ title: 'Stale jobs only log.', detail: 'Both run with a hardcoded dry run.' }] }),
+test('renderAuditPage gives each result a section with where it is, why it matters and what to do', () => {
+    const page = renderAuditPage(
+        notes({
+            findings: [
+                {
+                    title: 'Stale jobs only log.',
+                    detail: 'Both run with a hardcoded dry run.',
+                    where: ['labeler.yml#mark-stale', 'labeler.yml#close-stale'],
+                    impact: 'Stale issues pile up.',
+                    action: 'Switch the dry run off, or remove the jobs.',
+                },
+                { title: 'A workflow never ran', detail: 'It is disabled in the settings.' },
+            ],
+        }),
     );
 
-    assert.ok(page.startsWith('# shopware/shopware, trunk: Findings\n'));
-    assert.ok(page.includes('- **Stale jobs only log.** Both run with a hardcoded dry run.'));
-    assert.ok(renderFindingsPage(notes()).includes('The mapping turned up nothing to act on.'));
+    assert.ok(page.startsWith('# shopware/shopware, trunk: Audit results\n'));
+    assert.ok(
+        page.includes(
+            [
+                '## Stale jobs only log',
+                '',
+                'Both run with a hardcoded dry run.',
+                '',
+                '- Where: `labeler.yml#mark-stale`, `labeler.yml#close-stale`',
+                '- Why it matters: Stale issues pile up.',
+                '- Suggested action: Switch the dry run off, or remove the jobs.',
+                '',
+                '## A workflow never ran',
+                '',
+                'It is disabled in the settings.',
+                '',
+            ].join('\n'),
+        ),
+    );
+});
+
+test('renderAuditPage says so when the audit turned up nothing', () => {
+    assert.ok(renderAuditPage(notes()).includes('The audit turned up nothing to act on.'));
 });
 
 const withDownstream = (): Inventory => ({

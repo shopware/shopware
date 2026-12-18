@@ -23,12 +23,21 @@ async function createWrapper() {
             },
             stubs: {
                 'sw-entity-single-select': {
-                    template:
-                        '<input class="sw-entity-single-select" @input="$emit(\'update:value\', $event.target.value || null)">',
+                    template: `
+                        <div>
+                            <input class="sw-entity-single-select" @input="$emit('update:value', $event.target.value || null)">
+                            <ul class="sw-entity-single-select__results">
+                                <slot name="result-item" :item="resultItem" :index="0"></slot>
+                            </ul>
+                        </div>`,
+                    data: () => ({ resultItem: { id: 'product-1', name: 'Lorem ipsum', productNumber: 'SW10001' } }),
                 },
                 'sw-product-variant-info': true,
                 'sw-select-field': true,
-                'sw-select-result': true,
+                'sw-select-result': {
+                    template:
+                        '<li class="sw-select-result"><slot></slot><span class="sw-select-result__description"><slot name="description"></slot></span></li>',
+                },
                 'sw-cms-inherit-wrapper': {
                     template: '<div><slot :isInherited="false"></slot></div>',
                     props: [
@@ -69,5 +78,11 @@ describe('src/module/sw-cms/elements/product-box/config', () => {
         const [[element]] = wrapper.emitted('element-update');
         expect(element.config.product.value).toBeNull();
         expect(element.data.product).toBeNull();
+    });
+
+    it('should show the product number of the products to choose from', async () => {
+        const wrapper = await createWrapper();
+
+        expect(wrapper.get('.sw-select-result__description').text()).toBe('SW10001');
     });
 });

@@ -6,15 +6,21 @@
  *
  * The target comes from, in this order:
  * 1. `Component.override('<name>', {...})` or `Component.extend('<new>', '<name>', {...})` in the same file,
- *    also via `Shopware.Component`;
- * 2. the folder name, when it is a core component name (`extension/sw-order-list/index.js` with
- *    `export default {...}`), which covers `Component.override('sw-order-list', () => import('./…'))`.
- * Without either, the target is unknown and rules only check names that are unique in the core.
+ *    also via `Shopware.Component` or a name destructured from it;
+ * 2. for `export default {...}`, the calls in a script above that register the file lazily, as in
+ *    `Component.override('sw-order-list', () => import('./…'))`, see `registering-calls.js`. Each of them makes
+ *    the options an override of its target; a lazy `Component.register` makes the file a component of the
+ *    extension;
+ * 3. the folder name, when it is a core component name (`extension/sw-order-list/index.js`), which covers a
+ *    registration through a function of the extension such as `componentOverride(...)`.
+ * Without any of them, the target is unknown and rules only check names that are unique in the core.
  * `findOwnComponents` lists the components the file registers itself, whose members belong to the extension.
  */
 
 const path = require('path');
-const { walk, readComponentCall } = require('./component-tags');
+const { contains, walk, readComponentCall } = require('./component-tags');
+const { lazyOwner } = require('./registering-calls');
+const { parseScript, withoutTypeCast } = require('./scripts');
 
 const CORE_COMPONENT_NAME = /^sw-[a-z0-9-]+$/;
 const cache = new WeakMap();
@@ -25,20 +31,14 @@ const ownCache = new WeakMap();
  * and TypeScript casts.
  */
 function unwrapOptions(node) {
-    if (!node) {
-        return null;
+    const options = withoutTypeCast(node);
+
+    if (options?.type === 'ObjectExpression') {
+        return options;
     }
 
-    if (node.type === 'ObjectExpression') {
-        return node;
-    }
-
-    if (['TSAsExpression', 'TSSatisfiesExpression', 'TSTypeAssertion'].includes(node.type)) {
-        return unwrapOptions(node.expression);
-    }
-
-    if (node.type === 'CallExpression' && node.arguments.length === 1) {
-        return unwrapOptions(node.arguments[0]);
+    if (options?.type === 'CallExpression' && options.arguments.length === 1) {
+        return unwrapOptions(options.arguments[0]);
     }
 
     return null;
@@ -51,21 +51,25 @@ function exportDefaultOptions(ast) {
 }
 
 /**
- * The folder name of the linted file when it is a core component name.
+ * The components that the `export default` of a file overrides or extends: those of the calls that register the
+ * file, otherwise the folder name when it is a core component name.
  */
-function folderTarget(context) {
-    const filename = context.physicalFilename ?? context.filename ?? '';
+function exportTargets(filename) {
+    const owner = lazyOwner(filename);
+
+    if (owner) {
+        return owner.targets;
+    }
+
     const folder = path.basename(path.dirname(filename));
 
-    return CORE_COMPONENT_NAME.test(folder) ? folder : null;
+    return CORE_COMPONENT_NAME.test(folder) ? [folder] : [];
 }
 
 /**
- * Every override or extension of a component in the linted file.
+ * Every override or extension of a component in the script `ast` of `filename`, also of a script that is not linted.
  */
-function findOverrides(context) {
-    const ast = context.sourceCode.ast;
-
+function overridesIn(ast, filename) {
     if (cache.has(ast)) {
         return cache.get(ast);
     }
@@ -80,22 +84,38 @@ function findOverrides(context) {
         const call = readComponentCall(node);
 
         if (call && call.target && (call.method === 'override' || call.method === 'extend')) {
-            overrides.push({ target: call.target, options: unwrapOptions(call.options), node, fromFolder: false });
+            overrides.push({ target: call.target, options: unwrapOptions(call.options), node });
         }
     });
 
     if (overrides.length === 0) {
-        const target = folderTarget(context);
-        const options = target ? exportDefaultOptions(ast) : null;
+        const options = exportDefaultOptions(ast);
 
-        if (options) {
-            overrides.push({ target, options, node: options, fromFolder: true });
-        }
+        (options ? exportTargets(filename) : []).forEach((target) => {
+            overrides.push({ target, options, node: options });
+        });
     }
 
     cache.set(ast, overrides);
 
     return overrides;
+}
+
+/**
+ * Every override or extension of a component in the linted file.
+ */
+function findOverrides(context) {
+    return overridesIn(context.sourceCode.ast, context.physicalFilename ?? context.filename ?? '');
+}
+
+/**
+ * Every override or extension of a component in a script that is not linted, given as `readScripts()` reads it,
+ * none when it cannot be parsed.
+ */
+function overridesInScript(script) {
+    const ast = parseScript(script);
+
+    return ast === null ? [] : overridesIn(ast, script.file);
 }
 
 /**
@@ -134,14 +154,26 @@ function findOwnComponents(context) {
 }
 
 /**
- * The component whose override contains `node`, or `null`.
+ * The options objects of the overrides in the linted file, each with the components it overrides: one for an
+ * override in the file, all for options that several calls register.
  */
-function targetAt(context, node) {
-    const match = findOverrides(context).find(
-        ({ options }) => options && options.range[0] <= node.range[0] && node.range[1] <= options.range[1],
-    );
+function overriddenOptions(context) {
+    const byOptions = new Map();
 
-    return match ? match.target : null;
+    findOverrides(context)
+        .filter(({ options }) => options)
+        .forEach(({ target, options }) => byOptions.set(options, [...(byOptions.get(options) ?? []), target]));
+
+    return [...byOptions].map(([options, targets]) => ({ options, targets }));
+}
+
+/**
+ * The components whose override contains `node`.
+ */
+function targetsAt(context, node) {
+    return findOverrides(context)
+        .filter(({ options }) => options && contains(options, node))
+        .map(({ target }) => target);
 }
 
 /**
@@ -152,9 +184,12 @@ function fileTargets(context) {
 }
 
 module.exports = {
+    CORE_COMPONENT_NAME,
     unwrapOptions,
     findOverrides,
+    overriddenOptions,
+    overridesInScript,
     findOwnComponents,
-    targetAt,
+    targetsAt,
     fileTargets,
 };

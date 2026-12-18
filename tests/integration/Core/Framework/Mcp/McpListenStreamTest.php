@@ -3,7 +3,9 @@
 namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
 use Doctrine\DBAL\Connection;
+use Mcp\Capability\Registry;
 use Mcp\Schema\Enum\ProtocolVersion;
+use Mcp\Schema\Tool;
 use Mcp\Server\Builder;
 use Mcp\Server\Stateless\RequestMeta;
 use Mcp\Server\Stateless\StatelessProtocol;
@@ -110,6 +112,44 @@ class McpListenStreamTest extends TestCase
         static::assertArrayHasKey('tools', $store);
         static::assertIsArray($store['tools']);
         static::assertArrayNotHasKey('listChanged', $store['tools']);
+    }
+
+    /**
+     * The loaders fill the Admin API registry on every server build, so on FPM on every request. That is no list
+     * change: if it reached the bus, every request would bump `mcp_list_version` and every stream would be told
+     * the lists changed. The shared kernel has built its server long before, so this boots a kernel of its own.
+     */
+    public function testBuildingTheAdminServerDoesNotMoveTheListVersions(): void
+    {
+        $kernel = KernelLifecycleManager::createKernel();
+        $kernel->boot();
+
+        $container = $kernel->getContainer()->get('test.service_container');
+        \assert($container instanceof ContainerInterface);
+        $connection = $container->get(Connection::class);
+        $saved = $connection->fetchAllAssociative('SELECT * FROM `mcp_list_version`');
+        $versions = static fn (): array => $connection->fetchAllKeyValue('SELECT `list`, `version` FROM `mcp_list_version`');
+
+        try {
+            $before = $versions();
+
+            $container->get('mcp.server.admin');
+            $registry = $container->get('mcp.server.admin.registry');
+            static::assertInstanceOf(Registry::class, $registry);
+            static::assertNotEmpty($registry->getTools()->references, 'the build must have filled the registry');
+
+            static::assertSame($before, $versions(), 'filling the registry while the server is built is no list change');
+
+            // A registration after the build is a change, so the bus is wired and the assertion above can fail.
+            $registry->registerTool(new Tool('mcp-listen-stream-test-tool', null, ['type' => 'object', 'properties' => []], null, null), static fn (): string => '');
+            static::assertNotSame($before, $versions());
+        } finally {
+            $connection->executeStatement('DELETE FROM `mcp_list_version`');
+            foreach ($saved as $row) {
+                $connection->insert('mcp_list_version', $row);
+            }
+            $kernel->shutdown();
+        }
     }
 
     public function testABumpFromAnotherProcessReachesAnOpenListenStream(): void

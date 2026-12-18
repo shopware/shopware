@@ -141,7 +141,7 @@ Rules:
 - `data` holds the actual result (structure is tool-specific)
 - `meta` is optional, used for pagination (`total`, `page`, `limit`), context (`salesChannelId`), and write metadata (`dryRun`)
 - `summary` is an optional short text for the model next to the data, never a replacement for it
-- A failure has a message, a `McpToolError` code (`missing_privilege`, `invalid_arguments`, `not_found`, `tool_error`, and `app_error` for a failed app tool call, see `Loader/AGENTS.md`), so clients can match on it instead of the message, and optional `details` the model needs to fix the call; a failed write also carries the `pointer` to the field and the `recordIndex` of the record. `docs/error-codes.md` lists the codes
+- A failure has a message, a `McpToolError` code, so clients can match on it instead of the message, and optional `details` the model needs to fix the call; a failed write also carries the `pointer` to the field and the `recordIndex` of the record. `docs/error-codes.md` lists the codes; a failed app tool call has `app_error`, see `Loader/AGENTS.md`
 - Results at or above 20 KB (measured as the legacy envelope) get `responseSize` in the metadata so the LLM can see the cost of the current call and learn to use tighter `includes`/`limit` next time.
   `successResult()` doesn't decide whether a response is too large to send inline, the renderer does (see below)
 - A tool with an `outputSchema` returns exactly the data the schema describes; metadata the model needs belongs into the data and the schema

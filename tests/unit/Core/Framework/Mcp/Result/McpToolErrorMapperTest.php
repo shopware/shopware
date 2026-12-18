@@ -12,6 +12,10 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Checkout\Payment\PaymentException;
+use Shopware\Core\Checkout\Shipping\ShippingException;
+use Shopware\Core\Content\ImportExport\ImportExportException;
+use Shopware\Core\Content\Product\Exception\DuplicateProductNumberException;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
@@ -25,11 +29,16 @@ use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\ShopwareHttpException;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException as RequestConstraintViolationException;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\System\Currency\CurrencyException;
 use Shopware\Core\System\CustomField\CustomFieldDefinition;
 use Shopware\Core\System\Tax\TaxDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\Validator\Constraints\Email;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -262,9 +271,138 @@ class McpToolErrorMapperTest extends TestCase
         $violation = new ConstraintViolation('Original error: SQLSTATE[23000]', null, [], null, '/countryId', null, null, InvalidForeignKeyReferenceException::ERROR_CODE);
         $exception = new InvalidForeignKeyReferenceException(new ConstraintViolationList([$violation, $violation]), '/0');
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->once())->method('error')->with(static::anything(), ['exception' => $exception]);
+        $logger->expects($this->once())->method('error')->with(static::anything(), [
+            'violations' => ['Original error: SQLSTATE[23000]', 'Original error: SQLSTATE[23000]'],
+            'exception' => $exception,
+        ]);
 
         $this->mapper($logger)->map((new WriteException())->add($exception));
+    }
+
+    public function testTheLogNamesTheToolThatFailed(): void
+    {
+        $exception = new \RuntimeException('Broken');
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with(static::anything(), ['name' => 'shopware-entity-upsert', 'exception' => $exception]);
+
+        $this->mapper($logger)->map($exception, 'shopware-entity-upsert');
+    }
+
+    public function testTheLogOfADatabaseConstraintNamesTheToolThatFailed(): void
+    {
+        $exception = new UniqueConstraintViolationException(new PdoException('SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry \'secret\' for key \'PRIMARY\'', '23000', 1062), null);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with(static::anything(), ['name' => 'shopware-entity-upsert', 'exception' => $exception]);
+
+        $this->mapper($logger)->map((new WriteException())->add($exception), 'shopware-entity-upsert');
+    }
+
+    public function testAWriteProtectedEntityIsAMissingPrivilege(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->never())->method(static::anything());
+
+        $error = $this->mapper($logger)->map(new AccessDeniedHttpException('Write access to entity "notification" are not allowed in scope "user".'));
+
+        static::assertSame(McpToolError::MISSING_PRIVILEGE, $error->code);
+        static::assertSame('Write access to entity "notification" are not allowed in scope "user".', $error->message);
+        static::assertSame([], $error->details);
+    }
+
+    public function testAPrivilegeMissingForSeveralCommandsIsListedOnce(): void
+    {
+        $error = $this->mapper()->map(ApiException::missingPrivileges(['product_manufacturer:create', 'product_manufacturer:create', 'product:update']));
+
+        static::assertSame('Missing privilege: product_manufacturer:create, product:update', $error->message);
+        static::assertSame(['privileges' => ['product_manufacturer:create', 'product:update']], $error->details);
+    }
+
+    #[DataProvider('duplicatesOfTheDomain')]
+    public function testADuplicateTheDalTurnsIntoAnExceptionOfItsDomainIsADuplicateValue(ShopwareHttpException $exception, string $message): void
+    {
+        $error = $this->mapper()->map($exception);
+
+        static::assertSame(McpToolError::DUPLICATE_VALUE, $error->code);
+        static::assertSame($message, $error->message);
+        static::assertSame(['errorCode' => $exception->getErrorCode()], $error->details);
+    }
+
+    /**
+     * @return iterable<string, array{ShopwareHttpException, string}>
+     */
+    public static function duplicatesOfTheDomain(): iterable
+    {
+        $unique = static fn (string $key): UniqueConstraintViolationException => new UniqueConstraintViolationException(
+            new PdoException(\sprintf('SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry \'x\' for key \'%s\'', $key), '23000', 1062),
+            null,
+        );
+
+        yield 'product number' => [new DuplicateProductNumberException('SW-1', $unique('uniq.product.product_number__version_id')), 'Product with number "SW-1" already exists.'];
+
+        yield 'currency ISO code' => [CurrencyException::isoCodeNotUnique('EUR', $unique('currency.uniq.currency.iso_code')), 'The ISO code "EUR" is already in use.'];
+
+        yield 'payment method technical name' => [PaymentException::duplicateTechnicalName('payment_cash'), 'The technical name "payment_cash" is not unique.'];
+
+        yield 'shipping method technical name' => [ShippingException::duplicateTechnicalName('shipping_standard'), 'The technical name "shipping_standard" is not unique.'];
+
+        yield 'import export profile technical name' => [ImportExportException::duplicateTechnicalName('default_product'), 'The technical name "default_product" is not unique.'];
+    }
+
+    public function testAViolationOfARecordNamedByItsIdHasNoPointer(): void
+    {
+        // The language validator runs after the write and names the language by its id, not by its index.
+        $id = Uuid::randomHex();
+        $exception = (new WriteException())->add(new WriteConstraintViolationException(new ConstraintViolationList([
+            new ConstraintViolation('Root language ' . $id . ' requires a translation code', null, [], null, '/' . $id . '/translationCodeId', $id),
+        ])));
+
+        $error = $this->mapper()->map($exception);
+
+        static::assertSame(McpToolError::VALIDATION_FAILED, $error->code);
+        static::assertNull($error->pointer);
+        static::assertNull($error->recordIndex);
+        static::assertSame('Root language ' . $id . ' requires a translation code', $error->message);
+    }
+
+    public function testAPointerInsideARecordKeepsAnIdInItsPath(): void
+    {
+        $languageId = Uuid::randomHex();
+
+        $error = $this->mapper()->map($this->violation('/0/translations/' . $languageId . '/name', 'Invalid.'));
+
+        static::assertSame('/translations/' . $languageId . '/name', $error->pointer);
+        static::assertSame(0, $error->recordIndex);
+    }
+
+    public function testAViolationOfARequestIsLocatedByItsPath(): void
+    {
+        $exception = new RequestConstraintViolationException(new ConstraintViolationList([
+            new ConstraintViolation('This value should not be blank.', null, [], null, '/email', null, null, NotBlank::IS_BLANK_ERROR, new NotBlank()),
+        ]), []);
+
+        $error = $this->mapper()->map($exception);
+
+        static::assertSame(McpToolError::REQUIRED_FIELD_MISSING, $error->code);
+        static::assertSame('/email', $error->pointer);
+        static::assertNull($error->recordIndex);
+        static::assertSame('/email: This value should not be blank.', $error->message);
+    }
+
+    public function testSeveralViolationsOfARequestAreListed(): void
+    {
+        $exception = new RequestConstraintViolationException(new ConstraintViolationList([
+            // A violation with its constraint is moved to the end, see RequestConstraintViolationException::mapErrorCodes().
+            new ConstraintViolation('This value is not a valid email address.', null, [], null, '/email', null, null, Email::INVALID_FORMAT_ERROR, new Email()),
+            new ConstraintViolation('Invalid request.', null, [], null, '', null),
+        ]), []);
+
+        $error = $this->mapper()->map($exception);
+
+        static::assertSame(McpToolError::WRITE_FAILED, $error->code);
+        static::assertSame([
+            ['code' => McpToolError::VALIDATION_FAILED, 'message' => 'Invalid request.'],
+            ['code' => McpToolError::VALIDATION_FAILED, 'message' => '/email: This value is not a valid email address.', 'pointer' => '/email'],
+        ], $error->details['violations']);
     }
 
     public function testAValidationFailureIsNotLogged(): void
@@ -387,12 +525,35 @@ class McpToolErrorMapperTest extends TestCase
     public function testAFailedDryRunRollbackKeepsItsMessageAndLogsTheCause(): void
     {
         $cause = new \RuntimeException('SQLSTATE[HY000]: rollback failed on secret_table');
-        $exception = McpException::dryRunRollbackFailed($cause);
+        $exception = McpException::dryRunRollbackFailed($cause, null);
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('error')->with(static::anything(), ['exception' => $exception]);
 
         $error = $this->mapper($logger)->map($exception);
 
+        static::assertSame(McpToolError::INTERNAL_ERROR, $error->code);
+        static::assertSame('Dry-run rollback failed: data may have been persisted.', $error->message);
+        static::assertStringNotContainsString('secret_table', $error->message);
+    }
+
+    public function testAFailedDryRunRollbackAfterAFailedOperationLogsBothExceptions(): void
+    {
+        $operationException = new \RuntimeException('SQLSTATE[23000]: operation failed on secret_table');
+        $exception = McpException::dryRunRollbackFailed(new \RuntimeException('SQLSTATE[HY000]: rollback failed'), $operationException);
+        $logged = [];
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->exactly(2))->method('error')->willReturnCallback(
+            static function (string $message, array $context) use (&$logged): void {
+                $logged[] = $context;
+            }
+        );
+
+        $error = $this->mapper($logger)->map($exception, 'shopware-entity-upsert');
+
+        static::assertSame([
+            ['name' => 'shopware-entity-upsert', 'exception' => $exception],
+            ['name' => 'shopware-entity-upsert', 'exception' => $operationException],
+        ], $logged);
         static::assertSame(McpToolError::INTERNAL_ERROR, $error->code);
         static::assertSame('Dry-run rollback failed: data may have been persisted.', $error->message);
         static::assertStringNotContainsString('secret_table', $error->message);
@@ -486,7 +647,7 @@ class McpToolErrorMapperTest extends TestCase
             $this->writeException(new WriteConstraintViolationException(new ConstraintViolationList([
                 new ConstraintViolation('This value is not valid.', null, [], null, '/name', null, null, 'x'),
             ]), '/products/2')),
-            static fn (string $path): array => $path === '/products/2/name' ? [7, '/name', ['operation' => 'products']] : [null, $path, []],
+            locate: static fn (string $path): array => $path === '/products/2/name' ? [7, '/name', ['operation' => 'products']] : [null, $path, []],
         );
 
         static::assertSame(McpToolError::VALIDATION_FAILED, $error->code);

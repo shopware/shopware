@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
@@ -137,6 +138,15 @@ class McpToolResultReferenceHandlerTest extends TestCase
         static::assertTrue($result->isError);
         static::assertSame(McpToolError::INTERNAL_ERROR, $result->structuredContent['error']['code'] ?? null);
         static::assertStringNotContainsString('secret_table', Json::encode($result));
+    }
+
+    public function testTheLogOfAnUnexpectedExceptionNamesTheTool(): void
+    {
+        $exception = new \RuntimeException('Broken');
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with(static::anything(), ['name' => 't', 'exception' => $exception]);
+
+        $this->handler($exception, logger: $logger)->handle($this->classToolReference(), []);
     }
 
     public function testTheExceptionsOfTheMcpSdkAreNotChanged(): void
@@ -301,7 +311,7 @@ class McpToolResultReferenceHandlerTest extends TestCase
         return '';
     }
 
-    private function handler(mixed $innerResult, ?ToolResultCacheStorage $storage = null, RequestStack $requestStack = new RequestStack()): McpToolResultReferenceHandler
+    private function handler(mixed $innerResult, ?ToolResultCacheStorage $storage = null, RequestStack $requestStack = new RequestStack(), LoggerInterface $logger = new NullLogger()): McpToolResultReferenceHandler
     {
         $inner = static::createStub(ReferenceHandlerInterface::class);
         if ($innerResult instanceof \Throwable) {
@@ -312,7 +322,7 @@ class McpToolResultReferenceHandlerTest extends TestCase
 
         $renderer = new McpToolResultRenderer(new MockClock(), $storage ?? static::createStub(ToolResultCacheStorage::class), $requestStack, new NullLogger());
 
-        return new McpToolResultReferenceHandler($inner, $renderer, new McpToolResultParser(), new McpToolErrorMapper(new NullLogger(), static::createStub(DefinitionInstanceRegistry::class)));
+        return new McpToolResultReferenceHandler($inner, $renderer, new McpToolResultParser(), new McpToolErrorMapper($logger, static::createStub(DefinitionInstanceRegistry::class)));
     }
 
     /**

@@ -111,6 +111,22 @@ class McpToolResultParserTest extends TestCase
         static::assertSame([], $result->meta, 'the details belong to the error, not the metadata');
     }
 
+    public function testTheErrorKeysOfASuccessStayMetadata(): void
+    {
+        $result = (new McpToolResultParser())->parse('{"success":true,"data":{"id":"a"},"details":{"source":"app"},"pointer":"/x","recordIndex":1}');
+
+        static::assertNotNull($result);
+        static::assertSame(['details' => ['source' => 'app'], 'pointer' => '/x', 'recordIndex' => 1], json_decode(json_encode($result->meta, \JSON_THROW_ON_ERROR), true));
+    }
+
+    public function testTheDetailsNextToAStructuredErrorStayMetadata(): void
+    {
+        $result = (new McpToolResultParser())->parse('{"success":false,"error":{"message":"Declined.","code":"payment_declined"},"details":{"source":"app"}}');
+
+        static::assertNotNull($result);
+        static::assertArrayHasKey('details', $result->meta);
+    }
+
     public function testAStringErrorWithoutCodeGetsTheGenericCode(): void
     {
         $result = (new McpToolResultParser())->parse('{"success":false,"error":"Entity \"x\" not found."}');

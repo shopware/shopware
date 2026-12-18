@@ -1,17 +1,13 @@
 /**
  * @sw-package framework
  */
+import type { EntityChange } from '@shopware-ag/meteor-admin-sdk/es/data';
 import type { Extension } from 'src/app/store/extensions.store';
 
 /**
  * @private
  */
-export type EntityChange = {
-    // Not `keyof EntitySchema.Entities`: the custom entities of apps must pass, too.
-    entity: string;
-    ids: string[];
-    operation: 'upsert' | 'delete';
-};
+export type { EntityChange };
 
 /**
  * The changes to one entity that one app reported in one message.

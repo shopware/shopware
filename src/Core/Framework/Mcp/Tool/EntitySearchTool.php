@@ -66,10 +66,6 @@ class EntitySearchTool extends McpToolResponse
             return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
         }
 
-        if ($error = $this->requirePrivilegeResult($context, $entity . ':read')) {
-            return $error;
-        }
-
         $payload = $this->decodeJsonOrErrorResult($criteria, 'criteria');
         if ($payload instanceof McpToolResult) {
             return $payload;

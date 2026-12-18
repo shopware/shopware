@@ -29,47 +29,6 @@ use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 #[CoversClass(EntityUpsertTool::class)]
 class EntityUpsertToolTest extends TestCase
 {
-    public function testDeniesAccessWithoutCreatePermission(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions(['product:read']);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $registry = $this->createMock(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturn(true);
-        $registry->expects($this->never())->method('getRepository');
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn($context);
-
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class));
-        $result = ($tool)('product', '{"name": "Test"}');
-
-        static::assertTrue($result->isError());
-        static::assertStringContainsString('product:create', $result->error->message);
-    }
-
-    public function testDeniesAccessWithoutUpdatePermission(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions(['product:read', 'product:create']);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $registry = $this->createMock(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturn(true);
-        $registry->expects($this->never())->method('getRepository');
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn($context);
-
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class));
-        // Payload with an id triggers an update operation, which requires :update privilege
-        $result = ($tool)('product', '{"id": "' . Defaults::CURRENCY . '", "name": "Test"}');
-
-        static::assertTrue($result->isError());
-        static::assertStringContainsString('product:update', $result->error->message);
-    }
-
     public function testAllowsCreateOnlyWithoutUpdatePermission(): void
     {
         $source = new AdminApiSource(null, null);
@@ -120,25 +79,6 @@ class EntityUpsertToolTest extends TestCase
         $result = ($tool)('product', '{"id": "' . Defaults::CURRENCY . '", "name": "Test"}', false);
 
         static::assertFalse($result->isError());
-    }
-
-    public function testEmptyPayloadRequiresCreatePrivilege(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions([]);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $registry = static::createStub(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturn(true);
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn($context);
-
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class));
-        $result = ($tool)('product', '[]');
-
-        static::assertTrue($result->isError());
-        static::assertStringContainsString('product:create', $result->error->message);
     }
 
     public function testReturnsErrorForNonArrayPayload(): void

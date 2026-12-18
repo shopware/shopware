@@ -74,9 +74,9 @@ class EntityDeleteTool extends McpToolResponse { ... }
 
 ## Declaring required privileges (`#[McpToolRequires]`)
 
-When a tool requires specific ACL privileges to run, annotate it with `#[McpToolRequires]`. This is **declarative only** — it does NOT add a new enforcement layer. Runtime enforcement still depends on `requirePrivilegeResult()` calls inside `__invoke()` and the DAL's own ACL checks.
+When a tool requires specific ACL privileges to run, annotate it with `#[McpToolRequires]`. The tool executor (`McpToolPrivilegeReferenceHandler`) enforces it before `__invoke()` runs, so the attribute is the one place that decides, and the DAL still checks the ACL of every repository operation on top. A call that lacks a privilege fails with the code `missing_privilege` and the list in `details.privileges`; the tool never runs.
 
-The attribute serves as operator documentation: `debug:mcp` shows it in the **Privileges** column, the `/_action/mcp/capabilities` API exposes it in `requiredPrivileges`, and the Admin UI uses it to warn when an integration's assigned role is missing privileges.
+The same declaration is operator documentation: `debug:mcp` shows every privilege a tool can need in the **Privileges** column, the `/_action/mcp/capabilities` API exposes it in `requiredPrivileges`, and the Admin UI uses it to warn when an integration's assigned role is missing privileges.
 
 Two forms:
 
@@ -98,7 +98,7 @@ class EntityReadTool extends McpToolResponse { ... }
 
 - The attribute is **repeatable** — add multiple `#[McpToolRequires]` lines when a tool needs more than one privilege.
 - Use `entityParam` + `operations` for entity tools where the privilege depends on the `$entity` parameter passed at runtime. The Admin UI renders this as `<entity>:read` with a tooltip.
-- Still call `$this->requirePrivilegeResult($context, 'system_config:read')` (or the equivalent) inside `__invoke()` for actual runtime enforcement.
+- Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, or `recordsArgument` with `entityParam` and `operations: ['create', 'update']`. See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor applies the PHP defaults of `__invoke()` to an argument the call leaves out or sets to null, as the SDK does, so a `dryRun` needs a `true` default to make a dry run the default.
 - A tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead; it grants nothing at runtime. PHPStan (`shopware.mcpAdminToolMissingRequires`) requires exactly one of the two attributes on every Admin API tool, see `../AGENTS.md`.
 
 ### Current privilege declarations (core tools)
@@ -108,7 +108,7 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-system-config-read` | `system_config:read` |
 | `shopware-system-config-write` | `system_config:update` |
 | `shopware-order-state` | `order:read`, `order:update`, `order_transaction:update`, `order_delivery:update` |
-| `shopware-media-upload` | `media:create`, `product:update` |
+| `shopware-media-upload` | `media:create`, `product:update`, `product_media:create` |
 | `shopware-entity-read` | `<entity>:read` (dynamic) |
 | `shopware-entity-search` | `<entity>:read` (dynamic) |
 | `shopware-entity-aggregate` | `<entity>:read` (dynamic) |
@@ -119,6 +119,10 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-tool-search` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolsets-list` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolset-enable` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
+
+A dynamic write privilege of a translation entity names its parent, like `AclWriteValidator` checks it: creating or updating `currency_translation` needs `currency:update`, deleting it `currency:delete`.
+A write to a mapping entity such as `product_category` needs only `create` of the mapping, even for a row that exists: the DAL writes every mapping row as an insert (`REPLACE INTO`), so `AclWriteValidator` never checks `update` there, and the enforcer does not look the row up.
+Reading it needs `currency_translation:read`.
 
 ## Response format convention
 All tools must extend the `McpToolResponse` abstract class.
@@ -396,9 +400,9 @@ Tools extending `McpToolResponse` benefit from built-in error handling:
 1. Create a class in this directory
 2. Add `#[McpTool(name: 'shopware-{tool-name}', description: '...')]` on the class
 3. If the tool only works after using another tool first, add `#[McpToolDependsOn('other-tool-name')]` (repeatable)
-4. If the tool requires specific ACL privileges, add `#[McpToolRequires('privilege:operation')]` (repeatable); for entity tools use `#[McpToolRequires(entityParam: 'entity', operations: ['read'])]`. Still call `$this->requirePrivilegeResult()` inside `__invoke()` for actual runtime enforcement. If it needs no privilege, add `#[McpToolRequiresNoPrivilege(reason: '...')]` instead.
+4. If the tool requires specific ACL privileges, add `#[McpToolRequires('privilege:operation')]` (repeatable); for entity tools use `#[McpToolRequires(entityParam: 'entity', operations: ['read'])]`. The tool executor enforces it before `__invoke()`, so do not call `$this->requirePrivilegeResult()` for a privilege you declare. If it needs no privilege, add `#[McpToolRequiresNoPrivilege(reason: '...')]` instead.
 5. Extend `McpToolResponse`, declare `__invoke(): McpToolResult` and return `$this->successResult()` / `$this->errorResult()`
-6. For entity tools: validate with `$this->registry->has($entity)` before ACL checks
+6. For entity tools: validate with `$this->registry->has($entity)` first. The executor names no privilege for an unknown entity, so this check is what rejects it
 7. Register in `src/Core/Framework/DependencyInjection/mcp.php` with the `mcp.tool` tag
 8. Add unit test in `tests/unit/Core/Framework/Mcp/Tool/`
 9. Add the tool name to `expectedTools()` in `McpCapabilityDiscoveryTest` (see below)

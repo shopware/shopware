@@ -55,7 +55,7 @@ class EntityAggregateTool extends McpToolResponse
         #[Schema(description: 'A JSON array of Admin API filter definitions, as a string, narrowing what is aggregated — e.g. [{"type":"equals","field":"stateId","value":"..."}]. Defaults to no filter.')]
         string $filters = '[]',
     ): McpToolResult {
-        $context = $this->contextProvider->getContext();
+        $context = $this->withInheritance($this->contextProvider->getContext());
 
         if (!$this->registry->has($entity)) {
             return $this->unknownEntityResult($this->registry, $entity);

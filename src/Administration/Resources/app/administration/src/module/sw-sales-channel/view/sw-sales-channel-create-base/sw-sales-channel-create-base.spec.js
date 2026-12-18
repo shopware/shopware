@@ -123,7 +123,7 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-create-base', () => 
 
         // @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
         it.deprecated('v6.8.0.0')(
-            'applies an override of prefillAgenticCommerceDefaults() without reporting it',
+            'applies an override of prefillAgenticCommerceDefaults(), reporting only the override',
             async () => {
                 const prefillOverride = jest.fn();
                 Shopware.Component.override('sw-sales-channel-create-base', {
@@ -136,8 +136,9 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-create-base', () => 
                 await flushPromises();
 
                 expect(prefillOverride).toHaveBeenCalled();
+                expect(deprecations).toHaveTriggered('overrides the deprecated method "prefillAgenticCommerceDefaults"');
                 expect(deprecations).not.toHaveTriggered(
-                    'sw-sales-channel-create-base.prefillAgenticCommerceDefaults() is deprecated',
+                    /^sw-sales-channel-create-base\.prefillAgenticCommerceDefaults\(\) is deprecated/,
                 );
             },
         );

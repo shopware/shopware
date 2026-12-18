@@ -410,6 +410,8 @@ export function shopwareAdminJest(options = {}) {
         moduleNameMapper: withPriority(moduleNameMapper, {
             '\\.(css|less|scss)$': fromAdministration('test', '_mocks_', 'styleMock.js'),
             '^src/(.*)$': `${fromAdministration('src')}/$1`,
+            // The deprecation failures name it, to assert a deprecation with `expect(deprecations).toHaveTriggered()`.
+            '^test/_helper_/deprecations$': fromAdministration('test', '_helper_', 'deprecations.ts'),
             '^@shopware-ag/admin-extension-sdk/es/(.*)': `${fromNodeModules('@shopware-ag/admin-extension-sdk/umd')}/$1`,
             '^@shopware-ag/meteor-admin-sdk/es/(.*)': `${fromNodeModules('@shopware-ag/meteor-admin-sdk/umd')}/$1`,
             '^@shopware-ag/meteor-component-library$': fromNodeModules(

@@ -362,7 +362,14 @@ When a file is still missing, the factory fails with the command that generates 
 
 ### Deprecation baseline
 
-On this Jest config, a deprecation your specs run into fails the test unless the test asserts it with `expect(deprecations).toHaveTriggered(message)`, as in the Administration's own run.
+On this Jest config, a deprecation your specs run into fails the test unless the test asserts it, as in the Administration's own run:
+
+```js
+import { deprecations } from 'test/_helper_/deprecations';
+
+expect(deprecations).toHaveTriggered('Shopware.State is deprecated');
+```
+
 A deprecation baseline lists the ones you cannot fix yet, so they pass;
 once the major flag is active, they also no longer throw while a spec file imports your modules.
 Create it with a full run in update mode, once per run, and commit it:

@@ -247,4 +247,31 @@ describe('extension deprecation baseline (e2e)', () => {
         },
         JEST_TIMEOUT,
     );
+
+    /** @behavior */
+    it(
+        'lets a spec assert a deprecation with the helper the failure names',
+        () => {
+            useBaseline(listedBaseline);
+
+            const assertedUsage = [
+                "import { deprecations } from 'test/_helper_/deprecations';",
+                '',
+                "describe('BaselinePlugin asserted usage', () => {",
+                "    it('reads the legacy state and asserts it', () => {",
+                '        expect(Shopware.State).toBeDefined();',
+                "        expect(deprecations).toHaveTriggered('Shopware.State is deprecated');",
+                '    });',
+                '});',
+            ];
+
+            withSpec('asserted-usage.spec.js', assertedUsage, () => {
+                const run = runJest({}, ['src/asserted-usage.spec.js']);
+
+                expect(run.stderr).toContain('1 passed, 1 total');
+                expect(run.status).toBe(0);
+            });
+        },
+        JEST_TIMEOUT,
+    );
 });

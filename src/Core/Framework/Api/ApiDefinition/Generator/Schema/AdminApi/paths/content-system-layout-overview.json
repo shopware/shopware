@@ -1,0 +1,546 @@
+{
+    "openapi": "3.1.0",
+    "info": [],
+    "paths": {
+        "/_action/content-system/layout/overview": {
+            "post": {
+                "tags": [
+                    "Content System"
+                ],
+                "summary": "List one page of the stored layouts and every workspace for the Layout overview",
+                "operationId": "contentSystemLayoutOverview",
+                "description": "Lists one page of the stored `content_layout` rows of a view, a workspace or a label, with what the Layout overview of the Experience Studio shows of each: kind, status, last edit, usage, assigned entities, defaults and workspaces. The search and the filters narrow the list down; two values of one filter list the items that match one of them, two different filters list only the items that match both. It also answers the number of items of each view, the default layout of each template kind, and every `content_workspace`. Every value is computed for the request; nothing is cached. Requires the `content_layout:read` privilege. The workspaces need the `content_workspace:read` privilege: without it `workspaces` is empty, also in each item.",
+                "responses": {
+                    "200": {
+                        "description": "One item per stored layout, and every workspace.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "items",
+                                        "total",
+                                        "totalWithoutSearch",
+                                        "page",
+                                        "selected",
+                                        "views",
+                                        "defaults",
+                                        "workspaces"
+                                    ],
+                                    "properties": {
+                                        "items": {
+                                            "type": "array",
+                                            "description": "The items of the page, in the sort order.",
+                                            "items": {
+                                                "$ref": "#/components/schemas/ContentLayoutOverviewItem"
+                                            }
+                                        },
+                                        "total": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "description": "The number of items of the list on all pages.",
+                                            "example": 42
+                                        },
+                                        "totalWithoutSearch": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "description": "The number of items of the list without `term`.",
+                                            "example": 57
+                                        },
+                                        "page": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "description": "The page of `items`: `page` of the request, the last page when the request named a page after it, or the page of the selected item for `showSelected`.",
+                                            "example": 2
+                                        },
+                                        "selected": {
+                                            "description": "The item `selectedId` names, when the list has it on any page; `null` otherwise.",
+                                            "oneOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ContentLayoutOverviewItem"
+                                                },
+                                                {
+                                                    "type": "null"
+                                                }
+                                            ]
+                                        },
+                                        "views": {
+                                            "type": "object",
+                                            "description": "The number of items of each view, counted over all layouts.",
+                                            "required": [
+                                                "all",
+                                                "product",
+                                                "category",
+                                                "landing_page",
+                                                "unused"
+                                            ],
+                                            "properties": {
+                                                "all": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "product": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "category": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "landing_page": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "unused": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "example": {
+                                                "all": 57,
+                                                "product": 12,
+                                                "category": 9,
+                                                "landing_page": 33,
+                                                "unused": 4
+                                            }
+                                        },
+                                        "defaults": {
+                                            "type": "object",
+                                            "description": "The id of the layout each template kind uses for all sales channels, `null` when the kind has no default layout.",
+                                            "required": [
+                                                "product",
+                                                "category"
+                                            ],
+                                            "properties": {
+                                                "product": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "pattern": "^[0-9a-f]{32}$"
+                                                },
+                                                "category": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "pattern": "^[0-9a-f]{32}$"
+                                                }
+                                            },
+                                            "example": {
+                                                "product": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b",
+                                                "category": null
+                                            }
+                                        },
+                                        "workspaces": {
+                                            "type": "array",
+                                            "description": "Every workspace of the Experience Studio, by name. Empty for a caller without the `content_workspace:read` privilege.",
+                                            "items": {
+                                                "type": "object",
+                                                "required": [
+                                                    "id",
+                                                    "name",
+                                                    "itemCount",
+                                                    "createdAt",
+                                                    "createdBy"
+                                                ],
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "string",
+                                                        "pattern": "^[0-9a-f]{32}$",
+                                                        "description": "Id of the `content_workspace`.",
+                                                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d"
+                                                    },
+                                                    "name": {
+                                                        "type": "string",
+                                                        "description": "Name of the workspace.",
+                                                        "example": "Spring collection 2027"
+                                                    },
+                                                    "itemCount": {
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "description": "The number of stored layouts the workspace has on its canvas. A layout with more than one frame counts once, and a frame whose layout does not exist any more counts for nothing. It is the number of items that name the workspace in their `workspaces`.",
+                                                        "example": 4
+                                                    },
+                                                    "createdAt": {
+                                                        "type": "string",
+                                                        "format": "date-time",
+                                                        "description": "When the workspace was created.",
+                                                        "example": "2026-12-01T08:00:00+00:00"
+                                                    },
+                                                    "createdBy": {
+                                                        "type": [
+                                                            "object",
+                                                            "null"
+                                                        ],
+                                                        "description": "The user who created the workspace. `null` when that user does not exist any more, when no user created it, or for a caller without the `user:read` privilege.",
+                                                        "required": [
+                                                            "id",
+                                                            "name",
+                                                            "avatarUrl"
+                                                        ],
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "string",
+                                                                "pattern": "^[0-9a-f]{32}$",
+                                                                "description": "Id of the user.",
+                                                                "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                                                            },
+                                                            "name": {
+                                                                "type": "string",
+                                                                "description": "First and last name of the user, or the username when the user has neither.",
+                                                                "example": "Tobias Keller"
+                                                            },
+                                                            "avatarUrl": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ],
+                                                                "format": "uri",
+                                                                "description": "Absolute URL of the profile picture of the user. `null` when the user has none, or for a caller without the `media:read` privilege.",
+                                                                "example": "https://shop.example.com/media/4f/0a/avatar.jpg?ts=1764576000"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing privileges. The route requires the `content_layout:read` privilege; a caller lacking it is rejected with `FRAMEWORK__MISSING_PRIVILEGE_ERROR`, nothing read. A caller lacking `content_workspace:read` is not rejected and gets no workspaces."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/400"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "description": "The page to list. Every field is optional: an empty JSON object lists the first page of the view `all`.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "view": {
+                                        "type": "string",
+                                        "enum": [
+                                            "all",
+                                            "product",
+                                            "category",
+                                            "landing_page",
+                                            "unused"
+                                        ],
+                                        "default": "all",
+                                        "description": "The view the list starts from: all items, the items of one kind, or the unused items. It does not apply when `workspaceId` or `labelId` names an existing workspace or label."
+                                    },
+                                    "workspaceId": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^[0-9a-f]{32}$",
+                                        "description": "Lists the items on the canvas of this workspace, of all kinds. An id that names no workspace lists the items of `view`."
+                                    },
+                                    "labelId": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^[0-9a-f]{32}$",
+                                        "description": "Lists the items with this label, of all kinds, when `workspaceId` names no workspace. An id that names no label lists the items of `view`."
+                                    },
+                                    "term": {
+                                        "type": "string",
+                                        "maxLength": 255,
+                                        "default": "",
+                                        "description": "Only the items whose name has this text, without regard to case and to the spaces around it."
+                                    },
+                                    "kinds": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "enum": [
+                                                "product",
+                                                "category",
+                                                "landing_page"
+                                            ]
+                                        },
+                                        "default": [],
+                                        "description": "Only the items of one of these kinds. An item without a kind matches none."
+                                    },
+                                    "statuses": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "enum": [
+                                                "published",
+                                                "unpublished_changes"
+                                            ]
+                                        },
+                                        "default": [],
+                                        "description": "Only the items with one of these statuses."
+                                    },
+                                    "recent": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "Only the items whose last edit is at most 7 days ago."
+                                    },
+                                    "unused": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "Only the unused items."
+                                    },
+                                    "inWorkspace": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "Only the items on the canvas of at least one workspace."
+                                    },
+                                    "labelIds": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$"
+                                        },
+                                        "default": [],
+                                        "description": "Only the items with one of these labels. An id that names no label is ignored; when none names a label, the filter does not apply."
+                                    },
+                                    "sort": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "name",
+                                            "kind",
+                                            "status",
+                                            "lastEdit",
+                                            "usage",
+                                            null
+                                        ],
+                                        "default": null,
+                                        "description": "The sort field. Without it, the list starts with the latest edit, and the view `unused` with the oldest edit. Items that are equal in the sort field are ordered by name. Kinds sort as `product`, `category`, `landing_page`, then no kind; statuses as `published`, then `unpublished_changes`; an item without a usage is below a usage of 0."
+                                    },
+                                    "direction": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "asc",
+                                            "desc",
+                                            null
+                                        ],
+                                        "default": null,
+                                        "description": "The direction of `sort`; `asc` when `sort` is given without it."
+                                    },
+                                    "page": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "default": 1,
+                                        "description": "The page to list. A page after the last one lists the last page."
+                                    },
+                                    "limit": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 100,
+                                        "default": 25,
+                                        "description": "The number of items on each page."
+                                    },
+                                    "selectedId": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^[0-9a-f]{32}$",
+                                        "description": "The selected item, which `selected` answers when the list has it, on any page."
+                                    },
+                                    "showSelected": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "Lists the page with the selected item instead of `page`, when the list has it."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "ContentLayoutOverviewItem": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "kind",
+                    "status",
+                    "lastEditedAt",
+                    "createdAt",
+                    "usage",
+                    "assignedCount",
+                    "keptLandingPageCount",
+                    "unused",
+                    "default",
+                    "defaultSalesChannels",
+                    "workspaces",
+                    "labelIds"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{32}$",
+                        "description": "Id of the `content_layout`.",
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Name of the layout.",
+                        "example": "Product Detail"
+                    },
+                    "kind": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "product",
+                            "category",
+                            "landing_page",
+                            null
+                        ],
+                        "description": "What the layout is for: its root source when that is `product` (a product template), `category` (a category template) or `landing_page` (a page), `null` for every other root source.",
+                        "example": "product"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "published",
+                            "unpublished_changes"
+                        ],
+                        "description": "`unpublished_changes` when at least one draft of the layout has a head revision other than the revision it was opened from, `published` otherwise. A draft without an edit does not count.",
+                        "example": "published"
+                    },
+                    "lastEditedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "When the newest revision of the layout was stored, in a draft or live. Publishing a draft stores no revision and does not move it. A layout without a revision dates from the last write of its row.",
+                        "example": "2026-12-10T09:30:00+00:00"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "When the layout was created.",
+                        "example": "2026-06-22T10:00:00+00:00"
+                    },
+                    "usage": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "minimum": 0,
+                        "description": "For the kinds `product` and `category`: the number of distinct products or categories assigned to this layout, for all sales channels or for one. Inactive products and categories count. A variant counts when it has an assignment of its own. The entities that fall back to a default without an assignment do not count. An entity assigned to different layouts in different sales channels counts once for each. `null` for every other kind.",
+                        "example": 187
+                    },
+                    "assignedCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "For the kinds `product` and `category`: the `usage`. For the kind `landing_page`: the number of distinct landing pages that show the layout in any sales channel or for all of them, and that the delete of the layout deletes. A landing page that shows a different layout for all sales channels stays and counts in `keptLandingPageCount` instead. `0` for a layout without a kind.",
+                        "example": 187
+                    },
+                    "keptLandingPageCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "For the kind `landing_page`: the number of distinct landing pages that show the layout in at least one sales channel and have something else to show: a different layout for all sales channels, or a Shopping Experiences layout. The delete of the layout keeps them and removes only its assignments. `0` for every other kind.",
+                        "example": 0
+                    },
+                    "unused": {
+                        "type": "boolean",
+                        "description": "For the kinds `product` and `category`: nothing is assigned to the layout, and it is no default for all sales channels or for one. For the kind `landing_page`: no active landing page is assigned to the layout. Always `false` for a layout without a kind.",
+                        "example": false
+                    },
+                    "default": {
+                        "type": "boolean",
+                        "description": "Whether the layout is the default of its kind for all sales channels. Only the kinds `product` and `category` have a default.",
+                        "example": true
+                    },
+                    "defaultSalesChannels": {
+                        "type": "array",
+                        "description": "The sales channels whose own config value makes this layout their default, by name. Empty when `default` is `true`.",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "id",
+                                "name"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "string",
+                                    "pattern": "^[0-9a-f]{32}$",
+                                    "description": "Id of the sales channel.",
+                                    "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3c"
+                                },
+                                "name": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "Name of the sales channel in the language of the request, falling back along its language chain. `null` for a caller without the `sales_channel:read` privilege.",
+                                    "example": "Madame Pinsel B2B"
+                                }
+                            }
+                        }
+                    },
+                    "workspaces": {
+                        "type": "array",
+                        "description": "The workspaces that have the layout on their canvas, by name: a frame of the workspace names the layout. Empty for a caller without the `content_workspace:read` privilege.",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "id",
+                                "name",
+                                "change"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "string",
+                                    "pattern": "^[0-9a-f]{32}$",
+                                    "description": "Id of the `content_workspace`.",
+                                    "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d"
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "description": "Name of the workspace.",
+                                    "example": "Spring collection 2027"
+                                },
+                                "change": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "What the workspace does to the layout. Always `null` for now, which means that it is not known: a draft of a layout is not tied to a workspace, so nothing stored tells whether a workspace created the layout (`new`), has unpublished changes of it (`changed`) or has none (`unchanged`).",
+                                    "example": null
+                                }
+                            }
+                        }
+                    },
+                    "labelIds": {
+                        "type": "array",
+                        "description": "Ids of the labels of the layout, in the order of the label list: by name.",
+                        "items": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$",
+                            "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,23 @@
+.sw-experience-studio-overview-saved-view-modal {
+    &__form {
+        display: flex;
+        flex-direction: column;
+        gap: var(--scale-size-12);
+    }
+
+    // The form spaces its fields itself, so the field brings no margin of its own.
+    &__name.mt-field {
+        margin-bottom: 0;
+    }
+
+    &__hint {
+        color: var(--color-text-secondary-default);
+    }
+
+    &__footer {
+        display: flex;
+        flex: 1;
+        justify-content: flex-end;
+        gap: var(--scale-size-8);
+    }
+}

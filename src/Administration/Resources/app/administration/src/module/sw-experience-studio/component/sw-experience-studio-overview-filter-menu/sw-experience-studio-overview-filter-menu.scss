@@ -1,0 +1,5 @@
+// The menu renders in a portal outside of the Overview. An option that is not selected keeps the room of its tick,
+// so the labels of a menu stay in one line.
+.sw-experience-studio-overview-filter-menu [data-off] .mt-icon {
+    visibility: hidden;
+}

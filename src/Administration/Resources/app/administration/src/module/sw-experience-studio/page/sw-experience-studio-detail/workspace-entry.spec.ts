@@ -69,7 +69,23 @@ describe('Experience Studio workspace entry', () => {
         component.created.call(editor);
 
         expect(editor.openWorkspace).toHaveBeenCalledWith('workspace-1');
-        expect(editor.workspaceStore.activate).not.toHaveBeenCalled();
+        expect(editor.isWorkspacePickerOpen).toBe(false);
+    });
+
+    /**
+     * The store still names the workspace of the previous visit while the canvas of a new editor is empty. A save
+     * while the workspace of the route loads, or after it failed to load, removed all frames of the previous one.
+     * @characterization
+     */
+    it('drops the workspace of the previous visit before it opens the workspace of the route', () => {
+        const editor = createEditor({ workspaceId: 'workspace-b' });
+        editor.workspaceStore.activeWorkspace = { id: 'workspace-a' };
+        component.created.call(editor);
+
+        expect(editor.workspaceStore.activate).toHaveBeenCalledWith(null);
+        expect(editor.workspaceStore.activate.mock.invocationCallOrder[0]).toBeLessThan(
+            editor.openWorkspace.mock.invocationCallOrder[0],
+        );
     });
 
     it('holds a linked layout until the user selects a workspace', () => {

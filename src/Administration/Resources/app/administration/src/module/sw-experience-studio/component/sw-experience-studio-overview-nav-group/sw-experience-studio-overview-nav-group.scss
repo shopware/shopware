@@ -1,0 +1,174 @@
+// The groups of the left panel share one row design: the views, the saved views, the workspaces and the labels.
+.sw-experience-studio-overview-nav-group {
+    // Meteor has no motion tokens. The headline fades in its chevron and slides aside with these.
+    --sw-experience-studio-overview-nav-group-fade: 0.16s ease;
+    --sw-experience-studio-overview-nav-group-slide: 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: var(--scale-size-2);
+    padding: var(--scale-size-8);
+    font-size: var(--font-size-xs);
+
+    & + & {
+        border-top: var(--scale-size-1) solid var(--color-border-secondary-default);
+    }
+
+    &__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    // The create and menu buttons are tertiary buttons of Meteor; the group only places them.
+    &__create,
+    &__menu {
+        flex: 0 0 auto;
+        margin-right: var(--scale-size-4);
+    }
+
+    &__title {
+        flex: 1 1 auto;
+        min-width: 0;
+        margin: 0;
+        font-size: var(--font-size-xs);
+        font-weight: var(--font-weight-semibold);
+    }
+
+    // The headline folds the rows. At rest it lines up with the icons of the rows. When the pointer is over the header
+    // or the headline has the keyboard focus, the chevron fades in and slides 4px to the right, and the headline moves
+    // 10px to the right to make room for it.
+    &__toggle {
+        position: relative;
+        display: flex;
+        align-items: center;
+        width: 100%;
+        height: var(--scale-size-32);
+        padding: 0 var(--scale-size-8);
+        border: 0;
+        border-radius: var(--border-radius-button);
+        background: transparent;
+        color: var(--color-text-primary-default);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    // The headline of a group without rows: there is nothing to fold, so it is no button. It has the room of one.
+    &__title-only {
+        display: flex;
+        align-items: center;
+        height: var(--scale-size-32);
+        padding: 0 var(--scale-size-8);
+    }
+
+    &__chevron {
+        position: absolute;
+        top: 50%;
+        left: var(--scale-size-4);
+        color: var(--color-icon-secondary-default);
+        opacity: 0;
+        translate: calc(-1 * var(--scale-size-4)) -50%;
+        transition:
+            opacity var(--sw-experience-studio-overview-nav-group-fade),
+            translate var(--sw-experience-studio-overview-nav-group-slide);
+    }
+
+    &__title-text {
+        transition: translate var(--sw-experience-studio-overview-nav-group-slide);
+    }
+
+    &__header:hover &__chevron,
+    &__toggle:focus-visible &__chevron {
+        opacity: 1;
+        translate: 0 -50%;
+    }
+
+    &__header:hover &__title-text,
+    &__toggle:focus-visible &__title-text {
+        translate: var(--scale-size-10) 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        &__chevron,
+        &__title-text {
+            transition: opacity var(--sw-experience-studio-overview-nav-group-fade);
+        }
+    }
+
+    &__items {
+        display: flex;
+        flex-direction: column;
+        gap: var(--scale-size-2);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__item {
+        display: flex;
+        align-items: center;
+        border-radius: var(--border-radius-button);
+
+        &:hover {
+            background: var(--color-interaction-secondary-hover);
+        }
+
+        &.is--active {
+            background: var(--color-background-brand-default);
+        }
+    }
+
+    &__row {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+        gap: var(--scale-size-8);
+        min-width: 0;
+        height: var(--scale-size-32);
+        padding: 0 var(--scale-size-8);
+        border: 0;
+        border-radius: var(--border-radius-button);
+        background: transparent;
+        color: var(--color-text-primary-default);
+        font-family: inherit;
+        font-size: var(--font-size-xs);
+        text-align: left;
+        cursor: pointer;
+
+        .mt-icon {
+            flex: 0 0 auto;
+            color: var(--color-icon-secondary-default);
+        }
+    }
+
+    &__item.is--active &__row {
+        color: var(--color-text-brand-default);
+
+        .mt-icon {
+            color: var(--color-icon-brand-default);
+        }
+    }
+
+    &__toggle:focus-visible,
+    &__row:focus-visible {
+        outline: var(--scale-size-2) solid var(--color-border-brand-selected);
+        outline-offset: var(--scale-size-2);
+    }
+
+    &__name {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__count {
+        flex: 0 0 auto;
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-2xs);
+        font-variant-numeric: tabular-nums;
+    }
+}

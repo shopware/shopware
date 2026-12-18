@@ -213,6 +213,8 @@ return [
         preg_quote('REMOVED: Method Shopware\Core\Framework\ContentSystem\Layout\StoredTree#validate() was removed', '/'),
         preg_quote('REMOVED: Constant Shopware\Core\Framework\ContentSystem\ContentSystemException::INVALID_VERSION_TOKEN was removed', '/'),
         preg_quote('REMOVED: Method Shopware\Core\Framework\ContentSystem\ContentSystemException::invalidVersionToken() was removed', '/'),
+        preg_quote('REMOVED: Constant Shopware\Core\Framework\ContentSystem\ContentSystemException::DEFAULT_CONTENT_LAYOUT_DELETION was removed', '/'),
+        preg_quote('REMOVED: Method Shopware\Core\Framework\ContentSystem\ContentSystemException::defaultContentLayoutDeletion() was removed', '/'),
 
         // Entity defaults and type corrections. Match each member and its exact transition.
         $entityExclusions('Shopware\Core\Content\Cms\CmsPageEntity', [

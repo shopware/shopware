@@ -1,0 +1,38 @@
+{% block sw_experience_studio_overview_column_menu %}
+<mt-dropdown-menu-root>
+    <mt-dropdown-menu-trigger as-child>
+        <mt-button
+            class="sw-experience-studio-overview-column-menu"
+            variant="secondary"
+            size="small"
+            square
+            :aria-label="$t('sw-experience-studio.overview.columns.label')"
+            :title="$t('sw-experience-studio.overview.columns.label')"
+        >
+            <mt-icon
+                name="regular-table"
+                size="14"
+                aria-hidden="true"
+            />
+        </mt-button>
+    </mt-dropdown-menu-trigger>
+
+    <mt-dropdown-menu-portal>
+        <mt-action-menu class="sw-experience-studio-overview-column-menu__menu">
+            <mt-action-menu-item
+                v-for="option in options"
+                :key="option.key"
+                class="sw-experience-studio-overview-column-menu__option"
+                icon="regular-checkmark-xs"
+                role="menuitemcheckbox"
+                :aria-checked="option.active"
+                :data-off="!option.active || undefined"
+                :data-column-option="option.key"
+                @select="toggle(option.key, $event)"
+            >
+                {{ option.label }}
+            </mt-action-menu-item>
+        </mt-action-menu>
+    </mt-dropdown-menu-portal>
+</mt-dropdown-menu-root>
+{% endblock %}

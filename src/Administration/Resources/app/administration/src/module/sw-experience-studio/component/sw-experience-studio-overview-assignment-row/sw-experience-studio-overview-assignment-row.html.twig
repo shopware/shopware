@@ -1,0 +1,39 @@
+{% block sw_experience_studio_overview_assignment_row %}
+<div class="sw-experience-studio-overview-assignment-row">
+    <dt>{{ $t('sw-experience-studio.overview.assigned.label') }}</dt>
+    <dd class="sw-experience-studio-overview-assignment-row__value">
+        <span
+            class="sw-experience-studio-overview-assignment-row__label"
+            data-detail="assigned"
+        >{{ label }}</span>
+
+        <mt-button
+            v-if="allowEdit"
+            class="sw-experience-studio-overview-assignment-row__edit"
+            variant="secondary"
+            size="x-small"
+            aria-haspopup="dialog"
+            :aria-expanded="anchorElement !== null"
+            @click="toggle"
+        >
+            <template #iconFront="{ size }">
+                <mt-icon
+                    name="regular-pencil-s"
+                    :size="`${size}px`"
+                    decorative
+                />
+            </template>
+            {{ $t('sw-experience-studio.overview.assignment.edit') }}
+        </mt-button>
+
+        <sw-experience-studio-overview-assignment-flyout
+            v-if="anchorElement"
+            :item="item"
+            :anchor-element="anchorElement"
+            @saved="onChanged"
+            @items-changed="onChanged"
+            @close="close"
+        />
+    </dd>
+</div>
+{% endblock %}

@@ -27,7 +27,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
@@ -840,18 +840,16 @@ class LayoutRevisionServiceTest extends TestCase
         $layoutId = $this->createLayout(['live-a']);
         $draft = $this->service->createDraft($layoutId, $this->context);
 
-        try {
-            $this->service->appendRevision(
+        WriteViolations::assertRejectedAt(
+            ['/0/layout' => ContentSystemException::INVALID_LAYOUT_STRUCTURE],
+            fn (): array => $this->service->appendRevision(
                 $layoutId,
                 $draft->id,
                 $draft->head,
                 fn (): StoredTree => new StoredTree($this->storedTree(['twin', 'twin'])),
                 $this->context,
-            );
-            static::fail('Expected the duplicate element id to be rejected.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getViolations()->get(0)->getCode());
-        }
+            ),
+        );
 
         static::assertSame($draft->head, $this->service->getDraft($layoutId, $draft->id)['draft']->head);
     }

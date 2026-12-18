@@ -92,8 +92,8 @@ class LandingPageLoaderTest extends TestCase
         $landingPageLoader->load($request, $salesChannelContext);
     }
 
-    #[DataProvider('cmsPageProvider')]
-    public function testLoadsAssignedContentLayout(bool $withCmsPage): void
+    #[DataProvider('landingPageProvider')]
+    public function testLoadsAssignedContentLayout(LandingPageEntity $landingPage): void
     {
         $landingPageId = Uuid::randomHex();
         $parameters = [
@@ -104,12 +104,8 @@ class LandingPageLoaderTest extends TestCase
         ];
         $request = new Request($parameters, $parameters, ['landingPageId' => $landingPageId, ...$parameters]);
         $context = $this->getSalesChannelContext();
-        $landingPage = new LandingPageEntity();
         $landingPage->setId($landingPageId);
         $landingPage->setTranslated(['name' => 'Campaign', 'metaTitle' => 'Campaign title']);
-        if ($withCmsPage) {
-            $landingPage->setCmsPage(new CmsPageEntity());
-        }
         $response = new ContentRouteResponse(new RenderResult(
             tree: [],
             reference: LayoutReference::create(Uuid::randomHex(), 'Campaign layout', null),
@@ -156,12 +152,16 @@ class LandingPageLoaderTest extends TestCase
     }
 
     /**
-     * @return \Generator<string, array{bool}>
+     * @return \Generator<string, array{LandingPageEntity}>
      */
-    public static function cmsPageProvider(): \Generator
+    public static function landingPageProvider(): \Generator
     {
-        yield 'content layout without legacy CMS' => [false];
-        yield 'content layout takes precedence over legacy CMS' => [true];
+        yield 'content layout without legacy CMS' => [new LandingPageEntity()];
+
+        $landingPageWithCms = new LandingPageEntity();
+        $landingPageWithCms->setCmsPage(new CmsPageEntity());
+
+        yield 'content layout takes precedence over legacy CMS' => [$landingPageWithCms];
     }
 
     #[DataProvider('contentLayoutFailureProvider')]

@@ -35,8 +35,19 @@ class ProductCriteriaParser extends CriteriaParser
         private readonly AbstractKeyValueStorage $storage,
         private readonly CriteriaParser $decorated,
         ?int $precisionThreshold = null,
+        private readonly ?DisplayGroupKeySwitch $displayGroupKeySwitch = null,
     ) {
         parent::__construct($helper, $customFieldService, $storage, $precisionThreshold);
+    }
+
+    public function buildAccessor(EntityDefinition $definition, string $fieldName, Context $context): string
+    {
+        $accessor = parent::buildAccessor($definition, $fieldName, $context);
+        if ($definition instanceof ProductDefinition && $accessor === 'displayGroupKey' && !$this->displayGroupKeySwitch?->isActive()) {
+            return 'displayGroup';
+        }
+
+        return $accessor;
     }
 
     public function parseFilter(Filter $filter, EntityDefinition $definition, string $root, Context $context): BuilderInterface

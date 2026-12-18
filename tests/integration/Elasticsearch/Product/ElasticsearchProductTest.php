@@ -51,6 +51,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NandFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
@@ -86,6 +87,7 @@ use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntityAgg
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntitySearcher;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\ElasticsearchIndexingUtils;
+use Shopware\Elasticsearch\Product\DisplayGroupKeySwitch;
 use Shopware\Elasticsearch\Product\ElasticsearchOptimizeSwitch;
 use Shopware\Elasticsearch\Product\ElasticsearchProductDefinition;
 use Shopware\Elasticsearch\Test\ElasticsearchTestTestBehaviour;
@@ -595,6 +597,24 @@ class ElasticsearchProductTest extends TestCase
 
             throw $e;
         }
+    }
+
+    public function testFreshProductIndexCollapsesAndCountsByDisplayGroupKey(): void
+    {
+        static::assertTrue(static::getContainer()->get(DisplayGroupKeySwitch::class)->isActive());
+        $ids = self::$indexedIds->getList(['product-1', 'p.2', 'v.2.1', 'v.2.2']);
+        $criteria = new Criteria($ids);
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
+        $criteria->addGroupField(new FieldGrouping('displayGroupKey'));
+        $criteria->addFilter(new NotEqualsFilter('displayGroupKey', null));
+
+        $products = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
+
+        static::assertCount(2, $products->getIds());
+        static::assertContains($ids['product-1'], $products->getIds());
+        static::assertNotContains($ids['p.2'], $products->getIds());
+        static::assertSame(2, $products->getTotal());
     }
 
     public function testSingleGroupBy(): void

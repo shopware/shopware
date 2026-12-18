@@ -90,6 +90,7 @@ use Shopware\Elasticsearch\NestedFieldQueryBuilder;
 use Shopware\Elasticsearch\Product\AbstractProductSearchQueryBuilder;
 use Shopware\Elasticsearch\Product\CustomFieldSetGateway;
 use Shopware\Elasticsearch\Product\CustomFieldUpdater;
+use Shopware\Elasticsearch\Product\DisplayGroupKeySwitch;
 use Shopware\Elasticsearch\Product\ElasticsearchCustomFieldsMappingHelper;
 use Shopware\Elasticsearch\Product\ElasticsearchOptimizeSwitch;
 use Shopware\Elasticsearch\Product\ElasticsearchProductDefinition;
@@ -818,7 +819,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(AbstractKeyValueStorage::class),
             service(ProductCriteriaParser::class . '.inner'),
             param('elasticsearch.search.precision_threshold'),
+            service(DisplayGroupKeySwitch::class),
         ]);
+
+    $services->set(DisplayGroupKeySwitch::class)
+        ->args([service(AbstractKeyValueStorage::class), service(Client::class), param('elasticsearch.index_prefix')])
+        ->tag('kernel.event_subscriber');
 
     $services->set(ElasticsearchOptimizeSwitch::class)
         ->args([

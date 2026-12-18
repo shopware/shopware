@@ -83,7 +83,7 @@ class ProductListingLoaderTest extends TestCase
             static::assertCount(1, $criteria->getGroupFields());
             static::assertTrue(array_filter(
                 $criteria->getFilters(),
-                static fn (Filter $filter): bool => $filter instanceof NotEqualsFilter && $filter->getField() === 'displayGroup'
+                static fn (Filter $filter): bool => $filter instanceof NotEqualsFilter && $filter->getField() === 'displayGroupKey'
             ) !== []);
 
             return $this->createIdSearchResult($criteria, [
@@ -137,7 +137,7 @@ class ProductListingLoaderTest extends TestCase
             static::assertCount(0, $criteria->getGroupFields());
             static::assertFalse(array_filter(
                 $criteria->getFilters(),
-                static fn (Filter $filter): bool => $filter instanceof NotEqualsFilter && $filter->getField() === 'displayGroup'
+                static fn (Filter $filter): bool => $filter instanceof NotEqualsFilter && $filter->getField() === 'displayGroupKey'
             ) !== []);
 
             return $this->createIdSearchResult($criteria, [
@@ -381,8 +381,8 @@ class ProductListingLoaderTest extends TestCase
         $expected = new Criteria();
         $expected->addState(ResolvedCriteriaProductSearchRoute::STATE);
         $expected->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
-        $expected->addGroupField(new FieldGrouping('displayGroup'));
-        $expected->addFilter(new NotEqualsFilter('displayGroup', null));
+        $expected->addGroupField(new FieldGrouping('displayGroupKey'));
+        $expected->addFilter(new NotEqualsFilter('displayGroupKey', null));
         $expected->addState(Criteria::STATE_SCORE_RANKED_GROUPING);
         $expected->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
             new EqualsFilter('childCount', 0),

@@ -74,6 +74,14 @@ class VariantListingUpdaterTest extends TestCase
         ksort($expected);
         ksort($actual);
         static::assertSame($expected, $actual);
+
+        $keys = $this->connection->fetchAllKeyValue(
+            'SELECT LOWER(HEX(id)), LOWER(HEX(display_group_key)) FROM product WHERE id IN (:ids) AND version_id = :version',
+            ['ids' => Uuid::fromHexToBytesList(array_keys($expected)), 'version' => $version],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+        ksort($keys);
+        static::assertSame($expected, $keys);
     }
 
     /**

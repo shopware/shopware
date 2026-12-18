@@ -2,6 +2,8 @@
 
 namespace Shopware\Tests\Unit\Elasticsearch\Product;
 
+use OpenSearch\Client;
+use OpenSearch\Namespaces\IndicesNamespace;
 use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
 use OpenSearchDSL\BuilderInterface;
 use OpenSearchDSL\Query\Compound\BoolQuery;
@@ -23,6 +25,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
@@ -32,7 +35,11 @@ use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\CriteriaParser;
+use Shopware\Elasticsearch\Framework\Indexing\Event\ElasticsearchIndexAliasSwitchedEvent;
+use Shopware\Elasticsearch\Framework\Indexing\Event\ElasticsearchIndexCreatedEvent;
+use Shopware\Elasticsearch\Product\DisplayGroupKeySwitch;
 use Shopware\Elasticsearch\Product\ElasticsearchOptimizeSwitch;
+use Shopware\Elasticsearch\Product\ElasticsearchProductDefinition;
 use Shopware\Elasticsearch\Product\ProductCriteriaParser;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -41,6 +48,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
  */
 #[Package('inventory')]
 #[CoversClass(ProductCriteriaParser::class)]
+#[CoversClass(DisplayGroupKeySwitch::class)]
 class ProductCriteriaParserTest extends TestCase
 {
     private EntityDefinitionQueryHelper $helper;
@@ -65,6 +73,34 @@ class ProductCriteriaParserTest extends TestCase
         $this->productDefinition = $registry->getByEntityName(ProductDefinition::ENTITY_NAME);
         $this->categoryDefinition = $registry->getByEntityName(CategoryDefinition::ENTITY_NAME);
         $this->context = new Context(new SystemSource());
+    }
+
+    public function testGroupingAndExistenceFilterSwitchTogetherWhenTheNewIndexGoesLive(): void
+    {
+        $this->decoratedParser->expects($this->never())->method('parseFilter');
+        $storage = new ArrayKeyValueStorage();
+        $indices = static::createStub(IndicesNamespace::class);
+        $indices->method('existsAlias')->willReturn(false);
+        $client = static::createStub(Client::class);
+        $client->method('indices')->willReturn($indices);
+        $switch = new DisplayGroupKeySwitch($storage, $client, 'shop');
+        $parser = new ProductCriteriaParser($this->helper, $this->customFieldService, $storage, $this->decoratedParser, displayGroupKeySwitch: $switch);
+        $definition = static::createStub(ElasticsearchProductDefinition::class);
+        $definition->method('getEntityDefinition')->willReturn($this->productDefinition);
+        $filter = new NotEqualsFilter('displayGroupKey', null);
+
+        $switch->onIndexCreated(new ElasticsearchIndexCreatedEvent('shop_product_2', $definition));
+        $switch->onAliasSwitched(new ElasticsearchIndexAliasSwitchedEvent(['shop_category_2' => 'shop_category']));
+        static::assertSame('displayGroup', $parser->buildAccessor($this->productDefinition, 'displayGroupKey', $this->context));
+        static::assertSame(['exists' => ['field' => 'displayGroup']], $parser->parseFilter($filter, $this->productDefinition, 'product', $this->context)->toArray());
+
+        $switch->onAliasSwitched(new ElasticsearchIndexAliasSwitchedEvent(['shop_product_2' => 'shop_product']));
+        static::assertSame('displayGroupKey', $parser->buildAccessor($this->productDefinition, 'displayGroupKey', $this->context));
+        static::assertSame(['exists' => ['field' => 'displayGroupKey']], $parser->parseFilter($filter, $this->productDefinition, 'product', $this->context)->toArray());
+        static::assertSame('displayGroup', $parser->buildAccessor($this->productDefinition, 'displayGroup', $this->context));
+
+        $switch->onAliasSwitched(new ElasticsearchIndexAliasSwitchedEvent(['shop_product_1' => 'shop_product']));
+        static::assertFalse($switch->isActive());
     }
 
     public function testParseFilterWithNonProductDefinition(): void

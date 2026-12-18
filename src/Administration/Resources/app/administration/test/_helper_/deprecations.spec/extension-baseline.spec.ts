@@ -28,15 +28,29 @@ const extensionSpecPath = resolve(
     'custom/plugins/SwagExample/src/Resources/app/administration/src/example.spec.ts',
 );
 
-// Stands in for the extension: its baseline and its file `caller.js` sit outside the Administration.
-const extensionRoot = mkdtempSync(join(tmpdir(), 'extension-deprecation-baseline-'));
-const baselinePath = join(extensionRoot, '.shopware-admin-deprecation-baseline.json');
 const updateCommand = 'composer admin:test-extensions -- --only=<extension>';
 
 /** A core deprecation that `src/core/deprecation-baseline.json` lists, so it is core's debt. */
 const coreDebtMessage = Object.keys(jest.requireActual<Record<string, unknown>>('src/core/deprecation-baseline.json'))[0];
 
-copyFileSync(require.resolve('../_fixtures/deprecations/extensionCaller'), join(extensionRoot, 'caller.js'));
+// The folder of the extension the specs stand in for, see `createExtension()`.
+let extensionRoot: string;
+
+/**
+ * Creates the extension the specs stand in for in a temporary folder, outside the Administration like the files of
+ * an extension: its `caller.js`, and the baseline `useExtensionBaseline()` writes beside it. Returns its folder.
+ */
+function createExtension(): string {
+    const root = mkdtempSync(join(tmpdir(), 'extension-deprecation-baseline-'));
+    copyFileSync(require.resolve('../_fixtures/deprecations/extensionCaller'), join(root, 'caller.js'));
+
+    return root;
+}
+
+/** The baseline file of the extension, beside its `caller.js`. */
+function extensionBaselinePath(): string {
+    return join(extensionRoot, '.shopware-admin-deprecation-baseline.json');
+}
 
 /**
  * Makes this run the run of the extension on `extension-tooling/jest.mjs`, with `baseline` as its baseline file,
@@ -46,6 +60,8 @@ copyFileSync(require.resolve('../_fixtures/deprecations/extensionCaller'), join(
  * useExtensionBaseline({ 'oldFunction() is deprecated.': { 'caller.js': ['default', 'major'] } });
  */
 function useExtensionBaseline(baseline?: object): void {
+    const baselinePath = extensionBaselinePath();
+
     if (baseline === undefined) {
         rmSync(baselinePath, { force: true });
     } else {
@@ -93,6 +109,10 @@ function outsideTest(callback: () => void): string {
  * @see adr/2026-12-15-administration-extension-deprecation-baseline.md
  */
 describe('test/_helper_/deprecations - extension deprecation baseline', () => {
+    beforeAll(() => {
+        extensionRoot = createExtension();
+    });
+
     beforeEach(() => {
         ignoreBaselineUpdateRun();
         useSpecPath(extensionSpecPath);

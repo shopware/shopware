@@ -471,10 +471,10 @@ test('renderOverviewPage leaves the audit results to their own page and points t
     );
 
     assert.equal(page.includes('Stale jobs only log.'), false);
-    assert.ok(page.includes('Sub-pages:\n\n- Audit results: what the audit turned up'));
-    assert.ok(page.includes('\n- Workflows: every workflow by group'));
+    assert.ok(page.includes('Sub-pages:\n\n- Actions: '));
+    assert.ok(page.includes('on the audit results page of this target, under "CI pipeline audit".'));
     assert.ok(page.includes('\n- Jobs: every job'));
-    assert.ok(page.includes('\n- Actions: every composite action'));
+    assert.ok(page.includes('\n- Workflows: every workflow by group'));
     assert.equal(page.includes('.md'), false);
 });
 
@@ -909,4 +909,19 @@ test('renderWorkflowsPage draws the decision of a workflow instead of its jobs w
 
 test('findNoteGaps reports a workflow flow for a workflow that does not exist', () => {
     assert.ok(findNoteGaps(inventory(), notes({ workflowFlows: { 'gone.yml': [] } })).unknownNotes.includes('gone.yml'));
+});
+
+test('renderActionsPage counts a use from a subdirectory checkout and by the outside address', () => {
+    const inventory = withActions();
+    const [workflow] = inventory.workflows;
+
+    workflow.jobs.push(
+        { ...workflow.jobs[0], id: 'nested', actions: ['./custom/plugins/Core/.github/actions/unused'] },
+        { ...workflow.jobs[0], id: 'outside', actions: ['shopware/shopware/.github/actions/unused@trunk'] },
+        { ...workflow.jobs[0], id: 'foreign', actions: ['shopware/other/.github/actions/unused@trunk'] },
+    );
+
+    const page = renderActionsPage(inventory, notes());
+
+    assert.ok(page.includes(`- Used by: \`${workflow.file}#nested\`, \`${workflow.file}#outside\`\n`));
 });

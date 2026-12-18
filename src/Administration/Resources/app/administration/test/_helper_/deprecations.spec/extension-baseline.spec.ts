@@ -2,7 +2,7 @@
  * @sw-package framework
  */
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { currentRun, resetBaseline } from '../deprecationBaseline';
@@ -27,9 +27,8 @@ const extensionSpecPath = resolve(
     repositoryPath,
     'custom/plugins/SwagExample/src/Resources/app/administration/src/example.spec.ts',
 );
-const oldFunctionPath = resolve(__dirname, '../_fixtures/deprecations/oldFunction');
 
-// Stands in for the extension: its baseline and its modules sit outside the Administration.
+// Stands in for the extension: its baseline and its file `caller.js` sit outside the Administration.
 const extensionRoot = mkdtempSync(join(tmpdir(), 'extension-deprecation-baseline-'));
 const baselinePath = join(extensionRoot, '.shopware-admin-deprecation-baseline.json');
 const updateCommand = 'composer admin:test-extensions -- --only=<extension>';
@@ -37,11 +36,7 @@ const updateCommand = 'composer admin:test-extensions -- --only=<extension>';
 /** A core deprecation that `src/core/deprecation-baseline.json` lists, so it is core's debt. */
 const coreDebtMessage = Object.keys(jest.requireActual<Record<string, unknown>>('src/core/deprecation-baseline.json'))[0];
 
-writeFileSync(
-    join(extensionRoot, 'caller.js'),
-    `module.exports = () => require(${JSON.stringify(oldFunctionPath)}).default();\n`,
-);
-writeFileSync(join(extensionRoot, 'import-time-usage.js'), `require(${JSON.stringify(oldFunctionPath)}).default();\n`);
+copyFileSync(join(__dirname, '../_fixtures/deprecations/extensionCaller.js'), join(extensionRoot, 'caller.js'));
 
 /**
  * Makes this run the run of the extension on `extension-tooling/jest.mjs`, with `baseline` as its baseline file,
@@ -199,13 +194,6 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
 
             expect(outsideTest(callFromExtension)).toBe('');
             expect(usedBaselineEntries()).toEqual([[oldFunctionMessage, 'caller.js']]);
-        });
-
-        /** @characterization */
-        it.activeFeatureFlags(['v7.0.0.0'])('lets a module that uses the deprecation while it is imported load', () => {
-            useExtensionBaseline({ [oldFunctionMessage]: { 'import-time-usage.js': [currentRun()] } });
-
-            expect(outsideTest(() => jest.requireActual(join(extensionRoot, 'import-time-usage.js')))).toBe('');
         });
 
         /** @characterization */

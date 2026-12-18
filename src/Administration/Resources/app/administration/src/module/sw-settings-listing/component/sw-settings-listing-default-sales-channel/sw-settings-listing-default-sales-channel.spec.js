@@ -10,7 +10,7 @@ describe('src/module/sw-settings-listing/component/sw-settings-listing-default-s
         return new Shopware.Data.EntityCollection('sales_channel', 'sales_channel', {}, null, entities);
     }
 
-    async function createWrapper() {
+    async function createWrapper(stubs = {}) {
         return mount(
             await wrapTestComponent('sw-settings-listing-default-sales-channel', {
                 sync: true,
@@ -71,6 +71,7 @@ describe('src/module/sw-settings-listing/component/sw-settings-listing-default-s
                         'sw-help-text': true,
                         'sw-product-variant-info': true,
                         'sw-inheritance-switch': true,
+                        ...stubs,
                     },
                 },
             },
@@ -85,6 +86,7 @@ describe('src/module/sw-settings-listing/component/sw-settings-listing-default-s
         visibilityModal: '.sw-settings-listing-default-sales-channel__visibility-modal',
         selectSelection: '.sw-select__selection',
         resultListItems: '.sw-select-result-list__item-list',
+        visibilityRadios: '.sw-settings-listing-visibility-detail__visibility input',
     };
 
     beforeEach(async () => {
@@ -157,5 +159,42 @@ describe('src/module/sw-settings-listing/component/sw-settings-listing-default-s
         await flushPromises();
 
         expect(wrapper.find(selectors.visibilityModal).exists()).toBeTruthy();
+    });
+
+    it('should keep the visibility picked in the modal after applying it', async () => {
+        defaultSalesChannelData = {
+            'core.defaultSalesChannel.active': true,
+            'core.defaultSalesChannel.salesChannel': ['HEADLESS-MOCK-ID'],
+            'core.defaultSalesChannel.visibility': {
+                'HEADLESS-MOCK-ID': 30,
+            },
+        };
+
+        wrapper = await createWrapper({
+            'sw-modal': {
+                template: '<div class="sw-modal"><slot></slot><footer><slot name="modal-footer"></slot></footer></div>',
+            },
+            'sw-settings-listing-visibility-detail': await wrapTestComponent('sw-settings-listing-visibility-detail', {
+                sync: true,
+            }),
+            'sw-grid': await wrapTestComponent('sw-grid'),
+            'sw-grid-row': await wrapTestComponent('sw-grid-row'),
+            'sw-grid-column': await wrapTestComponent('sw-grid-column'),
+            'sw-pagination': await wrapTestComponent('sw-pagination'),
+            'sw-checkbox-field': true,
+        });
+        await flushPromises();
+
+        await wrapper.get(selectors.quickLink).trigger('click');
+        await flushPromises();
+        await wrapper.findAll(selectors.visibilityRadios).at(1).setChecked();
+        await wrapper.get('.sw-modal footer button').trigger('click');
+
+        await wrapper.get(selectors.quickLink).trigger('click');
+        await flushPromises();
+
+        const radios = wrapper.findAll(selectors.visibilityRadios);
+        expect(radios.at(0).element.checked).toBe(false);
+        expect(radios.at(1).element.checked).toBe(true);
     });
 });

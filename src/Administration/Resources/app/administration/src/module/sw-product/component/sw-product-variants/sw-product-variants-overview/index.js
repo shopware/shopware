@@ -72,6 +72,8 @@ export default {
             refetchOnChangeOf: 'product',
             /** @private Counts the variants searches; only the latest one writes its rows. */
             variantsSearchCount: 0,
+            /** @private Whether a silent refetch waits for the open inline edit. */
+            hasDeferredRefetch: false,
         };
     },
 
@@ -322,6 +324,14 @@ export default {
                 return;
             }
 
+            // A silent refetch would replace the row in inline edit, so it waits until the edit is saved or cancelled.
+            if (options.silent && this.showsInlineEdit()) {
+                this.hasDeferredRefetch = true;
+                return;
+            }
+
+            this.hasDeferredRefetch = false;
+
             if (!options.silent) {
                 Shopware.Store.get('swProductDetail').setLoading(['variants', true]);
             }
@@ -391,6 +401,18 @@ export default {
                     Shopware.Store.get('swProductDetail').setLoading(['variants', false]);
                 }
             }
+        },
+
+        /** @private The grid keeps the id of an edit once paging, sorting or filtering removed its row. */
+        showsInlineEdit() {
+            // While the grid loads, its rows are unmounted, and the rows it shows next may not have the edit.
+            if (this.isLoading) {
+                return false;
+            }
+
+            const editedId = this.$refs.variantGrid?.currentInlineEditId;
+
+            return this.variants.some((variant) => variant.id === editedId);
         },
 
         buildSearchQuery(criteria) {
@@ -673,6 +695,11 @@ export default {
         onInlineEditSave(variation) {
             // check for changes
             if (!this.productRepository.hasChanges(variation)) {
+                // The grid still shows the edit, so a silent refetch would wait again.
+                if (this.hasDeferredRefetch) {
+                    this.getList();
+                }
+
                 return;
             }
 

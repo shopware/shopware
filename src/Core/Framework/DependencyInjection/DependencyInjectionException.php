@@ -18,6 +18,7 @@ class DependencyInjectionException extends HttpException
     public const DUPLICATE_REVERSE_MANY_TO_MANY_ASSOCIATION = 'FRAMEWORK__DUPLICATE_REVERSE_MANY_TO_MANY_ASSOCIATION';
     private const MCP_DUPLICATE_TOOL_NAME = 'FRAMEWORK__MCP_DUPLICATE_TOOL_NAME';
     private const MCP_UNKNOWN_TOOL_DEPENDENCY = 'FRAMEWORK__MCP_UNKNOWN_TOOL_DEPENDENCY';
+    private const MCP_UNKNOWN_TOOL_PRIVILEGE_ARGUMENT = 'FRAMEWORK__MCP_UNKNOWN_TOOL_PRIVILEGE_ARGUMENT';
 
     public static function projectDirNotInContainer(): self
     {
@@ -102,6 +103,16 @@ class DependencyInjectionException extends HttpException
             self::MCP_DUPLICATE_TOOL_NAME,
             'Duplicate MCP tool name "{{ toolName }}": services "{{ existingServiceId }}" and "{{ newServiceId }}" conflict. Use a unique namespace prefix (e.g. "your-plugin-tool-name").',
             ['toolName' => $toolName, 'existingServiceId' => $existingServiceId, 'newServiceId' => $newServiceId],
+        );
+    }
+
+    public static function unknownMcpToolPrivilegeArgument(string $toolName, string $method, string $argument): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::MCP_UNKNOWN_TOOL_PRIVILEGE_ARGUMENT,
+            'A #[McpToolRequires] of MCP tool "{{ toolName }}" reads the argument "{{ argument }}", but "{{ method }}()" has no such parameter. Check the argument name of the attribute.',
+            ['toolName' => $toolName, 'method' => $method, 'argument' => $argument],
         );
     }
 }

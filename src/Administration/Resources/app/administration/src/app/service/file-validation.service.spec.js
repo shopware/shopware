@@ -104,22 +104,27 @@ describe('src/app/service/file-helper.service.ts', () => {
     });
 
     describe('mime types by file name', () => {
+        /** @characterization */
         it('should return the mime type for the extension of a file name', () => {
             expect(getMimeTypesByFileName('manual.pdf')).toEqual(['application/pdf']);
         });
 
+        /** @characterization */
         it('should use the last extension and ignore its case', () => {
             expect(getMimeTypesByFileName('holiday.photo.JPG')).toEqual(['image/jpeg']);
         });
 
+        /** @characterization */
         it('should return every mime type when an extension belongs to several', () => {
             expect(getMimeTypesByFileName('song.mp3')).toEqual(['video/mp3', 'audio/mp3', 'audio/mpeg']);
         });
 
+        /** @characterization */
         it('should return no mime type for an unknown extension', () => {
             expect(getMimeTypesByFileName('archive.xyz')).toEqual([]);
         });
 
+        /** @characterization */
         it('should return no mime type for a file name without an extension', () => {
             expect(getMimeTypesByFileName('download')).toEqual([]);
         });

@@ -426,6 +426,28 @@ frame-ancestors 'none';
             <tag name="twig.extension"/>
         </service>
 
+        <service id="Shopware\Core\Framework\Adapter\Twig\TwigControllerAllowlist">
+            <argument type="collection"/>
+        </service>
+
+        <service id="Shopware\Core\Framework\Adapter\Twig\Extension\TwigControllerExtension">
+            <argument type="service" id="Shopware\Core\Framework\Adapter\Twig\TwigControllerAllowlist"/>
+            <tag name="twig.extension"/>
+        </service>
+
+        <service id="Shopware\Core\Framework\Adapter\Twig\TwigFragmentRuntime">
+            <argument type="service" id="twig.runtime.httpkernel"/>
+            <argument type="service" id="Shopware\Core\Framework\Adapter\Twig\TwigControllerAllowlist"/>
+            <argument>%fragment.path%</argument>
+            <tag name="twig.runtime"/>
+        </service>
+
+        <service id="Shopware\Core\Framework\Adapter\Twig\TwigFragmentAllowlistListener">
+            <argument type="service" id="Shopware\Core\Framework\Adapter\Twig\TwigControllerAllowlist"/>
+            <argument>%fragment.path%</argument>
+            <tag name="kernel.event_subscriber"/>
+        </service>
+
         <service id="Shopware\Core\Framework\Adapter\Twig\Extension\InAppPurchaseExtension">
             <argument type="service" id="Shopware\Core\Framework\Store\InAppPurchase"/>
             <tag name="twig.extension"/>
@@ -655,6 +677,10 @@ frame-ancestors 'none';
             <argument>%shopware.html_sanitizer.sets%</argument>
             <argument>%shopware.html_sanitizer.fields%</argument>
             <argument>%shopware.html_sanitizer.enabled%</argument>
+        </service>
+
+        <service id="Shopware\Core\Framework\Log\Monolog\SensitiveRequestProcessor">
+            <tag name="monolog.processor" channel="request"/>
         </service>
 
         <service id="Shopware\Core\Framework\Log\Monolog\ExcludeExceptionHandler" decorates="monolog.handler.main" decoration-on-invalid="ignore">

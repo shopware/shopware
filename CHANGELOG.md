@@ -1,6 +1,19 @@
 # Changelog
 This is the official changelog index of Shopware 6. Here you find a registry of all Shopware 6 releases with a reference to the detailed changelog of each version. If you want to know more about how the changelog is created have a look [here](/adr/workflow/2020-08-03-implement-New-Changelog.md).
 
+## 6.6.10.34
+*  [build(deps): bump predis/predis to ^3.7.1](./changelog/release-6-6-10-34/2026-12-10-bump-predis-to-3-7-1.md)
+*  [fix(core): remove the unused TCPDF dependency](./changelog/release-6-6-10-34/2026-12-12-remove-unused-tcpdf-dependency.md)
+*  [GHSA-qqj6-2rqf-c3fh](https://github.com/shopware/shopware/security/advisories/GHSA-qqj6-2rqf-c3fh) - Custom flow triggers allow PHP object injection and remote code execution
+*  [GHSA-p2rr-2xvw-f4qh](https://github.com/shopware/shopware/security/advisories/GHSA-p2rr-2xvw-f4qh) - Twig method calls bypass allowed PHP function policy, enabling remote code execution
+*  [GHSA-6799-2cr5-95f5](https://github.com/shopware/shopware/security/advisories/GHSA-6799-2cr5-95f5) - Code injection in app templates allows remote code execution by a permissionless app
+*  [GHSA-8ww6-g4h3-jmqr](https://github.com/shopware/shopware/security/advisories/GHSA-8ww6-g4h3-jmqr) - Path traversal in app asset publication allows overwriting files in the public directory
+*  [GHSA-xc75-x738-4x7w](https://github.com/shopware/shopware/security/advisories/GHSA-xc75-x738-4x7w) - Permissionless apps can publish executable files below the document root
+*  [GHSA-hqxv-fg5x-fwvr](https://github.com/shopware/shopware/security/advisories/GHSA-hqxv-fg5x-fwvr) - External control of the Shopware Store endpoint allows `system_config:update` holders to write files into the public directory
+*  [GHSA-r73g-j67f-wc4x](https://github.com/shopware/shopware/security/advisories/GHSA-r73g-j67f-wc4x) - Missing write protection on user recovery records allows privilege escalation to administrator account takeover
+*  [GHSA-f5mj-jh7f-gpx5](https://github.com/shopware/shopware/security/advisories/GHSA-f5mj-jh7f-gpx5) - Order Creator privilege escalation via arbitrary checkout-permission injection and missing ACL in SalesChannelProxyController
+*  [GHSA-78cc-f47c-q89h](https://github.com/shopware/shopware/security/advisories/GHSA-78cc-f47c-q89h) - Incorrect authorization allows administrator account takeover by users and app integrations
+
 ## 6.6.10.33
 *  [#22054 - fix: restore FTP sources for media upload by URL (backport: 6.6.x)](https://github.com/shopware/shopware/issues/22054)
 *  [#22172 - fix(framework): stop version discard from deleting the live entity onmerge (backport: 6.6.x) (#20195)](https://github.com/shopware/shopware/issues/22172)

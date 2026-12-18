@@ -33,26 +33,35 @@ class UserRecoveryApiService extends ApiService {
     }
 
     checkHash(hash) {
-        const apiRoute = `/_action/${this.getApiBasePath()}/user-recovery/hash`;
+        return this.checkToken(hash);
+    }
+
+    checkToken(token) {
+        const apiRoute = `/_action/${this.getApiBasePath()}/user-recovery/token/check`;
 
         return this.httpClient
-            .get(apiRoute, {
-                params: { hash: hash },
-                headers: this.getBasicHeaders(),
-            })
+            .post(
+                apiRoute,
+                {
+                    token: token,
+                },
+                {
+                    headers: this.getBasicHeaders(),
+                },
+            )
             .then((response) => {
                 ApiService.handleResponse(response);
             });
     }
 
-    updateUserPassword(hash, password, passwordConfirm) {
+    updateUserPassword(token, password, passwordConfirm) {
         const apiRoute = `/_action/${this.getApiBasePath()}/user-recovery/password`;
 
         return this.httpClient
             .patch(
                 apiRoute,
                 {
-                    hash: hash,
+                    token: token,
                     password: password,
                     passwordConfirm: passwordConfirm,
                 },

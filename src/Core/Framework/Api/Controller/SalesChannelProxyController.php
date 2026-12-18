@@ -85,7 +85,12 @@ class SalesChannelProxyController extends AbstractController
     ) {
     }
 
-    #[Route(path: '/api/_proxy/store-api/{salesChannelId}/{_path}', name: 'api.proxy.store-api', requirements: ['_path' => '.*'])]
+    #[Route(
+        path: '/api/_proxy/store-api/{salesChannelId}/{_path}',
+        name: 'api.proxy.store-api',
+        requirements: ['_path' => '.*'],
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['sales_channel:read']]
+    )]
     public function proxy(string $_path, string $salesChannelId, Request $request, Context $context): Response
     {
         $salesChannel = $this->fetchSalesChannel($salesChannelId, $context);
@@ -95,7 +100,11 @@ class SalesChannelProxyController extends AbstractController
         return $this->wrapInSalesChannelApiRoute($salesChannelApiRequest, fn (): Response => $this->kernel->handle($salesChannelApiRequest, HttpKernelInterface::SUB_REQUEST));
     }
 
-    #[Route(path: '/api/_proxy-order/{salesChannelId}', name: 'api.proxy-order.create')]
+    #[Route(
+        path: '/api/_proxy-order/{salesChannelId}',
+        name: 'api.proxy-order.create',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['order:create']]
+    )]
     public function proxyCreateOrder(string $salesChannelId, Request $request, Context $context, RequestDataBag $data): Response
     {
         $this->fetchSalesChannel($salesChannelId, $context);
@@ -126,9 +135,8 @@ class SalesChannelProxyController extends AbstractController
 
         $salesChannelContext = $this->fetchSalesChannelContext($salesChannelId, $request, $context);
 
-        $this->persistPermissions($request, $salesChannelContext);
-
         $this->updateCustomerToContext(RequestParamHelper::get($request, self::CUSTOMER_ID), $salesChannelContext);
+        $this->persistPermissions($request, $salesChannelContext);
 
         $content = json_encode([
             PlatformRequest::HEADER_CONTEXT_TOKEN => $salesChannelContext->getToken(),
@@ -413,16 +421,19 @@ class SalesChannelProxyController extends AbstractController
         $salesChannelId = $salesChannelContext->getSalesChannelId();
 
         $payload = $this->contextPersister->load($contextToken, $salesChannelId);
-        /** @var array<mixed>|null $requestPermissions */
-        $requestPermissions = $request->request->all()[SalesChannelContextService::PERMISSIONS] ?? null;
+        $requestPermissions = $request->request->all()[SalesChannelContextService::PERMISSIONS] ?? [];
+        $requestPermissions = \is_array($requestPermissions) ? $requestPermissions : [];
 
-        if (\in_array(SalesChannelContextService::PERMISSIONS, $payload, true) && !$requestPermissions) {
-            return;
+        $permissions = self::ADMIN_ORDER_PERMISSIONS;
+        if ($request->request->has(SalesChannelContextService::PERMISSIONS)) {
+            $permissions = \array_filter(
+                self::ADMIN_ORDER_PERMISSIONS,
+                static fn (string $permission): bool => \in_array($permission, $requestPermissions, true),
+                \ARRAY_FILTER_USE_KEY
+            );
         }
 
-        $payload[SalesChannelContextService::PERMISSIONS] = $requestPermissions
-            ? \array_fill_keys($requestPermissions, true)
-            : self::ADMIN_ORDER_PERMISSIONS;
+        $payload[SalesChannelContextService::PERMISSIONS] = $permissions;
 
         $this->contextPersister->save($contextToken, $payload, $salesChannelId);
     }

@@ -231,6 +231,13 @@
 
         <service id="Shopware\Core\Framework\Test\Api\Acl\fixtures\AclTestController" public="true"/>
 
+        <service id="Shopware\Core\Test\Integration\Twig\AllowedFragmentController">
+            <tag name="controller.service_arguments"/>
+            <tag name="shopware.twig.allowed_controller" controller="Shopware\Core\Test\Integration\Twig\AllowedFragmentController::renderAction"/>
+            <tag name="shopware.twig.allowed_controller" controller="Shopware\Core\Test\Integration\Twig\AllowedFragmentController::renderContextAction"/>
+            <tag name="shopware.twig.allowed_controller" controller="Shopware\Core\Test\Integration\Twig\AllowedFragmentController::renderNamedContextArgumentAction"/>
+        </service>
+
         <service id="test_payment_decoration" class="Shopware\Core\Framework\App\Payment\Handler\AppPaymentHandler" decorates="Shopware\Core\Framework\App\Payment\Handler\AppPaymentHandler">
             <argument type="service" id="Shopware\Core\System\StateMachine\StateMachineRegistry"/>
             <argument type="service" id="Shopware\Core\Framework\App\Payment\Payload\PaymentPayloadService"/>

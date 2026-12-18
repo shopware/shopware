@@ -874,6 +874,11 @@ Detail pages of the Administration that follow these changes reload their record
 If the merchant has unsaved edits, they show a notification with a Reload action instead.
 When an app deletes the record, they say so and open the module's listing.
 
+The promotion detail page is one of these pages.
+Switching its language now also discards removed product sets and code type changes that are not saved yet.
+Unsaved product set removals and code type changes no longer carry over to the next promotion that is opened and saved.
+For plugin developers: after it loads a promotion, `loadEntityData()` of `sw-promotion-v2-detail` now empties `setGroupIdsDelete` of the `swPromotionDetail` store and resets the code clean-ups `cleanUpIndividualCodes` and `cleanUpFixedCode`.
+
 ### User verification before sensitive actions through `userVerificationService`
 
 The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.

@@ -22,6 +22,8 @@ use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\ConfigCanonicaliz
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\ContentDataLoaderResult;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\DataLoaderConfigSerializerProvider;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\DataLoaderProvider;
+use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoader;
+use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoaderConfig;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\LoaderConfigSpecification;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\LoaderInputResolver;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
@@ -1736,6 +1738,130 @@ class ContentPipelineTest extends TestCase
         }
     }
 
+    #[DataProvider('supportsRenderingModeProvider')]
+    #[TestDox('appends the layout root associations to the page requirement before the preparation event and leaves the rest of the specification as it was')]
+    public function testPreparationSubscribersSeeTheRootAssociationsAfterThePageRequirementsOwn(RenderingMode $mode): void
+    {
+        $language = new DataRequirement('language', 'language', new LanguageLoaderConfig());
+        $manufacturer = new DataRequirement('manufacturer', EntityLoader::SOURCE, new EntityLoaderConfig('product_manufacturer', 'manufacturerId', ['media']));
+        $request = new Request();
+        $placeholderValues = PlaceholderValues::from(['productId' => 'prod-1']);
+        $specification = new RenderingSpecification(
+            [
+                $language,
+                new DataRequirement('product', EntityLoader::SOURCE, new EntityLoaderConfig('product', 'productId', ['cover'])),
+                $manufacturer,
+            ],
+            $placeholderValues,
+            $request,
+            'target-id',
+            ['product-tag'],
+            'product',
+        );
+
+        $observed = $this->specificationSeenByPreparation(['manufacturer.media', 'properties.group'], $specification, $mode);
+
+        static::assertEquals(
+            new RenderingSpecification(
+                [
+                    $language,
+                    new DataRequirement('product', EntityLoader::SOURCE, new EntityLoaderConfig('product', 'productId', ['cover', 'manufacturer.media', 'properties.group'])),
+                    $manufacturer,
+                ],
+                $placeholderValues,
+                $request,
+                'target-id',
+                ['product-tag'],
+                'product',
+            ),
+            $observed,
+        );
+        static::assertSame($language, $observed->dataRequirements[0]);
+        static::assertSame($manufacturer, $observed->dataRequirements[2]);
+        static::assertSame($request, $observed->request);
+        static::assertEquals(
+            new EntityLoaderConfig('product', 'productId', ['cover']),
+            $specification->dataRequirements[1]->config,
+            'the specification the caller passed is left as it was',
+        );
+    }
+
+    #[DataProvider('supportsRenderingModeProvider')]
+    #[TestDox('hands the given specification to the preparation event unchanged when the layout lists no root associations')]
+    public function testEmptyRootAssociationsPassTheSpecificationThrough(RenderingMode $mode): void
+    {
+        $specification = new RenderingSpecification(
+            [new DataRequirement('product', EntityLoader::SOURCE, new EntityLoaderConfig('product', 'productId', []))],
+            PlaceholderValues::from([]),
+            new Request(),
+            rootSource: 'product',
+        );
+
+        static::assertSame($specification, $this->specificationSeenByPreparation([], $specification, $mode));
+    }
+
+    #[DataProvider('rootAssociationsWithoutPageRequirementProvider')]
+    #[TestDox('fails the render before the preparation event when $_dataName')]
+    public function testRootAssociationsWithoutAPageRequirementFailTheRender(RenderingSpecification $specification, RenderingMode $mode): void
+    {
+        $prepared = false;
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(
+            ContentTreePreparationEvent::class,
+            static function () use (&$prepared): void {
+                $prepared = true;
+            }
+        );
+
+        try {
+            $this->createPipeline($dispatcher)->load(
+                $this->createRootAssociationLayout(['manufacturer.media']),
+                $specification,
+                new RenderingCacheContext(),
+                $mode,
+                false,
+                Generator::generateSalesChannelContext(),
+            );
+            static::fail('A layout with root associations and no page requirement must not render.');
+        } catch (ContentSystemException $exception) {
+            static::assertSame(ContentSystemException::ROOT_ASSOCIATIONS_WITHOUT_ENTITY_REQUIREMENT, $exception->getErrorCode());
+            static::assertSame(500, $exception->getStatusCode());
+        }
+
+        static::assertFalse($prepared);
+    }
+
+    /**
+     * @return iterable<string, array{RenderingSpecification, RenderingMode}>
+     */
+    public static function rootAssociationsWithoutPageRequirementProvider(): iterable
+    {
+        $cases = [
+            'no requirement is named after the root source' => new RenderingSpecification(
+                [new DataRequirement('category', EntityLoader::SOURCE, new EntityLoaderConfig('category', 'categoryId', []))],
+                PlaceholderValues::from([]),
+                new Request(),
+                rootSource: 'product',
+            ),
+            'the requirement named after the root source is loaded by another loader' => new RenderingSpecification(
+                [new DataRequirement('product', 'stub', new StubLoaderConfig())],
+                PlaceholderValues::from([]),
+                new Request(),
+                rootSource: 'product',
+            ),
+            'the specification has no root source' => new RenderingSpecification(
+                [new DataRequirement('product', EntityLoader::SOURCE, new EntityLoaderConfig('product', 'productId', []))],
+                PlaceholderValues::from([]),
+                new Request(),
+            ),
+        ];
+
+        foreach ($cases as $name => $specification) {
+            yield $name . ' in SKELETON mode' => [$specification, RenderingMode::SKELETON];
+            yield $name . ' in FULL mode' => [$specification, RenderingMode::FULL];
+        }
+    }
+
     /**
      * @return iterable<string, array{RenderingMode}>
      */
@@ -1981,6 +2107,55 @@ class ContentPipelineTest extends TestCase
         return StoredElementBuilder::create('section', 'root-id')
             ->withSlot('default', [$middle])
             ->build();
+    }
+
+    /**
+     * The specification the preparation event carries. The listener stops the render right after recording it,
+     * so the page requirement needs no entity loader behind it.
+     *
+     * @param list<string> $rootAssociations
+     */
+    private function specificationSeenByPreparation(array $rootAssociations, RenderingSpecification $specification, RenderingMode $mode): RenderingSpecification
+    {
+        $observed = null;
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(
+            ContentTreePreparationEvent::class,
+            static function (ContentTreePreparationEvent $event) use (&$observed): void {
+                $observed = $event->specification;
+
+                throw new \LogicException('stop after the preparation event');
+            }
+        );
+
+        try {
+            $this->createPipeline($dispatcher)->load(
+                $this->createRootAssociationLayout($rootAssociations),
+                $specification,
+                new RenderingCacheContext(),
+                $mode,
+                false,
+                Generator::generateSalesChannelContext(),
+            );
+        } catch (\LogicException $exception) {
+            static::assertSame('stop after the preparation event', $exception->getMessage());
+        }
+
+        static::assertInstanceOf(RenderingSpecification::class, $observed);
+
+        return $observed;
+    }
+
+    /**
+     * @param list<string> $rootAssociations
+     */
+    private function createRootAssociationLayout(array $rootAssociations): RenderableLayout
+    {
+        return RenderableLayout::create(
+            LayoutReference::create($this->ids->get('layout'), 'Root Association Layout', '1.0'),
+            [StoredElementBuilder::create('section', 'root-id')->build()],
+            $rootAssociations,
+        );
     }
 
     private function createSingleRootLayout(StoredElement $root): RenderableLayout

@@ -7,7 +7,7 @@
                 "tags": ["Content System"],
                 "summary": "Create a shareable preview URL for a draft layout",
                 "operationId": "contentSystemPreviewEntityUrl",
-                "description": "Stores an externally supplied, unsaved draft layout behind a short-lived token and returns a URL that renders it against real entity data. The layout is neither persisted nor required to have an assignment; the target entity only needs to exist. Before anything is stored, the draft is admitted through the same build that opening the returned URL runs, so a draft rejected by the builder never becomes a token. Runtime faults keep their own HTTP status. A `SalesChannelContext` is synthesized from `salesChannelId` (optionally overridden by `languageId`/`currencyId`/`domainId`/`customerId`), and `queryParameters` are forwarded as the render request's query (where `elementId` selects a single element for partial preview). Requires the `content_layout:read` privilege. A missing or invalid envelope field, an `entityType` matching no source, or a layout with an intrinsic defect is rejected with `400`.",
+                "description": "Stores an externally supplied, unsaved draft layout behind a short-lived token and returns a URL that renders it against real entity data. The layout is neither persisted nor required to have an assignment; the target entity only needs to exist. Before anything is stored, the draft is admitted through the same build that opening the returned URL runs, so a draft rejected by the builder never becomes a token. Runtime faults keep their own HTTP status. A `SalesChannelContext` is synthesized from `salesChannelId` (optionally overridden by `languageId`/`currencyId`/`domainId`/`customerId`), and `queryParameters` are forwarded as the render request's query (where `elementId` selects a single element for partial preview). The required `rootAssociations` lists the association paths the page entity is loaded with, relative to the entity behind the root source of `entityType`, as a saved layout's list does; the token keeps it, so the opened URL renders with it. Only its shape is checked: a path that does not resolve is not rejected and loads nothing. Requires the `content_layout:read` privilege. A missing or invalid envelope field, an `entityType` matching no source, or a layout with an intrinsic defect is rejected with `400`.",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -27,6 +27,7 @@
                                                 }
                                             }
                                         ],
+                                        "rootAssociations": ["manufacturer.media"],
                                         "entityType": "product",
                                         "entityId": "0188fa1b2c3d4e5f6a7b8c9d0e1f2b01",
                                         "salesChannelId": "0188fa1b2c3d4e5f6a7b8c9d0e1f2c02"
@@ -38,6 +39,7 @@
                                         "layout": [
                                             { "id": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a40", "component": "shopware/product-heading", "properties": { "tag": "h1" } }
                                         ],
+                                        "rootAssociations": ["manufacturer.media"],
                                         "entityType": "product",
                                         "entityId": "0188fa1b2c3d4e5f6a7b8c9d0e1f2b01",
                                         "salesChannelId": "0188fa1b2c3d4e5f6a7b8c9d0e1f2c02",
@@ -64,7 +66,7 @@
                     },
                     "400": { "$ref": "#/components/responses/400" },
                     "500": {
-                        "description": "A runtime rendering or installed-definition fault. Inline mapping output exhaustion (CONTENT_SYSTEM__INLINE_MAPPING_EXPANSION_TOO_LARGE) also returns 500. No preview token is stored after a failed build, and output exhaustion does not return partial or blanked content."
+                        "description": "A runtime rendering or installed-definition fault. Inline mapping output exhaustion (CONTENT_SYSTEM__INLINE_MAPPING_EXPANSION_TOO_LARGE) also returns 500, and so does a non-empty `rootAssociations` when the entity type's rendering specification has no page requirement to load it on (CONTENT_SYSTEM__ROOT_ASSOCIATIONS_WITHOUT_ENTITY_REQUIREMENT). No preview token is stored after a failed build, and output exhaustion does not return partial or blanked content."
                     }
                 }
             }

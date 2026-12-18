@@ -74,6 +74,7 @@ class ContentPreviewPayloadStore
     {
         return [
             'layout' => $payload->layout,
+            'rootAssociations' => $payload->rootAssociations,
             'entityType' => $payload->entityType,
             'entityId' => $payload->entityId,
             'salesChannelId' => $payload->salesChannelId,
@@ -101,6 +102,7 @@ class ContentPreviewPayloadStore
 
         $request = new ContentPreviewRequest(
             layout: $this->arrayField($payload, 'layout'),
+            rootAssociations: $this->listField($payload, 'rootAssociations'),
             entityType: $this->stringField($payload, 'entityType'),
             entityId: $this->stringField($payload, 'entityId'),
             salesChannelId: $this->stringField($payload, 'salesChannelId'),
@@ -178,6 +180,31 @@ class ContentPreviewPayloadStore
 
         if (!\is_array($value)) {
             throw ContentSystemException::previewPayloadInvalid($field, 'array', get_debug_type($value));
+        }
+
+        return $value;
+    }
+
+    /**
+     * Only the list type is checked here; the entries' shape is left to the DTO's own constraint, which
+     * {@see self::assertDeclaredConstraints()} runs.
+     *
+     * @param array<array-key, mixed> $payload
+     *
+     * @return list<string>
+     */
+    private function listField(array $payload, string $field): array
+    {
+        $value = $this->arrayField($payload, $field);
+
+        if (!array_is_list($value)) {
+            throw ContentSystemException::previewPayloadInvalid($field, 'list', 'array with non-list keys');
+        }
+
+        foreach ($value as $entry) {
+            if (!\is_string($entry)) {
+                throw ContentSystemException::previewPayloadInvalid($field, 'list of strings', get_debug_type($entry));
+            }
         }
 
         return $value;

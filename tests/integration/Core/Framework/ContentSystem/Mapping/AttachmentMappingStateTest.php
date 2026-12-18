@@ -244,6 +244,8 @@ class AttachmentMappingStateTest extends TestCase
      */
     private function mutate(string $action, array $payload): array
     {
+        // a draft action carries the draft's root associations, a persisted one (`{layoutId}/...`) reads them from the layout
+        $payload = str_contains($action, '/') ? $payload : ['rootAssociations' => [], ...$payload];
         $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/' . $action, $payload);
         $response = $this->getBrowser()->getResponse();
         static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());

@@ -77,7 +77,7 @@ Custom category headings use the `sw-experience-studio.detail.elementPicker.cate
 Negative values are allowed; equal priorities sort by display name, then by the unique preset id.
 Use gaps such as `100`, `200`, and `300` to leave space for other presets.
 
-`rootAssociations` is required: a top-level list of the association paths, relative to the page entity, that the preset's tree needs.
+`rootAssociations` is required: a top-level list of the association paths, relative to the root entity, that the preset's tree needs.
 Declare the complete set the elements need, an empty list included.
 A path is one or more non-empty segments joined by `.`, for example `manufacturer.media`.
 The loader checks the list's shape and fails the load for an omitted key, a value that is not a list, or a malformed path; it does not resolve the paths.

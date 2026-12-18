@@ -30,6 +30,7 @@ class ContentPreviewPayloadStoreTest extends TestCase
     {
         $payload = new ContentPreviewRequest(
             layout: [],
+            rootAssociations: [],
             entityType: 'product',
             entityId: Uuid::randomHex(),
             salesChannelId: Uuid::randomHex(),
@@ -58,6 +59,7 @@ class ContentPreviewPayloadStoreTest extends TestCase
         $item = $cache->getItem($key);
         $item->set([
             'layout' => [['id' => Uuid::randomHex(), 'component' => 'Sw:Content:Text']],
+            'rootAssociations' => [],
             'entityType' => '',
             'entityId' => Uuid::randomHex(),
             'salesChannelId' => Uuid::randomHex(),
@@ -74,6 +76,45 @@ class ContentPreviewPayloadStoreTest extends TestCase
                 'entityType',
                 'accepted by the constraints ContentPreviewRequest declares',
                 'This value should not be blank.',
+            ));
+
+            static::getContainer()->get(ContentPreviewPayloadStore::class)->load($token);
+        } finally {
+            $cache->deleteItem($key);
+        }
+    }
+
+    /**
+     * The root association constraint's validator takes the path rule as a constructor dependency, which only
+     * the container's constraint-validator factory supplies; a validator built without it fails on this read.
+     */
+    #[TestDox('refuses a stored root association path with an empty segment through the container validator')]
+    public function testLoadRejectsAMalformedRootAssociationThroughTheContainerValidator(): void
+    {
+        $token = Uuid::randomHex();
+        $key = 'content-system.preview.' . $token;
+        $cache = static::getContainer()->get('cache.content_system_preview');
+
+        $item = $cache->getItem($key);
+        $item->set([
+            'layout' => [],
+            'rootAssociations' => ['manufacturer..media'],
+            'entityType' => 'product',
+            'entityId' => Uuid::randomHex(),
+            'salesChannelId' => Uuid::randomHex(),
+            'languageId' => null,
+            'currencyId' => null,
+            'domainId' => null,
+            'customerId' => null,
+            'queryParameters' => [],
+        ]);
+        $cache->save($item);
+
+        try {
+            $this->expectExceptionObject(ContentSystemException::previewPayloadInvalid(
+                'rootAssociations[0]',
+                'accepted by the constraints ContentPreviewRequest declares',
+                'The root association "manufacturer..media" must be one or more non-empty segments joined by ".".',
             ));
 
             static::getContainer()->get(ContentPreviewPayloadStore::class)->load($token);

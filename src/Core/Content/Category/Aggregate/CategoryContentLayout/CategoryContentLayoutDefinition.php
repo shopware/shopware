@@ -74,11 +74,6 @@ class CategoryContentLayoutDefinition extends AbstractContentLayoutAssignableDef
         ];
     }
 
-    protected function getEntityAssociations(): array
-    {
-        return ['media', 'translations'];
-    }
-
     protected function defineEntityIdField(): IdField
     {
         return new IdField('category_id', 'categoryId');

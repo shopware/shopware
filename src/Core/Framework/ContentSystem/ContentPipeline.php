@@ -5,6 +5,9 @@ namespace Shopware\Core\Framework\ContentSystem;
 use Shopware\Core\Framework\ContentSystem\Cache\RenderingCacheContext;
 use Shopware\Core\Framework\ContentSystem\Event\ContentTreePreparationEvent;
 use Shopware\Core\Framework\ContentSystem\Event\RenderedTreeFinalizationEvent;
+use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoader;
+use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\EntityLoader\EntityLoaderConfig;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\DataRequirement\DataRequirement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\RenderScaffolding;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\StoredTreePreparer;
@@ -56,6 +59,8 @@ class ContentPipeline
         bool $collectValueIndex,
         SalesChannelContext $salesChannelContext,
     ): RenderResult {
+        $specification = $this->withRootAssociations($specification, $layout->rootAssociations);
+
         $preparationEvent = new ContentTreePreparationEvent(
             $layout->elements,
             $layout->reference,
@@ -107,6 +112,53 @@ class ContentPipeline
             $finalizationEvent->layout,
             $collectValueIndex ? $this->indexFactory->create($finishedTree, $lowered->provenance) : null,
         );
+    }
+
+    /**
+     * The layout's root associations go onto the page requirement: the requirement named after the root source
+     * and loaded by the entity loader. They are appended after the associations it already carries, and the
+     * requirement keeps its position. It runs before the preparation event, so every listener and every
+     * rendering mode sees the same specification. A list with no page requirement to load it on is a missing
+     * registration, so the render fails instead of serving a page entity without the listed associations.
+     *
+     * @param list<string> $rootAssociations
+     */
+    private function withRootAssociations(RenderingSpecification $specification, array $rootAssociations): RenderingSpecification
+    {
+        if ($rootAssociations === []) {
+            return $specification;
+        }
+
+        // Every surface that accepts the list refuses a path that is not one or more non-empty segments.
+        /** @var non-empty-list<non-empty-string> $rootAssociations */
+        $requirements = $specification->dataRequirements;
+
+        foreach ($requirements as $index => $requirement) {
+            $config = $requirement->config;
+
+            if ($requirement->key !== $specification->rootSource
+                || $requirement->source !== EntityLoader::SOURCE
+                || !$config instanceof EntityLoaderConfig) {
+                continue;
+            }
+
+            $requirements[$index] = new DataRequirement(
+                $requirement->key,
+                $requirement->source,
+                new EntityLoaderConfig($config->entity, $config->property, [...$config->associations, ...$rootAssociations]),
+            );
+
+            return new RenderingSpecification(
+                $requirements,
+                $specification->placeholderValues,
+                $specification->request,
+                $specification->targetElementId,
+                $specification->cacheTags,
+                $specification->rootSource,
+            );
+        }
+
+        throw ContentSystemException::rootAssociationsWithoutEntityRequirement($specification->rootSource, $rootAssociations);
     }
 
     /**

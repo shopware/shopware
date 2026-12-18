@@ -7,7 +7,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewRequest;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationListValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -26,6 +29,39 @@ class ContentPreviewRequestTest extends TestCase
     public function testAcceptsAnEmptyLayout(): void
     {
         static::assertCount(0, $this->validator()->validate($this->request([], [])));
+    }
+
+    /**
+     * Only the shape is judged: whether a path resolves against the entity is not, so a well-formed path naming
+     * no association passes.
+     */
+    #[TestDox('accepts well-formed root associations, including a path that names no association')]
+    public function testAcceptsWellFormedRootAssociations(): void
+    {
+        static::assertCount(0, $this->validator()->validate($this->request([], rootAssociations: ['manufacturer.media', 'noSuchAssociation'])));
+    }
+
+    /**
+     * @param list<string> $rootAssociations
+     */
+    #[DataProvider('rejectedRootAssociationsProvider')]
+    #[TestDox('rejects root associations that are $_dataName')]
+    public function testRejectsMalformedRootAssociations(array $rootAssociations, string $expectedPath): void
+    {
+        $violations = $this->validator()->validate($this->request([], rootAssociations: $rootAssociations));
+
+        static::assertCount(1, $violations);
+        static::assertSame($expectedPath, $violations->get(0)->getPropertyPath());
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, string}>
+     */
+    public static function rejectedRootAssociationsProvider(): iterable
+    {
+        yield 'holding an empty path' => [['manufacturer.media', ''], 'rootAssociations[1]'];
+        yield 'holding a path with an empty segment' => [['manufacturer..media'], 'rootAssociations[0]'];
+        yield 'holding a path with a trailing dot' => [['manufacturer.'], 'rootAssociations[0]'];
     }
 
     /**
@@ -77,11 +113,13 @@ class ContentPreviewRequestTest extends TestCase
     /**
      * @param array<array-key, mixed> $queryParameters
      * @param array<int|string, mixed> $layout
+     * @param list<string> $rootAssociations
      */
-    private function request(array $queryParameters, array $layout = [['id' => 'el-1', 'component' => 'Sw:Block']]): ContentPreviewRequest
+    private function request(array $queryParameters, array $layout = [['id' => 'el-1', 'component' => 'Sw:Block']], array $rootAssociations = []): ContentPreviewRequest
     {
         return new ContentPreviewRequest(
             layout: $layout,
+            rootAssociations: $rootAssociations,
             entityType: 'product',
             entityId: 'prod-1',
             salesChannelId: 'sales-channel-1',
@@ -91,6 +129,11 @@ class ContentPreviewRequestTest extends TestCase
 
     private function validator(): ValidatorInterface
     {
-        return Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
+        return Validation::createValidatorBuilder()
+            ->enableAttributeMapping()
+            ->setConstraintValidatorFactory(new ConstraintValidatorFactory([
+                RootAssociationListValidator::class => new RootAssociationListValidator(new RootAssociationPathRule()),
+            ]))
+            ->getValidator();
     }
 }

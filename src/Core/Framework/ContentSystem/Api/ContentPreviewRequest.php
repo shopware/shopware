@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\ContentSystem\Api;
 
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationList;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
@@ -17,10 +18,14 @@ final class ContentPreviewRequest
 {
     /**
      * @param array<int|string, mixed> $layout
+     * @param list<string> $rootAssociations the associations the page entity is loaded with; shape-checked only,
+     *                                       a path that does not resolve loads nothing
      * @param array<string, mixed> $queryParameters
      */
     public function __construct(
         public readonly array $layout,
+        #[RootAssociationList]
+        public readonly array $rootAssociations,
         #[Assert\NotBlank]
         public readonly string $entityType,
         #[Assert\NotBlank]

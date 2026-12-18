@@ -85,7 +85,8 @@ abstract class AbstractContentLayoutAssignableDefinition extends EntityDefinitio
      *
      * These requirements are loaded once per page and distributed to all
      * root elements via virtual root pattern during hydration. The requirement set is derived purely
-     * from the definition's entity type, so it needs no request or sales-channel state.
+     * from the definition's entity type, so it needs no request or sales-channel state. The page requirement
+     * carries no associations: the render appends the layout's root associations to it.
      *
      * @return list<DataRequirement>
      */
@@ -95,7 +96,7 @@ abstract class AbstractContentLayoutAssignableDefinition extends EntityDefinitio
             new DataRequirement(
                 $this->getContentLayoutEntityType(),
                 EntityLoader::SOURCE,
-                new EntityLoaderConfig($this->getContentLayoutEntityType(), $this->getContentLayoutEntityIdField(), $this->getEntityAssociations())
+                new EntityLoaderConfig($this->getContentLayoutEntityType(), $this->getContentLayoutEntityIdField(), [])
             ),
         ];
     }
@@ -115,16 +116,6 @@ abstract class AbstractContentLayoutAssignableDefinition extends EntityDefinitio
     public function getContentLayoutDefaultConfigKey(): ?string
     {
         return null;
-    }
-
-    /**
-     * Returns entity associations to eager-load with the page entity.
-     *
-     * @return list<non-empty-string>
-     */
-    protected function getEntityAssociations(): array
-    {
-        return [];
     }
 
     /**

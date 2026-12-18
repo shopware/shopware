@@ -9,8 +9,11 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewPayloadStore;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewRequest;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationListValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -27,6 +30,7 @@ class ContentPreviewPayloadStoreTest extends TestCase
         $store = new ContentPreviewPayloadStore(new ArrayAdapter(), self::validator());
         $payload = new ContentPreviewRequest(
             layout: [['id' => 'el-1', 'component' => 'Sw:Block']],
+            rootAssociations: ['manufacturer.media', 'properties.group'],
             entityType: 'product',
             entityId: 'prod-1',
             salesChannelId: 'sales-channel-1',
@@ -48,6 +52,7 @@ class ContentPreviewPayloadStoreTest extends TestCase
         static::assertEquals(
             new ContentPreviewRequest(
                 layout: [['id' => 'el-1', 'component' => 'Sw:Block']],
+                rootAssociations: [],
                 entityType: 'product',
                 entityId: 'prod-1',
                 salesChannelId: 'sales-channel-1',
@@ -67,6 +72,7 @@ class ContentPreviewPayloadStoreTest extends TestCase
         static::assertEquals(
             new ContentPreviewRequest(
                 layout: [],
+                rootAssociations: [],
                 entityType: 'product',
                 entityId: 'prod-1',
                 salesChannelId: 'sales-channel-1',
@@ -125,6 +131,30 @@ class ContentPreviewPayloadStoreTest extends TestCase
         yield 'layout not an array' => [
             self::envelope(['layout' => 'garbage']),
             ContentSystemException::previewPayloadInvalid('layout', 'array', 'string'),
+        ];
+
+        yield 'rootAssociations not an array' => [
+            self::envelope(['rootAssociations' => 'manufacturer.media']),
+            ContentSystemException::previewPayloadInvalid('rootAssociations', 'array', 'string'),
+        ];
+
+        yield 'rootAssociations not a list' => [
+            self::envelope(['rootAssociations' => ['first' => 'manufacturer.media']]),
+            ContentSystemException::previewPayloadInvalid('rootAssociations', 'list', 'array with non-list keys'),
+        ];
+
+        yield 'rootAssociations entry not a string' => [
+            self::envelope(['rootAssociations' => [42]]),
+            ContentSystemException::previewPayloadInvalid('rootAssociations', 'list of strings', 'int'),
+        ];
+
+        yield 'rootAssociations path with an empty segment' => [
+            self::envelope(['rootAssociations' => ['manufacturer..media']]),
+            ContentSystemException::previewPayloadInvalid(
+                'rootAssociations[0]',
+                'accepted by the constraints ContentPreviewRequest declares',
+                'The root association "manufacturer..media" must be one or more non-empty segments joined by ".".',
+            ),
         ];
 
         yield 'entityType null' => [
@@ -198,7 +228,12 @@ class ContentPreviewPayloadStoreTest extends TestCase
      */
     private static function validator(): ValidatorInterface
     {
-        return Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
+        return Validation::createValidatorBuilder()
+            ->enableAttributeMapping()
+            ->setConstraintValidatorFactory(new ConstraintValidatorFactory([
+                RootAssociationListValidator::class => new RootAssociationListValidator(new RootAssociationPathRule()),
+            ]))
+            ->getValidator();
     }
 
     /**
@@ -223,6 +258,7 @@ class ContentPreviewPayloadStoreTest extends TestCase
     {
         return [
             'layout' => [['id' => 'el-1', 'component' => 'Sw:Block']],
+            'rootAssociations' => [],
             'entityType' => 'product',
             'entityId' => 'prod-1',
             'salesChannelId' => 'sales-channel-1',

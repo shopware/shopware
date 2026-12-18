@@ -144,6 +144,7 @@ class ContentPreviewControllerTest extends TestCase
     {
         return new ContentPreviewRequest(
             layout: [['id' => 'e1', 'component' => 'Sw:Content:Heading']],
+            rootAssociations: [],
             entityType: 'product',
             entityId: 'prod-1',
             salesChannelId: 'sc-1',

@@ -26,6 +26,19 @@ type DropTargetData = Omit<MoveElementPayload, 'elementId'> & {
     expandHoveredElement?: (() => void) | null;
 };
 
+/** Picks only the move fields, so extra drop data such as `expandHoveredElement` stays out of the payload. */
+function buildMovePayload(
+    dragData: { elementId: string },
+    dropData: Omit<MoveElementPayload, 'elementId'>,
+): MoveElementPayload {
+    return {
+        elementId: dragData.elementId,
+        newParentElementId: dropData.newParentElementId,
+        newSlotName: dropData.newSlotName,
+        newIndex: dropData.newIndex,
+    };
+}
+
 /** Elements with more slot entries than this start collapsed, so they do not bury the rest of the tree. */
 const COLLAPSE_SLOT_ENTRY_THRESHOLD = 4;
 
@@ -585,14 +598,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         movesWithoutEffect(dragData: { elementId: string }, dropData: Omit<MoveElementPayload, 'elementId'>): boolean {
-            return (
-                this.isMoveWithoutEffect?.({
-                    elementId: dragData.elementId,
-                    newParentElementId: dropData.newParentElementId,
-                    newSlotName: dropData.newSlotName,
-                    newIndex: dropData.newIndex,
-                }) === true
-            );
+            return this.isMoveWithoutEffect?.(buildMovePayload(dragData, dropData)) === true;
         },
 
         cancelDragHoverExpand(): void {
@@ -649,12 +655,7 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             if (typeof this.validateMoveTarget === 'function') {
-                return this.validateMoveTarget({
-                    elementId: dragData.elementId,
-                    newParentElementId: dropData.newParentElementId,
-                    newSlotName: dropData.newSlotName,
-                    newIndex: dropData.newIndex,
-                });
+                return this.validateMoveTarget(buildMovePayload(dragData, dropData));
             }
 
             return true;
@@ -670,12 +671,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            this.$emit('move-element', {
-                elementId: dragData.elementId,
-                newParentElementId: dropData.newParentElementId,
-                newSlotName: dropData.newSlotName,
-                newIndex: dropData.newIndex,
-            });
+            this.$emit('move-element', buildMovePayload(dragData, dropData));
         },
     },
 });

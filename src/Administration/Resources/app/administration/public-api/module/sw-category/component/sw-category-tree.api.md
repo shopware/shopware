@@ -33,6 +33,7 @@ data
   linkContext: any
   loadedCategories: any
   loadedParentIds: any
+  requestCategoryReload: any  [private]
   sortable: any
   translationContext: any
 
@@ -51,6 +52,7 @@ computed
 methods
   addCategories(categories: any): any
   addCategory(category: any): any
+  applyCategoryChanges(changes: any): Promise<any>  [private]
   changeCategory(category: any): any
   checkedElementsCount(count: any): any
   createNewCategory(name: any, parentId: any): any
@@ -72,10 +74,12 @@ methods
   onGetTreeItems(parentId: any): Promise<any>
   onUpdatePositions(arg0: any): any
   openInitialTree(): any
-  reloadCategories(ids: any): Promise<any>  [private]
+  placeCategories(categories: any, showsAnyway: any): any  [private]
+  reloadCategories(ids: any, formerEntryPointIds: any): Promise<any>  [private]
   removeFromStore(id: any): any
   syncProducts(categoryId: any): any  [deprecated tag:v6.8.0]
   syncSiblings(arg0: any): Promise<any>
+  uncheckRemovedCategories(previousCategories: any): any  [private]
 
 blocks
   sw_category_tree

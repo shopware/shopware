@@ -1,5 +1,7 @@
 import template from './sw-category-tree.html.twig';
 import './sw-category-tree.scss';
+import { deletedIds } from 'src/app/service/entity-change.service';
+import useCategoryTreeRefresh from './use-category-tree-refresh';
 
 const { Criteria } = Shopware.Data;
 
@@ -55,6 +57,12 @@ export default {
             isLoadingInitialData: true,
             loadedParentIds: [],
             sortable: this.allowEdit,
+            /**
+             * Reloads saved categories after the running refresh, see useCategoryTreeRefresh().
+             *
+             * @private
+             */
+            requestCategoryReload: null,
         };
     },
 
@@ -152,15 +160,8 @@ export default {
                 return;
             }
 
-            // reload after save
+            // reload after save, see useCategoryTreeRefresh()
             if (oldVal && newVal.id === oldVal.id) {
-                this.reloadCategories([
-                    newVal.id,
-                    ...oldVal.navigationSalesChannels.map((salesChannel) => salesChannel.navigationCategoryId),
-                    ...oldVal.footerSalesChannels.map((salesChannel) => salesChannel.footerCategoryId),
-                    ...oldVal.serviceSalesChannels.map((salesChannel) => salesChannel.serviceCategoryId),
-                ]);
-
                 return;
             }
 
@@ -180,6 +181,8 @@ export default {
 
     methods: {
         createdComponent() {
+            this.requestCategoryReload = useCategoryTreeRefresh(this);
+
             if (this.category !== null) {
                 this.openInitialTree();
             }
@@ -209,17 +212,65 @@ export default {
         },
 
         /**
-         * Reloads the given categories in place. The tree is not reset,
+         * Reloads the given categories and former entry points in place. The tree is not reset,
          * so expanded and checked categories stay as they are.
          *
          * @private
          */
-        reloadCategories(ids) {
-            const criteria = Criteria.fromCriteria(this.criteria).setIds([...new Set(ids)].filter((id) => id !== null));
+        reloadCategories(ids, formerEntryPointIds) {
+            const allIds = [...new Set([...ids, ...formerEntryPointIds])].filter((id) => id !== null);
 
-            return this.categoryRepository.search(criteria).then((categories) => {
-                this.addCategories(categories);
+            return this.categoryRepository.search(Criteria.fromCriteria(this.criteria).setIds(allIds)).then((categories) => {
+                // A former entry point whose parent is not in the tree shows at its top level, unlike a saved category.
+                this.placeCategories(categories, ({ id, parentId }) => {
+                    return formerEntryPointIds.includes(id) && !ids.includes(id) && !(parentId in this.loadedCategories);
+                });
             });
+        },
+
+        /**
+         * Removes deleted categories and reloads the loaded and the changed ones in place.
+         *
+         * @private
+         */
+        async applyCategoryChanges(changes) {
+            const ids = new Set([...Object.keys(this.loadedCategories), ...changes.flatMap((change) => change.ids)]);
+            const categories = await this.categoryRepository.search(Criteria.fromCriteria(this.criteria).setIds([...ids]));
+            const previousCategories = { ...this.loadedCategories };
+
+            deletedIds(changes).forEach((id) => this.removeFromStore(id));
+            this.placeCategories(categories, () => false);
+            this.uncheckRemovedCategories(previousCategories);
+        },
+
+        /**
+         * Puts reloaded categories in place. A category whose parent has not loaded its children leaves the tree,
+         * so that the parent loads all its children once it is expanded, unless `showsAnyway` keeps it.
+         *
+         * @private
+         */
+        placeCategories(categories, showsAnyway) {
+            const placed = categories.filter(
+                (category) => this.loadedParentIds.includes(category.parentId) || showsAnyway(category),
+            );
+
+            categories.filter((category) => !placed.includes(category)).forEach(({ id }) => this.removeFromStore(id));
+            this.addCategories(placed);
+        },
+
+        /**
+         * Unchecks the checked categories that are no longer in the tree, as deleting a category does.
+         * `previousCategories` are the categories that the tree held before, with their subcategory counts.
+         *
+         * @private
+         */
+        uncheckRemovedCategories(previousCategories) {
+            const tree = this.$refs.categoryTree;
+
+            // The tree's own deletions leave their IDs checked, which were gone before already.
+            Object.keys(tree?.checkedElements ?? {})
+                .filter((id) => id in previousCategories && !(id in this.loadedCategories))
+                .forEach((id) => tree.checkItem({ id, checked: false, childCount: previousCategories[id].childCount }));
         },
 
         loadActiveCategory() {
@@ -235,6 +286,7 @@ export default {
                     .get(id, Shopware.Context.api, this.criteriaWithChildren)
                     .then((result) => {
                         this.addCategories([result, ...result.children]);
+                        this.loadedParentIds.push(id);
                     });
                 parentPromises.push(promise);
             });
@@ -472,6 +524,7 @@ export default {
 
             return this.categoryRepository.search(criteria).then((result) => {
                 this.addCategories(result);
+                this.loadedParentIds.push(null);
             });
         },
 
@@ -497,12 +550,7 @@ export default {
 
             newCategory.save = () => {
                 return this.categoryRepository.save(newCategory).then(() => {
-                    const criteria = Criteria.fromCriteria(this.criteria).setIds(
-                        [newCategory.id, parentId].filter((id) => id !== null),
-                    );
-                    this.categoryRepository.search(criteria).then((categories) => {
-                        this.addCategories(categories);
-
+                    this.requestCategoryReload([newCategory.id, parentId]).then(() => {
                         this.sortable = this.allowEdit;
                     });
                 });

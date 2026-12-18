@@ -12,7 +12,17 @@ use Symfony\Component\Console\Output\OutputInterface;
  * @internal
  */
 #[Package('framework')]
-#[AsCommand(name: 'system:secret-store:rotate', description: 'Re-encrypt stored secrets with the current installation encryption key')]
+#[AsCommand(
+    name: 'system:secret-store:rotate',
+    description: 'Re-encrypt stored secrets with the current installation encryption key',
+    help: <<<'HELP'
+        Configure the new SHOPWARE_ENCRYPTION_KEY before running this command.
+        For the first switch from an unchanged APP_SECRET, run <info>%command.full_name%</info>.
+        When replacing a dedicated key, supply its previous base64 value only for this command.
+
+            <info>SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_KEY" %command.full_name%</info>
+        HELP,
+)]
 final class RotateSecretsCommand extends Command
 {
     public function __construct(private readonly SecretStore $store)
@@ -23,7 +33,7 @@ final class RotateSecretsCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $count = $this->store->rotate();
-        $output->writeln(\sprintf('Re-encrypted %d secrets.', $count));
+        $output->writeln(\sprintf('Re-encrypted %d %s.', $count, $count === 1 ? 'secret' : 'secrets'));
 
         return self::SUCCESS;
     }

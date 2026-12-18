@@ -81,10 +81,13 @@ const notes = (overrides: Partial<Notes> = {}): Notes => ({
     ...overrides,
 });
 
-test('findNoteGaps reports nothing when every workflow and job is described', () => {
-    assert.deepEqual(findNoteGaps(inventory(), notes()), {
+test('findNoteGaps reports nothing when every workflow, job and action from outside is described', () => {
+    const described = notes({ externalActions: { 'actions/checkout': 'Checks out the repository.' } });
+
+    assert.deepEqual(findNoteGaps(inventory(), described), {
         undescribedWorkflows: [],
         undescribedJobs: [],
+        undescribedActions: [],
         unknownNotes: [],
     });
 });
@@ -350,11 +353,59 @@ test('renderActionsPage lists each composite action with the jobs that use it', 
     );
 });
 
-test('renderActionsPage does not list the actions from outside that are pinned to one commit', () => {
-    const page = renderActionsPage(withActions(), notes());
+test('renderActionsPage describes every action from outside, with the own ones apart from the third parties', () => {
+    const page = renderActionsPage(
+        {
+            ...withActions(),
+            versions: {
+                'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1': 'v7.0.1',
+                'actions/checkout@9c091bb0000000000000000000000000000000aa': 'main',
+            },
+        },
+        notes({ externalActions: { 'actions/checkout': 'Checks out the repository.' } }),
+    );
+    const own = page.slice(page.indexOf('### From shopware'), page.indexOf('### From third parties'));
+    const foreign = page.slice(page.indexOf('### From third parties'), page.indexOf('### Not pinned to a commit'));
 
-    assert.equal(page.includes('| Action |'), false);
-    assert.equal(page.includes('3d3c42e'), false);
+    assert.ok(
+        own.includes('| `shopware/octo-sts-action` | Purpose not established. | `main`, not pinned | `php.yml#lint` |'),
+    );
+    assert.equal(own.includes('actions/checkout'), false);
+    assert.ok(
+        foreign.includes(
+            '| `actions/checkout` | Checks out the repository. | `9c091bb` (1)<br>`v7.0.1` (1) | `php.yml#lint`<br>`php.yml#unit` |',
+        ),
+    );
+});
+
+test('renderActionsPage counts the users of an action used in many places', () => {
+    const jobs = [
+        'a',
+        'b',
+        'c',
+        'd',
+    ]
+        .map((id) => `  ${id}:\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n`)
+        .join('');
+    const page = renderActionsPage(
+        { workflows: [parseWorkflow('php.yml', `on: push\njobs:\n${jobs}`)], actions: [] },
+        notes(),
+    );
+
+    assert.ok(page.includes('| `3d3c42e` | 4 jobs in 1 workflow |'));
+});
+
+test('renderActionsPage draws the decision of a composite action that has one', () => {
+    const page = renderActionsPage(
+        withActions(),
+        notes({ actionFlows: { '.github/actions/setup': ['start([Called]) --> php{Is PHP installed?}'] } }),
+    );
+
+    assert.ok(
+        page.includes(
+            '- Scripts: `.github/bin/js/php-extensions.ts`\n\n```mermaid\nflowchart TD\n    start([Called]) --> php{Is PHP installed?}\n```\n',
+        ),
+    );
 });
 
 test('renderActionsPage singles out the actions not pinned to a commit and those used at several versions', () => {
@@ -362,11 +413,29 @@ test('renderActionsPage singles out the actions not pinned to a commit and those
     const notPinned = page.slice(page.indexOf('### Not pinned to a commit'), page.indexOf('### Used at several versions'));
     const several = page.slice(page.indexOf('### Used at several versions'));
 
-    assert.ok(notPinned.includes('- `shopware/octo-sts-action` at `main`, used by `php.yml#lint`'));
-    assert.ok(notPinned.includes('- `shivammathur/setup-php` at `v2`, used by `.github/actions/setup`'));
+    assert.ok(notPinned.includes('- `shopware/octo-sts-action` at `main`'));
+    assert.ok(notPinned.includes('- `shivammathur/setup-php` at `v2`'));
     assert.equal(notPinned.includes('actions/checkout'), false);
-    assert.ok(several.includes('- `actions/checkout`: 2 different pins'));
+    assert.ok(several.includes('- `actions/checkout`: `3d3c42e` in 1 place, `9c091bb` in 1 place'));
     assert.equal(several.includes('octo-sts'), false);
+});
+
+test('findNoteGaps reports the actions from outside without a description, and notes for actions that are gone', () => {
+    const gaps = findNoteGaps(
+        withActions(),
+        notes({
+            externalActions: { 'actions/checkout': 'Checks out the repository.', 'gone/action': 'Gone.' },
+            actionFlows: { '.github/actions/gone': [] },
+        }),
+    );
+
+    assert.deepEqual(gaps.undescribedActions, [
+        'shivammathur/setup-php',
+        'shopware/github-actions/.github/workflows/build.yml',
+        'shopware/octo-sts-action',
+    ]);
+    assert.ok(gaps.unknownNotes.includes('gone/action'));
+    assert.ok(gaps.unknownNotes.includes('.github/actions/gone'));
 });
 
 test('renderActionsPage says none when every action is pinned to one commit', () => {

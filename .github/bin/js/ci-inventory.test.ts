@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareInventories, parseCompositeAction, parseWorkflow, type Inventory } from './ci-inventory.ts';
+import {
+    compareInventories,
+    parseCompositeAction,
+    parseWorkflow,
+    readVersionLabels,
+    type Inventory,
+} from './ci-inventory.ts';
 
 const NIGHTLY = `
 name: Nightly
@@ -191,5 +197,14 @@ test('parseWorkflow records the condition of a job and the path filters of the t
     assert.deepEqual(
         workflow.jobs.map((job) => job.condition),
         [null, "needs.gate.outputs.docs_only != 'true'"],
+    );
+});
+
+test('readVersionLabels reads the version from the comment after a pinned action', () => {
+    assert.deepEqual(
+        readVersionLabels(
+            '      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - uses: shopware/setup-shopware@main\n      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9\n',
+        ),
+        { 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1': 'v7.0.1' },
     );
 });

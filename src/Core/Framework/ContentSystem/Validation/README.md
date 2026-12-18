@@ -23,7 +23,7 @@ A write with a constraint-level defect never reaches the gate. `EntityWriter::up
   Last, it resolves through `Layout/RootAssociation/RootAssociationResolver` every path the written `rootAssociations` list holds that the stored list does not (on create every path), against that same resulting `root_source`.
   An added path that does not resolve is a violation on `/rootAssociations/{index}` with `CONTENT_SYSTEM__ROOT_ASSOCIATION_UNRESOLVABLE`.
   A stored path is never judged, so a write that keeps a path that no longer resolves passes.
-  For `none`, a section and a missing root source no path resolves; an unregistered root source ends the record's checks at membership, so its list is not judged.
+  For `none`, a section, or a missing root source, no path resolves; an unregistered root source ends the record's checks at membership, so its list is not judged.
   The list's shape is checked earlier, by the field's own constraint.
 - `StoredMappingValidator`: validates whole-field and inline mappings through `Mapping/StoredMappingInspector` and returns specific `CONTENT_SYSTEM__*` errors on property paths. The resolvability gate receives the known source for mapped provider backing with generic mapping reporting disabled. See [mapping checks](../Diagnostics/README.md#mapping-checks).
 - `ContentLayoutAssignmentWriteValidator`: a tree-blind type-match on entity-assignment writes. For each assignment record that is new or writes `content_layout_id`, it checks the layout the record is assigned after the batch, reading that layout's immutable `root_source` (via `LayoutRootSourceReader`) and rejects the write (`ContentSystemException::rootSourceAssignmentMismatch`, 400) when it does not equal the assignment definition's entity type

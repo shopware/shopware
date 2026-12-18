@@ -30,7 +30,7 @@ Core ships no dedicated binding-specification directory and no authored inline `
 
 An entry's `associations` config, declared as [resolved-by.md](resolved-by.md#associations) describes, reaches two places.
 Applying the default wires the reference with the full entry config, so the element's own requirement loads the associations while the layout lists nothing.
-A whole-entity root mapping, a stored root mapping whose source has no path, on a reference property also needs them in the layout's `rootAssociations` when its source id is the entity the property's default entry is wired to.
+A whole-entity root mapping (a stored root mapping whose source has no path) on a reference property also needs them in the layout's `rootAssociations` when its source id is the entity the property's default entry is wired to.
 `Mapping/MappingAssociationResolver` computes those paths, and diagnostics report a stored mapping whose paths the layout misses as `missing_root_association`.
 
 ## Overriding a core default

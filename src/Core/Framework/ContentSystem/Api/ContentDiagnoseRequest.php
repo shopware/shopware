@@ -8,8 +8,9 @@ use Shopware\Core\Framework\Log\Package;
 /**
  * Envelope DTO for the resolve-and-diagnose action; the raw layout tree stays undecoded so DraftLayoutDecoder
  * remains the single decode path. The optional rootSource enables the resolvability branch; absent it, only
- * well-formedness is checked. The required rootAssociations is the draft's list: its shape is checked, and the
- * diagnosis compares the associations its mappings need against it without resolving any path.
+ * well-formedness is checked. The required rootAssociations is the draft's list: its shape is checked, and, only
+ * when a rootSource is given, the diagnosis compares the associations its mappings need against it without
+ * resolving any path.
  *
  * @internal
  */

@@ -1,10 +1,14 @@
 # Automatic Data Loading
 
-Entity-based rendering automatically loads the main entity before rendering your layout -- no `dataRequirements` declaration needed -- whenever an element on the page reads it through a root-scoped consumer. The entity ID is available via placeholders, and the entity object is loaded with the associations the layout lists and available as the layout's [root context](../../docs/principles/README.md#glossary). A page-level requirement that no element reads is not loaded, so it runs no query and contributes no cache tag.
+Entity-based rendering automatically loads the main entity before rendering your layout (no `dataRequirements` declaration needed) whenever an element on the page reads it through a root-scoped consumer.
+The entity ID is available via placeholders.
+The entity object is loaded with the associations the layout lists and available as the layout's [root context](../../docs/principles/README.md#glossary).
+A page-level requirement that no element reads is not loaded, so it runs no query and contributes no cache tag.
 
 **Auto-loaded entities:**
 
-The entity class is the SALES-CHANNEL one wherever the entity has a sales-channel definition, because `EntityLoader` loads through the sales-channel repository when one is registered. A mapping provider reading the root receives that sales-channel entity and advertises its effective output type in the candidate's `valueType`.
+The entity class is the SALES-CHANNEL one wherever the entity has a sales-channel definition, because `EntityLoader` loads through the sales-channel repository when one is registered.
+A mapping provider reading the root receives that sales-channel entity and advertises its effective output type in the candidate's `valueType`.
 
 | Endpoint                                          | Entity                     | Context Key    |
 |---------------------------------------------------|----------------------------|----------------|
@@ -16,7 +20,8 @@ The entity class is the SALES-CHANNEL one wherever the entity has a sales-channe
 
 The page entity is loaded with the layout's `rootAssociations`.
 Each entry is an association path relative to the entity behind the layout's root source, such as `manufacturer.media`.
-No assignment definition adds associations of its own to the page requirement, the requirement named after the root source and loaded by `EntityLoader`.
+The page requirement is the requirement named after the root source, which `EntityLoader` loads.
+No assignment definition adds associations of its own to it.
 
 `ContentPipeline::load()` appends the list after the associations the page requirement already carries, before `ContentTreePreparationEvent`, in every rendering mode.
 Every other requirement and the rest of the rendering specification stay unchanged, and an empty list leaves the specification untouched.

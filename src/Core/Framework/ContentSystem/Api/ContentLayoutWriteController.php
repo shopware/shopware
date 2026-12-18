@@ -19,8 +19,8 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 
 /**
- * The write path of the `layout` and `root_associations` columns for API clients, see {@see LayoutRevisionService::write()}, and the live
- * revision ids a write expects.
+ * The write path of the `layout` and `root_associations` columns for API clients, see
+ * {@see LayoutRevisionService::write()}, and the live revision ids a write expects.
  *
  * @internal
  *

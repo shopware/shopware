@@ -802,6 +802,8 @@
     "groupRequiredCaptcha": "CAPTCHA-Integration",
     "groupStatistical": "Statistiken",
     "groupStatisticalDescription": "Für Statistiken und Shop-Performance-Metriken genutzte Cookies.",
+    "groupStatisticalAssistantAttribution": "Verweise von KI Assistenten",
+    "groupStatisticalAssistantAttributionDescription": "Erlauben Sie diesem Shop, bei Ihrer Bestellung zu speichern, welcher KI Assistent Sie wann zum Shop geführt hat. Der Shop wertet damit die Herkunft von Besuchen aus.",
     "groupStatisticalGoogleAnalytics": "Google Analytics",
     "groupComfortFeatures": "Komfortfunktionen",
     "groupComfortFeaturesWishlist": "Merkzettel",

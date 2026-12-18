@@ -55,6 +55,7 @@ use Shopware\Storefront\Checkout\Cart\Error\PaymentMethodChangedError;
 use Shopware\Storefront\Checkout\Cart\Error\ShippingMethodChangedError;
 use Shopware\Storefront\Controller\CheckoutController;
 use Shopware\Storefront\Framework\AffiliateTracking\AffiliateTrackingListener;
+use Shopware\Storefront\Framework\AssistantAttribution\AssistantAttributionSubscriber;
 use Shopware\Storefront\Framework\Routing\RequestTransformer;
 use Shopware\Storefront\Page\Checkout\Cart\CheckoutCartPageLoadedHook;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPageLoadedHook;
@@ -62,6 +63,8 @@ use Shopware\Storefront\Page\Checkout\Finish\CheckoutFinishPageLoadedHook;
 use Shopware\Storefront\Page\Checkout\Offcanvas\CheckoutInfoWidgetLoadedHook;
 use Shopware\Storefront\Page\Checkout\Offcanvas\CheckoutOffcanvasWidgetLoadedHook;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\BrowserKit\Cookie;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -176,6 +179,31 @@ class CheckoutControllerTest extends TestCase
 
         static::assertSame(self::TEST_CAMPAIGN_CODE, $order->getCampaignCode());
         static::assertNull($order->getAffiliateCode());
+    }
+
+    public function testAssistantReferralSurvivesNavigationAndIsStoredOnTheOrder(): void
+    {
+        $browser = $this->getBrowserWithLoggedInCustomer();
+        $container = static::getContainer();
+        $subscriber = new AssistantAttributionSubscriber($container->get('request_stack'), new MockClock(), enabled: true);
+        EventHookDispatcher::fromContainer($container)->subscribe($subscriber);
+        $browser->followRedirects(false);
+
+        $this->createProductOnDatabase(Uuid::randomHex(), 'test.123', $browser->getServerParameter('test-sales-channel-id'));
+        $browser->getCookieJar()->set(new Cookie('sw-assistant-attribution', '1'));
+        $browser->request('GET', '/?utm_source=chatgpt.com');
+        $browser->request('POST', '/checkout/product/add-by-number', ['number' => 'test.123']);
+        $browser->request('GET', '/checkout/cart');
+        $browser->request('POST', '/checkout/order', ['tos' => 'on']);
+
+        $response = $browser->getResponse();
+        static::assertInstanceOf(RedirectResponse::class, $response);
+        $orderId = mb_substr($response->getTargetUrl(), -self::UUID_LENGTH);
+        /** @var EntityRepository<OrderCollection> $orders */
+        $orders = $container->get('order.repository');
+        $order = $orders->search(new Criteria([$orderId]), Context::createDefaultContext())->getEntities()->first();
+        static::assertNotNull($order);
+        static::assertSame('chatgpt', $order->getCustomFields()['sw_assistant_attribution']['first']['source'] ?? null);
     }
 
     public function testCampaignOrderTracking(): void

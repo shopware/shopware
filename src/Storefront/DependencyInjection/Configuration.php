@@ -21,6 +21,10 @@ class Configuration implements ConfigurationInterface
 
         $rootNode
             ->children()
+                ->booleanNode('assistant_attribution')
+                    ->info('Offer optional consent to attach assistant referral sources to Storefront orders.')
+                    ->defaultFalse()
+                ->end()
                 ->arrayNode('theme')
                     ->addDefaultsIfNotSet()
                     ->children()

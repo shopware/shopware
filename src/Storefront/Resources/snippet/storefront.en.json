@@ -802,6 +802,8 @@
     "groupRequiredCaptcha": "CAPTCHA integration",
     "groupStatistical": "Statistics",
     "groupStatisticalDescription": "Cookies used for statistics and shop performance metrics.",
+    "groupStatisticalAssistantAttribution": "Referrals from AI assistants",
+    "groupStatisticalAssistantAttributionDescription": "Allow this shop to measure referrals by recording referral sources and visit times on your order if you arrive from an AI assistant.",
     "groupStatisticalGoogleAnalytics": "Google Analytics",
     "groupComfortFeatures": "Comfort features",
     "groupComfortFeaturesWishlist": "Wishlist",

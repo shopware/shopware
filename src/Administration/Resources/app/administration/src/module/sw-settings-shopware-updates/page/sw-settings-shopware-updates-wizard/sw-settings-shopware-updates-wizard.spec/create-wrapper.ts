@@ -150,7 +150,6 @@ export default async function createWrapper(updateServiceOverrides = {}, mockOve
                     'sw-help-center-v2': true,
                     'sw-empty-state': true,
 
-                    'sw-radio-field': true,
                     'sw-ai-copilot-badge': true,
                     'sw-provide': true,
                 },

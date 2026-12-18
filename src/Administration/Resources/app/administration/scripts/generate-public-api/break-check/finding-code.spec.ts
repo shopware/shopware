@@ -20,7 +20,7 @@ function printed(block: CodeBlock | undefined): string[] | undefined {
 
 /** The code of the one finding of `rule` for the change from `base` to `head`. */
 function codeOf(rule: string, base: SourceTree, head: SourceTree) {
-    const findings = explainSourceTrees(base, head, OPTIONS.majorFlags).filter((finding) => finding.rule === rule);
+    const findings = explainSourceTrees(base, head, OPTIONS).filter((finding) => finding.rule === rule);
 
     expect(findings).toHaveLength(1);
 
@@ -129,9 +129,7 @@ describe('scripts/generate-public-api/compare-page/finding-code', () => {
             const others = Array.from({ length: 40 }, (_, index) => `    other${index}() {},`);
             const base = methods(...others.slice(0, 20), '    load() {},', ...others.slice(20), '    reset() {},');
             const head = methods('    reset() {},');
-            const load = explainSourceTrees(base, head, OPTIONS.majorFlags).find(({ element }) =>
-                element.endsWith('method:load'),
-            );
+            const load = explainSourceTrees(base, head, OPTIONS).find(({ element }) => element.endsWith('method:load'));
             const lines = printed(load && changedCode(load, base, head)) ?? [];
 
             expect(lines).toHaveLength(19);
@@ -165,7 +163,7 @@ describe('scripts/generate-public-api/compare-page/finding-code', () => {
                     ...filler,
                     '<b>old</b>',
                 ),
-                OPTIONS.majorFlags,
+                OPTIONS,
             );
 
             expect(scope.rule).toBe('block_scope_missing');

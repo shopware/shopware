@@ -80,23 +80,26 @@ class ConsumeMessagesControllerTest extends TestCase
     {
         Feature::skipTestIfActive('v6.8.0.0', $this);
 
+        // An updated shop already has counters, and the default list only returns the 5 highest
+        $entries = $this->incrementer->list('message_queue_stats', -1);
+        $countBefore = $entries[ProductIndexingMessage::class]['count'] ?? 0;
+
         $messageBus = static::getContainer()->get('messenger.default_bus');
         $message = new ProductIndexingMessage([Uuid::randomHex()]);
         $messageBus->dispatch($message);
 
-        $gateway = static::getContainer()->get('shopware.increment.gateway.registry');
-        $entries = $gateway->get(IncrementGatewayRegistry::MESSAGE_QUEUE_POOL)->list('message_queue_stats');
+        $entries = $this->incrementer->list('message_queue_stats', -1);
 
         static::assertArrayHasKey(ProductIndexingMessage::class, $entries);
-        static::assertGreaterThan(0, $entries[ProductIndexingMessage::class]['count']);
+        static::assertSame($countBefore + 1, $entries[ProductIndexingMessage::class]['count']);
 
         $url = '/api/_action/message-queue/consume';
         $client = $this->getBrowser();
         $client->request('POST', $url, ['receiver' => 'async']);
 
-        $entries = $this->incrementer->list('message_queue_stats');
+        $entries = $this->incrementer->list('message_queue_stats', -1);
 
         static::assertArrayHasKey(ProductIndexingMessage::class, $entries);
-        static::assertSame(0, $entries[ProductIndexingMessage::class]['count']);
+        static::assertSame($countBefore, $entries[ProductIndexingMessage::class]['count']);
     }
 }

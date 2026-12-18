@@ -50,13 +50,13 @@ blocks
       sw_product_detail_cross_selling_empty_state
         sw_product_detail_cross_selling_empty_state_actions  [deprecated tag:v6.8.0]
         sw_product_detail_cross_selling_empty_state_actions_add  [after v-if]
-        sw_product_detail_cross_selling_empty_state_content
-          sw_product_detail_cross_selling_empty_state_content_child
-            sw_product_detail_cross_selling_empty_state_content_child_inherited
-            sw_product_detail_cross_selling_empty_state_content_child_inherited_link
-            sw_product_detail_cross_selling_empty_state_content_child_not_inherited
-          sw_product_detail_cross_selling_empty_state_content_empty
-        sw_product_detail_cross_selling_empty_state_icon
+        sw_product_detail_cross_selling_empty_state_content  [deprecated tag:v6.8.0]
+          sw_product_detail_cross_selling_empty_state_content_child  [deprecated tag:v6.8.0]
+            sw_product_detail_cross_selling_empty_state_content_child_inherited  [deprecated tag:v6.8.0]
+            sw_product_detail_cross_selling_empty_state_content_child_inherited_link  [deprecated tag:v6.8.0]
+            sw_product_detail_cross_selling_empty_state_content_child_not_inherited  [deprecated tag:v6.8.0]
+          sw_product_detail_cross_selling_empty_state_content_empty  [deprecated tag:v6.8.0]
+        sw_product_detail_cross_selling_empty_state_icon  [deprecated tag:v6.8.0]
         sw_product_detail_cross_selling_empty_state_inherit_switch
     sw_product_detail_cross_selling_items_wrapper
       sw_product_detail_cross_selling_add

@@ -1,0 +1,5 @@
+# Old element "product-listing". Sorting options and box layout have no equivalent on the new listing.
+layout:
+  - component: Sw:Product:Listing
+    properties:
+      showSorting: { config: showSorting }

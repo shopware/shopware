@@ -1,0 +1,5 @@
+# Old element "text": rich text, optionally mapped as a whole to an entity field.
+layout:
+  - component: Sw:Content:Text
+    properties:
+      text: { config: content }

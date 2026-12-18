@@ -51,4 +51,8 @@ methods
 blocks
   sw_experience_studio_create_wizard  [private]
     sw_experience_studio_create_wizard_additional_fields  [private]
+    sw_experience_studio_create_wizard_content  [private]
+
+position-ids
+  sw-experience-studio-create-wizard  tabs  host=mt-tabs  block=sw_experience_studio_create_wizard_content  [public]
 ```

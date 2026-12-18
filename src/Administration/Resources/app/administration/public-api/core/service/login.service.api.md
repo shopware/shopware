@@ -24,13 +24,14 @@ methods
   getToken(): string
   isLoggedIn(): boolean
   isRefreshing(): Promise<boolean>
-  loginByUsername(user: string, pass: string): Promise<AuthObject>
+  loginByUsername(user: string, pass: string, setup?: any = false): Promise<AuthObject>
   logout(isInactivityLogout?: any = false, shouldRedirect?: any = true): boolean
   logoutSso(): Promise<void>
   notifyOnLoginListener(): void[] | null
   refreshToken(): Promise<AuthObject['access']>
   restartAutoTokenRefresh(expiryTimestamp: number): void
   setBearerAuthentication(arg0: AuthObject): AuthObject
+  setMfaHandler(handler: any): any
   setRememberMe(active?: any = true): void
   subscribeToTokenRefresh(successCallback: (token: string) => void, errorCallback: (error: Error) => void): void
   verifyUserByUsername(user: string, pass: string): Promise<AuthObject>

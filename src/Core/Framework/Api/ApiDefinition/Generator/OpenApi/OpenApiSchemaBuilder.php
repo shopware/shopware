@@ -433,6 +433,7 @@ EOF,
                         'tokenUrl' => $url . '/api/oauth/token',
                         'scopes' => [
                             'write' => 'Full write access',
+                            'user-verified' => 'Administration user verified for sensitive actions',
                         ],
                     ],
                     'clientCredentials' => [

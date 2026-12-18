@@ -69,6 +69,9 @@
                             "scope": {
                                 "$ref": "#/components/schemas/OAuthScopes"
                             },
+                            "totp": { "type": "string", "pattern": "^[0-9]{6}$", "writeOnly": true },
+                            "mfa_action": { "type": "string", "enum": ["setup", "confirm"] },
+                            "mfa_ticket": { "type": "string", "writeOnly": true },
                             "username": {
                                 "description": "Username of the user that should be authenticated.",
                                 "type": "string"

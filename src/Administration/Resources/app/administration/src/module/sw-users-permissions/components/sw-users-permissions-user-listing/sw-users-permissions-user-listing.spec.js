@@ -6,6 +6,7 @@ import EntityCollection from 'src/core/data/entity-collection.data';
 import Criteria from 'src/core/data/criteria.data';
 import 'src/app/mixin/translate-with-fallback.mixin';
 
+const resetMfa = jest.fn();
 const userVerificationService = {
     verify: jest.fn(() => Promise.resolve({ ...Shopware.Context.api })),
 };
@@ -30,7 +31,7 @@ async function createWrapper(privileges = [], isSso = { isSso: false }, deleteFu
                         },
                         isAdmin: () => !!Shopware.Store.get('session').currentUser?.admin,
                     },
-                    userService: {},
+                    userService: { getMfaStates: async () => ({}), resetMfa },
                     loginService: {},
                     repositoryFactory: {
                         create: () => ({
@@ -119,6 +120,27 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
     afterEach(() => {
         wrapper.unmount();
         Shopware.Store.get('session').removeCurrentUser();
+    });
+
+    it('requires verification before issuing a ticket for the selected user', async () => {
+        await flushPromises();
+        resetMfa.mockResolvedValue('ticket');
+        const reset = async () => {
+            const action = wrapper
+                .findAll('.sw-context-menu-item-stub')
+                .find((item) => item.text().includes('global.mfa.resetTitle'));
+            await action.trigger('click');
+            const button = wrapper.findAll('button').find((item) => item.text().includes('global.mfa.resetTitle'));
+            await button.trigger('click');
+            await flushPromises();
+        };
+        userVerificationService.verify.mockRejectedValueOnce(new Error('cancelled'));
+        await reset();
+        expect(resetMfa).not.toHaveBeenCalled();
+        userVerificationService.verify.mockResolvedValueOnce({ authToken: { access: 'verified' } });
+        await reset();
+        expect(resetMfa).toHaveBeenCalledWith('019bff8c86e773e79ec5538c7b1edabc', 'verified');
+        expect(wrapper.get('code').text()).toBe('ticket');
     });
 
     it('should retain the deprecated password verification members', () => {

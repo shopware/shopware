@@ -181,6 +181,45 @@ describe('core/service/login.service.js', () => {
         expect(localStorage.getItem('rememberMe')).toBeNull();
     });
 
+    it('rejects setup when a previous server version just issues a token', async () => {
+        const { loginService, clientMock } = loginServiceFactory();
+        clientMock.onPost('/oauth/token').replyOnce(200, { access_token: 'password-only' });
+        await expect(loginService.loginByUsername('admin', 'password', true)).rejects.toThrow('not confirmed');
+        expect(loginService.getBearerAuthentication()).toBeFalsy();
+    });
+
+    it('keeps MFA setup pending until the server accepts the new code', async () => {
+        const { loginService, clientMock } = loginServiceFactory();
+        const handler = jest.fn().mockResolvedValueOnce('012345').mockResolvedValueOnce('123456');
+        loginService.setMfaHandler(handler);
+        clientMock.onPost('/oauth/token').replyOnce(400, { error: 'mfa_setup', ticket: 'ticket' });
+        clientMock.onPost('/oauth/token').replyOnce(400, { error: 'mfa_invalid' });
+        clientMock.onPost('/oauth/token').replyOnce(200, {
+            expires_in: 600,
+            access_token: 'access',
+            refresh_token: 'refresh',
+        });
+
+        await loginService.loginByUsername('admin', 'password', true);
+        expect(handler).toHaveBeenLastCalledWith(expect.objectContaining({ invalid: true }));
+        expect(JSON.parse(clientMock.history.post[1].data)).toMatchObject({
+            mfa_action: 'confirm',
+            totp: '012345',
+            mfa_ticket: 'ticket',
+        });
+        expect(loginService.getToken()).toBe('access');
+    });
+
+    it('keeps the user-verified scope during MFA', async () => {
+        const { loginService, clientMock } = loginServiceFactory();
+        loginService.setMfaHandler(async () => '654321');
+        clientMock.onPost('/oauth/token').replyOnce(400, { error: 'mfa_required' });
+        clientMock.onPost('/oauth/token').replyOnce(200, { access_token: 'verified', expires_in: 600 });
+        const result = await loginService.verifyUserByUsername('admin', 'password');
+        expect(result.access).toBe('verified');
+        expect(JSON.parse(clientMock.history.post[1].data)).toMatchObject({ scope: 'user-verified', totp: '654321' });
+    });
+
     it('should login and return the bearer token', async () => {
         const { loginService, clientMock } = loginServiceFactory();
 

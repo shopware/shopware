@@ -4420,7 +4420,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 5
     },
     "max-lines": {
       "count": 1

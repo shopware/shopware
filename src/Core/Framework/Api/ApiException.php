@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Api\Exception\LiveVersionDeleteException;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Api\Exception\NoEntityClonedException;
 use Shopware\Core\Framework\Api\Exception\ResourceNotFoundException;
+use Shopware\Core\Framework\Api\Mfa\MfaChallenge;
 use Shopware\Core\Framework\Api\OAuth\OAuthResource;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\DefinitionNotFoundException;
@@ -74,6 +75,16 @@ class ApiException extends HttpException
     public const API_EXPECTATION_NOT_SUPPORTED = 'FRAMEWORK__API_EXPECTATION_NOT_SUPPORTED';
     public const API_INVALID_CLONE_OVERWRITE = 'FRAMEWORK__API_INVALID_CLONE_OVERWRITE';
     public const API_APP_HAS_NO_ROLES = 'FRAMEWORK__API_APP_HAS_NO_ROLES';
+
+    /**
+     * @internal
+     *
+     * @param array<string, string> $details
+     */
+    public static function mfaChallenge(string $challenge, #[\SensitiveParameter] array $details = []): MfaChallenge
+    {
+        return new MfaChallenge($challenge, $details);
+    }
 
     /**
      * @param list<array{pointer: string, entity: string}> $exceptions

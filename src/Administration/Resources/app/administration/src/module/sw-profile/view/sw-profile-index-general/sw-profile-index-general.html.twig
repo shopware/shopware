@@ -142,6 +142,33 @@
     {% block sw_profile_index_general_password %}
     <mt-card
         v-if="showPasswordChangeCard"
+        position-identifier="sw-profile-index-general-mfa"
+        :title="$t('global.mfa.title')"
+    >
+        <p>{{ $t('global.mfa.' + mfaState) }}</p>
+        <p>{{ $t('global.mfa.help') }}</p>
+        <mt-banner
+            v-if="mfaFailed"
+            variant="critical"
+        >
+            {{ $t('global.mfa.failed') }}
+        </mt-banner>
+        <mt-password-field
+            v-model="mfaPassword"
+            :label="$t('global.mfa.password')"
+            autocomplete="current-password"
+        />
+        <mt-button
+            variant="secondary"
+            :disabled="!mfaPassword || mfaBusy"
+            @click="setupMfa"
+        >
+            {{ mfaState === 'enabled' ? $t('global.mfa.replace') : $t('global.mfa.setup') }}
+        </mt-button>
+    </mt-card>
+
+    <mt-card
+        v-if="showPasswordChangeCard"
         position-identifier="sw-profile-index-general-password"
         :title="$t('sw-profile.index.titlePasswordCard')"
         :is-loading="isUserLoading || !languageId"

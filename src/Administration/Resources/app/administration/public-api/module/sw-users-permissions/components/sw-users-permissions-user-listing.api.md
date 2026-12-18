@@ -33,6 +33,10 @@ data
   isLoading: any
   isSso: any
   itemToDelete: any
+  mfaStates: any
+  resetBusy: any
+  resetTicket: any
+  resetUser: any
   showInvitationModal: any
   sortBy: any
   user: any
@@ -47,6 +51,7 @@ computed
 methods
   canDeleteUser(user: any): any
   closeInvitationModal(): any
+  confirmReset(): Promise<any>
   deleteUser(context: any): any
   getItemToDelete(item: any): any
   getList(): Promise<any>
@@ -71,7 +76,7 @@ blocks
         sw_settings_user_list_column_username_acl_roles
         sw_settings_user_list_column_username_preview
         sw_settings_user_list_content_grid_actions
-          sw_settings_user_list_actions_delete  [scope: item]
+          sw_settings_user_list_actions_delete  [after v-if] [scope: item]
           sw_settings_user_list_actions_edit  [scope: item]
         sw_settings_user_list_delete_modal  [scope: item]
           sw_settings_user_list_delete_modal_confirm_delete_text  [scope: item]

@@ -4,6 +4,30 @@
     position-identifier="sw-users-permissions-user-listing"
     :title="$t('sw-users-permissions.users.general.cardLabel')"
 >
+    <sw-modal
+        v-if="resetUser || resetTicket"
+        :title="$t('global.mfa.resetTitle')"
+        variant="small"
+        @modal-close="resetUser = null; resetTicket = null"
+    >
+        <template v-if="resetTicket">
+            <p>{{ $t('global.mfa.deliver', { name: resetTicket.username }) }}</p>
+            <code>{{ resetTicket.ticket }}</code>
+        </template>
+        <p v-else-if="resetUser">
+            {{ $t('global.mfa.warning', { name: resetUser.username }) }}
+        </p>
+        <template #modal-footer>
+            <mt-button
+                v-if="resetUser"
+                variant="critical"
+                @click="confirmReset"
+            >
+                {{ $t('global.mfa.resetTitle') }}
+            </mt-button>
+        </template>
+    </sw-modal>
+
     <div class="sw-users-permissions-user-listing__toolbar">
         {% block sw_settings_user_list_smart_bar_actions %}
         {% block sw_settings_user_list_search_bar %}
@@ -71,6 +95,14 @@
             </sw-context-menu-item>
             {% endblock %}
 
+            <sw-context-menu-item
+                v-if="!isSso && acl.isAdmin() && item.id !== currentUser?.id"
+                :disabled="resetBusy || !!resetTicket"
+                @click="resetUser = item"
+            >
+                {{ $t('global.mfa.resetTitle') }}
+            </sw-context-menu-item>
+
             {% block sw_settings_user_list_actions_delete %}
             <sw-context-menu-item
                 class="sw-settings-user-list__user-delete-action"
@@ -130,6 +162,10 @@
             {% endblock %}
         </template>
         {% endblock %}
+
+        <template #column-mfa="{ item }">
+            {{ $t('global.mfa.' + (mfaStates ? (mfaStates[item.id] || 'disabled') : 'unknown')) }}
+        </template>
 
         {% block sw_settings_user_list_column_status %}
         <template #column-status="{ item }">

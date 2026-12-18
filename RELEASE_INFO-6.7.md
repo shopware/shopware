@@ -48,6 +48,21 @@ For other rotations, supply the former encryption key or application secret verb
 SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_KEY" bin/console system:secret-store:rotate
 ```
 
+### Authenticator apps for local Administration users
+
+Users can set up or replace a TOTP authenticator in their profile.
+Another administrator can reset a factor in Users & permissions, or an operator can run `bin/console user:reset-mfa USERNAME`.
+Verify the user before sharing the one-time setup ticket privately.
+
+Configure the per-account limit for authenticator codes under `shopware.api.rate_limiter.oauth_mfa`.
+If you run multiple application servers, share the rate limiter cache and lock backend across them.
+
+When upgrading from 6.6 with MFA, keep `APP_SECRET` unchanged and upgrade directly to a release with local TOTP support.
+The database migration moves active and pending secrets into the encrypted secret store and clears `user_mfa.totp_secrets`.
+The 6.8 destructive migration removes the empty column.
+If `APP_SECRET` changed, pass its original 6.6 value as `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only to the process running the migrations.
+Follow the [upgrade procedure](adr/2026-12-17-local-administration-totp.md#upgrading-from-66) before resuming Administration traffic.
+
 ### New company address blocks in letter header document template
 
 The following new blocks have been added to the `letter_header.html.twig` document template for easier customization of the company address side info parts:
@@ -575,6 +590,12 @@ The count uses a `cardinality` aggregation, which is approximate above its preci
 Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
 
 ## API
+
+### Local password grants can require a second factor
+
+When `/api/oauth/token` returns HTTP 400 with `mfa_required`, repeat the grant with the same scope and a six-digit `totp` string.
+For `mfa_reset_required`, submit the one-time setup ticket as `mfa_ticket`.
+On `mfa_setup`, display the QR code privately and submit `mfa_action=confirm`, the returned ticket and the first code.
 
 ### App template priority requires a value when set explicitly
 

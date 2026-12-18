@@ -28,12 +28,26 @@ export default {
     created() {
         this.ssoSettingsService.isSso().then((response) => {
             this.isSso = response.isSso;
+            if (!this.isSso && this.acl.isAdmin()) {
+                this.userService
+                    .getMfaStates()
+                    .then((states) => {
+                        this.mfaStates = states;
+                    })
+                    .catch(() => {
+                        this.mfaStates = null;
+                    });
+            }
         });
     },
 
     data() {
         return {
             user: [],
+            mfaStates: null,
+            resetUser: null,
+            resetTicket: null,
+            resetBusy: false,
             isLoading: false,
             itemToDelete: null,
             disableRouteParams: true,
@@ -119,6 +133,7 @@ export default {
                     property: 'lastName',
                     label: this.$t('sw-users-permissions.users.user-grid.labelLastName'),
                 },
+                ...(this.acl.isAdmin() ? [{ property: 'mfa', sortable: false, label: this.$t('global.mfa.column') }] : []),
                 {
                     property: 'aclRoles',
                     sortable: false,
@@ -137,6 +152,33 @@ export default {
     },
 
     methods: {
+        async confirmReset() {
+            if (this.resetBusy || !this.resetUser) {
+                return;
+            }
+            const user = this.resetUser;
+            this.resetBusy = true;
+            this.resetUser = null;
+            try {
+                const context = await this.userVerificationService.verify().catch(() => {
+                    // Cancelling the verification dialog leaves the user's authenticator untouched.
+                    return null;
+                });
+                if (!context) {
+                    return;
+                }
+                const ticket = await this.userService.resetMfa(user.id, context.authToken.access);
+                this.resetTicket = { ticket, username: user.username };
+                if (this.mfaStates) {
+                    this.mfaStates[user.id] = 'reset';
+                }
+            } catch {
+                this.createNotificationError({ message: this.$t('global.mfa.failed') });
+            } finally {
+                this.resetBusy = false;
+            }
+        },
+
         canDeleteUser(user) {
             return this.acl.can('users_and_permissions.deleter') && this.acl.isAdmin() && user.id !== this.currentUser?.id;
         },

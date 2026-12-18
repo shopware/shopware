@@ -130,7 +130,9 @@ export default Component.wrapComponentConfig({
                 .catch((response) => {
                     this.password = '';
 
-                    this.handleLoginError(response);
+                    if (!(response instanceof DOMException && response.name === 'AbortError')) {
+                        this.handleLoginError(response);
+                    }
                     this.$emit('is-not-loading');
                     void this.$nextTick(() => this.focusPasswordField());
                 });
@@ -212,6 +214,11 @@ export default Component.wrapComponentConfig({
                 this.$emit('login-error');
             }, 500);
 
+            const challenge = (response as { response?: { data?: { error?: string } } })?.response?.data?.error;
+            if (challenge === 'mfa_expired' || challenge === 'mfa_throttled' || challenge === 'mfa_unavailable') {
+                this.loginErrorMessage = this.$t('global.mfa.' + challenge);
+                return;
+            }
             this.showLoginErrorFromResponse(response);
         },
 

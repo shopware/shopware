@@ -1,5 +1,33 @@
 {
   "global": {
+    "mfa": {
+      "mfa_expired": "Die Einrichtung ist abgelaufen. Starte erneut oder fordere ein neues Ticket bei Deiner Administration an.",
+      "mfa_throttled": "Zu viele falsche Codes. Versuche es später erneut.",
+      "mfa_unavailable": "Deine Authenticator-App konnte nicht überprüft werden. Wende Dich an Deine Administration.",
+      "title": "Authenticator-App",
+      "column": "Lokale MFA",
+      "enabled": "Aktiviert",
+      "disabled": "Nicht eingerichtet",
+      "unknown": "Status nicht verfügbar",
+      "reset": "Einrichtung erforderlich",
+      "help": "Nutze zusätzlich zu Deinem Passwort einen sechsstelligen Code. Wenn Du Dein Gerät verlierst, bitte einen anderen Administrator, Deine Authenticator-App zurückzusetzen.",
+      "password": "Aktuelles Passwort",
+      "setup": "Authenticator-App einrichten",
+      "replace": "Authenticator-App wechseln",
+      "code": "Sechsstelliger Code aus Deiner Authenticator-App",
+      "verify": "Bestätigen",
+      "invalid": "Dieser Code ist ungültig oder wurde schon verwendet. Versuche es mit dem nächsten Code.",
+      "ticket": "Einrichtungscode von Deinem Administrator",
+      "scan": "Scanne diesen QR-Code mit Deiner Authenticator-App. Gib innerhalb von 10 Minuten den ersten Code ein, um die Einrichtung abzuschließen.",
+      "qr": "QR-Code zur Einrichtung der Authenticator-App",
+      "manual": "Einrichtungsschlüssel manuell eingeben",
+      "resetTitle": "Authenticator-App zurücksetzen",
+      "warning": "Alle Sitzungen von {name} beenden und die Einrichtung einer neuen Authenticator-App verlangen? Prüfe zuerst die Identität.",
+      "deliver": "Übermittle diesen Code vertraulich an {name}. Er ist einmalig und 15 Minuten lang gültig.",
+      "invalidTicket": "Dieser Code ist ungültig oder abgelaufen. Bitte Deinen Administrator um einen neuen Code.",
+      "abandon": "Wenn Du abbrichst oder die Zeit abläuft, brauchst Du einen neuen Code von Deinem Administrator.",
+      "failed": "Bestätigung fehlgeschlagen. Prüfe Dein Passwort und versuche es erneut."
+    },
     "sw-verify-user-modal": {
       "buttonVerifyWithSso": "Mit Single Sign-on bestätigen",
       "titleVerifyWithSso": "Bestätige Deine Identität",

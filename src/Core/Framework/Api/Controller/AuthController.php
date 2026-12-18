@@ -8,6 +8,7 @@ use League\OAuth2\Server\Exception\OAuthServerException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Shopware\Core\Framework\Api\ApiException;
+use Shopware\Core\Framework\Api\Mfa\MfaChallenge;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
@@ -56,8 +57,12 @@ class AuthController extends AbstractController
         $psr7Response = $this->psrHttpFactory->createResponse($response);
 
         $grantType = $request->request->getString('grant_type');
-        if (\in_array($grantType, ['authorization_code', 'refresh_token'], true)) {
-            $response = $this->respondToAccessTokenRequestInTransaction($psr7Request, $psr7Response);
+        if (\in_array($grantType, ['authorization_code', 'refresh_token', 'password'], true)) {
+            try {
+                $response = $this->respondToAccessTokenRequestInTransaction($psr7Request, $psr7Response);
+            } catch (MfaChallenge $challenge) {
+                return $challenge->response();
+            }
         } else {
             $response = $this->authorizationServer->respondToAccessTokenRequest($psr7Request, $psr7Response);
         }
@@ -80,12 +85,12 @@ class AuthController extends AbstractController
             $this->connection->commit();
 
             return $response;
-        } catch (OAuthServerException $exception) {
-            $this->connection->commit();
-
-            throw $exception;
         } catch (\Throwable $exception) {
-            $this->connection->rollBack();
+            if ($exception instanceof OAuthServerException || $exception instanceof MfaChallenge) {
+                $this->connection->commit();
+            } else {
+                $this->connection->rollBack();
+            }
 
             throw $exception;
         }

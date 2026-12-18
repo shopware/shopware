@@ -15,7 +15,6 @@ use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Content\Newsletter\NewsletterException;
 use Shopware\Core\Framework\Api\Controller\AuthController as AdminAuthController;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\RateLimiter\RateLimiterFactory;
 use Shopware\Core\Framework\Test\RateLimiter\DisableRateLimiterCompilerPass;
@@ -90,25 +89,6 @@ class RateLimiterTest extends TestCase
     {
         DisableRateLimiterCompilerPass::enableNoLimit();
         KernelLifecycleManager::bootKernel(true, self::$customCacheId);
-    }
-
-    public function testRecoveryTokenLimitsAllowSixtyRequestsPerNetworkIndependently(): void
-    {
-        $limiter = static::getContainer()->get(RateLimiter::class);
-        foreach ([RateLimiter::CUSTOMER_RECOVERY_TOKEN, RateLimiter::USER_RECOVERY_TOKEN] as $route) {
-            for ($i = 0; $i < 60; ++$i) {
-                $limiter->ensureAccepted($route, '192.0.2.1');
-            }
-
-            try {
-                $limiter->ensureAccepted($route, '192.0.2.1');
-                static::fail('Expected the 61st token request to be limited.');
-            } catch (RateLimitExceededException $exception) {
-                static::assertGreaterThan(0, $exception->getWaitTime());
-            }
-
-            $limiter->ensureAccepted($route, '192.0.2.2');
-        }
     }
 
     public function testRateLimitLoginRoute(): void

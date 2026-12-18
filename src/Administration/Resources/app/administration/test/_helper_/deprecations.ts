@@ -302,7 +302,7 @@ export function withBaselineUpdateHintOutsideTest(error: unknown): unknown {
     }
 
     const message = [error.message, ...hint].join('\n');
-    error.stack = error.stack?.replace(error.message, message);
+    error.stack = error.stack?.replace(error.message, () => message);
     error.message = message;
 
     return error;

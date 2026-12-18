@@ -55,9 +55,18 @@ Earlier 6.7 code accepts password-only authentication even while the database re
 Keep Administration and Admin API traffic blocked across any such intermediate step and stop old application workers.
 Preserve the user_totp table, user IDs and APP_SECRET.
 
-Use the same application secret on the target or supply the original via SHOPWARE_PREVIOUS_APP_SECRET.
-The 6.7 importer reads active and pending credentials under a lock, writes them to the new store and clears their legacy ciphertext.
-The existing phone pairing continues to work.
-Retain the original key until both legacy columns are empty, including dormant accounts that may need a reset.
+After database migrations on the 6.7 target with local TOTP support, run `bin/console system:secret-store:rotate` once per shared database.
+This imports active and pending credentials for every user, including dormant accounts, without changing phone pairings.
+An unchanged `APP_SECRET` needs no extra configuration.
+If it changed, supply the original raw 6.6 secret from your secret manager only for the command.
+
+```sh
+SHOPWARE_PREVIOUS_APP_SECRET="$OLD_APP_SECRET" bin/console system:secret-store:rotate
+```
+
+An unreadable or conflicting credential rolls back the affected batch.
+Resolve the cause and retry with the required keys.
+After success, rerun without previous keys and confirm both counts are zero.
+Keep the old key separately for restoring older backups.
 Verify that a password alone fails and a new code from the existing authenticator succeeds before reopening traffic.
 Rollback after import requires restoring the matching database and key backup.

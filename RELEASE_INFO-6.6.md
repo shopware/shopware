@@ -143,11 +143,12 @@ updated — the token is no longer stored.
 Set up a second factor in your profile.
 Password clients using `POST /api/oauth/token` must handle HTTP 400 MFA challenges and resubmit the password with the requested proof.
 The new `user_totp` table stores encrypted seeds and verification state.
-Keep the original `APP_SECRET` available for the lifetime of those credentials.
+Keep the original `APP_SECRET` available while 6.6 credentials depend on it.
 After verifying the user's identity, another administrator can reset the pairing in Users & permissions or an operator can run `bin/console user:reset-mfa USERNAME`.
 
 Upgrade directly to a 6.7 release with local TOTP support.
 Earlier 6.7 releases accept passwords alone.
+After database migrations on the supported 6.7 target, run `bin/console system:secret-store:rotate` to import all credentials before users sign in.
 Block Administration and Admin API traffic during intermediate upgrades and follow the [migration instructions](adr/2026-12-17-local-administration-totp-backport.md).
 
 ### Renamed recovery methods

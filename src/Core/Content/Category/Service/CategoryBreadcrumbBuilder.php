@@ -14,7 +14,6 @@ use Shopware\Core\Content\Category\Util\CategoryBreadcrumbHelper;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
-use Shopware\Core\Content\Seo\MainCategory\MainCategoryCollection;
 use Shopware\Core\Content\Seo\MainCategory\MainCategoryEntity;
 use Shopware\Core\Content\Seo\SeoUrlRoute\EntityRouteResolver;
 use Shopware\Core\Framework\Context;
@@ -173,17 +172,9 @@ class CategoryBreadcrumbBuilder
             return null;
         }
 
-        $mainCategories = $product->getMainCategories();
-        if (!$mainCategories instanceof MainCategoryCollection) {
-            return $this->loadMainCategory($product, $categoryIds, $context);
-        }
-
-        $preloadedMainCategory = $mainCategories->filterBySalesChannelId($context->getSalesChannelId())->first();
+        $preloadedMainCategory = $product->getMainCategories()?->filterBySalesChannelId($context->getSalesChannelId())->first();
         if ($preloadedMainCategory === null) {
-            if ($this->hasNoFallbackMainCategory($product, $mainCategories, $context)) {
-                return null;
-            }
-
+            // Association filters can hide the main category for this sales channel.
             return $this->loadMainCategory($product, $categoryIds, $context);
         }
 
@@ -209,23 +200,6 @@ class CategoryBreadcrumbBuilder
         }
 
         return $this->loadAvailableMainCategory([$preloadedMainCategory->getCategoryId()], $context);
-    }
-
-    private function hasNoFallbackMainCategory(
-        ProductEntity $product,
-        MainCategoryCollection $mainCategories,
-        SalesChannelContext $context
-    ): bool {
-        $parentId = $product->getParentId();
-        if ($parentId === null) {
-            return true;
-        }
-
-        if ($mainCategories->count() === 0) {
-            return $product instanceof SalesChannelProductEntity && $context->considerInheritance();
-        }
-
-        return $this->areAllMainCategoriesFromParent($mainCategories, $parentId);
     }
 
     /**
@@ -316,17 +290,6 @@ class CategoryBreadcrumbBuilder
     {
         return $product->getParentId() !== null
             && (!isset($mainCategory->productId) || $mainCategory->getProductId() === $product->getId());
-    }
-
-    private function areAllMainCategoriesFromParent(MainCategoryCollection $mainCategories, string $parentId): bool
-    {
-        foreach ($mainCategories as $mainCategory) {
-            if (!isset($mainCategory->productId) || $mainCategory->getProductId() !== $parentId) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /**

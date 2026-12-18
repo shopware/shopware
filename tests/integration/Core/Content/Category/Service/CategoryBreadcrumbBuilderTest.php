@@ -18,6 +18,7 @@ use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -545,6 +546,34 @@ class CategoryBreadcrumbBuilderTest extends TestCase
         $seoCategory = $this->breadcrumbBuilder->getProductSeoCategory($product, $this->salesChannelContext);
         static::assertInstanceOf(CategoryEntity::class, $seoCategory);
         static::assertSame($this->ids->get('navigation-a-1'), $seoCategory->getId());
+    }
+
+    public function testGetProductSeoCategoryFindsMainCategoryFilteredOutOfTheAssociation(): void
+    {
+        $productId = $this->ids->get('seo-product');
+        $mainCategoryId = $this->ids->get('navigation-a-1');
+        $this->createTestProduct([[
+            'id' => $productId,
+            'categories' => [
+                ['id' => $mainCategoryId],
+                ['id' => $this->ids->get('navigation-a-2')],
+            ],
+            'mainCategories' => [[
+                'categoryId' => $mainCategoryId,
+                'salesChannelId' => $this->salesChannelContext->getSalesChannelId(),
+            ]],
+        ]]);
+
+        $criteria = $this->createSeoCriteria([$productId]);
+        $criteria->getAssociation('mainCategories')->addFilter(new EqualsFilter('salesChannelId', Uuid::randomHex()));
+        $product = $this->productRepository->search($criteria, $this->salesChannelContext->getContext())->getEntities()->first();
+        static::assertNotNull($product);
+        static::assertNotNull($product->getMainCategories());
+        static::assertCount(0, $product->getMainCategories());
+
+        $category = $this->breadcrumbBuilder->getProductSeoCategory($product, $this->salesChannelContext);
+
+        static::assertSame($mainCategoryId, $category?->getId());
     }
 
     public function testVariantWithOtherSalesChannelMainCategoryInheritsParentMainCategory(): void

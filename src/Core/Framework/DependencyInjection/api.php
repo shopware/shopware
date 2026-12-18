@@ -496,7 +496,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([...$totpSecretArgs, env('SHOPWARE_PREVIOUS_ENCRYPTION_KEY')])
         ->tag('shopware.secret_store.legacy_importer');
     $services->set(LocalMfa::class)
-        ->args([service(Connection::class), service(ClockInterface::class), service(TotpAuthenticator::class), service(TotpSecrets::class), service('logger')]);
+        ->args([
+            service(Connection::class),
+            service(ClockInterface::class),
+            service(TotpAuthenticator::class),
+            service(TotpSecrets::class),
+            service('shopware.rate_limiter'),
+            service('logger'),
+        ]);
     $services->set(ResetMfaCommand::class)
         ->args([service(Connection::class), service(LocalMfa::class)])
         ->tag('console.command');

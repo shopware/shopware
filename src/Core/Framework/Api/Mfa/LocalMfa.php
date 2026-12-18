@@ -8,13 +8,15 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
+use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
  *
- * @phpstan-type State array{username: string, active: int|null, reset_hash: ?string, reset_until: int|string|null, setup_hash: ?string, setup_until: int|string|null, last_step: int|string|null, attempts: int|string|null, retry_at: int|string|null, legacy_secret: ?string, legacy_pending: ?string}
+ * @phpstan-type State array{username: string, active: int|null, reset_hash: ?string, reset_until: int|string|null, setup_hash: ?string, setup_until: int|string|null, last_step: int|string|null, legacy_secret: ?string, legacy_pending: ?string}
  */
 #[Package('framework')]
 class LocalMfa
@@ -24,6 +26,7 @@ class LocalMfa
         private readonly ClockInterface $clock,
         private readonly TotpAuthenticator $authenticator,
         private readonly TotpSecrets $secrets,
+        private readonly RateLimiter $rateLimiter,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -41,16 +44,12 @@ class LocalMfa
         $code = \is_string($body['totp'] ?? null) ? $body['totp'] : '';
         $ticket = \is_string($body['mfa_ticket'] ?? null) ? $body['mfa_ticket'] : '';
 
-        if ($state['retry_at'] > $now) {
-            throw ApiException::mfaChallenge('mfa_throttled');
-        }
-
         if ($action === 'confirm') {
             if (!$this->validTicket($state['setup_hash'], (int) $state['setup_until'], $ticket, $now)) {
                 throw ApiException::mfaChallenge('mfa_expired');
             }
             $secret = $this->secrets->get($id, true, $state['legacy_pending']);
-            $step = $this->verify($id, $secret, $code, $now, -1, (int) $state['attempts']);
+            $step = $this->verify($id, $secret, $code, $now, last: -1);
             $this->secrets->put($id, $secret, false);
             $this->secrets->delete($id, true);
             $this->update($id, [
@@ -82,7 +81,7 @@ class LocalMfa
             }
 
             $secret = $this->secrets->get($id, false, $state['legacy_secret']);
-            $step = $this->verify($id, $secret, $code, $now, (int) $state['last_step'], (int) $state['attempts']);
+            $step = $this->verify($id, $secret, $code, $now, (int) $state['last_step']);
             $this->update($id, ['last_step' => $step]);
         }
 
@@ -106,8 +105,6 @@ class LocalMfa
                 'setup_until' => null,
                 'reset_hash' => Hasher::hashSecretBinary($token),
                 'reset_until' => $this->clock->now()->getTimestamp() + 900,
-                'attempts' => 0,
-                'retry_at' => 0,
             ]);
             $this->revoke($id);
             $this->logger->notice('Administration authenticator reset', ['userId' => $id, 'actor' => $actor ?? 'CLI']);
@@ -140,15 +137,24 @@ class LocalMfa
         throw ApiException::mfaChallenge('mfa_setup', ['ticket' => $ticket] + $setup);
     }
 
-    private function verify(string $id, #[\SensitiveParameter] string $secret, #[\SensitiveParameter] string $code, int $now, int $last, int $attempts): int
+    private function verify(string $id, #[\SensitiveParameter] string $secret, #[\SensitiveParameter] string $code, int $now, int $last): int
     {
-        $step = $this->authenticator->match($secret, $code, $now, $last);
-        if ($step === null) {
-            $this->update($id, ['attempts' => $attempts + 1, 'retry_at' => $attempts >= 4 ? $now + 300 : 0]);
-
+        if ($code === '') {
             throw ApiException::mfaChallenge('mfa_invalid');
         }
-        $this->update($id, ['attempts' => 0, 'retry_at' => 0]);
+
+        try {
+            $this->rateLimiter->ensureAccepted(RateLimiter::OAUTH_MFA, $id);
+        } catch (RateLimitExceededException) {
+            throw ApiException::mfaChallenge('mfa_throttled');
+        }
+
+        $step = $this->authenticator->match($secret, $code, $now, $last);
+        if ($step === null) {
+            throw ApiException::mfaChallenge('mfa_invalid');
+        }
+
+        $this->rateLimiter->reset(RateLimiter::OAUTH_MFA, $id);
 
         return $step;
     }

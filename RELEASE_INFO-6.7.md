@@ -53,6 +53,10 @@ SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_KEY" bin/console system:secret-store:rota
 Users can set up or replace a TOTP authenticator in their profile.
 Another administrator can reset a factor in Users & permissions, or an operator can run `bin/console user:reset-mfa USERNAME`.
 Verify the user before sharing the one-time setup ticket privately.
+
+Configure the per-account limit for authenticator codes under `shopware.api.rate_limiter.oauth_mfa`.
+If you run multiple application servers, share the rate limiter cache and lock backend across them.
+
 When upgrading from 6.6 with MFA, upgrade directly to an MFA-capable release.
 After database migrations, run `bin/console system:secret-store:rotate` to import active and pending credentials without waiting for users to sign in.
 If `APP_SECRET` changed, pass its original 6.6 value as `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only for this command.

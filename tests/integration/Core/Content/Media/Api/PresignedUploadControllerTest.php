@@ -85,6 +85,40 @@ class PresignedUploadControllerTest extends TestCase
         $this->assertErrorCode(Response::HTTP_BAD_REQUEST, MediaException::MEDIA_PRESIGNED_UPLOAD_DISABLED, $browser->getResponse());
     }
 
+    public function testFinalizeAcceptsAnAiOrigin(): void
+    {
+        $mediaId = Uuid::randomHex();
+
+        $browser = $this->getBrowser();
+        $browser->jsonRequest('POST', \sprintf('/api/_action/media/%s/finalize-upload', $mediaId), [
+            'fileName' => 'presign-ai-origin-test',
+            'extension' => 'png',
+            'mimeType' => 'image/png',
+            'path' => 'media/ab/cd/presign-ai-origin-test.png',
+            'aiOrigin' => 'ai_modified',
+        ]);
+
+        // the payload is valid, so the request reaches the service, which does not find the media
+        $this->assertErrorCode(Response::HTTP_NOT_FOUND, MediaException::MEDIA_NOT_FOUND, $browser->getResponse());
+    }
+
+    public function testFinalizeRejectsAnUnknownAiOrigin(): void
+    {
+        $mediaId = Uuid::randomHex();
+
+        $browser = $this->getBrowser();
+        $browser->jsonRequest('POST', \sprintf('/api/_action/media/%s/finalize-upload', $mediaId), [
+            'fileName' => 'presign-ai-origin-test',
+            'extension' => 'png',
+            'mimeType' => 'image/png',
+            'path' => 'media/ab/cd/presign-ai-origin-test.png',
+            'aiOrigin' => 'AI_GENERATED',
+        ]);
+
+        $content = (string) $browser->getResponse()->getContent();
+        static::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $browser->getResponse()->getStatusCode(), $content);
+    }
+
     private function assertErrorCode(int $expectedStatus, string $expectedCode, Response $response): void
     {
         $content = (string) $response->getContent();

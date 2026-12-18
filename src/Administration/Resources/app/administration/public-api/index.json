@@ -8264,6 +8264,7 @@
             "extends": null,
             "blocks": [
                 "sw_media_preview_v2",
+                "sw_media_preview_v2_ai_origin",
                 "sw_media_preview_v2_file_type_audio",
                 "sw_media_preview_v2_file_type_check",
                 "sw_media_preview_v2_file_type_image",
@@ -33550,6 +33551,18 @@
         ],
         "sw-manufacturer.list.textTotalManufacturer": [
             "sw-manufacturer"
+        ],
+        "sw-media.aiOrigin.ai_generated": [
+            "sw-media"
+        ],
+        "sw-media.aiOrigin.ai_modified": [
+            "sw-media"
+        ],
+        "sw-media.aiOrigin.label": [
+            "sw-media"
+        ],
+        "sw-media.aiOrigin.placeholder": [
+            "sw-media"
         ],
         "sw-media.captions.addModal.buttonAdd": [
             "sw-media"

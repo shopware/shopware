@@ -28,6 +28,7 @@ use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\EntityAggregateTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityDeleteTool;
@@ -307,6 +308,7 @@ class McpToolDeclaredPrivilegesTest extends TestCase
             $uploadService,
             $container->get(McpContextProvider::class),
             $container->get(DefinitionInstanceRegistry::class),
+            $container->get(McpToolErrorMapper::class),
         );
     }
 

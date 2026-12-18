@@ -1,0 +1,49 @@
+.sw-experience-studio-overview-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--scale-size-16);
+    box-sizing: border-box;
+    height: var(--scale-size-80);
+    padding: 0 var(--scale-size-24);
+    border-bottom: var(--scale-size-1) solid var(--color-border-primary-default);
+    background: var(--color-elevation-surface-default);
+
+    &__title {
+        display: flex;
+        flex-direction: column;
+        gap: var(--scale-size-2);
+        min-width: 0;
+    }
+
+    &__heading {
+        margin: 0;
+    }
+
+    &__count {
+        color: var(--color-text-secondary-default);
+        font-weight: var(--font-weight-regular);
+    }
+
+    // The creator of a workspace: the picture, then who it is, as in the concept
+    &__subline {
+        display: flex;
+        align-items: center;
+        gap: var(--scale-size-6);
+        min-width: 0;
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-xs);
+        line-height: var(--font-line-height-xs);
+    }
+
+    &__creator-avatar {
+        flex: 0 0 auto;
+    }
+
+    &__creator {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

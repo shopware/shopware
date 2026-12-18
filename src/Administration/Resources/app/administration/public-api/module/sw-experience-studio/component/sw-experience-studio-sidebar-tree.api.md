@@ -17,7 +17,7 @@ inject
 props
   getSlotAddBlocker?: SlotAddBlockerResolver  [private]
   isMoveWithoutEffect?: (payload: MoveElementPayload) => boolean  [private]
-  languageId?: string  default=factory  [private]
+  languageIdChain?: string[]  default=factory  [private]
   layout?: ContentLayoutEntity | null  default=null  [private]
   mappingCandidates?: ContentSystemMappingCandidate[]  default=factory  [private]
   pendingElementOperations?: PendingElementOperation[]  default=factory  [private]

@@ -205,6 +205,7 @@ keys
   global.entity-components.productStreamPreview.emptyMessageNoProducts
   global.entity-components.productStreamPreview.emptyMessageNoSearchResults  {term}
   global.entity-components.productStreamPreview.emptyMessageNoStream
+  global.error-codes.463d3548-1caf-11eb-adc1-0242ac120002
   global.error-codes.CONTENT__INVALID_CATEGORY_TYPE_AS_ENTRY_POINT
   global.error-codes.CONTENT__INVALID_CUSTOM_ENTITY_FIELD_TYPE
   global.error-codes.CONTENT__MEDIA_EMPTY_FILE
@@ -300,6 +301,7 @@ keys
   global.sw-admin-menu.navigation.mainMenuItemContent
   global.sw-admin-menu.navigation.mainMenuItemMarketing
   global.sw-admin-menu.navigation.mainMenuItemProducts
+  global.sw-admin-menu.navigation.opensInNewTab
   global.sw-admin-menu.textProjectName
   global.sw-admin-menu.textShopwareAdmin
   global.sw-admin-menu.textVersion

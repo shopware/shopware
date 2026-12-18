@@ -38,6 +38,13 @@ function texts(...ids: string[]): ContentElementNode[] {
     return ids.map((id) => element(id, 'Sw:Text'));
 }
 
+/**
+ * @behavior
+ * @see https://github.com/shopware/shopware/pull/23932
+ * @seeException Decided in this pull request: the fully expanded tree was hard to read in real layouts,
+ * so it opens two levels and the path to the selection, marks the parent of the selection
+ * and shows how many children a collapsed element holds.
+ */
 describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node collapse', () => {
     let getStore: jest.SpyInstance;
     let wrapper: VueWrapper | null = null;
@@ -90,6 +97,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
     }
 
     describe('initial state', () => {
+        /** @characterization */
         it.each([
             ['four defined slots', element('root', 'Sw:Four'), true],
             ['five defined slots', element('root', 'Sw:Five'), false],
@@ -105,6 +113,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(isExpanded(wrapper)).toBe(expanded);
         });
 
+        /** @behavior */
         it('starts an element open when the selection lies inside it', () => {
             wrapper = mountNode(element('root', 'Sw:Five', { a: texts('selected') }), 'selected');
 
@@ -113,6 +122,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
     });
 
     describe('child count', () => {
+        /** @behavior */
         it.each([
             ['nothing without children', {}, null],
             ['the count of one child', { a: texts('one') }, '1'],
@@ -123,6 +133,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(wrapper.find(CHILD_COUNT).exists() ? wrapper.get(CHILD_COUNT).text() : null).toBe(expected);
         });
 
+        /** @characterization */
         it('counts only direct children, not nested ones', () => {
             wrapper = mountNode(element('root', 'Sw:Five', { a: [element('box', 'Sw:Box', { content: texts('nested') })] }));
 
@@ -130,6 +141,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(wrapper.get(CHILD_COUNT).attributes('aria-label')).toBe('1 element');
         });
 
+        /** @characterization */
         it.each([
             ['without an add button', element('root', 'Sw:Five', { a: texts('one') }), true],
             [
@@ -148,6 +160,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(wrapper.get(CHILD_COUNT).classes('is--in-add-column')).toBe(inAddColumn);
         });
 
+        /** @behavior */
         it('shows the count on any collapsed element and hides it while expanded', async () => {
             wrapper = mountNode(element('root', 'Sw:Box', { content: texts('one', 'two') }));
 
@@ -174,6 +187,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             return mountNode(element('root', 'Sw:Five', { a: texts('one') }), selectedElementId);
         }
 
+        /** @characterization */
         it('collapses an element once its type reveals more than four slots', async () => {
             wrapper = mountBeforeTypesLoad();
 
@@ -185,6 +199,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(isExpanded(wrapper)).toBe(false);
         });
 
+        /** @characterization */
         it('keeps an element the user toggled before the types arrived', async () => {
             wrapper = mountBeforeTypesLoad();
 
@@ -196,6 +211,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(isExpanded(wrapper)).toBe(true);
         });
 
+        /** @characterization */
         it('keeps an element open that a selection opened before the types arrived', async () => {
             wrapper = mountBeforeTypesLoad('one');
             loadedTypes['Sw:Five'] = ELEMENT_TYPES['Sw:Five'];
@@ -205,6 +221,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         });
     });
 
+    /** @characterization */
     it('tells assistive technology whether the element is expanded', async () => {
         wrapper = mountNode(element('root', 'Sw:Box'));
 
@@ -224,6 +241,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             });
         }
 
+        /** @behavior */
         it('expands the ancestors of a selected nested element', async () => {
             wrapper = mountNode(nestedLayout());
 
@@ -236,6 +254,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(nodeOf('deep').exists()).toBe(true);
         });
 
+        /** @behavior */
         it('expands the selected element itself', async () => {
             wrapper = mountNode(nestedLayout());
 
@@ -245,6 +264,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(isExpanded(nodeOf('nested'))).toBe(false);
         });
 
+        /** @characterization */
         it('keeps a manual collapse until a later selection needs the element open', async () => {
             wrapper = mountNode(nestedLayout(), 'deep');
 
@@ -262,6 +282,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(isExpanded(wrapper)).toBe(true);
         });
 
+        /** @characterization */
         it('keeps a manual expand when the selection moves elsewhere', async () => {
             wrapper = mountNode(nestedLayout());
 
@@ -272,6 +293,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         });
     });
 
+    /** @characterization */
     it('keeps a collapsed element collapsed when adding from its row, until the added element is selected', async () => {
         wrapper = mountNode(element('root', 'Sw:Box', { content: texts('one') }));
 

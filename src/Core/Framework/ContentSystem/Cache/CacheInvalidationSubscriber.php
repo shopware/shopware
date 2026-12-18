@@ -128,7 +128,7 @@ class CacheInvalidationSubscriber
         }
 
         $tags = array_map(
-            static fn (string $id) => ContentSection::MAIN->buildLayoutTag($id),
+            static fn (string $id): string => ContentSection::MAIN->buildLayoutTag($id),
             $ids
         );
 
@@ -158,7 +158,7 @@ class CacheInvalidationSubscriber
 
         $definition = $this->definitionRegistry->get($definitionClass);
         $tags = array_filter(array_map(
-            fn (string $id) => $this->cacheTagResolver->resolve($definition, $id),
+            fn (string $id): ?string => $this->cacheTagResolver->resolve($definition, $id),
             $entityIds
         ));
 
@@ -183,7 +183,7 @@ class CacheInvalidationSubscriber
         }
 
         $tags = array_merge([], ...array_map(
-            static fn (string $layoutId) => $section->buildRouteCacheTags($layoutId),
+            static fn (string $layoutId): array => $section->buildRouteCacheTags($layoutId),
             $layoutIds
         ));
 

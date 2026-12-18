@@ -47,6 +47,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         });
     });
 
+    /** @characterization */
     it('accepts a root drop without an external validator', () => {
         expect(
             methods.validateMoveDrop.call(

@@ -38,9 +38,11 @@ export default Shopware.Component.wrapComponentConfig({
     ],
 
     props: {
-        languageId: {
-            type: String,
-            default: () => anchorLanguageId(),
+        /** Languages the element labels are read in, the selected one first. */
+        languageIdChain: {
+            type: Array as PropType<string[]>,
+            required: false,
+            default: () => [anchorLanguageId()],
         },
         layout: {
             type: Object as PropType<ContentLayoutEntity | null>,

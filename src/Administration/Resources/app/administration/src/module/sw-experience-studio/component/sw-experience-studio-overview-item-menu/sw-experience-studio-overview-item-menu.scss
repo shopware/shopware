@@ -1,0 +1,23 @@
+.sw-experience-studio-overview-item-menu {
+    display: flex;
+    justify-content: center;
+
+    // The open menu keeps its button marked, so the merchant sees which item the menu is about.
+    &__trigger[data-state="open"] {
+        background: var(--color-interaction-secondary-hover);
+    }
+}
+
+// The menu renders in a portal outside of the component, so its rules are not nested under the block.
+.sw-experience-studio-overview-item-menu__menu {
+    // Meteor has no size token for the width of the menu.
+    --sw-experience-studio-overview-item-menu-max-width: 320px;
+
+    max-width: var(--sw-experience-studio-overview-item-menu-max-width);
+}
+
+// A blocked delete looks like a disabled item of Meteor, but keeps the keyboard focus, see the template.
+.mt-action-menu-item.sw-experience-studio-overview-item-menu__delete[aria-disabled="true"] {
+    color: var(--color-text-critical-disabled);
+    cursor: not-allowed;
+}

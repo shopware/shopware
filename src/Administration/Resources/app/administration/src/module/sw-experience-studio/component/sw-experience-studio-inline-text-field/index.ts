@@ -5,6 +5,7 @@ import type {
     ContentSystemMappingCandidate,
 } from 'src/core/service/api/content-system-mapping-candidate.api.service';
 import { getInlineMappingTokenLabel, type MappingScope } from '../../util/element-mapping.util';
+import { parseInlineMappingTokensOnce } from '../../util/inline-mapping-parse.util';
 import {
     editorHtmlToTokens,
     getMappingTokenKey,
@@ -205,20 +206,12 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             try {
-                const response = await Shopware.Service('contentSystemMappingCandidateService').parseInlineMappingTokens(
-                    value,
-                    revision,
-                );
+                const tokens = await parseInlineMappingTokensOnce(value);
                 if (revision !== this.parseRevision) {
                     return;
                 }
-                if (response.revision !== revision) {
-                    this.hasParseError = true;
 
-                    return;
-                }
-
-                this.parsedTokens = response.tokens;
+                this.parsedTokens = tokens;
                 if (updateEditorMarkup) {
                     this.editorHtml = this.toEditorHtml(value);
                 }

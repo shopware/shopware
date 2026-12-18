@@ -1,0 +1,5 @@
+name: 'Text block'
+layout:
+    not: 'a list'
+description: 'A preset.'
+icon: regular-circle

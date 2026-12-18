@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Binding;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Binding\AttributionReconciler;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
@@ -321,7 +322,7 @@ class AttributionReconcilerTest extends TestCase
 
         $serializer = static::createStub(AbstractContentDataLoaderConfigSerializer::class);
         $serializer->method('decode')->willThrowException($internalFault);
-        $provider = new DataLoaderConfigSerializerProvider(new ServiceLocator(['entity' => static fn () => $serializer]));
+        $provider = new DataLoaderConfigSerializerProvider(new ServiceLocator(['entity' => static fn (): Stub => $serializer]));
 
         $config = new StubArrayLoaderConfig(['limit' => 5]);
         $element = StoredElementBuilder::create('card', 'elem-1')
@@ -369,6 +370,6 @@ class AttributionReconcilerTest extends TestCase
             static fn (AbstractContentDataLoaderConfig $config): array => $config->jsonSerialize()
         );
 
-        return new DataLoaderConfigSerializerProvider(new ServiceLocator(['entity' => static fn () => $serializer]));
+        return new DataLoaderConfigSerializerProvider(new ServiceLocator(['entity' => static fn (): Stub => $serializer]));
     }
 }

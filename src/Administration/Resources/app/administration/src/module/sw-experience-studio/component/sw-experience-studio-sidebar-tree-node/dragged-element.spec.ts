@@ -16,6 +16,12 @@ const NODE = '.sw-experience-studio-sidebar-tree-node';
 const CHILDREN = '.sw-experience-studio-sidebar-tree-node__children';
 const TOGGLE = '.sw-experience-studio-sidebar-tree-node__toggle';
 
+/**
+ * @behavior
+ * @see https://github.com/shopware/shopware/pull/23932
+ * @seeException Decided in this pull request: rows that shift during a drag move the target away from the pointer,
+ * so the layout stays still and only marks where the element lands or that it cannot.
+ */
 describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node dragged element', () => {
     let getStore: jest.SpyInstance;
     let wrapper: TreeWrapper | null = null;
@@ -58,6 +64,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         return tree;
     }
 
+    /** @behavior */
     it('hides the children of the dragged element and brings them back unchanged after the drop', async () => {
         wrapper = await mountWithOpenBoxes();
 
@@ -78,6 +85,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(nodeOf(wrapper, 'text').exists()).toBe(true);
     });
 
+    /** @behavior */
     it('covers the row and the children of the dragged element with one placeholder', async () => {
         wrapper = await mountWithOpenBoxes();
         const draggedNode = () => nodeOf(wrapper!, 'box').get(NODE);
@@ -95,6 +103,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(draggedNode().classes()).not.toContain('is--dragged');
     });
 
+    /** @behavior */
     it('keeps the children of its siblings and of its parent visible', async () => {
         wrapper = await mountWithOpenBoxes();
 
@@ -104,6 +113,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(areChildrenShown(wrapper as unknown as VueWrapper)).toBe(true);
     });
 
+    /** @characterization */
     it('starts a drag only after the press delay and leaves a shorter press a click that selects', async () => {
         wrapper = mountSection();
         const row = rowOf(wrapper, 'heading');
@@ -125,6 +135,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
     });
 
     // Rows are positioned for their insert line, which would outrank the directive's own positioning of the preview.
+    /** @characterization */
     it('ends the drag state when a touch drag is cancelled, and only once', async () => {
         wrapper = await mountWithOpenBoxes();
         await startDragging(wrapper, 'box');
@@ -143,6 +154,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         sidebarTreeDragState.isActive = false;
     });
 
+    /** @characterization */
     it('stops listening for a cancelled touch drag after the drop', async () => {
         wrapper = mountSection();
         await startDragging(wrapper, 'heading');
@@ -155,6 +167,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         sidebarTreeDragState.isActive = false;
     });
 
+    /** @behavior */
     it('marks the row the pointer already rests on when the drag starts', async () => {
         wrapper = mountSection();
         const hoveredRow = rowOf(wrapper, 'wide').element;
@@ -171,6 +184,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(hoveredRow.classList).toContain('is--valid-drop');
     });
 
+    /** @characterization */
     it.each(['Enter', ' '])('selects the element when %j is pressed on its row', async (key) => {
         wrapper = mountSection();
 
@@ -179,6 +193,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(wrapper.emitted('select-element')).toEqual([['heading']]);
     });
 
+    /** @behavior */
     it('positions the drag preview out of the flow itself', async () => {
         wrapper = mountSection();
 
@@ -188,6 +203,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(preview?.style.position).toBe('absolute');
     });
 
+    /** @behavior */
     it('adds no layout-changing class or style to the slim drop zones when a drag starts', async () => {
         wrapper = await mountWithOpenBoxes();
         const zoneStates = () => wrapper!.findAll(SLIM_DROP_ZONE).map((zone) => [zone.classes(), zone.attributes('style')]);

@@ -48,6 +48,12 @@
                     {{ address.company }} <br>
                     {{ salutationFilter(address) }}<br>
                     {{ address.street }} <br>
+                    <template v-if="address.additionalAddressLine1">
+                        {{ address.additionalAddressLine1 }}<br>
+                    </template>
+                    <template v-if="address.additionalAddressLine2">
+                        {{ address.additionalAddressLine2 }}<br>
+                    </template>
                     {{ address.zipcode }} {{ address.city }}<br>
                     {{ placeholder(address.country, 'name') }}<br>
                 </mt-button>
@@ -120,6 +126,12 @@
                         {{ address.company }} <br>
                         {{ salutationFilter(address) }}<br>
                         {{ address.street }} <br>
+                        <template v-if="address.additionalAddressLine1">
+                            {{ address.additionalAddressLine1 }}<br>
+                        </template>
+                        <template v-if="address.additionalAddressLine2">
+                            {{ address.additionalAddressLine2 }}<br>
+                        </template>
                         {{ address.zipcode }} {{ address.city }}<br>
                         {{ placeholder(address.country, 'name') }}<br>
                     </mt-button>

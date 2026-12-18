@@ -91,7 +91,7 @@ class DatabaseTypeLoader extends AbstractContentSystemElementTypeLoader
         }
 
         return array_map(
-            static fn (ResolvedElementTypeSpecificationDto $resolvedSpecificationDto) => $resolvedSpecificationDto->toSpecification(),
+            static fn (ResolvedElementTypeSpecificationDto $resolvedSpecificationDto): ContentSystemElementTypeSpecification => $resolvedSpecificationDto->toSpecification(),
             $resolvedSpecificationDtos,
         );
     }

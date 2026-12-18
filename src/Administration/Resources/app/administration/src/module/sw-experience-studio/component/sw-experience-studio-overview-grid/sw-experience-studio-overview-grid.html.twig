@@ -1,0 +1,47 @@
+{% block sw_experience_studio_overview_grid %}
+<div
+    ref="root"
+    class="sw-experience-studio-overview-grid"
+>
+    <div
+        v-if="isChecking"
+        class="sw-experience-studio-overview-grid__bulk"
+    >
+        <mt-checkbox
+            class="sw-experience-studio-overview-grid__check-all"
+            :label="$t('sw-experience-studio.overview.bulk.selectAll')"
+            :model-value="isPageChecked"
+            :partial="isPagePartlyChecked"
+            data-check-page
+            @update:model-value="onCheckPage"
+        />
+        <slot name="bulk-actions"></slot>
+    </div>
+
+    <div class="sw-experience-studio-overview-grid__cards">
+        <sw-experience-studio-overview-card
+            v-for="item in items"
+            :key="item.id"
+            :item="item"
+            :labels="labels"
+            :selected="item.id === selectedId"
+            :allow-check="allowCheck"
+            :checked="isChecked(item.id)"
+            @click="onItemClick($event, item)"
+            @dblclick="$emit('open', item)"
+            @keydown="onItemKeydown($event, item)"
+            @check="onCheck(item, $event)"
+        >
+            <template
+                v-if="hasActions"
+                #actions
+            >
+                <slot
+                    name="item-actions"
+                    v-bind="{ item }"
+                ></slot>
+            </template>
+        </sw-experience-studio-overview-card>
+    </div>
+</div>
+{% endblock %}

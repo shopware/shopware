@@ -61,6 +61,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         return [{ name: 'content', title: 'Content', descriptionSnippet: description }];
     }
 
+    /** @characterization */
     it('shows the row of that slot with its add button and drop target, like a slot among several', async () => {
         wrapper = mountNode(contentSlot('slots.content.description'));
         const slotRow = wrapper.get(SLOT_ROW);
@@ -87,6 +88,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         });
     });
 
+    /** @characterization */
     it('explains why nothing can be added on that slot row', () => {
         wrapper = mountNode(contentSlot(), () => ({ reason: 'no-type-available' }));
         const addButton = wrapper.get(`${SLOT_ROW} .sw-experience-studio-sidebar-tree-node__add`);
@@ -95,6 +97,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(tooltipOf(addButton)?.textContent).toBe('ContentNo element type available.');
     });
 
+    /** @characterization */
     it('hands over to the element row with the first child and takes over again without the last', async () => {
         wrapper = mountNode(contentSlot());
 
@@ -111,6 +114,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(wrapper.find(SLIM_DROP_ZONE).exists()).toBe(false);
     });
 
+    /** @characterization */
     it('keeps its toggle and collapses to a row without a child count', async () => {
         wrapper = mountNode(contentSlot());
 
@@ -120,6 +124,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(wrapper.find('.sw-experience-studio-sidebar-tree-node__child-count').exists()).toBe(false);
     });
 
+    /** @characterization */
     it('offers the add button of the hidden slot row on the collapsed element row', async () => {
         wrapper = mountNode(contentSlot('slots.content.description'));
         const toggle = wrapper.get('.sw-experience-studio-sidebar-tree-node__toggle');
@@ -141,6 +146,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(wrapper.find(elementAddButton).exists()).toBe(false);
     });
 
+    /** @characterization */
     it('offers no add button on the collapsed row of an element with several empty slots', async () => {
         wrapper = mountNode([{ name: 'content' }, { name: 'aside' }]);
 

@@ -48,8 +48,8 @@ class ContentWorkspaceWriteValidator implements EventSubscriberInterface
 
     public function validateConfiguration(mixed $configuration): ConstraintViolationListInterface
     {
-        $uuid = static fn () => new Assert\Sequentially([new Assert\Type('string'), new Assert\Length(exactly: 32), new Assert\Regex('/^[0-9a-f]{32}\z/i')]);
-        $number = static fn (float $min, float $max) => new Assert\Sequentially([
+        $uuid = static fn (): Assert\Sequentially => new Assert\Sequentially([new Assert\Type('string'), new Assert\Length(exactly: 32), new Assert\Regex('/^[0-9a-f]{32}\z/i')]);
+        $number = static fn (float $min, float $max): Assert\Sequentially => new Assert\Sequentially([
             new Assert\NotNull(), new Assert\Type('finite-number'), new Assert\Range(min: $min, max: $max),
         ]);
 

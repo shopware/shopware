@@ -35,10 +35,12 @@ describe('getInlineMappingLabel', () => {
         return { path: 'product.name', label: 'mapping.productName', ...overrides } as ContentSystemMappingCandidate;
     }
 
+    /** @characterization */
     it('names a path by the label snippet of its catalogue entry', () => {
         expect(getInlineMappingLabel([catalogueEntry({})], 'product.name', exists, translate)).toBe('Product name');
     });
 
+    /** @characterization */
     it('prefers a translation configured on the catalogue entry', () => {
         expect(
             getInlineMappingLabel(
@@ -50,6 +52,7 @@ describe('getInlineMappingLabel', () => {
         ).toBe('Werkstoff');
     });
 
+    /** @characterization */
     it.each([
         ['the catalogue does not describe the path', [catalogueEntry({ path: 'category.name' })]],
         ['the label snippet is missing', [catalogueEntry({ label: 'mapping.missing' })]],

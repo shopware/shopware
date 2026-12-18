@@ -162,7 +162,15 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         return ownChildrenOf(elementId) !== null;
     }
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932
+     * @seeException Decided in this pull request: the fully expanded tree was hard to read in real layouts,
+     * so it opens two levels and the path to the selection, marks the parent of the selection
+     * and shows how many children a collapsed element holds.
+     */
     describe('levels open by default', () => {
+        /** @behavior */
         it('opens the root element and collapses every deeper element that has slots', () => {
             wrapper = mountNode(nestedBoxes());
 
@@ -171,6 +179,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(isRendered('inner')).toBe(false);
         });
 
+        /** @characterization */
         it('keeps the child count on an element collapsed for its depth', () => {
             wrapper = mountNode(nestedBoxes());
 
@@ -178,6 +187,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(nodeOf('middle').get(CHILD_COUNT).text()).toBe('1');
         });
 
+        /** @characterization */
         it('opens a deeper element on a manual toggle and leaves the level below it collapsed', async () => {
             wrapper = mountNode(nestedBoxes());
 
@@ -188,6 +198,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(nodeOf('inner').get(CHILD_COUNT).text()).toBe('2');
         });
 
+        /** @behavior */
         it('opens the selected element and all its ancestors, however deep', async () => {
             wrapper = mountNode(nestedBoxes());
 
@@ -197,6 +208,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(isExpanded('inner')).toBe(true);
         });
 
+        /** @characterization */
         it('leaves a deeper element collapsed on the add click, so a cancelled picker changes nothing', async () => {
             wrapper = mountNode(nestedBoxes());
 
@@ -208,6 +220,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             ]);
         });
 
+        /** @characterization */
         it('opens a deeper element once the page selects the element added into it', async () => {
             wrapper = mountNode(nestedBoxes());
             const withAddedElement = nestedBoxes();
@@ -220,6 +233,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(isRendered('added')).toBe(true);
         });
 
+        /** @characterization */
         it('collapses a deeper element without stored slots once its late type reveals slots', async () => {
             delete loadedTypes['Sw:Section'];
             wrapper = mountNode(element('outer', 'Sw:Box', { content: [element('late', 'Sw:Section')] }));
@@ -243,6 +257,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             ]);
         }
 
+        /** @characterization */
         it('draws the glyphs of an element row smaller than their boxes', async () => {
             wrapper = mountNode(nestedBoxes());
 
@@ -260,6 +275,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(iconsIn(ownPartOf('outer', ROW))[0]).toEqual(['regular-chevron-right-xs', '8px']);
         });
 
+        /** @characterization */
         it('centres the type icon in a box of its own', () => {
             wrapper = mountNode(element('text', 'Sw:Text'));
             const box = wrapper.get(`${LABEL} > .sw-experience-studio-sidebar-tree-node__type-icon-box`);
@@ -268,6 +284,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(iconsIn(box.element)).toEqual([['bars-square-s', '14px']]);
         });
 
+        /** @characterization */
         it('draws the add glyph of a slot row like the one of an element row', () => {
             wrapper = mountNode(element('section', 'Sw:Section'));
 
@@ -277,6 +294,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
 
     describe('slim drop zones', () => {
         // Where containers end at the same height, their zones overlap and the innermost one must win.
+        /** @characterization */
         it('stacks the zone of a nested container above the one of its parent', async () => {
             wrapper = mountNode(nestedBoxes());
             await nodeOf('middle').get(TOGGLE).trigger('click');
@@ -292,6 +310,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
     });
 
     describe('root level', () => {
+        /** @characterization */
         it('marks only the root element', async () => {
             wrapper = mountNode(nestedBoxes());
             await nodeOf('middle').get(TOGGLE).trigger('click');
@@ -303,6 +322,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
     });
 
     describe('add button', () => {
+        /** @characterization */
         it('keeps the add button of an element row visible at its end, right of duplicate and delete', () => {
             wrapper = mountNode(nestedBoxes());
             const row = nodeOf('outer').get(ROW);
@@ -318,6 +338,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(wrapper.findAll(`${ACTIONS} ${ADD}`)).toHaveLength(0);
         });
 
+        /** @characterization */
         it('labels the add button with an author-written name as plain attribute text', () => {
             const title = 'Sizes <M & >L "new" <img src=x onerror=alert(1)>';
             wrapper = mountNode({
@@ -332,6 +353,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(wrapper.find(`${ROW} img`).exists()).toBe(false);
         });
 
+        /** @characterization */
         it('keeps the add button of a slot row outside the revealed actions', () => {
             wrapper = mountNode(element('section', 'Sw:Section'));
 
@@ -340,6 +362,13 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         });
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932
+     * @seeException Decided in this pull request: the fully expanded tree was hard to read in real layouts,
+     * so it opens two levels and the path to the selection, marks the parent of the selection
+     * and shows how many children a collapsed element holds.
+     */
     describe('context of the selection', () => {
         function selectionParents(): string[] {
             return renderedNodes()
@@ -347,12 +376,14 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                 .filter((elementId) => ownChildrenOf(elementId)?.classList.contains(SELECTION_PARENT));
         }
 
+        /** @behavior */
         it('marks the guide line of the direct parent only', () => {
             wrapper = mountNode(nestedBoxes(), 'plain');
 
             expect(selectionParents()).toEqual(['inner']);
         });
 
+        /** @behavior */
         it('follows the selection and marks nothing for a root element or without a selection', async () => {
             wrapper = mountNode(nestedBoxes(), 'middle');
 
@@ -368,6 +399,12 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         });
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932
+     * @seeException Decided in this pull request: type names and technical slot names did not tell the rows apart,
+     * so slots show a translatable title, elements their own content, and the type moves to the icon.
+     */
     describe('type tooltip', () => {
         const TYPE_ICON = '.sw-experience-studio-sidebar-tree-node__type-icon-box';
         const NAME = '.sw-experience-studio-sidebar-tree-node__name';
@@ -380,6 +417,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                 : null;
         }
 
+        /** @behavior */
         it('names the type on the type icon of every row, whatever the row reads', () => {
             wrapper = mountNode(nestedBoxes(), 'plain');
 
@@ -390,6 +428,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(wrapper.find('[title]').exists()).toBe(false);
         });
 
+        /** @behavior */
         it('shows the content of a text element as its name and the type on its icon', async () => {
             const richText = {
                 id: 'rich',
@@ -399,12 +438,13 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                 },
             } as unknown as ContentElementNode;
             wrapper = mountNode(element('box', 'Sw:Box', { content: [richText] }));
-            await wrapper.setProps({ languageId: Shopware.Context.api.systemLanguageId });
+            await wrapper.setProps({ languageIdChain: [Shopware.Context.api.systemLanguageId] });
 
             expect(nodeOf('rich').get(LABEL).text()).toBe('Welcome to the winter sale');
             expect(tooltipOf(nodeOf('rich').get(TYPE_ICON).element)).toBe('Rich text');
         });
 
+        /** @characterization */
         it('renders markup that survives as text of the name, never as elements', () => {
             const payload = '&lt;img src=x onerror=alert(1)&gt;';
             wrapper = mountNode({
@@ -417,6 +457,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(wrapper.find(`${ROW} img`).exists()).toBe(false);
         });
 
+        /** @characterization */
         it('keeps the type on the icon while the truncated name shows in a tooltip of its own', async () => {
             wrapper = mountNode({
                 id: 'rich',
@@ -433,6 +474,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(tooltipOf(wrapper.get(TYPE_ICON).element)).toBe('Rich text');
         });
 
+        /** @characterization */
         it('shows no type tooltip for an element whose type is unknown', () => {
             wrapper = mountNode(element('unknown', 'Sw:Missing'));
 

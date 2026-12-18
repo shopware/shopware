@@ -1,6 +1,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils';
 import type { ContentElementNode } from 'src/core/service/content-element.types';
 import type { ContentSystemMappingCandidate } from 'src/core/service/api/content-system-mapping-candidate.api.service';
+import { validToken } from '../../util/content-element-label.util.spec/server-tokens';
 import sidebarTreeNodeComponent from './index';
 
 const ELEMENT_TYPES: Record<string, Record<string, unknown>> = {
@@ -32,8 +33,15 @@ function textElement(id: string, text: string): ContentElementNode {
     return { id, component: 'Sw:Text', properties: { text } } as ContentElementNode;
 }
 
+/**
+ * @behavior
+ * @see https://github.com/shopware/shopware/pull/23932
+ * @seeException Decided in this pull request: a raw mapping token in a row label tells an editor nothing,
+ * so the label shows the readable name of the mapped field from the catalogue.
+ */
 describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node mapping tokens in the name', () => {
     let getStore: jest.SpyInstance;
+    let getService: jest.SpyInstance;
     let wrapper: VueWrapper | null = null;
 
     beforeEach(() => {
@@ -41,17 +49,37 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             getByName: (name: string) => ELEMENT_TYPES[name] ?? null,
             getBySource: (source: string | null) => (source === null ? [] : (ITEM_CATALOGUES[source] ?? [])),
         } as never);
+        getService = jest.spyOn(Shopware, 'Service').mockReturnValue({
+            parseInlineMappingTokens: (text: string, revision: number) =>
+                Promise.resolve({
+                    revision,
+                    tokens: (
+                        [
+                            ['{{map:product.name}}', 'product.name', 'root'],
+                            ['{{ map:customer.firstName }}', 'customer.firstName', 'root'],
+                            ['{{map:item@product.name}}', 'product.name', 'item'],
+                            ['{{ map:item@product.name }}', 'product.name', 'item'],
+                        ] as const
+                    )
+                        .filter(([match]) => text.includes(match))
+                        .map(([match, path, scope]) => validToken(text, match, path, scope)),
+                }),
+        } as never);
     });
 
     afterEach(() => {
         wrapper?.unmount();
         wrapper = null;
         getStore.mockRestore();
+        getService.mockRestore();
     });
 
-    function mountNode(element: ContentElementNode, mappingCandidates?: ContentSystemMappingCandidate[]): VueWrapper {
+    async function mountNode(
+        element: ContentElementNode,
+        mappingCandidates?: ContentSystemMappingCandidate[],
+    ): Promise<VueWrapper> {
         // mt-tooltip looks its trigger up in the document once mounted.
-        return mount(sidebarTreeNodeComponent, {
+        const node = mount(sidebarTreeNodeComponent, {
             attachTo: document.body,
             props: { element, mappingCandidates },
             global: {
@@ -69,10 +97,15 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                 stubs: { 'mt-icon': true },
             },
         }) as unknown as VueWrapper;
+        // The server answers with the tokens of the text.
+        await flushPromises();
+
+        return node;
     }
 
-    it('marks a mapping token and shows it as the readable label of the catalogue', () => {
-        wrapper = mountNode(textElement('text', '<p>Buy the {{map:product.name}} today</p>'), [
+    /** @behavior */
+    it('marks a mapping token and shows it as the readable label of the catalogue', async () => {
+        wrapper = await mountNode(textElement('text', '<p>Buy the {{map:product.name}} today</p>'), [
             candidate('product.name', 'mapping.productName'),
         ]);
 
@@ -80,8 +113,9 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(wrapper.findAll(MAPPING).map((mapping) => mapping.text())).toEqual(['Product name']);
     });
 
+    /** @characterization */
     it('reads the truncation tooltip of a nested element as plain text with readable labels', async () => {
-        wrapper = mountNode(
+        wrapper = await mountNode(
             {
                 id: 'box',
                 component: 'Sw:Box',
@@ -104,18 +138,20 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(child.get(MAPPING).text()).toBe('Product name');
     });
 
+    /** @characterization */
     it.each([
         ['without a catalogue', undefined],
         ['for a path the catalogue does not describe', [candidate('category.name', 'mapping.productName')]],
-    ])('falls back to the path %s', (_label, candidates) => {
-        wrapper = mountNode(textElement('text', 'Hello {{ map:customer.firstName }}'), candidates);
+    ])('falls back to the path %s', async (_label, candidates) => {
+        wrapper = await mountNode(textElement('text', 'Hello {{ map:customer.firstName }}'), candidates);
 
         expect(wrapper.get(NAME).text()).toBe('Hello customer.firstName');
         expect(wrapper.get(MAPPING).text()).toBe('customer.firstName');
     });
 
-    it('names an item token of a repeated slot from its item catalogue, like the text editor', () => {
-        wrapper = mountNode(
+    /** @behavior */
+    it('names an item token of a repeated slot from its item catalogue, like the text editor', async () => {
+        wrapper = await mountNode(
             {
                 id: 'slider',
                 component: 'Sw:Product:Slider',
@@ -133,16 +169,18 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(textNode?.get(MAPPING).text()).toBe('Item: Product name');
     });
 
-    it('keeps the path of an item token outside any repeated slot and still marks it as an item token', () => {
-        wrapper = mountNode(textElement('text', '{{map:item@product.name}}'), [
+    /** @behavior */
+    it('keeps the path of an item token outside any repeated slot and still marks it as an item token', async () => {
+        wrapper = await mountNode(textElement('text', '{{map:item@product.name}}'), [
             candidate('product.name', 'mapping.productName'),
         ]);
 
         expect(wrapper.get(MAPPING).text()).toBe('Item: product.name');
     });
 
-    it('renders a configured label from the catalogue as text, never as markup', () => {
-        wrapper = mountNode(textElement('text', '{{map:product.name}}'), [
+    /** @characterization */
+    it('renders a configured label from the catalogue as text, never as markup', async () => {
+        wrapper = await mountNode(textElement('text', '{{map:product.name}}'), [
             candidate('product.name', 'mapping.productName', { 'en-GB': '<img src=x onerror=alert(1)>' }),
         ]);
 
@@ -150,9 +188,10 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(wrapper.find(`${NAME} img`).exists()).toBe(false);
     });
 
-    it('names the type on the type icon only for a row whose label does not say it', () => {
+    /** @characterization */
+    it('names the type on the type icon only for a row whose label does not say it', async () => {
         const ICON_BOX = '.sw-experience-studio-sidebar-tree-node__type-icon-box';
-        wrapper = mountNode({
+        wrapper = await mountNode({
             id: 'box',
             component: 'Sw:Box',
             properties: {},

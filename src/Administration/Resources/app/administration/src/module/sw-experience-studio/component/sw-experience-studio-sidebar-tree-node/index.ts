@@ -6,10 +6,11 @@ import { type ContentElementLabelSegment, getContentElementLabelSegments } from 
 import { getInlineMappingTokenLabel, type MappingScope } from '../../util/element-mapping.util';
 import { countPendingMovesInto, type PendingElementOperation } from '../../util/pending-element-operation.util';
 import { getRepeatedSlotCollectionTitle, translateContentSystemText } from '../../util/content-system-translation.util';
-import { walkContentElements } from '../../util/content-element.util';
+import { collectContentElementIds } from '../../util/content-element.util';
 import { announceHoveredDropZones, clearDropTarget, sidebarTreeDragState } from '../../util/sidebar-tree-drag-state.util';
 import type { ExperienceStudioElementTypeStore } from '../../store/experience-studio-element-type.store';
 import type { ExperienceStudioMappingCandidateStore } from '../../store/experience-studio-mapping-candidate.store';
+import { usePreviewTextMappingTokens } from './use-preview-text-mapping-tokens';
 
 import template from './sw-experience-studio-sidebar-tree-node.html.twig';
 import './sw-experience-studio-sidebar-tree-node.scss';
@@ -25,6 +26,19 @@ type DropTargetData = Omit<MoveElementPayload, 'elementId'> & {
     /** Set while the hovered element is collapsed, so a drag can open it to reach its slots. */
     expandHoveredElement?: (() => void) | null;
 };
+
+/** Picks only the move fields, so extra drop data such as `expandHoveredElement` stays out of the payload. */
+function buildMovePayload(
+    dragData: { elementId: string },
+    dropData: Omit<MoveElementPayload, 'elementId'>,
+): MoveElementPayload {
+    return {
+        elementId: dragData.elementId,
+        newParentElementId: dropData.newParentElementId,
+        newSlotName: dropData.newSlotName,
+        newIndex: dropData.newIndex,
+    };
+}
 
 /** Elements with more slot entries than this start collapsed, so they do not bury the rest of the tree. */
 const COLLAPSE_SLOT_ENTRY_THRESHOLD = 4;
@@ -57,7 +71,7 @@ export type SlotAddBlockerResolver = (parentElement: ContentElementNode, slotNam
 type SlotEntry = {
     name: string;
     title: string;
-    /** Translated description, empty when the slot has none. */
+    /** Translated description or else the authored one, empty when the slot declares neither. */
     description: string;
     elements: ContentElementNode[];
     /** Translated reason why nothing can be added, `null` when adding is possible. */
@@ -86,9 +100,11 @@ export default Shopware.Component.wrapComponentConfig({
     ],
 
     props: {
-        languageId: {
-            type: String,
-            default: () => anchorLanguageId(),
+        /** Languages the element labels are read in, the selected one first. */
+        languageIdChain: {
+            type: Array as PropType<string[]>,
+            required: false,
+            default: () => [anchorLanguageId()],
         },
         element: {
             type: Object as PropType<ContentElementNode>,
@@ -150,6 +166,10 @@ export default Shopware.Component.wrapComponentConfig({
         'move-element',
     ],
 
+    setup(props) {
+        return { previewMappingTokens: usePreviewTextMappingTokens(props) };
+    },
+
     data(): {
         /** Set by a manual toggle or by anything that opens the element; `null` follows the default for the node. */
         expandedOverride: boolean | null;
@@ -185,10 +205,11 @@ export default Shopware.Component.wrapComponentConfig({
         labelSegments(): ContentElementLabelSegment[] {
             const type = this.elementTypeStore.getByName(this.contentElement.component);
 
-            return getContentElementLabelSegments(this.contentElement, type, this.languageId, {
+            return getContentElementLabelSegments(this.contentElement, type, this.languageIdChain, {
                 fallback: this.typeLabel,
                 resolveMappingLabel: (path, scope) =>
                     getInlineMappingTokenLabel({ path, scope }, this.mappingCatalogues, this.$te, this.$t),
+                tokens: this.previewMappingTokens,
             });
         },
 
@@ -230,16 +251,12 @@ export default Shopware.Component.wrapComponentConfig({
 
             return slotNames.map((name) => {
                 const definition = definedSlots.find((slot) => slot.name === name);
+                const { title = name, titleSnippet, description = '', descriptionSnippet } = definition ?? {};
 
                 return {
                     name,
-                    title: translateContentSystemText(
-                        definition?.titleSnippet,
-                        definition?.title ?? name,
-                        this.$te,
-                        this.$t,
-                    ),
-                    description: translateContentSystemText(definition?.descriptionSnippet, '', this.$te, this.$t),
+                    title: translateContentSystemText(titleSnippet, title, this.$te, this.$t),
+                    description: translateContentSystemText(descriptionSnippet, description, this.$te, this.$t),
                     elements: Array.isArray(slots[name]) ? slots[name] : [],
                     addBlockedReason: this.resolveAddBlockedReason(name),
                     repeatedOver: getRepeatedSlotCollectionTitle(type, definition, this.$te, this.$t),
@@ -493,18 +510,9 @@ export default Shopware.Component.wrapComponentConfig({
             this.$emit('delete-element', this.contentElement.id);
         },
 
-        collectSubtreeIds(element: ContentElementNode): string[] {
-            const ids: string[] = [];
-            walkContentElements([element], (node) => {
-                ids.push(node.id);
-            });
-
-            return ids;
-        },
-
         /** Whether the element is this element itself or one of its descendants. */
         containsElement(elementId: string | null): boolean {
-            return elementId !== null && this.collectSubtreeIds(this.contentElement).includes(elementId);
+            return elementId !== null && collectContentElementIds(this.contentElement).includes(elementId);
         },
 
         expandElement(): void {
@@ -532,7 +540,7 @@ export default Shopware.Component.wrapComponentConfig({
                 data: {
                     elementId: this.contentElement.id,
                     elementComponent: this.contentElement.component,
-                    subtreeIds: this.collectSubtreeIds(this.contentElement),
+                    subtreeIds: collectContentElementIds(this.contentElement),
                 },
                 // eslint-disable-next-line @typescript-eslint/unbound-method -- Vue binds component methods
                 onDragStart: this.onDragStart,
@@ -592,14 +600,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         movesWithoutEffect(dragData: { elementId: string }, dropData: Omit<MoveElementPayload, 'elementId'>): boolean {
-            return (
-                this.isMoveWithoutEffect?.({
-                    elementId: dragData.elementId,
-                    newParentElementId: dropData.newParentElementId,
-                    newSlotName: dropData.newSlotName,
-                    newIndex: dropData.newIndex,
-                }) === true
-            );
+            return this.isMoveWithoutEffect?.(buildMovePayload(dragData, dropData)) === true;
         },
 
         cancelDragHoverExpand(): void {
@@ -656,12 +657,7 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             if (typeof this.validateMoveTarget === 'function') {
-                return this.validateMoveTarget({
-                    elementId: dragData.elementId,
-                    newParentElementId: dropData.newParentElementId,
-                    newSlotName: dropData.newSlotName,
-                    newIndex: dropData.newIndex,
-                });
+                return this.validateMoveTarget(buildMovePayload(dragData, dropData));
             }
 
             return true;
@@ -677,12 +673,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            this.$emit('move-element', {
-                elementId: dragData.elementId,
-                newParentElementId: dropData.newParentElementId,
-                newSlotName: dropData.newSlotName,
-                newIndex: dropData.newIndex,
-            });
+            this.$emit('move-element', buildMovePayload(dragData, dropData));
         },
     },
 });

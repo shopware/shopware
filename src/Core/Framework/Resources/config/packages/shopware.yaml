@@ -219,23 +219,27 @@ shopware:
 
     increment:
         user_activity:
+            # supported types: mysql, array, redis
+            # for redis also the shopware.increment.user_activity.config.connection is required to point to a valid redis connection
             type: 'mysql'
 
             # type: 'array'
 
             # type: 'redis'
-            #     config:
-            #         url: 'redis://localhost'
+            # config:
+            #     connection: 'persistent' # name of a connection defined under shopware.redis.connections
 
         # @deprecated tag:v6.8.0, will be removed
         message_queue:
+            # supported types: mysql, array, redis
+            # for redis also the shopware.increment.message_queue.config.connection is required to point to a valid redis connection
             type: 'mysql'
 
             # type: 'array'
 
             # type: 'redis'
-            #     config:
-            #         url: 'redis://localhost'
+            # config:
+            #     connection: 'persistent' # name of a connection defined under shopware.redis.connections
 
     api:
         max_limit: 500
@@ -344,6 +348,17 @@ shopware:
                       interval: '15 minutes'
                     - limit: 20
                       interval: '30 minutes'
+            user_recovery_token: # guesses against an issued recovery token, per client network
+                enabled: true
+                policy: 'time_backoff'
+                reset: '24 hours'
+                limits:
+                    - limit: 10
+                      interval: '1 minute'
+                    - limit: 20
+                      interval: '10 minutes'
+                    - limit: 30
+                      interval: '1 hour'
             contact_form:
                 enabled: true
                 policy: 'time_backoff'
@@ -473,6 +488,7 @@ shopware:
 
     translation:
         use_local_filesystem: false
+        enforce_release_package: false
         scheduled_task:
             enabled: true
 
@@ -539,6 +555,11 @@ shopware:
                 - webhook_stream
                 - content_layout_revision
                 - content_layout_draft
+                - content_layout_label
+                - content_layout_label_mapping
+                - content_layout_overview_view
+                # @deprecated tag:v6.8.0 - Remove, user recovery is managed outside of the DAL entirely.
+                - user_recovery
 
     mail:
         update_mail_variables_on_send: true
@@ -806,7 +827,10 @@ shopware:
             check_for_existence: true
 
     system_config:
-        default: []
+        default:
+            # Base URL of the Shopware Store API. It is managed here and cannot be changed via the system config APIs.
+            # Override it in your project's shopware.yaml to use a different Store API host.
+            core.store.apiUri: 'https://api.shopware.com'
 
     messenger:
         message_max_kib_size: 1024 # in KiB

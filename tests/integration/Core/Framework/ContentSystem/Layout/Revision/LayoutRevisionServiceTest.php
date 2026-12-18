@@ -27,7 +27,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
@@ -308,7 +308,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         $this->assertFailsWith(
             ContentSystemException::LAYOUT_VERSION_CONFLICT,
-            fn () => $this->service->write([$this->writeRow($layoutId, $stale, ['second'])], $this->context),
+            fn (): array => $this->service->write([$this->writeRow($layoutId, $stale, ['second'])], $this->context),
         );
         static::assertSame(['first'], $this->liveIds($layoutId));
         static::assertSame($first, $this->service->liveRevisionId($layoutId));
@@ -334,7 +334,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         $this->assertFailsWith(
             ContentSystemException::LAYOUT_VERSION_CONFLICT,
-            fn () => $this->service->write([$this->writeRow($layoutId, null, ['again'])], $this->context),
+            fn (): array => $this->service->write([$this->writeRow($layoutId, null, ['again'])], $this->context),
         );
     }
 
@@ -348,7 +348,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         $this->assertFailsWith(
             ContentSystemException::LAYOUT_VERSION_CONFLICT,
-            fn () => $this->service->write([
+            fn (): array => $this->service->write([
                 $this->writeRow($first, $this->service->liveRevisionId($first), ['first-written']),
                 $this->writeRow($second, $stale, ['second-written']),
             ], $this->context),
@@ -551,7 +551,7 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertNull($history->revisions[$initial] ?? null);
         $this->assertFailsWith(
             ContentSystemException::CONTENT_LAYOUT_REVISION_NOT_FOUND,
-            fn () => $this->service->createDraft($layoutId, $this->context, fromRevisionId: $initial),
+            fn (): LayoutDraft => $this->service->createDraft($layoutId, $this->context, fromRevisionId: $initial),
         );
     }
 
@@ -638,7 +638,7 @@ class LayoutRevisionServiceTest extends TestCase
     #[TestDox('answers a layout not found for the published revisions of a layout that does not exist')]
     public function testPublishedRevisionsOfAnUnknownLayoutIsNotFound(): void
     {
-        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_NOT_FOUND, fn () => $this->service->publishedRevisions(Uuid::randomHex()));
+        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_NOT_FOUND, fn (): array => $this->service->publishedRevisions(Uuid::randomHex()));
     }
 
     #[TestDox('lists no revision that was never live, such as the head of an open draft')]
@@ -703,7 +703,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         $this->assertFailsWith(
             ContentSystemException::CONTENT_LAYOUT_REVISION_NOT_FOUND,
-            fn () => $this->service->createDraft($layoutId, $this->context, fromRevisionId: $first['draft']->head),
+            fn (): LayoutDraft => $this->service->createDraft($layoutId, $this->context, fromRevisionId: $first['draft']->head),
         );
     }
 
@@ -731,8 +731,8 @@ class LayoutRevisionServiceTest extends TestCase
     {
         $layoutId = Uuid::randomHex();
 
-        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_NOT_FOUND, fn () => $this->service->listDrafts($layoutId));
-        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_NOT_FOUND, fn () => $this->service->getDraft($layoutId, Uuid::randomHex()));
+        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_NOT_FOUND, fn (): array => $this->service->listDrafts($layoutId));
+        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_NOT_FOUND, fn (): array => $this->service->getDraft($layoutId, Uuid::randomHex()));
     }
 
     #[TestDox('answers a draft not found for reading a draft the layout does not have')]
@@ -740,7 +740,7 @@ class LayoutRevisionServiceTest extends TestCase
     {
         $layoutId = $this->createLayout(['live-a']);
 
-        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->getDraft($layoutId, Uuid::randomHex()));
+        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn (): array => $this->service->getDraft($layoutId, Uuid::randomHex()));
     }
 
     #[TestDox('finds no draft of another layout through this layout, whether read, edited, published or discarded')]
@@ -751,8 +751,8 @@ class LayoutRevisionServiceTest extends TestCase
         $otherDraft = $this->service->createDraft($otherLayoutId, $this->context);
         $otherHead = $this->save($otherLayoutId, $otherDraft->id, ['edited-b'], $otherDraft->head)['draft']->head;
 
-        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->getDraft($layoutId, $otherDraft->id));
-        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->save($layoutId, $otherDraft->id, ['taken-over'], $otherHead));
+        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn (): array => $this->service->getDraft($layoutId, $otherDraft->id));
+        $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn (): array => $this->save($layoutId, $otherDraft->id, ['taken-over'], $otherHead));
         $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->publish($layoutId, $otherDraft->id, $otherHead, $this->context));
         $this->assertFailsWith(ContentSystemException::CONTENT_LAYOUT_DRAFT_NOT_FOUND, fn () => $this->service->discardDraft($layoutId, $otherDraft->id, $otherHead));
 
@@ -771,7 +771,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         $this->assertFailsWith(
             ContentSystemException::CONTENT_LAYOUT_REVISION_NOT_FOUND,
-            fn () => $this->service->createDraft($layoutId, $this->context, fromRevisionId: $otherRevision),
+            fn (): LayoutDraft => $this->service->createDraft($layoutId, $this->context, fromRevisionId: $otherRevision),
         );
 
         static::assertSame([], $this->service->listDrafts($layoutId));
@@ -824,7 +824,7 @@ class LayoutRevisionServiceTest extends TestCase
 
         $this->assertFailsWith(
             ContentSystemException::LAYOUT_VERSION_CONFLICT,
-            fn () => $this->service->appendRevision(
+            fn (): array => $this->service->appendRevision(
                 $layoutId,
                 $draft->id,
                 $draft->head,
@@ -840,18 +840,16 @@ class LayoutRevisionServiceTest extends TestCase
         $layoutId = $this->createLayout(['live-a']);
         $draft = $this->service->createDraft($layoutId, $this->context);
 
-        try {
-            $this->service->appendRevision(
+        WriteViolations::assertRejectedAt(
+            ['/0/layout' => ContentSystemException::INVALID_LAYOUT_STRUCTURE],
+            fn (): array => $this->service->appendRevision(
                 $layoutId,
                 $draft->id,
                 $draft->head,
                 fn (): StoredTree => new StoredTree($this->storedTree(['twin', 'twin'])),
                 $this->context,
-            );
-            static::fail('Expected the duplicate element id to be rejected.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getViolations()->get(0)->getCode());
-        }
+            ),
+        );
 
         static::assertSame($draft->head, $this->service->getDraft($layoutId, $draft->id)['draft']->head);
     }

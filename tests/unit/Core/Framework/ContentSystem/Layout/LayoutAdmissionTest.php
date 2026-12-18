@@ -56,7 +56,7 @@ class LayoutAdmissionTest extends TestCase
             StoredElementBuilder::create('Sw:Block', 'twin')->build(),
         ]);
 
-        $rejection = $this->rejection(fn () => $this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler())->admit($tree, 'layout', true));
+        $rejection = $this->rejection(fn (): array => $this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler())->admit($tree, 'layout', true));
         $violation = $rejection->getViolations()->get(0);
 
         static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $violation->getCode());
@@ -72,7 +72,7 @@ class LayoutAdmissionTest extends TestCase
             new ConstraintViolation('bad option', null, [], null, '[0][style][gap]', 'x', null, 'STYLE_CODE'),
         ]));
 
-        $rejection = $this->rejection(fn () => $this->admission($validator, $this->passingGate(), $this->passingReconciler())->admit($this->singleElement(), 'layout', false));
+        $rejection = $this->rejection(fn (): array => $this->admission($validator, $this->passingGate(), $this->passingReconciler())->admit($this->singleElement(), 'layout', false));
         $violation = $rejection->getViolations()->get(0);
 
         static::assertSame('/0', $rejection->getPath());
@@ -92,7 +92,7 @@ class LayoutAdmissionTest extends TestCase
         $gate = $this->createMock(LayoutGate::class);
         $gate->expects($this->never())->method('wellFormedness');
 
-        $violations = $this->rejection(fn () => $this->admission($validator, $gate, $this->passingReconciler())->admit($this->singleElement(), 'layout', false))->getViolations();
+        $violations = $this->rejection(fn (): array => $this->admission($validator, $gate, $this->passingReconciler())->admit($this->singleElement(), 'layout', false))->getViolations();
 
         static::assertCount(1, $violations);
         static::assertSame('/layout', $violations->get(0)->getPropertyPath());
@@ -106,7 +106,7 @@ class LayoutAdmissionTest extends TestCase
             new Violation(ViolationCode::UnregisteredComponent, 'a', null, 'unregistered'),
         ]));
 
-        $violations = $this->rejection(fn () => $this->admission($this->passingValidator(), $gate, $this->passingReconciler())->admit($this->singleElement(), 'layout', false))->getViolations();
+        $violations = $this->rejection(fn (): array => $this->admission($this->passingValidator(), $gate, $this->passingReconciler())->admit($this->singleElement(), 'layout', false))->getViolations();
 
         static::assertSame(ViolationCode::UnregisteredComponent->value, $violations->get(0)->getCode());
     }

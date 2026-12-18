@@ -28,6 +28,29 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('framework')]
 readonly class LayoutRevisionStore
 {
+    /**
+     * The newest revision of the layout `layout`, as SQL for a query outside the store: a draft edit and a live edit
+     * each store one, while publishing a draft moves the live pointer onto the draft head without storing one. A
+     * layout that no write through the revision service touched yet has no revision and dates from its row. The
+     * Layout overview filters and sorts all layouts by it in one query, which a call of the store per layout cannot.
+     */
+    public const LAST_EDITED_AT = 'COALESCE(
+        (SELECT MAX(`revision`.`created_at`) FROM `content_layout_revision` `revision` WHERE `revision`.`content_layout_id` = `layout`.`id`),
+        `layout`.`updated_at`,
+        `layout`.`created_at`
+    )';
+
+    /**
+     * Whether the layout `layout` has unpublished changes, as SQL for a query outside the store: a draft has changes
+     * once its head left the revision it was opened from. A draft opened from the head of a different draft does not
+     * count the changes of that draft, see the `status` in `Api/docs/layout-overview.md`. The Layout overview filters
+     * and sorts by it, and the copy of a layout tells by it whether the original has unpublished changes.
+     */
+    public const HAS_UNPUBLISHED_CHANGES = 'EXISTS(
+        SELECT 1 FROM `content_layout_draft` `draft`
+        WHERE `draft`.`content_layout_id` = `layout`.`id` AND `draft`.`head_revision_id` <> `draft`.`base_revision_id`
+    )';
+
     private const DRAFT_SELECT = <<<'SQL'
         SELECT LOWER(HEX(`draft`.`id`)) AS `id`, `draft`.`name`, LOWER(HEX(`draft`.`base_revision_id`)) AS `base`,
             LOWER(HEX(`draft`.`head_revision_id`)) AS `head`, LOWER(HEX(`draft`.`live_at_open_revision_id`)) AS `live_at_open`, `draft`.`live_epoch_at_open`,

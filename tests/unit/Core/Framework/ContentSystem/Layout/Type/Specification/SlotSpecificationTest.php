@@ -18,6 +18,13 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(SlotSpecification::class)]
 class SlotSpecificationTest extends TestCase
 {
+    public function testNameReturnsTheDeclaredSlotName(): void
+    {
+        $slot = new SlotSpecification('footer', null, [], 'Footer area.');
+
+        static::assertSame('footer', $slot->name());
+    }
+
     public function testSchemaCarriesTheDeclaredTitleAndSnippets(): void
     {
         $slot = new SlotSpecification(
@@ -42,11 +49,61 @@ class SlotSpecificationTest extends TestCase
         ], $slot->toSchema());
     }
 
+    /**
+     * @param array<string, string> $declaredOptionalKey
+     * @param array<string, mixed> $expectedSchema
+     */
+    #[DataProvider('provideSingleDeclaredOptionalKey')]
+    public function testSchemaCarriesOnlyTheDeclaredOptionalKey(array $declaredOptionalKey, array $expectedSchema): void
+    {
+        $slot = new SlotSpecification('media', 1, ['Sw:Media:Image'], 'Product media.', ...$declaredOptionalKey);
+
+        static::assertSame($expectedSchema, $slot->toSchema());
+    }
+
+    public static function provideSingleDeclaredOptionalKey(): \Generator
+    {
+        yield 'a declared title appears without the snippet keys' => [
+            ['title' => 'Media'],
+            [
+                'name' => 'media',
+                'maxElements' => 1,
+                'allowList' => ['Sw:Media:Image'],
+                'title' => 'Media',
+                'description' => 'Product media.',
+                'repeat' => null,
+            ],
+        ];
+
+        yield 'a declared title snippet appears without the title and description snippet' => [
+            ['titleSnippet' => 'plugin.card.slots.media.title'],
+            [
+                'name' => 'media',
+                'maxElements' => 1,
+                'allowList' => ['Sw:Media:Image'],
+                'titleSnippet' => 'plugin.card.slots.media.title',
+                'description' => 'Product media.',
+                'repeat' => null,
+            ],
+        ];
+
+        yield 'a declared description snippet appears without the title and title snippet' => [
+            ['descriptionSnippet' => 'plugin.card.slots.media.description'],
+            [
+                'name' => 'media',
+                'maxElements' => 1,
+                'allowList' => ['Sw:Media:Image'],
+                'descriptionSnippet' => 'plugin.card.slots.media.description',
+                'description' => 'Product media.',
+                'repeat' => null,
+            ],
+        ];
+    }
+
     public function testSchemaOmitsAnUndeclaredTitleAndSnippets(): void
     {
         $slot = new SlotSpecification('footer', null, [], 'Footer area.');
 
-        static::assertSame('footer', $slot->name());
         static::assertSame([
             'name' => 'footer',
             'maxElements' => null,

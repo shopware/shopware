@@ -37,6 +37,7 @@ data
   isDeleteWorkspaceModalOpen: any  [private]
   isElementPickerOpen: any  [private]
   isLayoutPickerOpen: any  [private]
+  isLeaveConfirmed: any  [private]
   isLoading: any  [private]
   isLoadingLayoutTypes: any  [private]
   isResizingElementSettings: any  [private]
@@ -83,6 +84,7 @@ data
 
 computed
   activeLanguageId: string  [private]
+  activeLanguageIdChain: string[]  [private]
   activeLanguageName: string  [private]
   activeLayoutId: string | null  [private]
   allowCreate: boolean  [private]
@@ -171,6 +173,7 @@ methods
   isPresetAllowedForPayload(preset: ContentSystemLayoutPreset, payload: AddElementPayload, allowedComponents: Set<string>): boolean  [private]
   isTranslatableProperty(component: string, propertyKey: string): boolean  [private]
   layoutFrames(layoutId: string): ExperienceStudioPreviewFrame[]  [private]
+  leaveEditor(to: string): Promise<void>  [private]
   loadCurrentLayout(openLayout: ExperienceStudioOpenLayout): Promise<boolean>  [private]
   loadDefaultPreviewEntity(): Promise<void>  [private]
   loadElementTypes(): Promise<void>  [private]
@@ -179,6 +182,7 @@ methods
   loadMappingCandidates(): Promise<void>  [private]
   loadPreviewLanguageContext(salesChannelId: string | null): Promise<ExperienceStudioDetailState['previewLanguageContext']>  [private]
   loadStyleOptions(): Promise<void>  [private]
+  mayLeaveEditor(to: RouteLocationNormalized): Promise<boolean>  [private]
   moveDetachesItemBindings(draggedElement: ContentElementNode, targetParentElement: ContentElementNode | null, targetSlotName: string | null): boolean  [private]
   normalizeMoveIndex(layout: ContentElementNode[], payload: MoveElementPayload): number | null  [private]
   notifyMutationError(codes: string[]): void  [private]
@@ -264,6 +268,7 @@ methods
   stopPanelResize(): void  [private]
   syncActiveLayoutState(): void  [private]
   validateMoveTarget(payload: MoveElementPayload): boolean  [private]
+  waitForRunningSaves(): Promise<void>  [private]
   whileElementOperationPending(pending: PendingElementOperation, run: () => Promise<void>): Promise<void>  [private]
   writeElementPropertyValue(element: ContentElementNode, propertyKey: string, value: unknown): void  [private]
 

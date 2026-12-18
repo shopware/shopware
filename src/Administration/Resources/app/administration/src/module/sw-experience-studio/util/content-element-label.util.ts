@@ -2,9 +2,11 @@ import type {
     ContentSystemElementTypeProperty,
     ContentSystemElementTypeSpecification,
 } from 'src/core/service/api/content-system-element-type.api.service';
+import type { ContentSystemInlineMappingToken } from 'src/core/service/api/content-system-mapping-candidate.api.service';
 import type { ContentElementNode } from 'src/core/service/content-element.types';
-import { anchorLanguageId, getPropertyControlType } from './element-settings.util';
+import { getPropertyControlType, resolveTranslatableEntry } from './element-settings.util';
 import type { MappingScope } from './element-mapping.util';
+import { replaceInlineMappingTokens } from './inline-mapping.util';
 
 type LabelledElementType = Pick<ContentSystemElementTypeSpecification, 'properties' | 'previewProperty'>;
 
@@ -33,19 +35,15 @@ export type ContentElementLabelSegment = { kind: 'text'; text: string } | { kind
 type MappingLabelResolver = (path: string, scope: MappingScope) => string;
 
 /**
- * Display-only copy of the server's `InlineMappingTokenParser` pattern. It decides nothing but how a label reads:
- * the server alone judges and expands tokens.
- */
-const INLINE_MAPPING_TOKEN_PATTERN = /\{\{\s*map:(item@)?([^{}]*?)\s*\}\}/g;
-
-/**
  * Names an element instance in editor UIs: the content of the type's preview property, else an authored name,
- * else `fallback`. Inline mapping tokens of an inline-mappable preview property become mapping segments named by
- * `resolveMappingLabel` from their path and scope, by their path without it. Every segment text is plain text from
- * untrusted author content, so render it as text or escape it.
+ * else `fallback`. Every segment text is plain text from untrusted author content, so render it as text or escape it.
  *
- * A translatable value is read like the storefront serves it, the selected language before the system language,
- * and a value in no valid stored shape counts as missing instead of failing the render.
+ * `tokens` are the spans in the text of `getInlineMappingPreviewText`, parsed by the server or provisional until it
+ * answers; without them that text stays as authored. Like in the storefront, a valid token is replaced, here by a mapping segment named by
+ * `resolveMappingLabel` from its path and scope or else by its path, a malformed token is removed, and a token inside markup stays text.
+ *
+ * A translatable value is read like the storefront serves it, along `languageIdChain` from the selected language on.
+ * A translatable value in no valid stored shape throws, see `resolveTranslatableEntry`.
  *
  * @private
  * @sw-package discovery
@@ -53,22 +51,27 @@ const INLINE_MAPPING_TOKEN_PATTERN = /\{\{\s*map:(item@)?([^{}]*?)\s*\}\}/g;
 export function getContentElementLabelSegments(
     element: ContentElementNode,
     elementType: LabelledElementType | null | undefined,
-    languageId: string,
+    languageIdChain: string[],
     {
         fallback,
         resolveMappingLabel = (path) => path,
-    }: { fallback?: string; resolveMappingLabel?: MappingLabelResolver } = {},
+        tokens = [],
+    }: {
+        fallback?: string;
+        resolveMappingLabel?: MappingLabelResolver;
+        tokens?: ContentSystemInlineMappingToken[];
+    } = {},
 ): ContentElementLabelSegment[] {
-    const properties = element.properties ?? {};
-    const declaredProperties = elementType?.properties;
-    const resolve = (key: string): unknown =>
-        declaredProperties?.[key]?.translatable === true ? servedEntry(properties[key], languageId) : properties[key];
-
     if (elementType?.previewProperty) {
-        const preview = resolve(elementType.previewProperty);
+        const preview = servedValue(element, elementType, languageIdChain, elementType.previewProperty);
         const previewSegments =
             typeof preview === 'string'
-                ? toPreviewSegments(preview, declaredProperties?.[elementType.previewProperty], resolveMappingLabel)
+                ? toPreviewSegments(
+                      preview,
+                      elementType.properties?.[elementType.previewProperty],
+                      tokens,
+                      resolveMappingLabel,
+                  )
                 : [];
 
         if (previewSegments.length > 0) {
@@ -80,10 +83,10 @@ export function getContentElementLabelSegments(
         'name',
         'label',
         'title',
-    ];
+    ].filter((key) => key !== elementType?.previewProperty);
 
     for (const key of nameKeys) {
-        const candidate = resolve(key);
+        const candidate = servedValue(element, elementType, languageIdChain, key);
 
         if (typeof candidate === 'string' && candidate.trim() !== '') {
             return [{ kind: 'text', text: candidate }];
@@ -94,17 +97,48 @@ export function getContentElementLabelSegments(
 }
 
 /**
- * The entry of a language map the storefront would serve: an entry for the selected language wins even when it is
- * empty, only a missing one falls back to the system language. The parent language in between is not known here.
+ * The preview text whose inline mapping tokens only the server can tell, or `null` when it holds none.
+ * A translatable value in no valid stored shape throws, see `resolveTranslatableEntry`.
+ *
+ * @private
+ * @sw-package discovery
  */
-function servedEntry(languageMap: unknown, languageId: string): unknown {
-    if (typeof languageMap !== 'object' || languageMap === null) {
-        return undefined;
+export function getInlineMappingPreviewText(
+    element: ContentElementNode,
+    elementType: LabelledElementType | null | undefined,
+    languageIdChain: string[],
+): string | null {
+    const previewProperty = elementType?.previewProperty;
+
+    if (!previewProperty || !elementType.properties?.[previewProperty]?.inlineMappable) {
+        return null;
     }
 
-    const entries = languageMap as Record<string, unknown>;
+    const preview = servedValue(element, elementType, languageIdChain, previewProperty);
 
-    return Object.hasOwn(entries, languageId) ? entries[languageId] : entries[anchorLanguageId()];
+    return typeof preview === 'string' && preview.includes('{{') && preview.includes('map:') ? preview : null;
+}
+
+/** The authored value of a property as the storefront serves it, read along the languages when it is translatable. */
+function servedValue(
+    element: ContentElementNode,
+    elementType: LabelledElementType | null | undefined,
+    languageIdChain: string[],
+    key: string,
+): unknown {
+    const value = element.properties?.[key];
+
+    return elementType?.properties?.[key]?.translatable === true ? servedEntry(value, languageIdChain) : value;
+}
+
+/**
+ * The entry of a language map the storefront would serve: the first one present along the chain.
+ * A present entry wins even when it is empty.
+ */
+function servedEntry(value: unknown, languageIdChain: string[]): unknown {
+    return languageIdChain
+        .map((languageId) => resolveTranslatableEntry(value, languageId))
+        .find((entry) => entry !== undefined);
 }
 
 /** Whether the stored value of a string property is HTML: it is edited as rich text or rendered as such. */
@@ -116,40 +150,63 @@ function holdsHtml(property: ContentSystemElementTypeProperty | undefined): bool
 function toPreviewSegments(
     value: string,
     property: ContentSystemElementTypeProperty | undefined,
+    tokens: ContentSystemInlineMappingToken[],
     resolveMappingLabel: MappingLabelResolver,
 ): ContentElementLabelSegment[] {
-    const text = holdsHtml(property) ? htmlToText(value) : value.trimStart().slice(0, PREVIEW_TEXT_MAX_LENGTH);
-    const line = text.replace(/\s+/g, ' ').trim();
     const segments: ContentElementLabelSegment[] =
-        property?.inlineMappable === true
-            ? splitMappingTokens(line, resolveMappingLabel)
+        property?.inlineMappable === true && tokens.length > 0
+            ? toMappedSegments(value, tokens, resolveMappingLabel)
             : [
-                  { kind: 'text', text: line },
+                  { kind: 'text', text: toLine(value, property) },
               ];
 
     return capSegments(segments.filter((segment) => segment.text !== ''));
 }
 
-function splitMappingTokens(line: string, resolveMappingLabel: MappingLabelResolver): ContentElementLabelSegment[] {
-    const segments: ContentElementLabelSegment[] = [];
-    let cursor = 0;
+function toLine(value: string, property: ContentSystemElementTypeProperty | undefined): string {
+    const text = holdsHtml(property) ? htmlToText(value) : value.trimStart().slice(0, PREVIEW_TEXT_MAX_LENGTH);
 
-    for (const match of line.matchAll(INLINE_MAPPING_TOKEN_PATTERN)) {
-        const path = match[2];
+    return collapseWhitespace(text);
+}
 
-        // A token without a path maps nothing, so it stays the text the author typed.
-        if (path.trim() === '') {
-            continue;
+function collapseWhitespace(text: string): string {
+    return text.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Applies the token spans to the raw HTML, where the server reports them, and splits the resulting line at the valid
+ * tokens. A text marker carries each of them through the HTML parser: unlike an element it cannot change the document
+ * where the browser and the server disagree about markup, and the id created here cannot occur in the authored text.
+ */
+function toMappedSegments(
+    html: string,
+    tokens: ContentSystemInlineMappingToken[],
+    resolveMappingLabel: MappingLabelResolver,
+): ContentElementLabelSegment[] {
+    const markerId = Shopware.Utils.createId();
+    const markedHtml = replaceInlineMappingTokens(html, tokens, (token, index) => {
+        if (token.malformed) {
+            return '';
         }
 
-        segments.push({ kind: 'text', text: line.slice(cursor, match.index) });
-        segments.push({ kind: 'mapping', text: resolveMappingLabel(path, match[1] === undefined ? 'root' : 'item') });
-        cursor = match.index + match[0].length;
-    }
+        return token.insideMarkup ? token.match : `{{${markerId}:${index}}}`;
+    });
 
-    segments.push({ kind: 'text', text: line.slice(cursor) });
+    // Splitting at a capturing pattern puts the captured token index between the texts.
+    return collapseWhitespace(htmlToText(markedHtml))
+        .split(new RegExp(`\\{\\{${markerId}:(\\d+)\\}\\}`))
+        .map((part, position) =>
+            position % 2 === 0
+                ? { kind: 'text', text: part }
+                : { kind: 'mapping', text: mappingLabel(tokens[Number(part)], resolveMappingLabel) },
+        );
+}
 
-    return segments;
+/** Names a mapping by its path when its label is blank, so no mapping disappears from the line. */
+function mappingLabel({ path, scope }: ContentSystemInlineMappingToken, resolveMappingLabel: MappingLabelResolver): string {
+    const label = resolveMappingLabel(path, scope);
+
+    return label.trim() === '' ? path : label;
 }
 
 /** Caps the visible characters of all segments together, cutting between characters and ending in an ellipsis. */
@@ -204,7 +261,8 @@ function htmlToText(html: string): string {
     let previousTextBlock: Element | null = null;
     // Whitespace never follows whitespace, so empty blocks and line breaks cannot use up the bound either.
     const append = (piece: string): void => {
-        const collapsed = piece.slice(0, PREVIEW_TEXT_MAX_LENGTH).replace(/\s+/g, ' ');
+        // Collapsed first, so the bound cannot cut a token marker behind a run of whitespace within the visible label.
+        const collapsed = piece.replace(/\s+/g, ' ').slice(0, PREVIEW_TEXT_MAX_LENGTH);
 
         text += text === '' || text.endsWith(' ') ? collapsed.trimStart() : collapsed;
     };

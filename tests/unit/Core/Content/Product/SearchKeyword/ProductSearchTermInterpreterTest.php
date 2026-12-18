@@ -147,7 +147,7 @@ class ProductSearchTermInterpreterTest extends TestCase
         $term = 'search';
         $keywordLoader = static::createMock(KeywordLoader::class);
         $keywordLoader->expects($this->once())->method('fetch')
-            ->willReturn(array_map(static fn (int $index) => [\sprintf('keyword-%02d', $index), '1'], range(1, 12)));
+            ->willReturn(array_map(static fn (int $index): array => [\sprintf('keyword-%02d', $index), '1'], range(1, 12)));
 
         $configLoader = static::createStub(SearchConfigLoader::class);
         $configLoader->method('load')->willReturn([['min_search_length' => 3, 'excluded_terms' => []]]);

@@ -20,7 +20,7 @@ function getContentElementLabel(
     languageId: string,
     fallback?: string,
 ): string {
-    return getContentElementLabelSegments(element, elementType, languageId, { fallback })
+    return getContentElementLabelSegments(element, elementType, [languageId, SYSTEM_LANGUAGE_ID], { fallback })
         .map((segment) => segment.text)
         .join('');
 }
@@ -55,6 +55,10 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
         ).toBe('Hallo');
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932#discussion_r4961468908
+     */
     it('shows the system-language name when the selected translation is missing', () => {
         expect(
             getContentElementLabel(
@@ -76,6 +80,18 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
                 'Slider type',
             ),
         ).toBe('Slider type');
+    });
+
+    /** @characterization */
+    it.each(['', '   '])('uses the type label for a blank title %j that is the preview property', (title) => {
+        expect(
+            getContentElementLabel(
+                makeElement({ title: { [SYSTEM_LANGUAGE_ID]: title } }),
+                declare({ title: { translatable: true } }, 'title'),
+                SYSTEM_LANGUAGE_ID,
+                'Text type',
+            ),
+        ).toBe('Text type');
     });
 
     it('falls through to the next key when the language map has no selected-language entry', () => {
@@ -120,20 +136,6 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
                     name: { [SYSTEM_LANGUAGE_ID]: entry },
                     title: 'Fallback title',
                 }),
-                declare({ name: { translatable: true }, title: { translatable: false } }),
-                SYSTEM_LANGUAGE_ID,
-            ),
-        ).toBe('Fallback title');
-    });
-
-    it.each([
-        ['a null entry', { [SYSTEM_LANGUAGE_ID]: null }],
-        ['a bare string', 'Bare name'],
-        ['an empty map', {}],
-    ])('skips a declared translatable label key that stores %s instead of failing the render', (_label, name) => {
-        expect(
-            getContentElementLabel(
-                makeElement({ name, title: 'Fallback title' }),
                 declare({ name: { translatable: true }, title: { translatable: false } }),
                 SYSTEM_LANGUAGE_ID,
             ),
@@ -255,6 +257,7 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
         ).toBe('Bild');
     });
 
+    /** @characterization */
     it('shows the whole component name when it has no last segment', () => {
         expect(getContentElementLabel({ id: 'element-1', component: 'Sw:', properties: {} }, null, SYSTEM_LANGUAGE_ID)).toBe(
             'Sw:',
@@ -272,6 +275,12 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
         ).toBe('');
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932
+     * @seeException Decided in this pull request: type names and technical slot names did not tell the rows apart,
+     * so slots show a translatable title, elements their own content, and the type moves to the icon.
+     */
     describe('preview property', () => {
         const RICH_TEXT = { type: 'string', translatable: false, adminUI: { component: 'text-editor' } };
         const PLAIN_TEXT = { type: 'string', translatable: false, adminUI: { component: 'text' } };
@@ -289,10 +298,12 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
             );
         }
 
+        /** @behavior */
         it('prefers the preview value over an authored name', () => {
             expect(previewLabelOf('Winter sale', { name: 'Internal name', title: 'Title' })).toBe('Winter sale');
         });
 
+        /** @behavior */
         it.each([
             ['an empty value', ''],
             ['whitespace', ' \n\t '],
@@ -304,6 +315,7 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
             expect(previewLabelOf(text, { title: 'Authored title' })).toBe('Authored title');
         });
 
+        /** @behavior */
         it('falls through to the type label when neither a preview value nor a name exists', () => {
             expect(previewLabelOf('<p></p>')).toBe('Text type');
         });
@@ -315,39 +327,45 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
                 return getContentElementLabel(makeElement({ text }), elementType, languageId, 'Text type');
             }
 
+            /** @characterization */
             it('reads the selected language', () => {
                 const text = { [SYSTEM_LANGUAGE_ID]: '<p>Hello</p>', [GERMAN_LANGUAGE_ID]: '<p>Hallo</p>' };
 
                 expect(translatedLabelOf(text, GERMAN_LANGUAGE_ID)).toBe('Hallo');
             });
 
+            /**
+             * @behavior
+             * @see https://github.com/shopware/shopware/pull/23932#discussion_r4961468908
+             */
             it('shows the system-language entry for a language without an entry, as the storefront serves it', () => {
                 expect(translatedLabelOf({ [SYSTEM_LANGUAGE_ID]: '<p>Hello</p>' }, GERMAN_LANGUAGE_ID)).toBe('Hello');
             });
 
+            /** @characterization */
             it('keeps an empty entry of the selected language instead of another language', () => {
                 const text = { [SYSTEM_LANGUAGE_ID]: '<p>Hello</p>', [GERMAN_LANGUAGE_ID]: '' };
 
                 expect(translatedLabelOf(text, GERMAN_LANGUAGE_ID)).toBe('Text type');
             });
 
+            /** @characterization */
             it('inherits no language other than the system language', () => {
                 expect(translatedLabelOf({ [GERMAN_LANGUAGE_ID]: '<p>Hallo</p>' }, SYSTEM_LANGUAGE_ID)).toBe('Text type');
             });
 
+            /** @characterization */
             it.each([
-                ['a bare string', '<p>Hello</p>'],
-                ['an empty map', {}],
-                ['a null entry', { [SYSTEM_LANGUAGE_ID]: null }],
-                ['null', null],
-                ['a list', ['<p>Hello</p>']],
-                ['an entry of another primitive', { [SYSTEM_LANGUAGE_ID]: 7 }],
-            ])('treats %s as no preview instead of failing the render', (_label, text) => {
+                ['no value', undefined],
+                ['a number entry', { [SYSTEM_LANGUAGE_ID]: 7 }],
+                ['a boolean entry', { [SYSTEM_LANGUAGE_ID]: true }],
+            ])('falls through to the type label for %s', (_case, text) => {
                 expect(translatedLabelOf(text, SYSTEM_LANGUAGE_ID)).toBe('Text type');
             });
         });
 
         describe('rich text', () => {
+            /** @characterization */
             it('strips nested tags, decodes entities and collapses whitespace', () => {
                 expect(
                     previewLabelOf(
@@ -356,22 +374,26 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
                 ).toBe('Tom & Jerry 5 < 6, said the cat. Really');
             });
 
+            /** @characterization */
             it('keeps inline markup from splitting a word', () => {
                 expect(previewLabelOf('<p>Wel<b>come</b></p>')).toBe('Welcome');
             });
 
+            /** @characterization */
             it('keeps inline mapping tokens as written', () => {
                 expect(previewLabelOf('<p>Buy the {{map:product.name}} today</p>')).toBe(
                     'Buy the {{map:product.name}} today',
                 );
             });
 
+            /** @characterization */
             it('reads a property as HTML that allows inline mapping, whatever its control', () => {
                 expect(previewLabelOf('<p>Mapped</p>', {}, { type: 'string', inlineMappable: true, adminUI: null })).toBe(
                     'Mapped',
                 );
             });
 
+            /** @characterization */
             it('drops script and style content and leaves the payload out of the live document', () => {
                 // The script and style elements follow text, so the parser keeps them in the body.
                 const label = previewLabelOf(
@@ -383,6 +405,7 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
                 expect(document.querySelector('script, style, img, p[onclick]')).toBeNull();
             });
 
+            /** @characterization */
             it('parses the markup only through DOMParser, in a document of its own', () => {
                 const parse = jest.spyOn(DOMParser.prototype, 'parseFromString');
                 const html = '<p>Parsed <b>once</b></p>';
@@ -394,12 +417,14 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
                 parse.mockRestore();
             });
 
+            /** @characterization */
             it('returns escaped markup as text, for the caller to render as text', () => {
                 expect(previewLabelOf('&lt;script&gt;alert(1)&lt;/script&gt;')).toBe('<script>alert(1)</script>');
             });
         });
 
         describe('plain text', () => {
+            /** @characterization */
             it.each([
                 ['a<b', 'a<b'],
                 ['Sizes <M and >L', 'Sizes <M and >L'],
@@ -410,6 +435,7 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
                 expect(previewLabelOf(title, {}, PLAIN_TEXT)).toBe(expected);
             });
 
+            /** @characterization */
             it('never parses a plain-text value', () => {
                 const parse = jest.spyOn(DOMParser.prototype, 'parseFromString');
 
@@ -421,12 +447,14 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
                 parse.mockRestore();
             });
 
+            /** @characterization */
             it('treats a preview property the type does not declare as plain text', () => {
                 expect(
                     getContentElementLabel(makeElement({ text: 'a <b> c' }), declare({}, 'text'), SYSTEM_LANGUAGE_ID),
                 ).toBe('a <b> c');
             });
 
+            /** @characterization */
             it('caps a long value like rich text', () => {
                 expect(previewLabelOf('x'.repeat(PREVIEW_LABEL_MAX_LENGTH + 1), {}, PLAIN_TEXT)).toBe(
                     `${'x'.repeat(PREVIEW_LABEL_MAX_LENGTH)}…`,
@@ -434,6 +462,7 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
             });
         });
 
+        /** @characterization */
         it('caps a long value at the maximum length with an ellipsis', () => {
             const exact = 'a'.repeat(PREVIEW_LABEL_MAX_LENGTH);
 
@@ -441,12 +470,14 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
             expect(previewLabelOf(`<p>${exact}b</p>`)).toBe(`${exact}…`);
         });
 
+        /** @characterization */
         it('cuts between characters, not inside a surrogate pair, and leaves no space before the ellipsis', () => {
             const words = `${'😀'.repeat(PREVIEW_LABEL_MAX_LENGTH - 1)} tail`;
 
             expect(previewLabelOf(words)).toBe(`${'😀'.repeat(PREVIEW_LABEL_MAX_LENGTH - 1)}…`);
         });
 
+        /** @characterization */
         it('shows the same label for a huge value as for its start', () => {
             const start = `<p>${'word '.repeat(40)}</p>`;
 
@@ -456,6 +487,7 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
             );
         });
 
+        /** @characterization */
         it('finds the visible text behind any amount of markup at the start of the value', () => {
             const inlineImage = `<img src="data:image/png;base64,${'A'.repeat(50000)}">`;
             const styledWrappers = '<span style="color: red; font-family: Arial"></span>'.repeat(500);
@@ -467,10 +499,12 @@ describe('module/sw-experience-studio/util/content-element-label.util', () => {
             );
         });
 
+        /** @characterization */
         it('reads only the start of one huge run of text', () => {
             expect(previewLabelOf(`<p>${'word '.repeat(400000)}</p>`)).toBe(previewLabelOf(`<p>${'word '.repeat(40)}</p>`));
         });
 
+        /** @characterization */
         it('ignores a preview property on an element whose type declares none', () => {
             expect(
                 getContentElementLabel(

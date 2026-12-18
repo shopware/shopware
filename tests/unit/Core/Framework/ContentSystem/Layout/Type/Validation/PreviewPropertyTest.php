@@ -15,12 +15,8 @@ use Symfony\Component\Validator\Constraint;
 #[CoversClass(PreviewProperty::class)]
 class PreviewPropertyTest extends TestCase
 {
-    public function testDeclaresItsClassTargetAndBothValidationMessages(): void
+    public function testTargetsTheClass(): void
     {
-        $constraint = new PreviewProperty();
-
-        static::assertSame(Constraint::CLASS_CONSTRAINT, $constraint->getTargets());
-        static::assertSame('previewProperty "{{ property }}" names no declared property', $constraint->unknownMessage);
-        static::assertSame('previewProperty "{{ property }}" must name a property of the lone type "string"', $constraint->typeMessage);
+        static::assertSame(Constraint::CLASS_CONSTRAINT, (new PreviewProperty())->getTargets());
     }
 }

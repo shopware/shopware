@@ -5,6 +5,8 @@ namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Binding;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Media\MediaEntity;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\ContentSystem\Binding\DefaultBindingSpecificationSynthesizer;
 use Shopware\Core\Framework\ContentSystem\Binding\Loader\YamlBindingSpecificationLoader;
 use Shopware\Core\Framework\ContentSystem\Binding\Serialization\BindingSpecificationCanonicalizer;
@@ -16,7 +18,6 @@ use Shopware\Core\Framework\ContentSystem\Layout\Type\Loader\ElementTypeNameReso
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Component\Yaml\Yaml;
 
@@ -29,6 +30,22 @@ class TypeConsistentBindingSpecificationValidationTest extends TestCase
     use IntegrationTestBehaviour;
 
     private const ID = 'binding';
+
+    private Filesystem $filesystem;
+
+    private string $directory;
+
+    protected function setUp(): void
+    {
+        $this->filesystem = new Filesystem();
+        $this->directory = sys_get_temp_dir() . '/' . uniqid('content-system-binding-spec-test-', true);
+        $this->filesystem->mkdir($this->directory . '/media');
+    }
+
+    protected function tearDown(): void
+    {
+        $this->filesystem->remove($this->directory);
+    }
 
     #[TestDox('accepts a binding whose resolves/inputs are consistent with the declared element type')]
     public function testValidBindingProducesNoViolations(): void
@@ -168,45 +185,35 @@ class TypeConsistentBindingSpecificationValidationTest extends TestCase
     #[TestDox('surfaces the produced-type mismatch through the YAML load path as a server-side load failure')]
     public function testLoadPathThrowsForProducedTypeMismatch(): void
     {
-        $directory = sys_get_temp_dir() . '/' . uniqid('content-system-binding-spec-test-', true);
-        $filesystem = new Filesystem();
-        $filesystem->mkdir($directory . '/media');
-
-        try {
-            // The type is implicit: media/image.yaml under prefix Sw resolves to the registered Sw:Media:Image,
-            // whose "media" reference is a MediaEntity, so the entity loader producing a ProductEntity is a
-            // produced-type mismatch caught at load time.
-            file_put_contents($directory . '/media/image.yaml', Yaml::dump([
-                'bindings' => [
-                    'image-binding' => [
-                        'label' => 'Image binding',
-                        'resolves' => [
-                            'media' => ['loader' => 'entity', 'config' => ['entity' => 'product', 'property' => 'mediaId']],
-                        ],
+        // The type is implicit: media/image.yaml under prefix Sw resolves to the registered Sw:Media:Image,
+        // whose "media" reference is a MediaEntity, so the entity loader producing a ProductEntity is a
+        // produced-type mismatch caught at load time.
+        $this->filesystem->dumpFile($this->directory . '/media/image.yaml', Yaml::dump([
+            'bindings' => [
+                'image-binding' => [
+                    'label' => 'Image binding',
+                    'resolves' => [
+                        'media' => ['loader' => 'entity', 'config' => ['entity' => 'product', 'property' => 'mediaId']],
                     ],
                 ],
-            ], 6));
+            ],
+        ], 6));
+        $loader = new YamlBindingSpecificationLoader(
+            [],
+            new ElementTypeNameResolver(),
+            new DefaultBindingSpecificationSynthesizer(),
+            new BindingSpecificationSerializer(),
+            $this->canonicalizer(),
+            $this->validator(),
+        );
 
-            $loader = new YamlBindingSpecificationLoader(
-                [],
-                new ElementTypeNameResolver(),
-                new DefaultBindingSpecificationSynthesizer(),
-                new BindingSpecificationSerializer(),
-                $this->canonicalizer(),
-                $this->validator(),
-            );
+        $this->expectExceptionObject(ContentSystemException::bindingSpecificationLoadFailed(
+            $this->directory,
+            'bindings[image-binding].resolves[media]: resolves entry "media" loader produces "' . SalesChannelProductEntity::class
+            . '", which is not assignable to the declared property type "' . MediaEntity::class . '"',
+        ));
 
-            try {
-                $loader->loadDtosFromTypeDirectory($directory, 'test', 'Sw');
-                static::fail('Expected the loader to reject the produced-type mismatch.');
-            } catch (ContentSystemException $exception) {
-                static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getStatusCode());
-                static::assertSame(ContentSystemException::BINDING_SPECIFICATION_LOAD_FAILED, $exception->getErrorCode());
-                static::assertStringContainsString('resolves[media]', $exception->getMessage());
-            }
-        } finally {
-            $filesystem->remove($directory);
-        }
+        $loader->loadDtosFromTypeDirectory($this->directory, 'test', 'Sw');
     }
 
     private function validator(): ValidatorInterface

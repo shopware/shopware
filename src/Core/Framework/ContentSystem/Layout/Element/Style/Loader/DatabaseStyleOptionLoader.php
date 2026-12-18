@@ -91,7 +91,7 @@ class DatabaseStyleOptionLoader extends AbstractContentSystemStyleOptionLoader
         }
 
         return array_map(
-            static fn (ResolvedStyleOptionSpecificationDto $resolvedDto) => $resolvedDto->toSpecification(),
+            static fn (ResolvedStyleOptionSpecificationDto $resolvedDto): StyleOptionSpecification => $resolvedDto->toSpecification(),
             $resolved,
         );
     }

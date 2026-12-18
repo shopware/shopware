@@ -1,8 +1,18 @@
 import type { ContentSystemInlineMappingParseResponse } from 'src/core/service/api/content-system-mapping-candidate.api.service';
 import { mount } from '@vue/test-utils';
 import inlineTextFieldComponent from './index';
+import { resetInlineMappingParses } from './index.spec/isolated-inline-mapping-parse';
+
+jest.mock(
+    '../../util/inline-mapping-parse.util',
+    () =>
+        jest.requireActual<{ isolatedInlineMappingParseUtil: object }>('./index.spec/isolated-inline-mapping-parse')
+            .isolatedInlineMappingParseUtil,
+);
 
 describe('module/sw-experience-studio/component/sw-experience-studio-inline-text-field - editor initialization', () => {
+    beforeEach(resetInlineMappingParses);
+
     let wrapper: ReturnType<typeof mount> | null = null;
     afterEach(() => {
         wrapper?.unmount();

@@ -885,6 +885,97 @@ class ContentSystemExceptionTest extends TestCase
             'Content layout "layout-1" went live as revision "revision-1" since draft "draft-1" was opened; publishing it would replace that state unseen. Open a new draft from the live revision.',
         ];
 
+        yield 'layout label not found' => [
+            ContentSystemException::layoutLabelNotFound('0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e'),
+            Response::HTTP_NOT_FOUND,
+            'CONTENT_SYSTEM__LAYOUT_LABEL_NOT_FOUND',
+            'The label with the id "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e" does not exist.',
+        ];
+
+        yield 'layout name not unique' => [
+            ContentSystemException::layoutNameNotUnique('Winter sale'),
+            Response::HTTP_CONFLICT,
+            'CONTENT_SYSTEM__LAYOUT_NAME_NOT_UNIQUE',
+            'A layout with the name "Winter sale" exists already.',
+        ];
+
+        yield 'layout label name not unique' => [
+            ContentSystemException::layoutLabelNameNotUnique('Legal'),
+            Response::HTTP_CONFLICT,
+            'CONTENT_SYSTEM__LAYOUT_LABEL_NAME_NOT_UNIQUE',
+            'A label with the name "Legal" exists already.',
+        ];
+
+        yield 'saved view of the layout overview not found' => [
+            ContentSystemException::layoutOverviewViewNotFound('view-1'),
+            Response::HTTP_NOT_FOUND,
+            'CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_NOT_FOUND',
+            'Saved view "view-1" of the layout overview was not found.',
+        ];
+
+        yield 'saved view of the layout overview not owned' => [
+            ContentSystemException::layoutOverviewViewNotOwned('view-1'),
+            Response::HTTP_FORBIDDEN,
+            'CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_NOT_OWNED',
+            'Saved view "view-1" of the layout overview can only be renamed, shared or deleted by the user who created it.',
+        ];
+
+        yield 'saved view of the layout overview without a user' => [
+            ContentSystemException::layoutOverviewViewRequiresUser(),
+            Response::HTTP_FORBIDDEN,
+            'CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_REQUIRES_USER',
+            'A saved view of the layout overview belongs to a user; this request is not made by a user.',
+        ];
+
+        yield 'query of the layout overview with an invalid value' => [
+            ContentSystemException::invalidLayoutOverviewQuery('labelIds.0', 'no id'),
+            Response::HTTP_BAD_REQUEST,
+            'CONTENT_SYSTEM__INVALID_LAYOUT_OVERVIEW_QUERY',
+            'The layout overview cannot list "labelIds.0" with the value "no id".',
+        ];
+
+        yield 'saved views of the layout overview at their limit' => [
+            ContentSystemException::layoutOverviewViewLimitReached(50),
+            Response::HTTP_CONFLICT,
+            'CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_LIMIT_REACHED',
+            'A user can save at most 50 views of the layout overview. Delete a view to save a new one.',
+        ];
+
+        yield 'saved view of the layout overview shared by a user who cannot change layouts' => [
+            ContentSystemException::layoutOverviewViewShareNotAllowed(),
+            Response::HTTP_FORBIDDEN,
+            'CONTENT_SYSTEM__LAYOUT_OVERVIEW_VIEW_SHARE_NOT_ALLOWED',
+            'Only a user who can change layouts can share a view of the layout overview. Save the view as a personal view.',
+        ];
+
+        yield 'default layout cannot be deleted' => [
+            ContentSystemException::layoutIsDefault('layout-1'),
+            Response::HTTP_CONFLICT,
+            'CONTENT_SYSTEM__LAYOUT_IS_DEFAULT',
+            'Default content layouts cannot be deleted: "layout-1". Make a different layout the default first.',
+        ];
+
+        yield 'several default layouts cannot be deleted, with the same code' => [
+            ContentSystemException::layoutIsDefault('layout-a', 'layout-b'),
+            Response::HTTP_CONFLICT,
+            'CONTENT_SYSTEM__LAYOUT_IS_DEFAULT',
+            'Default content layouts cannot be deleted: "layout-a, layout-b". Make a different layout the default first.',
+        ];
+
+        yield 'nothing can be assigned to the layout' => [
+            ContentSystemException::layoutNotAssignable('layout-1', 'landing_page'),
+            Response::HTTP_BAD_REQUEST,
+            'CONTENT_SYSTEM__LAYOUT_NOT_ASSIGNABLE',
+            'Content layout "layout-1" with the root source "landing_page" is no product or category template, so nothing can be assigned to it.',
+        ];
+
+        yield 'the layout cannot be a default' => [
+            ContentSystemException::layoutCannotBeDefault('layout-1', 'landing_page'),
+            Response::HTTP_BAD_REQUEST,
+            'CONTENT_SYSTEM__LAYOUT_CANNOT_BE_DEFAULT',
+            'Content layout "layout-1" with the root source "landing_page" is no product or category template, so it cannot be a default.',
+        ];
+
         yield 'layout version conflict' => [
             ContentSystemException::layoutVersionConflict('layout-1'),
             Response::HTTP_CONFLICT,
@@ -915,13 +1006,6 @@ class ContentSystemExceptionTest extends TestCase
             Response::HTTP_INTERNAL_SERVER_ERROR,
             'CONTENT_SYSTEM__ROOT_SOURCE_RESOLUTION_UNSUPPORTED',
             'is not registered and cannot be resolved',
-        ];
-
-        yield 'default content layout deletion' => [
-            ContentSystemException::defaultContentLayoutDeletion(['layout-a', 'layout-b']),
-            Response::HTTP_BAD_REQUEST,
-            'CONTENT_SYSTEM__DEFAULT_CONTENT_LAYOUT_DELETION',
-            'layout-a, layout-b',
         ];
 
         yield 'invalid field value range' => [

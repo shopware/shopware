@@ -11,6 +11,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutDraft;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
+use Shopware\Core\Framework\ContentSystem\Mutation\DraftMutationResult;
 use Shopware\Core\Framework\ContentSystem\Mutation\Op\RemoveElement;
 use Shopware\Core\Framework\ContentSystem\Mutation\PersistedLayoutMutator;
 use Shopware\Core\Framework\Context;
@@ -85,7 +86,7 @@ class PersistedDraftMutationTest extends TestCase
             $layoutId,
             $draft->id,
             ContentSystemException::LAYOUT_VERSION_CONFLICT,
-            fn () => $this->mutator->mutateDraft($layoutId, $draft->id, $draft->head, new RemoveElement('b'), $this->context),
+            fn (): DraftMutationResult => $this->mutator->mutateDraft($layoutId, $draft->id, $draft->head, new RemoveElement('b'), $this->context),
         );
     }
 
@@ -99,7 +100,7 @@ class PersistedDraftMutationTest extends TestCase
             $layoutId,
             $draft->id,
             ContentSystemException::MUTATION_TARGET_NOT_FOUND,
-            fn () => $this->mutator->mutateDraft($layoutId, $draft->id, $draft->head, new RemoveElement('unknown'), $this->context),
+            fn (): DraftMutationResult => $this->mutator->mutateDraft($layoutId, $draft->id, $draft->head, new RemoveElement('unknown'), $this->context),
         );
     }
 
@@ -117,7 +118,7 @@ class PersistedDraftMutationTest extends TestCase
             $layoutId,
             $draft->id,
             ContentSystemException::UNKNOWN_ROOT_SOURCE,
-            fn () => $this->mutator->mutateDraft($layoutId, $draft->id, $draft->head, new RemoveElement('a'), $this->context),
+            fn (): DraftMutationResult => $this->mutator->mutateDraft($layoutId, $draft->id, $draft->head, new RemoveElement('a'), $this->context),
         );
     }
 

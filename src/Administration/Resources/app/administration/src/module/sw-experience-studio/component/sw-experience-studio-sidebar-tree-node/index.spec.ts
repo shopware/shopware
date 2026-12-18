@@ -4,6 +4,7 @@ import { getContentElementLabelSegments } from '../../util/content-element-label
 
 jest.mock('../../util/content-element-label.util', () => ({
     getContentElementLabelSegments: jest.fn(),
+    getInlineMappingPreviewText: () => null,
 }));
 
 const SYSTEM_LANGUAGE_ID = '2fbb5fe2e29a4d70aa5854ce7ce3e20b';
@@ -21,7 +22,11 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         labelMock.mockReturnValue([{ kind: 'text', text: 'Label' }]);
     });
 
-    it('labels the node using its selected language and the Administration type-label fallback', () => {
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932#discussion_r4961468908
+     */
+    it('labels the node using its language chain and the Administration type-label fallback', () => {
         const headline = [{ kind: 'text', text: 'Headline' }];
         labelMock.mockReturnValue(headline);
         const contentElement = {
@@ -45,21 +50,27 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             computed.labelSegments.call({
                 contentElement,
                 elementTypeStore,
-                languageId: 'german',
+                languageIdChain: ['german', 'parent'],
                 typeLabel: 'Fließtext',
             }),
         ).toBe(headline);
-        expect(labelMock).toHaveBeenCalledWith(contentElement, textType, 'german', {
+        expect(labelMock).toHaveBeenCalledWith(contentElement, textType, ['german', 'parent'], {
             fallback: 'Fließtext',
             resolveMappingLabel: expect.any(Function) as unknown,
         });
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932
+     * @seeException Decided in this pull request: a raw mapping token in a row label tells an editor nothing,
+     * so the label shows the readable name of the mapped field from the catalogue.
+     */
     it('names the mapping tokens of the label through the mapping catalogue', () => {
         computed.labelSegments.call({
             contentElement: { id: 'element-1', component: 'Sw:Content:Text' },
             elementTypeStore: { getByName: () => null },
-            languageId: SYSTEM_LANGUAGE_ID,
+            languageIdChain: [SYSTEM_LANGUAGE_ID],
             typeLabel: 'Text',
             mappingCatalogues: { root: [{ path: 'product.name', label: 'mapping.productName' }], item: [] },
             $te: (key: string) => key === 'mapping.productName',
@@ -74,6 +85,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(resolveMappingLabel('category.name', 'root')).toBe('category.name');
     });
 
+    /** @characterization */
     it('reads the label segments as one plain text', () => {
         expect(
             computed.label.call({
@@ -94,11 +106,11 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         computed.labelSegments.call({
             contentElement,
             elementTypeStore: { getByName: () => null },
-            languageId: SYSTEM_LANGUAGE_ID,
+            languageIdChain: [SYSTEM_LANGUAGE_ID],
             typeLabel: undefined,
         });
 
-        expect(labelMock).toHaveBeenCalledWith(contentElement, null, SYSTEM_LANGUAGE_ID, {
+        expect(labelMock).toHaveBeenCalledWith(contentElement, null, [SYSTEM_LANGUAGE_ID], {
             fallback: undefined,
             resolveMappingLabel: expect.any(Function) as unknown,
         });
@@ -427,7 +439,6 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                     aside: [{ id: 'aside', component: 'content:text' }],
                 },
             },
-            collectSubtreeIds: methods.collectSubtreeIds,
             onDropElement: jest.fn(),
         }) as { data: { elementId: string; elementComponent: string; subtreeIds: string[] } };
 

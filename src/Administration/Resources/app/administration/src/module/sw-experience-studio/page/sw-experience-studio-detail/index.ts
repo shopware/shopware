@@ -94,6 +94,23 @@ const MUTATION_ERROR_SNIPPETS: Record<string, string> = {
 
 type WorkspaceAction = { type: 'open'; id: string } | { type: 'create'; name: string } | { type: 'delete'; id: string };
 
+// An action that waits for the merchant to save or discard the open layouts with unsaved changes.
+type PendingAction = WorkspaceAction | { type: 'leave'; to: string };
+
+// The routes of this page. A change between them keeps the page and its open layouts.
+const EDITOR_ROUTE_NAMES = [
+    'sw.experience.studio.editor',
+    'sw.experience.studio.workspace',
+    'sw.experience.studio.detail',
+];
+
+// The routes of the login, which a logout and the end of the session open. The session is over then, so the editor
+// can neither ask about unsaved changes nor save them, and must not keep the merchant from the login.
+const LOGIN_ROUTE_PREFIXES = [
+    'sw.login.',
+    'sw.inactivity.login.',
+];
+
 type Viewport = 'mobile' | 'tablet-landscape' | 'desktop' | 'custom';
 
 type LayoutMutationResult =
@@ -243,7 +260,8 @@ type ExperienceStudioDetailState = {
     workspaceName: string;
     managedWorkspace: ContentWorkspace | null;
     isDeleteWorkspaceModalOpen: boolean;
-    pendingWorkspaceAction: WorkspaceAction | null;
+    pendingWorkspaceAction: PendingAction | null;
+    isLeaveConfirmed: boolean;
     workspaceCanvasConfiguration: WorkspaceConfiguration | null;
     isRestoringWorkspace: boolean;
     isWorkspaceTransitioning: boolean;
@@ -258,6 +276,8 @@ type ExperienceStudioDetailState = {
         defaultLanguageId: string;
         languageIds: string[];
         languageNames: Record<string, string>;
+        /** May name a language outside `languageIds`: the storefront inherits from an unassigned or inactive parent too. */
+        languageParentIds: Record<string, string | null>;
     } | null;
     previewLanguageRequestSequence: number;
     isLayoutPickerOpen: boolean;
@@ -332,6 +352,7 @@ export default Shopware.Component.wrapComponentConfig({
             managedWorkspace: null,
             isDeleteWorkspaceModalOpen: false,
             pendingWorkspaceAction: null,
+            isLeaveConfirmed: false,
             workspaceCanvasConfiguration: null,
             isRestoringWorkspace: false,
             isWorkspaceTransitioning: false,
@@ -427,6 +448,17 @@ export default Shopware.Component.wrapComponentConfig({
         activeLanguageName(): string {
             const languageId = this.activeLanguageId;
             return this.previewLanguageContext?.languageNames[languageId] ?? '';
+        },
+
+        /** The languages the storefront reads a translatable value in, in order, as `ContextFactory` builds them. */
+        activeLanguageIdChain(): string[] {
+            const languageId = this.activeLanguageId;
+            const systemLanguageId = anchorLanguageId();
+            if (languageId === systemLanguageId) {
+                return [systemLanguageId];
+            }
+            const parentLanguageId = this.previewLanguageContext?.languageParentIds[languageId];
+            return parentLanguageId ? [languageId, parentLanguageId, systemLanguageId] : [languageId, systemLanguageId];
         },
 
         previewLanguageOptions(): Array<{ value: string; label: string }> {
@@ -784,10 +816,12 @@ export default Shopware.Component.wrapComponentConfig({
         this.pendingLinkedLayoutId = (this.$route.params.id as string | undefined) ?? null;
         void this.ensureLayoutTypesLoaded();
         const workspaceId = this.$route.params.workspaceId as string | undefined;
+        // The store still names the workspace of the previous visit, while this canvas is empty. A save until the
+        // workspace of the route is loaded, or after it failed to load, would remove all frames of that workspace.
+        this.workspaceStore.activate(null);
         if (workspaceId) {
             void this.openWorkspace(workspaceId);
         } else {
-            this.workspaceStore.activate(null);
             this.isWorkspacePickerOpen = true;
         }
         void this.loadElementTypes();
@@ -802,9 +836,14 @@ export default Shopware.Component.wrapComponentConfig({
         }
     },
 
-    beforeRouteLeave(_to: RouteLocationNormalized, _from: RouteLocationNormalized, next: NavigationGuardNext): void {
-        void this.scheduleWorkspaceSetup()
-            .then(() => this.workspaceStore.flush())
+    beforeRouteLeave(to: RouteLocationNormalized, _from: RouteLocationNormalized, next: NavigationGuardNext): void {
+        if (LOGIN_ROUTE_PREFIXES.some((prefix) => String(to.name).startsWith(prefix))) {
+            next();
+            return;
+        }
+
+        void this.mayLeaveEditor(to)
+            .then((mayLeave) => mayLeave && this.scheduleWorkspaceSetup().then(() => this.workspaceStore.flush()))
             .then(
                 (saved) => next(saved ? undefined : false),
                 () => next(false),
@@ -1010,6 +1049,9 @@ export default Shopware.Component.wrapComponentConfig({
                 defaultLanguageId: defaultLanguage.id,
                 languageIds: languages.map((language) => language.id),
                 languageNames: Object.fromEntries(languages.map((language) => [language.id, language.name] as const)),
+                languageParentIds: Object.fromEntries(
+                    languages.map((language) => [language.id, language.parentId ?? null] as const),
+                ),
             };
         },
 
@@ -1224,7 +1266,59 @@ export default Shopware.Component.wrapComponentConfig({
             if (save && !(await this.saveAllOpenLayouts())) {
                 return;
             }
+            if (action.type === 'leave') {
+                await this.leaveEditor(action.to);
+                return;
+            }
             await this.executeWorkspaceAction(action);
+        },
+
+        /**
+         * Asks the merchant to save or discard the open layouts with unsaved changes before the editor closes, like a
+         * switch of the workspace does. It asks only after a running save, so a click on Save right before the leave
+         * does not lead to a question about changes that the save stores.
+         */
+        async mayLeaveEditor(to: RouteLocationNormalized): Promise<boolean> {
+            if (this.isLeaveConfirmed || EDITOR_ROUTE_NAMES.includes(String(to.name))) {
+                return true;
+            }
+            await this.waitForRunningSaves();
+            await this.mutationQueue;
+            this.syncActiveLayoutState();
+            if (!this.openLayouts.some((item) => this.isLayoutDirty(item))) {
+                return true;
+            }
+            this.pendingWorkspaceAction = { type: 'leave', to: to.fullPath };
+            return false;
+        },
+
+        /** Resolves when no layout is saved any more. */
+        waitForRunningSaves(): Promise<void> {
+            const isSaving = () => this.isSavingAll || this.openLayouts.some((item) => item.isSaving);
+
+            if (!isSaving()) {
+                return Promise.resolve();
+            }
+
+            return new Promise((resolve) => {
+                const stop = this.$watch(isSaving, (saving: boolean) => {
+                    if (!saving) {
+                        stop();
+                        resolve();
+                    }
+                });
+            });
+        },
+
+        async leaveEditor(to: string): Promise<void> {
+            this.isWorkspaceTransitioning = true;
+            this.isLeaveConfirmed = true;
+            try {
+                await this.$router.push(to);
+            } finally {
+                this.isLeaveConfirmed = false;
+                this.isWorkspaceTransitioning = false;
+            }
         },
 
         cancelWorkspaceAction(): void {
@@ -1251,7 +1345,7 @@ export default Shopware.Component.wrapComponentConfig({
                     if (!deletingInactiveWorkspace) {
                         this.resetWorkspaceEditor();
                         this.workspaceCanvasConfiguration = createWorkspaceConfiguration();
-                        await this.$router.replace({ name: 'sw.experience.studio.index' });
+                        await this.$router.replace({ name: 'sw.experience.studio.editor' });
                     }
                     this.isWorkspacePickerOpen = true;
                 } else {

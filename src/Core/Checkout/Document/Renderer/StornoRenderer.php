@@ -5,6 +5,7 @@ namespace Shopware\Core\Checkout\Document\Renderer;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Document\DocumentException;
 use Shopware\Core\Checkout\Document\Event\DocumentOrderCriteriaEvent;
 use Shopware\Core\Checkout\Document\Event\StornoOrdersEvent;
@@ -23,7 +24,6 @@ use Shopware\Core\Framework\Deprecation\BCChange\ExperimentalReplacement;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('after-sales')]
@@ -50,8 +50,8 @@ final class StornoRenderer extends AbstractDocumentRenderer
         private readonly ReferenceInvoiceLoader $referenceInvoiceLoader,
         private readonly Connection $connection,
         private readonly DocumentFileRendererRegistry $fileRendererRegistry,
-        private readonly ValidatorInterface $validator,
         private readonly ClockInterface $clock,
+        private readonly IntraCommunityTaxResolver $intraCommunityTaxResolver,
     ) {
     }
 
@@ -66,7 +66,7 @@ final class StornoRenderer extends AbstractDocumentRenderer
 
         $template = '@Framework/documents/storno.html.twig';
 
-        $ids = \array_map(static fn (DocumentGenerateOperation $operation) => $operation->getOrderId(), $operations);
+        $ids = \array_map(static fn (DocumentGenerateOperation $operation): string => $operation->getOrderId(), $operations);
 
         if ($ids === []) {
             return $result;
@@ -138,10 +138,7 @@ final class StornoRenderer extends AbstractDocumentRenderer
                         'stornoNumber' => $number,
                         'invoiceNumber' => $referenceDocumentNumber,
                     ],
-                    'intraCommunityDelivery' => $this->isAllowIntraCommunityDelivery(
-                        $config->jsonSerialize(),
-                        $order,
-                    ) && $this->isValidVat($order, $this->validator),
+                    ...$this->intraCommunityTaxResolver->getDocumentNotes($order, $config->jsonSerialize()),
                 ]);
 
                 if ($operation->isStatic()) {
@@ -187,11 +184,12 @@ final class StornoRenderer extends AbstractDocumentRenderer
     {
         $orderId = $operation->getOrderId();
 
-        ['language_id' => $languageId] = $this->getOrdersLanguageId([$orderId], $versionId, $this->connection)[0];
+        $orderLanguage = $this->getOrdersLanguageId([$orderId], $versionId, $this->connection)[0]
+            ?? throw DocumentException::orderNotFound($orderId);
 
         // Get the order with the version from the reference invoice
         $versionContext = $context->createWithVersionId($versionId)->assign([
-            'languageIdChain' => array_values(array_unique(array_filter([$languageId, ...$context->getLanguageIdChain()]))),
+            'languageIdChain' => $this->getOrderLanguageIdChain($orderLanguage),
         ]);
 
         $criteria = OrderDocumentCriteriaFactory::create([$orderId], $rendererConfig->deepLinkCode, self::TYPE);

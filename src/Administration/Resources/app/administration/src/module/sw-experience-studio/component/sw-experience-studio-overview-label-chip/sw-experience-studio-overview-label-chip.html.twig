@@ -1,0 +1,14 @@
+{% block sw_experience_studio_overview_label_chip %}
+<span
+    v-if="dot"
+    class="sw-experience-studio-overview-label-chip sw-experience-studio-overview-label-chip--dot"
+    :class="colorClass"
+    aria-hidden="true"
+></span>
+<span
+    v-else
+    class="sw-experience-studio-overview-label-chip"
+    :class="[colorClass, { 'sw-experience-studio-overview-label-chip--medium': size === 'm' }]"
+    :title="name"
+>{{ name }}</span>
+{% endblock %}

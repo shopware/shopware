@@ -1,0 +1,28 @@
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "noEmit": true,
+        "allowImportingTsExtensions": true,
+        "erasableSyntaxOnly": true,
+        "verbatimModuleSyntax": true,
+        "lib": [
+            "ES2022",
+            "DOM",
+            "DOM.Iterable"
+        ],
+        "types": [
+            "node",
+            "vite/client"
+        ],
+        "strict": true,
+        "skipLibCheck": true
+    },
+    "include": [
+        "core/**/*.ts",
+        "cli/**/*.ts",
+        "reader/**/*.ts",
+        "reader/**/*.vue"
+    ]
+}

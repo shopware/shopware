@@ -16,6 +16,7 @@ use Shopware\Core\Framework\ContentSystem\Event\RenderedTreeFinalizationEvent;
 use Shopware\Core\Framework\ContentSystem\Layout\Codec\StoredElementCodec;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ContextDependencyAnalyzer;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\DataRequirement\DataRequirement;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
@@ -2048,7 +2049,7 @@ class ContentRouteRenderingTest extends TestCase
         static::assertInstanceOf(CategoryContentLayoutDefinition::class, $definition);
 
         return array_map(
-            static fn ($requirement): string => $requirement->key,
+            static fn (DataRequirement $requirement): string => $requirement->key,
             $definition->getPageDataRequirements(),
         );
     }

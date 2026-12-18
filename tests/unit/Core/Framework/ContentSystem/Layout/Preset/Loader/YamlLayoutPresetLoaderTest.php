@@ -11,10 +11,8 @@ use Shopware\Core\Framework\ContentSystem\Layout\Preset\Loader\LayoutPresetSourc
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Loader\YamlLayoutPresetLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Serialization\LayoutPresetSpecificationSerializer;
 use Shopware\Core\Framework\Log\Package;
-use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
-use Symfony\Component\Yaml\Yaml;
 
 /**
  * @internal
@@ -23,26 +21,12 @@ use Symfony\Component\Yaml\Yaml;
 #[CoversClass(YamlLayoutPresetLoader::class)]
 class YamlLayoutPresetLoaderTest extends TestCase
 {
-    private string $tempDir = '';
-
-    protected function setUp(): void
-    {
-        $this->tempDir = sys_get_temp_dir() . '/yaml-preset-loader-test-' . uniqid('', true);
-        (new Filesystem())->mkdir($this->tempDir);
-    }
-
-    protected function tearDown(): void
-    {
-        (new Filesystem())->remove($this->tempDir);
-    }
+    private const FIXTURES_DIR = __DIR__ . '/_fixtures';
 
     #[TestDox('derives each preset id from its filename and the source prefix')]
     public function testLoadDerivesIdsFromFilenames(): void
     {
-        $this->writePreset('text-block.yaml', ['name' => 'Text block', 'layout' => []]);
-        $this->writePreset('media.yaml', ['name' => 'Media', 'layout' => []]);
-
-        $loader = $this->loader([new LayoutPresetSourceDirectory('core', $this->tempDir, 'Sw')]);
+        $loader = $this->loader([new LayoutPresetSourceDirectory('core', self::FIXTURES_DIR . '/ids-from-filenames', 'Sw')]);
 
         $ids = array_keys($loader->load());
         sort($ids);
@@ -52,9 +36,7 @@ class YamlLayoutPresetLoaderTest extends TestCase
 
     public function testLoadsCategoryPriorityAndIllustration(): void
     {
-        $this->writePreset('text-block.yaml', ['name' => 'Text block', 'category' => 'content', 'priority' => 100, 'illustration' => 'preset-media-and-text', 'layout' => []]);
-
-        $dtos = $this->loader()->loadDtosFromDirectory($this->tempDir, 'core', 'Sw');
+        $dtos = $this->loader()->loadDtosFromDirectory(self::FIXTURES_DIR . '/category-priority-illustration', 'core', 'Sw');
 
         static::assertSame(['Sw:TextBlock'], array_keys($dtos));
         static::assertSame('content', $dtos['Sw:TextBlock']->category);
@@ -64,23 +46,19 @@ class YamlLayoutPresetLoaderTest extends TestCase
 
     public function testRejectsBlankCategory(): void
     {
-        $this->writePreset('text-block.yaml', ['name' => 'Text block', 'category' => '', 'layout' => []]);
-
-        $this->assertLoadFailsWith(ContentSystemException::LAYOUT_PRESETS_INVALID);
+        $this->assertLoadFailsWith(self::FIXTURES_DIR . '/blank-category', ContentSystemException::LAYOUT_PRESETS_INVALID);
     }
 
     #[TestDox('returns an empty array for a directory that does not exist')]
     public function testMissingDirectoryReturnsEmpty(): void
     {
-        static::assertSame([], $this->loader()->loadDtosFromDirectory($this->tempDir . '/nope', 'core', 'Sw'));
+        static::assertSame([], $this->loader()->loadDtosFromDirectory(self::FIXTURES_DIR . '/nope', 'core', 'Sw'));
     }
 
     #[TestDox('loads the validated dtos keyed by derived id without compiling')]
     public function testLoadDtosFromDirectory(): void
     {
-        $this->writePreset('text-block.yaml', ['name' => 'Text block', 'layout' => []]);
-
-        $dtos = $this->loader()->loadDtosFromDirectory($this->tempDir, 'core', 'Sw');
+        $dtos = $this->loader()->loadDtosFromDirectory(self::FIXTURES_DIR . '/single-preset', 'core', 'Sw');
 
         static::assertArrayHasKey('Sw:TextBlock', $dtos);
         static::assertSame('Text block', $dtos['Sw:TextBlock']->name);
@@ -89,24 +67,16 @@ class YamlLayoutPresetLoaderTest extends TestCase
     #[TestDox('throws when a yaml and yml file in the same directory resolve to the same id')]
     public function testDuplicateIdInDirectoryThrows(): void
     {
-        $this->writePreset('text-block.yaml', ['name' => 'A', 'layout' => []]);
-        $this->writePreset('text-block.yml', ['name' => 'B', 'layout' => []]);
-
         $this->expectExceptionObject(ContentSystemException::layoutPresetDuplicate('Sw:TextBlock'));
-        $this->loader()->loadDtosFromDirectory($this->tempDir, 'core', 'Sw');
+        $this->loader()->loadDtosFromDirectory(self::FIXTURES_DIR . '/duplicate-in-directory', 'core', 'Sw');
     }
 
     #[TestDox('throws when two directories provide the same preset id')]
     public function testDuplicateIdAcrossDirectoriesThrows(): void
     {
-        mkdir($this->tempDir . '/a');
-        mkdir($this->tempDir . '/b');
-        file_put_contents($this->tempDir . '/a/text-block.yaml', Yaml::dump(['name' => 'A', 'description' => 'A preset.', 'icon' => 'regular-circle', 'layout' => []]));
-        file_put_contents($this->tempDir . '/b/text-block.yaml', Yaml::dump(['name' => 'B', 'description' => 'A preset.', 'icon' => 'regular-circle', 'layout' => []]));
-
         $loader = $this->loader([
-            new LayoutPresetSourceDirectory('core', $this->tempDir . '/a', 'Sw'),
-            new LayoutPresetSourceDirectory('core', $this->tempDir . '/b', 'Sw'),
+            new LayoutPresetSourceDirectory('core', self::FIXTURES_DIR . '/duplicate-across-directories/a', 'Sw'),
+            new LayoutPresetSourceDirectory('core', self::FIXTURES_DIR . '/duplicate-across-directories/b', 'Sw'),
         ]);
 
         $this->expectExceptionObject(ContentSystemException::layoutPresetDuplicate('Sw:TextBlock'));
@@ -116,39 +86,31 @@ class YamlLayoutPresetLoaderTest extends TestCase
     #[TestDox('rejects a filename that is not kebab-case')]
     public function testInvalidFilenameThrows(): void
     {
-        $this->writePreset('Not_Kebab.yaml', ['name' => 'X', 'layout' => []]);
-
-        $this->assertLoadFailsWith(ContentSystemException::LAYOUT_PRESET_INVALID_FILENAME);
+        $this->assertLoadFailsWith(self::FIXTURES_DIR . '/invalid-filename', ContentSystemException::LAYOUT_PRESET_INVALID_FILENAME);
     }
 
     #[TestDox('reports a validation failure across the directory collection')]
     public function testInvalidPresetThrows(): void
     {
-        $this->writePreset('text-block.yaml', ['layout' => []]);
-
-        $this->assertLoadFailsWith(ContentSystemException::LAYOUT_PRESETS_INVALID);
+        $this->assertLoadFailsWith(self::FIXTURES_DIR . '/invalid-preset', ContentSystemException::LAYOUT_PRESETS_INVALID);
     }
 
     #[TestDox('rejects a layout that is not a list')]
     public function testNonListLayoutThrows(): void
     {
-        $this->writePreset('text-block.yaml', ['name' => 'Text block', 'layout' => ['not' => 'a list']]);
-
-        $this->assertLoadFailsWith(ContentSystemException::LAYOUT_PRESETS_INVALID);
+        $this->assertLoadFailsWith(self::FIXTURES_DIR . '/non-list-layout', ContentSystemException::LAYOUT_PRESETS_INVALID);
     }
 
     #[TestDox('fails hard on malformed YAML, naming the file')]
     public function testInvalidYamlThrows(): void
     {
-        (new Filesystem())->dumpFile($this->tempDir . '/broken.yaml', "name: [unclosed\n");
-
-        $this->assertLoadFailsWith(ContentSystemException::LAYOUT_PRESET_LOAD_FAILED);
+        $this->assertLoadFailsWith(self::FIXTURES_DIR . '/invalid-yaml', ContentSystemException::LAYOUT_PRESET_LOAD_FAILED);
     }
 
-    private function assertLoadFailsWith(string $errorCode): void
+    private function assertLoadFailsWith(string $directory, string $errorCode): void
     {
         try {
-            $this->loader()->loadDtosFromDirectory($this->tempDir, 'core', 'Sw');
+            $this->loader()->loadDtosFromDirectory($directory, 'core', 'Sw');
             static::fail('Expected a ContentSystemException.');
         } catch (ContentSystemException $e) {
             static::assertSame($errorCode, $e->getErrorCode());
@@ -171,13 +133,5 @@ class YamlLayoutPresetLoaderTest extends TestCase
     private function validator(): ValidatorInterface
     {
         return Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
-    }
-
-    /**
-     * @param array<string, mixed> $data
-     */
-    private function writePreset(string $file, array $data): void
-    {
-        (new Filesystem())->dumpFile($this->tempDir . '/' . $file, Yaml::dump($data + ['description' => 'A preset.', 'icon' => 'regular-circle']));
     }
 }

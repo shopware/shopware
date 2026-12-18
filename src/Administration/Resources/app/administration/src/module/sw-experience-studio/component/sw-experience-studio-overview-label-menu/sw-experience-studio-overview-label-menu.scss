@@ -1,0 +1,50 @@
+// The menu renders in a portal outside of the Overview.
+.sw-experience-studio-overview-label-menu {
+    &__labels {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    &__row {
+        display: flex;
+        align-items: center;
+        gap: var(--scale-size-8);
+        width: 100%;
+        min-width: 0;
+    }
+
+    &__name {
+        flex: 1;
+        overflow: hidden;
+        min-width: 0;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__state {
+        flex: none;
+    }
+
+    &__empty {
+        margin: 0;
+        padding: var(--scale-size-8) var(--scale-size-12);
+        color: var(--color-text-secondary-default);
+    }
+}
+
+// The search stays at the top and Create at the bottom; only the labels scroll between them. The menu is never higher
+// than the space the window has for it.
+.sw-experience-studio-overview-label-menu.mt-action-menu {
+    // Meteor has no size token for the height of the menu.
+    --sw-experience-studio-overview-label-menu-height: 360px;
+
+    display: flex;
+    flex-direction: column;
+    max-height:
+        min(
+            var(--sw-experience-studio-overview-label-menu-height),
+            var(--reka-dropdown-menu-content-available-height, var(--sw-experience-studio-overview-label-menu-height))
+        );
+}

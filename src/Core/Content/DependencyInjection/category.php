@@ -141,6 +141,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('event_dispatcher'),
             service('messenger.default_bus'),
             service(ProductIndexer::class),
+            service(EntityIndexerRegistry::class),
         ])
         // Must run before ProductIndexer so ProductCategoryDenormalizer can include parent category paths.
         ->tag('shopware.entity_indexer', ['priority' => 105]);

@@ -84,7 +84,7 @@ Presets declare their own top-level `category` and `priority` fields; see [Layou
 `meta.previewProperty` names the property whose value identifies one element of this type in editor UIs.
 The Administration structure tree shows that value instead of the type label.
 The tree strips HTML only for a preview property declared as rich text, which is one with `inlineMappable: true` or the `text-editor` control.
-It shows every other value as written.
+It shows every other value without stripping markup, with whitespace collapsed and long values shortened.
 While the value is empty, the tree falls back to a `name`, `label` or `title` property of the element and then to the type label.
 It must name a top-level property declared in `properties` with the lone type `string`; `translatable: true` is allowed.
 A name that matches no declared property, or a property of any other type, a union such as `[string]` included, fails the type load, enforced by `PreviewPropertyValidator`.
@@ -139,8 +139,8 @@ What a mappable property can be mapped to is determined by the mapping catalogue
 **`slots`** (optional): Each slot has a `name`.
 Optional: `maxElements` (cap on child count), `allowList` (restrict allowed child component types), `description`, `title`, `titleSnippet`, `descriptionSnippet`, `repeat` (see [Repeated slots](#repeated-slots)), `defaultContent` (see [Default slot content](#default-slot-content)).
 The Administration shows `title` instead of the slot name and keeps the name when `title` is absent.
-`titleSnippet` translates the title, and `descriptionSnippet` names a short user-facing explanation of the slot; see [Administration translations](../../../docs/extending.md#administration-translations).
-`description` stays the technical description for introspection and agents and is not shown in the Administration.
+`description` is a short English explanation of the slot that the Administration shows in tooltips and introspection passes on to agents.
+`titleSnippet` translates the title, and `descriptionSnippet` translates the description; without a translation the authored text is shown, see [Administration translations](../../../docs/extending.md#administration-translations).
 A slot name PHP casts to an integer, such as `12`, is unusable: a stored element rejects an integer slot key (`invalidMapKey`, see [stored-model.md](../../../docs/principles/stored-model.md#every-map-key-is-a-string-and-the-module-rejects-an-integer-castable-key-never-coerces-it)), so no child can be stored under it.
 
 **`bindings`** (optional): Inline binding specifications for this type. See [Custom Binding Specifications](../../../Binding/docs/custom-specifications.md).

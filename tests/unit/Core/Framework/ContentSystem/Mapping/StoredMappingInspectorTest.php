@@ -345,7 +345,7 @@ class StoredMappingInspectorTest extends TestCase
         static::assertCount(2, $problems);
         static::assertSame(
             ['category.internalNote', 'category.otherNote'],
-            array_map(static fn ($problem): string => $problem->sourceName, $problems)
+            array_map(static fn (MappingProblem $problem): string => $problem->sourceName, $problems)
         );
     }
 

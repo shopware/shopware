@@ -586,6 +586,232 @@ keys
   sw-experience-studio.mapping.product.name.label
   sw-experience-studio.mapping.product.productNumber.description
   sw-experience-studio.mapping.product.productNumber.label
+  sw-experience-studio.overview.assigned.category  {count}  plural/2
+  sw-experience-studio.overview.assigned.label
+  sw-experience-studio.overview.assigned.product  {count}  plural/2
+  sw-experience-studio.overview.assignment.descriptionCategories
+  sw-experience-studio.overview.assignment.descriptionProducts
+  sw-experience-studio.overview.assignment.edit
+  sw-experience-studio.overview.assignment.failed  {name}
+  sw-experience-studio.overview.assignment.labelCategories
+  sw-experience-studio.overview.assignment.labelProducts
+  sw-experience-studio.overview.assignment.loadFailed  {name}
+  sw-experience-studio.overview.assignment.notAllowed  {name}
+  sw-experience-studio.overview.assignment.otherTemplate  {layout, name, salesChannel}
+  sw-experience-studio.overview.assignment.otherTemplatesCategories
+  sw-experience-studio.overview.assignment.otherTemplatesMore  {count}
+  sw-experience-studio.overview.assignment.otherTemplatesProducts
+  sw-experience-studio.overview.assignment.saved  {name}
+  sw-experience-studio.overview.assignment.titleCategories
+  sw-experience-studio.overview.assignment.titleProducts
+  sw-experience-studio.overview.bulk.addToWorkspace
+  sw-experience-studio.overview.bulk.addToWorkspaceFailed  {workspace}
+  sw-experience-studio.overview.bulk.addedToWorkspace  {count, workspace}  plural/2
+  sw-experience-studio.overview.bulk.alreadyInWorkspace  {name, workspace}
+  sw-experience-studio.overview.bulk.alreadyInWorkspaceCount  {count, workspace}
+  sw-experience-studio.overview.bulk.count  {count}
+  sw-experience-studio.overview.bulk.deselect
+  sw-experience-studio.overview.bulk.itemsMissing  {count}  plural/2
+  sw-experience-studio.overview.bulk.label
+  sw-experience-studio.overview.bulk.labelAdded  {count, name}  plural/2
+  sw-experience-studio.overview.bulk.labelMenu
+  sw-experience-studio.overview.bulk.labelNotAdded  {count}  plural/2
+  sw-experience-studio.overview.bulk.labelRemoved  {count, name}  plural/2
+  sw-experience-studio.overview.bulk.limitReached  {count}
+  sw-experience-studio.overview.bulk.newWorkspace  {count}  plural/2
+  sw-experience-studio.overview.bulk.selectAll
+  sw-experience-studio.overview.bulk.selectItem  {name}
+  sw-experience-studio.overview.columns.label
+  sw-experience-studio.overview.create.action.any
+  sw-experience-studio.overview.create.action.category
+  sw-experience-studio.overview.create.action.landingPage
+  sw-experience-studio.overview.create.action.product
+  sw-experience-studio.overview.create.created  {name}
+  sw-experience-studio.overview.create.error.failed  {name}
+  sw-experience-studio.overview.create.error.nameNotUnique
+  sw-experience-studio.overview.create.error.notAllowed  {name}
+  sw-experience-studio.overview.create.error.salesChannelsFailed
+  sw-experience-studio.overview.create.nameTooLong
+  sw-experience-studio.overview.create.pageHint
+  sw-experience-studio.overview.create.salesChannelsLabel
+  sw-experience-studio.overview.create.salesChannelsPlaceholder
+  sw-experience-studio.overview.create.urlHelpText
+  sw-experience-studio.overview.create.urlLabel
+  sw-experience-studio.overview.create.urlTooLong
+  sw-experience-studio.overview.default.all
+  sw-experience-studio.overview.default.chip
+  sw-experience-studio.overview.default.hiddenSalesChannels
+  sw-experience-studio.overview.default.label
+  sw-experience-studio.overview.default.locked
+  sw-experience-studio.overview.default.makeDefault
+  sw-experience-studio.overview.default.none
+  sw-experience-studio.overview.default.replaceHint
+  sw-experience-studio.overview.default.salesChannels  {salesChannels}
+  sw-experience-studio.overview.defaultModal.changedCategories  {name}
+  sw-experience-studio.overview.defaultModal.changedProducts  {name}
+  sw-experience-studio.overview.defaultModal.failed  {name}
+  sw-experience-studio.overview.defaultModal.keptDefault  {layout, salesChannel}
+  sw-experience-studio.overview.defaultModal.keptDefaultHidden  {layout}
+  sw-experience-studio.overview.defaultModal.keptDefaults
+  sw-experience-studio.overview.defaultModal.loadFailed
+  sw-experience-studio.overview.defaultModal.textCategories  {name}
+  sw-experience-studio.overview.defaultModal.textProducts  {name}
+  sw-experience-studio.overview.defaultModal.title  {name}
+  sw-experience-studio.overview.deleteModal.confirmWithLandingPages  {count}  plural/2
+  sw-experience-studio.overview.deleteModal.deleted  {name}
+  sw-experience-studio.overview.deleteModal.failed  {name}
+  sw-experience-studio.overview.deleteModal.isDefault  {name}
+  sw-experience-studio.overview.deleteModal.keptLandingPages  {count, name}  plural/2
+  sw-experience-studio.overview.deleteModal.landingPages  {count, name}  plural/2
+  sw-experience-studio.overview.deleteModal.landingPagesChanged  {name}
+  sw-experience-studio.overview.deleteModal.noDefaultCategories  {count, name}  plural/2
+  sw-experience-studio.overview.deleteModal.noDefaultProducts  {count, name}  plural/2
+  sw-experience-studio.overview.deleteModal.notAllowed  {name}
+  sw-experience-studio.overview.deleteModal.text  {name}
+  sw-experience-studio.overview.deleteModal.title  {name}
+  sw-experience-studio.overview.deleteModal.unpublishedChanges  {name}
+  sw-experience-studio.overview.deleteModal.useDefaultCategories  {count, name}  plural/2
+  sw-experience-studio.overview.deleteModal.useDefaultProducts  {count, name}  plural/2
+  sw-experience-studio.overview.deleteModal.workspaces  {name, workspaces}
+  sw-experience-studio.overview.details.activity
+  sw-experience-studio.overview.details.close
+  sw-experience-studio.overview.details.created
+  sw-experience-studio.overview.details.editDesign
+  sw-experience-studio.overview.details.label  {name}
+  sw-experience-studio.overview.displayMode.grid
+  sw-experience-studio.overview.displayMode.label
+  sw-experience-studio.overview.displayMode.table
+  sw-experience-studio.overview.edited  {date}
+  sw-experience-studio.overview.empty.description
+  sw-experience-studio.overview.empty.headline
+  sw-experience-studio.overview.empty.label.description
+  sw-experience-studio.overview.empty.label.headline
+  sw-experience-studio.overview.empty.workspace.description
+  sw-experience-studio.overview.empty.workspace.headline
+  sw-experience-studio.overview.emptyValue.sign
+  sw-experience-studio.overview.emptyValue.text
+  sw-experience-studio.overview.filter.empty.description
+  sw-experience-studio.overview.filter.empty.descriptionSavedView
+  sw-experience-studio.overview.filter.empty.headline
+  sw-experience-studio.overview.filter.kind
+  sw-experience-studio.overview.filter.label
+  sw-experience-studio.overview.filter.recent
+  sw-experience-studio.overview.filter.remove  {name}
+  sw-experience-studio.overview.filter.reset
+  sw-experience-studio.overview.filter.status
+  sw-experience-studio.overview.filter.unused
+  sw-experience-studio.overview.itemMenu.addToWorkspaceFailed  {name, workspace}
+  sw-experience-studio.overview.itemMenu.addedToWorkspace  {name, workspace}
+  sw-experience-studio.overview.itemMenu.column
+  sw-experience-studio.overview.itemMenu.copied  {name}
+  sw-experience-studio.overview.itemMenu.copiedWithoutChanges  {name}
+  sw-experience-studio.overview.itemMenu.copiedWithoutLandingPage
+  sw-experience-studio.overview.itemMenu.copyFailed  {name}
+  sw-experience-studio.overview.itemMenu.delete
+  sw-experience-studio.overview.itemMenu.deleteDefault
+  sw-experience-studio.overview.itemMenu.deleteDefaultInHiddenSalesChannels
+  sw-experience-studio.overview.itemMenu.deleteDefaultInSalesChannels  {salesChannels}
+  sw-experience-studio.overview.itemMenu.label  {name}
+  sw-experience-studio.overview.itemMenu.notFound  {name}
+  sw-experience-studio.overview.kind.category
+  sw-experience-studio.overview.kind.landingPage
+  sw-experience-studio.overview.kind.product
+  sw-experience-studio.overview.label.changeFailed
+  sw-experience-studio.overview.label.colors.amber
+  sw-experience-studio.overview.label.colors.green
+  sw-experience-studio.overview.label.colors.grey
+  sw-experience-studio.overview.label.colors.orange
+  sw-experience-studio.overview.label.colors.pink
+  sw-experience-studio.overview.label.colors.purple
+  sw-experience-studio.overview.label.colors.red
+  sw-experience-studio.overview.label.colors.teal
+  sw-experience-studio.overview.label.colors.yellow
+  sw-experience-studio.overview.label.menu.create
+  sw-experience-studio.overview.label.menu.empty
+  sw-experience-studio.overview.label.menu.noResult
+  sw-experience-studio.overview.label.menu.searchPlaceholder
+  sw-experience-studio.overview.label.menuLabel  {name}
+  sw-experience-studio.overview.label.modal.colorLabel
+  sw-experience-studio.overview.label.modal.create
+  sw-experience-studio.overview.label.modal.delete
+  sw-experience-studio.overview.label.modal.deleteText  {count, name}  plural/3
+  sw-experience-studio.overview.label.modal.error.deleteFailed
+  sw-experience-studio.overview.label.modal.error.nameNotUnique
+  sw-experience-studio.overview.label.modal.error.notFound
+  sw-experience-studio.overview.label.modal.error.saveFailed  {name}
+  sw-experience-studio.overview.label.modal.nameLabel
+  sw-experience-studio.overview.label.modal.nameTooLong
+  sw-experience-studio.overview.label.modal.previewPlaceholder
+  sw-experience-studio.overview.label.modal.titleCreate
+  sw-experience-studio.overview.label.modal.titleDelete
+  sw-experience-studio.overview.label.modal.titleEdit
+  sw-experience-studio.overview.label.title
+  sw-experience-studio.overview.loadError.description
+  sw-experience-studio.overview.loadError.headline
+  sw-experience-studio.overview.loadError.retry
+  sw-experience-studio.overview.nothingFound.description  {search, view}
+  sw-experience-studio.overview.nothingFound.headline
+  sw-experience-studio.overview.nothingFound.searchAll
+  sw-experience-studio.overview.savedView.delete.failed  {name}
+  sw-experience-studio.overview.savedView.delete.text
+  sw-experience-studio.overview.savedView.delete.textShared
+  sw-experience-studio.overview.savedView.delete.title  {name}
+  sw-experience-studio.overview.savedView.edit
+  sw-experience-studio.overview.savedView.menu  {name}
+  sw-experience-studio.overview.savedView.modal.error.failed  {name}
+  sw-experience-studio.overview.savedView.modal.error.limitReached  {name}
+  sw-experience-studio.overview.savedView.modal.nameLabel
+  sw-experience-studio.overview.savedView.modal.namePlaceholder
+  sw-experience-studio.overview.savedView.modal.nameTooLong
+  sw-experience-studio.overview.savedView.modal.personalHint
+  sw-experience-studio.overview.savedView.modal.saveCreate
+  sw-experience-studio.overview.savedView.modal.sharedHint
+  sw-experience-studio.overview.savedView.modal.sharedLabel
+  sw-experience-studio.overview.savedView.modal.titleCreate
+  sw-experience-studio.overview.savedView.modal.titleEdit
+  sw-experience-studio.overview.savedView.save
+  sw-experience-studio.overview.savedView.shared
+  sw-experience-studio.overview.savedView.title
+  sw-experience-studio.overview.searchPlaceholder
+  sw-experience-studio.overview.sort.kind
+  sw-experience-studio.overview.sort.label
+  sw-experience-studio.overview.sort.lastEdit
+  sw-experience-studio.overview.sort.name
+  sw-experience-studio.overview.sort.reverse
+  sw-experience-studio.overview.sort.status
+  sw-experience-studio.overview.sort.usage
+  sw-experience-studio.overview.status.published
+  sw-experience-studio.overview.status.unpublishedChanges
+  sw-experience-studio.overview.title
+  sw-experience-studio.overview.usage.category  {count}  plural/2
+  sw-experience-studio.overview.usage.default
+  sw-experience-studio.overview.usage.notUsed
+  sw-experience-studio.overview.usage.product  {count}  plural/2
+  sw-experience-studio.overview.view.all
+  sw-experience-studio.overview.view.category
+  sw-experience-studio.overview.view.landingPage
+  sw-experience-studio.overview.view.product
+  sw-experience-studio.overview.view.unused
+  sw-experience-studio.overview.viewsLabel
+  sw-experience-studio.overview.workspace.column
+  sw-experience-studio.overview.workspace.createdBy  {name}
+  sw-experience-studio.overview.workspace.delete.failed  {name}
+  sw-experience-studio.overview.workspace.delete.text
+  sw-experience-studio.overview.workspace.delete.title  {name}
+  sw-experience-studio.overview.workspace.filter
+  sw-experience-studio.overview.workspace.menu  {name}
+  sw-experience-studio.overview.workspace.modal.create
+  sw-experience-studio.overview.workspace.modal.failed  {name}
+  sw-experience-studio.overview.workspace.modal.namePlaceholder
+  sw-experience-studio.overview.workspace.modal.nameTooLong
+  sw-experience-studio.overview.workspace.modal.renameFailed  {name}
+  sw-experience-studio.overview.workspace.modal.title
+  sw-experience-studio.overview.workspace.modal.titleRename
+  sw-experience-studio.overview.workspace.noteChanged  {name}
+  sw-experience-studio.overview.workspace.noteNew  {name}
+  sw-experience-studio.overview.workspace.open
+  sw-experience-studio.overview.workspace.rename
+  sw-experience-studio.overview.workspace.title
   sw-experience-studio.presets.buy-box.description
   sw-experience-studio.presets.buy-box.name
   sw-experience-studio.presets.category-page-full-width.description
@@ -602,6 +828,9 @@ keys
   sw-experience-studio.presets.product-reviews.name
   sw-experience-studio.presets.tab-panel.description
   sw-experience-studio.presets.tab-panel.name
+  sw-experience-studio.shell.editor
+  sw-experience-studio.shell.overview
+  sw-experience-studio.shell.toolbarLabel
   sw-experience-studio.styles.align-self.description
   sw-experience-studio.styles.align-self.label
   sw-experience-studio.styles.align-self.options.auto.label

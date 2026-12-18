@@ -1447,6 +1447,315 @@
       "splitColumns": "Split only columns",
       "splitRows": "Split only rows",
       "merge": "Merge"
+    },
+    "shell": {
+      "toolbarLabel": "Experience Studio",
+      "overview": "Overview",
+      "editor": "Editor"
+    },
+    "overview": {
+      "emptyValue": {
+        "sign": "–",
+        "text": "None"
+      },
+      "title": "Overview",
+      "viewsLabel": "Views",
+      "searchPlaceholder": "Search by name",
+      "view": {
+        "all": "All",
+        "product": "Product templates",
+        "category": "Category templates",
+        "landingPage": "Pages",
+        "unused": "Unused"
+      },
+      "kind": {
+        "product": "Product template",
+        "category": "Category template",
+        "landingPage": "Page"
+      },
+      "status": {
+        "published": "Published",
+        "unpublishedChanges": "Unpublished changes"
+      },
+      "usage": {
+        "notUsed": "Not used",
+        "default": "Default",
+        "product": "{count} product | {count} products",
+        "category": "{count} category | {count} categories"
+      },
+      "assigned": {
+        "label": "Assigned",
+        "product": "{count} product | {count} products",
+        "category": "{count} category | {count} categories"
+      },
+      "default": {
+        "label": "Default",
+        "chip": "Default",
+        "all": "Default for all sales channels",
+        "salesChannels": "Default in {salesChannels}",
+        "hiddenSalesChannels": "Default in sales channels you cannot view",
+        "none": "Not the default",
+        "makeDefault": "Make default",
+        "locked": "To change the default, you need the permission Edit for the Experience Studio and the additional permission Basic configuration.",
+        "replaceHint": "To change the default, make a different template the default."
+      },
+      "sort": {
+        "label": "Sort by",
+        "reverse": "Reverse sort order",
+        "name": "Name",
+        "kind": "Kind",
+        "status": "Status",
+        "lastEdit": "Last edited",
+        "usage": "Used by"
+      },
+      "displayMode": {
+        "label": "Display",
+        "grid": "Grid",
+        "table": "Table"
+      },
+      "details": {
+        "label": "Details of {name}",
+        "close": "Close details",
+        "editDesign": "Edit layout",
+        "created": "Created",
+        "activity": "Activity"
+      },
+      "nothingFound": {
+        "headline": "Nothing found",
+        "description": "No page or template in \"{view}\" matches \"{search}\".",
+        "searchAll": "Search all items"
+      },
+      "empty": {
+        "headline": "No pages or templates yet",
+        "description": "Pages and templates you create are listed here.",
+        "workspace": {
+          "headline": "No items in this workspace yet",
+          "description": "Select pages and templates in a different view and add them to this workspace."
+        },
+        "label": {
+          "headline": "No items with this label yet",
+          "description": "Select pages and templates in a different view and add this label to them."
+        }
+      },
+      "loadError": {
+        "headline": "Unable to load the overview",
+        "description": "Try again. If the problem continues, check the system log.",
+        "retry": "Try again"
+      },
+      "edited": "Edited {date}",
+      "create": {
+        "action": {
+          "any": "Create",
+          "landingPage": "Create page",
+          "product": "Create product template",
+          "category": "Create category template"
+        },
+        "urlLabel": "URL",
+        "urlHelpText": "The URL in the default language of your shop, for example \"winter-sale\".",
+        "salesChannelsLabel": "Sales channels",
+        "salesChannelsPlaceholder": "Select sales channels",
+        "pageHint": "The landing page stays inactive. Activate it in Products > Categories > Landing pages.",
+        "created": "Created \"{name}\".",
+        "nameTooLong": "Enter a name with up to 255 characters.",
+        "urlTooLong": "Enter a URL with up to 255 characters.",
+        "error": {
+          "failed": "Unable to create \"{name}\". Try again. If the problem continues, check the system log.",
+          "notAllowed": "\"{name}\" could not be created because your role does not have permission to create it. Nothing was changed.",
+          "nameNotUnique": "An item with this name already exists. Enter a different name.",
+          "salesChannelsFailed": "Unable to load the sales channels."
+        }
+      },
+      "filter": {
+        "label": "Filter",
+        "kind": "Kind",
+        "status": "Status",
+        "recent": "Edited in the last 7 days",
+        "unused": "Unused",
+        "remove": "Remove filter {name}",
+        "reset": "Reset",
+        "empty": {
+          "headline": "No items match the filters",
+          "description": "Remove a filter or reset the view to see more items.",
+          "descriptionSavedView": "Remove a filter to see more items."
+        }
+      },
+      "columns": {
+        "label": "Columns"
+      },
+      "savedView": {
+        "title": "Saved views",
+        "shared": "Shared with all users",
+        "menu": "Actions for {name}",
+        "edit": "Rename or share",
+        "save": "Save view",
+        "delete": {
+          "title": "Delete \"{name}\"?",
+          "text": "The saved view is deleted. The items it lists stay.",
+          "textShared": "The saved view is deleted for all users. The items it lists stay.",
+          "failed": "The view \"{name}\" could not be deleted."
+        },
+        "modal": {
+          "titleCreate": "Save view",
+          "titleEdit": "Rename or share view",
+          "nameLabel": "Name",
+          "namePlaceholder": "Autumn campaign",
+          "nameTooLong": "Enter a name with up to 255 characters.",
+          "sharedLabel": "Share with all users",
+          "personalHint": "Only you see this view.",
+          "sharedHint": "All users see this view. Only you can rename, share or delete it.",
+          "saveCreate": "Save view",
+          "error": {
+            "failed": "The view \"{name}\" could not be saved.",
+            "limitReached": "You have reached the maximum number of saved views. Delete a view to save \"{name}\"."
+          }
+        }
+      },
+      "bulk": {
+        "label": "Actions for the selected items",
+        "count": "{count} selected",
+        "selectAll": "Select all items",
+        "selectItem": "Select {name}",
+        "addToWorkspace": "Add to workspace",
+        "newWorkspace": "New workspace with this item… | New workspace with {count} items…",
+        "deselect": "Deselect",
+        "labelMenu": "Label",
+        "labelAdded": "Added the label \"{name}\" to {count} item. | Added the label \"{name}\" to {count} items.",
+        "labelNotAdded": "{count} item did not get the label, because it no longer exists. | {count} items did not get the label, because they no longer exist.",
+        "labelRemoved": "Removed the label \"{name}\" from {count} item. | Removed the label \"{name}\" from {count} items.",
+        "itemsMissing": "{count} item no longer exists. | {count} items no longer exist.",
+        "addedToWorkspace": "Added {count} item to \"{workspace}\". | Added {count} items to \"{workspace}\".",
+        "alreadyInWorkspace": "\"{workspace}\" already contains \"{name}\".",
+        "alreadyInWorkspaceCount": "\"{workspace}\" already contains {count} of the items.",
+        "addToWorkspaceFailed": "The items could not be added to \"{workspace}\".",
+        "limitReached": "You can select up to {count} items."
+      },
+      "itemMenu": {
+        "column": "Actions",
+        "label": "Actions for {name}",
+        "delete": "Delete…",
+        "deleteDefault": "A default template cannot be deleted. Make a different template the default first.",
+        "deleteDefaultInSalesChannels": "This template is the default in {salesChannels}. Make a different template the default there first.",
+        "deleteDefaultInHiddenSalesChannels": "This template is the default in sales channels you cannot view. Make a different template the default there first.",
+        "addedToWorkspace": "Added \"{name}\" to \"{workspace}\".",
+        "addToWorkspaceFailed": "\"{name}\" could not be added to \"{workspace}\".",
+        "copied": "Added the copy \"{name}\".",
+        "copiedWithoutChanges": "It has the published content of \"{name}\", without the unpublished changes.",
+        "copiedWithoutLandingPage": "No landing page shows the copy, so it stays offline.",
+        "copyFailed": "\"{name}\" could not be duplicated.",
+        "notFound": "\"{name}\" no longer exists. A different user deleted it."
+      },
+      "deleteModal": {
+        "title": "Delete \"{name}\"?",
+        "text": "This removes \"{name}\" from all sales channels. You cannot undo this.",
+        "unpublishedChanges": "The unpublished changes of \"{name}\" are deleted too.",
+        "workspaces": "\"{name}\" is also removed from these workspaces, with their changes: {workspaces}.",
+        "useDefaultProducts": "{count} product is assigned to \"{name}\", in all sales channels or in a single one. Deleting it removes this assignment, and the product then uses the default template. | {count} products are assigned to \"{name}\", in all sales channels or in single ones. Deleting it removes these assignments, and the products then use the default template.",
+        "noDefaultProducts": "{count} product is assigned to \"{name}\", in all sales channels or in a single one. Deleting it removes this assignment. No default template exists for products, so the product then uses no template, and the storefront shows it as before it got a template. | {count} products are assigned to \"{name}\", in all sales channels or in single ones. Deleting it removes these assignments. No default template exists for products, so these products then use no template, and the storefront shows them as before they got a template.",
+        "useDefaultCategories": "{count} category is assigned to \"{name}\", in all sales channels or in a single one. Deleting it removes this assignment, and the category then uses the default template. | {count} categories are assigned to \"{name}\", in all sales channels or in single ones. Deleting it removes these assignments, and the categories then use the default template.",
+        "noDefaultCategories": "{count} category is assigned to \"{name}\", in all sales channels or in a single one. Deleting it removes this assignment. No default template exists for categories, so the category then uses no template, and the storefront shows it as before it got a template. | {count} categories are assigned to \"{name}\", in all sales channels or in single ones. Deleting it removes these assignments. No default template exists for categories, so these categories then use no template, and the storefront shows them as before they got a template.",
+        "landingPages": "{count} landing page shows \"{name}\". Deleting it also deletes this landing page. | {count} landing pages show \"{name}\". Deleting it also deletes these landing pages.",
+        "keptLandingPages": "{count} landing page stays, because it also has a different page or a Shopping Experiences layout. It no longer shows \"{name}\". | {count} landing pages stay, because they also have a different page or a Shopping Experiences layout. They no longer show \"{name}\".",
+        "confirmWithLandingPages": "Delete page and {count} landing page | Delete page and {count} landing pages",
+        "deleted": "Deleted \"{name}\".",
+        "isDefault": "\"{name}\" is now a default template and cannot be deleted. Make a different template the default first.",
+        "landingPagesChanged": "The landing pages of \"{name}\" changed in the meantime, so nothing was deleted. Check the landing pages and delete it again.",
+        "failed": "\"{name}\" could not be deleted. Nothing was changed.",
+        "notAllowed": "\"{name}\" could not be deleted because your role does not have permission to delete everything that would be removed. Nothing was changed."
+      },
+      "defaultModal": {
+        "title": "Make \"{name}\" the default?",
+        "textProducts": "Each product without a template of its own changes to \"{name}\".",
+        "textCategories": "Each category without a template of its own changes to \"{name}\".",
+        "keptDefaults": "These sales channels keep their own default:",
+        "keptDefault": "{salesChannel} keeps \"{layout}\"",
+        "keptDefaultHidden": "A sales channel you cannot view keeps \"{layout}\"",
+        "loadFailed": "The sales channels with their own default could not be loaded. Try again later.",
+        "changedProducts": "\"{name}\" is now the default for products.",
+        "changedCategories": "\"{name}\" is now the default for categories.",
+        "failed": "\"{name}\" could not be made the default. Nothing was changed."
+      },
+      "assignment": {
+        "edit": "Assignments",
+        "titleProducts": "Assign products",
+        "titleCategories": "Assign categories",
+        "descriptionProducts": "The products you select use this template in all sales channels. A product that uses a different template changes to this one.",
+        "descriptionCategories": "The categories you select use this template in all sales channels. A category that uses a different template changes to this one.",
+        "labelProducts": "Products",
+        "labelCategories": "Categories",
+        "saved": "Saved the assignments of \"{name}\".",
+        "failed": "The assignments of \"{name}\" could not be saved. Nothing was changed.",
+        "notAllowed": "The assignments of \"{name}\" could not be saved because your role does not have permission to change them. Nothing was changed.",
+        "loadFailed": "The assignments of \"{name}\" could not be loaded.",
+        "otherTemplatesProducts": "These products keep a different template in single sales channels:",
+        "otherTemplatesCategories": "These categories keep a different template in single sales channels:",
+        "otherTemplate": "\"{name}\" uses \"{layout}\" in {salesChannel}",
+        "otherTemplatesMore": "And {count} more"
+      },
+      "label": {
+        "title": "Labels",
+        "menuLabel": "Actions for {name}",
+        "changeFailed": "The labels could not be changed.",
+        "menu": {
+          "searchPlaceholder": "Search or create",
+          "create": "Create",
+          "empty": "No labels yet. Enter a name to create a label.",
+          "noResult": "No labels found."
+        },
+        "modal": {
+          "titleCreate": "New label",
+          "titleEdit": "Edit label",
+          "titleDelete": "Delete label",
+          "nameLabel": "Name",
+          "colorLabel": "Colour",
+          "previewPlaceholder": "Label",
+          "nameTooLong": "Enter a name with up to 255 characters.",
+          "create": "Create label",
+          "delete": "Delete label",
+          "deleteText": "Delete the label \"{name}\"? No item has it. | Delete the label \"{name}\"? It is removed from {count} item. | Delete the label \"{name}\"? It is removed from all {count} items.",
+          "error": {
+            "nameNotUnique": "A label with this name already exists.",
+            "notFound": "This label no longer exists. A different user deleted it.",
+            "saveFailed": "The label \"{name}\" could not be saved.",
+            "deleteFailed": "The label could not be deleted."
+          }
+        },
+        "colors": {
+          "grey": "Grey",
+          "orange": "Orange",
+          "amber": "Amber",
+          "yellow": "Yellow",
+          "green": "Green",
+          "teal": "Teal",
+          "purple": "Purple",
+          "pink": "Pink",
+          "red": "Red"
+        }
+      },
+      "workspace": {
+        "title": "Workspaces",
+        "modal": {
+          "title": "New workspace",
+          "namePlaceholder": "Spring collection 2027",
+          "nameTooLong": "Enter a name with up to 255 characters.",
+          "create": "Create workspace",
+          "failed": "The workspace \"{name}\" could not be created.",
+          "titleRename": "Rename workspace",
+          "renameFailed": "The workspace \"{name}\" could not be renamed."
+        },
+        "menu": "Actions for {name}",
+        "rename": "Rename",
+        "delete": {
+          "title": "Delete \"{name}\"?",
+          "text": "The workspace is deleted for all users. The items it shows stay.",
+          "failed": "The workspace \"{name}\" could not be deleted."
+        },
+        "filter": "In a workspace",
+        "column": "Workspaces",
+        "createdBy": "Created by {name}",
+        "open": "Open workspace",
+        "noteChanged": "Changes in {name}",
+        "noteNew": "New in {name}"
+      }
     }
   }
 }

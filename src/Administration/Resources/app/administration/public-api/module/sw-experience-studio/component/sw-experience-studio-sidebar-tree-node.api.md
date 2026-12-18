@@ -22,7 +22,7 @@ props
   indexInParent?: number  default=null  [private]
   isMoveWithoutEffect?: (payload: MoveElementPayload) => boolean  [private]
   itemSource?: string | null  default=null  [private]
-  languageId?: string  default=factory  [private]
+  languageIdChain?: string[]  default=factory  [private]
   mappingCandidates?: ContentSystemMappingCandidate[]  default=factory  [private]
   parentElementId?: string  default=null  [private]
   parentSlotName?: string  default=null  [private]
@@ -77,7 +77,6 @@ computed
 methods
   addButtonLabel(target: string): string  [private]
   cancelDragHoverExpand(): void  [private]
-  collectSubtreeIds(element: ContentElementNode): string[]  [private]
   containsElement(elementId: string | null): boolean  [private]
   dragConfig(): any  [private]
   dropConfigForElement(): any  [private]
@@ -118,4 +117,7 @@ blocks
       sw_experience_studio_sidebar_tree_node_label  [after v-if] [private]
       sw_experience_studio_sidebar_tree_node_toggle  [private]
     sw_experience_studio_sidebar_tree_node_pending  [after v-if] [private]
+
+notes
+  unresolved options setup  [private]
 ```

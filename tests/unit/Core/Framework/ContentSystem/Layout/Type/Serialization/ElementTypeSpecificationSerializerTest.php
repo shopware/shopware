@@ -777,8 +777,8 @@ class ElementTypeSpecificationSerializerTest extends TestCase
         static::assertSame($defaultContent, $this->serializer->denormalize($normalized)->slots[0]->defaultContent);
     }
 
-    #[TestDox('omits empty description, title and snippets from normalized slot output')]
-    public function testOmitsEmptyDescriptionFromNormalizedSlot(): void
+    #[TestDox('omits empty description and undeclared title and snippets from normalized slot output')]
+    public function testOmitsEmptyDescriptionAndUndeclaredTitleAndSnippetsFromNormalizedSlot(): void
     {
         $dto = $this->buildMinimalDto(slots: [new SlotSpecificationDto('media', 1, [], '')]);
 

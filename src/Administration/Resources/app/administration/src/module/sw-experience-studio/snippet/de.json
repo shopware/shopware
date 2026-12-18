@@ -1447,6 +1447,315 @@
       "splitColumns": "Nur Spalten teilen",
       "splitRows": "Nur Zeilen teilen",
       "merge": "Zusammenführen"
+    },
+    "shell": {
+      "toolbarLabel": "Experience Studio",
+      "overview": "Übersicht",
+      "editor": "Editor"
+    },
+    "overview": {
+      "emptyValue": {
+        "sign": "–",
+        "text": "Keine"
+      },
+      "title": "Übersicht",
+      "viewsLabel": "Ansichten",
+      "searchPlaceholder": "Nach Namen suchen",
+      "view": {
+        "all": "Alle",
+        "product": "Produkt-Templates",
+        "category": "Kategorie-Templates",
+        "landingPage": "Seiten",
+        "unused": "Ungenutzt"
+      },
+      "kind": {
+        "product": "Produkt-Template",
+        "category": "Kategorie-Template",
+        "landingPage": "Seite"
+      },
+      "status": {
+        "published": "Veröffentlicht",
+        "unpublishedChanges": "Unveröffentlichte Änderungen"
+      },
+      "usage": {
+        "notUsed": "Nicht verwendet",
+        "default": "Standard",
+        "product": "{count} Produkt | {count} Produkte",
+        "category": "{count} Kategorie | {count} Kategorien"
+      },
+      "assigned": {
+        "label": "Zugewiesen",
+        "product": "{count} Produkt | {count} Produkte",
+        "category": "{count} Kategorie | {count} Kategorien"
+      },
+      "default": {
+        "label": "Standard",
+        "chip": "Standard",
+        "all": "Standard für alle Verkaufskanäle",
+        "salesChannels": "Standard in {salesChannels}",
+        "hiddenSalesChannels": "Standard in Verkaufskanälen, die Du nicht sehen kannst",
+        "none": "Nicht der Standard",
+        "makeDefault": "Zum Standard machen",
+        "locked": "Um den Standard zu ändern, brauchst Du die Berechtigung Bearbeiten für das Experience Studio und die zusätzliche Berechtigung Grundlegende Einstellungen.",
+        "replaceHint": "Um den Standard zu ändern, mache ein anderes Template zum Standard."
+      },
+      "sort": {
+        "label": "Sortieren nach",
+        "reverse": "Sortierung umkehren",
+        "name": "Name",
+        "kind": "Art",
+        "status": "Status",
+        "lastEdit": "Zuletzt bearbeitet",
+        "usage": "Verwendet von"
+      },
+      "displayMode": {
+        "label": "Darstellung",
+        "grid": "Raster",
+        "table": "Tabelle"
+      },
+      "details": {
+        "label": "Details zu {name}",
+        "close": "Details schließen",
+        "editDesign": "Layout bearbeiten",
+        "created": "Erstellt",
+        "activity": "Aktivität"
+      },
+      "nothingFound": {
+        "headline": "Nichts gefunden",
+        "description": "Keine Seite und kein Template in „{view}“ passt zu „{search}“.",
+        "searchAll": "Alle Einträge durchsuchen"
+      },
+      "empty": {
+        "headline": "Noch keine Seiten oder Templates",
+        "description": "Seiten und Templates, die Du erstellst, werden hier aufgelistet.",
+        "workspace": {
+          "headline": "Noch keine Einträge in diesem Arbeitsbereich",
+          "description": "Wähle Seiten und Templates in einer anderen Ansicht aus und füge sie diesem Arbeitsbereich hinzu."
+        },
+        "label": {
+          "headline": "Noch keine Einträge mit diesem Label",
+          "description": "Wähle Seiten und Templates in einer anderen Ansicht aus und füge ihnen dieses Label hinzu."
+        }
+      },
+      "loadError": {
+        "headline": "Übersicht konnte nicht geladen werden",
+        "description": "Versuche es erneut. Wenn das Problem weiterhin besteht, prüfe das Systemprotokoll.",
+        "retry": "Erneut versuchen"
+      },
+      "edited": "Bearbeitet {date}",
+      "create": {
+        "action": {
+          "any": "Erstellen",
+          "landingPage": "Seite erstellen",
+          "product": "Produkt-Template erstellen",
+          "category": "Kategorie-Template erstellen"
+        },
+        "urlLabel": "URL",
+        "urlHelpText": "Die URL in der Standardsprache Deines Shops, zum Beispiel „winter-sale“.",
+        "salesChannelsLabel": "Verkaufskanäle",
+        "salesChannelsPlaceholder": "Verkaufskanäle auswählen",
+        "pageHint": "Die Landingpage bleibt inaktiv. Aktiviere sie unter Produkte > Kategorien > Landingpages.",
+        "created": "„{name}“ wurde erstellt.",
+        "nameTooLong": "Gib einen Namen mit höchstens 255 Zeichen ein.",
+        "urlTooLong": "Gib eine URL mit höchstens 255 Zeichen ein.",
+        "error": {
+          "failed": "„{name}“ konnte nicht erstellt werden. Versuche es erneut. Wenn das Problem weiterhin besteht, prüfe das Systemprotokoll.",
+          "notAllowed": "„{name}“ konnte nicht erstellt werden, weil Deine Rolle das Erstellen nicht erlaubt. Es wurde nichts geändert.",
+          "nameNotUnique": "Ein Eintrag mit diesem Namen existiert bereits. Gib einen anderen Namen ein.",
+          "salesChannelsFailed": "Die Verkaufskanäle konnten nicht geladen werden."
+        }
+      },
+      "filter": {
+        "label": "Filter",
+        "kind": "Art",
+        "status": "Status",
+        "recent": "In den letzten 7 Tagen bearbeitet",
+        "unused": "Ungenutzt",
+        "remove": "Filter {name} entfernen",
+        "reset": "Zurücksetzen",
+        "empty": {
+          "headline": "Keine Einträge passen zu den Filtern",
+          "description": "Entferne einen Filter oder setze die Ansicht zurück, um mehr Einträge zu sehen.",
+          "descriptionSavedView": "Entferne einen Filter, um mehr Einträge zu sehen."
+        }
+      },
+      "columns": {
+        "label": "Spalten"
+      },
+      "savedView": {
+        "title": "Gespeicherte Ansichten",
+        "shared": "Mit allen Benutzern geteilt",
+        "menu": "Aktionen für {name}",
+        "edit": "Umbenennen oder teilen",
+        "save": "Ansicht speichern",
+        "delete": {
+          "title": "„{name}“ löschen?",
+          "text": "Die gespeicherte Ansicht wird gelöscht. Die Einträge, die sie auflistet, bleiben erhalten.",
+          "textShared": "Die gespeicherte Ansicht wird für alle Benutzer gelöscht. Die Einträge, die sie auflistet, bleiben erhalten.",
+          "failed": "Die Ansicht „{name}“ konnte nicht gelöscht werden."
+        },
+        "modal": {
+          "titleCreate": "Ansicht speichern",
+          "titleEdit": "Ansicht umbenennen oder teilen",
+          "nameLabel": "Name",
+          "namePlaceholder": "Herbstkampagne",
+          "nameTooLong": "Gib einen Namen mit höchstens 255 Zeichen ein.",
+          "sharedLabel": "Mit allen Benutzern teilen",
+          "personalHint": "Nur Du siehst diese Ansicht.",
+          "sharedHint": "Alle Benutzer sehen diese Ansicht. Nur Du kannst sie umbenennen, teilen oder löschen.",
+          "saveCreate": "Ansicht speichern",
+          "error": {
+            "failed": "Die Ansicht „{name}“ konnte nicht gespeichert werden.",
+            "limitReached": "Du hast die maximale Anzahl gespeicherter Ansichten erreicht. Lösche eine Ansicht, um „{name}“ zu speichern."
+          }
+        }
+      },
+      "bulk": {
+        "label": "Aktionen für die ausgewählten Einträge",
+        "count": "{count} ausgewählt",
+        "selectAll": "Alle Einträge auswählen",
+        "selectItem": "{name} auswählen",
+        "addToWorkspace": "Zu einem Arbeitsbereich hinzufügen",
+        "newWorkspace": "Neuer Arbeitsbereich mit diesem Eintrag … | Neuer Arbeitsbereich mit {count} Einträgen …",
+        "deselect": "Auswahl aufheben",
+        "labelMenu": "Label",
+        "labelAdded": "Das Label „{name}“ wurde {count} Eintrag hinzugefügt. | Das Label „{name}“ wurde {count} Einträgen hinzugefügt.",
+        "labelNotAdded": "{count} Eintrag hat das Label nicht bekommen, weil er nicht mehr existiert. | {count} Einträge haben das Label nicht bekommen, weil sie nicht mehr existieren.",
+        "labelRemoved": "Das Label „{name}“ wurde von {count} Eintrag entfernt. | Das Label „{name}“ wurde von {count} Einträgen entfernt.",
+        "itemsMissing": "{count} Eintrag existiert nicht mehr. | {count} Einträge existieren nicht mehr.",
+        "addedToWorkspace": "{count} Eintrag wurde zu „{workspace}“ hinzugefügt. | {count} Einträge wurden zu „{workspace}“ hinzugefügt.",
+        "alreadyInWorkspace": "„{workspace}“ enthält „{name}“ bereits.",
+        "alreadyInWorkspaceCount": "„{workspace}“ enthält {count} der Einträge bereits.",
+        "addToWorkspaceFailed": "Die Einträge konnten nicht zu „{workspace}“ hinzugefügt werden.",
+        "limitReached": "Du kannst bis zu {count} Einträge auswählen."
+      },
+      "itemMenu": {
+        "column": "Aktionen",
+        "label": "Aktionen für {name}",
+        "delete": "Löschen …",
+        "deleteDefault": "Ein Standard-Template kann nicht gelöscht werden. Mache zuerst ein anderes Template zum Standard.",
+        "deleteDefaultInSalesChannels": "Dieses Template ist der Standard in {salesChannels}. Mache dort zuerst ein anderes Template zum Standard.",
+        "deleteDefaultInHiddenSalesChannels": "Dieses Template ist der Standard in Verkaufskanälen, die Du nicht sehen kannst. Mache dort zuerst ein anderes Template zum Standard.",
+        "addedToWorkspace": "„{name}“ wurde zu „{workspace}“ hinzugefügt.",
+        "addToWorkspaceFailed": "„{name}“ konnte nicht zu „{workspace}“ hinzugefügt werden.",
+        "copied": "Die Kopie „{name}“ wurde hinzugefügt.",
+        "copiedWithoutChanges": "Sie hat den veröffentlichten Inhalt von „{name}“, ohne die unveröffentlichten Änderungen.",
+        "copiedWithoutLandingPage": "Keine Landingpage zeigt die Kopie, daher bleibt sie offline.",
+        "copyFailed": "„{name}“ konnte nicht dupliziert werden.",
+        "notFound": "„{name}“ existiert nicht mehr. Ein anderer Benutzer hat es gelöscht."
+      },
+      "deleteModal": {
+        "title": "„{name}“ löschen?",
+        "text": "Dadurch wird „{name}“ aus allen Verkaufskanälen entfernt. Du kannst das nicht rückgängig machen.",
+        "unpublishedChanges": "Die unveröffentlichten Änderungen von „{name}“ werden ebenfalls gelöscht.",
+        "workspaces": "„{name}“ wird außerdem mit den Änderungen aus diesen Arbeitsbereichen entfernt: {workspaces}.",
+        "useDefaultProducts": "{count} Produkt ist „{name}“ zugewiesen, in allen Verkaufskanälen oder in einem einzelnen. Das Löschen entfernt diese Zuweisung, und das Produkt verwendet danach das Standard-Template. | {count} Produkte sind „{name}“ zugewiesen, in allen Verkaufskanälen oder in einzelnen. Das Löschen entfernt diese Zuweisungen, und die Produkte verwenden danach das Standard-Template.",
+        "noDefaultProducts": "{count} Produkt ist „{name}“ zugewiesen, in allen Verkaufskanälen oder in einem einzelnen. Das Löschen entfernt diese Zuweisung. Es gibt kein Standard-Template für Produkte, daher verwendet das Produkt danach kein Template, und die Storefront zeigt es wie vor seinem ersten Template. | {count} Produkte sind „{name}“ zugewiesen, in allen Verkaufskanälen oder in einzelnen. Das Löschen entfernt diese Zuweisungen. Es gibt kein Standard-Template für Produkte, daher verwenden diese Produkte danach kein Template, und die Storefront zeigt sie wie vor ihrem ersten Template.",
+        "useDefaultCategories": "{count} Kategorie ist „{name}“ zugewiesen, in allen Verkaufskanälen oder in einem einzelnen. Das Löschen entfernt diese Zuweisung, und die Kategorie verwendet danach das Standard-Template. | {count} Kategorien sind „{name}“ zugewiesen, in allen Verkaufskanälen oder in einzelnen. Das Löschen entfernt diese Zuweisungen, und die Kategorien verwenden danach das Standard-Template.",
+        "noDefaultCategories": "{count} Kategorie ist „{name}“ zugewiesen, in allen Verkaufskanälen oder in einem einzelnen. Das Löschen entfernt diese Zuweisung. Es gibt kein Standard-Template für Kategorien, daher verwendet die Kategorie danach kein Template, und die Storefront zeigt sie wie vor ihrem ersten Template. | {count} Kategorien sind „{name}“ zugewiesen, in allen Verkaufskanälen oder in einzelnen. Das Löschen entfernt diese Zuweisungen. Es gibt kein Standard-Template für Kategorien, daher verwenden diese Kategorien danach kein Template, und die Storefront zeigt sie wie vor ihrem ersten Template.",
+        "landingPages": "{count} Landingpage zeigt „{name}“. Das Löschen löscht auch diese Landingpage. | {count} Landingpages zeigen „{name}“. Das Löschen löscht auch diese Landingpages.",
+        "keptLandingPages": "{count} Landingpage bleibt bestehen, weil sie außerdem eine andere Seite oder ein Erlebniswelten-Layout hat. Sie zeigt „{name}“ danach nicht mehr. | {count} Landingpages bleiben bestehen, weil sie außerdem eine andere Seite oder ein Erlebniswelten-Layout haben. Sie zeigen „{name}“ danach nicht mehr.",
+        "confirmWithLandingPages": "Seite und {count} Landingpage löschen | Seite und {count} Landingpages löschen",
+        "deleted": "„{name}“ wurde gelöscht.",
+        "isDefault": "„{name}“ ist jetzt ein Standard-Template und kann nicht gelöscht werden. Mache zuerst ein anderes Template zum Standard.",
+        "landingPagesChanged": "Die Landingpages von „{name}“ haben sich in der Zwischenzeit geändert, daher wurde nichts gelöscht. Prüfe die Landingpages und lösche die Seite erneut.",
+        "failed": "„{name}“ konnte nicht gelöscht werden. Es wurde nichts geändert.",
+        "notAllowed": "„{name}“ konnte nicht gelöscht werden, weil Deine Rolle nicht erlaubt, alles zu löschen, was dabei entfernt wird. Es wurde nichts geändert."
+      },
+      "defaultModal": {
+        "title": "„{name}“ zum Standard machen?",
+        "textProducts": "Jedes Produkt ohne eigenes Template wechselt zu „{name}“.",
+        "textCategories": "Jede Kategorie ohne eigenes Template wechselt zu „{name}“.",
+        "keptDefaults": "Diese Verkaufskanäle behalten ihren eigenen Standard:",
+        "keptDefault": "{salesChannel} behält „{layout}“",
+        "keptDefaultHidden": "Ein Verkaufskanal, den Du nicht sehen kannst, behält „{layout}“",
+        "loadFailed": "Die Verkaufskanäle mit eigenem Standard konnten nicht geladen werden. Versuche es später erneut.",
+        "changedProducts": "„{name}“ ist jetzt der Standard für Produkte.",
+        "changedCategories": "„{name}“ ist jetzt der Standard für Kategorien.",
+        "failed": "„{name}“ konnte nicht zum Standard gemacht werden. Es wurde nichts geändert."
+      },
+      "assignment": {
+        "edit": "Zuweisungen",
+        "titleProducts": "Produkte zuweisen",
+        "titleCategories": "Kategorien zuweisen",
+        "descriptionProducts": "Die Produkte, die Du auswählst, nutzen dieses Template in allen Verkaufskanälen. Ein Produkt mit einem anderen Template wechselt zu diesem.",
+        "descriptionCategories": "Die Kategorien, die Du auswählst, nutzen dieses Template in allen Verkaufskanälen. Eine Kategorie mit einem anderen Template wechselt zu diesem.",
+        "labelProducts": "Produkte",
+        "labelCategories": "Kategorien",
+        "saved": "Die Zuweisungen von „{name}“ wurden gespeichert.",
+        "failed": "Die Zuweisungen von „{name}“ konnten nicht gespeichert werden. Es wurde nichts geändert.",
+        "notAllowed": "Die Zuweisungen von „{name}“ konnten nicht gespeichert werden, weil Deine Rolle nicht erlaubt, sie zu ändern. Es wurde nichts geändert.",
+        "loadFailed": "Die Zuweisungen von „{name}“ konnten nicht geladen werden.",
+        "otherTemplatesProducts": "Diese Produkte behalten in einzelnen Verkaufskanälen ein anderes Template:",
+        "otherTemplatesCategories": "Diese Kategorien behalten in einzelnen Verkaufskanälen ein anderes Template:",
+        "otherTemplate": "„{name}“ verwendet „{layout}“ in {salesChannel}",
+        "otherTemplatesMore": "Und {count} weitere"
+      },
+      "label": {
+        "title": "Labels",
+        "menuLabel": "Aktionen für {name}",
+        "changeFailed": "Die Labels konnten nicht geändert werden.",
+        "menu": {
+          "searchPlaceholder": "Suchen oder erstellen",
+          "create": "Erstellen",
+          "empty": "Noch keine Labels. Gib einen Namen ein, um ein Label zu erstellen.",
+          "noResult": "Keine Labels gefunden."
+        },
+        "modal": {
+          "titleCreate": "Neues Label",
+          "titleEdit": "Label bearbeiten",
+          "titleDelete": "Label löschen",
+          "nameLabel": "Name",
+          "colorLabel": "Farbe",
+          "previewPlaceholder": "Label",
+          "nameTooLong": "Gib einen Namen mit höchstens 255 Zeichen ein.",
+          "create": "Label erstellen",
+          "delete": "Label löschen",
+          "deleteText": "Label „{name}“ löschen? Kein Eintrag hat es. | Label „{name}“ löschen? Es wird von {count} Eintrag entfernt. | Label „{name}“ löschen? Es wird von allen {count} Einträgen entfernt.",
+          "error": {
+            "nameNotUnique": "Ein Label mit diesem Namen existiert bereits.",
+            "notFound": "Dieses Label gibt es nicht mehr. Ein anderer Benutzer hat es gelöscht.",
+            "saveFailed": "Das Label „{name}“ konnte nicht gespeichert werden.",
+            "deleteFailed": "Das Label konnte nicht gelöscht werden."
+          }
+        },
+        "colors": {
+          "grey": "Grau",
+          "orange": "Orange",
+          "amber": "Bernstein",
+          "yellow": "Gelb",
+          "green": "Grün",
+          "teal": "Türkis",
+          "purple": "Violett",
+          "pink": "Pink",
+          "red": "Rot"
+        }
+      },
+      "workspace": {
+        "title": "Arbeitsbereiche",
+        "modal": {
+          "title": "Neuer Arbeitsbereich",
+          "namePlaceholder": "Frühjahrskollektion 2027",
+          "nameTooLong": "Gib einen Namen mit höchstens 255 Zeichen ein.",
+          "create": "Arbeitsbereich erstellen",
+          "failed": "Der Arbeitsbereich „{name}“ konnte nicht erstellt werden.",
+          "titleRename": "Arbeitsbereich umbenennen",
+          "renameFailed": "Der Arbeitsbereich „{name}“ konnte nicht umbenannt werden."
+        },
+        "menu": "Aktionen für {name}",
+        "rename": "Umbenennen",
+        "delete": {
+          "title": "„{name}“ löschen?",
+          "text": "Der Arbeitsbereich wird für alle Benutzer gelöscht. Die Einträge, die er zeigt, bleiben erhalten.",
+          "failed": "Der Arbeitsbereich „{name}“ konnte nicht gelöscht werden."
+        },
+        "filter": "In einem Arbeitsbereich",
+        "column": "Arbeitsbereiche",
+        "createdBy": "Erstellt von {name}",
+        "open": "Arbeitsbereich öffnen",
+        "noteChanged": "Änderungen in {name}",
+        "noteNew": "Neu in {name}"
+      }
     }
   }
 }

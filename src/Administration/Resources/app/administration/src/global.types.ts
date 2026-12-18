@@ -21,7 +21,10 @@ import type CustomSnippetApiService from 'src/core/service/api/custom-snippet.ap
 import type MediaService from 'src/core/service/api/media.api.service';
 import type createMediaDefaultFolderService from 'src/app/service/media-default-folder.service';
 import type ContentSystemElementTypeApiService from 'src/core/service/api/content-system-element-type.api.service';
+import type ContentSystemLayoutOverviewApiService from 'src/core/service/api/content-system-layout-overview.api.service';
+import type ContentSystemLayoutOverviewViewApiService from 'src/core/service/api/content-system-layout-overview-view.api.service';
 import type ContentSystemLayoutPresetApiService from 'src/core/service/api/content-system-layout-preset.api.service';
+import type ContentSystemLayoutLabelApiService from 'src/core/service/api/content-system-layout-label.api.service';
 import type ContentSystemLayoutWriteApiService from 'src/core/service/api/content-system-layout-write.api.service';
 import type ContentSystemMappingCandidateApiService from 'src/core/service/api/content-system-mapping-candidate.api.service';
 import type LocaleFactory from 'src/core/factory/locale.factory';
@@ -62,6 +65,7 @@ import type ShopwareDiscountCampaignService from './app/service/discount-campaig
 import type AppModulesService from './core/service/api/app-modules.service';
 import type AclService from './app/service/acl.service';
 import type EntityValidationService from './app/service/entity-validation.service';
+import type CustomerVatIdService from './app/service/customer-vat-id.service';
 import type CustomEntityDefinitionService from './app/service/custom-entity-definition.service';
 import type CmsPageTypeService from './module/sw-cms/service/cms-page-type.service';
 import type ProductStorefrontUrlApiService from './module/sw-product/service/product-storefront-url.api.service';
@@ -112,6 +116,8 @@ import type SnackbarService from './app/service/snackbar.service';
 import type { DevtoolComponent } from './app/adapter/view/sw-vue-devtools';
 import type { CmsPageStore } from './module/sw-cms/store/cms-page.store';
 import type { ExperienceStudioEditorStore } from './module/sw-experience-studio/store/experience-studio-editor.store';
+import type { ExperienceStudioShellStore } from './module/sw-experience-studio/store/experience-studio-shell.store';
+import type { ExperienceStudioWorkspaceStore } from './module/sw-experience-studio/store/experience-studio-workspace.store';
 import type { TopBarButtonStore } from './app/store/topbar-button.store';
 import type { TeaserPopoverStore } from './app/store/teaser-popover.store';
 import type { AdminMenuStore } from './app/store/admin-menu.store';
@@ -275,7 +281,10 @@ declare global {
         contentSystemLayoutDraftMutationService: $TSFixMe;
         contentSystemEntityTypeService: $TSFixMe;
         contentSystemElementTypeService: ContentSystemElementTypeApiService;
+        contentSystemLayoutOverviewService: ContentSystemLayoutOverviewApiService;
+        contentSystemLayoutOverviewViewService: ContentSystemLayoutOverviewViewApiService;
         contentSystemLayoutPresetService: ContentSystemLayoutPresetApiService;
+        contentSystemLayoutLabelService: ContentSystemLayoutLabelApiService;
         contentSystemLayoutWriteService: ContentSystemLayoutWriteApiService;
         contentSystemStyleOptionService: $TSFixMe;
         contentSystemMappingCandidateService: ContentSystemMappingCandidateApiService;
@@ -292,6 +301,7 @@ declare global {
         entityHydrator: $TSFixMe;
         entityMappingService: $TSFixMe;
         entityValidationService: EntityValidationService;
+        customerVatIdService: CustomerVatIdService;
         extensionHelperService: ExtensionHelperService;
         extensionSdkService: ExtensionSdkService;
         feature: FeatureService;
@@ -449,6 +459,8 @@ declare global {
         extensions: Extensions;
         error: ErrorStore;
         experienceStudioEditor: ExperienceStudioEditorStore;
+        experienceStudioShell: ExperienceStudioShellStore;
+        experienceStudioWorkspace: ExperienceStudioWorkspaceStore;
         context: ContextStore;
         adminHelpCenter: AdminHelpCenterStore;
         actionButtons: ActionButtonsStore;

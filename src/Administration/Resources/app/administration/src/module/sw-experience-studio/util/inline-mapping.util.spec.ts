@@ -1,4 +1,9 @@
-import { editorHtmlToTokens, getMappingTokenKey, tokensToEditorHtml } from './inline-mapping.util';
+import {
+    editorHtmlToTokens,
+    getMappingTokenKey,
+    replaceInlineMappingTokens,
+    tokensToEditorHtml,
+} from './inline-mapping.util';
 import type { ContentSystemInlineMappingToken } from 'src/core/service/api/content-system-mapping-candidate.api.service';
 
 const CANONICAL_TOKENS = new Map([
@@ -484,5 +489,19 @@ describe('module/sw-experience-studio/util/inline-mapping.util', () => {
                 true,
             ),
         ).toBe('{{map:item@product.name}}');
+    });
+
+    /**
+     * Editor and structure tree apply server spans the same way.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932#discussion_r4961468897
+     */
+    it('replaces the server spans by position and leaves a text alone that a span does not match', () => {
+        const text = 'Größe 🙂 {{map:product.name}} für {{map:product.price}}';
+        const tokens = parsedTokens(text);
+        const replace = (token: ContentSystemInlineMappingToken, index: number) => `[${index}:${token.path}]`;
+
+        expect(replaceInlineMappingTokens(text, tokens, replace)).toBe('Größe 🙂 [0:product.name] für [1:product.price]');
+        expect(replaceInlineMappingTokens(`${text} `.slice(1), tokens, replace)).toBe(`${text} `.slice(1));
     });
 });

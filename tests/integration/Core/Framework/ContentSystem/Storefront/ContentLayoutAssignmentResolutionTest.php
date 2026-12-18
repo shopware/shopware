@@ -3,11 +3,13 @@
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\Storefront;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\Aggregate\CategoryContentLayout\CategoryContentLayoutDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductContentLayout\ProductContentLayoutDefinition;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutDeleter;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
@@ -144,6 +146,32 @@ class ContentLayoutAssignmentResolutionTest extends TestCase
         $this->assertRendersContentLayout($this->requestProduct(), 'product-layout');
 
         $this->repository('product_content_layout.repository')->delete([['id' => $assignmentId]], Context::createDefaultContext());
+
+        $this->assertRendersLegacyCmsLayout($this->requestProduct());
+    }
+
+    #[Group('spec:ES-MANAGE-012')]
+    #[TestDox('renders the default product layout once the template of the product is deleted')]
+    public function testDeletedProductTemplateFallsBackToTheDefault(): void
+    {
+        $this->createContentLayout('wide-product-layout', 'product');
+        $this->systemConfigService->set(ProductContentLayoutDefinition::CONFIG_KEY_DEFAULT_CONTENT_LAYOUT, $this->ids->get('product-layout'));
+        $this->assignLayout('product_content_layout.repository', 'productId', 'product', 'wide-product-layout');
+        $this->assertRendersContentLayout($this->requestProduct(), 'wide-product-layout');
+
+        static::getContainer()->get(LayoutDeleter::class)->delete($this->ids->get('wide-product-layout'), Context::createDefaultContext());
+
+        $this->assertRendersContentLayout($this->requestProduct(), 'product-layout');
+    }
+
+    #[Group('spec:ES-MANAGE-026')]
+    #[TestDox('renders the legacy CMS product layout once the template of the product is deleted and no default exists')]
+    public function testDeletedProductTemplateWithoutDefaultRestoresLegacyCmsLayout(): void
+    {
+        $this->assignLayout('product_content_layout.repository', 'productId', 'product', 'product-layout');
+        $this->assertRendersContentLayout($this->requestProduct(), 'product-layout');
+
+        static::getContainer()->get(LayoutDeleter::class)->delete($this->ids->get('product-layout'), Context::createDefaultContext());
 
         $this->assertRendersLegacyCmsLayout($this->requestProduct());
     }

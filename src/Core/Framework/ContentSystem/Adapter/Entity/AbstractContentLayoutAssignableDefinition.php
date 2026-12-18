@@ -53,6 +53,14 @@ abstract class AbstractContentLayoutAssignableDefinition extends EntityDefinitio
     }
 
     /**
+     * Returns the column of the assignment table that holds the id of the assigned entity (e.g., product_id).
+     */
+    public function getContentLayoutEntityIdColumn(): string
+    {
+        return $this->defineEntityIdField()->getStorageName();
+    }
+
+    /**
      * Returns the entity type name used as primary identifier for
      * field derivation, routing, data requirements, and resolution.
      *

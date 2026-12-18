@@ -1,0 +1,58 @@
+{% block sw_experience_studio_overview_item_labels %}
+<div class="sw-experience-studio-overview-item-labels">
+    <sw-experience-studio-overview-label-chip
+        v-for="label in itemLabels"
+        :key="label.id"
+        :name="label.name"
+        :color="label.color"
+        size="m"
+    />
+
+    <sw-experience-studio-overview-empty-value
+        v-if="itemLabels.length === 0 && !allowEdit"
+        class="sw-experience-studio-overview-item-labels__none"
+    />
+
+    <mt-dropdown-menu-root v-if="allowEdit">
+        <mt-dropdown-menu-trigger as-child>
+            <mt-button
+                class="sw-experience-studio-overview-item-labels__add"
+                variant="secondary"
+                size="x-small"
+            >
+                <template #iconFront>
+                    <mt-icon
+                        name="regular-plus-xs"
+                        size="8"
+                        aria-hidden="true"
+                    />
+                </template>
+                {{ $t('global.default.add') }}
+            </mt-button>
+        </mt-dropdown-menu-trigger>
+
+        <mt-dropdown-menu-portal>
+            <sw-experience-studio-overview-label-menu
+                :labels="labels"
+                :items="[item]"
+                :reference="anchorElement ?? undefined"
+                :side-offset="4"
+                match-trigger-width
+                @assign="assign"
+                @unassign="unassign"
+                @create="create"
+            />
+        </mt-dropdown-menu-portal>
+    </mt-dropdown-menu-root>
+
+    <mt-text
+        v-if="hasError"
+        class="sw-experience-studio-overview-item-labels__error"
+        size="xs"
+        color="color-text-critical-default"
+        role="alert"
+    >
+        {{ $t('sw-experience-studio.overview.label.changeFailed') }}
+    </mt-text>
+</div>
+{% endblock %}

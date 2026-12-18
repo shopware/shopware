@@ -1,6 +1,11 @@
 import type Repository from 'src/core/data/repository.data';
 import type { ContentWorkspace, WorkspaceConfiguration } from '../types/workspace.types';
-import { copyWorkspaceConfiguration, createWorkspaceConfiguration } from '../util/workspace-configuration.util';
+import {
+    addLayoutFrames,
+    copyWorkspaceConfiguration,
+    createWorkspaceConfiguration,
+    keepAddedFrames,
+} from '../util/workspace-configuration.util';
 
 const AUTOSAVE_DELAY = 500;
 const { Criteria } = Shopware.Data;
@@ -67,12 +72,33 @@ const workspaceStore = Shopware.Store.register({
             this.saveError = false;
             this.workspaceMissing = false;
         },
-        async create(name: string): Promise<ContentWorkspace> {
+        /** Creates a workspace with a frame for each of the layouts, or an empty one. */
+        async create(name: string, layoutIds: string[] = []): Promise<ContentWorkspace> {
             const entity = repository().create(Shopware.Context.api) as ContentWorkspace;
             entity.name = name.trim();
-            entity.configuration = createWorkspaceConfiguration();
+            entity.configuration = addLayoutFrames(createWorkspaceConfiguration(), layoutIds).configuration;
             await repository().save(entity, Shopware.Context.api);
             return this.get(entity.id);
+        },
+        /**
+         * Adds a frame for each layout that the workspace does not show yet, and returns the ids of these layouts.
+         * Changes of the canvas that wait for their save are saved first, so the new frames do not take them away.
+         */
+        async addLayouts(id: string, layoutIds: string[]): Promise<string[]> {
+            if (this.activeWorkspace?.id === id && !(await this.flush())) {
+                throw new Error('Workspace autosave failed');
+            }
+            const entity = await this.get(id);
+            const { configuration, addedLayoutIds } = addLayoutFrames(entity.configuration, layoutIds);
+            if (addedLayoutIds.length === 0) {
+                return [];
+            }
+            entity.configuration = configuration;
+            await repository().save(entity, Shopware.Context.api);
+            if (this.activeWorkspace?.id === id) {
+                this.activate(await this.get(id));
+            }
+            return addedLayoutIds;
         },
         async rename(id: string, name: string): Promise<void> {
             const entity = await this.get(id);
@@ -133,16 +159,23 @@ const workspaceStore = Shopware.Store.register({
                 return true;
             }
             this.pendingConfiguration = null;
-            this.saveRequest = this.saveSnapshot(workspaceId, snapshot);
+            this.saveRequest = this.saveSnapshot(workspaceId, snapshot, this.savedConfiguration);
             const saved = await this.saveRequest;
             this.saveRequest = null;
             return saved ? this.flush() : false;
         },
-        async saveSnapshot(id: string, snapshot: WorkspaceConfiguration): Promise<boolean> {
+        /**
+         * `known` is the configuration the editor loaded or saved last, as JSON. The frames that a different request
+         * added since then stay, see `keepAddedFrames`.
+         */
+        async saveSnapshot(id: string, snapshot: WorkspaceConfiguration, known = ''): Promise<boolean> {
             try {
                 // Read a fresh entity so this patch changes only configuration, preserving concurrent renames.
                 const entity = await this.get(id);
-                entity.configuration = copyWorkspaceConfiguration(snapshot);
+                entity.configuration =
+                    known === ''
+                        ? copyWorkspaceConfiguration(snapshot)
+                        : keepAddedFrames(snapshot, entity.configuration, JSON.parse(known) as WorkspaceConfiguration);
                 await repository().save(entity, Shopware.Context.api);
                 const saved = await this.get(id);
                 if (this.activeWorkspace?.id === id) {
@@ -170,5 +203,10 @@ const workspaceStore = Shopware.Store.register({
 
 /** @private */
 export type ExperienceStudioWorkspaceStore = ReturnType<typeof workspaceStore>;
+/** @private */
+export function getExperienceStudioWorkspaceStore(): ExperienceStudioWorkspaceStore {
+    return Shopware.Store.get('experienceStudioWorkspace');
+}
+
 /** @private */
 export default workspaceStore;

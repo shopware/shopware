@@ -107,15 +107,17 @@ Valid tokens in HTML markup stay literal, including attributes and the content o
 Interpolation inserts a mapped value as HTML sanitized by the configured sanitizer, so its allowed formatting renders.
 With the sanitizer disabled, interpolation escapes it.
 
-Exception: the Administration structure tree names inline mapping tokens in element labels.
-It finds them with a display-only copy of the token pattern in `content-element-label.util.ts`.
-That copy expands nothing and decides no mapping; it can read a token differently from the server and from the inline text field.
-A second copy, `INLINE_ITEM_TOKEN_PATTERN` in `element-mapping.util.ts`, finds item tokens so the sidebar tree refuses a drop that would take them out of their item source.
-It mirrors the item marker of the server pattern and counts malformed tokens and tokens in markup like `StoredMappingInspector::readsCurrentItem()`; if the two drift, the mutation pipeline stays authoritative.
+Exception: the Administration sidebar tree refuses a drop that would take item tokens out of their item source.
+It finds them with `INLINE_ITEM_TOKEN_PATTERN` in `element-mapping.util.ts`, a copy of the item marker of the server pattern.
+It counts malformed tokens and tokens in markup like `StoredMappingInspector::readsCurrentItem()`; if the two drift, the mutation pipeline stays authoritative.
 
 Why: Reparsing substituted values would let external data introduce mappings. Expanding after distribution would
-give parents and children different values. The editor consumes server spans instead of implementing another grammar.
+give parents and children different values.
 The items are known only once the slot owner's collection has loaded, and a text that differs per item has no single value a provider could hand on.
+The editor and the structure tree consume server spans instead of implementing another grammar;
+the tree does so once the server has answered for the current text.
+Until then, and after a failed request,
+it recognizes only the exact token strings that the mapping catalogues or the last answer for the element and language supplied.
 
 In code:
 

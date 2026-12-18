@@ -92,13 +92,7 @@ Allowing the password alone to reset the authenticator would let an attacker wit
 Another administrator selects **Reset authenticator** for the affected user in **Users & permissions**.
 The Administration calls `userVerificationService.verify()` for each reset and sends the resulting access token with the `user-verified` scope.
 Local administrators confirm their own password and, if enrolled, their authenticator code.
-SSO administrators reauthenticate with their identity provider.
-
-The scope records that verification took place, but it has no expiry separate from the access token, which lasts ten minutes by default.
-Because a reset lets someone pair a new device, the API also checks that the administrator authenticated at most five minutes before the reset.
-It uses the token issue time for local logins and the provider's `auth_time` for SSO.
-Shopware already uses five minutes when deciding whether to grant the scope during SSO login.
-Checking the age again when handling a reset limits how long an existing verified token can authorize that action.
+The API requires a valid Administration token with this scope, just as it does for other sensitive user management actions.
 
 An operator with console access can also run `bin/console user:reset-mfa USERNAME`.
 Either action revokes the old authenticator and the user's sessions, cancels any pending setup and requires a new pairing.
@@ -142,48 +136,64 @@ Changing the encryption key alone leaves any copies of the old TOTP secret usabl
 
 ### Single sign-on and other login methods
 
-The TOTP check applies only to the local password grant.
-Integrations and API access keys keep their existing authentication flows.
-
-Single sign-on (SSO) providers decide how to authenticate their users.
-To count an SSO login toward a future MFA requirement, Shopware must validate the provider's proof of which factors it verified and when.
+Single sign-on (SSO) is outside the scope of this decision.
+Future SSO work should examine how to align MFA for local and SSO logins.
 
 ## Upgrading from 6.6
 
-Upgrade directly to a release containing this grant.
-Earlier 6.7 releases do not enforce the second factor.
-Keep Administration and Admin API traffic paused and stop workers throughout the upgrade, including any intermediate maintenance step.
-Preserve the database, user IDs and keys.
-Once a secret has moved to the new store, returning to 6.6 requires restoring the matching backup.
+This procedure applies to shops that enabled local TOTP on 6.6.
+Users keep their existing authenticator apps and do not need to scan a new QR code.
+Shopware 6.6 encrypts each TOTP secret with a key derived from `APP_SECRET` and stores it in `user_totp`.
+The 6.7 import moves the same secrets into the encrypted secret store, including pending pairings and accounts that have not signed in recently.
 
-The 6.6 backport encrypts each credential with a key derived from `APP_SECRET` and binds it to the user and purpose.
-After the target database migrations, run the rotation command once per shared database to import all active and pending credentials, including those of dormant users.
-The command runs the import even when the secret store is empty or the encryption key is unchanged.
+**Choose a 6.7 release that supports local TOTP and the import command.**
+Earlier 6.7 releases accept passwords alone, even for accounts that had MFA enabled on 6.6.
+Upgrade directly to a supported release whenever possible.
 
-If `APP_SECRET` is unchanged, run the command without a previous key.
+### Before the upgrade
+
+1. Pause Administration and Admin API traffic and stop workers.
+   Keep them stopped through any intermediate release until verification is complete.
+2. Back up the 6.6 database and save its matching `APP_SECRET` separately.
+   Rolling back after the import requires restoring both.
+3. Install the target release and run its database migrations, preserving `user_totp` and the original user IDs.
+
+### Import the authenticators
+
+Run the command once per shared database on the new 6.7 installation.
+It imports all accounts in one run, so users do not have to sign in to migrate their authenticators.
+
+**If you kept the original `APP_SECRET`**, run the following command even if you have configured a dedicated `SHOPWARE_ENCRYPTION_KEY` for the first time.
 
 ```sh
 bin/console system:secret-store:rotate
 ```
 
-If `APP_SECRET` changed, supply the original raw 6.6 value from your secret manager only for this invocation.
+**If you changed `APP_SECRET`**, load its original 6.6 value into `OLD_APP_SECRET` from your secret manager and pass it only to this command.
 
 ```sh
 SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_APP_SECRET" bin/console system:secret-store:rotate
 ```
 
-If you also need to replace a different dedicated key, keep `APP_SECRET` unchanged for the import and supply the old dedicated key in `SHOPWARE_PREVIOUS_ENCRYPTION_KEY`.
-Change `APP_SECRET` after import succeeds with the new dedicated key.
+If you also need to replace an existing dedicated encryption key, make the changes in two stages.
+Keep the 6.6 `APP_SECRET` during import and pass the previous dedicated key as `SHOPWARE_PREVIOUS_ENCRYPTION_KEY`.
+Change `APP_SECRET` only after verifying the import with the new dedicated key.
 
-The importer locks up to 100 users per transaction.
-It writes each credential with the current store key and clears the corresponding legacy column in the same transaction.
-Enrollment state, replay counters and ticket expiry stay unchanged.
-The rate limiter stores failed attempts in its cache, so the import does not transfer them between environments.
-Login can still import an individual credential using the current `APP_SECRET` under the same lock.
-Only the rotation command receives the previous key.
-An unreadable or conflicting credential stops the command and rolls back its batch.
-Resolve the reported user's key or data issue and retry with the required keys.
-Completed batches remain committed.
+### Verify before reopening access
 
-After success, rerun the command without previous keys and verify that both counts are zero.
-Resume traffic without the old application secret and retain the original keys separately for backups.
+1. Run `bin/console system:secret-store:rotate` again without `SHOPWARE_PREVIOUS_ENCRYPTION_KEY`.
+   The command should report `Re-encrypted 0 secrets.` and `Imported 0 legacy secrets.`
+2. Check that an enrolled user still needs a code after entering their password and can sign in with their existing app.
+3. Restart workers and resume traffic.
+   Keep the old keys in your secret manager, separate from the database backups they protect.
+
+If the command fails, keep traffic paused, correct the reported key or data problem and repeat the import.
+Shopware rolls back the failed batch and keeps completed batches, so it can resume safely.
+
+### What the importer preserves
+
+The importer locks up to 100 users per transaction and clears each legacy value in the same transaction that stores its encrypted replacement.
+Enrollment status, the last accepted time step and ticket expiry stay unchanged.
+Failed attempts live in the rate limiter cache and do not move with the database.
+Login can also migrate an individual credential if the original `APP_SECRET` is still configured.
+Only the rotation command can use a previous key.

@@ -509,7 +509,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('console.command');
     $services->set(MfaController::class)
         ->public()
-        ->args([service(LocalMfa::class), service(ClockInterface::class)])
+        ->args([service(LocalMfa::class)])
         ->tag('controller.service_arguments');
 
     $services->set(GrantTypeFactory::class)

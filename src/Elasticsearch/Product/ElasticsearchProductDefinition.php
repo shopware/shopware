@@ -27,6 +27,8 @@ use Shopware\Elasticsearch\Framework\ElasticsearchIndexingUtils;
 #[Package('framework')]
 class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
 {
+    public const DISPLAY_GROUP_KEY_MAPPING = ['type' => 'long', 'index' => false, 'doc_values' => true];
+
     /**
      * @internal
      */
@@ -114,7 +116,7 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
             'manufacturerNumber' => self::buildTextFieldConfig(withExact: true, technicalTerms: true),
             'deliveryTimeId' => self::KEYWORD_FIELD,
             'displayGroup' => self::KEYWORD_FIELD,
-            'displayGroupKey' => ['type' => 'long', 'index' => false, 'doc_values' => true],
+            'displayGroupKey' => self::DISPLAY_GROUP_KEY_MAPPING,
             'ean' => self::buildTextFieldConfig(withExact: true, technicalTerms: true),
             'height' => self::FLOAT_FIELD,
             'length' => self::FLOAT_FIELD,

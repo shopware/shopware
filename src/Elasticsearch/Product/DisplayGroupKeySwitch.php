@@ -39,6 +39,21 @@ class DisplayGroupKeySwitch implements EventSubscriberInterface
         return $this->storage->has('displayGroupKey.active.' . $this->alias);
     }
 
+    public function prepareWrite(string $index): void
+    {
+        if ($index !== $this->alias || $this->isActive() || $this->storage->has('displayGroupKey.mapped.' . $this->alias)) {
+            return;
+        }
+
+        // An incremental write can precede es:mapping:update. The legacy long_to_double
+        // template would make the field incompatible with the next mapping update.
+        $this->client->indices()->putMapping([
+            'index' => $index,
+            'body' => ['properties' => ['displayGroupKey' => ElasticsearchProductDefinition::DISPLAY_GROUP_KEY_MAPPING]],
+        ]);
+        $this->storage->set('displayGroupKey.mapped.' . $this->alias, true);
+    }
+
     public function onIndexCreated(ElasticsearchIndexCreatedEvent $event): void
     {
         if (!$event->getDefinition()->getEntityDefinition() instanceof ProductDefinition) {
@@ -65,6 +80,7 @@ class DisplayGroupKeySwitch implements EventSubscriberInterface
             $this->storage->set('displayGroupKey.active.' . $this->alias, $index);
         } else {
             $this->storage->remove('displayGroupKey.active.' . $this->alias);
+            $this->storage->remove('displayGroupKey.mapped.' . $this->alias);
         }
     }
 }

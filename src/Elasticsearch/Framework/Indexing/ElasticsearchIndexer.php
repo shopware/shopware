@@ -17,6 +17,7 @@ use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\ElasticsearchRegistry;
 use Shopware\Elasticsearch\Framework\Indexing\Event\ElasticsearchIndexingFinishedEvent;
 use Shopware\Elasticsearch\Framework\Indexing\Event\ElasticsearchIndexIteratorEvent;
+use Shopware\Elasticsearch\Product\DisplayGroupKeySwitch;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
@@ -44,6 +45,7 @@ class ElasticsearchIndexer
         private readonly int $indexingBatchSize,
         private readonly ClockInterface $clock,
         private readonly bool $refreshAfterBulk = false,
+        private readonly ?DisplayGroupKeySwitch $displayGroupKeySwitch = null,
     ) {
     }
 
@@ -313,6 +315,10 @@ class ElasticsearchIndexer
         }
 
         $data = $definition->fetch(Uuid::fromHexToBytesList($ids), $context);
+
+        if ($data !== []) {
+            $this->displayGroupKeySwitch?->prepareWrite($index);
+        }
 
         $toRemove = array_filter($ids, static fn (string $id): bool => !isset($data[$id]));
 

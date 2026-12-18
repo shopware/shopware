@@ -534,6 +534,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('elasticsearch.indexing_batch_size'),
             service(ClockInterface::class),
             param('elasticsearch.refresh_after_bulk'),
+            service(DisplayGroupKeySwitch::class),
         ])
         ->tag('messenger.message_handler');
 

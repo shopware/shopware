@@ -457,6 +457,14 @@ class McpAllowlistListRequestHandlerTest extends TestCase
         static::assertNull($secondPage->nextCursor);
     }
 
+    public function testToolsListSortsNumericLookingNamesByteWise(): void
+    {
+        // `<=>` would compare these as numbers: '9' before '10', and '10' equal to '1e1'
+        $handler = $this->sourcesHandler(['9', '1e1', '10'], ['10', '1e1', '9'], false);
+
+        static::assertSame(['10', '1e1', '9'], $this->allToolNames($handler));
+    }
+
     public function testToolsListIgnoresNonToolReferences(): void
     {
         $registry = static::createStub(RegistryInterface::class);

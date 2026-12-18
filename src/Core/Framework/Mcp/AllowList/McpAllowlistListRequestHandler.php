@@ -107,7 +107,7 @@ class McpAllowlistListRequestHandler implements RequestHandlerInterface
         // catalog, so it is identical on every call and on both protocol eras. This is also what clients and LLM
         // prompt caches rely on (2026-07-28, deterministic tools/list order). It happens before the
         // pagination, so a cursor stays valid.
-        usort($tools, static fn (Tool $a, Tool $b): int => $a->name <=> $b->name);
+        usort($tools, static fn (Tool $a, Tool $b): int => strcmp($a->name, $b->name));
 
         [$page, $nextCursor] = $this->paginate($tools, $request->cursor);
 

@@ -15,6 +15,8 @@ use Shopware\Core\Framework\Api\Controller\Exception\PermissionDeniedException;
 use Shopware\Core\Framework\Api\Controller\UserController;
 use Shopware\Core\Framework\Api\Response\ResponseFactoryInterface;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Sso\SsoService;
@@ -174,6 +176,58 @@ class UserControllerTest extends TestCase
             ->upsertUser(null, $request, Context::createDefaultContext($source), static::createStub(ResponseFactoryInterface::class));
     }
 
+    public function testUpsertUserAssignsTheRolesWhosePrivilegesTheCallerHolds(): void
+    {
+        $userId = '0193a2b6c7d87e3f9a4b5c6d7e8f9a0a';
+        $roleId = '0193a2b6c7d87e3f9a4b5c6d7e8f9a0b';
+        $aclRoleLoader = static::createStub(AclRoleLoader::class);
+        $aclRoleLoader->method('getPrivilegesForRoles')->willReturn([$roleId => new AclPrivilegeCollection(['product:read'])]);
+
+        $userRepository = $this->createMock(EntityRepository::class);
+        $userRepository->expects($this->once())->method('upsert')->with([['username' => 'jane', 'id' => $userId]]);
+        $userRoleRepository = $this->createMock(EntityRepository::class);
+        $userRoleRepository->expects($this->once())->method('upsert')->with([['userId' => $userId, 'aclRoleId' => $roleId]]);
+
+        $source = new AdminApiSource(Uuid::randomHex());
+        $source->setPermissions(['user:create', 'user:update', 'product:read']);
+        $request = Request::create('/', Request::METHOD_POST, ['username' => 'jane', 'aclRoles' => [['id' => $roleId]]]);
+
+        $this->createController(userRepository: $userRepository, aclRoleLoader: $aclRoleLoader, userRoleRepository: $userRoleRepository)
+            ->upsertUser($userId, $request, Context::createDefaultContext($source), static::createStub(ResponseFactoryInterface::class));
+    }
+
+    public function testUpsertUserDeniesANonAdminAssigningRolesToAnAdministrator(): void
+    {
+        $userValidationService = static::createStub(UserValidationService::class);
+        $userValidationService->method('isAdminUser')->willReturn(true);
+
+        $userRepository = $this->createMock(EntityRepository::class);
+        $userRepository->expects($this->never())->method('upsert');
+
+        $source = new AdminApiSource(Uuid::randomHex());
+        $source->setPermissions(['user:update']);
+        $request = Request::create('/', Request::METHOD_PATCH, ['aclRoles' => [['id' => '0193a2b6c7d87e3f9a4b5c6d7e8f9a0b']]]);
+
+        $this->expectExceptionObject(new PermissionDeniedException());
+
+        $this->createController(userRepository: $userRepository, userValidationService: $userValidationService)
+            ->upsertUser('0193a2b6c7d87e3f9a4b5c6d7e8f9a0e', $request, Context::createDefaultContext($source), static::createStub(ResponseFactoryInterface::class));
+    }
+
+    public function testDeleteUserRoleRemovesTheRoleForAUserManager(): void
+    {
+        $userId = '0193a2b6c7d87e3f9a4b5c6d7e8f9a0a';
+        $roleId = '0193a2b6c7d87e3f9a4b5c6d7e8f9a0b';
+        $userRoleRepository = $this->createMock(EntityRepository::class);
+        $userRoleRepository->expects($this->once())->method('delete')->with([['userId' => $userId, 'aclRoleId' => $roleId]]);
+
+        $source = new AdminApiSource(Uuid::randomHex());
+        $source->setPermissions(['user:update']);
+
+        $this->createController(userRoleRepository: $userRoleRepository)
+            ->deleteUserRole($userId, $roleId, new Request(), Context::createDefaultContext($source), static::createStub(ResponseFactoryInterface::class));
+    }
+
     public function testDeleteUserRoleDeniesACallerWhoMayNotRemoveRoles(): void
     {
         $source = new AdminApiSource(Uuid::randomHex());
@@ -320,25 +374,28 @@ class UserControllerTest extends TestCase
 
     /**
      * @param EntityRepository<UserCollection>|null $userRepository
+     * @param EntityRepository<EntityCollection<Entity>>|null $userRoleRepository
      */
     private function createController(
         ?SsoService $ssoService = null,
         ?EntityRepository $userRepository = null,
         ?UserDefinition $userDefinition = null,
         ?AclRoleLoader $aclRoleLoader = null,
+        ?EntityRepository $userRoleRepository = null,
+        ?UserValidationService $userValidationService = null,
     ): UserController {
         $connection = static::createStub(Connection::class);
         $connection->method('transactional')->willReturnCallback(static fn (\Closure $func) => $func($connection));
 
         return new UserController(
             $userRepository ?? static::createStub(EntityRepository::class),
-            static::createStub(EntityRepository::class),
+            $userRoleRepository ?? static::createStub(EntityRepository::class),
             static::createStub(EntityRepository::class),
             static::createStub(EntityRepository::class),
             $userDefinition ?? static::createStub(UserDefinition::class),
             $ssoService ?? static::createStub(SsoService::class),
             $connection,
-            new UserRoleAssignmentService($aclRoleLoader ?? static::createStub(AclRoleLoader::class), static::createStub(UserValidationService::class)),
+            new UserRoleAssignmentService($aclRoleLoader ?? static::createStub(AclRoleLoader::class), $userValidationService ?? static::createStub(UserValidationService::class)),
         );
     }
 }

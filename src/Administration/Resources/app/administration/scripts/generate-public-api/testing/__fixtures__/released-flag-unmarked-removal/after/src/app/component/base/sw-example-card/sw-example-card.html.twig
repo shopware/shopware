@@ -1,0 +1,15 @@
+{% block sw_example_card %}
+<div class="sw-example-card">
+    {% block sw_example_card_title %}
+    <h2 class="sw-example-card__title">
+        {{ title }}
+    </h2>
+    {% endblock %}
+
+    {% block sw_example_card_content %}
+    <div class="sw-example-card__content">
+        <slot></slot>
+    </div>
+    {% endblock %}
+</div>
+{% endblock %}

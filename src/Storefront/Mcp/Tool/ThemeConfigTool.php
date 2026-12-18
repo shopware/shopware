@@ -11,6 +11,8 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -47,6 +49,7 @@ class ThemeConfigTool extends McpToolResponse
         private readonly ThemeService $themeService,
         private readonly McpContextProvider $contextProvider,
         private readonly Connection $connection,
+        private readonly McpToolErrorMapper $errorMapper,
     ) {
     }
 
@@ -95,7 +98,7 @@ class ThemeConfigTool extends McpToolResponse
         try {
             $configuration = $this->themeService->getPlainThemeConfiguration($themeId, $context);
         } catch (\Throwable $e) {
-            return $this->errorResult('Failed to read theme config: ' . $e->getMessage());
+            return $this->failure('Failed to read theme config: ', $e);
         }
 
         return $this->successResult([
@@ -127,13 +130,24 @@ class ThemeConfigTool extends McpToolResponse
         try {
             $this->themeService->updateTheme($themeId, $configValues, null, $context);
         } catch (\Throwable $e) {
-            return $this->errorResult('Theme update failed: ' . $e->getMessage());
+            return $this->failure('Theme update failed: ', $e);
         }
 
         return $this->successResult([
             'themeId' => $themeId,
             'updatedKeys' => array_keys($configValues),
         ], ['dryRun' => false]);
+    }
+
+    /**
+     * The coded error of the exception, with the step that failed in front of its message. The raw message
+     * of the exception is not sent, see {@see McpToolErrorMapper}.
+     */
+    private function failure(string $step, \Throwable $e): McpToolResult
+    {
+        $error = $this->errorMapper->map($e, 'shopware-theme-config');
+
+        return new McpToolResult(error: new McpToolError($step . $error->message, $error->code, $error->details, $error->pointer, $error->recordIndex));
     }
 
     /**

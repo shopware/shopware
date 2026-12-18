@@ -58,7 +58,7 @@ class HtmlSanitizer implements ResetInterface
 
     private readonly HtmlPurifierConfigProvider $configProvider;
 
-    private readonly bool $hasCustomConfigProvider;
+    private readonly bool $providerAllowsPlainTextBypass;
 
     /**
      * @var array<string, bool>
@@ -85,8 +85,8 @@ class HtmlSanitizer implements ResetInterface
         ?HtmlPurifierConfigProvider $configProvider = null,
     ) {
         $this->cacheDir = (string) $cacheDir;
-        $this->hasCustomConfigProvider = $configProvider !== null && $configProvider::class !== HtmlPurifierConfigProvider::class;
         $this->configProvider = $configProvider ?? new HtmlPurifierConfigProvider();
+        $this->providerAllowsPlainTextBypass = $this->configProvider->allowsPlainTextBypass();
         $this->repairDoubleEncodedEntities = !Feature::isActive('v6.8.0.0');
     }
 
@@ -154,7 +154,7 @@ class HtmlSanitizer implements ResetInterface
 
     private function canBypassForPlainText(bool $override, ?string $field): bool
     {
-        if ($this->hasCustomConfigProvider) {
+        if (!$this->providerAllowsPlainTextBypass) {
             return false;
         }
 

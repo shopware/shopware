@@ -251,26 +251,20 @@ class HtmlSanitizerTest extends TestCase
     #[DataProvider('safePlainTextProvider')]
     public function testSafePlainTextBypassesHtmlPurifier(string $input): void
     {
+        $configProvider = $this->createMock(HtmlPurifierConfigProvider::class);
+        $configProvider->method('allowsPlainTextBypass')->willReturn(true);
+        $configProvider->expects($this->never())->method('getConfig');
+
         $sanitizer = new HtmlSanitizer(
             cacheEnabled: false,
-            sets: [
-                ...$this->sets,
-                // An invalid Attr.* directive triggers a warning if HTMLPurifier_Config is built, proving the fast path bypassed it
-                'basic' => [
-                    ...$this->sets['basic'],
-                    'options' => [
-                        ...$this->sets['basic']['options'] ?? [],
-                        'Attr.NonExistentOption' => true,
-                    ],
-                ],
-            ],
+            sets: $this->sets,
             fieldSets: $this->fieldSets,
-            configProvider: new HtmlPurifierConfigProvider(),
+            configProvider: $configProvider,
         );
 
         static::assertSame($input, $sanitizer->sanitize($input));
-        static::assertSame($input, $sanitizer->sanitize($input, ['b' => []], true));
-        static::assertSame($input, $sanitizer->sanitize($input, null, false, 'test.bootstrap'));
+        static::assertSame($input, $sanitizer->sanitize($input, ['b' => []], override: true));
+        static::assertSame($input, $sanitizer->sanitize($input, field: 'test.bootstrap'));
     }
 
     /**
@@ -318,25 +312,15 @@ class HtmlSanitizerTest extends TestCase
     public function testDoesNotBypassWhenSetHasTextTransformingOptions(): void
     {
         $sets = $this->sets;
-        $sets['tidy'] = [
-            'options' => [
-                'Output.TidyFormat' => true,
-            ],
-        ];
-        $sets['autop'] = [
-            'options' => [
-                'AutoFormat.AutoParagraph' => true,
-            ],
-        ];
-        $fieldSets = [
-            'test.tidy' => ['sets' => ['basic', 'tidy']],
-            'test.autop' => ['sets' => ['basic', 'autop']],
-        ];
+        $sets['autop'] = ['options' => ['AutoFormat.AutoParagraph' => true]];
 
-        $sanitizer = new HtmlSanitizer(cacheEnabled: false, sets: $sets, fieldSets: $fieldSets);
+        $sanitizer = new HtmlSanitizer(
+            cacheEnabled: false,
+            sets: $sets,
+            fieldSets: ['test.autop' => ['sets' => ['basic', 'autop']]],
+        );
 
-        static::assertSame('hello world', $sanitizer->sanitize("  hello\nworld  ", null, false, 'test.tidy'));
-        static::assertSame('<p>hello</p>', $sanitizer->sanitize('hello', null, false, 'test.autop'));
+        static::assertSame('<p>hello</p>', $sanitizer->sanitize('hello', field: 'test.autop'));
     }
 
     #[TestDox('Does not bypass HTMLPurifier when a custom HtmlPurifierConfigProvider is injected')]

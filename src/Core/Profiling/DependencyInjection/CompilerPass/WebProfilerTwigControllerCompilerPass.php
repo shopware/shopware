@@ -33,6 +33,7 @@ class WebProfilerTwigControllerCompilerPass implements CompilerPassInterface
 
     public function process(ContainerBuilder $container): void
     {
+        $controllerClasses = [];
         foreach (self::CONTROLLER_ACTIONS as $serviceId => $actions) {
             if (!$container->hasDefinition($serviceId)) {
                 continue;
@@ -44,6 +45,17 @@ class WebProfilerTwigControllerCompilerPass implements CompilerPassInterface
                     'controller' => $serviceId . '::' . $action,
                 ]);
             }
+
+            $class = $definition->getClass();
+            if (\is_string($class)) {
+                $controllerClasses[] = $class;
+            }
+        }
+
+        // The allowlist marks rendered fragments with `_check_controller_is_allowed`, which Symfony's resolver
+        // only accepts for allowed controller types. The profiler controllers are neither tagged nor attributed.
+        if ($controllerClasses !== [] && $container->hasDefinition('controller_resolver')) {
+            $container->getDefinition('controller_resolver')->addMethodCall('allowControllers', [$controllerClasses]);
         }
     }
 }

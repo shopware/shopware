@@ -53,6 +53,17 @@ class CheapestPriceUpdater
             $this->connection->prepare('UPDATE product SET cheapest_price_accessor = :accessor WHERE id = :id AND version_id = :version')
         );
 
+        // a variant inherits the cheapest price of its parent, an own value is left over from a standalone product
+        $staleVariantIds = $this->connection->fetchFirstColumn(
+            'SELECT `id` FROM product WHERE `parent_id` IN (:ids) AND `version_id` = :version AND `cheapest_price` IS NOT NULL',
+            ['ids' => Uuid::fromHexToBytesList(array_values($parentIds)), 'version' => $versionId],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        foreach ($staleVariantIds as $staleVariantId) {
+            $cheapestPrice->execute(['price' => null, 'id' => $staleVariantId, 'version' => $versionId]);
+        }
+
         $variantIdsUpdated = [];
 
         foreach ($all as $productId => $prices) {

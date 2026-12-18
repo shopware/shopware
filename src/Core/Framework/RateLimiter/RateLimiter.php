@@ -16,6 +16,8 @@ class RateLimiter
 
     final public const OAUTH = 'oauth';
 
+    final public const OAUTH_MFA = 'oauth_mfa';
+
     final public const USER_RECOVERY = 'user_recovery';
 
     final public const USER_RECOVERY_TOKEN = 'user_recovery_token';

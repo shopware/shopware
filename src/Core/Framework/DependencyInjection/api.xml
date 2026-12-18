@@ -198,6 +198,7 @@
             <argument type="service" id="clock"/>
             <argument type="service" id="Shopware\Core\Framework\Api\Mfa\TotpAuthenticator"/>
             <argument type="service" id="Shopware\Core\Framework\Api\Mfa\TotpSecrets"/>
+            <argument type="service" id="shopware.rate_limiter"/>
             <argument type="service" id="logger"/>
         </service>
 

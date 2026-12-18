@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Api\Mfa\LocalMfa;
 use Shopware\Core\Framework\Api\Mfa\ResetMfaCommand;
 use Shopware\Core\Framework\Api\OAuth\RefreshTokenRepository;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\RateLimiter\DisableRateLimiterCompilerPass;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopware\Core\Framework\Util\Hasher;
@@ -73,14 +74,65 @@ class LocalMfaTest extends TestCase
         static::assertSame('mfa_reset_required', $this->login(['username' => $target->getName(), 'password' => $target->getPassword()])['error']);
     }
 
-    public function testThrottleSurvivesNewSetupRequests(): void
+    public function testCodeLimitFollowsTheAccountAcrossSetupTicketsAndClientIps(): void
     {
-        $setup = $this->login(['mfa_action' => 'setup']);
-        for ($i = 0; $i < 5; ++$i) {
-            $response = $this->login(['mfa_action' => 'confirm', 'mfa_ticket' => $setup['ticket'], 'totp' => 'invalid']);
-            static::assertSame('mfa_invalid', $response['error']);
+        DisableRateLimiterCompilerPass::disableNoLimit();
+        try {
+            $setup = $this->login(['mfa_action' => 'setup']);
+            $confirm = ['mfa_action' => 'confirm', 'mfa_ticket' => $setup['ticket']];
+            static::assertSame('mfa_invalid', $this->login($confirm)['error']);
+            for ($i = 0; $i < 5; ++$i) {
+                static::assertSame('mfa_invalid', $this->login($confirm + ['totp' => 'invalid'])['error']);
+            }
+
+            static::assertArrayHasKey('access_token', $this->login([]));
+            $newSetup = $this->login(['mfa_action' => 'setup']);
+            static::assertSame('mfa_setup', $newSetup['error']);
+            static::assertNotSame('', $newSetup['secret']);
+            $response = $this->login([
+                'mfa_action' => 'confirm',
+                'mfa_ticket' => $newSetup['ticket'],
+                'totp' => TOTP::createFromSecret($newSetup['secret'])->now(),
+            ], ip: '192.0.2.1');
+            static::assertSame('mfa_throttled', $response['error']);
+            static::assertArrayNotHasKey('access_token', $response);
+
+            $other = TestUser::createNewTestUser(static::getContainer()->get(Connection::class));
+            $credentials = ['username' => $other->getName(), 'password' => $other->getPassword()];
+            $setup = $this->login($credentials + ['mfa_action' => 'setup']);
+            static::assertNotSame('', $setup['secret']);
+            $response = $this->login($credentials + [
+                'mfa_action' => 'confirm',
+                'mfa_ticket' => $setup['ticket'],
+                'totp' => TOTP::createFromSecret($setup['secret'])->now(),
+            ]);
+            static::assertArrayHasKey('access_token', $response);
+        } finally {
+            DisableRateLimiterCompilerPass::enableNoLimit();
+            static::getContainer()->get('cache.rate_limiter')->clear();
         }
-        static::assertSame('mfa_throttled', $this->login(['mfa_action' => 'setup'])['error']);
+    }
+
+    public function testSuccessfulConfirmationResetsTheLimitForSubsequentLogins(): void
+    {
+        DisableRateLimiterCompilerPass::disableNoLimit();
+        try {
+            $setup = $this->login(['mfa_action' => 'setup']);
+            $confirm = ['mfa_action' => 'confirm', 'mfa_ticket' => $setup['ticket']];
+            static::assertSame('mfa_invalid', $this->login($confirm + ['totp' => 'invalid'])['error']);
+            static::assertNotSame('', $setup['secret']);
+            $code = TOTP::createFromSecret($setup['secret'])->now();
+            static::assertArrayHasKey('access_token', $this->login($confirm + ['totp' => $code]));
+
+            static::assertSame('mfa_required', $this->login([])['error']);
+            for ($i = 0; $i < 5; ++$i) {
+                static::assertSame('mfa_invalid', $this->login(['totp' => 'invalid'])['error']);
+            }
+            static::assertSame('mfa_throttled', $this->login(['totp' => 'invalid', 'scope' => 'user-verified'])['error']);
+        } finally {
+            DisableRateLimiterCompilerPass::enableNoLimit();
+            static::getContainer()->get('cache.rate_limiter')->clear();
+        }
     }
 
     public function testResetTicketIsSingleUseAndNeverDisablesMfa(): void
@@ -161,7 +213,7 @@ class LocalMfaTest extends TestCase
      *
      * @return array<string, string>
      */
-    private function login(array $fields): array
+    private function login(array $fields, string $ip = '127.0.0.1'): array
     {
         $client = $this->getBrowser(false);
         $client->jsonRequest('POST', '/api/oauth/token', $fields + [
@@ -170,7 +222,7 @@ class LocalMfaTest extends TestCase
             'username' => 'admin',
             'password' => 'shopware',
             'scope' => 'write',
-        ]);
+        ], ['REMOTE_ADDR' => $ip]);
         $content = $client->getResponse()->getContent();
         static::assertNotFalse($content);
 

@@ -24,8 +24,6 @@ class Migration1797487830CreateUserTotp extends MigrationStep
                 user_id BINARY(16) NOT NULL,
                 active TINYINT(1) NOT NULL DEFAULT 0,
                 last_step BIGINT UNSIGNED DEFAULT NULL,
-                attempts INT UNSIGNED NOT NULL DEFAULT 0,
-                retry_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
                 reset_hash BINARY(32) DEFAULT NULL,
                 reset_until BIGINT UNSIGNED DEFAULT NULL,
                 setup_hash BINARY(32) DEFAULT NULL,

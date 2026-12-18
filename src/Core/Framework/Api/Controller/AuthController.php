@@ -53,7 +53,7 @@ class AuthController extends AbstractController
                 $response = $this->authorizationServer->respondToAccessTokenRequest($psr7Request, $psr7Response);
             } catch (\Throwable $exception) {
                 if ($exception instanceof MfaChallenge) {
-                    // Preserve pending setup, consumed codes and failed attempts across challenges.
+                    // Preserve pending setup and consumed codes across challenges.
                     $this->connection->commit();
 
                     return $exception->response();

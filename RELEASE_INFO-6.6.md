@@ -147,6 +147,9 @@ The authenticator requires the XChaCha20-Poly1305 functions in PHP's sodium exte
 Keep the original `APP_SECRET` available while 6.6 credentials depend on it.
 After verifying the user's identity, another administrator can reset the pairing in Users & permissions or an operator can run `bin/console user:reset-mfa USERNAME`.
 
+Configure the per-account limit for authenticator codes under `shopware.api.rate_limiter.oauth_mfa`.
+If you run multiple application servers, share the rate limiter cache and lock backend across them.
+
 Upgrade directly to a 6.7 release with local TOTP support.
 Earlier 6.7 releases accept passwords alone.
 After database migrations on the supported 6.7 target, run `bin/console system:secret-store:rotate` to import all credentials before users sign in.

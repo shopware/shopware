@@ -2,7 +2,7 @@
   "sw-login": {
     "mfa": {
       "mfa_expired": "Setup expired. Start again or ask your administrator for a new ticket.",
-      "mfa_throttled": "Too many incorrect codes. Wait five minutes and try again.",
+      "mfa_throttled": "Too many incorrect codes. Try again later.",
       "mfa_unavailable": "Your authenticator could not be verified. Contact your administrator.",
       "cancel": "Cancel",
       "title": "Authenticator app",

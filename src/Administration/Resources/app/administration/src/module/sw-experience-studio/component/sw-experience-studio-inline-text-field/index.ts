@@ -5,6 +5,7 @@ import type {
     ContentSystemMappingCandidate,
 } from 'src/core/service/api/content-system-mapping-candidate.api.service';
 import { getInlineMappingLabel } from '../../util/element-mapping.util';
+import { parseInlineMappingTokensOnce } from '../../util/inline-mapping-parse.util';
 import { editorHtmlToTokens, tokensToEditorHtml, MAPPING_TOKEN_NODE_NAME } from '../../util/inline-mapping.util';
 import { createMappingTokenNode } from '../../util/mapping-token-node';
 import template from './sw-experience-studio-inline-text-field.html.twig';
@@ -180,20 +181,12 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             try {
-                const response = await Shopware.Service('contentSystemMappingCandidateService').parseInlineMappingTokens(
-                    value,
-                    revision,
-                );
+                const tokens = await parseInlineMappingTokensOnce(value);
                 if (revision !== this.parseRevision) {
                     return;
                 }
-                if (response.revision !== revision) {
-                    this.hasParseError = true;
 
-                    return;
-                }
-
-                this.parsedTokens = response.tokens;
+                this.parsedTokens = tokens;
                 if (updateEditorMarkup) {
                     this.editorHtml = this.toEditorHtml(value);
                 }

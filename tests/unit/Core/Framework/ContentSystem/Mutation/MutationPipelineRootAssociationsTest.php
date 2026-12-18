@@ -73,6 +73,7 @@ class MutationPipelineRootAssociationsTest extends TestCase
     private const PLAIN_TYPE = 'test:Plain';
     private const ENTITY_TYPE = 'test:Entity';
     private const TEXT_TYPE = 'test:Text';
+    private const PLAIN_MEDIA_TYPE = 'test:PlainMedia';
 
     #[TestDox('update-root-associations removes first and appends the missing added paths second, leaving every element unchanged')]
     public function testUpdateRemovesFirstAndAppendsMissingPaths(): void
@@ -201,6 +202,45 @@ class MutationPipelineRootAssociationsTest extends TestCase
         static::assertSame(['cover.media'], $result->rootAssociations);
     }
 
+    #[TestDox('the default mapping seeded onto a fresh scaffold as a whole entity adds the associations of the type default specification')]
+    public function testSeededWholeEntityMappingAddsTheDefaultSpecificationAssociations(): void
+    {
+        $attach = new AttachElements($this->types(), [new StoredElement('preset-element', self::ENTITY_TYPE)], [], $this->bindingRegistry(), $this->bindingApplicator(), isNewScaffold: true);
+
+        $result = $this->mutate($attach, new StoredTree([], 'product', []));
+
+        static::assertSame(MappingSourceReference::root('product')->jsonSerialize(), $result->roots[0]->contextDefinitions->getAllConsumers()['product']->source?->jsonSerialize());
+        static::assertSame(['manufacturer'], $result->rootAssociations);
+    }
+
+    #[TestDox('the default mapping seeded onto a fresh scaffold adds nothing for a candidate without associations')]
+    public function testSeededMappingWithoutAssociationsAddsNothing(): void
+    {
+        $attach = new AttachElements($this->types(), [new StoredElement('preset-element', self::PLAIN_MEDIA_TYPE)], [], $this->bindingRegistry(), $this->bindingApplicator(), isNewScaffold: true);
+
+        $result = $this->mutate($attach, new StoredTree([], 'product', []));
+
+        static::assertArrayHasKey('media', $result->roots[0]->contextDefinitions->getAllConsumers());
+        static::assertSame([], $result->rootAssociations);
+    }
+
+    #[TestDox('preset insertion appends the preset paths the layout does not hold, then the whole-entity default specification associations of the elements it scaffolds')]
+    public function testPresetInsertionAddsMissingPresetPathsAndTheWholeEntityAssociations(): void
+    {
+        $attach = new AttachElements(
+            $this->types(),
+            [new StoredElement('preset-element', self::ENTITY_TYPE)],
+            ['cover', 'cover.media'],
+            $this->bindingRegistry(),
+            $this->bindingApplicator(),
+            isNewScaffold: true,
+        );
+
+        $result = $this->mutate($attach, new StoredTree([], 'product', ['cover']));
+
+        static::assertSame(['cover', 'cover.media', 'manufacturer'], $result->rootAssociations);
+    }
+
     #[TestDox('replace-element adds the associations of the default mapping it seeds onto the replacement')]
     public function testReplaceAddsTheSeededAssociations(): void
     {
@@ -276,13 +316,15 @@ class MutationPipelineRootAssociationsTest extends TestCase
     private function types(): AbstractContentSystemElementTypeRegistry
     {
         $media = new PropertySpecification('media', new PropertyType(MediaEntity::class, false, null, null), false, 'Media', 'Media', null, true, false, MappingSourceReference::root('product', 'cover'));
-        $product = new PropertySpecification('product', new PropertyType(ProductEntity::class, false, null, null), false, 'Product', 'Product', null, true);
+        $plainMedia = new PropertySpecification('media', new PropertyType(MediaEntity::class, false, null, null), false, 'Media', 'Media', null, true, false, MappingSourceReference::root('product', 'plainMedia'));
+        $product = new PropertySpecification('product', new PropertyType(ProductEntity::class, false, null, null), false, 'Product', 'Product', null, true, false, MappingSourceReference::root('product'));
         $body = new PropertySpecification('body', new PropertyType('string', false, null, null), false, 'Body', 'Body', null, false, true);
         $specifications = [
             self::ENTITY_TYPE => new ContentSystemElementTypeSpecification(self::ENTITY_TYPE, 'Entity', 'Entity element', null, null, new CopilotSpecification('', []), ['product' => $product], []),
             self::TEXT_TYPE => new ContentSystemElementTypeSpecification(self::TEXT_TYPE, 'Text', 'Text element', null, null, new CopilotSpecification('', []), ['body' => $body], []),
             self::MEDIA_TYPE => new ContentSystemElementTypeSpecification(self::MEDIA_TYPE, 'Media', 'Media element', null, null, new CopilotSpecification('', []), ['media' => $media], []),
             self::PLAIN_TYPE => new ContentSystemElementTypeSpecification(self::PLAIN_TYPE, 'Plain', 'Plain element', null, null, new CopilotSpecification('', []), [], []),
+            self::PLAIN_MEDIA_TYPE => new ContentSystemElementTypeSpecification(self::PLAIN_MEDIA_TYPE, 'Plain media', 'Plain media element', null, null, new CopilotSpecification('', []), ['media' => $plainMedia], []),
         ];
 
         $types = static::createStub(AbstractContentSystemElementTypeRegistry::class);

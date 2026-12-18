@@ -1002,7 +1002,7 @@ class SearchKeywordUpdaterTest extends TestCase
     private function restoreParentNameSearch(array $originalState): void
     {
         $parentNameConfigIds = array_map(
-            'strval',
+            strval(...),
             $this->connection->fetchFirstColumn(
                 'SELECT LOWER(HEX(id)) FROM product_search_config_field WHERE field = :field',
                 ['field' => 'parent.name']

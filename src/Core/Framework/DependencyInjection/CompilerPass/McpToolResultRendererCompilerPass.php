@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\DependencyInjection\CompilerPass;
 
 use Mcp\Capability\Registry\ReferenceHandler;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultParser;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultRenderer;
@@ -53,6 +54,7 @@ class McpToolResultRendererCompilerPass implements CompilerPassInterface
                 $inner,
                 new Reference(McpToolResultRenderer::class),
                 new Reference(McpToolResultParser::class),
+                new Reference(McpToolErrorMapper::class),
             ])]);
         }
     }

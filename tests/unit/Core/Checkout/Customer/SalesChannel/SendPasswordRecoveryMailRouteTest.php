@@ -11,10 +11,12 @@ use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Event\CustomerAccountRecoverRequestEvent;
 use Shopware\Core\Checkout\Customer\SalesChannel\SendPasswordRecoveryMailRoute;
+use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
@@ -72,26 +74,15 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
     {
         $this->requestStack->method('getMainRequest')->willReturn(new Request(server: ['REMOTE_ADDR' => '10.0.0.1']));
         $this->rateLimiter->expects($this->once())->method('ensureAccepted')
-            ->with(RateLimiter::RESET_PASSWORD, 'test@test.dev-10.0.0.1');
+            ->with(RateLimiter::RESET_PASSWORD, 'foo-10.0.0.1');
 
         $customer = new CustomerEntity();
         $customer->setId('foo');
 
-        $customerCollection = new CustomerCollection([$customer]);
-
         $this->customerRepository
             ->expects($this->once())
-            ->method('search')
-            ->willReturn(
-                new EntitySearchResult(
-                    'customer',
-                    1,
-                    $customerCollection,
-                    null,
-                    new Criteria(),
-                    Context::createDefaultContext()
-                )
-            );
+            ->method('searchIds')
+            ->willReturn(new IdSearchResult(1, [['primaryKey' => 'foo', 'data' => []]], new Criteria(), Context::createDefaultContext()));
 
         $this->customerRecoveryRepository
             ->expects($this->once())
@@ -137,7 +128,7 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
             );
 
         $MailRoute = new SendPasswordRecoveryMailRoute(
-            $this->customerRepository,
+            new CustomerAccountLookup($this->customerRepository),
             $this->customerRecoveryRepository,
             $this->eventDispatcher,
             $this->validator,
@@ -169,7 +160,7 @@ class SendPasswordRecoveryMailRouteTest extends TestCase
     public function testNoCustomerFound(): void
     {
         $mailRoute = new SendPasswordRecoveryMailRoute(
-            $this->customerRepository,
+            new CustomerAccountLookup($this->customerRepository),
             $this->customerRecoveryRepository,
             $this->eventDispatcher,
             $this->validator,

@@ -10,6 +10,25 @@ This restores Administration login when assets are hosted on a separate S3 or CD
 Rebuild custom Administration bundles to apply this fix.
 Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
 
+### Authentication and form rate limits
+
+Login and recovery limits now group equivalent identifier spellings and respect sales channel binding for customer accounts.
+Customer login now validates both `email` and the legacy `username` field using the same email format rules as registration.
+Check imported customer addresses for invalid formats, especially non-ASCII characters before the `@` sign.
+OAuth password attempts are counted separately from other grants.
+Authentication and form limits group IPv6 clients by /64 network.
+If a reverse proxy or headless frontend sends requests on behalf of customers, forward the client IP and configure trusted proxies in Shopware.
+Otherwise, all customers behind that server share its network limits.
+Shops with many users on one network may need to adjust their limits.
+
+Under `shopware.api.rate_limiter`, `customer_password` uses the same default backoff as `login` for current-password checks.
+The `customer_recovery_token` and `user_recovery_token` limits each allow 60 requests per client network in a sliding 10-minute window.
+Checking and redeeming a token both count towards the respective limit.
+If you customized `user_recovery_token`, review your settings for the change from `time_backoff` to `sliding_window`.
+API clients should handle HTTP 429 when requesting recovery emails, checking or redeeming tokens, and changing email addresses or passwords.
+Preserve the exact spelling of customer recovery tokens when checking or redeeming them.
+Completing a password reset leaves the network's token check limit in effect.
+
 ### Escaped `<` and `>` stay text in sanitized HTML again
 
 Since 6.7.6.0, `HtmlSanitizer::sanitize()` decoded all HTML entities before purifying.
@@ -243,6 +262,12 @@ ALTER TABLE `order`
     LOCK=NONE;
 ```
 
+### Index for finding videos by MIME type
+
+Deleting media no longer reads the whole `media` table to find videos that use the deleted file as cover or caption.
+The migration adds the index `idx.media.mime_type` on `media(mime_type)`.
+Extensions that filter media by type should use `new PrefixFilter('mimeType', 'video/')` instead of a `ContainsFilter`, which cannot use the index.
+
 ### Sort collections using precomputed values
 
 `Collection::sortBy($compute, $flags)` computes each element's sort value once and sorts the collection in place while preserving keys.
@@ -280,6 +305,16 @@ It also adds that tag to the HTTP cache of the current request.
 Writing or deleting a search config or a search config field invalidates that tag, and so does removing a custom field from the search or resetting the excluded terms in the Administration.
 Deleting the cache item `CachedSearchConfigLoader::CACHE_KEY` no longer clears the cached config.
 Invalidate the tag instead.
+
+### Shared hydration of cheapest-price containers
+
+Hydrated `CheapestPriceContainer` instances share array data through copy-on-write.
+
+`Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer` will become final in 6.8.
+Use the core container directly instead of subclassing it.
+Its instances are PHP-serialized into `product.cheapest_price`, including their concrete class names.
+Persisting a plugin-defined subclass makes stored prices depend on that plugin's classes remaining available after uninstall.
+Plugins that persist subclasses must stop writing them and regenerate affected cheapest-price data with the standard product indexer before removing those classes.
 
 ### Faster DAL writes
 
@@ -322,6 +357,34 @@ Its `syncProducts()` and `indexProducts()` methods and its `productRepository` c
 Product search configuration is now memoized for each language fallback chain within a request or indexing message instead of using the persistent cache.
 The `CachedSearchConfigLoader` service was removed; inject or decorate the `SearchConfigLoader` service instead.
 The PHP class is deprecated and will be removed in 6.8.
+
+### Configurable DAL indexing batches
+
+Product and category indexing after DAL writes, including product indexing after category moves, now uses up to 500 IDs per message instead of 50 by default.
+Core DAL indexers use the same setting during full reindexing.
+Set `SHOPWARE_DAL_INDEXING_BATCH_SIZE` to a positive integer, for example to restore the previous limit:
+
+```dotenv
+SHOPWARE_DAL_INDEXING_BATCH_SIZE=50
+```
+
+The environment variable defaults to 500 and supplies the default for `shopware.dal.indexing_batch_size`.
+During MySQL and MariaDB connection setup, the session's `eq_range_index_dive_limit` is raised to at least the environment variable's value plus one, capped at 4294967295.
+An existing value of zero (unlimited) or a higher threshold is preserved.
+Use the environment variable to keep batching and session tuning aligned; overriding `shopware.dal.indexing_batch_size` directly does not change the connection setting.
+
+The setting applies to synchronous and queued DAL indexing.
+Larger messages can require more memory and make individual synchronous writes take longer.
+Product and category updaters also use this setting for entity read and write batches, including search keywords, variant listings, category trees, breadcrumbs, ratings, cheapest prices, product-stream mappings and SEO URL generation.
+SEO-template regeneration messages use the same setting.
+Product-stream search pages retain their separate limit and remain capped by the OpenSearch result window.
+Admin OpenSearch uses it to decide whether document changes include variants immediately or leave them to queued inheritance updates.
+`IteratorFactory::createIterator()` still defaults to 50 IDs and accepts an explicit limit.
+Custom indexers can inject `shopware.dal.indexing_batch_size` and pass it as the limit to follow the configured batch size.
+Elasticsearch and OpenSearch retain their separate settings for search-index iteration and message batches.
+
+`ProductIndexer::UPDATE_IDS_CHUNK_SIZE` is deprecated and retains its previous value of 50 until removal in 6.8.
+Use `ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE` for the default of 500, or inject `shopware.dal.indexing_batch_size` when the configured value is needed.
 
 ### Environment-specific bundle and plugin configuration
 
@@ -533,6 +596,16 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### MCP entity reads return inherited values of variants
+
+On `/api/_mcp`, `shopware-entity-search`, `shopware-entity-read` and `shopware-entity-aggregate` now consider DAL inheritance, like the Storefront, the Store API and the Administration product module.
+A variant that stores `null` for a field, such as `active`, is returned, filtered, sorted and aggregated with the value of its parent.
+Before, a search for active products skipped such variants and the variant showed `null`.
+There is no parameter to turn it off, and writes are unchanged.
+`shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
+Read tools of plugins and apps keep the context without inheritance.
+A plugin tool that extends `McpToolResponse` can read with inheritance by passing its context through `$this->withInheritance()`.
+
 ### Duplicate input field names inside configuration tabs are deprecated
 
 A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.
@@ -678,6 +751,16 @@ The route requires the privileges `media:read` and `media:create`.
 
 `GET /api/_action/media/{mediaId}/video-caption-file` returns the text of a caption file from the API origin, for clients that cannot read the media URL because of missing CORS headers.
 
+### MCP entity tools narrow `translated` to the caller's `includes`
+
+When an MCP client passes `includes` to `shopware-entity-search` or `shopware-entity-read`, the `translated` block of each entity now holds only the translated fields listed for that entity.
+Before, the tools added the whole `translated` block on top of the caller's `includes`.
+List the field name, for example `name`, to keep its translated value.
+A `translated` block without any listed field is dropped, and listing `translated` itself still returns the whole block.
+
+MCP tools in extensions that use the experimental `McpEntityIncludes` trait get the same behaviour by passing the return value of `applyDefaultIncludes()` and each encoded entity to `narrowTranslated()`.
+A tool that only calls `applyDefaultIncludes()` keeps returning the whole `translated` block.
+
 ## App System
 
 ### Send mails from custom flow events triggered through the API
@@ -712,7 +795,29 @@ Apps that need such a section should require that version in `<compatibility>`.
 The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
 It replaces the deprecated `subscriptionId` field.
 
+### Failed app MCP tool calls are reported as tool errors
+
+When the endpoint or app script of an app MCP tool answers with a non-2xx status or an empty body, the tool call now fails with `isError: true` and the error code `app_error`, instead of returning the error response as a successful result.
+Its message names only the HTTP status; the body of the error response, including the `detail` of Shopware's `errors` response, stays in the log.
+The same code is used when the app cannot be reached (connection error, timeout) or the script subrequest throws; the message is generic, and the exception message stays in the log.
+The logged URL and error are sanitized: credentials, query strings, email addresses and control characters are removed, and the error is cut to 1000 characters.
+A non-2xx response that is already the failure envelope `{"success": false, "error": "..."}` is passed on unchanged, so its message and code reach the client.
+Successful responses are unchanged.
+### Recover app registrations a shop copy took over
+
+When a shop copy takes over production's app registrations, for example after "Move shop permanently", production can now take them back with `app:secret:recover`.
+Before a shop gets a new ShopId or removes its apps, it keeps its app secrets for 72 hours, so the copy can hand them to production.
+See [Recovering production after a shop copy took over](https://developer.shopware.com/docs/guides/plugins/apps/lifecycle/app-secret-recovery.html#recovering-production-after-a-shop-copy-took-over).
+
 ## Administration
+
+### First Run Wizard offers AI discoverability
+
+The "Default values" step of the First Run Wizard has a new "AI discoverability" option, ticked by default.
+With the option ticked, "Next" switches on `llms.txt` and `AGENTS.md` for all Storefront and Headless sales channels.
+It creates missing files and, unlike `sales-channel:file:enable --all`, also switches on files that were switched off.
+The option can only be changed during the initial run.
+When the wizard is opened again from the settings, the option is disabled and only shows whether the files are active in all of these sales channels.
 
 ### "Update all snippets" in the language settings can be a split button
 
@@ -830,6 +935,19 @@ Extensions have to be adjusted:
 - `.sw-category-tree-field__results_base` and `.sw-category-tree-field__results_popover` each match two elements: the wrapper inside the field and the dropdown.
   Scope a rule with `.mt-floating-ui__content` to keep it on the dropdown.
 
+### Product variants: toolbar, filter menu and variant links
+
+The variants table of the product detail page (`sw-product-variants-overview`) and the variant modal of the product list (`sw-product-variant-modal`) place the filter button next to the search field.
+Both wrap the search field and the filter button in a new Twig block: `sw_product_variants_overview_option_list_toolbar_search` and `sw_product_variant_modal_toolbar_search`.
+The filter menus apply a checked option right away, close on a click outside of them and show the number of applied filters on the filter button.
+Their apply button was removed.
+The blocks `sw_product_variants_overview_option_list_toolbar_container_button_update_list` and `sw_product_variant_modal_option_list_toolbar_container_button_update_list` stay as empty blocks.
+
+The variant names in `sw-product-variants-overview` and its bulk edit modal no longer have a link icon in front of them and are underlined on hover.
+`.sw-product-variants-overview__variation-link-icon` was removed.
+
+If your extension overrides the toolbar blocks of these components or styles their filter menus or variant links, check your customization.
+
 ### Core components render the Meteor loaders
 
 The components of the Administration render `mt-loader` and `mt-skeleton-bar` instead of the deprecated `sw-loader` and `sw-skeleton-bar`.
@@ -906,6 +1024,25 @@ Overrides that call `this.$super('createdComponent')` or `this.$super('updateCri
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
 The generator no longer calls them, because its sync requests queue the indexing of the products they write.
 
+### Overrides of deprecated component members report a deprecation
+
+A `Component.override()` of a deprecated `computed` or method now triggers a deprecation itself, when the component is built in a development build of the Administration.
+So does a `Component.extend()` that redefines one of its parent.
+Once the major flag is active, it logs an error instead of throwing.
+To keep a backward compatible override for older versions without the report, register it inside the experimental `Shopware.Feature.silence()`, and the override of the replacement outside of it:
+
+```javascript
+if (!Shopware.Feature.isActive('V6_8_0_0')) {
+    const register = () => Shopware.Component.override('sw-example', { methods: { oldMethod() { /* … */ } } });
+    // `Feature.silence()` exists since 6.7.17.0.
+    Shopware.Feature.silence ? Shopware.Feature.silence('V6_8_0_0', register) : register();
+} else {
+    Shopware.Component.override('sw-example', { methods: { newMethod() { /* … */ } } });
+}
+```
+
+See `src/Administration/Resources/app/administration/technical-docs/05-global-object/02-feature-flags-deprecations.md` for details.
+
 ### Selects open from the keyboard instead of on focus
 
 Selects built on `sw-select-base`, such as `sw-entity-single-select` and `sw-multi-select`, no longer open when they get the focus.
@@ -972,6 +1109,53 @@ Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement abo
 The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
 `UPGRADE-6.8.md` describes the changes they cover.
 
+### Check an extension against the next major with `--target`
+
+`administration:check-extensions -- --target=6.8` also warns about every use of the Administration in an extension that 6.8 removes or changes: overridden components, members an override declares or reads, overridden Twig blocks, snippet keys, position identifiers and data sets.
+The warnings come from the new ESLint rule `sw-deprecation-rules/no-removed-public-api`. They never fail the check and never go into the baseline.
+Each extension gets a line such as `6.8: 2 use(s) removed or changed` or `6.8: ok`.
+`administration:test-extensions -- --target=6.8` runs the specs of an extension with the 6.8 feature flags switched on.
+
+```bash
+bin/console administration:check-extensions -- --only=MyPlugin --target=6.8
+bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
+```
+
+`--target` accepts only the next major of the installed Administration.
+`administration:setup-extension-tooling` now writes `var/admin-extension-tooling/public-api.json`, which the check reads, so a setup run takes a few seconds longer.
+The check only knows what the installed Administration announces, so a newer 6.7 minor finds more.
+The tooling is experimental, so the terms of [Opt-in TypeScript and ESLint configuration for Administration extensions](#opt-in-typescript-and-eslint-configuration-for-administration-extensions-experimental) apply.
+
+### `check-extensions` warns about uses the installed Administration does not have
+
+`administration:check-extensions` now warns about a Twig block that an override template overrides and that the component does not have, about `$super('<name>')` for a name the component does not have, and about a snippet key in a namespace of the core that neither the core nor the extension defines.
+It also hints at the override of a private component and at the use of a private member of a public component.
+The warnings come from the new ESLint rule `sw-deprecation-rules/no-unknown-public-api`, which the extension preset switches on. They never fail the check and never go into the baseline.
+When an extension has such a warning, the check shows its ESLint output and a line such as `Installed Administration: 2 use(s) not found or private.`
+A block that another extension adds to a core component is reported as not found, because the check only knows the core.
+Pass `publicApiSeverity: 'off'` to `shopwareAdminExtension()` to switch the rule off, or `'error'` to fail on it.
+The hints on private components and members are shown by default. Pass `publicApiPrivateHints: false` to hide them and keep the other warnings:
+
+```js
+export default shopwareAdminExtension({ tsconfigRootDir: import.meta.dirname, publicApiPrivateHints: false });
+```
+
+### More Twig templates in the extension lint preset, at their line
+
+The ESLint preset of the extension tooling and `administration:upgrade-extensions` now also lint Twig component templates whose name has no `.html`, such as `index.twig` or `sw-order-list.twig`.
+A server-side template such as `body.xml.twig` stays out.
+`administration:check-extensions` can therefore report new errors for such templates; if your plugin keeps a baseline, run `--update-baseline` once they are fixed or accepted.
+
+Findings in Twig templates now carry the line of the template; before, each one stood one line above.
+Baselines ignore lines, so they stay valid.
+The report of `administration:upgrade-extensions` lists a template spot at the marked line now, below its `TODO Codemod` comment.
+A fix in a template that starts with its own `<template>` tag now lands at the right place.
+
+### `check-extensions` knows the Administration components of the Storefront
+
+The data that `administration:setup-extension-tooling` writes now also covers the Administration components of the Storefront, such as `sw-theme-manager-detail`, so both public API checks judge theme overrides of them.
+When no block of an override template is in its component, the warning now says that the whole template has no effect.
+
 ### Position identifiers and data sets are part of the public API snapshot
 
 `public-api/index.json` of the Administration now lists the position identifiers and data set ids of the Extension SDK, under `positionIdentifiers` and `dataSets`, each with the components that offer it.
@@ -1006,6 +1190,14 @@ Orders with one shipment see no change.
 
 The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can now be used in Administration templates without importing them, like the other radio group components.
 
+### Radio fields in core screens use the Meteor radio group
+
+These Administration screens render the Meteor radio group instead of `sw-radio-field`:
+the duplicate media modal, the update wizard, the mailer settings and the mailer step of the first run wizard, the promotion discount selection, the search behaviour settings, the product feature set modal, the variant delivery listing, the tax calculation and hreflang settings of sales channels, and the tax display and price basis of customer groups.
+The radio buttons in the rows of the default address columns of customers, the sales channel visibility of products and of the listing settings, and the base currency of currency dependent values use `mt-radio-group-indicator`.
+The Twig blocks around these fields keep their names.
+If your extension overrides one of these blocks or styles the `sw-field__radio-*` classes on these screens, check it against the new markup.
+
 ### Snippet keys are part of the public API snapshot
 
 The Administration now has one `snippet.api.md` report per snippet folder in `public-api/`, for example `public-api/module/sw-order/snippet.api.md`.
@@ -1025,6 +1217,12 @@ Core marks a privilege `@private` or `@deprecated` in the comment above its role
 A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
 The format of the files in `public-api/` can still change while the snapshot is being built.
 
+### The public API snapshot shows when a component is deprecated
+
+The report of a component in `public-api/` now shows the `@deprecated` or `@bc-change` marker of the component on its `component` line, for example `component sw-order-user-card  public  js  [deprecated tag:v6.8.0]`.
+Core writes that marker in the comment directly above the `export default` of the component, above the `export { default } from './….vue'` that re-exports its `.vue` file, or above its registration.
+These are the same comments that make a component `@private`.
+The position identifiers and data sets of a deprecated component are announced to go away with it.
 ### The time range condition renders with `sw-condition-generic`
 
 The rule builder renders the "Time range" condition (`timeRange`) with `sw-condition-generic`.

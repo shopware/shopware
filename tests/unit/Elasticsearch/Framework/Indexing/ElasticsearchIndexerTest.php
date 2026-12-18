@@ -367,15 +367,36 @@ class ElasticsearchIndexerTest extends TestCase
         $this->indices
             ->method('exists')->willReturn(true);
 
+        $calls = [];
+
         $client = $this->createMock(Client::class);
         $client->method('indices')->willReturn($this->indices);
         $client->expects($this->once())
             ->method('bulk')
-            ->willReturn(['errors' => false, 'items' => []]);
+            ->willReturnCallback(static function () use (&$calls): array {
+                $calls[] = 'bulk';
 
-        $indexer = $this->getIndexer(client: $client);
+                return ['errors' => false, 'items' => []];
+            });
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())
+            ->method('executeStatement')
+            ->with(
+                'UPDATE elasticsearch_index_task SET `doc_count` = `doc_count` - :idCount WHERE `index` = :index',
+                ['idCount' => 1, 'index' => 'foo']
+            )
+            ->willReturnCallback(static function () use (&$calls): int {
+                $calls[] = 'decrement';
+
+                return 1;
+            });
+
+        $indexer = $this->getIndexer(connection: $connection, client: $client);
 
         $indexer($message);
+
+        static::assertSame(['bulk', 'decrement'], $calls);
     }
 
     public function testHandleIndexingFails(): void
@@ -431,7 +452,10 @@ class ElasticsearchIndexerTest extends TestCase
             ],
         ]));
 
-        $indexer = $this->getIndexer($logger, helper: $helper);
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('executeStatement');
+
+        $indexer = $this->getIndexer($logger, connection: $connection, helper: $helper);
 
         $indexer($message);
     }

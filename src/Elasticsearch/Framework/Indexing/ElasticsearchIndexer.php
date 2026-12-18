@@ -290,11 +290,6 @@ class ElasticsearchIndexer
 
         $index = $task->getIndex();
 
-        $this->connection->executeStatement('UPDATE elasticsearch_index_task SET `doc_count` = `doc_count` - :idCount WHERE `index` = :index', [
-            'idCount' => \count($ids),
-            'index' => $index,
-        ]);
-
         if (!$this->client->indices()->exists(['index' => $index])) {
             return;
         }
@@ -344,6 +339,11 @@ class ElasticsearchIndexer
         if (\is_array($result) && isset($result['errors']) && $result['errors']) {
             $errors = $this->parseErrors($result);
             $exception = ElasticsearchException::indexingError($errors);
+        } else {
+            $this->connection->executeStatement('UPDATE elasticsearch_index_task SET `doc_count` = `doc_count` - :idCount WHERE `index` = :index', [
+                'idCount' => \count($ids),
+                'index' => $index,
+            ]);
         }
 
         if ($message->isLastMessage()) {

@@ -294,7 +294,9 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
      * The raw token must not appear in the tree while the server answer is pending.
      * @behavior
      * @see https://github.com/shopware/shopware/pull/23932
-     * @seeException Decided by the author of this pull request while reworking it, no comment records it.
+     * @seeException Decided in this pull request: the label is only a preview hint
+     * that names exact token strings the server supplied, so it keeps those names after a failed request,
+     * because such failures are mostly transient and the next edit or mount asks again.
      */
     describe('while the server answer is pending', () => {
         const NUMBER_TOKEN = '{{map:product.productNumber}}';

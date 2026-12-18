@@ -88,7 +88,10 @@ so its allowed formatting renders. With the sanitizer disabled, interpolation es
 
 Why: Reparsing substituted values would let external data introduce mappings. Expanding after distribution would
 give parents and children different values.
-The editor and the structure tree consume server spans instead of implementing another grammar.
+The editor and the structure tree consume server spans instead of implementing another grammar;
+the tree does so once the server has answered for the current text.
+Until then, and after a failed request,
+it recognizes only the exact token strings that the mapping catalogue or the last answer for the element and language supplied.
 
 In code:
 

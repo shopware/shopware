@@ -60,6 +60,22 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
     });
 
     /** @characterization */
+    it('should keep the variants of a later load when a reload after a product change ends after it', async () => {
+        const { wrapper, search } = await openVariants();
+        let endReload: (result: ReturnType<typeof variants>) => void = () => {};
+        search.mockReturnValueOnce(new Promise((resolve) => (endReload = resolve)));
+        await publishVariantChange();
+        search.mockResolvedValueOnce(variants(3));
+        await wrapper.setProps({ productType: 'digital' } as object);
+        await flushPromises();
+
+        endReload(variants(7));
+        await flushPromises();
+
+        expect(wrapper.get('table').text()).toBe('3');
+    });
+
+    /** @characterization */
     it('should keep the page and filters of the variants when they reload after a product change', async () => {
         const { wrapper, search } = await openVariants({ page: '2', limit: '10', term: 'red' }, 'digital');
         await wrapper.setData({ includeOptions: [{ id: 'red-id', groupId: 'color-id' }] });

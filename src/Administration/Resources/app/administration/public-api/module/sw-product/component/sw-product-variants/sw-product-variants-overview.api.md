@@ -44,6 +44,7 @@ data
   sortBy: any
   sortDirection: any
   toBeDeletedVariantIds: any
+  variantsSearchCount: any  [private]
 
 computed
   appliedFilterCount: any

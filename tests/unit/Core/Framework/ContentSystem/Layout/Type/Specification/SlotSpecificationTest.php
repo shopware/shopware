@@ -14,6 +14,13 @@ use Shopware\Core\Framework\Log\Package;
 #[CoversClass(SlotSpecification::class)]
 class SlotSpecificationTest extends TestCase
 {
+    public function testNameReturnsTheDeclaredSlotName(): void
+    {
+        $slot = new SlotSpecification('footer', null, [], 'Footer area.');
+
+        static::assertSame('footer', $slot->name());
+    }
+
     public function testSchemaCarriesTheDeclaredTitleAndSnippets(): void
     {
         $slot = new SlotSpecification(
@@ -41,7 +48,6 @@ class SlotSpecificationTest extends TestCase
     {
         $slot = new SlotSpecification('footer', null, [], 'Footer area.');
 
-        static::assertSame('footer', $slot->name());
         static::assertSame([
             'name' => 'footer',
             'maxElements' => null,

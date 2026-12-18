@@ -315,6 +315,24 @@ class CategoryBreadcrumbBuilderTest extends TestCase
         static::assertSame($parentMainCategory, $builder->getProductSeoCategory($variant, $this->salesChannelContext));
     }
 
+    public function testGetProductSeoCategoryReusesThePreloadedParentCategoryWhenTheVariantHasNoOverride(): void
+    {
+        $parentId = Uuid::randomHex();
+        $parentCategory = $this->createCategory(active: true);
+        $variant = $this->getProductEntity(streamIds: [], categoryIds: [$parentCategory->getId()]);
+        $variant->setParentId($parentId);
+        $variant->setMainCategories(new MainCategoryCollection([$this->createMainCategory($parentId, $parentCategory)]));
+
+        $builder = new CategoryBreadcrumbBuilder(
+            StaticEntityRepository::of(CategoryCollection::class),
+            StaticSalesChannelRepository::of(SalesChannelProductCollection::class),
+            $this->getConnectionMock(mainCategoryIds: [$parentId => $parentCategory->getId()]),
+            $this->entityRouteResolver,
+        );
+
+        static::assertSame($parentCategory, $builder->getProductSeoCategory($variant, $this->salesChannelContext));
+    }
+
     public function testGetProductSeoCategoryDoesNotQueryAnInvalidMainCategoryInheritedFromTheParent(): void
     {
         $parentId = Uuid::randomHex();

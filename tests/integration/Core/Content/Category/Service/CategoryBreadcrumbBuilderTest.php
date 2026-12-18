@@ -13,6 +13,7 @@ use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityD
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductEntity;
+use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
@@ -26,6 +27,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
+use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\Tax\TaxCollection;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
@@ -572,6 +574,66 @@ class CategoryBreadcrumbBuilderTest extends TestCase
         static::assertCount(0, $product->getMainCategories());
 
         $category = $this->breadcrumbBuilder->getProductSeoCategory($product, $this->salesChannelContext);
+
+        static::assertSame($mainCategoryId, $category?->getId());
+    }
+
+    public function testFilteredParentMainCategoryDoesNotOverrideTheVariant(): void
+    {
+        $salesChannelId = $this->salesChannelContext->getSalesChannelId();
+        $parentCategoryId = $this->ids->get('navigation-a-1');
+        $variantCategoryId = $this->ids->get('navigation-b-1');
+        $parent = (new ProductBuilder($this->ids, 'parent'))
+            ->price(gross: 10)
+            ->visibility($salesChannelId)
+            ->add('categories', [['id' => $parentCategoryId], ['id' => $variantCategoryId]])
+            ->mainCategory($salesChannelId, 'navigation-a-1')
+            ->configuratorSetting(key: 'small', group: 'size')
+            ->variant([
+                'id' => $this->ids->get('variant'),
+                'productNumber' => 'variant',
+                'stock' => 1,
+                'options' => [['id' => $this->ids->get('small')]],
+                'mainCategories' => [['salesChannelId' => $salesChannelId, 'categoryId' => $variantCategoryId]],
+            ]);
+        $this->productRepository->create([$parent->build()], $this->salesChannelContext->getContext());
+
+        $this->browser->jsonRequest('POST', '/store-api/product/' . $this->ids->get('variant'), [
+            'associations' => [
+                'mainCategories' => [
+                    'filter' => [['type' => 'equals', 'field' => 'categoryId', 'value' => $parentCategoryId]],
+                ],
+            ],
+        ]);
+
+        $response = $this->browser->getResponse();
+        static::assertSame(200, $response->getStatusCode());
+        $product = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR)['product'];
+        static::assertSame($parent->id, $product['mainCategories'][0]['productId']);
+        static::assertSame($variantCategoryId, $product['seoCategory']['id']);
+    }
+
+    public function testUsesLiveMainCategoryWhenDraftContextLoadsLiveProduct(): void
+    {
+        $productId = $this->ids->get('live-product');
+        $mainCategoryId = $this->ids->get('navigation-a-1');
+        $salesChannelId = $this->salesChannelContext->getSalesChannelId();
+        $this->createTestProduct([
+            [
+                'id' => $productId,
+                'categories' => [['id' => $mainCategoryId], ['id' => $this->ids->get('navigation-a-2')]],
+                'mainCategories' => [['salesChannelId' => $salesChannelId, 'categoryId' => $mainCategoryId]],
+            ],
+            ['id' => $this->ids->get('other-product'), 'productNumber' => 'other-product'],
+        ]);
+        $versionId = $this->productRepository->createVersion($this->ids->get('other-product'), Context::createDefaultContext());
+        $context = $this->contextFactory->create(Uuid::randomHex(), $salesChannelId, [SalesChannelContextService::VERSION_ID => $versionId]);
+        static::assertSame($versionId, $context->getVersionId());
+        $product = $this->productRepository->search(new Criteria([$productId]), $context->getContext())->getEntities()->first();
+        static::assertNotNull($product);
+        static::assertSame(Defaults::LIVE_VERSION, $product->getVersionId());
+
+        $category = $this->breadcrumbBuilder->getProductSeoCategory($product, $context);
 
         static::assertSame($mainCategoryId, $category?->getId());
     }

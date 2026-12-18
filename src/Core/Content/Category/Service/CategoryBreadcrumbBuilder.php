@@ -179,19 +179,29 @@ class CategoryBreadcrumbBuilder
         }
 
         $preloadedCategory = $this->getLoadedCategory($preloadedMainCategory);
-        if ($preloadedCategory !== null) {
-            if (\in_array($preloadedCategory->getId(), $categoryIds, true) && $this->isCategoryAvailableForCustomer($preloadedCategory, $context)) {
+        if (
+            $preloadedCategory !== null
+            && \in_array($preloadedCategory->getId(), $categoryIds, true)
+            && $this->isCategoryAvailableForCustomer($preloadedCategory, $context)
+        ) {
+            $isOwnAssignment = isset($preloadedMainCategory->productId) && $preloadedMainCategory->getProductId() === $product->getId();
+            if ($product->getParentId() === null || $isOwnAssignment) {
                 return $preloadedCategory;
             }
 
-            if (!$this->isOwnMainCategoryOfVariant($product, $preloadedMainCategory)) {
-                return null;
-            }
+            // An association filter can hide a variant's own assignment and expose its parent's instead.
+            return $this->loadMainCategory($product, $categoryIds, $context, $preloadedCategory);
+        }
 
+        if ($product->getParentId() !== null) {
             return $this->loadMainCategory($product, $categoryIds, $context);
         }
 
-        if ($this->isOwnMainCategoryOfVariant($product, $preloadedMainCategory) || !isset($preloadedMainCategory->categoryId)) {
+        if ($preloadedCategory !== null) {
+            return null;
+        }
+
+        if (!isset($preloadedMainCategory->categoryId)) {
             return $this->loadMainCategory($product, $categoryIds, $context);
         }
 
@@ -205,8 +215,12 @@ class CategoryBreadcrumbBuilder
     /**
      * @param non-empty-array<int|string, string> $categoryIds
      */
-    private function loadMainCategory(ProductEntity $product, array $categoryIds, SalesChannelContext $context): ?CategoryEntity
-    {
+    private function loadMainCategory(
+        ProductEntity $product,
+        array $categoryIds,
+        SalesChannelContext $context,
+        ?CategoryEntity $availableCategory = null,
+    ): ?CategoryEntity {
         $productIds = array_values(array_filter([$product->getId(), $product->getParentId()]));
 
         /** @var array<string, string> $mainCategoryIds */
@@ -220,7 +234,7 @@ class CategoryBreadcrumbBuilder
               AND `category_id` IN (:categoryIds)',
             [
                 'productIds' => Uuid::fromHexToBytesList($productIds),
-                'versionId' => Uuid::fromHexToBytes($context->getVersionId()),
+                'versionId' => Uuid::fromHexToBytes($product->getVersionId() ?? $context->getVersionId()),
                 'salesChannelId' => Uuid::fromHexToBytes($context->getSalesChannelId()),
                 'categoryIds' => Uuid::fromHexToBytesList($categoryIds),
             ],
@@ -245,6 +259,10 @@ class CategoryBreadcrumbBuilder
         $uniqueCategoryIds = array_values(array_unique($candidateCategoryIds));
         if ($uniqueCategoryIds === []) {
             return null;
+        }
+
+        if ($availableCategory?->getId() === $uniqueCategoryIds[0]) {
+            return $availableCategory;
         }
 
         return $this->loadAvailableMainCategory($uniqueCategoryIds, $context);
@@ -284,12 +302,6 @@ class CategoryBreadcrumbBuilder
         }
 
         return $category;
-    }
-
-    private function isOwnMainCategoryOfVariant(ProductEntity $product, MainCategoryEntity $mainCategory): bool
-    {
-        return $product->getParentId() !== null
-            && (!isset($mainCategory->productId) || $mainCategory->getProductId() === $product->getId());
     }
 
     /**

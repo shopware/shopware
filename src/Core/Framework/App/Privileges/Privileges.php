@@ -203,7 +203,7 @@ class Privileges
     private function decodePrivileges(array $privileges): array
     {
         return array_map(
-            static fn (?string $appPrivileges) => $appPrivileges
+            static fn (?string $appPrivileges): mixed => $appPrivileges
                 ? json_decode($appPrivileges, true, flags: \JSON_THROW_ON_ERROR)
                 : [],
             $privileges

@@ -20,8 +20,10 @@ Keep general Administration structure, tech stack, docs links, and scripts in `s
 - Do not introduce public API breaks without prior discussion.
 - Model new code on the reference implementations listed in `src/Administration/Resources/app/administration/AGENTS.md`, not on the code next to it.
 - For Admin UI that reads or persists DAL entities or associations, update matching ACL privilege mapping and migrations for existing roles when needed.
-- After adding, renaming, moving or removing a block, registering a component, or changing a prop, a method, a service, a store or a member of the `Shopware` object, run `composer admin:generate-public-api` and commit the updated files in `src/Administration/Resources/app/administration/public-api/`.
+- After adding, renaming, moving or removing a block, a position identifier or a data set, registering a component, or changing a prop, a method, a service, a store, a member of the `Shopware` object, a route or navigation entry of a module, a key of an English snippet file, its placeholders, its plural forms or whether it is a list, a filter, a directive, or an ACL privilege, run `composer admin:generate-public-api` and commit the updated files in `src/Administration/Resources/app/administration/public-api/`.
   `scripts/generate-public-api/snapshot/committed-snapshot.spec.ts` fails with "The snapshot in public-api/ is stale" otherwise, and Jest runs limited to the changed module do not catch it.
+- To remove, rename or change a public element, follow its change pattern in `coding-guidelines/administration/feature-flags-and-deprecations.md` ("Change patterns").
+  `composer admin:check-public-api -- <base> <head>` names the pattern of every break in its `Fix:` line and prints the marker to copy.
 
 ## Tests
 

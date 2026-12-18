@@ -124,7 +124,7 @@ class ThumbnailExtensionTest extends TestCase
         ]);
 
         static::assertStringContainsString('src="https://shopware.local/media/cute-cat.webp"', $result);
-        static::assertStringContainsString('srcset="https://shopware.local/thumbnail/cute-cat_800x800.webp 800w, https://shopware.local/thumbnail/cute-cat_400x400.webp 400w, https://shopware.local/thumbnail/cute-cat_280x280.webp 280w, https://shopware.local/thumbnail/cute-cat_1920x1920.webp 1920w"', $result);
+        static::assertStringContainsString('srcset="https://shopware.local/thumbnail/cute-cat_1920x1920.webp 1920w, https://shopware.local/thumbnail/cute-cat_800x800.webp 800w, https://shopware.local/thumbnail/cute-cat_400x400.webp 400w, https://shopware.local/thumbnail/cute-cat_280x280.webp 280w"', $result);
     }
 
     /**
@@ -193,7 +193,7 @@ class ThumbnailExtensionTest extends TestCase
 
     private static function assertSizesAttributeHasValueForEveryBreakpoint(string $sizes): void
     {
-        $entries = array_map('trim', explode(',', $sizes));
+        $entries = array_map(trim(...), explode(',', $sizes));
         $fallback = array_pop($entries);
 
         static::assertNotSame('', $fallback, 'sizes fallback entry is empty');

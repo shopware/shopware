@@ -109,7 +109,7 @@ class AppSecretRotationServiceTest extends TestCase
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(function (RotateAppSecretMessage $message) use ($appId) {
+            ->with(static::callback(function (RotateAppSecretMessage $message) use ($appId): bool {
                 return $message->getAppId() === $appId
                     && $message->getTrigger() === AppSecretRotationService::TRIGGER_API;
             }))
@@ -391,6 +391,34 @@ class AppSecretRotationServiceTest extends TestCase
         $this->expectExceptionObject(AppException::appSecretRecoveryFailed('TestApp'));
 
         $this->service->rotateNow($appId, $context, AppSecretRotationService::TRIGGER_CLI);
+    }
+
+    public function testOnlyAdoptedSecretsAreTriedInGivenOrder(): void
+    {
+        $appId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+
+        $app = $this->createAppOnIntegration($appId, Uuid::randomHex());
+        $this->unconfirmedSecrets = ['pending-secret'];
+        $app->setAppSecret('committed-secret');
+        $this->setupAppLookup($app);
+        $this->setupResolvableManifest();
+
+        $tried = [];
+        $this->registrationService->method('reRegisterWithAppHeldSecret')
+            ->willReturnCallback(static function (Manifest $manifest, string $id, string $secretAccessKey, Context $context, string $appHeldSecret) use (&$tried): void {
+                $tried[] = $appHeldSecret;
+
+                throw AppException::appRegistrationRejected('TestApp', 'the app does not trust this secret');
+            });
+
+        try {
+            $this->service->rotateNow($appId, $context, AppSecretRotationService::TRIGGER_CLI, ['adopted-1', 'adopted-2']);
+            static::fail('Expected recovery to fail when every candidate is rejected');
+        } catch (AppException) {
+        }
+
+        static::assertSame(['adopted-1', 'adopted-2'], $tried);
     }
 
     /**

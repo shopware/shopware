@@ -64,7 +64,7 @@ class AdminDataExplorationScenarioTest extends McpScenarioTestCase
         static::getContainer()->get('product.repository')->create($products, $context);
 
         $criteria = json_encode([
-            'ids' => array_map(fn (int $i) => $ids->get("prod-$i"), range(0, 2)),
+            'ids' => array_map(fn (int $i): string => $ids->get("prod-$i"), range(0, 2)),
             'associations' => [
                 'properties' => ['associations' => ['group' => new \stdClass()]],
                 'manufacturer' => new \stdClass(),

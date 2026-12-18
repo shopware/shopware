@@ -1739,9 +1739,6 @@
     }
   },
   "src/app/component/rule/condition-type/sw-condition-time-range/index.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "filename-rules/not-match": {
       "count": 1
     }
@@ -8798,9 +8795,6 @@
     }
   },
   "src/module/sw-order/component/sw-order-state-history-card/index.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "filename-rules/not-match": {
       "count": 1
     }
@@ -10350,7 +10344,12 @@
       "count": 1
     },
     "sw-test-rules/no-vm-access": {
-      "count": 100
+      "count": 56
+    }
+  },
+  "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail.spec/product-comparison-templates.spec.js": {
+    "sw-test-rules/no-vm-access": {
+      "count": 40
     }
   },
   "src/module/sw-sales-channel/page/sw-sales-channel-list/index.js": {
@@ -11381,7 +11380,7 @@
   },
   "src/module/sw-settings-mailer/page/sw-settings-mailer/sw-settings-mailer.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 30
+      "count": 28
     }
   },
   "src/module/sw-settings-measurement/acl/index.js": {
@@ -12871,7 +12870,7 @@
   },
   "src/module/sw-users-permissions/components/sw-users-permissions-user-listing/sw-users-permissions-user-listing.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 12
+      "count": 11
     }
   },
   "src/module/sw-users-permissions/index.js": {
@@ -12929,10 +12928,7 @@
       "count": 1
     }
   },
-  "src/module/sw-users-permissions/page/sw-users-permissions-user-detail/sw-users-permissions-user-detail.spec.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
+  "src/module/sw-users-permissions/page/sw-users-permissions-user-detail/sw-users-permissions-user-detail.spec/user-detail.spec.js": {
     "sw-test-rules/no-vm-access": {
       "count": 41
     }

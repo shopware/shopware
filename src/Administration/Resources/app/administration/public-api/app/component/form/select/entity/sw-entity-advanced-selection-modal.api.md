@@ -91,6 +91,11 @@ blocks
 crossings
   v-if  sw_entity_advanced_selection_modal_list_grid -> sw_entity_advanced_selection_modal_list_empty_state  [private]
 
+position-ids
+  sw-entity-advanced-selection-modal-content  card  host=mt-card  block=sw_entity_advanced_selection_modal_content_card  [public]
+  sw-entity-advanced-selection-modal-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_entity_advanced_selection_modal_content_card  [public]
+  sw-entity-advanced-selection-modal-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_entity_advanced_selection_modal_content_card  [public]
+
 refs
   filterPanel  -> sw-filter-panel  block=sw_entity_advanced_selection_modal_toolbar_filter_panel_filters  [private]
 

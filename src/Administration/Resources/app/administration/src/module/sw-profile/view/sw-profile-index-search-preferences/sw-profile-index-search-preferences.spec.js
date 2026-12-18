@@ -69,6 +69,35 @@ describe('src/module/sw-profile/view/sw-profile-index-search-preferences', () =>
 
     beforeEach(() => {
         Shopware.Application.view.deleteReactive = () => {};
+        global.activeAclRoles = [];
+    });
+
+    /**
+     * Users without system config rights could change the global minimum search term length but not save it.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23358
+     */
+    it('should disable the minimum search term length without system config rights', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const field = wrapper.find('.sw-profile-index-search-preferences-search-behavior input');
+
+        expect(field.attributes('disabled')).toBeDefined();
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23358
+     */
+    it('should enable the minimum search term length with system config rights', async () => {
+        global.activeAclRoles = ['system.system_config'];
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const field = wrapper.find('.sw-profile-index-search-preferences-search-behavior input');
+
+        expect(field.attributes('disabled')).toBeUndefined();
     });
 
     it('should get minSearchTermLength once component created', async () => {

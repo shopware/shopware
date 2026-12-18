@@ -136,7 +136,7 @@ class McpListenStreamTest extends TestCase
             $container->get('mcp.server.admin');
             $registry = $container->get('mcp.server.admin.registry');
             static::assertInstanceOf(Registry::class, $registry);
-            static::assertNotEmpty($registry->getTools()->references, 'the build must have filled the registry');
+            static::assertNotSame([], $registry->getTools()->references, 'the build must have filled the registry');
 
             static::assertSame($before, $versions(), 'filling the registry while the server is built is no list change');
 

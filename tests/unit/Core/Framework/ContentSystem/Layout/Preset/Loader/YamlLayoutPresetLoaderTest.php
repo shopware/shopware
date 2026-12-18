@@ -60,6 +60,14 @@ class YamlLayoutPresetLoaderTest extends TestCase
         static::assertSame(['manufacturer.media', 'properties.group'], $dtos['Sw:TextBlock']->rootAssociations);
     }
 
+    #[TestDox('loads a well-formed root association that names no association, as the loader checks shape only')]
+    public function testLoadsAWellFormedRootAssociationThatResolvesToNothing(): void
+    {
+        $dtos = $this->loader()->loadDtosFromDirectory(self::FIXTURES_DIR . '/root-associations', 'core', 'Sw');
+
+        static::assertSame(['noSuchAssociation.media'], $dtos['Sw:UnresolvableAssociation']->rootAssociations);
+    }
+
     #[TestDox('fails the load when a root association is not of path shape')]
     public function testRejectsAMalformedRootAssociation(): void
     {

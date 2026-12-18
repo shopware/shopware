@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace Shopware\Tests\Unit\Storefront\Theme\ScheduledTask;
 
 use Doctrine\DBAL\Connection;
-use League\Flysystem\DirectoryAttributes;
-use League\Flysystem\DirectoryListing;
-use League\Flysystem\FileAttributes;
-use League\Flysystem\FilesystemOperator;
-use League\Flysystem\FilesystemReader;
+use League\Flysystem\Filesystem;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
@@ -24,97 +22,135 @@ use Shopware\Storefront\Theme\ScheduledTask\DeleteThemeFilesTaskHandler;
 #[CoversClass(DeleteThemeFilesTaskHandler::class)]
 class DeleteThemeFilesTaskHandlerTest extends TestCase
 {
-    public function testRun(): void
+    private Filesystem $filesystem;
+
+    private CacheInvalidator&MockObject $cacheInvalidator;
+
+    private DeleteThemeFilesTaskHandler $handler;
+
+    protected function setUp(): void
     {
+        $this->filesystem = new Filesystem(new InMemoryFilesystemAdapter());
+        $this->cacheInvalidator = $this->createMock(CacheInvalidator::class);
+
         $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())->method('fetchAllAssociative')->willReturn([
-            ['salesChannelId' => 'salesChannelId1', 'themeId' => 'themeId1'],
-            ['salesChannelId' => 'salesChannelId2', 'themeId' => 'themeId1'],
-        ]);
-
-        $themeFileSystem = $this->createMock(FilesystemOperator::class);
-        $themeFileSystem->expects($this->exactly(5))->method('listContents')
-            ->willReturnMap([
-                [
-                    'theme',
-                    FilesystemReader::LIST_SHALLOW,
-                    new DirectoryListing([
-                        new DirectoryAttributes('theme/themeId1'),
-                        new DirectoryAttributes('theme/themeOldId'),
-                        new DirectoryAttributes('theme/usedThemePath'),
-                        new DirectoryAttributes('theme/unusedThemePathWithoutFiles'),
-                        new DirectoryAttributes('theme/unusedThemePathOlderThanOneDay'),
-                        new DirectoryAttributes('theme/unusedThemePathNewerThanOneDay'),
-                    ]),
-                ],
-                [
-                    'theme/unusedThemePathWithoutFiles',
-                    FilesystemReader::LIST_DEEP,
-                    new DirectoryListing([
-                        new DirectoryAttributes('theme/unusedThemePathWithoutFiles/foo'),
-                    ]),
-                ],
-                [
-                    'theme/unusedThemePathOlderThanOneDay',
-                    FilesystemReader::LIST_DEEP,
-                    new DirectoryListing([
-                        new DirectoryAttributes('theme/unusedThemePathOlderThanOneDay/foo'),
-                        new FileAttributes('theme/unusedThemePathOlderThanOneDay/fileWithoutTimestamp.txt'),
-                        new FileAttributes(
-                            'theme/unusedThemePathOlderThanOneDay/file1.txt',
-                            lastModified: (new \DateTimeImmutable())->modify('-25 hours')->getTimestamp()
-                        ),
-                    ]),
-                ],
-                [
-                    'theme/unusedThemePathNewerThanOneDay',
-                    FilesystemReader::LIST_DEEP,
-                    new DirectoryListing([
-                        new FileAttributes(
-                            'theme/unusedThemePathNewerThanOneDay/file2.txt',
-                            lastModified: (new \DateTimeImmutable())->modify('-23 hours')->getTimestamp()
-                        ),
-                    ]),
-                ],
-                [
-                    'theme/themeOldId',
-                    FilesystemReader::LIST_DEEP,
-                    new DirectoryListing([
-                        new FileAttributes(
-                            'theme/themeOldId/assets/file1.txt',
-                            lastModified: (new \DateTimeImmutable())->modify('-25 hours')->getTimestamp()
-                        ),
-                    ]),
-                ],
-            ]);
-        $themeFileSystem->expects($this->exactly(3))->method('deleteDirectory')->willReturnMap([
-            ['theme/unusedThemePathWithoutFiles'],
-            ['theme/unusedThemePathOlderThanOneDay'],
-            ['theme/themeOldId'],
-        ]);
-
-        $cacheInvalidator = $this->createMock(CacheInvalidator::class);
-        $cacheInvalidator->expects($this->exactly(3))->method('invalidate')->willReturnMap([
-            [['theme_scripts_theme/unusedThemePathWithoutFiles']],
-            [['theme_scripts_theme/unusedThemePathOlderThanOneDay']],
-            [['theme_scripts_theme/themeOldId']],
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['salesChannelId' => 'salesChannelId', 'themeId' => 'themeId'],
         ]);
 
         $themePathBuilder = $this->createMock(AbstractThemePathBuilder::class);
-        $themePathBuilder->expects($this->exactly(2))->method('assemblePath')->willReturnMap([
-            ['salesChannelId1', 'themeId1', 'usedThemePath'],
-            ['salesChannelId2', 'themeId1', 'differentThemePrefix'],
-        ]);
+        $themePathBuilder->method('assemblePath')->willReturn('usedPrefix');
 
-        $handler = new DeleteThemeFilesTaskHandler(
+        $this->handler = new DeleteThemeFilesTaskHandler(
             $this->createMock(EntityRepository::class),
             $this->createMock(LoggerInterface::class),
             $connection,
-            $themeFileSystem,
-            $cacheInvalidator,
+            $this->filesystem,
+            $this->cacheInvalidator,
             $themePathBuilder
         );
+    }
 
-        $handler->run();
+    public function testUsedDirectoriesAreKept(): void
+    {
+        $this->filesystem->write('theme/usedPrefix/css/all.css', 'css');
+        $this->filesystem->write('theme/themeId/assets/logo.png', 'png');
+
+        $this->cacheInvalidator->expects($this->never())->method('invalidate');
+
+        $this->handler->run();
+
+        static::assertTrue($this->filesystem->fileExists('theme/usedPrefix/css/all.css'));
+        static::assertTrue($this->filesystem->fileExists('theme/themeId/assets/logo.png'));
+        static::assertFalse($this->filesystem->fileExists('theme/usedPrefix/.retired'));
+    }
+
+    public function testRetiredMarkerIsRemovedWhenDirectoryIsUsedAgain(): void
+    {
+        $this->filesystem->write('theme/usedPrefix/css/all.css', 'css');
+        $this->filesystem->write('theme/usedPrefix/.retired', (string) $this->timestamp('-48 hours'));
+
+        $this->handler->run();
+
+        static::assertTrue($this->filesystem->fileExists('theme/usedPrefix/css/all.css'));
+        static::assertFalse($this->filesystem->fileExists('theme/usedPrefix/.retired'));
+    }
+
+    public function testUnusedDirectoryWithOldFilesIsMarkedAsRetiredInsteadOfBeingDeleted(): void
+    {
+        $this->filesystem->write('theme/oldPrefix/css/all.css', 'css', ['timestamp' => $this->timestamp('-25 hours')]);
+
+        $this->cacheInvalidator->expects($this->never())->method('invalidate');
+
+        $this->handler->run();
+
+        static::assertTrue($this->filesystem->fileExists('theme/oldPrefix/css/all.css'));
+        static::assertEqualsWithDelta($this->timestamp(), (int) $this->filesystem->read('theme/oldPrefix/.retired'), 5);
+    }
+
+    public function testDirectoryStillBeingWrittenIsNotMarked(): void
+    {
+        $this->filesystem->write('theme/inProgressPrefix/css/all.css', 'css', ['timestamp' => $this->timestamp('-25 hours')]);
+        $this->filesystem->write('theme/inProgressPrefix/js/all.js', 'js', ['timestamp' => $this->timestamp('-1 minute')]);
+
+        $this->handler->run();
+
+        static::assertFalse($this->filesystem->fileExists('theme/inProgressPrefix/.retired'));
+    }
+
+    public function testEmptyDirectoryIsMarkedAsRetired(): void
+    {
+        $this->filesystem->createDirectory('theme/emptyPrefix');
+
+        $this->handler->run();
+
+        static::assertEqualsWithDelta($this->timestamp(), (int) $this->filesystem->read('theme/emptyPrefix/.retired'), 5);
+    }
+
+    public function testUnusedDirectoryIsKeptWithinGracePeriod(): void
+    {
+        $this->filesystem->write('theme/oldPrefix/css/all.css', 'css');
+        $this->filesystem->write('theme/oldPrefix/.retired', (string) $this->timestamp('-23 hours'));
+
+        $this->handler->run();
+
+        static::assertTrue($this->filesystem->fileExists('theme/oldPrefix/css/all.css'));
+        static::assertSame((string) $this->timestamp('-23 hours'), $this->filesystem->read('theme/oldPrefix/.retired'));
+    }
+
+    public function testUnusedDirectoryIsDeletedAfterGracePeriod(): void
+    {
+        $this->filesystem->write('theme/oldPrefix/css/all.css', 'css');
+        $this->filesystem->write('theme/oldPrefix/.retired', (string) $this->timestamp('-25 hours'));
+        $this->filesystem->write('theme/olderPrefix/js/all.js', 'js');
+        $this->filesystem->write('theme/olderPrefix/.retired', (string) $this->timestamp('-3 days'));
+
+        $invalidated = [];
+        $this->cacheInvalidator->expects($this->exactly(2))->method('invalidate')
+            ->willReturnCallback(static function (array $tags) use (&$invalidated): void {
+                $invalidated[] = $tags;
+            });
+
+        $this->handler->run();
+
+        static::assertFalse($this->filesystem->directoryExists('theme/oldPrefix'));
+        static::assertFalse($this->filesystem->directoryExists('theme/olderPrefix'));
+        static::assertEqualsCanonicalizing([['theme_scripts_theme/oldPrefix'], ['theme_scripts_theme/olderPrefix']], $invalidated);
+    }
+
+    public function testUnreadableMarkerIsRewritten(): void
+    {
+        $this->filesystem->write('theme/oldPrefix/css/all.css', 'css', ['timestamp' => $this->timestamp('-25 hours')]);
+        $this->filesystem->write('theme/oldPrefix/.retired', 'not-a-timestamp', ['timestamp' => $this->timestamp('-25 hours')]);
+
+        $this->handler->run();
+
+        static::assertTrue($this->filesystem->fileExists('theme/oldPrefix/css/all.css'));
+        static::assertEqualsWithDelta($this->timestamp(), (int) $this->filesystem->read('theme/oldPrefix/.retired'), 5);
+    }
+
+    private function timestamp(string $modifier = 'now'): int
+    {
+        return (new \DateTimeImmutable())->modify($modifier)->getTimestamp();
     }
 }

@@ -49,6 +49,11 @@ class ProductCriteriaParser extends CriteriaParser
             && !Feature::isActive('v6.8.0.0')
             && !$this->displayGroupKeySwitch?->isActive()
         ) {
+            // Decorators extending this parser may still call the constructor without the switch.
+            if ($this->displayGroupKeySwitch === null && $this->decorated instanceof self) {
+                return $this->decorated->buildAccessor($definition, $fieldName, $context);
+            }
+
             return 'displayGroup';
         }
 

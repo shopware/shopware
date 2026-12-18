@@ -802,6 +802,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SystemConfigService::class),
             service('event_dispatcher'),
             service(ProductCloseoutFilterFactory::class),
+            param('shopware.api.store.max_limit'),
         ]);
 
     $services->set(IconTemplateLoader::class)

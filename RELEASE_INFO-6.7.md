@@ -1303,6 +1303,7 @@ The core no longer renders it, and extensions have to be adjusted:
 The wishlist page and its pagination now read the number of products per page from the `limit` query parameter, for example `/wishlist?limit=48&p=2`.
 Without a valid `limit`, the page keeps showing 24 products.
 Values above `shopware.api.store.max_limit` (default `100`) are capped.
+The guest wishlist now loads up to `shopware.api.store.max_limit` products instead of a fixed 100.
 
 ### Storefront sliders respect reduced motion
 

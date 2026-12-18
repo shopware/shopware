@@ -23,27 +23,31 @@ final class TotpSecrets
 
     public function ensureAvailable(): void
     {
-        if (\strlen($this->appSecret) < 32) {
+        if (\strlen($this->appSecret) < 32
+            || !\function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_encrypt')
+            || !\function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_decrypt')) {
             throw ApiException::mfaChallenge('mfa_unavailable');
         }
     }
 
     public function put(string $id, #[\SensitiveParameter] string $secret, bool $pending): void
     {
+        $key = $this->key();
         $nonce = random_bytes(\SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
-        $encrypted = sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($secret, $this->context($id, $pending), $nonce, $this->key());
+        $encrypted = sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($secret, $this->context($id, $pending), $nonce, $key);
         $this->write($id, $pending, $nonce . $encrypted);
     }
 
     public function get(string $id, bool $pending, ?string $encrypted): string
     {
+        $key = $this->key();
         $size = \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES;
         if ($encrypted !== null && \strlen($encrypted) > $size) {
             $secret = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(
                 substr($encrypted, $size),
                 $this->context($id, $pending),
                 substr($encrypted, 0, $size),
-                $this->key()
+                $key
             );
             if ($secret !== false) {
                 return $secret;

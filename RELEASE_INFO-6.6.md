@@ -143,6 +143,7 @@ updated — the token is no longer stored.
 Set up a second factor in your profile.
 Password clients using `POST /api/oauth/token` must handle HTTP 400 MFA challenges and resubmit the password with the requested proof.
 The new `user_totp` table stores encrypted seeds and verification state.
+The authenticator requires the XChaCha20-Poly1305 functions in PHP's sodium extension.
 Keep the original `APP_SECRET` available while 6.6 credentials depend on it.
 After verifying the user's identity, another administrator can reset the pairing in Users & permissions or an operator can run `bin/console user:reset-mfa USERNAME`.
 

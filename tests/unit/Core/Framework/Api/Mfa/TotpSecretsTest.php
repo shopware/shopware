@@ -44,6 +44,15 @@ class TotpSecretsTest extends TestCase
         }
     }
 
+    public function testUnavailableEncryptionPreventsEnrollmentBeforeWriting(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('update');
+        $secrets = new TotpSecrets($connection, 'too-short');
+        $this->expectExceptionObject(new MfaChallenge('mfa_unavailable'));
+        $secrets->put(Uuid::randomHex(), 'seed', true);
+    }
+
     public function testUnreadableRecordIsNeverDiscarded(): void
     {
         $connection = $this->createMock(Connection::class);

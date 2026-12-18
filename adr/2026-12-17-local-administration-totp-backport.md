@@ -32,6 +32,8 @@ Recovery codes, remembered devices and role policies are outside this backport.
 ## Storage
 
 Use a random nonce per write and authenticated XChaCha20-Poly1305 encryption bound to the user ID and the active or pending purpose.
+Enrollment and verification require both XChaCha20-Poly1305 functions in PHP's sodium extension.
+If either function is unavailable, the operation fails without disabling the second factor.
 Derive the key directly from APP_SECRET with a fixed domain prefix.
 Use a random APP_SECRET with at least 32 bytes and keep it consistent across all nodes.
 Store the nonce followed by the ciphertext in the user_totp row.

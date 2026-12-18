@@ -25,6 +25,12 @@ function textElement(id: string, text: string): ContentElementNode {
     return { id, component: 'Sw:Text', properties: { text } } as ContentElementNode;
 }
 
+/**
+ * @behavior
+ * @see https://github.com/shopware/shopware/pull/23932
+ * @seeException Decided in this pull request: a raw mapping token in a row label tells an editor nothing,
+ * so the label shows the readable name of the mapped field from the catalogue.
+ */
 describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node mapping tokens in the name', () => {
     let getStore: jest.SpyInstance;
     let getService: jest.SpyInstance;
@@ -78,6 +84,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         return node;
     }
 
+    /** @behavior */
     it('marks a mapping token and shows it as the readable label of the catalogue', async () => {
         wrapper = await mountNode(textElement('text', '<p>Buy the {{map:product.name}} today</p>'), [
             candidate('product.name', 'mapping.productName'),
@@ -87,6 +94,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(wrapper.findAll(MAPPING).map((mapping) => mapping.text())).toEqual(['Product name']);
     });
 
+    /** @characterization */
     it('reads the truncation tooltip of a nested element as plain text with readable labels', async () => {
         wrapper = await mountNode(
             {
@@ -111,6 +119,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(child.get(MAPPING).text()).toBe('Product name');
     });
 
+    /** @characterization */
     it.each([
         ['without a catalogue', undefined],
         ['for a path the catalogue does not describe', [candidate('category.name', 'mapping.productName')]],
@@ -121,6 +130,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(wrapper.get(MAPPING).text()).toBe('customer.firstName');
     });
 
+    /** @characterization */
     it('renders a configured label from the catalogue as text, never as markup', async () => {
         wrapper = await mountNode(textElement('text', '{{map:product.name}}'), [
             candidate('product.name', 'mapping.productName', { 'en-GB': '<img src=x onerror=alert(1)>' }),
@@ -130,6 +140,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(wrapper.find(`${NAME} img`).exists()).toBe(false);
     });
 
+    /** @characterization */
     it('names the type on the type icon only for a row whose label does not say it', async () => {
         const ICON_BOX = '.sw-experience-studio-sidebar-tree-node__type-icon-box';
         wrapper = await mountNode({

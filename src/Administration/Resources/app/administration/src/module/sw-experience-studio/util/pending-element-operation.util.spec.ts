@@ -15,6 +15,7 @@ describe('module/sw-experience-studio/util/pending-element-operation.util', () =
         moveTo(null, null, 0),
     ];
 
+    /** @characterization */
     it.each([
         [
             'before the targeted index',

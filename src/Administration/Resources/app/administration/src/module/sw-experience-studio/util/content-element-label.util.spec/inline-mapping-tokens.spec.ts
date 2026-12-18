@@ -80,6 +80,7 @@ describe('module/sw-experience-studio/util/content-element-label.util inline map
         expect(segmentsOf(text, serverTokens(text))).toEqual(segments);
     });
 
+    /** @characterization */
     it('names a token by its path without a resolver', () => {
         expect(
             getContentElementLabelSegments(textElement(TOKEN), elementType(MAPPABLE_TEXT), [SYSTEM_LANGUAGE_ID], {
@@ -187,14 +188,17 @@ describe('module/sw-experience-studio/util/content-element-label.util inline map
         expect(segmentsOf(`<p>Buy ${TOKEN}</p>`, tokens)).toEqual([{ kind: 'text', text: `Buy ${TOKEN}` }]);
     });
 
+    /** @characterization */
     it('keeps tokens as text in a property that does not allow inline mapping', () => {
         expect(segmentsOf(TOKEN, serverTokens(TOKEN), RICH_TEXT)).toEqual([{ kind: 'text', text: TOKEN }]);
     });
 
+    /** @characterization */
     it('falls back to the type label for a value without text', () => {
         expect(segmentsOf('<p> </p>', [])).toEqual([{ kind: 'text', text: 'Text type' }]);
     });
 
+    /** @characterization */
     it('counts the resolved names against the maximum length and cuts inside a name', () => {
         const start = 'a'.repeat(PREVIEW_LABEL_MAX_LENGTH - 5);
         const text = `${start}${TOKEN}`;
@@ -206,6 +210,7 @@ describe('module/sw-experience-studio/util/content-element-label.util inline map
         ]);
     });
 
+    /** @characterization */
     it('leaves no space before the ellipsis when the cut falls right before a name', () => {
         const start = 'a'.repeat(PREVIEW_LABEL_MAX_LENGTH - 1);
         const text = `${start} ${TOKEN}`;
@@ -213,6 +218,7 @@ describe('module/sw-experience-studio/util/content-element-label.util inline map
         expect(segmentsOf(text, [validToken(text, TOKEN, 'product.name')])).toEqual([{ kind: 'text', text: `${start}…` }]);
     });
 
+    /** @characterization */
     it('keeps a name that fits exactly and cuts the text after it', () => {
         const start = 'a'.repeat(PREVIEW_LABEL_MAX_LENGTH - 'Product name'.length);
         const text = `${start}${TOKEN} more`;

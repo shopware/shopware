@@ -14,6 +14,12 @@ const PENDING_COVER = '.sw-experience-studio-sidebar-tree-node__pending-cover';
 const PENDING_ROW = '.sw-experience-studio-sidebar-tree-node__pending-row';
 const SKELETON = '.sw-experience-studio-sidebar-tree-node__pending-bar';
 
+/**
+ * @behavior
+ * @see https://github.com/shopware/shopware/pull/23932
+ * @seeException Decided in this pull request: the tree changes only once the server answers,
+ * so a skeleton shows where a delete, duplicate or move lands instead of a stale or guessed tree.
+ */
 describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node pending operations', () => {
     let getStore: jest.SpyInstance;
     let wrapper: TreeWrapper | null = null;
@@ -38,6 +44,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         return Array.from(nodeOf(wrapper!, elementId).get(NODE).element.children);
     }
 
+    /** @characterization */
     it('shows nothing pending without pending operations', () => {
         wrapper = mountSection();
 
@@ -46,6 +53,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(wrapper.find('[inert]').exists()).toBe(false);
     });
 
+    /** @behavior */
     it('covers an element and its children with a skeleton and takes them out of interaction while it is deleted', async () => {
         wrapper = mountSection();
         await wrapper.setProps({ pendingElementOperations: [{ elementId: 'section', operation: 'delete' }] });
@@ -60,6 +68,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(nodeOf(wrapper, 'heading').classes()).not.toContain('is--pending-delete');
     });
 
+    /** @characterization */
     it('does not start a drag from an element that is being deleted', async () => {
         wrapper = mountSection();
         await wrapper.setProps({ pendingElementOperations: [{ elementId: 'heading', operation: 'delete' }] });
@@ -70,6 +79,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(rowOf(wrapper, 'heading').classes()).not.toContain('is--dragging');
     });
 
+    /** @behavior */
     it('puts one skeleton row per pending copy directly below the element, at its depth', async () => {
         wrapper = mountSection();
         await wrapper.setProps({
@@ -92,6 +102,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(nodeOf(wrapper, 'wide').find(PENDING_ROW).exists()).toBe(false);
     });
 
+    /** @characterization */
     it('separates the skeleton row of a root element like the tree separates root elements', async () => {
         wrapper = mountSection();
         await wrapper.setProps({ pendingElementOperations: [{ elementId: 'section', operation: 'duplicate' }] });
@@ -101,6 +112,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(lastParts[1].matches(PENDING_ROW)).toBe(true);
     });
 
+    /** @behavior */
     it('hides a moved element and puts a skeleton row at its target', async () => {
         wrapper = mountSection();
         await wrapper.setProps({
@@ -131,6 +143,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ]);
     });
 
+    /** @behavior */
     it('replaces the row of an empty only slot by the skeleton row of an element moving into it', async () => {
         const SLOT_ROW = '.sw-experience-studio-sidebar-tree-node__slot-header';
         wrapper = mountSection();
@@ -153,6 +166,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(emptyBox.findAll(PENDING_ROW)).toHaveLength(1);
     });
 
+    /** @behavior */
     it('drops the skeletons once the page clears the pending operations', async () => {
         wrapper = mountSection();
         await wrapper.setProps({

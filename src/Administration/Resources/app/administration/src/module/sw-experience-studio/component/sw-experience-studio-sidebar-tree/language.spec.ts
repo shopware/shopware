@@ -97,6 +97,10 @@ describe('sidebar tree content languages', () => {
         expect(Shopware.Context.api.languageId).toBe(adminLanguage);
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932#discussion_r4961468908
+     */
     it('shows the system-language title for a language without an entry', async () => {
         view = await createWrapper([german, english], { [english]: 'Details' });
 

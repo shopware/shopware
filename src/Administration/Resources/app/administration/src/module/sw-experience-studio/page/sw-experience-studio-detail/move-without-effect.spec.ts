@@ -1,5 +1,11 @@
 import detailComponent from './index';
 
+/**
+ * @behavior
+ * @see https://github.com/shopware/shopware/pull/23932
+ * @seeException Decided in this pull request: a drop that leaves the element where it is changes nothing,
+ * so the page tells the tree which targets leave the element in place, and the tree sends no move for them.
+ */
 describe('module/sw-experience-studio/page/sw-experience-studio-detail move without effect', () => {
     const methods = (detailComponent as unknown as { methods: Record<string, (...args: unknown[]) => unknown> }).methods;
 
@@ -34,6 +40,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail move with
         );
     }
 
+    /** @behavior */
     it.each([
         [
             'before itself',
@@ -143,6 +150,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail move with
         expect(isMoveWithoutEffect(elementId, parentId, slotName, index)).toBe(expected);
     });
 
+    /** @characterization */
     it('knows no such move for an unknown element or without a layout', () => {
         expect(isMoveWithoutEffect('unknown', null, null, null)).toBe(false);
         expect(isMoveWithoutEffect('last', null, null, null, { layout: null })).toBe(false);

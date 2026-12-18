@@ -32,6 +32,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail slot add 
         return { id: 'parent', component: 'Sw:Grid:Container', slots };
     }
 
+    /** @characterization */
     it('reports a slot that reached its element limit', () => {
         const parent = parentWith({ single: [{ id: 'a', component: 'Sw:Content:Text' }] });
 
@@ -41,12 +42,14 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail slot add 
         });
     });
 
+    /** @characterization */
     it('reports a slot whose allow list names no registered type', () => {
         expect(methods.getSlotAddBlocker.call(createVm(), parentWith({}), 'unregistered-only')).toEqual({
             reason: 'no-type-available',
         });
     });
 
+    /** @characterization */
     it.each([
         ['a slot below its limit', 'single', {}],
         ['a slot without limit', 'open', { open: [{ id: 'a', component: 'Sw:Content:Text' }] }],
@@ -56,6 +59,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail slot add 
         expect(methods.getSlotAddBlocker.call(createVm(), parentWith(slots), slotName)).toBeNull();
     });
 
+    /** @characterization */
     it('reports no blocker while no element types are known', () => {
         const vm = {
             elementTypeStore: { allTypes: [], getByName: () => null },
@@ -65,18 +69,21 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail slot add 
         expect(methods.getSlotAddBlocker.call(vm, parentWith({}), 'single')).toBeNull();
     });
 
+    /** @characterization */
     it('offers the registered types of the allow list', () => {
         const types = methods.getStructurallyAvailableTypesForSlot.call(createVm(), parentWith({}), 'text-only');
 
         expect(types).toEqual([textType]);
     });
 
+    /** @characterization */
     it('offers no type for a slot that reached its element limit', () => {
         const parent = parentWith({ single: [{ id: 'a', component: 'Sw:Content:Text' }] });
 
         expect(methods.getStructurallyAvailableTypesForSlot.call(createVm(), parent, 'single')).toEqual([]);
     });
 
+    /** @characterization */
     it('rejects inserting into a full slot unless the element moves within it', () => {
         const vm = createVm();
         const parent = parentWith({ single: [{ id: 'a', component: 'Sw:Content:Text' }] });

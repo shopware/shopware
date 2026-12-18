@@ -14,6 +14,12 @@ import {
     type TreeWrapper,
 } from './drag-and-drop.spec/harness';
 
+/**
+ * @behavior
+ * @see https://github.com/shopware/shopware/pull/23932
+ * @seeException Decided in this pull request: a drop that leaves the element where it is changes nothing,
+ * so that target stays neutral and sends no move, while a real move the page rejects is marked as forbidden.
+ */
 describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node drop without effect', () => {
     let getStore: jest.SpyInstance;
     let wrapper: TreeWrapper | null = null;
@@ -39,6 +45,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         return tree.findAll('.sw-experience-studio-sidebar-tree-node').every((node) => node.classes(NEUTRAL));
     }
 
+    /** @behavior */
     it.each([
         ['its own row', 'heading', (tree: TreeWrapper) => rowOf(tree, 'heading')],
         ['the row of its next sibling', 'box', (tree: TreeWrapper) => rowOf(tree, 'wide')],
@@ -66,6 +73,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(isNeutral(wrapper)).toBe(false);
     });
 
+    /** @behavior */
     it('offers the targets around it as usual', async () => {
         wrapper = mountSection();
 
@@ -90,6 +98,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ]);
     });
 
+    /** @characterization */
     it('appends to its slot while another element is the last one', async () => {
         wrapper = mountSection();
 
@@ -100,6 +109,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(slotRow(wrapper, 'main').classes()).toContain('is--valid-drop');
     });
 
+    /** @behavior */
     it('is forbidden, not neutral, when the page rejects a real move', async () => {
         wrapper = mountSection(() => false);
 
@@ -110,6 +120,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(slotRow(wrapper, 'main').classes()).toContain('is--invalid-drop');
     });
 
+    /** @characterization */
     it('still opens a collapsed element the drag hovers', async () => {
         wrapper = mountSection();
 
@@ -120,6 +131,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(isWideExpanded(wrapper)).toBe(true);
     });
 
+    /** @characterization */
     it('treats every target as a real move without a rule from the page', async () => {
         wrapper = mountSection();
         await wrapper.setProps({ isMoveWithoutEffect: undefined });

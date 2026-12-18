@@ -30,6 +30,12 @@ function dispatchPointer(type: string, clientX = 0): void {
     document.dispatchEvent(new MouseEvent(type, { clientX }));
 }
 
+/**
+ * @behavior
+ * @see https://github.com/shopware/shopware/pull/23932
+ * @seeException Decided in this pull request: labels in deep layouts need more room than a fixed width gives,
+ * so the sidebar resizes by pointer and keyboard like the settings panel.
+ */
 describe('Experience Studio sidebar resizing', () => {
     let wrapper: ReturnType<typeof shallowMount> | null = null;
 
@@ -82,6 +88,7 @@ describe('Experience Studio sidebar resizing', () => {
     const sidebarStyle = (view: ReturnType<typeof shallowMount>): CSSStyleDeclaration =>
         (view.get('.sw-experience-studio-canvas__sidebar').element as HTMLElement).style;
 
+    /** @behavior */
     it('announces the sidebar separator and resizes it with the arrow keys', async () => {
         const view = await mountDetail();
         const separator = view.get(SIDEBAR_RESIZER);
@@ -116,6 +123,7 @@ describe('Experience Studio sidebar resizing', () => {
         expect(separator.attributes('aria-valuenow')).toBe('320');
     });
 
+    /** @behavior */
     it('widens the sidebar when its handle is dragged to the right and releases the pointer afterwards', async () => {
         const view = await mountDetail();
         const separator = view.get(SIDEBAR_RESIZER);
@@ -149,6 +157,7 @@ describe('Experience Studio sidebar resizing', () => {
         expect(separator.attributes('aria-valuenow')).toBe('240');
     });
 
+    /** @characterization */
     it('ends an active settings resize when the sidebar resize starts', async () => {
         const view = await mountDetail();
         await view.getComponent(canvasComponent as Component).setData({ isSettingsOpen: true });
@@ -174,6 +183,7 @@ describe('Experience Studio sidebar resizing', () => {
         dispatchPointer('pointerup');
     });
 
+    /** @characterization */
     it('does not change the sidebar width when no pointer resize is active', () => {
         const vm = { isResizingSidebar: false, sidebarWidth: 320, resizeStartX: 0, resizeStartWidth: 320 };
 
@@ -182,6 +192,7 @@ describe('Experience Studio sidebar resizing', () => {
         expect(vm.sidebarWidth).toBe(320);
     });
 
+    /** @characterization */
     it('narrows the settings panel bound by the space the wider sidebar takes', () => {
         const vm = {
             sidebarWidth: 320,
@@ -204,6 +215,7 @@ describe('Experience Studio sidebar resizing', () => {
         expect(vm.elementSettingsWidth).toBe(512);
     });
 
+    /** @characterization */
     it('stops an active sidebar resize when the page unmounts', () => {
         const removeDocumentListener = jest.spyOn(document, 'removeEventListener');
         const resizeMoveHandler = jest.fn();

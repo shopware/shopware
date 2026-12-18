@@ -281,7 +281,14 @@ describe('structural mutations keep their originating layout', () => {
         expect(editor.isLoading).toBe(false);
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932
+     * @seeException Decided in this pull request: the tree changes only once the server answers,
+     * so a skeleton shows where a delete, duplicate or move lands instead of a stale or guessed tree.
+     */
     describe('pending duplicates and deletes', () => {
+        /** @behavior */
         it('lists a move with its target as pending and keeps the moved element selected', async () => {
             const pending = deferred<ContentLayoutDraftMutationResponse>();
             const { editor, layouts } = createEditor(jest.fn());
@@ -310,6 +317,7 @@ describe('structural mutations keep their originating layout', () => {
             expect(editor.selectedElementId).toBe('a');
         });
 
+        /** @behavior */
         it('lists a duplicate as pending until its response is applied', async () => {
             const pending = deferred<ContentLayoutDraftMutationResponse>();
             const { editor, layouts } = createEditor(jest.fn().mockReturnValue(pending.promise));
@@ -324,6 +332,7 @@ describe('structural mutations keep their originating layout', () => {
             expect(editor.pendingElementOperations).toEqual([]);
         });
 
+        /** @behavior */
         it('lists a delete as pending and clears it when the request fails', async () => {
             const pending = deferred<ContentLayoutDraftMutationResponse>();
             const { editor, layouts } = createEditor(jest.fn());
@@ -344,6 +353,7 @@ describe('structural mutations keep their originating layout', () => {
             expect(editor.notifyMutationError).toHaveBeenCalledTimes(1);
         });
 
+        /** @characterization */
         it('clears only its own entry while a queued operation on the same element still waits', async () => {
             const first = deferred<ContentLayoutDraftMutationResponse>();
             const duplicateElement = jest
@@ -369,6 +379,7 @@ describe('structural mutations keep their originating layout', () => {
             expect(editor.pendingElementOperations).toEqual([]);
         });
 
+        /** @characterization */
         it.each([
             ['keeps a selection the delete leaves in the layout', 'kept', 'kept'],
             ['clears a selection the delete removes', 'a', null],
@@ -388,6 +399,7 @@ describe('structural mutations keep their originating layout', () => {
             expect(editor.pendingElementOperations).toEqual([]);
         });
 
+        /** @characterization */
         it('keeps the selection when a duplicate reports no affected element', async () => {
             const { editor, layouts } = createEditor(jest.fn());
             editor.draftMutationService = () =>
@@ -402,6 +414,7 @@ describe('structural mutations keep their originating layout', () => {
             expect(editor.selectedElementId).toBe('a');
         });
 
+        /** @characterization */
         it('lists nothing as pending for an operation that is not allowed', async () => {
             const { editor } = createEditor(jest.fn());
             editor.allowSave = false;

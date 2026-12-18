@@ -22,6 +22,10 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         labelMock.mockReturnValue([{ kind: 'text', text: 'Label' }]);
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932#discussion_r4961468908
+     */
     it('labels the node using its language chain and the Administration type-label fallback', () => {
         const headline = [{ kind: 'text', text: 'Headline' }];
         labelMock.mockReturnValue(headline);
@@ -56,6 +60,12 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         });
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932
+     * @seeException Decided in this pull request: a raw mapping token in a row label tells an editor nothing,
+     * so the label shows the readable name of the mapped field from the catalogue.
+     */
     it('names the mapping tokens of the label through the mapping catalogue', () => {
         computed.labelSegments.call({
             contentElement: { id: 'element-1', component: 'Sw:Content:Text' },
@@ -73,6 +83,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(resolveMappingLabel('category.name')).toBe('category.name');
     });
 
+    /** @characterization */
     it('reads the label segments as one plain text', () => {
         expect(
             computed.label.call({

@@ -23,6 +23,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail picker', 
         expect(vm.isElementPickerOpen).toBe(true);
     });
 
+    /** @characterization */
     it.each([
         ['an element type', 'onSelectElementType', 'Sw:Content:Text'],
         ['a preset', 'onSelectPreset', 'core.text-block'],

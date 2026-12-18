@@ -23,6 +23,12 @@ import {
     type TreeWrapper,
 } from './drag-and-drop.spec/harness';
 
+/**
+ * @behavior
+ * @see https://github.com/shopware/shopware/pull/23932
+ * @seeException Decided in this pull request: rows that shift during a drag move the target away from the pointer,
+ * so the layout stays still and only marks where the element lands or that it cannot.
+ */
 describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node drag and drop', () => {
     let getStore: jest.SpyInstance;
     let wrapper: TreeWrapper | null = null;
@@ -43,6 +49,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         jest.useRealTimers();
     });
 
+    /** @behavior */
     it('makes each slot row a drop target and keeps only a slim zone after a single slot', async () => {
         wrapper = mountSection();
         const box = nodeOf(wrapper, 'box');
@@ -60,6 +67,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         );
     });
 
+    /** @characterization */
     it('appends to the slot whose row receives the drop', async () => {
         wrapper = mountSection();
 
@@ -76,6 +84,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ]);
     });
 
+    /** @characterization */
     it('appends to the only slot through the slim zone after its children', async () => {
         wrapper = mountSection();
         await toggle(wrapper, 'box');
@@ -92,6 +101,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ]);
     });
 
+    /** @characterization */
     it('appends to an empty nested single-slot element through the row of its slot', async () => {
         wrapper = mountSection();
         await toggle(wrapper, 'emptyBox');
@@ -111,6 +121,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ]);
     });
 
+    /** @behavior */
     it('marks the slot rows that hold elements, whose drop shows after the elements that follow the row', async () => {
         wrapper = mountSection();
         await toggle(wrapper, 'emptyBox');
@@ -122,6 +133,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(nodeOf(wrapper, 'emptyBox').get(SLOT_ROW).classes()).not.toContain('is--filled');
     });
 
+    /** @characterization */
     it('inserts before the element whose row receives the drop', async () => {
         wrapper = mountSection();
 
@@ -137,6 +149,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ]);
     });
 
+    /** @behavior */
     it.each([
         ['a slot row', (tree: TreeWrapper) => slotRow(tree, 'main')],
         ['the slim zone after a single slot', (tree: TreeWrapper) => tree.get(SLIM_DROP_ZONE)],
@@ -160,6 +173,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
     });
 
     describe('while a drag runs', () => {
+        /** @behavior */
         it('marks every node only while a drag runs, which makes the slim drop zones reachable', async () => {
             wrapper = mountSection();
             const nodes = () => wrapper!.findAll('.sw-experience-studio-sidebar-tree-node');
@@ -175,6 +189,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(nodes().some((node) => node.classes(TREE_DRAG_ACTIVE))).toBe(false);
         });
 
+        /** @characterization */
         it('turns the drag preview into a chip beside the pointer', async () => {
             wrapper = mountSection();
 
@@ -185,6 +200,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(dragPreview().style.transform).toBe('translate(66px, 36px)');
         });
 
+        /** @characterization */
         it('carries no native tooltip into the drag preview', async () => {
             wrapper = mountSection();
 
@@ -196,6 +212,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(dragPreview().textContent).toContain('Winter sale');
         });
 
+        /** @characterization */
         it('moves the preview of a touch drag to the finger', async () => {
             wrapper = mountSection();
 
@@ -208,6 +225,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(wrapper.get('.sw-experience-studio-sidebar-tree-node').classes()).toContain(TREE_DRAG_ACTIVE);
         });
 
+        /** @characterization */
         it('opens no tooltip and measures no truncation', async () => {
             wrapper = mountSection();
             const addButton = () => wrapper!.get(`${SLOT_ROW} .sw-experience-studio-sidebar-tree-node__add`);
@@ -246,6 +264,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
     });
 
     describe('hovering a collapsed element', () => {
+        /** @characterization */
         it('expands it after a short delay', async () => {
             wrapper = mountSection();
 
@@ -261,6 +280,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(rowOf(wrapper, 'wide').classes()).toContain('is--valid-drop');
         });
 
+        /** @characterization */
         it('expands a nested element that is collapsed only for its depth', async () => {
             wrapper = mountSection();
 
@@ -271,6 +291,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(nodeOf(wrapper, 'box').find(SLIM_DROP_ZONE).exists()).toBe(true);
         });
 
+        /** @characterization */
         it.each([
             [
                 'leaves it',
@@ -298,6 +319,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(isWideExpanded(wrapper)).toBe(false);
         });
 
+        /** @characterization */
         it('drops the pending expand when the dragged element is removed', async () => {
             const setTimeoutSpy = jest.spyOn(window, 'setTimeout');
             const clearTimeoutSpy = jest.spyOn(window, 'clearTimeout');

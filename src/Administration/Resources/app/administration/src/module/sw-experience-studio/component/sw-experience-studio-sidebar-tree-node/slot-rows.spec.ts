@@ -29,6 +29,12 @@ function $t(key: string, params?: Record<string, unknown>, plural?: number): str
     return SNIPPETS[key] ?? key;
 }
 
+/**
+ * @behavior
+ * @see https://github.com/shopware/shopware/pull/23932
+ * @seeException Decided in this pull request: type names and technical slot names did not tell the rows apart,
+ * so slots show a translatable title, elements their own content, and the type moves to the icon.
+ */
 describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tree-node slot rows', () => {
     const computed = (sidebarTreeNodeComponent as unknown as { computed: ComponentFunctions }).computed;
     const methods = (sidebarTreeNodeComponent as unknown as { methods: ComponentFunctions }).methods;
@@ -43,6 +49,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         }) as Array<{ name: string; title: string; description: string; addBlockedReason: string | null }>;
     }
 
+    /** @behavior */
     it('titles a slot by its snippet, then its title, then its technical name', () => {
         const entries = slotEntriesOf(
             [
@@ -85,6 +92,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ]);
     });
 
+    /** @characterization */
     it('carries the add blocking reason of each slot', () => {
         const entries = slotEntriesOf([{ name: 'full' }, { name: 'open' }], {});
 
@@ -94,6 +102,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ]);
     });
 
+    /** @characterization */
     it.each([
         [
             'one defined slot that holds an element',
@@ -146,6 +155,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             );
         }
 
+        /** @characterization */
         it('names the missing permission before asking the page', () => {
             const getSlotAddBlocker = jest.fn().mockReturnValue({ reason: 'no-type-available' });
 
@@ -153,6 +163,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(getSlotAddBlocker).not.toHaveBeenCalled();
         });
 
+        /** @characterization */
         it('names the element limit of a full slot with a pluralised count', () => {
             const getSlotAddBlocker = jest.fn().mockReturnValue({ reason: 'slot-full', maxElements: 3 });
 
@@ -160,10 +171,12 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(getSlotAddBlocker).toHaveBeenCalledWith({ id: 'parent' }, 'content');
         });
 
+        /** @characterization */
         it('names a slot into which no registered type can be inserted', () => {
             expect(reasonFor(true, () => ({ reason: 'no-type-available' }))).toBe('No element type available.');
         });
 
+        /** @characterization */
         it.each([
             ['the page allows adding', () => null],
             ['no page rules are given', undefined],
@@ -190,6 +203,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             );
         }
 
+        /** @characterization */
         it.each([
             [
                 'the description of a slot title that fits',
@@ -219,6 +233,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(slotTitleContent(truncatedSlotTitles, entry)).toBe(expected);
         });
 
+        /** @characterization */
         it.each([
             [
                 'the blocking reason instead of the description',
@@ -231,6 +246,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(methods.slotAddTooltipContent.call({ slotTitleHtml: methods.slotTitleHtml }, entry)).toBe(expected);
         });
 
+        /** @characterization */
         it.each([
             ['the blocking reason', { ...slot, addBlockedReason: 'Full' }, 'Full'],
             ['the description', slot, 'Shown &quot;above&quot;'],
@@ -240,6 +256,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(computed.elementAddTooltipContent.call({ elementRowAddSlot: singleSlot })).toBe(expected);
         });
 
+        /** @characterization */
         it('shows the full element name only while it is truncated', () => {
             expect(computed.nameTooltipContent.call({ label: 'A & B', isNameTruncated: true })).toBe('A &amp; B');
             expect(computed.nameTooltipContent.call({ label: 'A & B', isNameTruncated: false })).toBe('');
@@ -251,6 +268,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             return { currentTarget: { scrollWidth, clientWidth } } as unknown as PointerEvent;
         }
 
+        /** @characterization */
         it('measures the element name when the pointer enters it', () => {
             const vm = { isNameTruncated: false, isTextTruncated: methods.isTextTruncated };
 
@@ -261,6 +279,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(vm.isNameTruncated).toBe(false);
         });
 
+        /** @characterization */
         it('measures each slot title separately', () => {
             const vm = { truncatedSlotTitles: {} as Record<string, boolean>, isTextTruncated: methods.isTextTruncated };
 
@@ -271,6 +290,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         });
     });
 
+    /** @characterization */
     it('does not open the picker from a blocked add button', () => {
         const $emit = jest.fn();
 
@@ -336,6 +356,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         const elementAddButton =
             '.sw-experience-studio-sidebar-tree-node__element .sw-experience-studio-sidebar-tree-node__add';
 
+        /** @characterization */
         it('puts the add button of the only slot on the element row and keeps its drop target', async () => {
             wrapper = mountNode([{ name: 'content' }], { content: [{ id: 'child', component: 'Sw:Text' }] });
             const addButton = wrapper.get(elementAddButton);
@@ -359,6 +380,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(wrapper.emitted('select-element')).toBeUndefined();
         });
 
+        /** @characterization */
         it('explains a blocked add button on the element row and keeps it from adding', async () => {
             wrapper = mountNode(
                 [{ name: 'content' }],
@@ -379,6 +401,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(wrapper.emitted('add-element')).toBeUndefined();
         });
 
+        /** @characterization */
         it('selects the element on Enter only when the row itself has focus', async () => {
             wrapper = mountNode([{ name: 'content' }], { content: [{ id: 'child', component: 'Sw:Text' }] } as never);
 
@@ -392,6 +415,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(wrapper.emitted('select-element')).toEqual([['parent']]);
         });
 
+        /** @characterization */
         it('lists a row per slot when a stored slot comes on top of the defined one', () => {
             wrapper = mountNode(
                 [{ name: 'header', title: 'Header <top>', descriptionSnippet: 'slots.header.description-with-markup' }],
@@ -445,6 +469,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(tooltipOf(addButton)?.querySelector('b')).toBeNull();
         });
 
+        /** @characterization */
         it('shows the full name in a tooltip only once the name is truncated, never as native title', async () => {
             wrapper = mountNode([], {}, undefined, { name: 'Teaser' });
             const name = () => wrapper!.get('.sw-experience-studio-sidebar-tree-node__name');
@@ -458,6 +483,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             expect(wrapper.find('.sw-experience-studio-sidebar-tree-node__element [title]').exists()).toBe(false);
         });
 
+        /** @behavior */
         it('names the type on the type icon, also on a row that already reads as its type', () => {
             wrapper = mountNode([], {});
             const typeIcon = wrapper.get('.sw-experience-studio-sidebar-tree-node__type-icon-box');

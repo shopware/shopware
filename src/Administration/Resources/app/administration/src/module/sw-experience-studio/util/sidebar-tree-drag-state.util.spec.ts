@@ -6,6 +6,7 @@ describe('module/sw-experience-studio/util/sidebar-tree-drag-state.util', () => 
         jest.restoreAllMocks();
     });
 
+    /** @characterization */
     it('announces the hovered elements outside the dragged element and not its ancestors or itself', () => {
         document.body.innerHTML = `
             <div id="tree">

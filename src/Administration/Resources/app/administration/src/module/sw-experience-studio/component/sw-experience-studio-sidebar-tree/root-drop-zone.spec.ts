@@ -18,6 +18,12 @@ function element(id: string, component: string): ContentElementNode {
     return { id, component } as ContentElementNode;
 }
 
+/**
+ * @behavior
+ * @see https://github.com/shopware/shopware/pull/23932
+ * @seeException Decided in this pull request: the rows alone offer no target after the last root element,
+ * so the free area below them moves an element to the end of the layout.
+ */
 describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tree root drop zone', () => {
     let getStore: jest.SpyInstance;
     let wrapper: ReturnType<typeof mountTree> | null = null;
@@ -73,6 +79,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         await flushPromises();
     }
 
+    /** @behavior */
     it('takes the free area after the rows instead of wrapping them', () => {
         wrapper = mountTree();
         const zone = wrapper.get(ROOT_DROP_ZONE);
@@ -84,6 +91,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(zone.findAll(ROW)).toHaveLength(0);
     });
 
+    /** @behavior */
     it('highlights one target at a time when the drag moves between a row and the free area', async () => {
         wrapper = mountTree();
 
@@ -98,6 +106,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(highlightedTargets()).toEqual([wrapper.findAll(ROW)[1].element]);
     });
 
+    /** @characterization */
     it.each([
         [['only'], ['node', 'drop-zone']],
         [
@@ -127,6 +136,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(wrapper.findAll(NODE).every((node) => node.classes('is--root'))).toBe(true);
     });
 
+    /** @characterization */
     it('keeps the divider out of the drop targets and inserts before the root row after it', async () => {
         wrapper = mountTree(['first', 'second', 'third']);
         const divider = wrapper.findAll(ROOT_DIVIDER)[1];
@@ -148,6 +158,12 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ]);
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932
+     * @seeException Decided in this pull request: a drop that leaves the element where it is changes nothing,
+     * so that target stays neutral and sends no move.
+     */
     it('stays neutral and moves nothing when the last root element is dragged onto the free area', async () => {
         wrapper = mountTree();
         const tree = () => wrapper!.get('.sw-experience-studio-sidebar-tree');
@@ -167,6 +183,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(tree().classes()).not.toContain('is--drop-without-effect');
     });
 
+    /** @behavior */
     it('moves the element to the end of the layout exactly once when dropped on the free area', async () => {
         wrapper = mountTree();
 
@@ -180,6 +197,12 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ]);
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932
+     * @seeException Decided in this pull request: rows that shift during a drag move the target away from the pointer,
+     * so the layout stays still and only marks where the element lands or that it cannot.
+     */
     it('marks the free area the page rejects and holds the "not allowed" icon in it', async () => {
         wrapper = mountTree(['first', 'second'], () => false);
 
@@ -190,6 +213,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(wrapper.get(ROOT_DROP_ZONE).get(`:scope > ${BLOCKED_ICON}`).attributes('name')).toBe('regular-ban');
     });
 
+    /** @characterization */
     it('hands the mapping catalogue and the pending operations to every root element', async () => {
         wrapper = mountTree();
         const mappingCandidates = [{ path: 'product.name', label: 'Product name' }];
@@ -205,6 +229,12 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         expect(wrapper.findAll(NODE).map((node) => node.classes('is--pending-delete'))).toEqual([false, true]);
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932
+     * @seeException Decided in this pull request: the tree changes only once the server answers,
+     * so a skeleton shows where a delete, duplicate or move lands instead of a stale or guessed tree.
+     */
     it('shows a skeleton row with a divider where a pending move puts a root element and none for the hidden sources', async () => {
         wrapper = mountTree();
         await wrapper.setProps({

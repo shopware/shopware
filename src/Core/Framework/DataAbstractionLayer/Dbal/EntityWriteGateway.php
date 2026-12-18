@@ -539,9 +539,21 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
             return;
         }
 
-        $states = [];
+        $indexedStates = [];
+        $primaryKeyColumns = [];
         foreach ($primaryKeys as $entity => $ids) {
-            $states[$entity] = $this->rowLoader->load($entity, $ids);
+            $columns = array_keys($ids[0]);
+            sort($columns);
+            $primaryKeyColumns[$entity] = $columns;
+
+            $indexed = [];
+            foreach ($this->rowLoader->load($entity, $ids) as $state) {
+                $key = $this->buildPrimaryKeyIndex($columns, $state);
+                if ($key !== null && !isset($indexed[$key])) {
+                    $indexed[$key] = $state;
+                }
+            }
+            $indexedStates[$entity] = $indexed;
         }
 
         foreach ($commands as $command) {
@@ -554,28 +566,47 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
             }
 
             $entity = $command->getEntityName();
+            $key = $this->buildPrimaryKeyIndex($primaryKeyColumns[$entity], $command->getPrimaryKey());
+            $state = $key !== null ? ($indexedStates[$entity][$key] ?? null) : null;
 
             $command->setChangeSet(
-                $this->calculateChangeSet($command, $states[$entity])
+                $state !== null
+                    ? new ChangeSet($state, $command->getPayload(), $command instanceof DeleteCommand)
+                    : new ChangeSet([], [], $command instanceof DeleteCommand)
             );
         }
     }
 
     /**
-     * @param list<array<string, mixed>> $states
+     * @param list<string> $primaryKeyColumns
+     * @param array<string, mixed> $row
      */
-    private function calculateChangeSet(WriteCommand $command, array $states): ChangeSet
+    private function buildPrimaryKeyIndex(array $primaryKeyColumns, array $row): ?string
     {
-        foreach ($states as $state) {
-            // check if current loop matches the command primary key
-            $primaryKey = array_intersect($command->getPrimaryKey(), $state);
-
-            if (array_diff_assoc($command->getPrimaryKey(), $primaryKey) === []) {
-                return new ChangeSet($state, $command->getPayload(), $command instanceof DeleteCommand);
-            }
+        if ($primaryKeyColumns === []) {
+            return null;
         }
 
-        return new ChangeSet([], [], $command instanceof DeleteCommand);
+        if (\count($primaryKeyColumns) === 1) {
+            $column = $primaryKeyColumns[0];
+            if (!isset($row[$column]) || !\is_scalar($row[$column])) {
+                return null;
+            }
+
+            return (string) $row[$column];
+        }
+
+        $parts = [];
+        foreach ($primaryKeyColumns as $column) {
+            if (!isset($row[$column]) || !\is_scalar($row[$column])) {
+                return null;
+            }
+
+            $value = (string) $row[$column];
+            $parts[] = \strlen($value) . ':' . $value;
+        }
+
+        return implode('|', $parts);
     }
 
     private function getPlaceholders(int $columnCount, int $tupleCount): string

@@ -64,6 +64,7 @@ computed
   ignoreFieldsValidation: any
   isChild: any
   isLoading: any
+  isProductLoading: any  [private]
   isUploadedFileRequired: any
   language: any
   languageCriteria: any  [deprecated tag:v6.8.0]
@@ -118,6 +119,7 @@ methods
   getDocumentVariantsSaver(): any  [private]
   getInheritTitle(): any
   getPreferredMeasurementUnits(): Promise<any>
+  hasUnsavedChanges(): any  [private]
   initAdvancedModeSettings(): any  [deprecated tag:v6.8.0]
   initProductMeasurementUnits(): Promise<any>
   initState(): any

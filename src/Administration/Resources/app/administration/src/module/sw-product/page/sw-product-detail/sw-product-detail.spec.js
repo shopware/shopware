@@ -6,6 +6,7 @@
 
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
+import { routerKey } from 'vue-router';
 import { deprecations } from 'test/_helper_/deprecations';
 import 'src/module/sw-settings-seo/component/sw-seo-url/store';
 
@@ -83,6 +84,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
                     },
                 },
                 provide: {
+                    [routerKey]: { push: routerPush },
                     numberRangeService: {
                         reserve: () => Promise.resolve({ number: 1 }),
                     },

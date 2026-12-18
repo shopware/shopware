@@ -63,8 +63,11 @@ An unchanged `APP_SECRET` needs no extra configuration.
 If it changed, supply the original raw 6.6 secret from your secret manager only for the command.
 
 ```sh
-SHOPWARE_PREVIOUS_APP_SECRET="$OLD_APP_SECRET" bin/console system:secret-store:rotate
+SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_APP_SECRET" bin/console system:secret-store:rotate
 ```
+
+If you also need to rotate a different dedicated key on the target, keep the 6.6 `APP_SECRET` unchanged during the import and supply the former dedicated key in `SHOPWARE_PREVIOUS_ENCRYPTION_KEY`.
+Change `APP_SECRET` after the import succeeds with the new dedicated key.
 
 An unreadable or conflicting credential rolls back the affected batch.
 Resolve the cause and retry with the required keys.

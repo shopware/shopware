@@ -81,6 +81,7 @@ class ProductIndexerTest extends TestCase
             Feature::isActive('v6.8.0.0') ? null : self::getContainer()->get(StatesUpdater::class),
             new NativeClock(),
             self::getContainer()->get(EntityIndexerRegistry::class),
+            indexingBatchSize: 50,
         );
     }
 

@@ -5882,6 +5882,18 @@
                 "sw_first_run_wizard_view_content"
             ]
         },
+        "sw-first-run-wizard-ai-discoverability": {
+            "file": "module/sw-first-run-wizard/component/sw-first-run-wizard-ai-discoverability",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_first_run_wizard_ai_discoverability",
+                "sw_first_run_wizard_ai_discoverability_checkbox",
+                "sw_first_run_wizard_ai_discoverability_description",
+                "sw_first_run_wizard_ai_discoverability_link",
+                "sw_first_run_wizard_ai_discoverability_title"
+            ]
+        },
         "sw-first-run-wizard-data-import": {
             "file": "module/sw-first-run-wizard/view/sw-first-run-wizard-data-import",
             "visibility": "private",
@@ -5896,7 +5908,9 @@
             "extends": null,
             "blocks": [
                 "sw_first_run_wizard_defaults",
-                "sw_first_run_wizard_defaults_sales_channel_card"
+                "sw_first_run_wizard_defaults_ai_discoverability",
+                "sw_first_run_wizard_defaults_sales_channel_card",
+                "sw_first_run_wizard_defaults_sales_channel_title"
             ]
         },
         "sw-first-run-wizard-finish": {
@@ -8250,6 +8264,7 @@
             "extends": null,
             "blocks": [
                 "sw_media_preview_v2",
+                "sw_media_preview_v2_ai_origin",
                 "sw_media_preview_v2_file_type_audio",
                 "sw_media_preview_v2_file_type_check",
                 "sw_media_preview_v2_file_type_image",
@@ -11284,7 +11299,8 @@
                 "sw_product_variant_modal_option_list_toolbar_container_filter_list_button",
                 "sw_product_variant_modal_option_list_toolbar_container_filter_tree",
                 "sw_product_variant_modal_toolbar",
-                "sw_product_variant_modal_toolbar_container"
+                "sw_product_variant_modal_toolbar_container",
+                "sw_product_variant_modal_toolbar_search"
             ]
         },
         "sw-product-variants-configurator-prices": {
@@ -11490,6 +11506,7 @@
                 "sw_product_variants_overview_option_list_toolbar_container_filter_list_button",
                 "sw_product_variants_overview_option_list_toolbar_container_filter_tree",
                 "sw_product_variants_overview_option_list_toolbar_container_search_field",
+                "sw_product_variants_overview_option_list_toolbar_search",
                 "sw_product_variants_overview_pagination"
             ]
         },
@@ -24337,6 +24354,9 @@
         "global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.individual": [
             "app"
         ],
+        "global.sw-condition-generic.timezone.placeholder": [
+            "app"
+        ],
         "global.sw-condition-generic.units.age": [
             "app"
         ],
@@ -30868,7 +30888,37 @@
         "sw-first-run-wizard.dataImport.modalTitle": [
             "sw-first-run-wizard"
         ],
+        "sw-first-run-wizard.defaults.aiDiscoverability.description": [
+            "sw-first-run-wizard"
+        ],
+        "sw-first-run-wizard.defaults.aiDiscoverability.descriptionActiveInAll": [
+            "sw-first-run-wizard"
+        ],
+        "sw-first-run-wizard.defaults.aiDiscoverability.descriptionInitialRunOnly": [
+            "sw-first-run-wizard"
+        ],
+        "sw-first-run-wizard.defaults.aiDiscoverability.label": [
+            "sw-first-run-wizard"
+        ],
+        "sw-first-run-wizard.defaults.aiDiscoverability.linkLabel": [
+            "sw-first-run-wizard"
+        ],
+        "sw-first-run-wizard.defaults.aiDiscoverability.linkUrl": [
+            "sw-first-run-wizard"
+        ],
+        "sw-first-run-wizard.defaults.aiDiscoverability.messageLoadError": [
+            "sw-first-run-wizard"
+        ],
+        "sw-first-run-wizard.defaults.aiDiscoverability.title": [
+            "sw-first-run-wizard"
+        ],
+        "sw-first-run-wizard.defaults.messageSaveError": [
+            "sw-first-run-wizard"
+        ],
         "sw-first-run-wizard.defaults.modalTitle": [
+            "sw-first-run-wizard"
+        ],
+        "sw-first-run-wizard.defaults.titleDefaultSalesChannel": [
             "sw-first-run-wizard"
         ],
         "sw-first-run-wizard.error.messageLoginDataInvalid": [
@@ -33522,6 +33572,18 @@
         ],
         "sw-manufacturer.list.textTotalManufacturer": [
             "sw-manufacturer"
+        ],
+        "sw-media.aiOrigin.ai_generated": [
+            "sw-media"
+        ],
+        "sw-media.aiOrigin.ai_modified": [
+            "sw-media"
+        ],
+        "sw-media.aiOrigin.label": [
+            "sw-media"
+        ],
+        "sw-media.aiOrigin.placeholder": [
+            "sw-media"
         ],
         "sw-media.captions.addModal.buttonAdd": [
             "sw-media"

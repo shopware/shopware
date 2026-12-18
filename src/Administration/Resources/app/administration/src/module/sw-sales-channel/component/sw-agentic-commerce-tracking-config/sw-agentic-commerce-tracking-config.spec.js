@@ -3,6 +3,7 @@
  */
 
 import { mount } from '@vue/test-utils';
+import { allowDeprecation } from 'test/_helper_/deprecations';
 import swAgenticCommerceTrackingConfig from './index';
 
 Shopware.Component.register('sw-agentic-commerce-tracking-config', swAgenticCommerceTrackingConfig);
@@ -28,8 +29,13 @@ async function createWrapper(salesChannelOverride = {}) {
     });
 }
 
+// @deprecated tag:v6.8.0 - The spec will be removed with `sw-agentic-commerce-tracking-config`.
 describe('sw-agentic-commerce-tracking-config', () => {
-    it('renders affiliate and campaign fields enabled by default', async () => {
+    beforeEach(() => {
+        allowDeprecation('The component "sw-agentic-commerce-tracking-config" is deprecated');
+    });
+
+    it.deprecated('v6.8.0.0')('renders affiliate and campaign fields enabled by default', async () => {
         const wrapper = await createWrapper();
 
         const inputs = wrapper.findAll('input[type="text"]');
@@ -38,7 +44,7 @@ describe('sw-agentic-commerce-tracking-config', () => {
         expect(inputs[1].attributes('disabled')).toBeUndefined();
     });
 
-    it('emits change with affiliateCode when affiliate field changes', async () => {
+    it.deprecated('v6.8.0.0')('emits change with affiliateCode when affiliate field changes', async () => {
         const wrapper = await createWrapper();
 
         const inputs = wrapper.findAll('input[type="text"]');
@@ -48,7 +54,7 @@ describe('sw-agentic-commerce-tracking-config', () => {
         expect(wrapper.emitted('change')[0][0].affiliateCode).toBe('my-channel');
     });
 
-    it('emits change with campaignCode when campaign field changes', async () => {
+    it.deprecated('v6.8.0.0')('emits change with campaignCode when campaign field changes', async () => {
         const wrapper = await createWrapper();
 
         const inputs = wrapper.findAll('input[type="text"]');
@@ -58,7 +64,7 @@ describe('sw-agentic-commerce-tracking-config', () => {
         expect(wrapper.emitted('change')[0][0].campaignCode).toBe('spring-2025');
     });
 
-    it('disables all inputs when disabled prop is true', async () => {
+    it.deprecated('v6.8.0.0')('disables all inputs when disabled prop is true', async () => {
         const wrapper = await createWrapper();
         await wrapper.setProps({ disabled: true });
 

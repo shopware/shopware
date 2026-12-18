@@ -55,19 +55,24 @@ Deployments with multiple application servers need a shared rate limiter cache a
 ### Enrollment and replacement
 
 1. In their profile, the user enters their current password under **Authenticator app** and selects **Set up authenticator**.
-2. Shopware verifies the password, generates a random secret and stores it encrypted as a pending credential.
-   Shopware generates the QR code locally so the secret stays between Shopware and the user.
+2. Shopware verifies the password, generates a new TOTP secret and stores it encrypted as a pending credential.
+   The `mfa_setup` response contains the setup key, a locally generated QR code and a separate **setup ticket**.
+   The ticket is a random 48-character hexadecimal string that identifies this attempt to pair an authenticator.
+   The Administration keeps it in memory while the dialog is open, so the user never needs to copy it.
 3. The user scans the QR code with an authenticator app or enters the setup key manually.
-   Both carry the same secret, which lets the app generate the same time-based codes as Shopware.
+   Both carry the same TOTP secret, which lets the app generate the same time-based codes as Shopware.
 4. The user enters a six-digit code from the app within ten minutes.
-   The Administration submits the code with the password and a random setup ticket that identifies this enrollment attempt.
-   Shopware stores only the ticket digest and checks it against the user's pending setup.
+   The Administration repeats the password grant with `mfa_action=confirm`, the ticket in `mfa_ticket` and the code in `totp`.
+   Shopware verifies the password and compares the hash of the submitted ticket with the hash stored for this user's pending setup.
+   Only a matching, unexpired ticket allows Shopware to check the code against the pending secret.
 5. Once the code matches, Shopware activates the pending secret, consumes the ticket and records the accepted time step.
    The user cannot reuse that code for the next login.
 
-Scanning the QR code alone leaves the account unchanged.
-If setup expires, the user must start again and scan the new QR code.
-Starting again invalidates the previous setup ticket.
+The ticket connects the confirmation request to the QR code the user saw.
+For example, starting setup in a second tab replaces the pending secret and ticket hash.
+The first tab can no longer confirm the new pairing, even if the user enters a valid code from the second tab.
+A mistyped code leaves the ticket usable until setup expires, subject to the rate limit.
+After expiry the user must start again and scan a new QR code.
 
 To switch phones, the user selects **Replace authenticator** and supplies their password and a code from the current app.
 This prevents someone who knows only the password from pairing their own device.
@@ -84,22 +89,56 @@ If the user no longer has access to the current app, they need assisted recovery
 Once a user enables MFA, losing access to the authenticator can lock them out even if they still know their password.
 Allowing the password alone to reset the authenticator would let an attacker with a leaked password bypass MFA.
 
-Another administrator can reset the authenticator if they have reauthenticated in the last five minutes.
-If no other administrator is available, an operator can run `bin/console user:reset-mfa USERNAME`.
-Both paths issue a single-use ticket valid for 15 minutes.
-The administrator or operator must verify the user's identity independently and deliver the ticket through a private channel.
-At the next login, the user must enter their password and the ticket, then confirm a code from the new authenticator before Shopware issues tokens.
-If the ticket expires or the user abandons setup, they need a new ticket.
-This flow provides assisted recovery without issuing recovery codes.
+Another administrator selects **Reset authenticator** for the affected user in **Users & permissions**.
+The Administration calls `userVerificationService.verify()` for each reset and sends the resulting access token with the `user-verified` scope.
+Local administrators confirm their own password and, if enrolled, their authenticator code.
+SSO administrators reauthenticate with their identity provider.
 
-### Sessions and secret storage
+The scope records that verification took place, but it has no expiry separate from the access token, which lasts ten minutes by default.
+Because a reset lets someone pair a new device, the API also checks that the administrator authenticated at most five minutes before the reset.
+It uses the token issue time for local logins and the provider's `auth_time` for SSO.
+Shopware already uses five minutes when deciding whether to grant the scope during SSO login.
+Checking the age again when handling a reset limits how long an existing verified token can authorize that action.
+
+An operator with console access can also run `bin/console user:reset-mfa USERNAME`.
+Either action revokes the old authenticator and the user's sessions, cancels any pending setup and requires a new pairing.
+
+1. Shopware shows the administrator a **reset ticket** in the reset dialog or prints it in the operator's terminal.
+   This is a new random 48-character hexadecimal string that the affected user can redeem once to start enrollment.
+   Shopware stores only its hash and a 15-minute expiry time.
+2. The administrator or operator verifies the user's identity independently and shares the ticket privately.
+3. At the next login, the user enters their password and pastes the ticket into **Setup ticket from your administrator**.
+   The Administration sends it as `mfa_ticket` in response to `mfa_reset_required`.
+4. Shopware consumes the reset ticket immediately and returns a new QR code and a separate ten-minute setup ticket.
+   The Administration handles this second ticket automatically, just as it does during normal enrollment.
+   Shopware issues login tokens only after the user confirms a code from the new authenticator.
+
+If the reset ticket expires or the user abandons the new pairing, the administrator or operator must issue another reset ticket.
+The account stays protected against password-only login throughout recovery.
+
+Self-service recovery codes can follow in a separate change.
+Users could save those codes during enrollment and use one after losing their authenticator without contacting an administrator.
+
+### Session revocation and logging
 
 When a user enrolls, replaces or resets an authenticator, Shopware deletes existing refresh tokens and authorization codes and advances the bearer token revocation timestamp.
 Shopware logs enrollment and reset events using identifiers only.
 
-Keep both the database and encryption keys available.
-[Secret store rotation](2026-12-17-encrypted-secret-store.md#rotating-the-encryption-key) re-encrypts the same seed and preserves the phone pairing.
-Supply `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only to the rotation command when replacing a dedicated key.
+### Backups and key rotation
+
+The authenticator app and Shopware share a TOTP secret for each pairing.
+Shopware needs that secret to check the codes from the app.
+It encrypts its copy in the database with a key derived from `SHOPWARE_ENCRYPTION_KEY`, falling back to `APP_SECRET` when no dedicated key is configured.
+Back up the key separately and keep the matching key for each database backup.
+Without that key, Shopware cannot verify codes from the restored pairings.
+
+[Rotating the encryption key](2026-12-17-encrypted-secret-store.md#rotating-the-encryption-key) decrypts each stored TOTP secret with the old key and encrypts the same value with the new key.
+The app keeps generating valid codes without scanning a new QR code.
+When replacing a dedicated key, pass its old value as `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only to `bin/console system:secret-store:rotate`.
+On the first switch from an unchanged `APP_SECRET`, the command uses that fallback automatically.
+
+If the TOTP secret itself was exposed, replace the authenticator to generate a new secret and QR code.
+Changing the encryption key alone leaves any copies of the old TOTP secret usable.
 
 ### Single sign-on and other login methods
 

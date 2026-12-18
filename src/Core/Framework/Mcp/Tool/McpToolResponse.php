@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\ShopwareHttpException;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Util\Json;
 
 /**
@@ -185,9 +186,16 @@ abstract class McpToolResponse
     /**
      * Executes an operation within a transaction that is always rolled back (dry-run preview).
      *
-     * The context receives SKIP_TRIGGER_FLOW to prevent flows from firing during the
-     * dry-run. Note that with Redis-based delayed cache invalidation, DAL writes may
-     * still enqueue invalidations that are not reverted by the DB rollback.
+     * Nothing that happens because the write succeeded may leave the transaction, see {@see DryRunScope}.
+     * The context gets {@see Context::DRY_RUN} and SKIP_TRIGGER_FLOW while the operation runs:
+     * the DAL dispatches no written events and runs no success callbacks, no webhook is delivered, no flow
+     * runs, the `MailSender` sends nothing, and the message bus drops every message dispatched in the meantime.
+     * Remaining limits: a listener of a pre-write event that reaches an external system directly, code that
+     * sends mail without the `MailSender` and anything the operation reads into a cache while the data is uncommitted.
+     * The dry-run can also differ from the real write: the success callbacks that only write to the database (for
+     * example the configurator cleanup of `ProductSubscriber` or the stock update of `OrderStockSubscriber`) and the
+     * indexers (tree path, child count, inheritance) don't run, so a failure of them isn't reported and later records
+     * of a batch dry-run see the derived data as it was before the write.
      *
      * A failed rollback throws {@see McpException::dryRunRollbackFailed()} with the rollback exception as its
      * previous one and the throwable of the operation, if it failed too, next to it. A throwable of the operation is
@@ -319,33 +327,31 @@ abstract class McpToolResponse
      */
     private function rolledBack(Connection $connection, Context $context, callable $operation): McpToolResult|string
     {
-        $context->addState(Context::SKIP_TRIGGER_FLOW);
+        return DryRunScope::run($context, static function () use ($connection, $operation): McpToolResult|string {
+            $connection->beginTransaction();
 
-        $connection->beginTransaction();
+            try {
+                $outcome = $operation();
+            } catch (\Throwable $e) {
+                $outcome = $e;
+            }
 
-        try {
-            $outcome = $operation();
-        } catch (\Throwable $e) {
-            $outcome = $e;
-        }
+            try {
+                $connection->rollBack();
+            } catch (\Throwable $rollbackException) {
+                // The rollback message can carry SQL, so it is not part of the message for the client. The cause is
+                // the previous exception, which McpToolErrorMapper logs together with the failure of the operation.
+                throw McpException::dryRunRollbackFailed($rollbackException, $outcome instanceof \Throwable ? $outcome : null);
+            }
 
-        $context->removeState(Context::SKIP_TRIGGER_FLOW);
+            // After the rollback, so the failure of the operation reaches the client the same way as without a
+            // dry run: as the coded error McpToolResultReferenceHandler makes of it.
+            if ($outcome instanceof \Throwable) {
+                throw $outcome;
+            }
 
-        try {
-            $connection->rollBack();
-        } catch (\Throwable $rollbackException) {
-            // The rollback message can carry SQL, so it is not part of the message for the client. The cause is
-            // the previous exception, which McpToolErrorMapper logs together with the failure of the operation.
-            throw McpException::dryRunRollbackFailed($rollbackException, $outcome instanceof \Throwable ? $outcome : null);
-        }
-
-        // After the rollback, so the failure of the operation reaches the client the same way as without a
-        // dry run: as the coded error McpToolResultReferenceHandler makes of it.
-        if ($outcome instanceof \Throwable) {
-            throw $outcome;
-        }
-
-        return $outcome;
+            return $outcome;
+        });
     }
 
     /**

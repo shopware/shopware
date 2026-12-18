@@ -64,8 +64,8 @@ class HttpCacheKeyGenerator
 
     /**
      * Generates a cache key for the given request.
-     * This method should return a key that must only depend on a
-     * normalized version of the request URI.
+     * The key includes the normalized request URI and, for QUERY requests,
+     * the method, content type and a digest of the request body.
      * If the same URI can have more than one representation, based on some
      * headers, use a `vary` header to indicate them, and each representation will
      * be stored independently under the same cache key.
@@ -79,6 +79,12 @@ class HttpCacheKeyGenerator
         $event->add('uri', $this->getRequestUri($request));
 
         $event->add('hash', $this->cacheHash);
+
+        if ($request->isMethod(Request::METHOD_QUERY)) {
+            $event->add('method', Request::METHOD_QUERY);
+            $event->add('content-type', Hasher::hash($request->headers->get('Content-Type', ''), 'sha256'));
+            $event->add('body', Hasher::hash($request->getContent(), 'sha256'));
+        }
 
         $this->addVariantHeaders($request, $event);
 

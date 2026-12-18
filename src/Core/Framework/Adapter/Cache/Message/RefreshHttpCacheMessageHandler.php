@@ -37,11 +37,12 @@ final readonly class RefreshHttpCacheMessageHandler
 
             $request = new Request(
                 $msg->query,
-                [],
+                $msg->request,
                 $msg->attributes,
                 $msg->cookies,
                 [],
-                $msg->server
+                $msg->server,
+                $msg->content,
             );
 
             /**

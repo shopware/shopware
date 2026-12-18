@@ -54,4 +54,16 @@ class JsonRequestTransformerListenerTest extends TestCase
         static::expectException(BadRequestHttpException::class);
         $listener->onRequest($event);
     }
+
+    public function testQueryJsonBodyIsParsedWithoutChangingItsContent(): void
+    {
+        $content = '{"limit":2,"manufacturer":"manufacturer-id"}';
+        $request = Request::create('/store-api/search', 'QUERY', server: ['CONTENT_TYPE' => 'application/json'], content: $content);
+        $event = new RequestEvent(static::createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
+
+        (new JsonRequestTransformerListener())->onRequest($event);
+
+        static::assertSame(['limit' => 2, 'manufacturer' => 'manufacturer-id'], $request->request->all());
+        static::assertSame($content, $request->getContent());
+    }
 }

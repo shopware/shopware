@@ -46,6 +46,28 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(PropertyListingFilterHandler::class)]
 class PropertyFilterHandlerTest extends TestCase
 {
+    #[DataProvider('bodyMethods')]
+    public function testBodyFiltersTakePrecedenceOverQueryParameters(string $method): void
+    {
+        $ids = new IdsCollection();
+        $request = Request::create('/store-api/search?properties=' . $ids->get('red'), $method, ['properties' => $ids->get('green')]);
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['property_group_id' => $ids->get('color'), 'id' => $ids->get('green')],
+        ]);
+
+        $filter = $this->getHandlerWithConnection($connection)->create($request, static::createStub(SalesChannelContext::class));
+
+        static::assertNotNull($filter);
+        static::assertSame([$ids->get('green')], $filter->getValues());
+    }
+
+    public static function bodyMethods(): \Generator
+    {
+        yield 'POST reads the body' => [Request::METHOD_POST];
+        yield 'QUERY reads the body' => [Request::METHOD_QUERY];
+    }
+
     public function testDeactivateFilter(): void
     {
         $request = new Request([], ['property-filter' => false]);

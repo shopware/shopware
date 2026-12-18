@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Content\Product\SalesChannel\Listing\Filter;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\SalesChannel\Listing\Filter;
 use Shopware\Core\Content\Product\SalesChannel\Listing\Filter\ManufacturerListingFilterHandler;
@@ -24,6 +25,23 @@ class ManufacturerFilterHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->handler = new ManufacturerListingFilterHandler();
+    }
+
+    #[DataProvider('bodyMethods')]
+    public function testBodyFiltersTakePrecedenceOverQueryParameters(string $method): void
+    {
+        $request = Request::create('/store-api/search?manufacturer=query-manufacturer', $method, ['manufacturer' => 'body-manufacturer']);
+
+        $filter = $this->handler->create($request, static::createStub(SalesChannelContext::class));
+
+        static::assertNotNull($filter);
+        static::assertSame(['body-manufacturer'], $filter->getValues());
+    }
+
+    public static function bodyMethods(): \Generator
+    {
+        yield 'POST reads the body' => [Request::METHOD_POST];
+        yield 'QUERY reads the body' => [Request::METHOD_QUERY];
     }
 
     public function testCreateWithManufacturerFilterDisabled(): void

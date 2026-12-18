@@ -453,7 +453,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
     private function getPropertyIds(Request $request): array
     {
         $ids = $request->query->get('properties', '');
-        if ($request->isMethod(Request::METHOD_POST)) {
+        if ($request->isMethod(Request::METHOD_POST) || $request->isMethod(Request::METHOD_QUERY)) {
             $ids = $request->request->get('properties', '');
         }
 

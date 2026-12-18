@@ -71,6 +71,11 @@ class HttpCacheKernel extends HttpCache
             // Call store trigger to write the cache tags
             $this->store->write($request, $response);
 
+            if ($request->isMethod(Request::METHOD_QUERY)) {
+                // External proxies do not yet have a body-aware QUERY cache key.
+                $response->headers->set('Cache-Control', 'private, no-store');
+            }
+
             $event = new BeforeSendResponseEvent($request, $response);
             $this->eventDispatcher->dispatch($event);
 

@@ -96,6 +96,16 @@ class RequestCriteriaBuilderTest extends TestCase
         );
     }
 
+    public function testQueryCriteriaAreReadFromTheBody(): void
+    {
+        $request = Request::create('/api/search/product?limit=10', 'QUERY', ['limit' => 2, 'page' => 3]);
+
+        $criteria = $this->requestCriteriaBuilder->handleRequest($request, new Criteria(), new ProductDefinition(), Context::createDefaultContext());
+
+        static::assertSame(2, $criteria->getLimit());
+        static::assertSame(4, $criteria->getOffset());
+    }
+
     /**
      * @return iterable<string, array{int|null, int|null, int|null, bool}>
      */

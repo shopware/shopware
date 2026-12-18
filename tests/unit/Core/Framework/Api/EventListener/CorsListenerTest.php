@@ -84,7 +84,27 @@ class CorsListenerTest extends TestCase
         $headers = $this->dispatchResponse(new CorsListener([]));
 
         static::assertSame('*', $headers->get('Access-Control-Allow-Origin'));
-        static::assertSame('GET,POST,PUT,PATCH,DELETE', $headers->get('Access-Control-Allow-Methods'));
+        static::assertSame('GET,POST,PUT,PATCH,DELETE,QUERY', $headers->get('Access-Control-Allow-Methods'));
+    }
+
+    public function testQueryPreflightIsAllowed(): void
+    {
+        $listener = new CorsListener([]);
+        $request = Request::create('/store-api/search', 'OPTIONS', server: [
+            'HTTP_ORIGIN' => 'https://storefront.example',
+            'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'QUERY',
+        ]);
+        $kernel = static::createStub(HttpKernelInterface::class);
+        $event = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        $listener->onKernelRequest($event);
+
+        $response = $event->getResponse();
+        static::assertNotNull($response);
+        $listener->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        static::assertContains('QUERY', explode(',', (string) $response->headers->get('Access-Control-Allow-Methods')));
     }
 
     public function testWithoutProvidersBothHeaderListsAreEmpty(): void

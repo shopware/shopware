@@ -21,7 +21,8 @@ Non-empty names are checked without trimming.
 Every action shares one envelope and adds its own operation fields, bound via `#[MapRequestPayload(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]` placed on the controller action **parameter**, never on the DTO class. Shared fields: `layout` (raw element-tree array, decoded through the same `Layout/Codec/StoredElementCodec::decode()` path as a stored layout; defaults to an empty tree), `rootSource` (required and non-blank for `map-property`, optional otherwise).
 `rootAssociations` is required on every action: the draft layout's root association list, one or more non-empty segments joined by `.` per path, validated by `Layout/RootAssociation/RootAssociationList`.
 A missing list or a malformed path is a 400.
-The paths the request carries are not resolved. Only the paths a mutation adds are ([root associations](../../Mutation/docs/runners.md#root-associations)).
+The paths the request carries are not resolved.
+Only the paths a mutation adds are ([root associations](../../Mutation/docs/runners.md#root-associations)).
 The response carries the resulting list as `rootAssociations`.
 
 | Endpoint            | DTO | Operation fields                                                                                                                                                                                    |

@@ -29,7 +29,9 @@ In code:
 - The integration test `LayoutRevisionServiceTest::testARollbackRestoresTheRootAssociations` pins that a draft starts from the root associations of the revision it is opened from, and that publishing a rollback restores that revision's list.
 - The integration test `LayoutRevisionServiceTest::testAnOpenDraftKeepsItsLiveAtOpenRevision` pins that a draft opened from an older revision names the revision live at opening as `liveAtOpen`, not as its `base`.
 - The migration test `Migration1793099454AddContentLayoutRevisionTablesTest::testTheLiveKeyAllowsOneLiveRevisionPerLayout` pins a UNIQUE key on `live_content_layout_id`, so no two revisions carry the same live pointer value.
-- No test pins that storefront reads stay on the columns, that the columns hold the live revision's state after every locked write, or that one revision always carries the live pointer. No test pins that a live pointer names its revision's own layout, that `base` names the revision a draft was opened from, or that a revision's tree and root associations never change. No test pins that only `LayoutRevisionStore` reads and writes the two tables.
+- No test pins that storefront reads stay on the columns, that the columns hold the live revision's state after every locked write, or that one revision always carries the live pointer.
+  No test pins that a live pointer names its revision's own layout, that `base` names the revision a draft was opened from, or that a revision's tree and root associations never change.
+  No test pins that only `LayoutRevisionStore` reads and writes the two tables.
 - See [Layout/README.md](../../Layout/README.md) and [persisted-mutation.md](../../Api/docs/persisted-mutation.md#drafts).
 
 ## Every write of the `layout` column goes through the revision service under the layout's row lock

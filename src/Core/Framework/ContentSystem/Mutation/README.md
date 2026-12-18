@@ -28,8 +28,8 @@ The pipeline itself is agnostic to whether the tree came from a request draft or
 
 1. **Apply** the operation to the decoded tree.
 2. **Seed** compatible default mappings onto the explicit `freshlyScaffolded()` IDs.
-3. **Update** the root association list: the paths the operation removes and adds, and the associations its new
-   whole-field mappings need. See [root associations](docs/runners.md#root-associations).
+3. **Update** the root association list: the paths the operation removes and adds, and the associations its new whole-field mappings need.
+   See [root associations](docs/runners.md#root-associations).
 4. **Diagnose** the whole new tree via `Diagnostics/LayoutDiagnostics`. This pass is the authoritative correctness
    output.
 5. **Mirror** the proven context consumers onto the elements the operation freshly scaffolded, via `ContextConsumerMirror`.

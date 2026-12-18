@@ -54,8 +54,10 @@ A `fromRevisionId` that compaction removed is a `404`.
 `Api/ContentLayoutWriteController` writes the `layout` and `root_associations` columns for API clients through `LayoutRevisionService::write()`.
 It is the only route that writes the `layout` column from a caller-supplied tree.
 Both fields are `WriteProtected`, so the CRUD route and the Sync API reject a request that carries a `layout` or `rootAssociations` value.
-Every row carries `rootAssociations`. A row that creates a layout carries a non-empty `layout` and `name`, `version` and `rootSource` in `fields`, otherwise the write is a `400`.
-A row's `rootAssociations` replaces the live layout's list as it is. A creating row stores it as the new layout's list.
+Every row carries `rootAssociations`.
+A row that creates a layout carries a non-empty `layout` and `name`, `version` and `rootSource` in `fields`, otherwise the write is a `400`.
+A row's `rootAssociations` replaces the live layout's list as it is.
+A creating row stores it as the new layout's list.
 A clone through the DAL keeps the tree, and its first write names the revision `live-revisions` reports for it.
 
 | Route                                                    | Body   | ACL                     | Response                                |

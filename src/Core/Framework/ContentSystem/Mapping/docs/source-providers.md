@@ -15,7 +15,8 @@ Providers may attach internal metadata cache tags to a candidate; the registry a
 Custom-field mappings add a metadata dependency only to renders that attempt them; see [cache invalidation](../../Cache/README.md#invalidation).
 
 A root candidate whose value needs associations of the root entity loaded declares them in `MappingCandidate::$associations`, as paths relative to the root entity.
-Only a candidate whose source is the root context declares associations. Landing-page candidates and custom-field candidates declare none.
+Only a candidate whose source is the root context declares associations.
+Landing-page candidates and custom-field candidates declare none.
 A whole-field mapping a draft or persisted mutation creates to the candidate adds the paths the layout's `rootAssociations` list does not hold, and diagnostics report a stored mapping whose paths the list misses as `missing_root_association`.
 A candidate that declares associations is not inline-mappable, and the catalogue's `inlineMappable` is false.
 `StoredMappingInspector::admitInlinePath()` checks the value type first: a candidate whose value has no text form, such as `product.cover` or `category.media`, is rejected as `CONTENT_SYSTEM__INLINE_MAPPING_VALUE_NOT_STRINGIFIABLE`.

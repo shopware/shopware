@@ -545,6 +545,14 @@ Mark a deprecated MCP tool with `meta` keys on its `#[McpTool]` attribute, optio
 
 The capabilities API (`/api/_action/mcp/tools` and `/api/_action/mcp/capabilities`) returns `deprecated` and `replacedBy` for every tool, and the MCP allowlist in the Administration shows a "Deprecated" badge for these tools.
 Keep stating the deprecation in the tool description as well, because that is what the model reads.
+
+### MCP capabilities API lists entity privileges per declaration
+
+`requiredPrivileges` of a tool in the capabilities API (`/api/_action/mcp/tools` and `/api/_action/mcp/capabilities`) now contains `entityRequirements`.
+It holds one entry per `#[McpToolRequires(entityParam: ..., operations: [...])]` declaration, and a call needs every entry.
+An entry with `oneOf: true` needs only one of its operations, for example create or update for an upsert.
+The flat `entityParam` and `operations` keys stay unchanged.
+
 ### Elasticsearch counts distinct values in `CountAggregation`
 
 With Elasticsearch or OpenSearch, a `CountAggregation` now counts distinct values, like the database search does.

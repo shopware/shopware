@@ -223,7 +223,20 @@
                                                         "properties": {
                                                             "static": {"type": "array", "items": {"type": "string"}},
                                                             "entityParam": {"type": ["string", "null"]},
-                                                            "operations": {"type": "array", "items": {"type": "string"}}
+                                                            "operations": {"type": "array", "items": {"type": "string"}},
+                                                            "entityRequirements": {
+                                                                "type": "array",
+                                                                "description": "One entry per entity privilege declaration. A call needs every entry; an entry with `oneOf` needs only one of its operations.",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "required": ["entityParam", "operations", "oneOf"],
+                                                                    "properties": {
+                                                                        "entityParam": {"type": "string"},
+                                                                        "operations": {"type": "array", "items": {"type": "string"}},
+                                                                        "oneOf": {"type": "boolean"}
+                                                                    }
+                                                                }
+                                                            }
                                                         }
                                                     },
                                                     {"type": "null"}
@@ -282,7 +295,20 @@
                                                                 "properties": {
                                                                     "static": {"type": "array", "items": {"type": "string"}},
                                                                     "entityParam": {"type": ["string", "null"]},
-                                                                    "operations": {"type": "array", "items": {"type": "string"}}
+                                                                    "operations": {"type": "array", "items": {"type": "string"}},
+                                                                    "entityRequirements": {
+                                                                        "type": "array",
+                                                                        "description": "One entry per entity privilege declaration. A call needs every entry; an entry with `oneOf` needs only one of its operations.",
+                                                                        "items": {
+                                                                            "type": "object",
+                                                                            "required": ["entityParam", "operations", "oneOf"],
+                                                                            "properties": {
+                                                                                "entityParam": {"type": "string"},
+                                                                                "operations": {"type": "array", "items": {"type": "string"}},
+                                                                                "oneOf": {"type": "boolean"}
+                                                                            }
+                                                                        }
+                                                                    }
                                                                 }
                                                             },
                                                             {"type": "null"}

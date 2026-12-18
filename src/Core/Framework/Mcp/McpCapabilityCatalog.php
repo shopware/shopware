@@ -32,7 +32,7 @@ class McpCapabilityCatalog
      * @internal
      *
      * @param array<string, list<string>> $toolDependencies tool-name => [dep-name, ...]
-     * @param array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $toolPrivileges tool-name => privilege info
+     * @param array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, oneOf: bool}>}> $toolPrivileges tool-name => privilege info
      * @param array<string, string> $toolGroups tool-name => group
      *
      * $registry is nullable via nullOnInvalid(): null when the MCP bundle is absent.
@@ -53,7 +53,7 @@ class McpCapabilityCatalog
      *
      * @param list<string>|null $allowlist null = all tools
      *
-     * @return list<array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null, deprecated: bool, replacedBy: ?string}>
+     * @return list<array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, oneOf: bool}>}|null, deprecated: bool, replacedBy: ?string}>
      */
     public function enrichedTools(?array $allowlist = null): array
     {
@@ -85,7 +85,7 @@ class McpCapabilityCatalog
     /**
      * Returns enriched data for a single tool, or null when not found.
      *
-     * @return array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null, deprecated: bool, replacedBy: ?string}|null
+     * @return array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, oneOf: bool}>}|null, deprecated: bool, replacedBy: ?string}|null
      */
     public function findTool(string $name): ?array
     {
@@ -186,14 +186,14 @@ class McpCapabilityCatalog
      * @param array<string, list<string>> $appToolPrivileges
      * @param array<string, string> $toolGroups
      *
-     * @return array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null, deprecated: bool, replacedBy: ?string}
+     * @return array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, oneOf: bool}>}|null, deprecated: bool, replacedBy: ?string}
      */
     private function buildToolEntry(Tool $tool, array $appToolPrivileges, array $toolGroups): array
     {
         $name = $tool->name;
         $privileges = $this->toolPrivileges[$name]
             ?? (isset($appToolPrivileges[$name])
-                ? ['static' => $appToolPrivileges[$name], 'entityParam' => null, 'operations' => []]
+                ? ['static' => $appToolPrivileges[$name], 'entityParam' => null, 'operations' => [], 'entityRequirements' => []]
                 : null);
         $deprecated = $this->isDeprecated($tool->meta);
 

@@ -97,6 +97,9 @@ class EntityReadTool extends McpToolResponse { ... }
 
 - The attribute is **repeatable** — add multiple `#[McpToolRequires]` lines when a tool needs more than one privilege.
 - Use `entityParam` + `operations` for entity tools where the privilege depends on the `$entity` parameter passed at runtime. The Admin UI renders this as `<entity>:read` with a tooltip.
+- Each entity declaration is one requirement, and a call needs all of them: `operations: ['read']` plus `operations: ['update']` means read and update.
+  Several operations in one declaration are alternatives: `operations: ['create', 'update']` means create or update.
+  The capabilities API returns this as `requiredPrivileges.entityRequirements`, one entry per declaration with a `oneOf` flag.
 - Still call `$this->requirePrivilegeResult($context, 'system_config:read')` (or the equivalent) inside `__invoke()` for actual runtime enforcement.
 - A tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead; it grants nothing at runtime. PHPStan (`shopware.mcpAdminToolMissingRequires`) requires exactly one of the two attributes on every Admin API tool, see `../AGENTS.md`.
 

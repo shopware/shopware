@@ -89,14 +89,19 @@ class McpToolListControllerTest extends TestCase
     public function testListIncludesPrivilegesFromCompileTimeConfig(): void
     {
         $page = new Page([self::makeTool('shopware-entity-delete')], null);
-        $privileges = ['static' => ['product:read'], 'entityParam' => null, 'operations' => ['update']];
+        $entityRequirements = [
+            ['entityParam' => 'entity', 'operations' => ['read'], 'oneOf' => false],
+            ['entityParam' => 'entity', 'operations' => ['update'], 'oneOf' => false],
+        ];
+        $privileges = ['static' => ['product:read'], 'entityParam' => 'entity', 'operations' => ['read', 'update'], 'entityRequirements' => $entityRequirements];
         $controller = $this->makeController($page, [], ['shopware-entity-delete' => $privileges]);
 
         $data = json_decode((string) $controller->list()->getContent(), true);
 
         static::assertSame(['product:read'], $data[0]['requiredPrivileges']['static']);
-        static::assertNull($data[0]['requiredPrivileges']['entityParam']);
-        static::assertSame(['update'], $data[0]['requiredPrivileges']['operations']);
+        static::assertSame('entity', $data[0]['requiredPrivileges']['entityParam']);
+        static::assertSame(['read', 'update'], $data[0]['requiredPrivileges']['operations']);
+        static::assertSame($entityRequirements, $data[0]['requiredPrivileges']['entityRequirements']);
     }
 
     public function testListMergesAppToolPrivilegesFromDb(): void
@@ -114,6 +119,7 @@ class McpToolListControllerTest extends TestCase
         static::assertSame(['product:read', 'order:read'], $data[0]['requiredPrivileges']['static']);
         static::assertNull($data[0]['requiredPrivileges']['entityParam']);
         static::assertSame([], $data[0]['requiredPrivileges']['operations']);
+        static::assertSame([], $data[0]['requiredPrivileges']['entityRequirements']);
     }
 
     public function testCapabilitiesReturnsAllCapabilityTypes(): void
@@ -206,7 +212,7 @@ class McpToolListControllerTest extends TestCase
     /**
      * @param Page<Tool> $page
      * @param array<string, list<string>> $toolDependencies
-     * @param array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $toolPrivileges
+     * @param array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, oneOf: bool}>}> $toolPrivileges
      * @param Page<ResourceDefinition>|null $resourcesPage
      * @param Page<Prompt>|null $promptsPage
      */

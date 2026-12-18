@@ -62,6 +62,11 @@ abstract class AbstractLayoutMutation implements LayoutMutation
     protected array $droppedProperties = [];
 
     /**
+     * @var list<IntroducedMapping>
+     */
+    protected array $introducedMappings = [];
+
+    /**
      * @return list<string>
      */
     public function affected(): array
@@ -128,6 +133,14 @@ abstract class AbstractLayoutMutation implements LayoutMutation
     public function removedRootAssociations(): array
     {
         return [];
+    }
+
+    /**
+     * @return list<IntroducedMapping>
+     */
+    public function introducedMappings(): array
+    {
+        return $this->introducedMappings;
     }
 
     /**

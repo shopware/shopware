@@ -28,12 +28,14 @@ The pipeline itself is agnostic to whether the tree came from a request draft or
 
 1. **Apply** the operation to the decoded tree.
 2. **Seed** compatible default mappings onto the explicit `freshlyScaffolded()` IDs.
-3. **Diagnose** the whole new tree via `Diagnostics/LayoutDiagnostics`. This pass is the authoritative correctness
+3. **Update** the root association list: the paths the operation removes and adds, and the associations its new
+   whole-field mappings need. See [root associations](docs/runners.md#root-associations).
+4. **Diagnose** the whole new tree via `Diagnostics/LayoutDiagnostics`. This pass is the authoritative correctness
    output.
-4. **Mirror** the proven context consumers onto the elements the operation freshly scaffolded, via `ContextConsumerMirror`.
+5. **Mirror** the proven context consumers onto the elements the operation freshly scaffolded, via `ContextConsumerMirror`.
    A tree that gained a consumer is diagnosed a second time, so the report and the resolutions always describe the
    tree the result carries. A tree that gained none comes back as the same instance and is diagnosed once.
-5. **Assemble** a `MutationResult`: the new layout, the resolutions restricted to the affected elements, the
+6. **Assemble** a `MutationResult`: the new layout, the resolutions restricted to the affected elements, the
    diagnostics report, the affected element ids, and the orphaned subtrees, dropped wiring, and dropped property
    values the operation reported.
 
@@ -58,7 +60,8 @@ See [The module drops nothing silently and reports every loss](../docs/principle
 ## Reference
 
 - [docs/operations.md](docs/operations.md) - the operations one by one: insert, remove, move, replace,
-  duplicate, wrap, unwrap, attach, attach a list, bind, update properties, translate, map, unmap
+  duplicate, wrap, unwrap, attach, attach a list, bind, update properties, translate, map, unmap,
+  update root associations
 - [docs/replace-element.md](docs/replace-element.md) - what a type swap carries over, and what it drops
 - [docs/translate-element.md](docs/translate-element.md) - the translatable-key gate, rule order, and write privilege
 - [docs/runners.md](docs/runners.md) - `MutationPipeline`, `PersistedLayoutMutator`, and result assembly

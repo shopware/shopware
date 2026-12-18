@@ -81,4 +81,10 @@ interface LayoutMutation
      *                      removes them before it adds any path
      */
     public function removedRootAssociations(): array;
+
+    /**
+     * @return list<IntroducedMapping> the whole-field mappings the op set; a mapping the op carried unchanged is
+     *                                 not one of them
+     */
+    public function introducedMappings(): array;
 }

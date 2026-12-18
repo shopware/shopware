@@ -10,6 +10,7 @@
                 "description": "The response returned by every draft and persisted layout mutation route: the re-resolved layout plus a diagnostics report and the bookkeeping of what the edit detached or dropped. Nothing an edit detaches or drops is silently lost: detached subtrees come back in `orphaned` (re-placeable with an `attach-element` call), wiring keys the edit could not keep come back in `droppedWiring`, and static property values the target type cannot hold come back in `droppedProperties`.",
                 "required": [
                     "layout",
+                    "rootAssociations",
                     "resolutions",
                     "diagnostics",
                     "affectedElementIds",
@@ -24,6 +25,13 @@
                         "items": {
                             "$ref": "#/components/schemas/StoredContentElement"
                         },
+                        "readOnly": true
+                    },
+                    "rootAssociations": {
+                        "allOf": [
+                            { "$ref": "#/components/schemas/ContentLayoutRootAssociations" }
+                        ],
+                        "description": "The layout's root associations after the edit. A draft route returns the request's list with the paths the edit removed or added; a persisted route returns the list it committed with the tree.",
                         "readOnly": true
                     },
                     "resolutions": {
@@ -80,6 +88,7 @@
                             "properties": { "content": "Hello world" }
                         }
                     ],
+                    "rootAssociations": [],
                     "resolutions": {
                         "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b": [
                             {

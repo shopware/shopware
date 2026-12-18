@@ -91,6 +91,7 @@ Ordinary attachment preserves authored mapping state, including a selected entit
 ## AttachElements
 
 Attaches a list of caller-supplied element subtrees by running `AttachElement` over each one in list order, into the same parent slot (or the root). Every rule, error and result of `AttachElement` applies per element, so the first element that fails aborts the whole operation. With an `$index`, element `n` of the list is placed at `$index + n`, keeping list order; with none, each is appended. `affected` and `created` are the unions of the per-element sets. An empty list changes nothing. The preset-insert route passes `isNewScaffold: true`; that intent is forwarded to each attachment, whose IDs then also appear in `freshlyScaffolded()`.
+It carries the inserted preset's own root associations and requests them through `requestedRootAssociations()`; the pipeline appends them as described in [root associations](runners.md#root-associations).
 
 ## BindElement
 
@@ -139,7 +140,15 @@ privilege is checked. Key gate, rejection order and write privilege: [translate-
 ## MapProperty
 
 Maps one declared property to an exactly catalogued typed source, deriving cardinality through `StoredMappingInspector`. Reads the source from `StoredTree::$rootSource`; a missing source is an internal precondition fault (`MAPPING_ROOT_SOURCE_MISSING`, 500), while request validation rejects missing/blank or unknown sources with 400. The target must exist and its type be registered. Ordinary destination/base-key collisions are rejected; an existing typed mapping at that property may be replaced. Authored properties and loader wiring remain available for fallback. `affected = [elementId]`; no fresh scaffold is reported.
+The mapping it sets is reported through `introducedMappings()`, so the pipeline adds the root associations it needs ([root associations](runners.md#root-associations)).
 
 ## UnmapProperty
 
 Removes only the source-bearing consumer at the destination property, preserving authored values and ordinary wiring. A missing target throws `mutationTargetNotFound`; an absent mapping returns the input tree unchanged. An actual removal reports `affected = [elementId]`. Neither saving nor ordinary attachment restores the removed mapping.
+
+## UpdateRootAssociations
+
+Edits the layout's root association list and nothing else: `apply()` returns the input tree, and `affected` stays empty.
+It requests its `remove` paths through `removedRootAssociations()` and its `add` paths through `requestedRootAssociations()`; the pipeline removes first, then appends, and resolves every path it adds ([root associations](runners.md#root-associations)).
+It declares no write privilege, so the persisted route runs it with the caller's ACL.
+The rule that at least one of `add` and `remove` is non-empty is a request rule, not an op rule; see [mutation.md](../../Api/docs/mutation.md#request).

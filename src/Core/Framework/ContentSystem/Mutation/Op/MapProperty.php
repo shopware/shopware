@@ -13,6 +13,7 @@ use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Mapping\StoredMappingInspector;
 use Shopware\Core\Framework\ContentSystem\Mutation\AbstractLayoutMutation;
+use Shopware\Core\Framework\ContentSystem\Mutation\IntroducedMapping;
 use Shopware\Core\Framework\Log\Package;
 
 /**
@@ -80,6 +81,7 @@ final class MapProperty extends AbstractLayoutMutation
             $consumers,
         ));
         $this->affected = [$replacement->id];
+        $this->introducedMappings = [new IntroducedMapping($node->id, $node->component, $this->propertyKey, $candidate->source)];
 
         return $tree->replace($this->elementId, $replacement);
     }

@@ -234,6 +234,7 @@ class LayoutMutationControllerTest extends TestCase
     public function testInsertPresetRejectsUnknownPreset(): void
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'insert-preset', [
+            'rootAssociations' => [],
             'layout' => [$this->element('block-a', TestElementTypeLoader::RESOLVABLE)],
             'presetId' => 'Sw:DoesNotExist',
         ]);
@@ -326,6 +327,7 @@ class LayoutMutationControllerTest extends TestCase
         $component = TestElementTypeLoader::RESOLVABLE;
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'remove-element', [
+            'rootAssociations' => [],
             'layout' => [$this->element('block-a', $component)],
             'elementId' => 'ghost',
         ]);
@@ -343,6 +345,7 @@ class LayoutMutationControllerTest extends TestCase
         $component = TestElementTypeLoader::RESOLVABLE;
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'remove-element', [
+            'rootAssociations' => [],
             'layout' => [[
                 'id' => 'block-a',
                 'component' => $component,
@@ -482,7 +485,7 @@ class LayoutMutationControllerTest extends TestCase
 
         $bound['properties']['mediaId'] = 'a-media-id';
 
-        $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/diagnose', ['layout' => [$bound]]);
+        $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/diagnose', ['layout' => [$bound], 'rootAssociations' => []]);
         $response = $this->getBrowser()->getResponse();
         static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
 
@@ -575,6 +578,7 @@ class LayoutMutationControllerTest extends TestCase
         $browser = $this->getBrowser(permissions: []);
 
         $browser->jsonRequest('POST', self::BASE_URL . 'map-property', [
+            'rootAssociations' => [],
             'elementId' => 'image',
             'propertyKey' => 'media',
             'source' => ['type' => 'root', 'id' => 'category', 'path' => 'media'],
@@ -587,6 +591,7 @@ class LayoutMutationControllerTest extends TestCase
     public function testMapPropertyRejectsAMalformedSourceWithTheMappingError(): void
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'map-property', [
+            'rootAssociations' => [],
             'elementId' => 'mapped-image',
             'propertyKey' => 'media',
             'source' => ['type' => '', 'id' => 'category'],
@@ -649,6 +654,7 @@ class LayoutMutationControllerTest extends TestCase
         $component = TestElementTypeLoader::RESOLVABLE;
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'wrap-elements', [
+            'rootAssociations' => [],
             'layout' => [$this->element('block-a', $component)],
             'elementIds' => [1, 2],
             'containerType' => $component,
@@ -675,6 +681,7 @@ class LayoutMutationControllerTest extends TestCase
         $component = TestElementTypeLoader::RESOLVABLE;
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'insert-element', [
+            'rootAssociations' => [],
             'layout' => [$this->element('block-a', $component)],
             'type' => $component,
             'rootSource' => 'definitely-not-a-root-source',
@@ -694,6 +701,7 @@ class LayoutMutationControllerTest extends TestCase
     public function testMapPropertyRejectsAMissingRootSourceAtTheRequestBoundary(array $rootSourcePayload): void
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'map-property', [
+            'rootAssociations' => [],
             'elementId' => 'missing-element',
             'propertyKey' => 'text',
             'source' => ['type' => 'root', 'id' => 'product', 'path' => 'name'],
@@ -721,7 +729,7 @@ class LayoutMutationControllerTest extends TestCase
             ...$operationFields,
         ];
 
-        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $operation, $payload);
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $operation, ['rootAssociations' => [], ...$payload]);
         $response = $this->getBrowser()->getResponse();
 
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
@@ -761,6 +769,7 @@ class LayoutMutationControllerTest extends TestCase
     public function testMapPropertyRejectsConflictingOrdinaryWiring(string $contextKey, ?string $propertyAlias): void
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'map-property', [
+            'rootAssociations' => [],
             'layout' => [[
                 'id' => 'price', 'component' => 'Sw:Product:PriceDisplay',
                 'acceptsContext' => [$contextKey => [
@@ -791,6 +800,7 @@ class LayoutMutationControllerTest extends TestCase
     public function testMapPropertyRejectsAnUnknownRootSourceBeforeApplyingTheMutation(): void
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'map-property', [
+            'rootAssociations' => [],
             'elementId' => 'missing-element',
             'propertyKey' => 'text',
             'source' => ['type' => 'root', 'id' => 'product', 'path' => 'name'],
@@ -810,6 +820,7 @@ class LayoutMutationControllerTest extends TestCase
         $component = TestElementTypeLoader::RESOLVABLE;
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'insert-element', [
+            'rootAssociations' => [],
             'layout' => [$this->element('block-a', $component)],
             'type' => $component,
             'entityType' => 'product',
@@ -830,6 +841,7 @@ class LayoutMutationControllerTest extends TestCase
         $component = TestElementTypeLoader::RESOLVABLE;
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'bind-element', [
+            'rootAssociations' => [],
             'layout' => [$this->element('block-a', $component)],
             'elementId' => 'block-a',
             'bindingSpecificationId' => 'ghost:not-a-spec',
@@ -846,6 +858,7 @@ class LayoutMutationControllerTest extends TestCase
     public function testInsertElementRejectsMismatchedBindingType(): void
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'insert-element', [
+            'rootAssociations' => [],
             'layout' => [],
             'type' => 'Sw:Content:Text',
             'bindingSpecificationId' => self::CORE_MEDIA_BINDING_ID,
@@ -926,6 +939,7 @@ class LayoutMutationControllerTest extends TestCase
     public function testUpdatePropertiesRejectsAnEmptyRequest(): void
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'update-element-properties', [
+            'rootAssociations' => [],
             'layout' => [$this->element('block-a', TestElementTypeLoader::DEFAULTED_PRIMITIVE)],
             'elementId' => 'block-a',
         ]);
@@ -942,6 +956,7 @@ class LayoutMutationControllerTest extends TestCase
         // the UpdateElementPropertiesNotEmpty constraint cannot supply the 400: only the non-array
         // values can.
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'update-element-properties', [
+            'rootAssociations' => [],
             'layout' => [$this->element('block-a', TestElementTypeLoader::DEFAULTED_PRIMITIVE)],
             'elementId' => 'block-a',
             'values' => 'not-a-map',
@@ -958,6 +973,7 @@ class LayoutMutationControllerTest extends TestCase
         $component = TestElementTypeLoader::RESOLVABLE;
 
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'update-element-properties', [
+            'rootAssociations' => [],
             'layout' => [$this->element('block-a', $component)],
             'elementId' => 'block-a',
             'removeKeys' => ['headline'],
@@ -1012,6 +1028,7 @@ class LayoutMutationControllerTest extends TestCase
     public function testUpdatePropertiesRejectsANonLanguageMapKey(): void
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'update-element-properties', [
+            'rootAssociations' => [],
             'layout' => [$this->element('block-a', TestElementTypeLoader::DEFAULTED_TRANSLATABLE)],
             'elementId' => 'block-a',
             'values' => ['tagline' => [Defaults::LANGUAGE_SYSTEM => 'Hallo', 'de-DE' => 'Hallo']],
@@ -1055,6 +1072,7 @@ class LayoutMutationControllerTest extends TestCase
         // headline is declared but not translatable, so only the translate route's translatable-key gate rejects it,
         // with mutationPropertyNotTranslatable
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'translate-element', [
+            'rootAssociations' => [],
             'layout' => [$this->element('block-a', TestElementTypeLoader::DEFAULTED_PRIMITIVE)],
             'elementId' => 'block-a',
             'values' => ['headline' => [Defaults::LANGUAGE_SYSTEM => 'Hello']],
@@ -1077,6 +1095,7 @@ class LayoutMutationControllerTest extends TestCase
     public function testTranslateElementRejectsEmptyValues(): void
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'translate-element', [
+            'rootAssociations' => [],
             'layout' => [$this->element('block-a', TestElementTypeLoader::DEFAULTED_TRANSLATABLE)],
             'elementId' => 'block-a',
             'values' => [],
@@ -1094,6 +1113,7 @@ class LayoutMutationControllerTest extends TestCase
     public function testTranslateElementRejectsUnknownRequestField(): void
     {
         $this->getBrowser()->jsonRequest('POST', self::BASE_URL . 'translate-element', [
+            'rootAssociations' => [],
             'layout' => [$this->element('block-a', TestElementTypeLoader::DEFAULTED_TRANSLATABLE)],
             'elementId' => 'block-a',
             'values' => ['tagline' => [Defaults::LANGUAGE_SYSTEM => 'Hello']],
@@ -1119,7 +1139,7 @@ class LayoutMutationControllerTest extends TestCase
      */
     private function mutate(string $action, array $payload): array
     {
-        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $action, $payload);
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $action, ['rootAssociations' => [], ...$payload]);
         $response = $this->getBrowser()->getResponse();
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
@@ -1134,7 +1154,7 @@ class LayoutMutationControllerTest extends TestCase
      */
     private function rootSourceNotScopedParameters(string $operation, array $payload): array
     {
-        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $operation, $payload);
+        $this->getBrowser()->jsonRequest('POST', self::BASE_URL . $operation, ['rootAssociations' => [], ...$payload]);
         $response = $this->getBrowser()->getResponse();
 
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());

@@ -8,7 +8,10 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\Api\UpdateElementPropertiesRequest;
 use Shopware\Core\Framework\ContentSystem\Api\Validation\UpdateElementPropertiesNotEmpty;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationListValidator;
+use Shopware\Core\Framework\ContentSystem\Layout\RootAssociation\RootAssociationPathRule;
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -37,14 +40,14 @@ class UpdateElementPropertiesRequestTest extends TestCase
      */
     public static function acceptedRequestProvider(): iterable
     {
-        yield 'only values' => [new UpdateElementPropertiesRequest(elementId: 'block-a', values: ['headline' => 'Hi'])];
-        yield 'only removeKeys' => [new UpdateElementPropertiesRequest(elementId: 'block-a', removeKeys: ['tag'])];
+        yield 'only values' => [new UpdateElementPropertiesRequest(elementId: 'block-a', values: ['headline' => 'Hi'], rootAssociations: [])];
+        yield 'only removeKeys' => [new UpdateElementPropertiesRequest(elementId: 'block-a', removeKeys: ['tag'], rootAssociations: [])];
     }
 
     #[TestDox('rejects a request that writes nothing and removes nothing, on the values property')]
     public function testRejectsARequestWithBothListsEmpty(): void
     {
-        $violations = $this->validator()->validate(new UpdateElementPropertiesRequest(elementId: 'block-a'));
+        $violations = $this->validator()->validate(new UpdateElementPropertiesRequest(elementId: 'block-a', rootAssociations: []));
 
         static::assertCount(1, $violations);
         static::assertSame('values', $violations->get(0)->getPropertyPath());
@@ -59,7 +62,7 @@ class UpdateElementPropertiesRequestTest extends TestCase
     #[TestDox('rejects $_dataName in removeKeys')]
     public function testRejectsAMalformedRemovalList(array $removeKeys, string $expectedPropertyPath, string $expectedMessage): void
     {
-        $request = new UpdateElementPropertiesRequest(elementId: 'block-a', removeKeys: $removeKeys);
+        $request = new UpdateElementPropertiesRequest(elementId: 'block-a', removeKeys: $removeKeys, rootAssociations: []);
 
         $violations = $this->validator()->validate($request);
 
@@ -80,6 +83,6 @@ class UpdateElementPropertiesRequestTest extends TestCase
 
     private function validator(): ValidatorInterface
     {
-        return Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
+        return Validation::createValidatorBuilder()->enableAttributeMapping()->setConstraintValidatorFactory(new ConstraintValidatorFactory([RootAssociationListValidator::class => new RootAssociationListValidator(new RootAssociationPathRule())]))->getValidator();
     }
 }

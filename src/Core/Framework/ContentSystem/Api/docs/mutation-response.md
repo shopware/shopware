@@ -9,6 +9,7 @@ The response body every stateless draft mutation action ([mutation.md](mutation.
 ```json
 {
   "layout": [ ... ],
+  "rootAssociations": ["<associationPath>"],
   "resolutions": { "<elementId>": [ ... ] },
   "diagnostics": { "wellFormed": true, "resolvable": false, "violations": [ ... ] },
   "affectedElementIds": ["<elementId>"],
@@ -21,6 +22,7 @@ The response body every stateless draft mutation action ([mutation.md](mutation.
 | Field                | Notes                                                                                                                                                                                              |
 |----------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `layout`             | The full edited tree, serialized the same way a stored layout is.                                                                                                                                  |
+| `rootAssociations`   | The edited tree's root association list, in order. Encodes as `[]` when empty. |
 | `resolutions`        | Per-element resolutions, restricted to the affected elements. Same shape as the Resolve-and-Diagnose response (both routes share `LayoutDiagnosticsResultNormalizer`); encodes as `{}` when empty. |
 | `diagnostics`        | The well-formedness / resolvability report, identical in shape to the Resolve-and-Diagnose response. The authoritative correctness output.                                                         |
 | `affectedElementIds` | Elements whose resolution may have changed. A highlight hint for the editor; `diagnostics` is the authority.                                                                                       |

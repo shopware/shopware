@@ -145,6 +145,7 @@ class BindingAttributionPersistenceTest extends TestCase
             'id' => $layoutId,
             'expectedHeadRevisionId' => static::getContainer()->get(LayoutRevisionService::class)->liveRevisionId($layoutId),
             'layout' => [$this->boundImageElement($elementId, 'somethingElse')],
+            'rootAssociations' => [],
         ]]]);
 
         $response = $this->getBrowser()->getResponse();

@@ -83,8 +83,8 @@ class MutationResponseTest extends TestCase
         static::assertStringContainsString('"droppedWiring":[]', $json);
     }
 
-    #[TestDox('serializes exactly the seven wire keys without leaking apiAlias or extensions')]
-    public function testSerializesExactlyTheSevenWireKeys(): void
+    #[TestDox('serializes exactly the eight wire keys without leaking apiAlias or extensions')]
+    public function testSerializesExactlyTheEightWireKeys(): void
     {
         $response = MutationResponse::fromResult(
             MutationResult::fromParts(new StoredTree([], null, []), [], new DiagnosticsReport([]), []),
@@ -94,7 +94,7 @@ class MutationResponseTest extends TestCase
         $decoded = json_decode((string) json_encode($response, \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
 
         static::assertSame(
-            ['layout', 'resolutions', 'diagnostics', 'affectedElementIds', 'orphaned', 'droppedWiring', 'droppedProperties'],
+            ['layout', 'rootAssociations', 'resolutions', 'diagnostics', 'affectedElementIds', 'orphaned', 'droppedWiring', 'droppedProperties'],
             array_keys($decoded),
         );
         static::assertArrayNotHasKey('apiAlias', $decoded);

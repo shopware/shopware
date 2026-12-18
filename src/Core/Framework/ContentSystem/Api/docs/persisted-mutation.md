@@ -11,6 +11,8 @@ The persisted counterpart to the stateless mutation endpoints ([mutation.md](mut
 Each action delegates to `Mutation/PersistedLayoutMutator::mutate()` (token check, load by id, apply through the draft pipeline, commit through the resolvability gates) and answers the `MutationResponse` of the stateless routes plus `liveRevisionId`. `bind-element` and `insert-element` build the same `Mutation/Op/BindElement` and optionally-bound `Mutation/Op/InsertElement` as the stateless routes.
 
 Unlike the stateless mutation endpoints, these load the tree from storage, so the body has no `layout` field. They derive binding-scope diagnostics from the layout's own immutable `root_source`, so the body has no `rootSource` hint.
+They start from the stored root association list, the live revision's or with `draftId` the draft head's, so the body has no `rootAssociations` field either.
+The edited list is written with the tree in the same revision write, under the same lock and token check.
 
 A fresh insert with a required `resolvedBy` reference and no compatible mapping or context backing can fail with `UnfilledRequiredInput` (400): the request has no `properties` field for its manual picker ID. A compatible default mapping supplies an alternative source and skips that Stored-only picker-input check. Otherwise assemble the element through draft edits before persisting. See [mapping checks](../../Diagnostics/README.md#mapping-checks) and [default mappings](../../Mapping/README.md#stored-mappings-and-rendering).
 
@@ -26,7 +28,7 @@ Comparing `liveAtOpenRevisionId` with the live revision is a hint only: the bind
 | Route                                                    | Body                         | ACL                     | Response                  |
 |----------------------------------------------------------|------------------------------|-------------------------|---------------------------|
 | `GET /api/_action/content-system/layout/{layoutId}/drafts`           | —                            | `content_layout:read`   | `{drafts}`, newest first  |
-| `GET /api/_action/content-system/layout/{layoutId}/drafts/{draftId}` | —                            | `content_layout:read`   | `{draft, layout}`         |
+| `GET /api/_action/content-system/layout/{layoutId}/drafts/{draftId}` | —                            | `content_layout:read`   | `{draft, layout, rootAssociations}` |
 | `GET /api/_action/content-system/layout/{layoutId}/published-revisions` | —                         | `content_layout:read`   | `{revisions}`, most recently live first |
 | `POST /api/_action/content-system/layout/{layoutId}/create-draft`    | `name?`, `fromRevisionId?`   | `content_layout:update` | `{draft}`                 |
 | `POST /api/_action/content-system/layout/{layoutId}/discard-draft`   | `draftId`, `expectedHeadRevisionId`    | `content_layout:update` | `204`                     |
@@ -49,10 +51,11 @@ A `fromRevisionId` that compaction removed is a `404`.
 
 ## Live writes
 
-`Api/ContentLayoutWriteController` writes the `layout` column for API clients through `LayoutRevisionService::write()`.
+`Api/ContentLayoutWriteController` writes the `layout` and `root_associations` columns for API clients through `LayoutRevisionService::write()`.
 It is the only route that writes the `layout` column from a caller-supplied tree.
-The field is `WriteProtected`, so the CRUD route and the Sync API reject a request that carries a `layout` value.
-A row that creates a layout carries a non-empty `layout` and `name`, `version` and `rootSource` in `fields`, otherwise the write is a `400`.
+Both fields are `WriteProtected`, so the CRUD route and the Sync API reject a request that carries a `layout` or `rootAssociations` value.
+Every row carries `rootAssociations`. A row that creates a layout carries a non-empty `layout` and `name`, `version` and `rootSource` in `fields`, otherwise the write is a `400`.
+A row's `rootAssociations` replaces the live layout's list as it is. A creating row stores it as the new layout's list.
 A clone through the DAL keeps the tree, and its first write names the revision `live-revisions` reports for it.
 
 | Route                                                    | Body   | ACL                     | Response                                |
@@ -62,7 +65,7 @@ A clone through the DAL keeps the tree, and its first write names the revision `
 
 `live-revisions` leaves out an id no layout has, so a client reads the live revisions of all layouts it loads in one request.
 
-Each row is `{id, expectedHeadRevisionId, layout, fields?}`.
+Each row is `{id, expectedHeadRevisionId, layout, rootAssociations, fields?}`.
 `expectedHeadRevisionId` is the live revision the row replaces, as `live-revisions` or the previous write answered it, or `null` to create the layout from `fields`.
 `fields` carries the layout's own scalar columns, `name`, `version` and, on create, `rootSource`.
 Any other key is a `400`, an association included, since it could write another layout's `layout` column past that layout's lock and token.
@@ -90,7 +93,7 @@ Every body carries the operation's fields (identical to the stateless endpoints,
 |-------------------|----------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `draftId`         | no             | The draft to mutate instead of the live layout. |
 | `expectedHeadRevisionId`    | yes  | Optimistic-concurrency token: the live revision id as last read (`liveRevisionId`), or with `draftId` the draft head as last read (`draft.headRevisionId`). Missing is a `400` `FRAMEWORK__MISSING_REQUEST_PARAMETER`, not a lower-case hex UUID a `400` `INVALID_REVISION_ID`, stale a `409`, and nothing is written in any case. |
-| operation fields  | per op         | `insert-element` (`ContentLayoutInsertRequest`): `type` (+ `parentElementId`, `slot`, `index`, `bindingSpecificationId`); `remove-element` (`ContentLayoutRemoveRequest`): `elementId`; `move-element` (`ContentLayoutMoveRequest`): `elementId` (+ `newParentId`, `newSlot`, `index`); `replace-element` (`ContentLayoutReplaceRequest`): `elementId`, `newType`; `duplicate-element` (`ContentLayoutDuplicateRequest`): `elementId` (+ `index`); `wrap-elements` (`ContentLayoutWrapElementsRequest`): `elementIds`, `containerType`, `slot`; `unwrap-element` (`ContentLayoutUnwrapRequest`): `containerElementId`; `attach-element` (`ContentLayoutAttachRequest`): `element` (a raw subtree, ids reminted) (+ `parentElementId`, `slot`, `index`); `bind-element` (`ContentLayoutBindRequest`): `elementId`, `bindingSpecificationId`; `map-property` (`ContentLayoutMapPropertyRequest`): `elementId`, `propertyKey`, `source`; `unmap-property` (`ContentLayoutUnmapPropertyRequest`): `elementId`, `propertyKey`; `update-element-properties` (`ContentLayoutUpdateElementPropertiesRequest`): `elementId` (+ `values`, `removeKeys`, at least one non-empty, per [mutation.md](mutation.md#request)); `translate-element` (`ContentLayoutTranslateElementRequest`): `elementId`, `values` (non-empty, per [mutation.md](mutation.md#request)). |
+| operation fields  | per op         | `insert-element` (`ContentLayoutInsertRequest`): `type` (+ `parentElementId`, `slot`, `index`, `bindingSpecificationId`); `remove-element` (`ContentLayoutRemoveRequest`): `elementId`; `move-element` (`ContentLayoutMoveRequest`): `elementId` (+ `newParentId`, `newSlot`, `index`); `replace-element` (`ContentLayoutReplaceRequest`): `elementId`, `newType`; `duplicate-element` (`ContentLayoutDuplicateRequest`): `elementId` (+ `index`); `wrap-elements` (`ContentLayoutWrapElementsRequest`): `elementIds`, `containerType`, `slot`; `unwrap-element` (`ContentLayoutUnwrapRequest`): `containerElementId`; `attach-element` (`ContentLayoutAttachRequest`): `element` (a raw subtree, ids reminted) (+ `parentElementId`, `slot`, `index`); `bind-element` (`ContentLayoutBindRequest`): `elementId`, `bindingSpecificationId`; `map-property` (`ContentLayoutMapPropertyRequest`): `elementId`, `propertyKey`, `source`; `unmap-property` (`ContentLayoutUnmapPropertyRequest`): `elementId`, `propertyKey`; `update-element-properties` (`ContentLayoutUpdateElementPropertiesRequest`): `elementId` (+ `values`, `removeKeys`, at least one non-empty, per [mutation.md](mutation.md#request)); `translate-element` (`ContentLayoutTranslateElementRequest`): `elementId`, `values` (non-empty, per [mutation.md](mutation.md#request)); `update-root-associations` (`ContentLayoutUpdateRootAssociationsRequest`): `add`, `remove` (at least one non-empty, per [mutation.md](mutation.md#request)). |
 
 Example (`replace-element`):
 
@@ -105,6 +108,7 @@ Example (`replace-element`):
 ## Response
 
 `200 OK` with the same shape as the stateless endpoints ([mutation-response.md](mutation-response.md)), but the layout is now committed, plus `liveRevisionId`, the token of the next live mutation.
+`rootAssociations` is the list the write stored.
 `layout` and `diagnostics` describe the tree the write stored, so a type default the write gate seeded is in the response. A `replace` that detaches the children of a slot the new type does not have commits the tree **without** them and returns them in `orphaned`. Static property values the new type cannot hold appear in `droppedProperties`. The caller re-places the children with an `attach-element` call. `diagnostics` reflects the layout's own immutable `root_source`, resolved once: the binding-scope violations are those for that single root source.
 
 Default mappings initialize only explicit fresh scaffolds. Copied or detached authored subtrees attached through `attach-element` preserve their mapping/manual-selection state. Mapping actions use the stored root source; no request `rootSource` field is accepted.

@@ -7,8 +7,13 @@
             "ContentLayoutDraftEnvelope": {
                 "title": "Content layout draft envelope",
                 "type": "object",
-                "description": "Fields shared by every draft (stateless) mutation request: the draft tree the edit is applied to, plus the optional root source used for resolvability.",
+                "description": "Fields shared by every draft (stateless) mutation request: the draft tree the edit is applied to, the draft's root associations, plus the optional root source used for resolvability.",
+                "required": ["rootAssociations"],
                 "properties": {
+                    "rootAssociations": {
+                        "$ref": "#/components/schemas/ContentLayoutRootAssociations",
+                        "description": "The draft's root associations, carried without judging whether a listed path resolves. A request without it is rejected with `400`, and so is a list that is not an array of paths of one or more non-empty segments joined by `.`."
+                    },
                     "layout": {
                         "type": "array",
                         "description": "The current draft element tree the edit is applied to. Defaults to an empty tree.",
@@ -24,6 +29,16 @@
                         "example": "product"
                     }
                 }
+            },
+            "ContentLayoutRootAssociations": {
+                "title": "Content layout root associations",
+                "type": "array",
+                "description": "The associations the page entity is loaded with: association paths relative to the entity behind the layout's root source, in the order they were added. A path is one or more non-empty segments joined by `.`, in the form the DAL criteria accepts.",
+                "items": {
+                    "type": "string",
+                    "pattern": "^[^.]+(\\.[^.]+)*$"
+                },
+                "example": ["manufacturer.media", "media.media"]
             },
             "ContentLayoutRevisionEnvelope": {
                 "title": "Content layout revision envelope",
@@ -817,11 +832,42 @@
                     }
                 ]
             },
+            "ContentLayoutUpdateRootAssociationsRequest": {
+                "title": "Update root associations request (draft)",
+                "type": "object",
+                "allOf": [
+                    { "$ref": "#/components/schemas/ContentLayoutDraftEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRootAssociationsEdit" }
+                ]
+            },
+            "ContentLayoutPersistedUpdateRootAssociationsRequest": {
+                "title": "Update root associations request (persisted)",
+                "type": "object",
+                "allOf": [
+                    { "$ref": "#/components/schemas/ContentLayoutRevisionEnvelope" },
+                    { "$ref": "#/components/schemas/ContentLayoutRootAssociationsEdit" }
+                ]
+            },
+            "ContentLayoutRootAssociationsEdit": {
+                "title": "Root associations edit",
+                "type": "object",
+                "description": "Paths to remove from and add to the layout's root associations. `remove` applies first and `add` second, so a path in both lists ends up listed. A request with both lists empty is rejected with `400`.",
+                "properties": {
+                    "add": {
+                        "$ref": "#/components/schemas/ContentLayoutRootAssociations",
+                        "description": "Paths to append when the list does not hold them yet. A path the list does not hold is resolved against the layout's root source, and one that does not resolve is rejected with `400` (`CONTENT_SYSTEM__ROOT_ASSOCIATION_UNRESOLVABLE`)."
+                    },
+                    "remove": {
+                        "$ref": "#/components/schemas/ContentLayoutRootAssociations",
+                        "description": "Paths to drop from the list. A removed path is not resolved, so a path that no longer resolves can be removed; removing a path the list does not hold changes nothing."
+                    }
+                }
+            },
             "ContentPreviewEntityRequest": {
                 "title": "Content preview request",
                 "type": "object",
                 "description": "An unsaved draft layout plus the real entity and sales-channel context to render it against.",
-                "required": ["layout", "entityType", "entityId", "salesChannelId"],
+                "required": ["layout", "rootAssociations", "entityType", "entityId", "salesChannelId"],
                 "properties": {
                     "layout": {
                         "type": "array",
@@ -829,6 +875,10 @@
                         "items": {
                             "$ref": "#/components/schemas/StoredContentElement"
                         }
+                    },
+                    "rootAssociations": {
+                        "$ref": "#/components/schemas/ContentLayoutRootAssociations",
+                        "description": "The association paths the page entity is loaded with, relative to the entity behind the root source of `entityType`. Only its shape is checked: a path that does not resolve is not rejected and loads nothing. A request without it is rejected with `400`."
                     },
                     "entityType": {
                         "type": "string",
@@ -882,8 +932,13 @@
             "ContentLayoutDiagnoseRequest": {
                 "title": "Content layout diagnose request",
                 "type": "object",
-                "description": "An unsaved draft layout to resolve and diagnose, plus an optional root source. The whole body is optional; an empty body diagnoses an empty tree.",
+                "description": "An unsaved draft layout to resolve and diagnose, plus an optional root source.",
+                "required": ["rootAssociations"],
                 "properties": {
+                    "rootAssociations": {
+                        "$ref": "#/components/schemas/ContentLayoutRootAssociations",
+                        "description": "The draft's root associations, carried without judging whether a listed path resolves. A request without it is rejected with `400`, and so is a list that is not an array of paths of one or more non-empty segments joined by `.`."
+                    },
                     "layout": {
                         "type": "array",
                         "description": "The draft element tree to diagnose. Defaults to an empty tree.",

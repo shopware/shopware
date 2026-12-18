@@ -411,6 +411,11 @@ class PersistedLayoutMutatorTest extends TestCase
                 return [];
             }
 
+            public function introducedMappings(): array
+            {
+                return [];
+            }
+
             public function writePrivilege(): string
             {
                 return 'content_layout:translate';

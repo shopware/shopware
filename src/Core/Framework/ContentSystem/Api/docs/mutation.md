@@ -19,6 +19,10 @@ Non-empty names are checked without trimming.
 ## Request
 
 Every action shares one envelope and adds its own operation fields, bound via `#[MapRequestPayload(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]` placed on the controller action **parameter**, never on the DTO class. Shared fields: `layout` (raw element-tree array, decoded through the same `Layout/Codec/StoredElementCodec::decode()` path as a stored layout; defaults to an empty tree), `rootSource` (required and non-blank for `map-property`, optional otherwise).
+`rootAssociations` is required on every action: the draft layout's root association list, one or more non-empty segments joined by `.` per path, validated by `Layout/RootAssociation/RootAssociationList`.
+A missing list or a malformed path is a 400.
+The paths the request carries are not resolved. Only the paths a mutation adds are ([root associations](../../Mutation/docs/runners.md#root-associations)).
+The response carries the resulting list as `rootAssociations`.
 
 | Endpoint            | DTO | Operation fields                                                                                                                                                                                    |
 |---------------------|-----|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -35,6 +39,7 @@ Every action shares one envelope and adds its own operation fields, bound via `#
 | `map-property` | `MapPropertyRequest` | `elementId`, `propertyKey`, and `source` (required typed source reference); `rootSource` (required, non-blank registered source). The server derives cardinality and validates admission. |
 | `unmap-property` | `UnmapPropertyRequest` | `elementId`, `propertyKey` (required). Removes the typed mapping while preserving ordinary wiring. |
 | `update-element-properties` | `UpdateElementPropertiesRequest` | `elementId` (required); `values` (optional, keyed by property key, each naming a primitive property the type declares and admitting the given value, written as supplied); `removeKeys` (optional, unique declared primitive keys to drop). On the persisted route, a removed key that has a type default is stored with that default, because the write boundary seeds absent defaults, and the response shows that stored tree. At least one of `values` or `removeKeys` must be non-empty, enforced by `Validation/UpdateElementPropertiesNotEmpty`, which the persisted route's DTO shares. That 400 carries no error code, so a client identifies it by the `updateElementPropertiesEmpty` token in the message. |
+| `update-root-associations` | `UpdateRootAssociationsRequest` | `add` and `remove` (optional lists of root association paths, at least one non-empty, enforced by a class-level `Assert\Callback` the persisted route's DTO shares). The paths in `remove` are dropped first, then those in `add` that the list does not hold are appended. No element changes. The 400 for both empty carries no error code. |
 | `translate-element` | `TranslateElementRequest` | `elementId` (required); `values` (required non-empty, keyed by property key, each naming a property the type declares translatable and carrying a language map, written as supplied, see [translate-element.md](../../Mutation/docs/translate-element.md)) |
 
 `index` is clamped, never rejected: a null, negative, or out-of-range `index` appends at the end of the target list.
@@ -50,6 +55,7 @@ Example (`insert-element`):
 ```json
 {
   "layout": [ { "id": "container-uuid", "component": "shopware/container", "slots": { "content": [] } } ],
+  "rootAssociations": [],
   "type": "Sw:Content:Text",
   "parentElementId": "container-uuid",
   "slot": "content",

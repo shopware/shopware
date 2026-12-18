@@ -60,6 +60,7 @@ class DatabaseLayoutPresetLoaderTest extends TestCase
         try {
             $this->getBrowser()->jsonRequest('POST', '/api/_action/content-system/layout/insert-preset', [
                 'presetId' => 'AcmeInvalidPresets:Broken',
+                'rootAssociations' => [],
                 'layout' => [],
             ]);
 

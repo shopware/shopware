@@ -40,7 +40,7 @@ class UpdateElementPropertiesNotEmptyValidatorTest extends TestCase
     public static function requestCarryingAnEditProvider(): iterable
     {
         yield 'a draft request carrying only values' => [
-            new UpdateElementPropertiesRequest(elementId: 'block-a', values: ['headline' => 'Hi']),
+            new UpdateElementPropertiesRequest(elementId: 'block-a', values: ['headline' => 'Hi'], rootAssociations: []),
         ];
 
         yield 'a persisted request carrying only removeKeys' => [
@@ -51,7 +51,7 @@ class UpdateElementPropertiesNotEmptyValidatorTest extends TestCase
     #[TestDox('rejects a request with both lists empty, on the values property, with the shared wording and code')]
     public function testRejectsARequestWithBothListsEmpty(): void
     {
-        $violations = $this->validate(new UpdateElementPropertiesRequest(elementId: 'block-a'));
+        $violations = $this->validate(new UpdateElementPropertiesRequest(elementId: 'block-a', rootAssociations: []));
 
         static::assertCount(1, $violations);
         static::assertSame('values', $violations->get(0)->getPropertyPath());
@@ -71,7 +71,7 @@ class UpdateElementPropertiesNotEmptyValidatorTest extends TestCase
         $constraint = new NotBlank();
 
         $this->expectExceptionObject(new UnexpectedTypeException($constraint, UpdateElementPropertiesNotEmpty::class));
-        $validator->validate(new UpdateElementPropertiesRequest(elementId: 'block-a'), $constraint);
+        $validator->validate(new UpdateElementPropertiesRequest(elementId: 'block-a', rootAssociations: []), $constraint);
     }
 
     // The fail-loud arm: a third DTO wiring the constraint without being added to the validator's

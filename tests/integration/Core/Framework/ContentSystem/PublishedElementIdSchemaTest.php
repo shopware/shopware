@@ -82,37 +82,37 @@ class PublishedElementIdSchemaTest extends TestCase
 
         yield 'a move request naming an author-supplied element is accepted' => [
             'ContentLayoutMoveElementRequest',
-            ['elementId' => 'el-1'],
+            ['rootAssociations' => [], 'elementId' => 'el-1'],
             true,
         ];
 
         yield 'a move request naming an integer-castable element is refused' => [
             'ContentLayoutMoveElementRequest',
-            ['elementId' => '12'],
+            ['rootAssociations' => [], 'elementId' => '12'],
             false,
         ];
 
         yield 'a move request to the root, with newParentId null, is accepted' => [
             'ContentLayoutMoveElementRequest',
-            ['elementId' => 'el-1', 'newParentId' => null],
+            ['rootAssociations' => [], 'elementId' => 'el-1', 'newParentId' => null],
             true,
         ];
 
         yield 'a move request to an author-supplied parent is accepted' => [
             'ContentLayoutMoveElementRequest',
-            ['elementId' => 'el-1', 'newParentId' => 'el-2', 'newSlot' => 'main'],
+            ['rootAssociations' => [], 'elementId' => 'el-1', 'newParentId' => 'el-2', 'newSlot' => 'main'],
             true,
         ];
 
         yield 'a move request to an integer-castable parent is refused' => [
             'ContentLayoutMoveElementRequest',
-            ['elementId' => 'el-1', 'newParentId' => '12', 'newSlot' => 'main'],
+            ['rootAssociations' => [], 'elementId' => 'el-1', 'newParentId' => '12', 'newSlot' => 'main'],
             false,
         ];
 
         yield 'a wrap request whose element id list holds an integer-castable id is refused' => [
             'ContentLayoutWrapElementsRequest',
-            ['elementIds' => ['el-1', '12'], 'containerType' => 'core:section'],
+            ['rootAssociations' => [], 'elementIds' => ['el-1', '12'], 'containerType' => 'core:section'],
             false,
         ];
     }

@@ -22,6 +22,14 @@ const JEST_TIMEOUT = 180000;
 
 const stateMessage = 'Shopware.State is deprecated. Use Shopware.Store instead.';
 
+/** The baseline the update runs of both runs write for the extension `beforeAll` sets up. */
+const listedBaseline = {
+    [stateMessage]: {
+        'src/legacy-state.js': ['default', 'major'],
+        'src/legacy-state.spec.js': ['default', 'major'],
+    },
+};
+
 /**
  * A spec of an extension on the shared Jest config fails on a deprecation it does not assert and its baseline does
  * not list.
@@ -63,6 +71,30 @@ describe('extension deprecation baseline (e2e)', () => {
         );
     }
 
+    /**
+     * Gives the extension `baseline` as its baseline file for one test, or no file with `undefined`, so no test
+     * depends on what another one left behind.
+     */
+    function useBaseline(baseline: object | undefined): void {
+        if (baseline === undefined) {
+            fs.rmSync(baselinePath, { force: true });
+        } else {
+            fs.writeFileSync(baselinePath, JSON.stringify(baseline));
+        }
+    }
+
+    /** Adds the spec file `src/<name>` with `lines` to the extension while `callback` runs. */
+    function withSpec(name: string, lines: string[], callback: () => void): void {
+        const specPath = path.join(adminFolder, 'src', name);
+        writeFile(specPath, lines);
+
+        try {
+            callback();
+        } finally {
+            fs.rmSync(specPath, { force: true });
+        }
+    }
+
     beforeAll(() => {
         projectRoot = createTempProject('sw-tooling-deprecation-baseline-');
         adminFolder = path.join(projectRoot, 'custom/plugins/BaselinePlugin/src/Resources/app/administration');
@@ -100,6 +132,8 @@ describe('extension deprecation baseline (e2e)', () => {
     it(
         'fails on a deprecation a spec uses without asserting it, before the extension has a baseline',
         () => {
+            useBaseline(undefined);
+
             const run = runJest({});
 
             expect(run.stderr).toContain('The test ran into deprecations it did not assert.');
@@ -112,6 +146,8 @@ describe('extension deprecation baseline (e2e)', () => {
     it(
         'fails while a spec file imports a module that uses a deprecated API in the major run without a baseline',
         () => {
+            useBaseline(undefined);
+
             const run = runJest({ V6_8_0_0: '1' });
 
             expect(run.stderr).toContain(`Tried to access deprecated functionality: ${stateMessage}`);
@@ -124,15 +160,12 @@ describe('extension deprecation baseline (e2e)', () => {
     it(
         'writes the usages of both runs to the baseline beside the Jest config in update runs',
         () => {
+            useBaseline(undefined);
+
             expect(runJest({ V6_8_0_0: '1', DEPRECATION_BASELINE: 'update' }).status).toBe(0);
             expect(runJest({ DEPRECATION_BASELINE: 'update' }).status).toBe(0);
 
-            expect(JSON.parse(fs.readFileSync(baselinePath, 'utf8'))).toEqual({
-                [stateMessage]: {
-                    'src/legacy-state.js': ['default', 'major'],
-                    'src/legacy-state.spec.js': ['default', 'major'],
-                },
-            });
+            expect(JSON.parse(fs.readFileSync(baselinePath, 'utf8'))).toEqual(listedBaseline);
         },
         JEST_TIMEOUT,
     );
@@ -141,6 +174,8 @@ describe('extension deprecation baseline (e2e)', () => {
     it(
         'passes both runs against the baseline',
         () => {
+            useBaseline(listedBaseline);
+
             expect(runJest({ V6_8_0_0: '1' }).status).toBe(0);
             expect(runJest({}).status).toBe(0);
         },
@@ -152,7 +187,6 @@ describe('extension deprecation baseline (e2e)', () => {
         'checks the baseline across the shards of a split run',
         () => {
             const shardDirectory = path.join(projectRoot, 'deprecation-baseline-shards');
-            const baselineBefore = fs.readFileSync(baselinePath, 'utf8');
             const checkShards = () =>
                 spawnSync(
                     process.execPath,
@@ -163,6 +197,8 @@ describe('extension deprecation baseline (e2e)', () => {
                     ],
                     { encoding: 'utf8' },
                 );
+            useBaseline(listedBaseline);
+            fs.rmSync(shardDirectory, { recursive: true, force: true });
 
             [1, 2].forEach((shard) => {
                 const run = runJest({ DEPRECATION_BASELINE_SHARD_DIRECTORY: shardDirectory }, [
@@ -175,25 +211,14 @@ describe('extension deprecation baseline (e2e)', () => {
 
             expect(checkShards().stdout).toContain('across 2 shards');
 
-            try {
-                fs.writeFileSync(
-                    baselinePath,
-                    JSON.stringify({
-                        ...JSON.parse(baselineBefore),
-                        'oldFunction() is deprecated.': { 'src/removed.js': ['default'] },
-                    }),
-                );
+            useBaseline({ ...listedBaseline, 'oldFunction() is deprecated.': { 'src/removed.js': ['default'] } });
+            const stale = checkShards();
 
-                const stale = checkShards();
-
-                expect(stale.stderr).toContain('src/removed.js: oldFunction() is deprecated.');
-                expect(stale.stderr).toContain(
-                    'DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=<extension>\n',
-                );
-                expect(stale.status).toBe(1);
-            } finally {
-                fs.writeFileSync(baselinePath, baselineBefore);
-            }
+            expect(stale.stderr).toContain('src/removed.js: oldFunction() is deprecated.');
+            expect(stale.stderr).toContain(
+                'DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=<extension>\n',
+            );
+            expect(stale.status).toBe(1);
         },
         JEST_TIMEOUT,
     );
@@ -202,19 +227,23 @@ describe('extension deprecation baseline (e2e)', () => {
     it(
         'fails on a deprecation the baseline does not list',
         () => {
-            writeFile(path.join(adminFolder, 'src/new-usage.spec.js'), [
+            useBaseline(listedBaseline);
+
+            const newUsage = [
                 "describe('BaselinePlugin new usage', () => {",
                 "    it('reads the legacy state again', () => {",
                 '        expect(Shopware.State).toBeDefined();',
                 '    });',
                 '});',
-            ]);
+            ];
 
-            const run = runJest({});
+            withSpec('new-usage.spec.js', newUsage, () => {
+                const run = runJest({});
 
-            expect(run.stderr).toContain('The test ran into deprecations it did not assert.');
-            expect(run.stderr).toContain('used in src/new-usage.spec.js');
-            expect(run.status).not.toBe(0);
+                expect(run.stderr).toContain('The test ran into deprecations it did not assert.');
+                expect(run.stderr).toContain('used in src/new-usage.spec.js');
+                expect(run.status).not.toBe(0);
+            });
         },
         JEST_TIMEOUT,
     );

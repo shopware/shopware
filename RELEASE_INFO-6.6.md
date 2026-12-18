@@ -152,7 +152,8 @@ If you run multiple application servers, share the rate limiter cache and lock b
 
 Upgrade directly to a 6.7 release with local TOTP support.
 Earlier 6.7 releases accept passwords alone.
-After database migrations on the supported 6.7 target, run `bin/console system:secret-store:rotate` to import all credentials before users sign in.
+The 6.7 database migration automatically moves active and pending pairings into the encrypted secret store using the original `APP_SECRET`.
+If `APP_SECRET` changed, pass its original 6.6 value as `SHOPWARE_PREVIOUS_ENCRYPTION_KEY` only to the process running the migrations.
 Block Administration and Admin API traffic during intermediate upgrades and follow the [migration instructions](adr/2026-12-17-local-administration-totp-backport.md).
 
 ### Renamed recovery methods

@@ -19,11 +19,14 @@ use Shopware\Core\Framework\ContentSystem\Adapter\FactoryHelper\EntityLayoutReso
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Label\LayoutLabelManager;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutRowLock;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutCreator;
 use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutDeleter;
 use Shopware\Core\Framework\ContentSystem\Layout\Revision\LayoutRevisionService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\DeleteCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\PreWriteValidationEvent;
 use Shopware\Core\Framework\Log\Package;
@@ -536,15 +539,13 @@ class LayoutDeleterTest extends TestCase
 
     #[Group('spec:ES-MANAGE-051')]
     #[Group('spec:ES-MANAGE-052')]
-    #[TestDox('deletes a page with its landing page and a template with its assignments with the privileges of the deleter role, which has none for assignments, landing pages and workspaces')]
+    #[TestDox('deletes a page with the landing page the Overview created with it, and a template with its assignments, with the privileges of the deleter role, which has none for assignments, landing pages and workspaces')]
     public function testDeletesWithThePrivilegesOfTheDeleterRole(): void
     {
-        $pageId = $this->fixtures->createLayout('Summer sale', 'landing_page');
+        ['id' => $pageId, 'landingPageId' => $landingPageId] = static::getContainer()->get(LayoutCreator::class)
+            ->createPage('Summer sale', 'summer-sale', [TestDefaults::SALES_CHANNEL], $this->context);
+        $this->ids->set('Summer sale', $pageId);
         $templateId = $this->fixtures->createLayout('Product detail', 'product');
-        $landingPageId = $this->createLandingPage('Summer sale');
-        static::getContainer()->get('landing_page_content_layout.repository')->create([
-            ['landingPageId' => $landingPageId, 'salesChannelId' => null, 'contentLayoutId' => $pageId],
-        ], $this->context);
         $productId = $this->createProducts(1)[0];
         static::getContainer()->get('product_content_layout.repository')->create([
             ['productId' => $productId, 'salesChannelId' => null, 'contentLayoutId' => $templateId],
@@ -559,6 +560,67 @@ class LayoutDeleterTest extends TestCase
         static::assertSame(0, $this->countRows('landing_page', 'id', $landingPageId));
         static::assertSame(0, $this->countRows('product_content_layout', 'product_id', $productId));
         static::assertSame([], $this->frameLayoutIds('Campaigns'));
+    }
+
+    /**
+     * The editor role may assign any page to any landing page, so the assignments alone do not tell which landing pages
+     * belong to a page: only the landing page that the Overview created with the page does.
+     */
+    #[Group('spec:ES-MANAGE-054')]
+    #[TestDox('deletes a landing page that the Overview did not create with the page only with the privilege to delete landing pages')]
+    public function testDeletesALandingPageTheOverviewDidNotCreateOnlyWithTheLandingPagePrivilege(): void
+    {
+        $springSpecialId = $this->fixtures->createLayout('Spring special', 'landing_page');
+        $springCampaignId = $this->createLandingPage('Spring campaign');
+        static::getContainer()->get('landing_page_content_layout.repository')->create([
+            ['landingPageId' => $springCampaignId, 'salesChannelId' => null, 'contentLayoutId' => $springSpecialId],
+        ], $this->context);
+        $allRoles = [
+            'content_layout:delete',
+            'content_workspace:delete',
+            'landing_page_content_layout:create',
+            'landing_page_content_layout:update',
+            'landing_page_content_layout:delete',
+        ];
+
+        try {
+            $this->deleter->delete($springSpecialId, LayoutOverviewFixtures::createRestrictedContext($allRoles), 1);
+            static::fail('The landing page was deleted without the privilege to delete landing pages.');
+        } catch (MissingPrivilegeException $exception) {
+            static::assertSame(['landing_page:delete'], json_decode($exception->getMessage(), true, 512, \JSON_THROW_ON_ERROR)['missingPrivileges']);
+        }
+
+        static::assertSame(1, $this->countRows('content_layout', 'id', $springSpecialId));
+        static::assertSame(1, $this->countRows('landing_page', 'id', $springCampaignId));
+        static::assertSame(1, $this->countRows('landing_page_content_layout', 'landing_page_id', $springCampaignId));
+
+        $this->deleter->delete($springSpecialId, LayoutOverviewFixtures::createRestrictedContext([...$allRoles, 'landing_page:delete']), 1);
+
+        static::assertSame(0, $this->countRows('content_layout', 'id', $springSpecialId));
+        static::assertSame(0, $this->countRows('landing_page', 'id', $springCampaignId));
+    }
+
+    /**
+     * A landing page that the Overview created with a different page belongs to that page.
+     */
+    #[TestDox('deletes no landing page that the Overview created with a different page without the privilege to delete landing pages')]
+    public function testDeletesNoLandingPageOfADifferentPageWithoutTheLandingPagePrivilege(): void
+    {
+        ['landingPageId' => $winterSaleLandingPageId] = static::getContainer()->get(LayoutCreator::class)
+            ->createPage('Winter sale', 'winter-sale', [TestDefaults::SALES_CHANNEL], $this->context);
+        $springSpecialId = $this->fixtures->createLayout('Spring special', 'landing_page');
+        $repository = static::getContainer()->get('landing_page_content_layout.repository');
+        $repository->delete(array_map(
+            static fn (string $id): array => ['id' => $id],
+            $repository->searchIds((new Criteria())->addFilter(new EqualsFilter('landingPageId', $winterSaleLandingPageId)), $this->context)->getIds(),
+        ), $this->context);
+        $repository->create([
+            ['landingPageId' => $winterSaleLandingPageId, 'salesChannelId' => null, 'contentLayoutId' => $springSpecialId],
+        ], $this->context);
+
+        $this->expectException(MissingPrivilegeException::class);
+
+        $this->deleter->delete($springSpecialId, LayoutOverviewFixtures::createRestrictedContext(['content_layout:delete']), 1);
     }
 
     #[TestDox('deletes nothing when no layout has the id')]

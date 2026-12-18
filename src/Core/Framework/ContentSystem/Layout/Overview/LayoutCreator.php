@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\ContentSystem\Layout\Overview;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Content\LandingPage\Aggregate\LandingPageContentLayout\LandingPageContentLayoutCollection;
 use Shopware\Core\Content\LandingPage\Aggregate\LandingPageContentLayout\LandingPageContentLayoutDefinition;
 use Shopware\Core\Content\LandingPage\LandingPageCollection;
@@ -23,7 +24,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 /**
  * Creates what the Layout overview of the Experience Studio creates: a template, or a page with the landing page
  * that shows it. A page is all or nothing: the layout, the landing page and the assignment between them commit in one
- * transaction.
+ * transaction, together with the row of `content_layout_landing_page` that records the landing page as created with
+ * the page, see {@see LayoutDeleter}.
  *
  * The write gate admits no empty tree, so a new layout starts with one empty root {@see ROOT_COMPONENT}.
  *
@@ -63,6 +65,7 @@ readonly class LayoutCreator
         private LayoutRevisionService $revisionService,
         private EntityRepository $landingPageRepository,
         private EntityRepository $landingPageContentLayoutRepository,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -119,6 +122,13 @@ readonly class LayoutCreator
                 'landingPageId' => $landingPageId,
                 'contentLayoutId' => $layoutId,
             ]], $context);
+
+            $this->connection->insert('content_layout_landing_page', [
+                'content_layout_id' => Uuid::fromHexToBytes($layoutId),
+                'landing_page_id' => Uuid::fromHexToBytes($landingPageId),
+                'landing_page_version_id' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
+                'created_at' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+            ]);
 
             return ['id' => $layoutId, 'landingPageId' => $landingPageId];
         });

@@ -43,7 +43,8 @@ The write gate admits no empty tree: the layout starts with one empty `Sw:Grid:C
 
 A page also gets a `landing_page` that is inactive and has the `name` and the `url` in the system language, which every other language inherits, and the sales channels of the request.
 One `landing_page_content_layout` row assigns the layout to this landing page for all sales channels.
-The layout, the landing page and the assignment commit in one transaction, so a failure of one leaves none of them.
+A `content_layout_landing_page` row records the landing page as created with the page, so the delete of the page may remove it without `landing_page:delete`, see [layout-management.md](layout-management.md#delete).
+The layout, the landing page, the assignment and this row commit in one transaction, so a failure of one leaves none of them.
 
 ## Privileges
 

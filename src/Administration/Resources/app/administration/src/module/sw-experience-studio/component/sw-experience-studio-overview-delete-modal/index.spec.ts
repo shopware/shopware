@@ -347,6 +347,24 @@ describe('src/module/sw-experience-studio/component/sw-experience-studio-overvie
     });
 
     /**
+     * The server refuses the delete of a landing page that the Overview did not create with the page, when the role does
+     * not allow to delete landing pages.
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('tells that the role does not allow to delete a landing page that the delete removes @spec:ES-MANAGE-054', async () => {
+        const view = await createWrapper({ item: item({ name: 'Spring special', assignedCount: 1, unused: false }) });
+        view.overviewService.delete.mockRejectedValueOnce(serverError(403, 'FRAMEWORK__MISSING_PRIVILEGE_ERROR'));
+
+        await view.click('confirm');
+
+        expect(view.overviewService.delete).toHaveBeenCalledWith('layout-1', 1);
+        expect(view.text('error').text()).toBe(`${SNIPPETS}.notAllowed {"name":"Spring special"}`);
+        expect(view.wrapper.emitted('deleted')).toBeUndefined();
+    });
+
+    /**
      * @behavior
      * @see https://github.com/shopware/shopware/issues/23856
      * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.

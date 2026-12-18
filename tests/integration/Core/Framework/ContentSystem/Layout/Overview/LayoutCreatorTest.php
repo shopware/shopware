@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
@@ -179,6 +180,7 @@ class LayoutCreatorTest extends TestCase
             $racingRevisionService,
             $container->get('landing_page.repository'),
             $container->get('landing_page_content_layout.repository'),
+            $container->get(ClockInterface::class),
         );
         $rowCounts = $this->countRows(['content_layout']);
 

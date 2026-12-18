@@ -156,13 +156,15 @@ It also defines the terms that this spec uses.
   - **Creator**: create and copy an item.
   - **Deleter**: delete an item.
 
-  These roles are enough for the landing pages of a page: a creator creates a page with its landing page, and a deleter deletes a page with its landing pages.
+  These roles are enough for the landing page of a page: a creator creates a page with its landing page, and a deleter deletes a page with this landing page.
+  To delete a page together with a landing page that the Overview did not create with it, a user also needs the permission to delete landing pages.
   The roles of the Experience Studio do not allow to create or delete any other landing page.
   A deleter deletes an item with its assignments, but only an editor changes the assignments of the other items.
   To make a template the default, a user needs the editor role and the permission for the system settings.
   Why: A new default changes each product or category without a template of its own.
   The landing pages of the shop are not part of the Experience Studio, so its roles must not allow to create or delete them.
   An assignment decides what shoppers see on a product, category or landing page, so only the role that assigns may change it.
+  An editor can let any landing page show only a page of the editor's choice, so the delete of a page must not decide by the assignments alone which landing pages a deleter may delete.
 - **R13** A label has a name and a colour.
   All users of the shop share the same labels.
   The labels are only for items of the Overview.
@@ -696,6 +698,18 @@ Rules: R8, R12
 - When Anna deletes "Product Detail Old"
 - Then the Overview does not list "Product Detail Old", and "Ida Wallpaper" has no template of its own
 - And Anna cannot remove "Product Detail Wide" from "Pinsel Pro Brush"
+
+### ES-MANAGE-054: The roles of the Experience Studio do not delete a landing page that the Overview did not create
+
+Rules: R8, R12
+
+- Given Ben has all roles of the Experience Studio, and no permission for landing pages
+- And the landing page "Spring campaign" shows only the page "Spring special", and the Overview did not create "Spring campaign" with "Spring special"
+- When Ben deletes "Spring special" and confirms
+- Then the Overview tells Ben that the role does not allow to delete everything that the delete removes
+- And the page "Spring special" and the landing page "Spring campaign" exist
+- When Anna, who also has the permission to delete landing pages, deletes "Spring special" and confirms
+- Then the page "Spring special" and the landing page "Spring campaign" do not exist
 
 ### ES-MANAGE-017: The merchant creates a label while adding it to an item
 

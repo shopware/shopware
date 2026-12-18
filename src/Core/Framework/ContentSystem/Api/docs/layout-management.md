@@ -53,7 +53,9 @@ The `assignedCount` of the page in the overview counts the landing pages the del
 The assignment rows and the landing pages are deleted through the DAL, so the caches of the entities that showed the layout are invalidated.
 The assignment rows and the landing pages are deleted in the system scope, after the privilege check below: the roles of the Experience Studio grant no `landing_page:delete`, because it would allow the delete of any landing page through the generic API.
 The delete is narrow on purpose.
-A user who may assign a page to any landing page cannot delete a landing page through it that has a life of its own, because such a landing page has something else to show and stays.
+The assignments alone do not tell which landing pages belong to the page, because a user with `landing_page_content_layout:delete` and `:create` can let any landing page show only a page of their own.
+So without `landing_page:delete`, the delete removes only the landing page that the overview created with the page, as `content_layout_landing_page` records it.
+Each other landing page that the delete would remove needs the caller's `landing_page:delete`; without it, the delete answers HTTP 403 with `FRAMEWORK__MISSING_PRIVILEGE_ERROR` and changes nothing.
 The frames are removed in the system scope: they belong to the layout, and a user who may delete layouts needs no privilege to change workspaces.
 
 A template that is the default of its kind, for all sales channels or for one, is not deleted, because the products or categories without a layout of their own need it.
@@ -62,6 +64,7 @@ So the one that comes first wins: the delete of a template that just became the 
 A default that a different route writes, for example the system settings of a sales channel, takes no lock.
 
 The route requires `content_layout:delete`, and `LayoutDeleter` checks it before it writes.
+The delete of a page also requires `landing_page:delete` when it removes a landing page that the overview did not create with the page, see above.
 The assignments need no privilege of their own: they are deleted in the system scope, as part of the layout.
 The roles of the Experience Studio give the deleter no privilege on assignments, because it would allow the change of any assignment through the generic API, and only the editor role changes assignments.
 

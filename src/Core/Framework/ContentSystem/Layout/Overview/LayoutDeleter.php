@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\ContentSystem\Layout\Overview;
 
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Content\LandingPage\LandingPageCollection;
+use Shopware\Core\Content\LandingPage\LandingPageDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutAssignableIndex;
 use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutDefaultReader;
@@ -35,9 +36,13 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * delete layouts: they go with the layout. The deleter role of the Experience Studio grants no privilege on assignments
  * or landing pages, because it would allow the change of any assignment or landing page through the generic API, and
  * only the editor role changes assignments. The delete is narrow on purpose. It removes only the assignment rows of the
- * deleted layout, which are all rows of the landing pages it deletes. A user who may assign a page to any landing page
- * cannot delete a landing page through it that has a life of its own, because such a landing page has a Shopping
- * Experiences layout or a different page in some sales channel, and stays.
+ * deleted layout, which are all rows of the landing pages it deletes.
+ *
+ * The assignments alone do not tell which landing pages belong to the page: the editor role may remove every other
+ * assignment of any landing page and assign a page to it, so that the landing page shows only this page. Without the
+ * privilege to delete landing pages, the delete therefore removes only the landing page that the Overview created with
+ * the page, which {@see LayoutCreator} records in `content_layout_landing_page`. Each other landing page that the delete
+ * would remove needs the caller's `landing_page:delete`, and without it the delete changes nothing.
  *
  * A layout that is the default of its kind, for all sales channels or for one, is not deleted: each product or
  * category without a layout of its own needs the default. The check comes before any row changes, so the Overview gets
@@ -136,8 +141,14 @@ readonly class LayoutDeleter
             $assignments = $this->fetchAssignments($layoutId);
 
             // The DAL checks the privilege too, but only after the assignments, the landing pages and the frames are gone.
-            if (!$context->isAllowed(ContentLayoutDefinition::ENTITY_NAME . ':delete')) {
-                throw ContentSystemException::missingPrivileges([ContentLayoutDefinition::ENTITY_NAME . ':delete']);
+            $missing = $context->isAllowed(ContentLayoutDefinition::ENTITY_NAME . ':delete') ? [] : [ContentLayoutDefinition::ENTITY_NAME . ':delete'];
+
+            if (array_diff($landingPageIds, $this->fetchCreatedLandingPageIds($layoutId)) !== [] && !$context->isAllowed(LandingPageDefinition::ENTITY_NAME . ':delete')) {
+                $missing[] = LandingPageDefinition::ENTITY_NAME . ':delete';
+            }
+
+            if ($missing !== []) {
+                throw ContentSystemException::missingPrivileges($missing);
             }
 
             $context->scope(Context::SYSTEM_SCOPE, function (Context $systemContext) use ($assignments, $landingPageIds): void {
@@ -167,6 +178,18 @@ readonly class LayoutDeleter
              ' . self::JOIN_LANDING_PAGE . '
              WHERE `assignment`.`content_layout_id` = :id AND NOT ' . self::LANDING_PAGE_HAS_OTHER_CONTENT,
             ['id' => Uuid::fromHexToBytes($layoutId)],
+        )));
+    }
+
+    /**
+     * @return list<string> the landing pages that the Overview created with the page
+     */
+    private function fetchCreatedLandingPageIds(string $layoutId): array
+    {
+        return array_values(array_map('strval', $this->connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(`landing_page_id`)) FROM `content_layout_landing_page`
+             WHERE `content_layout_id` = :id AND `landing_page_version_id` = :liveVersion',
+            ['id' => Uuid::fromHexToBytes($layoutId), 'liveVersion' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
         )));
     }
 

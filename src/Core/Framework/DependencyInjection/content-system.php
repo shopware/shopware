@@ -1128,6 +1128,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(LayoutRevisionService::class),
             service('landing_page.repository'),
             service('landing_page_content_layout.repository'),
+            service(ClockInterface::class),
         ]);
 
     $services->set(ContentLayoutCreateController::class)

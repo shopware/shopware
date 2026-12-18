@@ -711,7 +711,7 @@ class McpAnalysisTestConditionalPrivilegeTool extends McpToolResponse
 /**
  * @internal
  */
-#[McpTool(description: 'tool without a name')]
+#[McpTool(description: 'tool without a name', annotations: new ToolAnnotations(readOnlyHint: true))]
 #[McpToolRequires('system_config:read')]
 class McpAnalysisTestNameLessTool extends McpToolResponse
 {

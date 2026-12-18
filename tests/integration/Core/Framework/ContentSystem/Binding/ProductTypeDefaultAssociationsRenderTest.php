@@ -7,9 +7,11 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\ContentSystem\Binding\BindingApplicator;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\AbstractContentSystemBindingSpecificationRegistry;
 use Shopware\Core\Framework\ContentSystem\Binding\Registry\ContentSystemBindingSpecificationRegistry;
-use Shopware\Core\Framework\ContentSystem\Binding\Specification\LoaderBinding;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
+use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredValue;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
@@ -23,8 +25,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * A shipped product element wired by its type's default binding specification loads what its component reads on
- * its own requirement, while the layout lists no root association. Each element carries the default's `product`
- * or `products` requirement exactly as the registry serves it, and the Store API content route serves the
+ * its own requirement, while the layout lists no root association. Each element is wired by applying the type's
+ * default binding specification through the container's applicator, and the Store API content route serves the
  * element's resolved data.
  *
  * @internal
@@ -99,8 +101,9 @@ class ProductTypeDefaultAssociationsRenderTest extends TestCase
     }
 
     /**
-     * An element of the given type whose reference is wired with the registry's config of the type's default
-     * binding specification, so the requirement loads with whatever associations the type file declares.
+     * An element of the given type wired the way production wires it: the type's default binding specification is
+     * fill-applied by the container's applicator against the product root source, so the requirement carries
+     * whatever associations survive the applicator's collapse and decode of the type file's declaration.
      *
      * @param array<string, mixed> $properties
      *
@@ -110,18 +113,26 @@ class ProductTypeDefaultAssociationsRenderTest extends TestCase
     {
         $registry = static::getContainer()->get(ContentSystemBindingSpecificationRegistry::class);
         static::assertInstanceOf(AbstractContentSystemBindingSpecificationRegistry::class, $registry);
+        $applicator = static::getContainer()->get(BindingApplicator::class);
+        static::assertInstanceOf(BindingApplicator::class, $applicator);
 
-        $binding = $registry->get('core:' . $type)?->resolves()[$reference] ?? null;
-        static::assertInstanceOf(LoaderBinding::class, $binding);
+        $specification = $registry->get('core:' . $type);
+        static::assertNotNull($specification);
 
-        return [
-            'id' => $this->ids->create('element'),
-            'component' => $type,
-            'properties' => $properties,
-            'dataRequirements' => [
-                $reference => ['source' => $binding->loader, 'config' => $binding->config],
-            ],
-        ];
+        $element = $applicator->applyFillOnly(
+            new StoredElement(
+                $this->ids->create('element'),
+                $type,
+                properties: array_map(StoredValue::fromDecoded(...), $properties),
+            ),
+            $specification,
+            $specification->qualifiedId(),
+            null,
+            'product',
+        );
+        static::assertArrayHasKey($reference, $element->dataRequirements);
+
+        return $element->jsonSerialize();
     }
 
     /**

@@ -4051,7 +4051,6 @@ The notice paragraph now renders before the privacy `<fieldset>` and the modal a
 Overrides of these blocks keep working.
 If your theme overrides `component_privacy_dpi` with a copy that contains these blocks, remove them from the copy, otherwise the notice and its modal render twice.
 Styles for `.privacy-notice .legal-guarantee-notice` have to target `.legal-guarantee-notice` directly.
-</details>
 
 ## Affiliate tracking on cached Storefront pages
 
@@ -4063,6 +4062,7 @@ Plugins that make requests on page load and need the same session should wait fo
 If your reverse proxy excludes the codes from its cache key, preserve them in requests it forwards to Shopware, including `/widgets/checkout/info`.
 
 `AffiliateTrackingListener::AFFILIATE_CODE_KEY` and `AffiliateTrackingListener::CAMPAIGN_CODE_KEY` were removed, use `OrderService::AFFILIATE_CODE_KEY` and `OrderService::CAMPAIGN_CODE_KEY` instead.
+</details>
 
 # App System
 

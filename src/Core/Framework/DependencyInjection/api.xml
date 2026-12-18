@@ -210,7 +210,6 @@
 
         <service id="Shopware\Core\Framework\Api\Controller\MfaController" public="true">
             <argument type="service" id="Shopware\Core\Framework\Api\Mfa\LocalMfa"/>
-            <argument type="service" id="clock"/>
             <tag name="controller.service_arguments"/>
         </service>
 

@@ -76,8 +76,7 @@ If the user no longer has access to the current app, they need assisted recovery
 Another administrator selects **Reset authenticator** for the affected user in **Users & permissions**.
 The administrator confirms their own password and, if enrolled, their authenticator code.
 The Administration sends the resulting access token with the `user-verified` scope.
-The scope has no expiry separate from the access token, which lasts ten minutes by default.
-Because a reset lets someone pair a new device, the API only accepts a verified token issued within the last five minutes.
+The API requires a valid Administration token with this scope, just as it does for other sensitive user management actions.
 
 An operator with console access can also run `bin/console user:reset-mfa USERNAME`.
 Either action revokes the old authenticator and the user's sessions, cancels any pending setup and requires a new pairing.
@@ -116,34 +115,60 @@ If the seed itself was exposed, replace the authenticator even after restoring t
 
 ## Upgrade
 
-Prefer an upgrade directly to a release with local TOTP and the encrypted store.
-The managed updater checks protected and reset-pending accounts before deactivating extensions.
-The planned minimum target is 6.7.18.0.
-Confirm the first supported release before shipping this backport and adjust the guard and test together if needed.
+This procedure applies to shops that enabled local TOTP on 6.6.
+Users keep their existing authenticator apps and do not need to scan a new QR code.
+Shopware 6.6 encrypts each TOTP secret with a key derived from `APP_SECRET` and stores it in `user_totp`.
+The 6.7 import moves the same secrets into the encrypted secret store, including pending pairings and accounts that have not signed in recently.
 
-The CLI prepare step has no target version and warns the operator.
+**Choose a 6.7 release that supports local TOTP and the import command.**
+Earlier 6.7 releases accept passwords alone, even for accounts that had MFA enabled on 6.6.
+Upgrade directly to a supported release whenever possible.
+
+The managed updater checks the target version if any user has an active authenticator or a pending reset.
+The draft assumes that `6.7.18.0` will be the first compatible release.
+Confirm the actual version before shipping the backport and update the check and its test together if needed.
+The CLI prepare step can only warn because it does not know the target version.
 Composer and manual deployments can bypass both checks.
-Earlier 6.7 code accepts password-only authentication even while the database retains the credential.
-Keep Administration and Admin API traffic blocked across any such intermediate step and stop old application workers.
-Preserve the user_totp table, user IDs and APP_SECRET.
+
 If you customized `oauth_mfa`, review the final threshold when upgrading.
 With a single threshold, 6.7 allows the configured number of attempts before throttling, so use five to retain the default behavior.
 
-After database migrations on the 6.7 target with local TOTP support, run `bin/console system:secret-store:rotate` once per shared database.
-This imports active and pending credentials for every user, including dormant accounts, without changing phone pairings.
-An unchanged `APP_SECRET` needs no extra configuration.
-If it changed, supply the original raw 6.6 secret from your secret manager only for the command.
+### Before the upgrade
+
+1. Pause Administration and Admin API traffic and stop workers.
+   Keep them stopped through any intermediate release until verification is complete.
+2. Back up the 6.6 database and save its matching `APP_SECRET` separately.
+   Rolling back after the import requires restoring both.
+3. Install the target release and run its database migrations, preserving `user_totp` and the original user IDs.
+
+### Import the authenticators
+
+Run the command once per shared database on the new 6.7 installation.
+It imports all accounts in one run, so users do not have to sign in to migrate their authenticators.
+
+**If you kept the original `APP_SECRET`**, run the following command even if you have configured a dedicated `SHOPWARE_ENCRYPTION_KEY` for the first time.
+
+```sh
+bin/console system:secret-store:rotate
+```
+
+**If you changed `APP_SECRET`**, load its original 6.6 value into `OLD_APP_SECRET` from your secret manager and pass it only to this command.
 
 ```sh
 SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_APP_SECRET" bin/console system:secret-store:rotate
 ```
 
-If you also need to rotate a different dedicated key on the target, keep the 6.6 `APP_SECRET` unchanged during the import and supply the former dedicated key in `SHOPWARE_PREVIOUS_ENCRYPTION_KEY`.
-Change `APP_SECRET` after the import succeeds with the new dedicated key.
+If you also need to replace an existing dedicated encryption key, make the changes in two stages.
+Keep the 6.6 `APP_SECRET` during import and pass the previous dedicated key as `SHOPWARE_PREVIOUS_ENCRYPTION_KEY`.
+Change `APP_SECRET` only after verifying the import with the new dedicated key.
 
-An unreadable or conflicting credential rolls back the affected batch.
-Resolve the cause and retry with the required keys.
-After success, rerun without previous keys and confirm both counts are zero.
-Keep the old key separately for restoring older backups.
-Verify that a password alone fails and a new code from the existing authenticator succeeds before reopening traffic.
-Rollback after import requires restoring the matching database and key backup.
+### Verify before reopening access
+
+1. Run `bin/console system:secret-store:rotate` again without `SHOPWARE_PREVIOUS_ENCRYPTION_KEY`.
+   The command should report `Re-encrypted 0 secrets.` and `Imported 0 legacy secrets.`
+2. Check that an enrolled user still needs a code after entering their password and can sign in with their existing app.
+3. Restart workers and resume traffic.
+   Keep the old keys in your secret manager, separate from the database backups they protect.
+
+If the command fails, keep traffic paused, correct the reported key or data problem and repeat the import.
+Shopware rolls back the failed batch and keeps completed batches, so it can resume safely.

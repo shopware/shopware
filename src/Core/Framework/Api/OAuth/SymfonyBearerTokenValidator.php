@@ -77,12 +77,7 @@ readonly class SymfonyBearerTokenValidator
         $request->attributes->set('oauth_scopes', $claims->get('scopes'));
 
         if ($userId = $claims->get('sub')) {
-            $issued = $claims->get('iat');
-            if (!$issued instanceof \DateTimeImmutable) {
-                throw OAuthServerException::accessDenied('Missing token issue time');
-            }
-            $this->validateAccessTokenIssuedAt($issued, $userId);
-            $request->attributes->set('oauth_authenticated_at', $issued->getTimestamp());
+            $this->validateAccessTokenIssuedAt($token->claims()->get('iat', 0), $userId);
         }
     }
 

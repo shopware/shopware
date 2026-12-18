@@ -259,6 +259,28 @@ class DataAbstractionLayerException extends HttpException
     }
 
     /**
+     * Like writeTypeIntendError(), but names the record whose write command does not match.
+     *
+     * @param string $path the path of the record in the written payload, e.g. "/0/children/1"
+     * @param array<string, string> $primaryKey the primary key of the record by property name, ids as hex, versions excluded
+     */
+    public static function writeTypeIntendErrorForRecord(
+        EntityDefinition $definition,
+        string $expectedClass,
+        string $actualClass,
+        string $path,
+        array $primaryKey
+    ): WriteTypeIntendException {
+        return new WriteTypeIntendException(
+            $definition,
+            $expectedClass,
+            $actualClass,
+            $path,
+            $primaryKey
+        );
+    }
+
+    /**
      * @param list<string> $remainingEntities
      */
     public static function impossibleWriteOrder(array $remainingEntities): self

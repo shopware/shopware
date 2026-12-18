@@ -43,6 +43,32 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### MCP write results report the operation of every record
+
+The `shopware-entity-upsert` and `shopware-entity-delete` tools now list each written record with the operation the DAL reports for it: `insert`, `update` or `delete`.
+Before, `shopware-entity-upsert` labelled every entry with `upsert`, so a client could not tell a created record from an updated one.
+An entity that a write touches on the side, such as the translation of a product, is listed with its own operation, and an entity with records of different operations appears once per operation.
+MCP clients that read `operation` or compare it with `upsert` must handle `insert` and `update` instead.
+A dry run returns the same list, so a client sees before it writes whether a record is created or updated.
+
+The `shopware-entity-upsert` tool also takes a `mode`, which picks the repository method it writes with.
+`upsert` (the default) keeps creating or updating each record.
+`create` fails when a record of the entity already exists, and `update` fails when one does not exist, nested records of the same entity included, without writing anything.
+Nested records of other entities, such as the tax of a new product, are still created or updated depending on whether they exist.
+A link of a mapping entity, such as `category_tag`, can only be created: `update` fails for it, and `create` succeeds for a link that already exists.
+A link that already exists is reported as `update`.
+When a mode does not match, the error names the record by its index in the payload, its id or primary key and, for a nested record, its path, and lists them in `details`.
+
+`McpToolResponse::formatWriteEvents()` keeps its signature and the `upsert` label, but it is deprecated and triggers a deprecation notice.
+MCP tools that extend `McpToolResponse` call the new `formatWriteResults()` instead, which takes only the written event and reports the operation per record.
+
+### `WriteTypeIntendException` names the record that does not match
+
+When a DAL `create()` or `update()` meets a record that already exists or does not exist, the thrown `WriteTypeIntendException` now names that record.
+The new getters `getEntityName()`, `getExpectedClass()`, `getActualClass()`, `getPath()` and `getPrimaryKey()` return the entity, the expected and actual write command, the path of the record in the payload, such as `/0/children/1`, and its primary key with ids as hex.
+The Admin API error of `FRAMEWORK__WRITE_TYPE_INTEND_ERROR` contains `path` and `primaryKey` in `meta.parameters` as well.
+`DataAbstractionLayerException::writeTypeIntendErrorForRecord()` creates the exception with the record; `writeTypeIntendError()` is unchanged.
+
 ### `SalesChannelApiTestBehaviour` creates its customers without running flows
 
 Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.
@@ -639,6 +665,16 @@ There is no parameter to turn it off, and writes are unchanged.
 Read tools of plugins and apps keep the context without inheritance.
 A plugin tool that extends `McpToolResponse` can read with inheritance by passing its context through `$this->withInheritance()`.
 
+### MCP tools: the privileges declared with `#[McpToolRequires]` are enforced
+
+The MCP tool executor of the Admin API server now checks the privileges a tool declares before it calls the tool.
+This covers `#[McpToolRequires]` of plugin and bundle tools and `<required-privileges>` in the `mcp.xml` of app tools, which were only shown to operators before.
+A call that lacks one of them fails with the error code `missing_privilege` and the privileges in `details.privileges`, and the tool does not run.
+Check that your tool declares every privilege it needs and no privilege it does not need, as an integration whose role lacks a declared privilege can no longer call the tool.
+A privilege that not every call needs can be declared with `whenArgument`, `exceptDryRun` or `recordsArgument`.
+A condition that names an argument the tool method does not have fails the container build.
+See the 6.8 upgrade notes for details.
+
 ### Duplicate input field names inside configuration tabs are deprecated
 
 A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.
@@ -1230,6 +1266,12 @@ Core contributors run `composer admin:generate-public-api` instead of `composer 
 The `listing` mixin, the `term` data property and the `getList()` method of `sw-mail-template-index` are no longer deprecated.
 This reverses their removal announced in 6.7.7.0.
 In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
+
+### SFC migration converts components registered with their options
+
+`codemod:sfc-migration` and `--with=sfc-migration` of `administration:upgrade-extensions` now also convert components registered with an options object, `Component.register('swag-foo', { … })`.
+With `--replace-originals`, `codemod:sfc-migration` replaces such a call with a lazy registration of the `.vue` file, unless the `index.js` runs other code at plugin boot.
+`administration:upgrade-extensions` lists the components it did not convert under "Needs manual work".
 
 ### Modules and routes are part of the public API snapshot
 

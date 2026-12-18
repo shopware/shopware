@@ -1822,6 +1822,8 @@ The string can't carry a summary or error details, and a PHP tool that returns i
 The string helpers `success()`, `error()`, `requirePrivilege()`, `missingPrivilegesError()`, `invalidCriteriaError()`, `decodeJsonOrError()` and `executeWithDryRun()` of `McpToolResponse` are removed.
 Return a `Shopware\Core\Framework\Mcp\Result\McpToolResult` instead, built with the helper of the same name plus `Result`.
 Two helpers drop their `Error` suffix: `invalidCriteriaError()` becomes `invalidCriteriaResult()` and `missingPrivilegesError()` becomes `missingPrivilegesResult()`.
+`formatWriteEvents()` is removed as well.
+Call `formatWriteResults()` instead, which takes only the written event and reports the operation of every record (`insert`, `update` or `delete`) instead of one label for all of them.
 
 ```php
 // Before
@@ -1849,6 +1851,31 @@ App tools are not affected and keep their response format.
 
 The PHPStan rule `McpToolLegacyStringResultRule` (identifier `shopware.mcpToolLegacyStringResult`) moves from `core-rules.neon` to `rules.neon`.
 It reports a `#[McpTool]` method whose native return type is `string`, `?string`, a union containing `string`, `mixed`, or missing.
+
+## MCP tools: the privileges declared with `#[McpToolRequires]` are enforced
+
+The MCP tool executor of the Admin API server now checks the privileges a tool declares before it calls the tool.
+Before, `#[McpToolRequires]` and the `<required-privileges>` of an app tool were only shown to operators.
+A call that lacks one of them fails with the error code `missing_privilege` and the privileges in `details.privileges`, and the tool does not run.
+
+Check that the declaration of your tool lists every privilege it needs, as a privilege that is declared but not needed now blocks the call.
+A tool no longer needs to call `requirePrivilegeResult()` for a privilege it declares.
+
+A privilege that not every call needs is declared on the attribute:
+
+```php
+#[McpToolRequires('media:create')]
+#[McpToolRequires('product:update', whenArgument: 'productId')]
+#[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+```
+
+A condition reads an argument the call leaves out with the PHP default of the `__invoke()` parameter, as the tool receives it.
+So `exceptDryRun` skips the privilege by default only for `bool $dryRun = true`.
+A condition that names an argument the tool method does not have, for example a misspelled `whenArgument`, fails the container build.
+
+App tools are checked against `<required-privileges>` of their `mcp.xml` as well.
+An integration whose role lacks one of them can no longer call the tool.
 
 ## `MediaUploadService::validateExternalUrl()` deprecated
 

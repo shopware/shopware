@@ -4,11 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Mcp\Tool;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Defaults;
-use Shopware\Core\Framework\Api\Context\AdminApiSource;
-use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 
@@ -30,10 +26,7 @@ class SystemConfigReadToolTest extends TestCase
                 return 'name-asc';
             });
 
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
-
-        $tool = new SystemConfigReadTool($configService, $contextProvider);
+        $tool = new SystemConfigReadTool($configService);
         $output = ($tool)('core.listing.defaultSorting');
 
         static::assertFalse($output->isError());
@@ -55,10 +48,7 @@ class SystemConfigReadToolTest extends TestCase
                 ];
             });
 
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
-
-        $tool = new SystemConfigReadTool($configService, $contextProvider);
+        $tool = new SystemConfigReadTool($configService);
         $output = ($tool)('core.listing');
 
         static::assertFalse($output->isError());
@@ -78,10 +68,7 @@ class SystemConfigReadToolTest extends TestCase
                 return 'price-asc';
             });
 
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
-
-        $tool = new SystemConfigReadTool($configService, $contextProvider);
+        $tool = new SystemConfigReadTool($configService);
         $output = ($tool)('core.listing.defaultSorting', $salesChannelId);
 
         static::assertFalse($output->isError());
@@ -97,10 +84,7 @@ class SystemConfigReadToolTest extends TestCase
 
         $configService->expects($this->never())->method('get');
 
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
-
-        $tool = new SystemConfigReadTool($configService, $contextProvider);
+        $tool = new SystemConfigReadTool($configService);
         $output = ($tool)('core');
 
         static::assertFalse($output->isError());
@@ -113,10 +97,7 @@ class SystemConfigReadToolTest extends TestCase
         $configService = static::createStub(SystemConfigService::class);
         $configService->method('get')->willReturn(null);
 
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
-
-        $tool = new SystemConfigReadTool($configService, $contextProvider);
+        $tool = new SystemConfigReadTool($configService);
         $output = ($tool)('core.basicInformation.maintenance');
 
         static::assertFalse($output->isError());
@@ -131,10 +112,7 @@ class SystemConfigReadToolTest extends TestCase
         $configService = static::createStub(SystemConfigService::class);
         $configService->method('getDomain')->willReturn([]);
 
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
-
-        $tool = new SystemConfigReadTool($configService, $contextProvider);
+        $tool = new SystemConfigReadTool($configService);
         $output = ($tool)('core.maintenance');
 
         static::assertFalse($output->isError());
@@ -150,33 +128,9 @@ class SystemConfigReadToolTest extends TestCase
         $configService->method('get')->willReturn(false);
         $configService->method('getDomain')->willReturn(['core.listing.defaultSorting' => 'name-asc']);
 
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
-
-        $tool = new SystemConfigReadTool($configService, $contextProvider);
+        $tool = new SystemConfigReadTool($configService);
 
         static::assertNull(($tool)('core.cart.showDeliveryTime')->summary);
         static::assertNull(($tool)('core.listing')->summary);
-    }
-
-    public function testAclDenied(): void
-    {
-        $source = new AdminApiSource(null, null);
-        $source->setPermissions([]);
-        $context = new Context($source, [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-
-        $configService = $this->createMock(SystemConfigService::class);
-        $configService->expects($this->never())->method('get');
-        $configService->expects($this->never())->method('getDomain');
-
-        $contextProvider = static::createStub(McpContextProvider::class);
-        $contextProvider->method('getContext')->willReturn($context);
-
-        $tool = new SystemConfigReadTool($configService, $contextProvider);
-        $output = ($tool)('core.listing.defaultSorting');
-
-        static::assertTrue($output->isError());
-        static::assertNotNull($output->error);
-        static::assertStringContainsString('system_config:read', $output->error->message);
     }
 }

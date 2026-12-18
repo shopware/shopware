@@ -23,8 +23,8 @@ use Shopware\Core\Framework\Log\Package;
  * It affects the ranking of the tool search only. It is not part of the privilege map that the Admin API and
  * `debug:mcp` expose, because the tool needs no privilege on that entity.
  *
- * IMPORTANT: Like #[McpToolRequires], this attribute is purely informational. It grants nothing at runtime:
- * the DAL keeps checking the ACL of every repository operation the tool performs.
+ * It only documents the decision and grants nothing at runtime: the tool executor has no privilege to check
+ * for the tool, and the DAL keeps checking the ACL of every repository operation the tool performs.
  *
  * @codeCoverageIgnore
  */

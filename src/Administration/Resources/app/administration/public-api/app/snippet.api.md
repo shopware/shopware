@@ -254,11 +254,17 @@ keys
   global.mfa.warning  {name}
   global.mfaPolicy.admin
   global.mfaPolicy.all
+  global.mfaPolicy.audience
+  global.mfaPolicy.emptySelection
   global.mfaPolicy.enroll
   global.mfaPolicy.failed
   global.mfaPolicy.help
   global.mfaPolicy.invalid
   global.mfaPolicy.onboarding
+  global.mfaPolicy.optional
+  global.mfaPolicy.placeholder
+  global.mfaPolicy.roles
+  global.mfaPolicy.selected
   global.mfaPolicy.title
   global.notification-center.deleteModal.textConfirm
   global.notification-center.deleteModal.title

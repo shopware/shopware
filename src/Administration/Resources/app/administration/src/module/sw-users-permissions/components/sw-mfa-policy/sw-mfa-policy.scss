@@ -1,0 +1,11 @@
+.sw-mfa-policy {
+    .mt-radio-group-root {
+        margin-bottom: var(--scale-size-16);
+    }
+
+    &__groups {
+        display: grid;
+        gap: var(--scale-size-16);
+        padding-inline-start: var(--scale-size-24);
+    }
+}

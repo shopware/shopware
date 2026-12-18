@@ -65,8 +65,8 @@ Follow the [upgrade procedure](adr/2026-12-17-local-administration-totp.md#upgra
 
 ### Require local MFA by role
 
-Administrators can require an authenticator for all local users, administrators or selected roles in Users & permissions.
-Any matching rule requires enrollment.
+In Users & permissions, administrators can require an authenticator for all local users or selected groups.
+Selected groups can include all administrators, users with any of the selected roles, or both.
 Enrolled users enter a code at every local password login.
 Enroll before enabling a rule or issue a setup ticket after independently verifying the user.
 

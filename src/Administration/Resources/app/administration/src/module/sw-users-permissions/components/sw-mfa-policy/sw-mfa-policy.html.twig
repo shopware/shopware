@@ -1,5 +1,5 @@
 <mt-card
-    v-if="rows.length || failed"
+    v-if="rules.length || failed"
     position-identifier="sw-local-mfa-policy"
     :title="$t('global.mfaPolicy.title')"
     class="sw-mfa-policy"
@@ -11,15 +11,55 @@
         {{ $t('global.mfaPolicy.failed') }}
     </mt-banner>
     <template v-else>
-        <p>{{ $t('global.mfaPolicy.help') }}</p>
-        <mt-banner variant="info">
+        <mt-radio-group-root
+            v-model="audience"
+            name="sw-mfa-policy-audience"
+            :label="$t('global.mfaPolicy.audience')"
+            :hint="audience === 'optional' ? $t('global.mfaPolicy.help') : null"
+        >
+            <mt-radio-group-list>
+                <mt-radio-group-item
+                    id="sw-mfa-policy-optional"
+                    value="optional"
+                    :label="$t('global.mfaPolicy.optional')"
+                />
+                <mt-radio-group-item
+                    id="sw-mfa-policy-all"
+                    value="all"
+                    :label="$t('global.mfaPolicy.all')"
+                />
+                <mt-radio-group-item
+                    id="sw-mfa-policy-selected"
+                    value="selected"
+                    :label="$t('global.mfaPolicy.selected')"
+                />
+            </mt-radio-group-list>
+        </mt-radio-group-root>
+        <div
+            v-if="audience === 'selected'"
+            class="sw-mfa-policy__groups"
+        >
+            <mt-checkbox
+                v-model="includeAdmins"
+                name="sw-mfa-policy-admin"
+                :label="$t('global.mfaPolicy.admin')"
+            />
+            <mt-select
+                v-model="selectedRoleIds"
+                name="sw-mfa-policy-roles"
+                :label="$t('global.mfaPolicy.roles')"
+                :placeholder="$t('global.mfaPolicy.placeholder')"
+                :options="roles"
+                label-property="name"
+                value-property="scope"
+                enable-multi-selection
+            />
+        </div>
+        <mt-banner
+            v-if="audience !== 'optional'"
+            variant="info"
+        >
             {{ $t('global.mfaPolicy.onboarding') }}
         </mt-banner>
-        <mt-switch
-            v-for="row in rows"
-            :key="row.scope"
-            v-model="row.enabled"
-            :label="row.name || $t('global.mfaPolicy.' + row.scope)"
-        />
     </template>
 </mt-card>

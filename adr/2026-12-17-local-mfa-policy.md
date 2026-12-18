@@ -7,12 +7,22 @@ tags: [authentication, mfa, policy]
 
 ## Context
 
-An administrator can require a second factor for everyone, administrators or specific roles.
+An administrator may want to require a second factor for everyone or limit the requirement to privileged users.
 A person may have multiple roles, use several browsers and already have a password session when a rule is enabled.
 
 ## Decision
 
-Each scope has a single switch.
+In Users & permissions, MFA starts as optional for everyone.
+Administrators can require it for **All users** or **Selected groups**.
+**All users** covers administrators and users without a role.
+For **Selected groups**, check **All administrators**, select one or more roles in a searchable list, or do both.
+Membership in any selected role is enough.
+
+Switching between options keeps the group selection until you save.
+Saving **All users** replaces the group selection.
+To remove the requirement, explicitly choose **No one (MFA is optional)**.
+An empty group selection cannot be saved.
+
 Saving a rule uses the same `user-verified` check as resetting another user's authenticator.
 If any enabled rule matches, the user must enroll an authenticator before they can sign in with a local password.
 Every local password login by an enrolled user requires a new TOTP code, including a login from the same browser after logout.

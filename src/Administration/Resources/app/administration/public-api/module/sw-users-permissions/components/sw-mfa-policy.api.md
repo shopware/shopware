@@ -17,8 +17,14 @@ inject
   userVerificationService  [private]
 
 data
+  audience: any  [private]
   failed: any  [private]
-  rows: any  [private]
+  includeAdmins: any  [private]
+  rules: any  [private]
+  selectedRoleIds: any  [private]
+
+computed
+  roles: Rule[]  [private]
 
 methods
   load(rules: Rule[]): any  [private]

@@ -1,11 +1,17 @@
 {
   "global": {
     "mfaPolicy": {
-      "title": "Require MFA for local logins",
+      "title": "Multi-factor authentication (MFA)",
+      "audience": "Who must use MFA for local logins?",
+      "optional": "No one (MFA is optional)",
       "all": "All users",
-      "admin": "Administrators",
-      "help": "Users covered by any enabled rule must enter an authenticator code at every local login.",
-      "onboarding": "Set up your own authenticator first. Users without one will need a setup ticket. Verify each user, then choose Reset authenticator in the user list.",
+      "selected": "Selected groups",
+      "admin": "All administrators",
+      "roles": "Users with any of these roles",
+      "placeholder": "Search and select roles",
+      "emptySelection": "Include all administrators or select at least one role.",
+      "help": "Users who have set up MFA still enter a code at every local login.",
+      "onboarding": "Ask users to set up MFA before you save. Users who enroll later need a setup ticket. Verify their identity, then choose Reset authenticator in the user list.",
       "enroll": "Your role requires an authenticator. Ask your administrator for a setup ticket before signing in.",
       "failed": "Could not load the MFA rules.",
       "invalid": "Could not save the MFA rules. Set up your own authenticator before requiring MFA for yourself."

@@ -24147,6 +24147,12 @@
         "global.mfaPolicy.all": [
             "app"
         ],
+        "global.mfaPolicy.audience": [
+            "app"
+        ],
+        "global.mfaPolicy.emptySelection": [
+            "app"
+        ],
         "global.mfaPolicy.enroll": [
             "app"
         ],
@@ -24160,6 +24166,18 @@
             "app"
         ],
         "global.mfaPolicy.onboarding": [
+            "app"
+        ],
+        "global.mfaPolicy.optional": [
+            "app"
+        ],
+        "global.mfaPolicy.placeholder": [
+            "app"
+        ],
+        "global.mfaPolicy.roles": [
+            "app"
+        ],
+        "global.mfaPolicy.selected": [
             "app"
         ],
         "global.mfaPolicy.title": [

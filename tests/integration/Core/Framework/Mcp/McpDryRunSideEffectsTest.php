@@ -17,6 +17,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWriteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
@@ -259,9 +260,13 @@ class McpDryRunSideEffectsTest extends TestCase
             $second = $this->product();
             $invalid = ['id' => Uuid::randomHex(), 'name' => 'no price, no tax, no number'];
 
-            $result = $batch->dryRun([$first, $second, $invalid]);
+            try {
+                $batch->dryRun([$first, $second, $invalid]);
+                static::fail('the invalid last record fails the batch');
+            } catch (WriteException) {
+                // rethrown after the rollback, see McpToolResponse::executeWithDryRunResult()
+            }
 
-            static::assertTrue($result->isError(), 'the invalid last record fails the batch');
             static::assertGreaterThan(0, $this->preWriteMessages, 'the pre-write listener ran');
             $this->drainDelayedWork();
             $this->assertNoEffect();
@@ -299,7 +304,11 @@ class McpDryRunSideEffectsTest extends TestCase
     {
         $batch = new BatchTool($this->connection, static::getContainer()->get('product.repository'), $this->context);
 
-        $batch->dryRun([['id' => Uuid::randomHex(), 'name' => 'invalid']]);
+        try {
+            $batch->dryRun([['id' => Uuid::randomHex(), 'name' => 'invalid']]);
+            static::fail('the invalid record fails the dry-run');
+        } catch (WriteException) {
+        }
 
         static::assertFalse(DryRunScope::isActive());
         static::assertFalse($this->context->hasState(Context::DRY_RUN));

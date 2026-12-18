@@ -14,6 +14,7 @@ use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\Compound\DisMaxQuery;
 use OpenSearchDSL\Query\FullText\MultiMatchQuery;
 use OpenSearchDSL\Query\Joining\NestedQuery;
+use OpenSearchDSL\Query\MatchAllQuery;
 use OpenSearchDSL\Query\Specialized\ScriptQuery;
 use OpenSearchDSL\Query\TermLevel\ExistsQuery;
 use OpenSearchDSL\Query\TermLevel\PrefixQuery;
@@ -79,6 +80,8 @@ use Shopware\Elasticsearch\Sort\CountSort;
 #[Package('framework')]
 class CriteriaParser
 {
+    private const CHEAPEST_PRICE_QUERY_MAX_FIELDS = 16;
+
     /**
      * Cache of the (immutable) Groovy script file contents. getScript() is called for every
      * cheapest-price sort/filter/aggregation and translated-field sort, i.e. multiple times per
@@ -438,13 +441,8 @@ class CriteriaParser
     {
         $accessors = $this->getCheapestPriceAccessors($context);
         $rounding = $context->getRounding();
-        $round = $this->useCashRounding($context);
 
-        // With unit conversion factors and cent precision, cash rounding adds no further adjustment.
-        if ($rounding->getDecimals() === 2
-            && (!$round || $rounding->getInterval() === 0.01)
-            && ($context->getCurrencyId() === Defaults::CURRENCY || $context->getCurrencyFactor() === 1.0)
-        ) {
+        if ($this->isSimpleCheapestPrice($context)) {
             $script = $filter === null ? 'cheapest_price_simple.groovy' : 'cheapest_price_simple_filter.groovy';
             $params = ['fields' => array_column($accessors, 'key')];
         } else {
@@ -452,7 +450,7 @@ class CriteriaParser
             $params = [
                 'accessors' => $accessors,
                 'decimals' => 10 ** $rounding->getDecimals(),
-                'round' => $round,
+                'round' => $this->useCashRounding($context),
                 'multiplier' => 100 / ($rounding->getInterval() * 100),
             ];
         }
@@ -462,6 +460,92 @@ class CriteriaParser
             'lang' => 'painless',
             'params' => array_merge($filter ?? [], $params),
         ];
+    }
+
+    private function isSimpleCheapestPrice(Context $context): bool
+    {
+        $rounding = $context->getRounding();
+
+        // With unit conversion factors and cent precision, cash rounding adds no further adjustment.
+        return $rounding->getDecimals() === 2
+            && (!$this->useCashRounding($context) || $rounding->getInterval() === 0.01)
+            && ($context->getCurrencyId() === Defaults::CURRENCY || $context->getCurrencyFactor() === 1.0);
+    }
+
+    private function useCheapestPriceQuery(Context $context): bool
+    {
+        return $this->isSimpleCheapestPrice($context)
+            && \count($this->getCheapestPriceAccessors($context)) <= self::CHEAPEST_PRICE_QUERY_MAX_FIELDS;
+    }
+
+    /**
+     * @param array<string, float|null> $filter
+     */
+    private function getCheapestPriceQuery(Context $context, array $filter): BuilderInterface
+    {
+        $lower = [];
+        $upper = [];
+
+        foreach ($filter as $operator => $value) {
+            if ($value === null) {
+                return new BoolQuery([BoolQuery::MUST_NOT => new MatchAllQuery()]);
+            }
+
+            $cents = round($value * 100);
+            $floor = $cents / 100 > $value ? $cents - 1 : $cents;
+            $ceil = $cents / 100 < $value ? $cents + 1 : $cents;
+
+            $lower[] = match ($operator) {
+                'eq', RangeFilter::GTE => $ceil,
+                RangeFilter::GT => $floor + 1,
+                default => null,
+            };
+            $upper[] = match ($operator) {
+                'eq', RangeFilter::LTE => $floor,
+                RangeFilter::LT => $ceil - 1,
+                default => null,
+            };
+        }
+
+        $lower = array_filter($lower, static fn (?float $cents): bool => $cents !== null);
+        $upper = array_filter($upper, static fn (?float $cents): bool => $cents !== null);
+        $min = $lower === [] ? null : max($lower);
+        $max = $upper === [] ? null : min($upper);
+
+        if ($min === null && $max === null) {
+            return new MatchAllQuery();
+        }
+
+        if ($min !== null && $max !== null && $min > $max) {
+            return new BoolQuery([BoolQuery::MUST_NOT => new MatchAllQuery()]);
+        }
+
+        $range = [];
+        if ($min !== null) {
+            $range[RangeQuery::GTE] = ($min - 0.5) / 100;
+        }
+        if ($max !== null) {
+            $range[RangeQuery::LT] = ($max + 0.5) / 100;
+        }
+
+        $query = new BoolQuery();
+        $query->addParameter('minimum_should_match', 1);
+        $missing = [];
+
+        foreach ($this->getCheapestPriceAccessors($context) as $accessor) {
+            $query->add(new BoolQuery([
+                BoolQuery::FILTER => new RangeQuery($accessor['key'], $range),
+                BoolQuery::MUST_NOT => $missing,
+            ]), BoolQuery::SHOULD);
+
+            $missing[] = new ExistsQuery($accessor['key']);
+        }
+
+        if (($min ?? 0) <= 0 && ($max ?? 0) >= 0) {
+            $query->add(new BoolQuery([BoolQuery::MUST_NOT => $missing]), BoolQuery::SHOULD);
+        }
+
+        return $query;
     }
 
     private function useCashRounding(Context $context): bool
@@ -478,7 +562,7 @@ class CriteriaParser
     }
 
     /**
-     * @return list<array<string, string|float>>
+     * @return list<array{key: string, factor: int|float}>
      */
     private function getCheapestPriceAccessors(Context $context, bool $percentage = false): array
     {
@@ -566,9 +650,13 @@ class CriteriaParser
     private function parseEqualsFilter(EqualsFilter $filter, EntityDefinition $definition, Context $context): BuilderInterface
     {
         if ($this->isCheapestPriceField($filter->getField())) {
-            $script = $this->getCheapestPriceScript($context, [
-                'eq' => $filter->getValue() === null ? null : (float) $filter->getValue(),
-            ]);
+            $parameters = ['eq' => $filter->getValue() === null ? null : (float) $filter->getValue()];
+
+            if ($this->useCheapestPriceQuery($context)) {
+                return $this->getCheapestPriceQuery($context, $parameters);
+            }
+
+            $script = $this->getCheapestPriceScript($context, $parameters);
 
             return new ScriptQuery($script['source'], ['params' => $script['params']]);
         }
@@ -785,6 +873,10 @@ class CriteriaParser
     private function parseRangeFilter(RangeFilter $filter, EntityDefinition $definition, Context $context): BuilderInterface
     {
         if ($this->isCheapestPriceField($filter->getField())) {
+            if ($this->useCheapestPriceQuery($context)) {
+                return $this->getCheapestPriceQuery($context, $this->getRangeParameters($filter));
+            }
+
             $script = $this->getCheapestPriceScript($context, $this->getRangeParameters($filter));
 
             return new ScriptQuery($script['source'], ['params' => $script['params']]);

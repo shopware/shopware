@@ -4,6 +4,8 @@ namespace Shopware\Tests\Unit\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearchDSL\Aggregation\Bucketing\CompositeAggregation;
 use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
+use OpenSearchDSL\Query\Compound\BoolQuery;
+use OpenSearchDSL\Query\Specialized\ScriptQuery;
 use OpenSearchDSL\Sort\FieldSort;
 use OpenSearchDSL\Sort\NestedSort;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -223,6 +225,192 @@ class CriteriaParserTest extends TestCase
         $accessor = (new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([])))->buildAccessor($definition, $field, $context);
 
         static::assertSame($expectedAccessor, $accessor);
+    }
+
+    /**
+     * @param array<mixed> $expected
+     */
+    #[DataProvider('cheapestPriceFilterProvider')]
+    public function testCheapestPriceFilter(Filter $filter, Context $context, array $expected): void
+    {
+        $parser = new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([]));
+
+        $query = $parser->parseFilter($filter, $this->getDefinition(), ProductDefinition::ENTITY_NAME, $context)->toArray();
+
+        static::assertEquals($expected, $query);
+    }
+
+    /**
+     * @return iterable<string, array{Filter, Context, array<mixed>}>
+     */
+    public static function cheapestPriceFilterProvider(): iterable
+    {
+        $price = 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross';
+        $context = Context::createDefaultContext();
+
+        yield 'one price field' => [
+            new RangeFilter('product.cheapestPrice', [RangeFilter::GTE => 10, RangeFilter::LTE => 20]),
+            $context,
+            [
+                'bool' => [
+                    'should' => [
+                        ['bool' => ['filter' => [['range' => [$price => ['gte' => 9.995, 'lt' => 20.005]]]]]],
+                    ],
+                    'minimum_should_match' => 1,
+                ],
+            ],
+        ];
+
+        yield 'products without a price count as 0' => [
+            new RangeFilter('product.cheapestPrice', [RangeFilter::LTE => 20]),
+            $context,
+            [
+                'bool' => [
+                    'should' => [
+                        ['bool' => ['filter' => [['range' => [$price => ['lt' => 20.005]]]]]],
+                        ['bool' => ['must_not' => [['exists' => ['field' => $price]]]]],
+                    ],
+                    'minimum_should_match' => 1,
+                ],
+            ],
+        ];
+
+        $fields = [
+            'cheapest_price_rulevip_currencyfoo_gross',
+            'cheapest_price_rulevip_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
+            'cheapest_price_ruledefault_currencyfoo_gross',
+            'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
+        ];
+        $exists = array_map(static fn (string $field): array => ['exists' => ['field' => $field]], $fields);
+        $range = static fn (string $field): array => ['range' => [$field => ['lt' => 20.005]]];
+
+        yield 'first price field that exists, by rule then currency' => [
+            new RangeFilter('product.cheapestPrice', [RangeFilter::LTE => 20]),
+            new Context(new SystemSource(), ['vip'], 'foo', currencyFactor: 1.0),
+            [
+                'bool' => [
+                    'should' => [
+                        ['bool' => ['filter' => [$range($fields[0])]]],
+                        ['bool' => ['filter' => [$range($fields[1])], 'must_not' => \array_slice($exists, 0, 1)]],
+                        ['bool' => ['filter' => [$range($fields[2])], 'must_not' => \array_slice($exists, 0, 2)]],
+                        ['bool' => ['filter' => [$range($fields[3])], 'must_not' => \array_slice($exists, 0, 3)]],
+                        ['bool' => ['must_not' => $exists]],
+                    ],
+                    'minimum_should_match' => 1,
+                ],
+            ],
+        ];
+
+        $operators = [
+            'gte' => [[RangeFilter::GTE => 10], ['gte' => 9.995], false],
+            'gt' => [[RangeFilter::GT => 10], ['gte' => 10.005], false],
+            'lte' => [[RangeFilter::LTE => 10], ['lt' => 10.005], true],
+            'lt' => [[RangeFilter::LT => 10], ['lt' => 9.995], true],
+            'gte and lt' => [[RangeFilter::GTE => 10, RangeFilter::LT => 20], ['gte' => 9.995, 'lt' => 19.995], false],
+            'gt and lte' => [[RangeFilter::GT => 10, RangeFilter::LTE => 20], ['gte' => 10.005, 'lt' => 20.005], false],
+            'gte 0' => [[RangeFilter::GTE => 0], ['gte' => -0.005], true],
+            'gte below 0' => [[RangeFilter::GTE => -5], ['gte' => -5.005], true],
+            'gt below 0' => [[RangeFilter::GT => -0.01], ['gte' => -0.005], true],
+            'gt 0' => [[RangeFilter::GT => 0], ['gte' => 0.005], false],
+            'lt 0' => [[RangeFilter::LT => 0], ['lt' => -0.005], false],
+            'lte below 0' => [[RangeFilter::LTE => -1], ['lt' => -0.995], false],
+            'gte with float noise below a cent' => [[RangeFilter::GTE => 79.6], ['gte' => 79.595], false],
+            'lte with float noise above a cent' => [[RangeFilter::LTE => 0.1 + 0.2], ['lt' => 0.305], true],
+            'gte rounds up to a cent' => [[RangeFilter::GTE => 10.001], ['gte' => 10.005], false],
+            'gt rounds up to a cent' => [[RangeFilter::GT => 10.009], ['gte' => 10.005], false],
+            'lte rounds down to a cent' => [[RangeFilter::LTE => 10.009], ['lt' => 10.005], true],
+            'lt rounds down to a cent' => [[RangeFilter::LT => 10.001], ['lt' => 10.005], true],
+            'gt with float noise above a cent' => [[RangeFilter::GT => 0.1 + 0.2], ['gte' => 0.305], false],
+            'string values' => [[RangeFilter::GTE => '10', RangeFilter::LTE => '20.5'], ['gte' => 9.995, 'lt' => 20.505], false],
+        ];
+
+        foreach ($operators as $name => [$parameters, $bounds, $withoutPrice]) {
+            yield 'range filter: ' . $name => [
+                new RangeFilter('product.cheapestPrice', $parameters),
+                $context,
+                self::cheapestPriceQuery($bounds, $withoutPrice),
+            ];
+        }
+
+        yield 'equals filter' => [new EqualsFilter('product.cheapestPrice', 9.52), $context, self::cheapestPriceQuery(['gte' => 9.515, 'lt' => 9.525])];
+        yield 'equals filter: 0' => [new EqualsFilter('product.cheapestPrice', 0), $context, self::cheapestPriceQuery(['gte' => -0.005, 'lt' => 0.005], true)];
+        yield 'equals filter with float noise' => [new EqualsFilter('cheapestPrice', 79.6), $context, self::cheapestPriceQuery(['gte' => 79.595, 'lt' => 79.605])];
+
+        $nothing = ['bool' => ['must_not' => [['match_all' => new \stdClass()]]]];
+
+        yield 'equals filter: null matches nothing' => [new EqualsFilter('product.cheapestPrice', null), $context, $nothing];
+        yield 'equals filter: not a whole cent matches nothing' => [new EqualsFilter('product.cheapestPrice', 9.525), $context, $nothing];
+        yield 'range filter: empty range matches nothing' => [new RangeFilter('product.cheapestPrice', [RangeFilter::GTE => 10.001, RangeFilter::LTE => 10.009]), $context, $nothing];
+        yield 'range filter: without bounds matches everything' => [new RangeFilter('product.cheapestPrice', []), $context, ['match_all' => new \stdClass()]];
+
+        $context = Context::createDefaultContext();
+        $context->assign(['taxState' => CartPrice::TAX_STATE_NET]);
+        $context->getRounding()->setInterval(0.05);
+        $context->getRounding()->setRoundForNet(false);
+
+        yield 'net prices without cash rounding' => [
+            new RangeFilter('product.cheapestPrice', [RangeFilter::GTE => 10]),
+            $context,
+            self::cheapestPriceQuery(['gte' => 9.995], false, 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_net'),
+        ];
+    }
+
+    #[DataProvider('cheapestPriceScriptContextProvider')]
+    public function testCheapestPriceFilterKeepsTheScriptWhenPricesNeedConversionOrRounding(Context $context): void
+    {
+        $parser = new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([]));
+
+        foreach ([new RangeFilter('cheapestPrice', [RangeFilter::GTE => 10]), new EqualsFilter('cheapestPrice', 10)] as $filter) {
+            $query = $parser->parseFilter($filter, $this->getDefinition(), ProductDefinition::ENTITY_NAME, $context);
+
+            static::assertInstanceOf(ScriptQuery::class, $query, $filter::class);
+            $params = $query->getParameter('params');
+            static::assertIsArray($params);
+            static::assertSame(10.0, $params[$filter instanceof RangeFilter ? RangeFilter::GTE : 'eq']);
+            static::assertArrayHasKey('accessors', $params);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{Context}>
+     */
+    public static function cheapestPriceScriptContextProvider(): iterable
+    {
+        $context = Context::createDefaultContext();
+        $context->getRounding()->setInterval(0.05);
+
+        yield 'cash rounding to five cents' => [$context];
+
+        yield 'currency factor' => [new Context(new SystemSource(), currencyId: 'foo', currencyFactor: 1.25)];
+
+        $context = Context::createDefaultContext();
+        $context->getRounding()->setDecimals(3);
+
+        yield 'three decimals' => [$context];
+    }
+
+    public function testCheapestPriceFilterUsesTheScriptAboveSixteenPriceFields(): void
+    {
+        $parser = new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([]));
+        $filter = new RangeFilter('cheapestPrice', [RangeFilter::GTE => 10]);
+        $rules = array_map(static fn (int $rule): string => 'rule' . $rule, range(1, 15));
+        $context = Context::createDefaultContext();
+        $context->setRuleIds($rules);
+
+        $query = $parser->parseFilter($filter, $this->getDefinition(), ProductDefinition::ENTITY_NAME, $context);
+
+        static::assertInstanceOf(BoolQuery::class, $query);
+        static::assertCount(16, $query->getQueries(BoolQuery::SHOULD));
+
+        $context->setRuleIds([...$rules, 'rule16']);
+
+        $query = $parser->parseFilter($filter, $this->getDefinition(), ProductDefinition::ENTITY_NAME, $context);
+
+        static::assertInstanceOf(ScriptQuery::class, $query);
+        $params = $query->getParameter('params');
+        static::assertIsArray($params);
+        static::assertIsArray($params['fields']);
+        static::assertCount(17, $params['fields']);
     }
 
     public function testCheapestPriceStatsUseTheSameRulePriorityAsSorting(): void
@@ -1251,30 +1439,12 @@ EOT,
 
         yield 'equals filter: cheapestPrice' => [
             new EqualsFilter('cheapestPrice', 9.52),
-            [
-                'script' => [
-                    'script' => [
-                        'params' => [
-                            'eq' => 9.52,
-                            'fields' => ['cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross'],
-                        ],
-                    ],
-                ],
-            ],
+            self::cheapestPriceQuery(['gte' => 9.515, 'lt' => 9.525]),
         ];
 
         yield 'range filter: cheapestPrice' => [
             new RangeFilter('cheapestPrice', [RangeFilter::GTE => 10]),
-            [
-                'script' => [
-                    'script' => [
-                        'params' => [
-                            RangeFilter::GTE => 10,
-                            'fields' => ['cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross'],
-                        ],
-                    ],
-                ],
-            ],
+            self::cheapestPriceQuery(['gte' => 9.995]),
         ];
 
         yield 'range filter: cheapestPrice price/list price percentage' => [
@@ -1599,6 +1769,25 @@ if (params[\'order\'] == \'asc\') {
 
 return Double.MIN_VALUE;
 ';
+    }
+
+    /**
+     * @param array<string, float> $bounds
+     *
+     * @return array<string, mixed>
+     */
+    private static function cheapestPriceQuery(
+        array $bounds,
+        bool $withoutPrice = false,
+        string $field = 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross'
+    ): array {
+        $should = [['bool' => ['filter' => [['range' => [$field => $bounds]]]]]];
+
+        if ($withoutPrice) {
+            $should[] = ['bool' => ['must_not' => [['exists' => ['field' => $field]]]]];
+        }
+
+        return ['bool' => ['should' => $should, 'minimum_should_match' => 1]];
     }
 
     /**

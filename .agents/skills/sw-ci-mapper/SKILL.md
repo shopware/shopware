@@ -180,6 +180,7 @@ Then render the pages again.
 ## Publishing
 
 The inventory lives in Confluence, as one page tree under a single parent page the owners name.
+The audit results live in a second tree next to it, so that a reader who acts on them does not have to walk through the inventory.
 The default result of a run is a draft: the Markdown files and the images of their diagrams, handed to the owners of the pipeline, who push them to Confluence.
 Never make a pull request depend on the inventory, and never run the mapping as part of one.
 
@@ -191,28 +192,33 @@ Publish yourself only when the user asks for it and the session can write to Con
    Writing needs two permissions: the session may call the write operations, and the connection to Confluence was granted write access.
    When a write is refused for a missing scope, the user has to connect the connector again and accept the write access, changing the setting of the session is not enough.
    Never delete a page, an attachment or any other content, report what is left over instead.
-3. Write only under the inventory parent page, "CI pipeline inventory" unless the owners name another.
-   The tree has three levels, and only the parent page says "inventory":
+3. Write only under the two parent pages, "CI pipeline inventory" and "CI pipeline audit" unless the owners name others.
+   The inventory tree has three levels, the audit tree has two, and only the parent pages say "inventory" and "audit":
 
    ```text
+   CI pipeline audit
+   ├── shopware/shopware, 6.7.x: Audit results
+   ├── shopware/shopware, trunk: Audit results
+   └── shopware/SwagCommercial, trunk: Audit results
    CI pipeline inventory
-   ├── shopware/shopware, trunk: Overview
-   │   ├── shopware/shopware, trunk: Audit results
-   │   ├── shopware/shopware, trunk: Workflows
-   │   ├── shopware/shopware, trunk: Jobs
-   │   └── shopware/shopware, trunk: Actions
    ├── shopware/shopware, 6.7.x: Overview
+   ├── shopware/shopware, trunk: Overview
+   │   ├── shopware/shopware, trunk: Actions
+   │   ├── shopware/shopware, trunk: Jobs
+   │   └── shopware/shopware, trunk: Workflows
    └── shopware/SwagCommercial, trunk: Overview
    ```
 
-   One overview page per target, a target being one branch of a repository, with its audit results, workflows, jobs and actions pages as sub-pages.
+   One overview page per target, a target being one branch of a repository, with its actions, jobs and workflows pages as sub-pages.
+   The audit results page of a target sits directly under "CI pipeline audit".
+   Keep the pages of every level in alphabetical order of their titles, without regard to case: Confluence puts a new page last, so move it to its place after creating it.
    There is no page per repository: the titles sort the targets of one repository together.
    The comparison page sits directly under the parent page.
    The title of a page is the first line of its Markdown file, which comes from `title` in the notes: write it as `<owner>/<repository>, <branch>`.
    The script adds `: Overview`, `: Audit results`, `: Workflows`, `: Jobs` and `: Actions`.
    A sub-page repeats the title of its target because Confluence allows a title only once per space.
    Update a page that exists, create it otherwise, and keep the titles stable so the next run finds them.
-   Never create, move or edit a page outside that tree.
+   Never create, move or edit a page outside those two trees.
 4. Put the commit and the date at the top of each page.
 5. Publish each page in three moves, the script writes the body Confluence accepts:
    - Create the page with its title and a one-line body, or find the existing one, and note its content id.
@@ -249,6 +255,7 @@ Publish yourself only when the user asks for it and the session can write to Con
    The next review starts from them.
 7. Check the restrictions of each page.
    A page must not be readable by more people than the repository it describes.
+   Restrict every page of a private target itself, sub-pages and the audit results page included: a restriction on the overview page does not show on the pages below it, and the audit results page is not below it.
 
 ## Boundaries
 

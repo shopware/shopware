@@ -630,10 +630,11 @@ export function renderOverviewPage(inventory: Inventory, notes: Notes): string {
         '',
         'Sub-pages:',
         '',
-        '- Audit results: what the audit turned up that someone should act on.',
-        '- Workflows: every workflow by group, with its purpose, triggers, last run and jobs.',
-        '- Jobs: every job with what it does, after an index of all jobs.',
         '- Actions: every composite action of the repository with the jobs that use it, and the actions from outside that are not pinned to a commit or used at several versions.',
+        '- Jobs: every job with what it does, after an index of all jobs.',
+        '- Workflows: every workflow by group, with its purpose, triggers, last run and jobs.',
+        '',
+        'What the audit turned up that someone should act on is on the audit results page of this target, under "CI pipeline audit".',
         '',
         ...renderActors(inventory, notes),
         ...renderDownstreamDependency(inventory, notes),
@@ -885,6 +886,14 @@ export function renderActionsPage(inventory: Inventory, notes: Notes): string {
         .sort(([left], [right]) => left.localeCompare(right));
     const refsOf = (entries: ActionUse[]): string[] => [...new Set(entries.map((entry) => entry.ref))].sort();
     const usersOf = (entries: ActionUse[]): string[] => [...new Set(entries.map((entry) => entry.user))].sort();
+    // A job also uses an action of the repository from a checkout in a subdirectory, or by its outside address.
+    const repository = notes.title.split(',')[0];
+    const ownUses = (path: string): ActionUse[] =>
+        [...uses.entries()]
+            .filter(
+                ([name]) => name === `${repository}/${path}` || (name.startsWith('./') && `/${name}`.endsWith(`/${path}`)),
+            )
+            .flatMap(([, entries]) => entries);
     const label = (name: string, ref: string): string =>
         isCommitHash(ref) ? (versionLabel(inventory.versions?.[`${name}@${ref}`]) ?? ref.slice(0, 7)) : ref;
     /** The versions of an action with the number of places each is used at, the most used first. */
@@ -943,7 +952,7 @@ export function renderActionsPage(inventory: Inventory, notes: Notes): string {
     ];
 
     for (const action of inventory.actions) {
-        const users = usersOf(uses.get(`./${action.path}`) ?? []);
+        const users = usersOf(ownUses(action.path));
         const flow = notes.actionFlows?.[action.path];
 
         lines.push(`### ${action.name} (\`${action.path}\`)`, '');

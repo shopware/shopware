@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp\Scenario;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
+use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
@@ -73,7 +74,7 @@ abstract class McpScenarioTestCase extends TestCase
 
         $this->entitySearchTool = new EntitySearchTool($registry, $criteriaBuilder, $contextProvider, $encoder, $criteriaValidator);
         $this->entityAggregateTool = new EntityAggregateTool($registry, $criteriaBuilder, $contextProvider, $criteriaValidator);
-        $this->entitySchemaTool = new EntitySchemaTool($registry);
+        $this->entitySchemaTool = new EntitySchemaTool($registry, $container->get(FieldConstraintResolver::class), $contextProvider);
         $this->entityReadTool = new EntityReadTool($registry, $criteriaBuilder, $contextProvider, $encoder, $criteriaValidator);
 
         $connection = $container->get(Connection::class);

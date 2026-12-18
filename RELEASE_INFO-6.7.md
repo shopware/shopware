@@ -518,6 +518,7 @@ If you customised your Google body template, replace `product.calculatedPrices.l
 When a product export has "Generate via scheduler" enabled and its feed file does not exist yet, the feed URL no longer generates the export inside the request.
 It responds with `404` and the error code `CONTENT__PRODUCT_EXPORT_NOT_GENERATED` until the scheduled task has generated the file.
 Make sure that the scheduled tasks and the message queue run, or run `bin/console product-export:generate --force <storefront-sales-channel-id> <product-export-id>` once after you create such an export.
+The scheduled task now also generates these exports when their storefront sales channel is inactive.
 Changing such an export no longer deletes its feed file, unless you change its file name or access key.
 The feed URL serves the previous file until the scheduled task has generated the new one.
 Exports with the interval "Live" are still generated on every request.

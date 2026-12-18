@@ -120,6 +120,32 @@ class ProductExportGenerateTaskHandlerTest extends TestCase
         static::assertInstanceOf(\DateTimeInterface::class, $newExport->getGeneratedAt());
     }
 
+    public function testGeneratesTheExportOfAnInactiveStorefront(): void
+    {
+        $this->createProductStream();
+        $exportId = $this->createTestEntity(null, 10, 'InactiveStorefrontTestexport.csv', true, $this->createProductComparisonSalesChannel());
+
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE `sales_channel` SET `active` = 0 WHERE `id` = :id',
+            ['id' => Uuid::fromHexToBytes($this->getSalesChannelDomain()->getSalesChannelId())]
+        );
+
+        $this->clearQueue();
+        $this->getTaskHandler()->run();
+
+        $client = $this->getBrowser();
+        $client->request('POST', '/api/_action/message-queue/consume', ['receiver' => 'async']);
+
+        static::assertSame(200, $client->getResponse()->getStatusCode());
+
+        $filePath = \sprintf('%s/%s', static::getContainer()->getParameter('product_export.directory'), 'InactiveStorefrontTestexport.csv');
+        static::assertTrue($this->fileSystem->fileExists($filePath));
+
+        $newExport = $this->productExportRepository->search(new Criteria([$exportId]), $this->context)->getEntities()->first();
+        static::assertNotNull($newExport);
+        static::assertInstanceOf(\DateTimeInterface::class, $newExport->getGeneratedAt());
+    }
+
     protected function createSecondStorefrontSalesChannel(): void
     {
         /** @var EntityRepository<SalesChannelCollection> $salesChannelRepository */
@@ -176,6 +202,30 @@ class ProductExportGenerateTaskHandlerTest extends TestCase
         return $id;
     }
 
+    private function createProductComparisonSalesChannel(): string
+    {
+        /** @var EntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = static::getContainer()->get('sales_channel.repository');
+
+        $id = Uuid::randomHex();
+        $salesChannelRepository->create([[
+            'id' => $id,
+            'accessKey' => $id,
+            'name' => 'Product comparison',
+            'typeId' => Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON,
+            'customerGroupId' => TestDefaults::FALLBACK_CUSTOMER_GROUP,
+            'currencyId' => Defaults::CURRENCY,
+            'languageId' => Defaults::LANGUAGE_SYSTEM,
+            'languages' => [['id' => Defaults::LANGUAGE_SYSTEM]],
+            'paymentMethodId' => $this->getValidPaymentMethodId(),
+            'shippingMethodId' => $this->getValidShippingMethodId(),
+            'navigationCategoryId' => $this->getValidCategoryId(),
+            'countryId' => $this->getValidCountryId(),
+        ]], $this->context);
+
+        return $id;
+    }
+
     private function getSalesChannelDomain(): SalesChannelDomainEntity
     {
         /** @var EntityRepository<SalesChannelDomainCollection> $repository */
@@ -196,7 +246,7 @@ class ProductExportGenerateTaskHandlerTest extends TestCase
         return $this->getSalesChannelDomain()->getId();
     }
 
-    private function createTestEntity(?\DateTimeInterface $generatedAt = null, int $interval = 0, string $filename = 'Testexport.csv', bool $generateByCronjob = true): string
+    private function createTestEntity(?\DateTimeInterface $generatedAt = null, int $interval = 0, string $filename = 'Testexport.csv', bool $generateByCronjob = true, ?string $salesChannelId = null): string
     {
         $id = Uuid::randomHex();
         $this->productExportRepository->upsert([
@@ -211,7 +261,7 @@ class ProductExportGenerateTaskHandlerTest extends TestCase
                 'bodyTemplate' => '{{ product.name }}',
                 'productStreamId' => '137b079935714281ba80b40f83f8d7eb',
                 'storefrontSalesChannelId' => $this->getSalesChannelDomain()->getSalesChannelId(),
-                'salesChannelId' => $this->getSalesChannelId(),
+                'salesChannelId' => $salesChannelId ?? $this->getSalesChannelId(),
                 'salesChannelDomainId' => $this->getSalesChannelDomainId(),
                 'generatedAt' => $generatedAt,
                 'generateByCronjob' => $generateByCronjob,

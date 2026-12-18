@@ -187,6 +187,8 @@ export default {
             // File name of a URL upload, including the extension entered in the URL form.
             // Only applies to the `preview` of that upload, a URL passed as `source` is resolved from the URL itself.
             urlUploadFileName: '',
+            // The browser could not load a frame of the selected video, so it falls back to the file icon.
+            videoPreviewFailed: false,
             isDragActive: false,
             defaultFolderId: null,
             isUploadUrlFeatureEnabled: Shopware.Store.get('context').app.config?.settings?.enableUrlFeature ?? false,
@@ -255,7 +257,22 @@ export default {
         },
 
         /**
-         * Files without an image preview are shown as a file icon.
+         * A video is shown like an image, with its cover or first frame. That needs a format the browser plays
+         * and a file to load it from: a stored media entity or a picked file, but not a URL.
+         */
+        hasVideoPreview() {
+            const file = this.previewFile;
+            const mimeType = this.previewMimeType;
+
+            if (this.videoPreviewFailed || !mimeType.startsWith('video/') || !isPlayableMediaFormat(mimeType)) {
+                return false;
+            }
+
+            return file instanceof File || !!file?.url;
+        },
+
+        /**
+         * Files without an image or video preview are shown as a file icon.
          */
         showFileIcon() {
             const file = this.previewFile;
@@ -264,7 +281,7 @@ export default {
                 return false;
             }
 
-            return !this.previewMimeType.startsWith('image/');
+            return !this.previewMimeType.startsWith('image/') && !this.hasVideoPreview;
         },
 
         /**
@@ -334,6 +351,10 @@ export default {
             if (newValue) {
                 this.isDragActive = false;
             }
+        },
+
+        previewFile() {
+            this.videoPreviewFailed = false;
         },
     },
 

@@ -186,9 +186,9 @@ Use the Meteor radio group instead:
 ```
 
 Each item needs an `id` that is unique on the page.
-Options with a description become `mt-radio-group-card-item`s with a `description` prop.
+Fields with `block` become `mt-radio-group-card-item`s, and so do options with a `description` or `helpText`, which the card item shows as its `description`.
 Options with custom content, which `sw-radio-field` rendered from its `custom-field-*` slots, become `mt-radio-group-custom-item`s, which render their default slot as the option.
-`bordered` and `block` have no equivalent, and overrides of the `sw_radio_field*` and `sw_radio_panel*` Twig blocks no longer apply.
+`bordered`, `required` and the inheritance props have no equivalent, and overrides of the `sw_radio_field*` and `sw_radio_panel*` Twig blocks no longer apply.
 
 `sw-boolean-radio-group` becomes a root with two items whose values are `true` and `false`.
 Each `sw-radio-panel` becomes an `mt-radio-group-card-item`, and the panels that share a `v-model` become one root.
@@ -200,9 +200,10 @@ The `sw-deprecation-rules/no-sw-radio-field-usage` ESLint rule of the Administra
 bin/console administration:check-extensions -- --only=MyPlugin --fix
 ```
 
-Bordered fields get `mt-radio-group-card-item`s, all others `mt-radio-group-item`s.
-Usages with slot content, dynamic bindings or a bound `bordered`, and usages in a loop or a scoped slot like a data grid cell, are only reported and have to be migrated manually.
+Fields with `block` get `mt-radio-group-card-item`s, all others `mt-radio-group-item`s.
+Usages with slot content, dynamic bindings, a bound `block` or inheritance props, and usages in a loop or a scoped slot like a data grid cell, are only reported and have to be migrated manually.
 Check the `TODO Codemod` comment the rule adds above each converted usage.
+It names the props and option fields the converted markup no longer renders.
 
 ## Legacy document components removed
 

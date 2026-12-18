@@ -1028,7 +1028,7 @@ The converted markup needs Shopware 6.7.18 or later, so keep `sw-radio-field` wh
 bin/console administration:check-extensions -- --only=MyPlugin --fix
 ```
 
-Usages with slot content, dynamic bindings or a bound `bordered`, and usages in a loop or a scoped slot like a data grid cell, are only reported and have to be migrated manually.
+Usages with slot content, dynamic bindings, a bound `block` or inheritance props, and usages in a loop or a scoped slot like a data grid cell, are only reported and have to be migrated manually.
 `sw-boolean-radio-group` and `sw-radio-panel` have no automatic migration.
 
 ### Snippet keys are part of the public API snapshot

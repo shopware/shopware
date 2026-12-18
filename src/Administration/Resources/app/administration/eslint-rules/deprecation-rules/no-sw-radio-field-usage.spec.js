@@ -12,7 +12,10 @@ const ruleTester = new RuleTester({
     },
 });
 
-const TODO = '<!-- TODO Codemod: Converted from sw-radio-field - please check if everything works correctly -->';
+const TODO =
+    '<!-- TODO Codemod: Converted from sw-radio-field - please check if everything works correctly. option.description and option.helpText are not rendered, use mt-radio-group-card-item and its description prop for them -->';
+const CARD_TODO =
+    '<!-- TODO Codemod: Converted from sw-radio-field - please check if everything works correctly. option.helpText is not rendered -->';
 const MIGRATE_MESSAGE =
     '"sw-radio-field" is deprecated and will be removed in 6.9. Please use "mt-radio-group-root" instead.';
 
@@ -40,14 +43,13 @@ ruleTester.run('no-sw-radio-field-usage', rule, {
     ],
     invalid: [
         {
-            name: 'converts a field with one root attribute',
+            name: 'converts a field to plain items, whose TODO names the option fields they do not render',
             filename: 'sw-foo.html.twig',
             code: `
 <template>
     <sw-radio-field
         v-model:value="selected"
         :options="options"
-        block
     />
 </template>`,
             output: `
@@ -69,7 +71,7 @@ ruleTester.run('no-sw-radio-field-usage', rule, {
             errors: [{ message: MIGRATE_MESSAGE }],
         },
         {
-            name: 'maps value, update event and description and keeps the other attributes',
+            name: 'maps value, update event and description, drops identification and keeps the other attributes',
             filename: 'sw-foo.html.twig',
             code: `
 <template>
@@ -77,6 +79,7 @@ ruleTester.run('no-sw-radio-field-usage', rule, {
         <sw-radio-field
             v-if="isVisible"
             class="sw-foo__radio"
+            identification="foo"
             :label="$t('sw-foo.label')"
             :value="selected"
             :options="getOptions()"
@@ -113,15 +116,15 @@ ruleTester.run('no-sw-radio-field-usage', rule, {
             errors: [{ message: MIGRATE_MESSAGE }],
         },
         {
-            name: 'renders card items with descriptions for bordered fields',
+            name: 'renders card items with descriptions for block fields',
             filename: 'sw-foo.vue',
             code: `
 <template>
-    <sw-radio-field v-model:value="selected" bordered :options="options" description="Pick one" />
+    <sw-radio-field v-model:value="selected" block :options="options" description="Pick one" />
 </template>`,
             output: `
 <template>
-    ${TODO}
+    ${CARD_TODO}
     <mt-radio-group-root
         v-model="selected"
         hint="Pick one"
@@ -135,6 +138,38 @@ ruleTester.run('no-sw-radio-field-usage', rule, {
                 :label="option.name"
                 :disabled="option.disabled"
                 :description="option.description"
+            />
+        </mt-radio-group-list>
+    </mt-radio-group-root>
+</template>`,
+            errors: [{ message: MIGRATE_MESSAGE }],
+        },
+        {
+            name: 'drops the props without an equivalent and names them in the TODO',
+            filename: 'sw-foo.html.twig',
+            code: `
+<template>
+    <sw-radio-field
+        v-model:value="selected"
+        bordered
+        required
+        :ai-badge="hasAiBadge"
+        :is-invalid="isInvalid"
+        :options="options"
+    />
+</template>`,
+            output: `
+<template>
+    <!-- TODO Codemod: Converted from sw-radio-field - please check if everything works correctly. Removed props without replacement: bordered, required, aiBadge, isInvalid. option.description and option.helpText are not rendered, use mt-radio-group-card-item and its description prop for them -->
+    <mt-radio-group-root v-model="selected">
+        <mt-radio-group-list>
+            <mt-radio-group-item
+                v-for="(option, index) in options"
+                :id="\`sw-foo__radio-1-\${index}\`"
+                :key="index"
+                :value="option.value"
+                :label="option.name"
+                :disabled="option.disabled"
             />
         </mt-radio-group-list>
     </mt-radio-group-root>
@@ -200,21 +235,44 @@ ruleTester.run('no-sw-radio-field-usage', rule, {
             ],
         },
         {
-            name: 'reports a bound bordered prop without a fix',
+            name: 'reports a bound block prop without a fix',
             filename: 'test.html.twig',
             code: `
 <template>
-    <sw-radio-field v-model:value="selected" :bordered="isBordered" :options="options" />
+    <sw-radio-field v-model:value="selected" :block="isBlock" :options="options" />
 </template>`,
             output: null,
             errors: [
                 {
                     message: manualMessage(
-                        'a bound "bordered" cannot pick between "mt-radio-group-item" and "mt-radio-group-card-item"',
+                        'a bound "block" cannot pick between "mt-radio-group-item" and "mt-radio-group-card-item"',
                     ),
                 },
             ],
         },
+        ...[
+            'is-inherited',
+            ':is-inheritance-field="isInheritanceField"',
+            'disable-inheritance-toggle',
+            ':map-inheritance="inheritance"',
+            '@inheritance-restore="onRestore"',
+            '@inheritance-remove="onRemove"',
+        ].map((attribute) => ({
+            name: `reports the inheritance attribute ${attribute} without a fix`,
+            filename: 'test.html.twig',
+            code: `
+<template>
+    <sw-radio-field v-model:value="selected" ${attribute} :options="options" />
+</template>`,
+            output: null,
+            errors: [
+                {
+                    message: manualMessage(
+                        'it uses inheritance props or events, which "mt-radio-group-root" does not support',
+                    ),
+                },
+            ],
+        })),
         {
             name: 'reports a usage inside a loop without a fix',
             filename: 'test.html.twig',

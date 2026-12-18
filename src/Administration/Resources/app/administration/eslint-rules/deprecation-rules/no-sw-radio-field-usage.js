@@ -3,21 +3,39 @@
  *
  * Migrates the deprecated `sw-radio-field` component to `mt-radio-group-root` with an item per option.
  *
- * `bordered` fields get `mt-radio-group-card-item`s, the others `mt-radio-group-item`s.
+ * `block` fields get `mt-radio-group-card-item`s, the others `mt-radio-group-item`s.
  * Usages without an automatic equivalent (slot content, dynamic bindings, unbound or missing `options`, bound
- * `bordered`, usages in a loop or a scoped slot) are reported without a fix and stay `sw-radio-field` until they are
- * migrated manually.
+ * `block`, inheritance, usages in a loop or a scoped slot) are reported without a fix and stay `sw-radio-field` until
+ * they are migrated manually.
  */
 
 const OLD_COMPONENT = 'sw-radio-field';
 const NEW_COMPONENT = 'mt-radio-group-root';
 const INDENT = '    ';
 
+// Props of sw-radio-field and sw-base-field without an equivalent in mt-radio-group-root, keyed by their normalized name
+const REMOVED_PROPS = {
+    bordered: 'bordered',
+    required: 'required',
+    aibadge: 'aiBadge',
+    isinvalid: 'isInvalid',
+};
+
+const INHERITANCE_ATTRIBUTES = [
+    'isinherited',
+    'isinheritancefield',
+    'disableinheritancetoggle',
+    'mapinheritance',
+    'inheritancerestore',
+    'inheritanceremove',
+];
+
 const REASONS = {
     slotContent: 'it passes slot content, which has no place in the new item components',
     dynamicBinding: 'dynamic bindings (v-bind="..." or :[...]) cannot be mapped to the new props',
     options: 'it has no bound "options" to render the items from',
-    bordered: 'a bound "bordered" cannot pick between "mt-radio-group-item" and "mt-radio-group-card-item"',
+    block: 'a bound "block" cannot pick between "mt-radio-group-item" and "mt-radio-group-card-item"',
+    inheritance: `it uses inheritance props or events, which "${NEW_COMPONENT}" does not support`,
     repeated: 'it is rendered in a loop or a scoped slot, where the ids of its items would repeat',
 };
 
@@ -69,8 +87,9 @@ function idBase(filename) {
 function analyze(sourceCode, node) {
     const reasons = new Set();
     const rootAttributes = [];
+    const removedProps = [];
     let options = null;
-    let bordered = false;
+    let block = false;
 
     if (sourceCode.text.slice(node.startTag.range[1], node.endTag?.range[0] ?? node.startTag.range[1]).trim()) {
         reasons.add(REASONS.slotContent);
@@ -94,14 +113,24 @@ function analyze(sourceCode, node) {
         }
 
         if (name === 'block') {
+            if (directive) {
+                reasons.add(REASONS.block);
+            }
+            block = true;
             return;
         }
 
-        if (name === 'bordered') {
-            if (directive) {
-                reasons.add(REASONS.bordered);
-            }
-            bordered = true;
+        if (REMOVED_PROPS[name]) {
+            removedProps.push(REMOVED_PROPS[name]);
+            return;
+        }
+
+        if (INHERITANCE_ATTRIBUTES.includes(name)) {
+            reasons.add(REASONS.inheritance);
+            return;
+        }
+
+        if (name === 'identification') {
             return;
         }
 
@@ -136,11 +165,26 @@ function analyze(sourceCode, node) {
         reasons.add(REASONS.repeated);
     }
 
-    return { reasons: [...reasons], rootAttributes, options, bordered };
+    return { reasons: [...reasons], rootAttributes, removedProps, options, block };
 }
 
-function renderReplacement({ rootAttributes, options, bordered }, id, indentation) {
-    const item = bordered ? 'mt-radio-group-card-item' : 'mt-radio-group-item';
+function todoComment({ removedProps, block }) {
+    let comment = `TODO Codemod: Converted from ${OLD_COMPONENT} - please check if everything works correctly`;
+
+    if (removedProps.length > 0) {
+        comment += `. Removed props without replacement: ${removedProps.join(', ')}`;
+    }
+
+    comment += block
+        ? '. option.helpText is not rendered'
+        : '. option.description and option.helpText are not rendered, use mt-radio-group-card-item and its description prop for them';
+
+    return `<!-- ${comment} -->`;
+}
+
+function renderReplacement(migration, id, indentation) {
+    const { rootAttributes, options, block } = migration;
+    const item = block ? 'mt-radio-group-card-item' : 'mt-radio-group-item';
     const itemIndentation = `${indentation}${INDENT}${INDENT}`;
     const itemAttributes = [
         `v-for="(option, index) in ${options}"`,
@@ -149,7 +193,7 @@ function renderReplacement({ rootAttributes, options, bordered }, id, indentatio
         ':value="option.value"',
         ':label="option.name"',
         ':disabled="option.disabled"',
-        ...(bordered ? [':description="option.description"'] : []),
+        ...(block ? [':description="option.description"'] : []),
     ];
     const rootOpening =
         rootAttributes.length > 1
@@ -157,7 +201,7 @@ function renderReplacement({ rootAttributes, options, bordered }, id, indentatio
             : `<${[NEW_COMPONENT, ...rootAttributes].join(' ')}>`;
 
     return [
-        `<!-- TODO Codemod: Converted from ${OLD_COMPONENT} - please check if everything works correctly -->`,
+        todoComment(migration),
         `${indentation}${rootOpening}`,
         `${indentation}${INDENT}<mt-radio-group-list>`,
         `${itemIndentation}<${item}`,

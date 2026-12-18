@@ -89,6 +89,9 @@ Map each of them as a target of its own, they are private, so the boundaries bel
    - `externalActions`: what each action from outside does, in one sentence, keyed by the action without its version.
      Read the `description` of its `action.yml` instead of guessing from the name, and say what it is used for here when that is narrower.
      An action whose file cannot be found is a finding: the job that uses it fails.
+   - `workflowFlows`: a decision diagram for a workflow that decides itself which of its jobs run, keyed by workflow file, written like the `flows` of a job.
+     The script already draws how the jobs of a workflow follow each other, with a dotted arrow to a job that only runs under a condition.
+     Write a flow only when the conditions say more than that order: read the `if` of each job and say in plain words when it runs and when it is skipped.
    - `actionFlows`: a decision diagram for a composite action of the repository that holds logic of its own, keyed by its path, written like the `flows` of a job.
      An action that only wraps a tool gets none.
    - `shortcuts`: for each job output that lets a workflow skip jobs, the words that complete "A pull request that ...", keyed by the output name, such as `docs_only`.
@@ -119,6 +122,7 @@ Map each of them as a target of its own, they are private, so the boundaries bel
      It stays short: a detail goes to a sub-page, and a relation is shown as a diagram, not as a table.
    - `<target>-audit.md`, the audit results: a page of its own, because it is what a reader acts on, with one section per result.
    - `<target>-workflows.md`, the workflows inventory: every workflow by group with its purpose, triggers, path filters, last run and jobs.
+     A workflow with several jobs has a diagram of how they follow each other, or of its decision when the notes have one.
    - `<target>-jobs.md`, the jobs inventory: an index with one row per job name, then every job once with its description and the condition it runs under.
      A condition longer than 300 characters is not printed, the page points at the workflow file.
    - `<target>-actions.md`, the actions inventory: every composite action of the repository with the jobs that use it, with its decision diagram when it has one, and every action from outside with what it does, its version and its users, those of the organisation apart from the third parties.

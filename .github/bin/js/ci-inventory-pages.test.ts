@@ -11,6 +11,7 @@ import {
     renderConfluencePage,
     splitConfluencePage,
     renderAuditPage,
+    renderJobGraph,
     renderJobsPage,
     renderMoments,
     renderOverviewPage,
@@ -814,4 +815,43 @@ test('styleDiagram also draws a decision written without quotes as a hexagon', (
         styleDiagram('flowchart TD\n    start([Opened]) --> has{Has a label?}\n    has -- yes --> done[Done]'),
         'flowchart TD\n    start([Opened]) --> has{{Has a label?}}\n    has -- yes --> done[Done]\n    classDef decision fill:#fff7d6,stroke:#7f5f01\n    class has decision',
     );
+});
+
+test('renderJobGraph draws the jobs in the order of their needs, with a dotted arrow to a conditional job', () => {
+    const workflow = parseWorkflow(
+        'php.yml',
+        "on: pull_request\njobs:\n  changes:\n    steps: []\n  unit:\n    needs: changes\n    if: needs.changes.outputs.docs_only != 'true'\n    steps: []\n  check:\n    needs: [unit]\n    uses: ./.github/workflows/gate.yml\n",
+    );
+
+    assert.deepEqual(renderJobGraph(workflow), [
+        '```mermaid',
+        'flowchart LR',
+        '    php_yml_event(["pull_request"])',
+        '    php_yml_changes["changes"]',
+        '    php_yml_event --> php_yml_changes',
+        '    php_yml_unit["unit"]',
+        '    php_yml_changes -.-> php_yml_unit',
+        '    php_yml_check["check<br>calls gate.yml"]',
+        '    php_yml_unit --> php_yml_check',
+        '```',
+        '',
+    ]);
+});
+
+test('renderJobGraph draws nothing for a workflow with a single job', () => {
+    assert.deepEqual(renderJobGraph(parseWorkflow('one.yml', 'on: push\njobs:\n  only:\n    steps: []\n')), []);
+});
+
+test('renderWorkflowsPage draws the decision of a workflow instead of its jobs when the notes have one', () => {
+    const page = renderWorkflowsPage(
+        inventory(),
+        notes({ workflowFlows: { 'php.yml': ['start([Opened]) --> edited{Was the title edited?}'] } }),
+    );
+
+    assert.ok(page.includes('```mermaid\nflowchart TD\n    start([Opened]) --> edited{Was the title edited?}\n```'));
+    assert.equal(page.includes('php_yml_event'), false);
+});
+
+test('findNoteGaps reports a workflow flow for a workflow that does not exist', () => {
+    assert.ok(findNoteGaps(inventory(), notes({ workflowFlows: { 'gone.yml': [] } })).unknownNotes.includes('gone.yml'));
 });

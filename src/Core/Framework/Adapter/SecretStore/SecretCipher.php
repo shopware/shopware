@@ -13,7 +13,7 @@ final class SecretCipher
 {
     private const VERSION = "\x01";
 
-    private const KEY_BYTES = 32;
+    private const MIN_KEY_BYTES = 32;
 
     public readonly string $currentId;
 
@@ -24,40 +24,34 @@ final class SecretCipher
 
     public function __construct(
         #[\SensitiveParameter]
-        string $appSecret,
+        string $current,
         #[\SensitiveParameter]
-        ?string $current = null,
+        ?string $previous = null,
     ) {
         if (!\function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_encrypt')
             || !\function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_decrypt')) {
             throw AdapterException::secretEncryptionUnavailable();
         }
 
-        $this->currentId = $this->register($current === null ? $appSecret : $this->decode($current));
+        $this->currentId = $this->registerKey($current);
+        if ($previous !== null) {
+            $this->registerKey($previous);
+        }
     }
 
-    public static function forRotation(
+    public static function createForRotation(
         #[\SensitiveParameter]
-        string $appSecret,
+        string $current,
         #[\SensitiveParameter]
-        ?string $current,
+        ?string $previous,
         #[\SensitiveParameter]
-        ?string $previous = null,
-        #[\SensitiveParameter]
-        ?string $previousAppSecret = null,
+        string $fallback,
     ): self {
-        $cipher = new self($appSecret, $current);
-        if ($previous !== null) {
-            $cipher->register($cipher->decode($previous));
-        } elseif ($current !== null && \strlen($appSecret) >= self::KEY_BYTES) {
-            // On the first switch to a dedicated key, APP_SECRET is still the old key.
-            $cipher->register($appSecret);
-        }
-        if ($previousAppSecret !== null) {
-            $cipher->register($previousAppSecret);
+        if ($previous === null && $fallback !== $current && \strlen($fallback) >= self::MIN_KEY_BYTES) {
+            $previous = $fallback;
         }
 
-        return $cipher;
+        return new self($current, $previous);
     }
 
     public function encrypt(string $purpose, string $owner, #[\SensitiveParameter] string $value): string
@@ -93,25 +87,15 @@ final class SecretCipher
         return $value;
     }
 
-    private function register(#[\SensitiveParameter] string $root): string
+    private function registerKey(#[\SensitiveParameter] string $root): string
     {
-        if (\strlen($root) < self::KEY_BYTES) {
+        if (\strlen($root) < self::MIN_KEY_BYTES) {
             throw AdapterException::invalidSecretKey();
         }
         $id = hash_hkdf('sha256', $root, 32, 'shopware:secret-store:key-id');
         $this->keys[$id] = $root;
 
         return $id;
-    }
-
-    private function decode(#[\SensitiveParameter] string $encoded): string
-    {
-        $key = base64_decode($encoded, true);
-        if ($key === false || \strlen($key) !== self::KEY_BYTES) {
-            throw AdapterException::invalidSecretKey();
-        }
-
-        return $key;
     }
 
     private function derive(string $purpose, string $id): string

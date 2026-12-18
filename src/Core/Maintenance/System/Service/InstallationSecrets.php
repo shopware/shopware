@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-namespace Shopware\Core\Framework\Adapter\SecretStore;
+namespace Shopware\Core\Maintenance\System\Service;
 
 use Shopware\Core\Framework\Log\Package;
 
@@ -10,11 +10,11 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 final class InstallationSecrets
 {
-    public static function configuration(string $path, #[\SensitiveParameter] string $appSecret): string
+    public static function buildEnvEntries(string $path, #[\SensitiveParameter] string $appSecret): string
     {
         if (is_file($path)) {
             // Preserve key material verbatim, including references and the fallback on legacy installations.
-            preg_match_all('/^(?:export\s+)?(?:SHOPWARE_(?:ENCRYPTION_KEY|PREVIOUS_APP_SECRET)|APP_SECRET)=.*$/m', (string) file_get_contents($path), $matches);
+            preg_match_all('/^(?:export\s+)?(?:SHOPWARE_ENCRYPTION_KEY|APP_SECRET)=.*$/m', (string) file_get_contents($path), $matches);
             if ($matches[0] !== []) {
                 $keys = implode(\PHP_EOL, $matches[0]) . \PHP_EOL;
 

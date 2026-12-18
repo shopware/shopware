@@ -18,7 +18,7 @@ use Symfony\Component\Console\Output\OutputInterface;
     help: <<<'HELP'
         Configure the new SHOPWARE_ENCRYPTION_KEY before running this command.
         For the first switch from an unchanged APP_SECRET, run <info>%command.full_name%</info>.
-        When replacing a dedicated key, supply its previous base64 value only for this command.
+        For any other rotation, supply the former encryption key or APP_SECRET verbatim only for this command.
 
             <info>SHOPWARE_PREVIOUS_ENCRYPTION_KEY="$OLD_KEY" %command.full_name%</info>
         HELP,

@@ -7,11 +7,11 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Pdo\Mysql;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
-use Shopware\Core\Framework\Adapter\SecretStore\InstallationSecrets;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Maintenance\MaintenanceException;
+use Shopware\Core\Maintenance\System\Service\InstallationSecrets;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -272,7 +272,7 @@ class SystemSetupCommand extends Command
 
         $output->note('Writing into ' . $envFile);
 
-        $envVars .= InstallationSecrets::configuration($envFile, $appSecret);
+        $envVars .= InstallationSecrets::buildEnvEntries($envFile, $appSecret);
         file_put_contents($envFile, $envVars);
 
         if (!$input->getOption('dump-env')) {

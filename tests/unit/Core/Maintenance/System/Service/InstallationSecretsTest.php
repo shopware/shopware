@@ -1,11 +1,11 @@
 <?php declare(strict_types=1);
 
-namespace Shopware\Tests\Unit\Core\Framework\Adapter\SecretStore;
+namespace Shopware\Tests\Unit\Core\Maintenance\System\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\Adapter\SecretStore\InstallationSecrets;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Maintenance\System\Service\InstallationSecrets;
 
 /**
  * @internal
@@ -17,8 +17,8 @@ class InstallationSecretsTest extends TestCase
     public function testFreshSetupProducesIndependentKeys(): void
     {
         $path = 'php://memory';
-        $first = InstallationSecrets::configuration($path, 'existing');
+        $first = InstallationSecrets::buildEnvEntries($path, 'existing');
         static::assertStringStartsWith('APP_SECRET=existing' . \PHP_EOL . 'SHOPWARE_ENCRYPTION_KEY=', $first);
-        static::assertNotSame($first, InstallationSecrets::configuration($path, 'existing'));
+        static::assertNotSame($first, InstallationSecrets::buildEnvEntries($path, 'existing'));
     }
 }

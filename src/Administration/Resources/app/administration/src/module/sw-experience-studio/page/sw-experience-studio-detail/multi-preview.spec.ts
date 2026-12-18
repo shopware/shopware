@@ -50,6 +50,7 @@ async function createWrapper(role: 'viewer' | 'editor' = 'editor') {
                     defaultLanguageId: Shopware.Defaults.systemLanguageId,
                     languageIds: [Shopware.Defaults.systemLanguageId, 'a'.repeat(32)],
                     languageNames: { [Shopware.Defaults.systemLanguageId]: 'English', ['a'.repeat(32)]: 'German' },
+                    languageParentIds: { [Shopware.Defaults.systemLanguageId]: null, ['a'.repeat(32)]: null },
                 },
                 openLayouts: [
                     {

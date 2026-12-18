@@ -170,7 +170,7 @@ describe('Experience Studio sidebar navigation', () => {
 
         expect(wrapper.get('.sw-experience-studio-sidebar-tree__header h3').text()).toBe('Summer collection');
         const tree = wrapper.getComponent<ComponentPublicInstance>('.sw-experience-studio-sidebar-tree');
-        expect(tree.props()).toMatchObject({ languageId: 'a'.repeat(32) });
+        expect(tree.props()).toMatchObject({ languageIdChain: ['a'.repeat(32), Shopware.Defaults.systemLanguageId] });
     });
 
     it('opens the close confirmation without selecting the layout row', async () => {

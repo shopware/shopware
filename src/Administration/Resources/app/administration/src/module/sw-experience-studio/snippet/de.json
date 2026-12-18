@@ -555,6 +555,12 @@
         },
         "shadowColor": {
           "title": "Farbe"
+        },
+        "slots": {
+          "content": {
+            "title": "Inhalt",
+            "description": "Enthält die Elemente, die in diesem Raster angeordnet werden."
+          }
         }
       },
       "media-gallery": {
@@ -821,6 +827,20 @@
         },
         "showLayoutSwitch": {
           "title": "Layoutwechsel anzeigen"
+        },
+        "slots": {
+          "filters-panel": {
+            "title": "Filterbereich",
+            "description": "Platziere hier einen Filterbereich, um Filter neben der Sortierung anzuzeigen."
+          },
+          "product-grid": {
+            "title": "Produktraster",
+            "description": "Ersetzt das Standard-Produktraster durch Deine eigenen Elemente."
+          },
+          "pagination": {
+            "title": "Seitennavigation",
+            "description": "Ersetzt die Standard-Seitennavigation durch Deine eigenen Elemente."
+          }
         }
       },
       "product-manufacturer": {
@@ -887,6 +907,16 @@
         "label": "Produktbewertungen",
         "reviews": {
           "title": "Bewertungen"
+        },
+        "slots": {
+          "list": {
+            "title": "Bewertungsliste",
+            "description": "Ersetzt die Standard-Bewertungsliste durch Deine eigenen Elemente."
+          },
+          "pagination": {
+            "title": "Seitennavigation",
+            "description": "Ersetzt die Standard-Seitennavigation der Bewertungen durch Deine eigenen Elemente."
+          }
         }
       },
       "product-slider": {
@@ -973,12 +1003,24 @@
               "label": "Gleichmäßig"
             }
           }
+        },
+        "slots": {
+          "tabs": {
+            "title": "Tabs",
+            "description": "Füge für jeden Tab, den Du anzeigen möchtest, ein Tab-Element hinzu."
+          }
         }
       },
       "tabs-tab": {
         "label": "Tab",
         "title": {
           "title": "Titel"
+        },
+        "slots": {
+          "content": {
+            "title": "Inhalt",
+            "description": "Enthält die Inhalte, die angezeigt werden, solange dieser Tab ausgewählt ist."
+          }
         }
       }
     },
@@ -1047,7 +1089,8 @@
         "fit": "Alle Layouts einpassen",
         "resizeEast": "Vorschau am rechten Rand skalieren",
         "resizeSouth": "Vorschau am unteren Rand skalieren",
-        "resizeWest": "Vorschau am linken Rand skalieren"
+        "resizeWest": "Vorschau am linken Rand skalieren",
+        "resizeSidebar": "Breite der Seitenleiste anpassen"
       },
       "assignmentModal": {
         "title": "Layout-Zuweisungen",
@@ -1070,8 +1113,11 @@
         "title": "Struktur",
         "emptyState": "Dieses Layout enthält noch keine Elemente.",
         "addElement": "Element hinzufügen",
+        "addElementToSlot": "Element zu {slot} hinzufügen",
         "addElementNoTypeAvailable": "Es ist kein registrierter Elementtyp zum Einfügen verfügbar.",
+        "addElementSlotFull": "In diesen Slot passt höchstens {count} Element. | In diesen Slot passen höchstens {count} Elemente.",
         "addElementNotAllowed": "Dieses Element kann nicht in den ausgewählten Slot eingefügt werden.",
+        "childElementCount": "1 Element | {count} Elemente",
         "configureElement": "Element konfigurieren",
         "duplicateElement": "Element duplizieren",
         "deleteElement": "Element löschen"

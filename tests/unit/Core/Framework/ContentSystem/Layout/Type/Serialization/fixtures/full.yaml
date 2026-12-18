@@ -3,6 +3,7 @@ meta:
   description: "Displays a product card."
   icon: "product"
   category: "commerce"
+  previewProperty: text
   copilot:
     summary: "Product card for grids."
     hints:
@@ -53,9 +54,12 @@ properties:
 
 slots:
   - name: media
+    title: "Media"
+    titleSnippet: "test.card.slots.media.title"
     maxElements: 1
     allowList:
       - "Sw:Media:Image"
     description: "Product media."
+    descriptionSnippet: "test.card.slots.media.description"
   - name: footer
     description: "Footer area."

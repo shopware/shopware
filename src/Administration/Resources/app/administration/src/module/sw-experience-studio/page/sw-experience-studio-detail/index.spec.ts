@@ -222,6 +222,8 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
             allowSave: true,
             executeStructuralDraftMutation,
             normalizeMoveIndex,
+            pendingElementOperations: [],
+            whileElementOperationPending: methods.whileElementOperationPending,
         };
 
         await methods.onMoveElement.call(vm, {
@@ -241,6 +243,37 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
             },
             expect.any(Function),
         );
+    });
+
+    /**
+     * The tree places the pending row where it was dropped, before the moved element leaves the list.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932#discussion_r4967419658
+     */
+    it('keeps the drop index as the target of a pending move', async () => {
+        const vm = {
+            layout: { layout: [{ id: 'element-1', component: 'Sw:Content:Text' }] },
+            allowSave: true,
+            normalizeMoveIndex: jest.fn().mockReturnValue(1),
+            pendingElementOperations: [] as unknown[],
+            whileElementOperationPending: methods.whileElementOperationPending,
+            executeStructuralDraftMutation: jest.fn(),
+        };
+        let pendingTargetIndex: unknown;
+        vm.executeStructuralDraftMutation.mockImplementation(() => {
+            pendingTargetIndex = (vm.pendingElementOperations[0] as { target: { index: number } }).target.index;
+
+            return Promise.resolve();
+        });
+
+        await methods.onMoveElement.call(vm, {
+            elementId: 'element-1',
+            newParentElementId: 'parent-1',
+            newSlotName: 'main',
+            newIndex: 2,
+        });
+
+        expect(pendingTargetIndex).toBe(2);
     });
 
     it.each([

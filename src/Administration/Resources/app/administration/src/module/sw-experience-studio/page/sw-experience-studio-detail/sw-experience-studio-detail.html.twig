@@ -34,7 +34,7 @@
                 <div
                     ref="workspace"
                     class="sw-experience-studio-detail__workspace"
-                    :class="{ 'is-resizing': isResizingElementSettings }"
+                    :class="{ 'is-resizing': isResizingElementSettings || isResizingSidebar }"
                     :inert="!workspaceStore.activeWorkspace || isWorkspaceTransitioning || pendingWorkspaceAction !== null || undefined"
                 >
                     <sw-experience-studio-canvas
@@ -48,6 +48,8 @@
                         :settings-title="settingsPanelTitle"
                         :settings-max-width="getElementSettingsMaxWidth()"
                         :is-resizing-settings="isResizingElementSettings"
+                        :sidebar-width="sidebarWidth"
+                        :is-resizing-sidebar="isResizingSidebar"
                         @open-layout="openLayoutPicker"
                         @create-layout="onOpenCreateLayout"
                         @configuration-change="scheduleWorkspaceSetup"
@@ -58,6 +60,8 @@
                         @frame-translate="onFrameTranslate"
                         @settings-resize-start="onElementSettingsResizeStart"
                         @settings-resize-keydown="onElementSettingsResizeKeydown"
+                        @sidebar-resize-start="onSidebarResizeStart"
+                        @sidebar-resize-keydown="onSidebarResizeKeydown"
                         @settings-open="adjustElementSettingsWidth"
                         @settings-close="onSettingsPanelClose"
                     >
@@ -150,10 +154,14 @@
                         <template #structure="{ backToLayouts }">
                             <sw-experience-studio-sidebar-tree
                                 :layout="layout"
-                                :language-id="activeLanguageId"
+                                :language-id-chain="activeLanguageIdChain"
                                 :selected-element-id="selectedElementId"
                                 show-back-button
                                 :validate-move-target="validateMoveTarget"
+                                :is-move-without-effect="isMoveWithoutEffect"
+                                :get-slot-add-blocker="getSlotAddBlocker"
+                                :mapping-candidates="mappingCandidates"
+                                :pending-element-operations="pendingElementOperations"
                                 @back="backToLayouts"
                                 @select-element="onTreeElementSelect"
                                 @add-element="onAddElement"

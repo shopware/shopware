@@ -23,6 +23,12 @@ properties:
 
 slots:
   - name: list
+    title: "Review list"
+    titleSnippet: "sw-experience-studio.elements.product-reviews.slots.list.title"
     description: "The list of review items."
+    descriptionSnippet: "sw-experience-studio.elements.product-reviews.slots.list.description"
   - name: pagination
+    title: "Pagination"
+    titleSnippet: "sw-experience-studio.elements.product-reviews.slots.pagination.title"
     description: "Pagination controls for the review list."
+    descriptionSnippet: "sw-experience-studio.elements.product-reviews.slots.pagination.description"

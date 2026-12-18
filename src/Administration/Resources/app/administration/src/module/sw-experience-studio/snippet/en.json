@@ -555,6 +555,12 @@
         },
         "shadowColor": {
           "title": "Color"
+        },
+        "slots": {
+          "content": {
+            "title": "Content",
+            "description": "Holds the elements arranged in this grid."
+          }
         }
       },
       "media-gallery": {
@@ -821,6 +827,20 @@
         },
         "showLayoutSwitch": {
           "title": "Show Layout Switch"
+        },
+        "slots": {
+          "filters-panel": {
+            "title": "Filter panel",
+            "description": "Place a filter panel here to show filters next to the sorting options."
+          },
+          "product-grid": {
+            "title": "Product grid",
+            "description": "Replaces the default product grid with your own elements."
+          },
+          "pagination": {
+            "title": "Pagination",
+            "description": "Replaces the default pagination with your own elements."
+          }
         }
       },
       "product-manufacturer": {
@@ -887,6 +907,16 @@
         "label": "Product Reviews",
         "reviews": {
           "title": "Reviews"
+        },
+        "slots": {
+          "list": {
+            "title": "Review list",
+            "description": "Replaces the default review list with your own elements."
+          },
+          "pagination": {
+            "title": "Pagination",
+            "description": "Replaces the default review pagination with your own elements."
+          }
         }
       },
       "product-slider": {
@@ -973,12 +1003,24 @@
               "label": "Justified"
             }
           }
+        },
+        "slots": {
+          "tabs": {
+            "title": "Tabs",
+            "description": "Add one Tab element for each tab you want to show."
+          }
         }
       },
       "tabs-tab": {
         "label": "Tab",
         "title": {
           "title": "Title"
+        },
+        "slots": {
+          "content": {
+            "title": "Content",
+            "description": "Holds the content shown while this tab is selected."
+          }
         }
       }
     },
@@ -1047,7 +1089,8 @@
         "fit": "Zoom to fit",
         "resizeEast": "Resize preview frame from the right",
         "resizeSouth": "Resize preview frame from the bottom",
-        "resizeWest": "Resize preview frame from the left"
+        "resizeWest": "Resize preview frame from the left",
+        "resizeSidebar": "Resize sidebar"
       },
       "assignmentModal": {
         "title": "Layout assignments",
@@ -1070,8 +1113,11 @@
         "title": "Structure",
         "emptyState": "No elements in this layout yet.",
         "addElement": "Add element",
+        "addElementToSlot": "Add element to {slot}",
         "addElementNoTypeAvailable": "No registered element type is available for insertion.",
+        "addElementSlotFull": "This slot holds {count} element at most. | This slot holds {count} elements at most.",
         "addElementNotAllowed": "This element cannot be inserted into the selected slot.",
+        "childElementCount": "1 element | {count} elements",
         "configureElement": "Configure element",
         "duplicateElement": "Duplicate element",
         "deleteElement": "Delete element"

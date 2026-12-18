@@ -71,7 +71,7 @@ describe('frame layout translation panel', () => {
         view = await createWrapper();
         const adminLanguage = Shopware.Context.api.languageId;
         await openTranslations();
-        await view.wrapper.get('[role="separator"]').trigger('keydown', { key: 'ArrowRight' });
+        await view.wrapper.get('.sw-experience-studio-canvas__settings-resizer').trigger('keydown', { key: 'ArrowRight' });
         await view.wrapper.findAll('input[aria-label="Title"]')[0].setValue('Neuer Titel');
 
         expect((view.wrapper.get('.sw-experience-studio-canvas__panel--settings').element as HTMLElement).style.width).toBe(
@@ -162,7 +162,7 @@ describe('frame layout translation panel', () => {
                 .find('.sw-experience-studio-detail__translation-toolbar')
                 .exists(),
         ).toBe(false);
-        await view.wrapper.get('[role="separator"]').trigger('keydown', { key: 'ArrowRight' });
+        await view.wrapper.get('.sw-experience-studio-canvas__settings-resizer').trigger('keydown', { key: 'ArrowRight' });
 
         await selectLanguage('English');
         expect(view.wrapper.findAll<HTMLInputElement>('input[aria-label="Title"]')[0].element.value).toBe('First');
@@ -248,7 +248,7 @@ describe('frame layout translation panel', () => {
     it('scrolls only the active preview to the focused field without changing the panel or selection', async () => {
         view = await createWrapper();
         await openTranslations();
-        await view.wrapper.get('[role="separator"]').trigger('keydown', { key: 'ArrowRight' });
+        await view.wrapper.get('.sw-experience-studio-canvas__settings-resizer').trigger('keydown', { key: 'ArrowRight' });
         const englishPreview = view.wrapper.get('[data-frame-id="english-frame"] .test-preview');
         const germanPreview = view.wrapper.get('[data-frame-id="german-frame"] .test-preview');
         const fields = view.wrapper.findAll('input[aria-label="Title"]');
@@ -292,7 +292,7 @@ describe('frame layout translation panel', () => {
         view = await createWrapper();
         await view.wrapper.get('[data-frame-id="english-frame"] .test-select-element').trigger('click');
         await openTranslations('english-frame');
-        await view.wrapper.get('[role="separator"]').trigger('keydown', { key: 'ArrowRight' });
+        await view.wrapper.get('.sw-experience-studio-canvas__settings-resizer').trigger('keydown', { key: 'ArrowRight' });
         await view.wrapper.get('[data-frame-id="english-frame"] .test-clear-selection').trigger('click');
 
         expect(view.wrapper.find('.sw-experience-studio-translation-settings').exists()).toBe(true);

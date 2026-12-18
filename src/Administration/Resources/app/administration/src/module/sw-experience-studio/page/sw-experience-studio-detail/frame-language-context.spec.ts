@@ -39,6 +39,7 @@ async function createWrapper() {
                 defaultLanguageId: english,
                 languageIds: [english, german],
                 languageNames: names,
+                languageParentIds: { [english]: null, [german]: null },
             },
             frames: [english, german].map((languageId, index) => ({
                 id: index === 0 ? 'english-frame' : 'german-frame',

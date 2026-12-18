@@ -11,6 +11,9 @@ import {
     POSITION_LIMIT,
     CANVAS_ZOOM_SNAP_THRESHOLD,
     VIEWPORT_TRANSITION_DURATION,
+    MIN_SIDEBAR_WIDTH,
+    DEFAULT_SIDEBAR_WIDTH,
+    MAX_SIDEBAR_WIDTH,
 } from './canvas.config';
 import { canvasInteractionHandlers, isCanvasFrameVisible } from './canvas-interaction-handlers';
 import { canvasPanelHandlers } from './canvas-panel-handlers';
@@ -63,6 +66,16 @@ export default Shopware.Component.wrapComponentConfig({
             required: false,
             default: false,
         },
+        sidebarWidth: {
+            type: Number,
+            required: false,
+            default: DEFAULT_SIDEBAR_WIDTH,
+        },
+        isResizingSidebar: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
     },
 
     emits: [
@@ -76,6 +89,8 @@ export default Shopware.Component.wrapComponentConfig({
         'settings-resize-keydown',
         'settings-open',
         'settings-close',
+        'sidebar-resize-start',
+        'sidebar-resize-keydown',
         'open-layout',
         'create-layout',
     ],
@@ -90,6 +105,8 @@ export default Shopware.Component.wrapComponentConfig({
     data() {
         return {
             viewportIcons: VIEWPORT_ICONS,
+            minSidebarWidth: MIN_SIDEBAR_WIDTH,
+            maxSidebarWidth: MAX_SIDEBAR_WIDTH,
             contextMenuPosition: null as { x: number; y: number } | null,
             contextMenuBlurHandler: null as (() => void) | null,
             isHydratingWorkspace: true,

@@ -186,7 +186,10 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
         jest.advanceTimersByTime(800);
         await flushPromises();
 
-        expect(parseInlineMappingTokens).toHaveBeenCalledWith('<p>{{map:customFields.privateLabel}}!</p>', 1);
+        expect(parseInlineMappingTokens).toHaveBeenCalledWith(
+            '<p>{{map:customFields.privateLabel}}!</p>',
+            expect.any(Number),
+        );
         expect(vm.parsedTokens).toEqual([parsedToken]);
         expect(vm.editorHtml).toBe(editorHtml);
         expect(vm.emitted).toEqual(['<p>{{map:customFields.privateLabel}}!</p>']);
@@ -216,7 +219,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
         await flushPromises();
 
         expect(parseInlineMappingTokens).toHaveBeenCalledTimes(1);
-        expect(parseInlineMappingTokens).toHaveBeenCalledWith('last', 2);
+        expect(parseInlineMappingTokens).toHaveBeenCalledWith('last', expect.any(Number));
     });
 
     it('inserts the picked candidate as a node, by name', () => {

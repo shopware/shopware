@@ -4,7 +4,8 @@ import type {
     ContentSystemInlineMappingToken,
     ContentSystemMappingCandidate,
 } from 'src/core/service/api/content-system-mapping-candidate.api.service';
-import { getMappingCandidateTranslation } from '../../util/element-mapping.util';
+import { getInlineMappingLabel } from '../../util/element-mapping.util';
+import { parseInlineMappingTokensOnce } from '../../util/inline-mapping-parse.util';
 import { editorHtmlToTokens, tokensToEditorHtml, MAPPING_TOKEN_NODE_NAME } from '../../util/inline-mapping.util';
 import { createMappingTokenNode } from '../../util/mapping-token-node';
 import template from './sw-experience-studio-inline-text-field.html.twig';
@@ -180,20 +181,12 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             try {
-                const response = await Shopware.Service('contentSystemMappingCandidateService').parseInlineMappingTokens(
-                    value,
-                    revision,
-                );
+                const tokens = await parseInlineMappingTokensOnce(value);
                 if (revision !== this.parseRevision) {
                     return;
                 }
-                if (response.revision !== revision) {
-                    this.hasParseError = true;
 
-                    return;
-                }
-
-                this.parsedTokens = response.tokens;
+                this.parsedTokens = tokens;
                 if (updateEditorMarkup) {
                     this.editorHtml = this.toEditorHtml(value);
                 }
@@ -260,28 +253,8 @@ export default Shopware.Component.wrapComponentConfig({
             this.customButtons = markRaw([insertMappingButton]);
         },
 
-        /**
-         * Falls back to the path when the catalogue does not describe it, matching the whole-field mapping chip: a
-         * technical label is more use to the author than a blank one.
-         */
         getCandidateLabel(path: string): string {
-            const candidate = this.candidates.find((entry) => entry.path === path);
-
-            if (!candidate) {
-                return path;
-            }
-
-            const configured = getMappingCandidateTranslation(
-                candidate.labelTranslations,
-                Shopware.Store.get('session').currentLocale ?? '',
-                Shopware.Context.app.fallbackLocale ?? '',
-            );
-
-            if (configured !== '') {
-                return configured;
-            }
-
-            return this.$te(candidate.label) ? this.$t(candidate.label) : path;
+            return getInlineMappingLabel(this.candidates, path, this.$te, this.$t);
         },
 
         /**

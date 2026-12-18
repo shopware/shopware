@@ -354,6 +354,23 @@ class YamlTypeLoaderTest extends TestCase
         }
     }
 
+    #[TestDox('aborts the load when meta.previewProperty names no declared property')]
+    public function testRejectsPreviewPropertyNamingNoDeclaredProperty(): void
+    {
+        $directory = self::FIXTURES_DIR . '/undeclared-preview-property';
+
+        $loader = $this->createLoader([
+            new ElementTypeSourceDirectory('source', $directory, 'Sw'),
+        ]);
+
+        $this->expectExceptionObject(ContentSystemException::elementTypeLoadFailed(
+            $directory,
+            'types[Sw:Tab].previewProperty: previewProperty "headline" names no declared property',
+        ));
+
+        $loader->load();
+    }
+
     #[TestDox('batch validation reports violations from multiple invalid files')]
     public function testBatchValidationReportsMultipleFiles(): void
     {

@@ -41,6 +41,7 @@ class InterfaceTranslationCatalogTest extends TestCase
                 if ($kind === 'elements') {
                     $this->assertText($data['meta'], 'label', $english, $german);
                     $this->assertProperties($data['properties'] ?? [], $english, $german);
+                    $this->assertSlots($data['slots'] ?? [], $english, $german);
                 } elseif ($kind === 'presets') {
                     $this->assertText($data, 'name', $english, $german);
                     $this->assertText($data, 'description', $english, $german);
@@ -127,6 +128,24 @@ class InterfaceTranslationCatalogTest extends TestCase
     }
 
     /**
+     * @param list<array<string, mixed>> $slots
+     * @param array<string, mixed> $english
+     * @param array<string, mixed> $german
+     */
+    private function assertSlots(array $slots, array $english, array $german): void
+    {
+        foreach ($slots as $slot) {
+            $this->assertText($slot, 'title', $english, $german);
+
+            // The snippet is a short user-facing sentence, deliberately not a translation of the technical `description`.
+            static::assertArrayHasKey('descriptionSnippet', $slot, 'Missing description snippet reference for slot ' . $slot['name']);
+            $en = $this->englishText($slot['descriptionSnippet'], $english, $german);
+            static::assertIsString($en, $slot['descriptionSnippet']);
+            static::assertNotSame('', $en, $slot['descriptionSnippet']);
+        }
+    }
+
+    /**
      * @param array<string, mixed> $adminUi
      * @param array<string, mixed> $english
      * @param array<string, mixed> $german
@@ -156,6 +175,18 @@ class InterfaceTranslationCatalogTest extends TestCase
     {
         static::assertArrayHasKey($field . 'Snippet', $metadata, 'Missing snippet reference for ' . $metadata[$field]);
         $key = $metadata[$field . 'Snippet'];
+        $en = $this->englishText($key, $english, $german);
+        static::assertSame($metadata[$field], $en, $key);
+    }
+
+    /**
+     * Records the key as used, asserts a non-empty German translation and answers the English value.
+     *
+     * @param array<string, mixed> $english
+     * @param array<string, mixed> $german
+     */
+    private function englishText(mixed $key, array $english, array $german): mixed
+    {
         static::assertIsString($key);
         $this->usedKeys[] = $key;
         $en = $english;
@@ -168,8 +199,9 @@ class InterfaceTranslationCatalogTest extends TestCase
             $en = $en[$part];
             $de = $de[$part];
         }
-        static::assertSame($metadata[$field], $en, $key);
         static::assertIsString($de, $key);
         static::assertNotSame('', $de, $key);
+
+        return $en;
     }
 }

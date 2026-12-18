@@ -1,5 +1,5 @@
 {
-    "openapi": "3.0.0",
+    "openapi": "3.1.0",
     "info": [],
     "paths": [],
     "components": {
@@ -32,7 +32,21 @@
                             },
                             "customFields": { "type": "object" },
                             "features": {
-                                "type": "array"
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["label", "value", "type"],
+                                    "properties": {
+                                        "label": { "type": "string" },
+                                        "value": {
+                                            "description": "Depends on `type`, for example a string, a price or a list of property options."
+                                        },
+                                        "type": {
+                                            "type": "string",
+                                            "enum": ["product", "property", "customField", "referencePrice"]
+                                        }
+                                    }
+                                }
                             },
                             "isCloseout": { "type": "boolean" },
                             "isNew": {

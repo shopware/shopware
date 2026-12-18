@@ -64,6 +64,17 @@ class OpenApi3GeneratorTest extends TestCase
         );
     }
 
+    public function testGeneratesOpenApi31Document(): void
+    {
+        $schema = $this->generator->generate(
+            $this->definitionRegistry->getDefinitions(),
+            DefinitionService::API
+        );
+
+        static::assertArrayHasKey('openapi', $schema);
+        static::assertSame('3.1.0', $schema['openapi']);
+    }
+
     public function testSchemaContainsCorrectPaths(): void
     {
         $schema = $this->generator->generate(

@@ -6,7 +6,6 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\DeadlockException;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\SecretStore\RotateSecretsCommand;
 use Shopware\Core\Framework\Adapter\SecretStore\SecretCipher;
 use Shopware\Core\Framework\Adapter\SecretStore\SecretStore;
@@ -42,7 +41,7 @@ class SecretStoreTest extends TestCase
             $other->put('test', (string) $i, 'key-' . $i);
         }
 
-        $store = new SecretStore($database, new SecretCipher('', $second, $first, $fallback));
+        $store = new SecretStore($database, SecretCipher::forRotation('', $second, $first, $fallback));
         $command = new CommandTester(new RotateSecretsCommand($store));
         $command->execute([]);
         $command->assertCommandIsSuccessful();
@@ -53,6 +52,25 @@ class SecretStoreTest extends TestCase
         static::assertSame('key-100', $current->get('test', '100'));
         $current->delete('test', 'alice');
         static::assertNull($current->get('test', 'alice'));
+    }
+
+    public function testFirstDedicatedKeyRequiresNoPreviousKeyConfiguration(): void
+    {
+        $database = static::getContainer()->get(Connection::class);
+        $appSecret = random_bytes(40);
+        $key = base64_encode(random_bytes(32));
+        $old = new SecretStore($database, new SecretCipher($appSecret));
+        $old->put('test', 'alice', 'seed');
+
+        $store = new SecretStore($database, SecretCipher::forRotation($appSecret, $key));
+        $command = new CommandTester(new RotateSecretsCommand($store));
+        $command->execute([]);
+        $command->assertCommandIsSuccessful();
+        static::assertStringContainsString('Re-encrypted 1 secret.', $command->getDisplay());
+
+        $current = new SecretStore($database, new SecretCipher('', $key));
+        static::assertSame('seed', $current->get('test', 'alice'));
+        static::assertSame(0, $current->rotate());
     }
 
     public function testTransactionReadsCurrentSecretAfterConcurrentReplacement(): void
@@ -85,11 +103,11 @@ class SecretStoreTest extends TestCase
         }
     }
 
-    public function testExplicitEmptyKeyIsRejected(): void
+    public function testConfiguredRotationCommandCanRunWithoutPreviousKeys(): void
     {
-        $container = static::getContainer();
-        static::assertInstanceOf(SecretCipher::class, $container->get(SecretCipher::class));
-        $this->expectException(AdapterException::class);
-        new SecretCipher(random_bytes(32), '');
+        $command = new CommandTester(static::getContainer()->get(RotateSecretsCommand::class));
+        $command->execute([]);
+        $command->assertCommandIsSuccessful();
+        static::assertStringContainsString('Re-encrypted 0 secrets.', $command->getDisplay());
     }
 }

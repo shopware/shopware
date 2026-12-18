@@ -13,6 +13,8 @@ final class SecretCipher
 {
     private const VERSION = "\x01";
 
+    private const KEY_BYTES = 32;
+
     public readonly string $currentId;
 
     /**
@@ -25,18 +27,32 @@ final class SecretCipher
         string $appSecret,
         #[\SensitiveParameter]
         ?string $current = null,
+    ) {
+        $this->currentId = $this->register($current === null ? $appSecret : $this->decode($current));
+    }
+
+    public static function forRotation(
+        #[\SensitiveParameter]
+        string $appSecret,
+        #[\SensitiveParameter]
+        ?string $current,
         #[\SensitiveParameter]
         ?string $previous = null,
         #[\SensitiveParameter]
         ?string $previousAppSecret = null,
-    ) {
-        $this->currentId = $this->register($current === null ? $appSecret : $this->decode($current));
+    ): self {
+        $cipher = new self($appSecret, $current);
         if ($previous !== null) {
-            $this->register($this->decode($previous));
+            $cipher->register($cipher->decode($previous));
+        } elseif ($current !== null && \strlen($appSecret) >= self::KEY_BYTES) {
+            // On the first switch to a dedicated key, APP_SECRET is still the old key.
+            $cipher->register($appSecret);
         }
         if ($previousAppSecret !== null) {
-            $this->register($previousAppSecret);
+            $cipher->register($previousAppSecret);
         }
+
+        return $cipher;
     }
 
     public function encrypt(string $purpose, string $owner, #[\SensitiveParameter] string $value): string
@@ -74,7 +90,7 @@ final class SecretCipher
 
     private function register(#[\SensitiveParameter] string $root): string
     {
-        if (\strlen($root) < 32) {
+        if (\strlen($root) < self::KEY_BYTES) {
             throw AdapterException::invalidSecretKey();
         }
         $id = hash_hkdf('sha256', $root, 32, 'shopware:secret-store:key-id');
@@ -86,7 +102,7 @@ final class SecretCipher
     private function decode(#[\SensitiveParameter] string $encoded): string
     {
         $key = base64_decode($encoded, true);
-        if ($key === false || \strlen($key) !== 32) {
+        if ($key === false || \strlen($key) !== self::KEY_BYTES) {
             throw AdapterException::invalidSecretKey();
         }
 

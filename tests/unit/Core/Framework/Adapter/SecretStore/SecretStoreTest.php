@@ -21,7 +21,7 @@ class SecretStoreTest extends TestCase
     {
         $oldKey = random_bytes(32);
         $old = new SecretCipher($oldKey);
-        $cipher = new SecretCipher(random_bytes(32), null, null, $oldKey);
+        $cipher = SecretCipher::forRotation(random_bytes(32), null, previousAppSecret: $oldKey);
         $original = $old->encrypt('test', 'alice', 'seed');
         $connection = $this->createMock(Connection::class);
         $connection->method('transactional')->willReturnCallback(static fn (\Closure $rotate): int => $rotate());

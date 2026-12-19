@@ -11,13 +11,11 @@ use Shopware\Core\Checkout\Document\Renderer\DocumentRendererConfig;
 use Shopware\Core\Checkout\Document\Service\DocumentConfigLoader;
 use Shopware\Core\Checkout\Document\Service\DocumentFileRendererRegistry;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
-use Shopware\Core\Checkout\DocumentV2\DocumentCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
-use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -88,8 +86,7 @@ class DeliveryNoteRendererTest extends TestCase
             static::createStub(NumberRangeValueGeneratorInterface::class),
             $connectionMock,
             static::createStub(DocumentFileRendererRegistry::class),
-            new NativeClock(),
-            static::createStub(TestOrderDocumentNumberGenerator::class),
+            new NativeClock()
         );
 
         $operations = [
@@ -134,8 +131,7 @@ class DeliveryNoteRendererTest extends TestCase
             static::createStub(NumberRangeValueGeneratorInterface::class),
             $connection,
             static::createStub(DocumentFileRendererRegistry::class),
-            new NativeClock(),
-            static::createStub(TestOrderDocumentNumberGenerator::class),
+            new NativeClock()
         );
 
         $renderer->render([$orderId => new DocumentGenerateOperation($orderId)], $context, new DocumentRendererConfig());
@@ -166,31 +162,6 @@ class DeliveryNoteRendererTest extends TestCase
         );
     }
 
-    public function testTestOrderClaimsNoNumberRangeValue(): void
-    {
-        $order = $this->createOrder();
-        $order->setOrderNumber('10001');
-        $order->setIsTest(true);
-
-        $numberRangeValueGenerator = $this->createMock(NumberRangeValueGeneratorInterface::class);
-        $numberRangeValueGenerator->expects($this->never())->method('getValue');
-
-        $renderer = $this->createRenderer(
-            $order,
-            $numberRangeValueGenerator,
-            new TestOrderDocumentNumberGenerator(new StaticEntityRepository([new DocumentCollection()])),
-        );
-
-        $result = $renderer->render(
-            [$order->getId() => new DocumentGenerateOperation($order->getId())],
-            Context::createDefaultContext(),
-            new DocumentRendererConfig()
-        );
-
-        static::assertSame([], $result->getErrors());
-        static::assertSame('TEST-10001', $result->getOrderSuccess($order->getId())?->getNumber());
-    }
-
     public function testRenderFailsForAnOrderDeliveryIdThatIsNoString(): void
     {
         $order = $this->createOrder();
@@ -205,11 +176,8 @@ class DeliveryNoteRendererTest extends TestCase
         );
     }
 
-    private function createRenderer(
-        OrderEntity $order,
-        NumberRangeValueGeneratorInterface $numberRangeValueGenerator,
-        ?TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator = null,
-    ): DeliveryNoteRenderer {
+    private function createRenderer(OrderEntity $order, NumberRangeValueGeneratorInterface $numberRangeValueGenerator): DeliveryNoteRenderer
+    {
         $context = Context::createDefaultContext();
 
         $orderRepository = static::createStub(EntityRepository::class);
@@ -237,8 +205,7 @@ class DeliveryNoteRendererTest extends TestCase
             $numberRangeValueGenerator,
             $connection,
             static::createStub(DocumentFileRendererRegistry::class),
-            new NativeClock(),
-            $testOrderDocumentNumberGenerator ?? static::createStub(TestOrderDocumentNumberGenerator::class),
+            new NativeClock()
         );
     }
 

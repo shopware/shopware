@@ -319,14 +319,29 @@
                 {% endblock %}
 
                 {% block sw_settings_shopware_updates_wizard_method_plugin_options %}
-                <sw-radio-field
+                <mt-radio-group-root
                     v-if="displayIncompatibleExtensionsWarning"
-                    v-model:value="chosenExtensionBehaviour"
-                    :options="[
-                        {'value': 'all', 'name': optionDeactivateAllTranslation },
-                        {'value': 'notCompatible', 'name': optionDeactivateIncompatibleTranslation },
-                        {'value': '', 'name': $t('sw-settings-shopware-updates.extensions.actions.deactivateNone')}]"
-                />
+                    v-model="chosenExtensionBehaviour"
+                    class="sw-settings-shopware-updates-wizard__extension-behaviour"
+                >
+                    <mt-radio-group-list>
+                        <mt-radio-group-item
+                            id="sw-settings-shopware-updates-wizard__extension-behaviour-all"
+                            value="all"
+                            :label="optionDeactivateAllTranslation"
+                        />
+                        <mt-radio-group-item
+                            id="sw-settings-shopware-updates-wizard__extension-behaviour-not-compatible"
+                            value="notCompatible"
+                            :label="optionDeactivateIncompatibleTranslation"
+                        />
+                        <mt-radio-group-item
+                            id="sw-settings-shopware-updates-wizard__extension-behaviour-none"
+                            value=""
+                            :label="$t('sw-settings-shopware-updates.extensions.actions.deactivateNone')"
+                        />
+                    </mt-radio-group-list>
+                </mt-radio-group-root>
                 {% endblock %}
 
                 <template #modal-footer>

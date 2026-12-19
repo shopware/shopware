@@ -172,6 +172,12 @@
         "empty": "This file has no captions.",
         "unreadable": "This file can't be read."
       }
+    },
+    "aiOrigin": {
+      "label": "AI origin",
+      "placeholder": "Not marked",
+      "ai_generated": "AI generated",
+      "ai_modified": "AI modified"
     }
   },
   "sw-privileges": {

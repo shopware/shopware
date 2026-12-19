@@ -55,7 +55,6 @@ async function createWrapper() {
                     'sw-popover': await wrapTestComponent('sw-popover'),
                     'sw-page': await wrapTestComponent('sw-page'),
                     'sw-card-view': await wrapTestComponent('sw-card-view'),
-                    'sw-boolean-radio-group': await wrapTestComponent('sw-boolean-radio-group'),
                     'sw-container': await wrapTestComponent('sw-container'),
                     'sw-base-field': await wrapTestComponent('sw-base-field'),
                     'sw-text-field': await wrapTestComponent('sw-text-field'),
@@ -83,7 +82,6 @@ async function createWrapper() {
                     'sw-error-summary': await wrapTestComponent('sw-error-summary'),
                     'sw-field-error': await wrapTestComponent('sw-field-error'),
                     'sw-entity-single-select': await wrapTestComponent('sw-entity-single-select'),
-                    'sw-radio-field': await wrapTestComponent('sw-radio-field'),
                     'sw-text-editor': true,
                     'sw-search-bar': true,
                     'sw-highlight-text': true,
@@ -207,13 +205,13 @@ describe('src/module/sw-settings-customer-group/page/sw-settings-customer-group-
 
         const taxDisplayOptions = wrapper
             .find('.sw-settings-customer-group-detail__tax-display')
-            .findAll('.sw-field__radio-option');
+            .findAll('.mt-radio-group-card-item');
         const priceBasisOptions = wrapper
             .find('.sw-settings-customer-group-detail__price-basis')
-            .findAll('.sw-field__radio-option');
+            .findAll('.mt-radio-group-card-item');
 
-        expect(taxDisplayOptions.at(0).classes()).toContain('sw-field__radio-option-checked');
-        expect(priceBasisOptions.at(0).classes()).toContain('sw-field__radio-option-checked');
+        expect(taxDisplayOptions.at(0).classes()).toContain('mt-radio-group-card-item--checked');
+        expect(priceBasisOptions.at(0).classes()).toContain('mt-radio-group-card-item--checked');
     });
 
     it('should not be able to save the customer group without registration title', async () => {

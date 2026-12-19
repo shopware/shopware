@@ -7,7 +7,8 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\Recovery\AppSecret;
 use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Symfony\Component\Clock\MockClock;
 
 /**
@@ -16,13 +17,17 @@ use Symfony\Component\Clock\MockClock;
 #[Package('framework')]
 class AppSecretStoreTest extends TestCase
 {
-    use IntegrationTestBehaviour;
+    use DatabaseTransactionBehaviour;
+    use KernelTestBehaviour;
+
+    private Connection $connection;
 
     private AppSecretStore $appSecretStore;
 
     protected function setUp(): void
     {
-        $this->appSecretStore = new AppSecretStore(static::getContainer()->get(Connection::class), new MockClock('2026-12-01 10:00:00'));
+        $this->connection = static::getContainer()->get(Connection::class);
+        $this->appSecretStore = new AppSecretStore($this->connection, new MockClock('2026-12-01 10:00:00'));
     }
 
     public function testFindReturnsTheSecretsOfOneTypeAndAppNewestFirst(): void
@@ -75,6 +80,20 @@ class AppSecretStoreTest extends TestCase
         $this->appSecretStore->add('first-type', $validSecret);
 
         static::assertEquals([$validSecret], $this->appSecretStore->find('first-type', 'test-app'));
+    }
+
+    public function testDeleteExpiredRemovesOnlyExpiredSecrets(): void
+    {
+        $this->appSecretStore->add('first-type', new AppSecret('test-app', 'expired-secret', new \DateTimeImmutable('2026-12-01 09:00:00')));
+        $this->appSecretStore->add('first-type', new AppSecret('test-app', 'valid-secret', new \DateTimeImmutable('2026-12-01 11:00:00')));
+        $this->appSecretStore->add('first-type', new AppSecret('test-app', 'secret-without-expiry'));
+
+        $this->appSecretStore->deleteExpired();
+
+        static::assertSame(
+            ['valid-secret', 'secret-without-expiry'],
+            $this->connection->fetchFirstColumn('SELECT secret FROM app_recovery WHERE app_name = :app_name ORDER BY id', ['app_name' => 'test-app'])
+        );
     }
 
     public function testForgetWithASecretRemovesOnlyThatSecret(): void

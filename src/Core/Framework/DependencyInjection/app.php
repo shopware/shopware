@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Adapter\Asset\AssetService;
 use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
 use Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
+use Shopware\Core\Framework\App\AclToken\AppAclTokenIssuer;
 use Shopware\Core\Framework\App\ActionButton\ActionButtonLoader;
 use Shopware\Core\Framework\App\ActionButton\AppActionLoader;
 use Shopware\Core\Framework\App\ActionButton\Executor;
@@ -35,6 +36,7 @@ use Shopware\Core\Framework\App\Aggregate\CmsBlockTranslation\AppCmsBlockTransla
 use Shopware\Core\Framework\App\Aggregate\FlowAction\AppFlowActionDefinition;
 use Shopware\Core\Framework\App\Aggregate\FlowActionTranslation\AppFlowActionTranslationDefinition;
 use Shopware\Core\Framework\App\Aggregate\FlowEvent\AppFlowEventDefinition;
+use Shopware\Core\Framework\App\Api\AppAclTokenController;
 use Shopware\Core\Framework\App\Api\AppActionController;
 use Shopware\Core\Framework\App\Api\AppCmsController;
 use Shopware\Core\Framework\App\Api\AppJWTGenerateRoute;
@@ -63,6 +65,7 @@ use Shopware\Core\Framework\App\Command\CheckShopIdCommand;
 use Shopware\Core\Framework\App\Command\CreateAppCommand;
 use Shopware\Core\Framework\App\Command\DeactivateAppCommand;
 use Shopware\Core\Framework\App\Command\InstallAppCommand;
+use Shopware\Core\Framework\App\Command\RecoverAppSecretsCommand;
 use Shopware\Core\Framework\App\Command\RefreshAppCommand;
 use Shopware\Core\Framework\App\Command\RotateAppSecretCommand;
 use Shopware\Core\Framework\App\Command\UninstallAppCommand;
@@ -222,6 +225,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('event_dispatcher'),
             service(Connection::class),
             service(FingerprintGenerator::class),
+            service(AppSecretStore::class),
+            service(ClockInterface::class),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
 
@@ -630,6 +635,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('acl_role.repository'),
             service('integration.repository'),
             service(ClockInterface::class),
+            service(AppSecretStore::class),
         ])
         ->tag('messenger.message_handler');
 
@@ -770,7 +776,19 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(ShopIdProvider::class),
             service(InAppPurchase::class),
-            service(ClockInterface::class),
+        ]);
+
+    $services->set(AppAclTokenIssuer::class)
+        ->args([
+            service('app.repository'),
+            service(ShopIdProvider::class),
+            env('APP_URL'),
+        ]);
+
+    $services->set(AppAclTokenController::class)
+        ->public()
+        ->args([
+            service(AppAclTokenIssuer::class),
         ]);
 
     $services->set(AppSecretRotationController::class)
@@ -860,6 +878,15 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('app.repository'),
             service(AppSecretRotationService::class),
             service(ActiveAppsLoader::class),
+        ])
+        ->tag('console.command');
+
+    $services->set(RecoverAppSecretsCommand::class)
+        ->args([
+            service('app.repository'),
+            service(AppSecretStore::class),
+            service(AppSecretRotationService::class),
+            service(ShopIdProvider::class),
         ])
         ->tag('console.command');
 

@@ -70,6 +70,39 @@ class CacheStoreTest extends TestCase
         );
     }
 
+    public function testWriteDoesNotStoreTheServerTimingHeader(): void
+    {
+        $response = new Response('page');
+        $response->setSharedMaxAge(300);
+        $response->headers->set('Server-Timing', 'cart.process;dur=12.000000');
+
+        $maintenanceResolver = static::createStub(MaintenanceModeResolver::class);
+        $maintenanceResolver->method('shouldBeCached')->willReturn(true);
+
+        $stateValidator = static::createStub(CacheStateValidator::class);
+        $stateValidator->method('isValid')->willReturn(true);
+
+        $store = new CacheStore(
+            new TagAwareAdapter(new ArrayAdapter()),
+            $stateValidator,
+            new EventDispatcher(),
+            new HttpCacheKeyGenerator('test', new EventDispatcher(), []),
+            $maintenanceResolver,
+            [],
+            static::createStub(CacheTagCollector::class),
+            false,
+            new CollectingMessageBus(),
+            new NativeClock()
+        );
+
+        $store->write(Request::create('https://domain.com/'), $response);
+
+        $cached = $store->lookup(Request::create('https://domain.com/'));
+        static::assertSame('page', $cached?->getContent());
+        static::assertFalse($cached->headers->has('Server-Timing'));
+        static::assertSame('cart.process;dur=12.000000', $response->headers->get('Server-Timing'));
+    }
+
     public function testGetLock(): void
     {
         $request = new Request();

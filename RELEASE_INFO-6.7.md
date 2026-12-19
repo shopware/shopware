@@ -1133,6 +1133,11 @@ Overrides that call `this.$super('createdComponent')` or `this.$super('updateCri
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
 The generator no longer calls them, because its sync requests queue the indexing of the products they write.
 
+### Test orders in the order module
+
+The document modals of the order module no longer reserve a number from the document number ranges for test orders.
+A document settings modal that extends `sw-order-document-settings-modal` and reserves a number itself should skip that while the new computed property `isTestOrder` is true, since a reserved number replaces the `TEST-` number.
+
 ### Overrides of deprecated component members report a deprecation
 
 A `Component.override()` of a deprecated `computed` or method now triggers a deprecation itself, when the component is built in a development build of the Administration.

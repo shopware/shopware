@@ -17,7 +17,9 @@
             class="sw-order-document-settings-modal__document-number"
             :label="$t('sw-order.documentModal.labelDocumentNumber')"
             :error="documentNumberErrorMessage"
-            required
+            :hint="documentNumberHint"
+            :disabled="isTestOrder"
+            :required="!isTestOrder"
         />
         {% endblock %}
         {% block sw_order_document_settings_modal_form_document_date %}

@@ -79,8 +79,20 @@ export default Component.wrapComponentConfig({
             return this.selectedTechnicalName;
         },
 
+        /**
+         * Test orders get their document numbers from the order number on the server,
+         * so the modal neither previews nor reserves a number from the number range.
+         */
+        isTestOrder(): boolean {
+            return !!this.order.isTest;
+        },
+
+        documentNumberHint(): string | null {
+            return this.isTestOrder ? this.$t('sw-order.documentModal.hintTestOrderDocumentNumber') : null;
+        },
+
         documentNumberErrorMessage(): { detail: string } | null {
-            if (!this.currentTechnicalName || this.documentConfig.documentNumber) {
+            if (!this.currentTechnicalName || this.documentConfig.documentNumber || this.isTestOrder) {
                 return null;
             }
 
@@ -127,7 +139,7 @@ export default Component.wrapComponentConfig({
         invalidInput(): boolean {
             return (
                 !this.currentTechnicalName ||
-                !this.documentConfig.documentNumber ||
+                (!this.isTestOrder && !this.documentConfig.documentNumber) ||
                 !this.documentConfig.documentDate ||
                 !this.selectedFileFormat ||
                 (!this.selectedDocumentFile && !this.documentConfig.documentMediaFileId)
@@ -230,6 +242,10 @@ export default Component.wrapComponentConfig({
         },
 
         async reserveDocumentNumber(technicalName: string, isPreview = false): Promise<string> {
+            if (this.isTestOrder) {
+                return '';
+            }
+
             const numberRangeService = this.numberRangeService as {
                 reserve: (type: string, salesChannelId: string, preview: boolean) => Promise<{ number: string }>;
             };

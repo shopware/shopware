@@ -10,7 +10,9 @@
         class="sw-order-document-settings-delivery-note-modal__document-number"
         :label="$t('sw-order.documentModal.labelDeliveryNoteNumber')"
         :error="documentNumberErrorMessage"
-        required
+        :hint="documentNumberHint"
+        :disabled="isTestOrder"
+        :required="!isTestOrder"
     />
     {% endblock %}
 

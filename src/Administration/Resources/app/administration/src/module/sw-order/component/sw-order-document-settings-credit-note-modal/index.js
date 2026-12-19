@@ -23,6 +23,7 @@ export default {
                     creditNoteNumber: '',
                     invoiceNumber: '',
                 },
+                documentNumber: '',
             },
             invoiceNumbers: [],
         };

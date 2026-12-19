@@ -458,7 +458,7 @@ if (isHotMode) {
     if (!fs.existsSync(scssDumpedThemeVariables)) {
         console.log(chalk.bgHex('#b30000').white(
             '\n# No custom theme-variables found. Execute ' +
-            chalk.bold('bin/console theme:compile') +
+            chalk.bold('bin/console theme:dump') +
             ' to create these files'
         ));
         console.log(chalk.bgHex('#b30000').white('# Styling can be wrong in HotMode. Falling back to default var/theme-variables.scss\n'));

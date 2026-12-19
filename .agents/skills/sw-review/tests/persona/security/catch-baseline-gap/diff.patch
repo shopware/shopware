@@ -1,0 +1,70 @@
+diff --git a/src/Core/Framework/Api/Controller/UserController.php b/src/Core/Framework/Api/Controller/UserController.php
+index 1111111..2222222 100644
+--- a/src/Core/Framework/Api/Controller/UserController.php
++++ b/src/Core/Framework/Api/Controller/UserController.php
+@@ -365,13 +365,14 @@ class UserController extends AbstractController
+     private function validateScope(Request $request): void
+     {
+         // only validate scope for administration clients
+         if ($request->attributes->get(PlatformRequest::ATTRIBUTE_OAUTH_CLIENT_ID) !== 'administration') {
+             return;
+         }
+ 
++        // SSO sessions confirm the user in the Administration, see sso-reauth.service.ts
+         if ($this->ssoService->isSso()) {
+             return;
+         }
+ 
+         if (!$this->hasScope($request)) {
+             throw ApiException::invalidScopeAccessToken(UserVerifiedScope::IDENTIFIER);
+         }
+     }
+diff --git a/src/Administration/Resources/app/administration/src/core/service/sso-reauth.service.ts b/src/Administration/Resources/app/administration/src/core/service/sso-reauth.service.ts
+new file mode 100644
+index 0000000..3333333
+--- /dev/null
++++ b/src/Administration/Resources/app/administration/src/core/service/sso-reauth.service.ts
+@@ -0,0 +1,30 @@
++const VERIFIED_AT = 'sw-sso-reauth-verified-at';
++const VERIFICATION_WINDOW = 15 * 60 * 1000;
++
++/**
++ * Re-authenticates an SSO session at the identity provider before a verified action.
++ *
++ * The guarantee is client-side only: the backend does not require the `user-verified` scope from SSO
++ * sessions, and the SSO grant cannot be issued that scope.
++ */
++export default class SsoReauthService {
++    isRecentlyVerified(): boolean {
++        const verifiedAt = Number(sessionStorage.getItem(VERIFIED_AT) ?? 0);
++
++        return Date.now() - verifiedAt < VERIFICATION_WINDOW;
++    }
++
++    markVerified(): void {
++        sessionStorage.setItem(VERIFIED_AT, String(Date.now()));
++    }
++
++    start(returnRoute: string): void {
++        sessionStorage.setItem('sw-sso-reauth-return', returnRoute);
++        window.location.href = '/admin/sso/login?usePromptLogin=1';
++    }
++}
+diff --git a/src/Administration/Resources/app/administration/src/app/component/utils/sw-verify-user-modal/index.js b/src/Administration/Resources/app/administration/src/app/component/utils/sw-verify-user-modal/index.js
+index 4444444..5555555 100644
+--- a/src/Administration/Resources/app/administration/src/app/component/utils/sw-verify-user-modal/index.js
++++ b/src/Administration/Resources/app/administration/src/app/component/utils/sw-verify-user-modal/index.js
+@@ -34,6 +34,17 @@ export default {
+     async created() {
++        this.isSso = (await this.ssoSettingsService.isSso()).isSso === true;
++        if (!this.isSso) {
++            return;
++        }
++
++        if (this.ssoReauthService.isRecentlyVerified()) {
++            this.$emit('verified', Shopware.Context.api);
++            return;
++        }
++
++        this.ssoReauthService.start(this.$router.currentRoute.value.fullPath);
+     },

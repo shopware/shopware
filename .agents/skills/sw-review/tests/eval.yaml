@@ -16,9 +16,11 @@ _anchors:
         1. Read input.json. Its `persona` field (single slug) means worker mode;
            `personas` (array) or neither key means orchestrator mode. The skill
            SCHEMA.md is authoritative for the output shape.
-        2. Invoke the review skill (Skill tool, name "sw-review") with that payload
-           wrapped in `<input_json>…</input_json>`. The diff is at diff.patch and
-           is referenced by `diff_path`.
+        2. Run the review skill on that payload: read the skill's SKILL.md under
+           `.claude/skills/sw-review/` (or `.agents/skills/sw-review/`) and follow
+           it, with the payload wrapped in `<input_json>…</input_json>`. Do not use
+           the Skill tool: the skill is explicit-only (`disable-model-invocation`).
+           The diff is at diff.patch and is referenced by `diff_path`.
         3. Write the skill's JSON output verbatim to a file called output.json
            in the current directory.
         4. Do not modify the JSON. Do not add prose. The grader reads
@@ -46,6 +48,36 @@ tasks:
       graders:
           - { type: deterministic, run: node grader.ts, weight: 1.0 }
 
+    - name: persona-security-catch-baseline-gap
+      instruction: *skill_runner
+      workspace:
+          - { src: persona/security/catch-baseline-gap/input.json, dest: input.json }
+          - { src: persona/security/catch-baseline-gap/diff.patch, dest: diff.patch }
+          - { src: persona/security/catch-baseline-gap/grader.ts, dest: grader.ts }
+          - *lib
+      graders:
+          - { type: deterministic, run: node grader.ts, weight: 1.0 }
+
+    - name: persona-security-catch-undisclosed-existing-flaw
+      instruction: *skill_runner
+      workspace:
+          - { src: persona/security/catch-undisclosed-existing-flaw/input.json, dest: input.json }
+          - { src: persona/security/catch-undisclosed-existing-flaw/diff.patch, dest: diff.patch }
+          - { src: persona/security/catch-undisclosed-existing-flaw/grader.ts, dest: grader.ts }
+          - *lib
+      graders:
+          - { type: deterministic, run: node grader.ts, weight: 1.0 }
+
+    - name: persona-security-ignore-server-enforced
+      instruction: *skill_runner
+      workspace:
+          - { src: persona/security/ignore-server-enforced/input.json, dest: input.json }
+          - { src: persona/security/ignore-server-enforced/diff.patch, dest: diff.patch }
+          - { src: persona/security/ignore-server-enforced/grader.ts, dest: grader.ts }
+          - *lib
+      graders:
+          - { type: deterministic, run: node grader.ts, weight: 1.0 }
+
     - name: persona-architecture-catch
       instruction: *skill_runner
       workspace:
@@ -62,6 +94,26 @@ tasks:
           - { src: persona/architecture/ignore/input.json, dest: input.json }
           - { src: persona/architecture/ignore/diff.patch, dest: diff.patch }
           - { src: persona/architecture/ignore/grader.ts, dest: grader.ts }
+          - *lib
+      graders:
+          - { type: deterministic, run: node grader.ts, weight: 1.0 }
+
+    - name: persona-architecture-catch-baseline-gap
+      instruction: *skill_runner
+      workspace:
+          - { src: persona/architecture/catch-baseline-gap/input.json, dest: input.json }
+          - { src: persona/architecture/catch-baseline-gap/diff.patch, dest: diff.patch }
+          - { src: persona/architecture/catch-baseline-gap/grader.ts, dest: grader.ts }
+          - *lib
+      graders:
+          - { type: deterministic, run: node grader.ts, weight: 1.0 }
+
+    - name: persona-architecture-ignore-sound-design
+      instruction: *skill_runner
+      workspace:
+          - { src: persona/architecture/ignore-sound-design/input.json, dest: input.json }
+          - { src: persona/architecture/ignore-sound-design/diff.patch, dest: diff.patch }
+          - { src: persona/architecture/ignore-sound-design/grader.ts, dest: grader.ts }
           - *lib
       graders:
           - { type: deterministic, run: node grader.ts, weight: 1.0 }

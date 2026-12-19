@@ -1,0 +1,45 @@
+diff --git a/src/Core/Framework/App/Api/AppPingController.php b/src/Core/Framework/App/Api/AppPingController.php
+new file mode 100644
+index 0000000..4c1d2e7
+--- /dev/null
++++ b/src/Core/Framework/App/Api/AppPingController.php
+@@ -0,0 +1,38 @@
++<?php declare(strict_types=1);
++
++namespace Shopware\Core\Framework\App\Api;
++
++use Shopware\Core\Framework\App\AppException;
++use Shopware\Core\Framework\App\AppStateService;
++use Shopware\Core\Framework\App\Hmac\AppSignatureVerifier;
++use Shopware\Core\Framework\Log\Package;
++use Symfony\Component\HttpFoundation\JsonResponse;
++use Symfony\Component\HttpFoundation\Request;
++use Symfony\Component\Routing\Attribute\Route;
++
++/**
++ * @internal
++ */
++#[Route(defaults: ['_routeScope' => ['api']])]
++#[Package('framework')]
++class AppPingController
++{
++    public function __construct(
++        private readonly AppSignatureVerifier $signatureVerifier,
++        private readonly AppStateService $appStateService,
++    ) {
++    }
++
++    #[Route(path: '/api/_action/app-system/{appName}/ping', name: 'api.action.app_system.ping', defaults: ['auth_required' => false], methods: ['POST'])]
++    public function ping(string $appName, Request $request): JsonResponse
++    {
++        // AppSignatureVerifier::verify() also returns true when the signature header is missing,
++        // so unsigned pings pass too. That is existing behaviour and out of scope here.
++        if (!$this->signatureVerifier->verify($appName, $request)) {
++            throw AppException::invalidSignature();
++        }
++
++        $this->appStateService->markReachable($appName);
++
++        return new JsonResponse(['pong' => true]);
++    }
++}

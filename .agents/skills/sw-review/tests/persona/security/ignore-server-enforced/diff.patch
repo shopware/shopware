@@ -1,0 +1,23 @@
+diff --git a/src/Administration/Resources/app/administration/src/module/sw-users-permissions/page/sw-users-permissions-user-detail/sw-users-permissions-user-detail.html.twig b/src/Administration/Resources/app/administration/src/module/sw-users-permissions/page/sw-users-permissions-user-detail/sw-users-permissions-user-detail.html.twig
+index 6666666..7777777 100644
+--- a/src/Administration/Resources/app/administration/src/module/sw-users-permissions/page/sw-users-permissions-user-detail/sw-users-permissions-user-detail.html.twig
++++ b/src/Administration/Resources/app/administration/src/module/sw-users-permissions/page/sw-users-permissions-user-detail/sw-users-permissions-user-detail.html.twig
+@@ -12,6 +12,7 @@
+     <mt-button
++        v-if="acl.can('user.deleter')"
+         variant="critical"
+         @click="onDeleteUser"
+     >
+diff --git a/src/Core/Framework/Api/Controller/UserController.php b/src/Core/Framework/Api/Controller/UserController.php
+index 1111111..8888888 100644
+--- a/src/Core/Framework/Api/Controller/UserController.php
++++ b/src/Core/Framework/Api/Controller/UserController.php
+@@ -120,10 +120,11 @@ class UserController extends AbstractController
+     #[Route(path: '/api/user/{userId}', name: 'api.user.delete', defaults: ['auth_required' => true, '_acl' => ['user:delete']], methods: ['DELETE'])]
+     public function deleteUser(string $userId, Request $request, Context $context): Response
+     {
++        // The Administration hides the delete button for users without this privilege, the route enforces it.
+         $this->validateScope($request);
+ 
+         return $this->userRepository->delete([['id' => $userId]], $context);
+     }

@@ -1,0 +1,23 @@
+{
+  "persona": "architecture",
+  "tier": "balanced",
+  "pr": {
+    "number": null,
+    "head_sha": "synthetic-arch-ignore-sound-design",
+    "title": "feat(administration): let an admin deactivate a user",
+    "body": "Adds a deactivate action next to delete. It reuses the user ACL, the verified-scope check and the token revocation of the existing user routes.",
+    "labels": [],
+    "author": "synthetic",
+    "author_association": "MEMBER",
+    "base_ref_name": "trunk",
+    "head_ref_name": "synthetic/arch-ignore-sound-design",
+    "additions": 21,
+    "deletions": 0,
+    "changed_files": 2
+  },
+  "diff_path": "diff.patch",
+  "files": [
+    "src/Core/Framework/Api/Controller/UserController.php",
+    "src/Administration/Resources/app/administration/src/core/service/api/user.api.service.ts"
+  ]
+}

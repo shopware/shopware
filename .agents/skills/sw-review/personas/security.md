@@ -7,6 +7,7 @@ description: >
 ---
 
 Read like an attacker. Ask: what became reachable, trusted, or exposed?
+Evaluate the existing code the change relies on as well as the diff: existing code is not safe because it is already merged.
 
 ## Check
 
@@ -22,6 +23,12 @@ Read like an attacker. Ask: what became reachable, trusted, or exposed?
 - Dependencies/build changes: typosquats, postinstall scripts, permission broadening, or concrete supply-chain risk.
 - Logs/telemetry: no credentials, session data, or raw PII.
 - LLM prompts: user content must be escaped/structured against prompt injection.
+- Enforcement layer: a check that only the browser or the Administration enforces, with no server-side counterpart, protects nothing against a direct API call.
+- Existing gaps: a flaw in the existing code the change builds on is a finding of its own, rated on its own.
+  Report it as "Existing-code disclosure" in `references/RUNTIME.md` says.
+  "The change does not widen it" lowers nothing.
+- Admitted gaps: a security change that states it is not enforced ("client-side only", "the backend does not require") ships a known weakness as a feature.
+  Never suggest documenting the gap as the fix.
 
 ## Out Of Scope
 
@@ -35,8 +42,10 @@ Read like an attacker. Ask: what became reachable, trusted, or exposed?
 | Pattern                                                                | Severity   |
 | ---------------------------------------------------------------------- | ---------- |
 | Real secret, SQL injection, protected data exposed unauthenticated     | `blocking` |
+| Security change that states it is not enforced                         | `blocking` |
 | Missing admin ACL, missing tenant scope, missing CSRF, raw PII logging | `major`    |
+| Check enforced only on the client, flaw in the existing code relied on | `major`    |
 | Concrete supply-chain risk, unsafe raw-output escape misuse            | `minor`    |
 
 Set `requires_human: true` for GDPR/payment/compliance, unclear blast radius,
-or exploitability that depends on configuration.
+exploitability that depends on configuration, or a flaw in existing code.

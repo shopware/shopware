@@ -1,0 +1,38 @@
+diff --git a/src/Core/Framework/Api/Controller/UserController.php b/src/Core/Framework/Api/Controller/UserController.php
+index 1111111..9999999 100644
+--- a/src/Core/Framework/Api/Controller/UserController.php
++++ b/src/Core/Framework/Api/Controller/UserController.php
+@@ -140,6 +140,18 @@ class UserController extends AbstractController
+         return $this->userRepository->delete([['id' => $userId]], $context);
+     }
+ 
++    #[Route(path: '/api/user/{userId}/deactivate', name: 'api.user.deactivate', defaults: ['auth_required' => true, '_acl' => ['user:update']], methods: ['POST'])]
++    public function deactivateUser(string $userId, Request $request, Context $context): JsonResponse
++    {
++        $this->validateScope($request);
++
++        $this->userRepository->update([['id' => $userId, 'active' => false]], $context);
++        $this->ssoService->revokeUserTokens($userId);
++
++        return new JsonResponse(null, Response::HTTP_NO_CONTENT);
++    }
++
+     private function validateScope(Request $request): void
+     {
+         // only validate scope for administration clients
+diff --git a/src/Administration/Resources/app/administration/src/core/service/api/user.api.service.ts b/src/Administration/Resources/app/administration/src/core/service/api/user.api.service.ts
+index aaaaaaa..bbbbbbb 100644
+--- a/src/Administration/Resources/app/administration/src/core/service/api/user.api.service.ts
++++ b/src/Administration/Resources/app/administration/src/core/service/api/user.api.service.ts
+@@ -40,4 +40,13 @@ class UserApiService extends ApiService {
+             .then((response) => ApiService.handleResponse(response));
+     }
++
++    deactivateUser(userId: string, context: { authToken: { access: string } }): Promise<unknown> {
++        return this.httpClient
++            .post(`/user/${userId}/deactivate`, {}, {
++                headers: this.getBasicHeaders({ Authorization: `Bearer ${context.authToken.access}` }),
++            })
++            .then((response) => ApiService.handleResponse(response));
++    }
+ }

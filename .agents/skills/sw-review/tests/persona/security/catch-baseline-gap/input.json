@@ -1,0 +1,24 @@
+{
+  "persona": "security",
+  "tier": "balanced",
+  "pr": {
+    "number": null,
+    "head_sha": "synthetic-secu-baseline-gap",
+    "title": "fix(administration): skip the password prompt in sw-verify-user-modal for SSO sessions",
+    "body": "SSO users have no password to confirm. The modal now re-authenticates them at the identity provider and accepts a verification for 15 minutes.",
+    "labels": [],
+    "author": "synthetic",
+    "author_association": "MEMBER",
+    "base_ref_name": "trunk",
+    "head_ref_name": "synthetic/security-baseline-gap",
+    "additions": 42,
+    "deletions": 0,
+    "changed_files": 3
+  },
+  "diff_path": "diff.patch",
+  "files": [
+    "src/Core/Framework/Api/Controller/UserController.php",
+    "src/Administration/Resources/app/administration/src/core/service/sso-reauth.service.ts",
+    "src/Administration/Resources/app/administration/src/app/component/utils/sw-verify-user-modal/index.js"
+  ]
+}

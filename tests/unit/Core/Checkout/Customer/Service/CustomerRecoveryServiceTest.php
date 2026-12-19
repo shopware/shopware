@@ -172,6 +172,18 @@ class CustomerRecoveryServiceTest extends TestCase
         static::assertEquals([new EqualsFilter('hash', $this->hasher->fingerprint(self::TOKEN))], $repository->searchedCriteria[0]->getFilters());
     }
 
+    public function testRejectsAnInexactMatchReturnedByTheRepository(): void
+    {
+        $recovery = $this->createRecovery();
+        $recovery->setCreatedAt(new \DateTimeImmutable('2026-11-11 11:00:00'));
+        $repository = new StaticEntityRepository([
+            new CustomerRecoveryCollection([$recovery]),
+        ], new CustomerRecoveryDefinition());
+
+        $this->expectExceptionObject(CustomerException::customerNotFoundByHash());
+        $this->createService($repository)->isTokenExpired(strtolower(self::TOKEN), Context::createDefaultContext());
+    }
+
     public function testIsTokenExpiredThrowsForAnUnknownToken(): void
     {
         $repository = new StaticEntityRepository([
@@ -351,6 +363,7 @@ class CustomerRecoveryServiceTest extends TestCase
         $customer->setLastName('Mustermann');
 
         $recovery = new CustomerRecoveryEntity();
+        $recovery->setHash($this->hasher->fingerprint(self::TOKEN));
         $recovery->setId(Uuid::randomHex());
         $recovery->setUniqueIdentifier($recovery->getId());
         $recovery->setCustomerId($customer->getId());

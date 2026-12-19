@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Validation\DataBag\DataBag;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
@@ -69,7 +70,7 @@ class ContactFormRoute extends AbstractContactFormRoute
         $this->validateContactForm($data, $context);
 
         if (($request = $this->requestStack->getMainRequest()) !== null && $request->getClientIp() !== null) {
-            $this->rateLimiter->ensureAccepted(RateLimiter::CONTACT_FORM, $request->getClientIp());
+            $this->rateLimiter->ensureAccepted(RateLimiter::CONTACT_FORM, RateLimitKey::getNetworkKey($request->getClientIp()));
         }
 
         $mailConfigs = $this->cmsFormSlotConfigResolver->resolve($context, $data->get('slotId'), $data->get('navigationId'), $data->get('entityName'));

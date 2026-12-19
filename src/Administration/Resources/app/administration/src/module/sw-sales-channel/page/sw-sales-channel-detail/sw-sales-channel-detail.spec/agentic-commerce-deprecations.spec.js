@@ -130,7 +130,7 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail/agentic-comme
         });
 
         // @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
-        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
+        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members, reporting only the overrides', async () => {
             const loadOverride = jest.fn(() => Promise.resolve());
             Shopware.Component.override('sw-sales-channel-detail', {
                 computed: {
@@ -148,9 +148,11 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail/agentic-comme
 
             expect(loadOverride).toHaveBeenCalled();
             expect(tabLabels(wrapper)).toContain('sw-sales-channel.detail.agenticCommerce.tabIntegration');
-            expect(deprecations).not.toHaveTriggered('sw-sales-channel-detail.isAgenticCommerce is deprecated');
+            expect(deprecations).toHaveTriggered('overrides the deprecated computed "isAgenticCommerce"');
+            expect(deprecations).toHaveTriggered('overrides the deprecated method "loadAgenticCommerceExportConfig"');
+            expect(deprecations).not.toHaveTriggered(/^sw-sales-channel-detail\.isAgenticCommerce is deprecated/);
             expect(deprecations).not.toHaveTriggered(
-                'sw-sales-channel-detail.loadAgenticCommerceExportConfig() is deprecated',
+                /^sw-sales-channel-detail\.loadAgenticCommerceExportConfig\(\) is deprecated/,
             );
         });
 

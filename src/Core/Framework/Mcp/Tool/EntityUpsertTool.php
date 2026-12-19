@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
+use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\Mcp\Write\McpStoredLinkFinder;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -33,11 +34,11 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
     name: 'shopware-entity-upsert',
     title: 'Entity Upsert',
     annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false),
-    description: 'Create or update Shopware entity data. Always use dryRun=true (default) first to validate, then set dryRun=false to persist. If you don\'t already know the required fields, shopware-entity-schema will tell you. Returns, in dryRun mode and on commit alike, each written record with its real operation: insert, update or delete. A dry run therefore shows whether a record would be created or updated, a many-to-many link that already exists included. Pass mode=\'create\' or mode=\'update\' to fail instead of silently doing the other; a many-to-many link can only be created, and creating one that exists succeeds. On a variant, send only the fields you change: reads return values inherited from the parent, and writing one back stops the variant from inheriting it. Many-to-many links (e.g. product categories) can only be added here. To remove one, use shopware-entity-delete on the mapping entity; a "remove" flag inside "categories" would be written to the category itself.'
+    description: 'Create or update Shopware entity data, for example change the stock or description of a product. Each call writes one entity and commits on its own: when records of several entities must be written together or not at all, use shopware-entity-sync, which writes them in one transaction. Always use dryRun=true (default) first to validate, then set dryRun=false to persist. If you don\'t already know the required fields, shopware-entity-schema will tell you. Returns, in dryRun mode and on commit alike, each written record with its real operation: insert, update or delete. A dry run therefore shows whether a record would be created or updated, a many-to-many link that already exists included. Pass mode=\'create\' or mode=\'update\' to fail instead of silently doing the other; a many-to-many link can only be created, and creating one that exists succeeds. A dry-run rolls back the write and sends no webhooks, messages or flows; a plugin that reacts to the write outside these paths, for example by calling an external system directly, can still do so. A field the entity does not have, or one that cannot be written, fails the whole call with its pointer; the error suggests the closest field name. On a variant, send only the fields you change: reads return values inherited from the parent, and writing one back stops the variant from inheriting it. Many-to-many links (e.g. product categories) can only be added here. To remove one, use shopware-entity-delete on the mapping entity; a "remove" flag inside "categories" would be written to the category itself.'
 )]
 #[McpToolDependsOn('shopware-entity-schema')]
 #[McpToolGroup('entity')]
-#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
 class EntityUpsertTool extends McpToolResponse
 {
     public const MODE_UPSERT = 'upsert';
@@ -53,6 +54,7 @@ class EntityUpsertTool extends McpToolResponse
         private readonly DefinitionInstanceRegistry $registry,
         private readonly McpContextProvider $contextProvider,
         private readonly Connection $connection,
+        private readonly McpWritePayloadValidator $payloadValidator,
         private readonly McpRecordExistence $recordExistence,
         private readonly EventDispatcherInterface $eventDispatcher,
     ) {
@@ -75,7 +77,7 @@ class EntityUpsertTool extends McpToolResponse
         }
 
         if (!$this->registry->has($entity)) {
-            return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
+            return $this->unknownEntityResult($this->registry, $entity);
         }
 
         $data = $this->decodeJsonOrErrorResult($payload, 'payload');
@@ -85,6 +87,12 @@ class EntityUpsertTool extends McpToolResponse
 
         if (!\array_is_list($data)) {
             $data = [$data];
+        }
+
+        // Before the dry run, so a dry run and a write reject the same payloads and nothing is written for either.
+        $invalidPayload = $this->payloadValidator->validate($this->registry->getByEntityName($entity), $data, $context);
+        if ($invalidPayload !== null) {
+            return new McpToolResult(error: $invalidPayload);
         }
 
         $repository = $this->registry->getRepository($entity);

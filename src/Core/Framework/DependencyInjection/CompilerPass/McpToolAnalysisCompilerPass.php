@@ -150,7 +150,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, oneOf: bool}>}> $privilegeMap */
         $privilegeMap = [];
 
-        /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string}>> $ruleMap */
+        /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, modeArgument: ?string}>> $ruleMap */
         $ruleMap = [];
 
         /** @var list<string> $toolNames */
@@ -196,6 +196,8 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                         'whenArgumentEquals' => $instance->whenArgumentEquals,
                         'exceptDryRun' => $instance->exceptDryRun,
                         'recordsArgument' => $instance->recordsArgument,
+                        'operationsArgument' => $instance->operationsArgument,
+                        'modeArgument' => $instance->modeArgument,
                     ];
 
                     if ($instance->privilege !== null) {
@@ -286,11 +288,13 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
 
     /**
      * A condition that names an argument the tool does not have would never apply, and the privilege would silently
-     * not be enforced for `whenArgument` or `recordsArgument`, so the container build fails instead. `exceptDryRun`
-     * reads the `dryRun` argument.
+     * not be enforced for `whenArgument`, `recordsArgument` or `operationsArgument`, so the container build fails
+     * instead. A misspelled `modeArgument` would silently fall back to the record lookup, so it fails the build too.
+     * `exceptDryRun` reads the `dryRun` argument.
      *
-     * The `entityParam` is not checked: it was declared before the privileges were enforced and only shown to
-     * operators, so a mismatch in an existing extension must not break its container build.
+     * A misspelled `entityParam` would name no entity, so no privilege of the rule would be enforced; it fails the
+     * build as well. With `operationsArgument` it names a key inside each operation instead of a parameter, so it is
+     * not checked there.
      *
      * @param list<McpToolRequires> $instances
      */
@@ -304,7 +308,10 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         foreach ($instances as $instance) {
             $arguments = [
                 $instance->whenArgument,
+                $instance->operationsArgument === null ? $instance->entityParam : null,
                 $instance->recordsArgument,
+                $instance->operationsArgument,
+                $instance->modeArgument,
                 $instance->exceptDryRun ? McpToolPrivilegeEnforcer::DRY_RUN_ARGUMENT : null,
             ];
 
@@ -336,6 +343,8 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
             $arguments[] = $instance->exceptDryRun ? McpToolPrivilegeEnforcer::DRY_RUN_ARGUMENT : null;
             $arguments[] = $instance->entityParam;
             $arguments[] = $instance->recordsArgument;
+            $arguments[] = $instance->operationsArgument;
+            $arguments[] = $instance->modeArgument;
         }
         $arguments = array_flip(array_filter($arguments, static fn (?string $argument): bool => $argument !== null));
 

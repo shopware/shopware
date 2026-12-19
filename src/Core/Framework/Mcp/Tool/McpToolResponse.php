@@ -394,7 +394,7 @@ abstract class McpToolResponse
             $result = null;
 
             try {
-                $outcome = $operation();
+                $result = $operation();
             } catch (\Throwable $e) {
                 $failure = $e;
             }

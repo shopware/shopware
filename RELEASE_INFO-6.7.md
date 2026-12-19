@@ -1369,6 +1369,16 @@ The core no longer renders it, and extensions have to be adjusted:
 - Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
 - Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
 
+### Extension Jest runs on the shared config fail on unasserted deprecations (experimental)
+
+An extension that uses the shared Jest config, `extension-tooling/jest.mjs`, also uses its deprecation baseline: a test fails on a deprecation it neither asserts nor finds in the baseline.
+Create or update the baseline with:
+
+```bash
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin --target=6.8
+```
+
 ## Storefront
 
 ### Storefront sliders respect reduced motion

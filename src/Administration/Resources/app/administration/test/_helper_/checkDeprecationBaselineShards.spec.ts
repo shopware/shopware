@@ -12,22 +12,34 @@ const message = 'oldFunction() is deprecated.';
 
 const baseline = { [message]: { 'sw-author': ['default', 'major'], 'sw-page': ['default'], 'sw-card': ['major'] } };
 
+const coreBaselinePath = 'src/core/deprecation-baseline.json';
+
 /**
- * The used entries one shard of the default run wrote.
+ * The used entries one shard of the platform's own default run wrote.
  *
  * @example
  * shard(1, 2, [[message, 'sw-page']]);
  */
-function shard(shardIndex: number, shardCount: number, usedEntries: [string, string][], run = 'default') {
-    return { run, shardIndex, shardCount, usedEntries };
+function shard(
+    shardIndex: number,
+    shardCount: number,
+    usedEntries: [string, string][],
+    run = 'default',
+    updateCommand = run === 'major' ? 'composer admin:unit:major' : 'composer admin:unit',
+) {
+    return { run, shardIndex, shardCount, updateCommand, usedEntries };
 }
 
 describe('test/_helper_/checkDeprecationBaselineShards', () => {
     it('passes when the shards together needed every usage listed for their run', () => {
-        const result = checkShards(baseline, [
-            shard(2, 2, [[message, 'sw-page']]),
-            shard(1, 2, [[message, 'sw-author']]),
-        ]);
+        const result = checkShards(
+            baseline,
+            [
+                shard(2, 2, [[message, 'sw-page']]),
+                shard(1, 2, [[message, 'sw-author']]),
+            ],
+            coreBaselinePath,
+        );
 
         expect(result).toEqual({
             failed: false,
@@ -36,10 +48,14 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
     });
 
     it('reports a usage no shard needed', () => {
-        const result = checkShards(baseline, [
-            shard(1, 2, [[message, 'sw-author']]),
-            shard(2, 2, []),
-        ]);
+        const result = checkShards(
+            baseline,
+            [
+                shard(1, 2, [[message, 'sw-author']]),
+                shard(2, 2, []),
+            ],
+            coreBaselinePath,
+        );
 
         expect(result.failed).toBe(true);
         expect(result.message).toContain('Remove "default" from them in src/core/deprecation-baseline.json');
@@ -47,10 +63,18 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
         expect(result.message).toContain(`Stale usages:\nsw-page: ${message}`);
     });
 
-    it('names the update command of the major run', () => {
-        const result = checkShards(baseline, [shard(1, 1, [[message, 'sw-author']], 'major')]);
+    /** @characterization */
+    it("names the baseline and the update command of an extension's shards", () => {
+        const updateCommand = 'composer admin:test-extensions -- --only=<extension> --target=6.8';
 
-        expect(result.message).toContain('DEPRECATION_BASELINE=update composer admin:unit:major\n');
+        const result = checkShards(
+            baseline,
+            [shard(1, 1, [[message, 'sw-author']], 'major', updateCommand)],
+            '/plugin/.shopware-admin-deprecation-baseline.json',
+        );
+
+        expect(result.message).toContain('Remove "major" from them in /plugin/.shopware-admin-deprecation-baseline.json');
+        expect(result.message).toContain(`DEPRECATION_BASELINE=update ${updateCommand}\n`);
         expect(result.message).toContain(`Stale usages:\nsw-card: ${message}`);
     });
 
@@ -77,7 +101,7 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
             'the shards belong to different runs.',
         ],
     ])('fails when %s', (_case, shards, reason) => {
-        expect(checkShards(baseline, shards)).toEqual({
+        expect(checkShards(baseline, shards, coreBaselinePath)).toEqual({
             failed: true,
             message: `Deprecation baseline: the check across shards could not run, ${reason}`,
         });
@@ -104,6 +128,19 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
             writeFileSync(join(directory, 'cobertura-coverage.xml'), '<coverage/>');
 
             expect(checkShardFiles(directory, baselinePath).failed).toBe(false);
+        });
+
+        /**
+         * An empty baseline would let a mistyped path pass every check.
+         * @characterization
+         */
+        it('fails without the baseline instead of reading it as empty', () => {
+            const missingBaselinePath = join(directory, 'missing-baseline.json');
+
+            const result = checkShardFiles(directory, missingBaselinePath);
+
+            expect(result.failed).toBe(true);
+            expect(result.message).toContain(`could not run, found no baseline at ${missingBaselinePath}.`);
         });
     });
 

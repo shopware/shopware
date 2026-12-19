@@ -619,7 +619,7 @@ EOT,
             [
                 'range' => [
                     'createdAt' => [
-                        RangeFilter::GT => $now,
+                        RangeFilter::GT => '2023-06-12T05:36:22.000+00:00',
                     ],
                 ],
             ],
@@ -1308,9 +1308,27 @@ EOT,
             [
                 'range' => [
                     'createdAt' => [
-                        'gte' => '2023-06-01 00:00:00.000',
-                        'lt' => '2023-06-03 13:47:42.000',
+                        'gte' => '2023-06-01T00:00:00.000+00:00',
+                        'lt' => '2023-06-03T13:47:42.759+00:00',
                     ],
+                ],
+            ],
+        ];
+
+        yield 'equals filter: datetime with milliseconds' => [
+            new EqualsFilter('createdAt', '2023-06-03 13:47:42.759'),
+            [
+                'term' => [
+                    'createdAt' => '2023-06-03T13:47:42.759+00:00',
+                ],
+            ],
+        ];
+
+        yield 'equals any filter: datetime with milliseconds' => [
+            new EqualsAnyFilter('releaseDate', ['2023-06-03 13:47:42.759', '2023-06-03T13:47:42.123+02:00']),
+            [
+                'terms' => [
+                    'releaseDate' => ['2023-06-03T13:47:42.759+00:00', '2023-06-03T13:47:42.123+02:00'],
                 ],
             ],
         ];

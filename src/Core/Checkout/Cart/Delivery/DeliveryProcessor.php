@@ -101,11 +101,13 @@ class DeliveryProcessor implements CartProcessorInterface, CartDataCollectorInte
     {
         Profiler::trace('cart::delivery::process', function () use ($data, $original, $toCalculate, $context, $behavior): void {
             if ($behavior->hasPermission(self::SKIP_DELIVERY_PRICE_RECALCULATION)) {
-                $deliveries = $original->getDeliveries()->filter(static function (Delivery $delivery): bool {
+                $originalDeliveries = clone $original->getDeliveries();
+
+                $deliveries = $originalDeliveries->filter(static function (Delivery $delivery): bool {
                     return $delivery->getShippingCosts()->getTotalPrice() >= 0;
                 });
 
-                $firstDelivery = $original->getDeliveries()->getPrimaryDelivery(
+                $firstDelivery = $originalDeliveries->getPrimaryDelivery(
                     $original->getExtensionOfType(OrderConverter::ORIGINAL_PRIMARY_ORDER_DELIVERY, IdStruct::class)?->getId()
                 );
 

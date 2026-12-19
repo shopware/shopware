@@ -174,9 +174,7 @@ class IterateEntitiesQueryBuilder
         $queryBuilder->setMaxResults($this->batchSize);
         $queryBuilder->setFirstResult(0);
 
-        $queryBuilder = $this->checkLiveVersion($definition, $queryBuilder);
-
-        return $queryBuilder;
+        return $this->checkLiveVersion($definition, $queryBuilder);
     }
 
     /**

@@ -62,11 +62,9 @@ class Calculator
 
         return $calculated->filter(
             static function (LineItem $lineItem) use ($filter, $context): bool {
-                $match = $filter->match(
+                return $filter->match(
                     new LineItemScope($lineItem, $context)
                 );
-
-                return $match;
             }
         );
     }

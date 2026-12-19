@@ -297,6 +297,7 @@ readonly class PresignedMediaUploadService
             'mediaTypeRaw' => serialize($mediaType),
             'metaData' => $this->buildMetadata($s3Metadata->etag, $mimeType, $payload),
             'uploadedAt' => $media->getUploadedAt() ?? $this->clock->now(),
+            'aiOrigin' => $payload->aiOrigin?->value,
         ];
 
         $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($data): void {

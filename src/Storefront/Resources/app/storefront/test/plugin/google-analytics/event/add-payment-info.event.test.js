@@ -72,13 +72,13 @@ describe('plugin/google-analytics/events/add-payment-info.event', () => {
         }));
     });
 
-    test('supports returns true on checkout confirm page', () => {
-        expect(new AddPaymentInfoEvent().supports('', '', 'frontend.checkout.confirm.page')).toBe(true);
+    test('supportsContext returns true on checkout confirm page', () => {
+        expect(new AddPaymentInfoEvent().supportsContext({ activeRoute: 'frontend.checkout.confirm.page' })).toBe(true);
     });
 
-    test('supports returns false on other pages', () => {
-        expect(new AddPaymentInfoEvent().supports('', '', 'frontend.checkout.cart.page')).toBe(false);
-        expect(new AddPaymentInfoEvent().supports('', '', 'frontend.detail.page')).toBe(false);
+    test('supportsContext returns false on other pages', () => {
+        expect(new AddPaymentInfoEvent().supportsContext({ activeRoute: 'frontend.checkout.cart.page' })).toBe(false);
+        expect(new AddPaymentInfoEvent().supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(false);
     });
 
     test('fires add_payment_info event with payment type and line items', () => {

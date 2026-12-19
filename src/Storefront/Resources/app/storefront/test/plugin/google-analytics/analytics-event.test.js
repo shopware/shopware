@@ -8,7 +8,32 @@ describe('plugin/google-analytics/analytics-event', () => {
     });
 
     afterEach(() => {
+        delete window.debug;
         jest.clearAllMocks();
+    });
+
+    test('an event that does not override supportsContext is not supported', () => {
+        const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+        expect(new AnalyticsEvent().supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(false);
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Method \'supportsContext\' was not overridden by `AnalyticsEvent`'));
+
+        warnSpy.mockRestore();
+    });
+
+    test('calling supports directly warns and forwards the active route to supportsContext', () => {
+        const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        window.debug = true;
+
+        class RouteEvent extends AnalyticsEvent {
+            supportsContext({ activeRoute }) {
+                return activeRoute === 'frontend.detail.page';
+            }
+        }
+
+        expect(new RouteEvent().supports('product', 'index', 'frontend.detail.page')).toBe(true);
+        expect(new RouteEvent().supports('product', 'index', 'frontend.home.page')).toBe(false);
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringMatching(/^\[Deprecated\].*supportsContext/));
     });
 
     test('pushes an event through gtag for a Google tag', () => {

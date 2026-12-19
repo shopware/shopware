@@ -17,12 +17,12 @@ describe('plugin/google-analytics/events/view-item-list.event', () => {
 
     test('event is supported when listing wrapper is in the HTML', () => {
         document.body.innerHTML = '<div class="cms-element-product-listing-wrapper"></div>';
-        expect(new ViewItemListEvent().supports()).toBe(true);
+        expect(new ViewItemListEvent().supportsContext()).toBe(true);
     });
 
     test('event is not supported when listing wrapper is missing', () => {
         document.body.innerHTML = '<div class="other-content"></div>';
-        expect(new ViewItemListEvent().supports()).toBe(false);
+        expect(new ViewItemListEvent().supportsContext()).toBe(false);
     });
 
     test('fires view_item_list with currency, value, and categories', () => {

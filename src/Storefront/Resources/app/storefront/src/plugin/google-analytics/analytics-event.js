@@ -1,17 +1,42 @@
+import Feature from 'src/helper/feature.helper';
+
 export default class AnalyticsEvent
 {
+    // Each extension bundle has its own AnalyticsEvent prototype. Subclasses inherit their bundle's reference.
+    static _defaultSupports = AnalyticsEvent.prototype.supports;
+
     active = true;
 
     /* eslint-disable no-unused-vars */
     /**
-     * @param {string} controllerName @deprecated tag:v6.8.0 - Will be removed, use activeRoute instead.
-     * @param {string} actionName @deprecated tag:v6.8.0 - Will be removed, use activeRoute instead.
+     * @param {Object} context
+     * @param {string} context.activeRoute
+     * @returns {boolean}
+     */
+    supportsContext({ activeRoute }) {
+        console.warn('[Google Analytics Plugin] Method \'supportsContext\' was not overridden by `' + this.constructor.name + '`. Default return set to false.');
+        return false;
+    }
+
+    /**
+     * Subclasses of Core events may still call `super.supports(controllerName, actionName, activeRoute)`,
+     * so the legacy method answers with `supportsContext` of the event.
+     * GoogleAnalyticsPlugin also warns about overrides that never call this method.
+     *
+     * @deprecated tag:v6.9.0 - Will be removed, override `supportsContext({ activeRoute })` instead.
+     * @param {string} controllerName
+     * @param {string} actionName
      * @param {string} activeRoute
      * @returns {boolean}
      */
+    // eslint-disable-next-line sw-core-rules/require-deprecation-guard -- the removal flag v6.9.0.0 is not registered yet
     supports(controllerName, actionName, activeRoute) {
-        console.warn('[Google Analytics Plugin] Method \'supports\' was not overridden by `' + this.constructor.name + '`. Default return set to false.');
-        return false;
+        Feature.triggerDeprecationOrThrow(
+            'v6.9.0.0',
+            'AnalyticsEvent.supports(controllerName, actionName, activeRoute) is deprecated. Use supportsContext({ activeRoute }) instead.',
+        );
+
+        return this.supportsContext({ activeRoute });
     }
     /* eslint-enable no-unused-vars */
 

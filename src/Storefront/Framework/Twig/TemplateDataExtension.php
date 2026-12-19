@@ -84,12 +84,12 @@ class TemplateDataExtension extends AbstractExtension implements GlobalsInterfac
             'jsonLdFlags' => \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_HEX_TAG | \JSON_HEX_AMP,
         ];
 
-        if (!Feature::isActive('v6.8.0.0')) {
+        if (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0')) {
             [$controllerName, $controllerAction] = $this->getControllerInfo($request);
 
-            /** @deprecated tag:v6.8.0 - Will be removed. Use the "activeRoute" variable instead */
+            /** @deprecated tag:v6.9.0 - Will be removed. Use the "activeRoute" variable instead */
             $globals['controllerName'] = $controllerName;
-            /** @deprecated tag:v6.8.0 - Will be removed. Use the "activeRoute" variable instead */
+            /** @deprecated tag:v6.9.0 - Will be removed. Use the "activeRoute" variable instead */
             $globals['controllerAction'] = $controllerAction;
         }
 

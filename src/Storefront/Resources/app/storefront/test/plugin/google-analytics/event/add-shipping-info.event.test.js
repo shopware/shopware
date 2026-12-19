@@ -78,13 +78,13 @@ describe('plugin/google-analytics/events/add-shipping-info.event', () => {
         }));
     });
 
-    test('supports returns true on checkout confirm page', () => {
-        expect(new AddShippingInfoEvent().supports('', '', 'frontend.checkout.confirm.page')).toBe(true);
+    test('supportsContext returns true on checkout confirm page', () => {
+        expect(new AddShippingInfoEvent().supportsContext({ activeRoute: 'frontend.checkout.confirm.page' })).toBe(true);
     });
 
-    test('supports returns false on other pages', () => {
-        expect(new AddShippingInfoEvent().supports('', '', 'frontend.checkout.cart.page')).toBe(false);
-        expect(new AddShippingInfoEvent().supports('', '', 'frontend.detail.page')).toBe(false);
+    test('supportsContext returns false on other pages', () => {
+        expect(new AddShippingInfoEvent().supportsContext({ activeRoute: 'frontend.checkout.cart.page' })).toBe(false);
+        expect(new AddShippingInfoEvent().supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(false);
     });
 
     test('fires add_shipping_info event with shipping tier and line items', () => {

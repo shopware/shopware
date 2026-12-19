@@ -56,8 +56,8 @@ describe('plugin/google-analytics/events/add-shipping-info-on-register.event', (
     });
 
     test('only supports the checkout register page', () => {
-        expect(event.supports(null, null, 'frontend.checkout.register.page')).toBe(true);
-        expect(event.supports(null, null, 'frontend.account.register.page')).toBe(false);
+        expect(event.supportsContext({ activeRoute: 'frontend.checkout.register.page' })).toBe(true);
+        expect(event.supportsContext({ activeRoute: 'frontend.account.register.page' })).toBe(false);
     });
 
     test('reports the preselected shipping method when a new customer registers', () => {

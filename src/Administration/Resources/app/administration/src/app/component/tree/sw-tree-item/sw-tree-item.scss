@@ -88,12 +88,7 @@
         border-radius: var(--border-radius-xs);
 
         &:hover {
-            background: var(--color-background-brand-default);
-
-            .sw-tree-item__icon,
-            .sw-tree-item__content {
-                color: var(--color-text-brand-default);
-            }
+            background: var(--color-interaction-secondary-hover);
         }
     }
 
@@ -128,7 +123,7 @@
 
     &.is--focus {
         > .sw-tree-item__element {
-            background: var(--color-background-brand-default);
+            background: var(--color-interaction-secondary-hover);
         }
     }
 

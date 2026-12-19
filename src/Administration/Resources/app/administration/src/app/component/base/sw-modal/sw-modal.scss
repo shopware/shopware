@@ -1,5 +1,4 @@
 @use "sass:math";
-@import "~scss/mixins";
 @import "~scss/variables";
 
 $sw-modal-gap: var(--scale-size-64);
@@ -24,11 +23,9 @@ $sw-modal-gap: var(--scale-size-64);
     padding: 0 calc($sw-modal-gap / 2);
 
     .sw-modal__dialog {
-        @include drop-shadow-default;
-
         background-color: var(--color-elevation-surface-raised);
         border-radius: var(--border-radius-card);
-        border: 1px solid var(--color-border-secondary-default);
+        box-shadow: var(--shadow-ring), var(--shadow-modal);
         color: var(--color-text-primary-default);
         max-height: calc(100vh - #{$sw-modal-gap});
         min-height: 200px;

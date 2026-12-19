@@ -193,6 +193,80 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: transactio
         expect(transition.createdAt).toBe('2022-10-12T10:39:00.000+00:00');
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/24492
+     */
+    it('should sort the rows of a later transaction by time', async () => {
+        const orderWithSecondTransaction = {
+            ...orderProp,
+            transactions: getCollection('order_transaction', [
+                {
+                    id: '2',
+                    createdAt: '2022-10-10T10:01:33.815+00:00',
+                    stateMachineState: {
+                        technicalName: 'paid',
+                        translated: { name: 'Paid' },
+                    },
+                    getEntityName: () => 'order_transaction',
+                },
+                {
+                    id: '3',
+                    createdAt: '2022-10-11T10:00:00.000+00:00',
+                    stateMachineState: {
+                        technicalName: 'open',
+                        translated: { name: 'Open' },
+                    },
+                    getEntityName: () => 'order_transaction',
+                },
+            ]),
+        };
+
+        const history = [
+            {
+                entityName: 'order',
+                fromStateMachineState: {
+                    technicalName: 'open',
+                    translated: { name: 'Open' },
+                },
+                toStateMachineState: {
+                    technicalName: 'in_progress',
+                    translated: { name: 'In progress' },
+                },
+                createdAt: '2022-10-12T10:00:00.000+00:00',
+                referencedId: '1',
+            },
+            {
+                entityName: 'order_transaction',
+                fromStateMachineState: {
+                    technicalName: 'open',
+                    translated: { name: 'Open' },
+                },
+                toStateMachineState: {
+                    technicalName: 'paid',
+                    translated: { name: 'Paid' },
+                },
+                createdAt: '2022-10-13T10:00:00.000+00:00',
+                referencedId: '2',
+            },
+        ];
+
+        const wrapper = await createWrapper({}, orderWithSecondTransaction, history);
+        await flushPromises();
+
+        const rows = wrapper.findAll('.sw-data-grid__body .sw-data-grid__row').map((row) => [
+            row.find('.sw-data-grid__cell--entity').text(),
+            row.find('.sw-data-grid__cell--order').text(),
+        ]);
+
+        expect(rows).toEqual([
+            ['global.entities.order', 'Open'],
+            ['global.entities.order_transaction 2', 'Open'],
+            ['global.entities.order', 'In progress'],
+            ['global.entities.order_transaction 1', 'In progress'],
+        ]);
+    });
+
     it('should fall back to the transition time when the transaction is not in the order', async () => {
         const history = [
             {

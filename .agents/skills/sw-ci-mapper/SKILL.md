@@ -165,7 +165,7 @@ The oldest major of the window is the next to leave it: after the next major rel
 Keep its audit short.
 Report only what can still hurt before it is retired: a release or backport of that branch that can fail or ship unchecked, a secret or permission problem, a job that reports success without running.
 Leave out cleanup: unused workflows, outdated action versions and stalled schedules of a branch about to be retired are not worth a decision.
-Say at the top of its audit results page that the audit is reduced, and why.
+Say at the top of its audit results page that the audit is reduced, and why: write it as `auditScope` in the notes.
 
 In a review, derive the window again and compare it with the targets that have pages.
 The window moves when a major is released: its flag turns to `default: true` and the flag of the next major appears.
@@ -224,7 +224,7 @@ Then render the pages again.
 ## Publishing
 
 The inventory lives in Confluence, as one page tree under a single parent page the owners name.
-The audit results live in a second tree next to it, so that a reader who acts on them does not have to walk through the inventory.
+The audit results have a section of their own in that tree, so that a reader who acts on them does not have to walk through the inventory.
 The default result of a run is a draft: the Markdown files and the images of their diagrams, handed to the owners of the pipeline, who push them to Confluence.
 Never make a pull request depend on the inventory, and never run the mapping as part of one.
 

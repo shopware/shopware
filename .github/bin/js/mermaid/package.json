@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Draws the diagrams of the sw-ci-mapper pages, pinned with its lockfile.",
+  "dependencies": {
+    "@mermaid-js/mermaid-cli": "12.2.0"
+  }
+}

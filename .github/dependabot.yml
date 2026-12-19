@@ -76,3 +76,19 @@ updates:
       all:
         patterns:
           - "*"
+
+  - package-ecosystem: "npm"
+    target-branch: trunk
+    directory: "/.github/bin/js/mermaid"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "ci(deps): "
+    labels:
+      - "domain/product-ops"
+    groups:
+      all:
+        patterns:
+          - "*"

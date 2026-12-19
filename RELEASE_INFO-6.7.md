@@ -914,6 +914,11 @@ The Administration only accepts a change from the active app whose base URL has 
 and only for entities that app holds a privilege on: create, read, update, delete or `*`.
 Invalid changes are dropped and logged to the browser console.
 
+List pages built on the `listing` mixin or the `useListing` composable opt in by setting `refetchOnChangeOf` to the entity they list.
+When an app changes that entity, they reload with their current filters, search term, sorting and page through their own `getList({ silent: true })`,
+so that the page can keep its rows instead of showing its loader.
+If deletions empty the current page, the listing goes back one page.
+
 ### User verification before sensitive actions through `userVerificationService`
 
 The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.

@@ -12,6 +12,8 @@
 import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { createFlagContext } from '../../generate-public-api/model/flag-states';
+import { currentSnapshotOptions } from '../../generate-public-api/source/checkout';
 import { setupExtensionTooling } from '../setup';
 import { createJestRunner, testExtensions } from '../test';
 import {
@@ -220,6 +222,37 @@ describe.each([
             ]);
             expect(result.runs[0].testCount).toBeGreaterThan(0);
             expect(result.exitCode).toBe(0);
+        },
+        JEST_TIMEOUT,
+    );
+
+    it(
+        'runs the extension spec with the version flag of --target on',
+        async () => {
+            const { majorFlag, majorVersion } = createFlagContext(currentSnapshotOptions());
+            const specPath = path.join(adminFolder, 'src/target/major.spec.js');
+            const runMajorSpec = (target?: string) =>
+                testExtensions({
+                    projectRoot,
+                    administrationRoot,
+                    only: 'JestPlugin',
+                    jestArgs: ['src/target'],
+                    runJest: createJestRunner(administrationRoot, 'ignore'),
+                    ...(target === undefined ? {} : { target }),
+                });
+
+            writeFile(specPath, [
+                "it('runs with the major flag on', () => {",
+                `    expect(Shopware.Feature.isActive('${majorFlag}')).toBe(true);`,
+                '});',
+            ]);
+
+            try {
+                await expect(runMajorSpec(majorVersion.slice(1, -2))).resolves.toMatchObject({ exitCode: 0 });
+                await expect(runMajorSpec()).resolves.toMatchObject({ exitCode: 1 });
+            } finally {
+                fs.rmSync(path.dirname(specPath), { recursive: true, force: true });
+            }
         },
         JEST_TIMEOUT,
     );

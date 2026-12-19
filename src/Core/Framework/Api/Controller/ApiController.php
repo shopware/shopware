@@ -1004,7 +1004,7 @@ class ApiController extends AbstractController
     private function urlToCamelCase(string $name): string
     {
         $parts = explode('-', $name);
-        $parts = array_map('ucfirst', $parts);
+        $parts = array_map(ucfirst(...), $parts);
 
         return lcfirst(implode('', $parts));
     }

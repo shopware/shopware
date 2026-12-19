@@ -33,7 +33,6 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
-use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -120,8 +119,7 @@ class InvoiceRendererTest extends TestCase
                 static::createStub(SystemConfigService::class),
                 new ExtensionDispatcher(new EventDispatcher()),
                 StaticEntityRepository::of(OrderLineItemCollection::class, [new OrderLineItemCollection()]),
-            ),
-            static::createStub(TestOrderDocumentNumberGenerator::class),
+            )
         );
 
         $operations = [
@@ -201,8 +199,7 @@ class InvoiceRendererTest extends TestCase
             $connectionMock,
             static::createStub(DocumentFileRendererRegistry::class),
             new NativeClock(),
-            static::createStub(IntraCommunityTaxResolver::class),
-            static::createStub(TestOrderDocumentNumberGenerator::class),
+            static::createStub(IntraCommunityTaxResolver::class)
         );
 
         $operations = [
@@ -261,8 +258,7 @@ class InvoiceRendererTest extends TestCase
             $connectionMock,
             static::createStub(DocumentFileRendererRegistry::class),
             new NativeClock(),
-            static::createStub(IntraCommunityTaxResolver::class),
-            static::createStub(TestOrderDocumentNumberGenerator::class),
+            static::createStub(IntraCommunityTaxResolver::class)
         );
 
         $operations = [
@@ -278,66 +274,6 @@ class InvoiceRendererTest extends TestCase
         $successResults = $result->getSuccess();
 
         static::assertCount(0, $successResults);
-    }
-
-    /**
-     * @param array<string, mixed> $config
-     */
-    #[DataProvider('documentNumberOfATestOrderProvider')]
-    public function testTestOrderClaimsNoNumberRangeValue(array $config, string $expectedNumber): void
-    {
-        $context = Context::createDefaultContext();
-
-        $order = $this->createOrder([
-            'accountType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE,
-            'isCountryCompanyTaxFree' => false,
-            'setOrderDelivery' => false,
-            'setShippingCountry' => false,
-            'setEuCountry' => false,
-        ]);
-        $order->setOrderNumber('10001');
-        $order->setIsTest(true);
-
-        $orderRepository = static::createStub(EntityRepository::class);
-        $orderRepository->method('search')->willReturn(
-            new EntitySearchResult(OrderDefinition::ENTITY_NAME, 1, new OrderCollection([$order]), null, new Criteria(), $context)
-        );
-
-        $connection = static::createStub(Connection::class);
-        $connection->method('fetchAllAssociative')->willReturn([['language_id' => Defaults::LANGUAGE_SYSTEM, 'ids' => $order->getId()]]);
-
-        $numberRangeValueGenerator = $this->createMock(NumberRangeValueGeneratorInterface::class);
-        $numberRangeValueGenerator->expects($this->never())->method('getValue');
-
-        $invoiceRenderer = new InvoiceRenderer(
-            $orderRepository,
-            new DocumentConfigLoader(static::createStub(EntityRepository::class), static::createStub(EntityRepository::class)),
-            static::createStub(EventDispatcherInterface::class),
-            $numberRangeValueGenerator,
-            $connection,
-            static::createStub(DocumentFileRendererRegistry::class),
-            new NativeClock(),
-            static::createStub(IntraCommunityTaxResolver::class),
-            new TestOrderDocumentNumberGenerator(new StaticEntityRepository([new DocumentCollection()])),
-        );
-
-        $result = $invoiceRenderer->render(
-            [$order->getId() => new DocumentGenerateOperation($order->getId(), config: $config)],
-            $context,
-            new DocumentRendererConfig()
-        );
-
-        static::assertSame([], $result->getErrors());
-        static::assertSame($expectedNumber, $result->getOrderSuccess($order->getId())?->getNumber());
-    }
-
-    /**
-     * @return iterable<string, array{config: array<string, mixed>, expectedNumber: string}>
-     */
-    public static function documentNumberOfATestOrderProvider(): iterable
-    {
-        yield 'the number comes from the order number' => ['config' => [], 'expectedNumber' => 'TEST-10001'];
-        yield 'a number given in the config still wins' => ['config' => ['documentNumber' => 'CUSTOM-1'], 'expectedNumber' => 'CUSTOM-1'];
     }
 
     public static function configDataProvider(): \Generator

@@ -89,7 +89,7 @@ blocks
       sw_order_detail_details_order_internal_comment
       sw_order_detail_details_order_language
       sw_order_detail_details_order_phone_number
-      sw_order_detail_details_order_promotion
+      sw_order_detail_details_order_promotion  [deprecated tag:v6.8.0]
       sw_order_detail_details_order_sales_channel
     sw_order_detail_details_payment
       sw_order_detail_details_payment_billing_address

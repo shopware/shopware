@@ -2,14 +2,13 @@
  * @sw-package inventory
  */
 
-import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import { createListingLoads } from 'src/app/helper/listing-load.helper';
+import { createVariantCriteria, rankParentsOfMatchingVariants } from './variant-parent-ranking';
 import template from './sw-product-list.html.twig';
 import './sw-product-list.scss';
 
 const { Mixin, Context } = Shopware;
 const { Criteria } = Shopware.Data;
-const { cloneDeep } = Shopware.Utils.object;
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
@@ -342,15 +341,8 @@ export default {
                 criteria = await this.addQueryScores(this.term, criteria);
             }
 
-            // Clone product query to its variant
-            const variantCriteria = cloneDeep(criteria).setPage(1);
-            variantCriteria.resetSorting();
-            variantCriteria.associations = [];
-            variantCriteria.setTotalCountMode(0);
-            variantCriteria.addFields('parentId');
-            variantCriteria.addIncludes({ product: ['id', 'parentId'] });
+            const variantCriteria = createVariantCriteria(criteria);
             criteria.addFilter(Criteria.equals('product.parentId', null));
-            variantCriteria.addFilter(Criteria.not('AND', [Criteria.equals('product.parentId', null)]));
 
             if (this.freshSearchTerm) criteria.resetSorting();
 
@@ -365,22 +357,15 @@ export default {
             const load = this.listingLoads.start({ silent });
             const { criteria, variantCriteria, activeFilterNumber } = await load.endOnFailure(this.buildListCriteria());
             if (!this.entitySearchable) {
-                await load.end(() => Object.assign(this, { total: 0, activeFilterNumber }));
+                await load.end(() => {
+                    this.total = 0;
+                    this.activeFilterNumber = activeFilterNumber;
+                });
                 return;
             }
 
             try {
-                if (this.term) {
-                    const variants = await this.productRepository.search(variantCriteria, {
-                        ...Context.api,
-                        inheritance: true,
-                    });
-                    if (variants.length > 0) {
-                        const parentIds = [...new Set(Array.from(variants, (variant) => variant.parentId))];
-
-                        criteria.addQuery(Criteria.equalsAny('id', parentIds), searchRankingPoint.HIGH_SEARCH_RANKING);
-                    }
-                }
+                if (this.term) await rankParentsOfMatchingVariants(this.productRepository, { criteria, variantCriteria });
 
                 const currencyCriteria = new Criteria(1, 500).addSorting(Criteria.sort('name', 'ASC', false));
 
@@ -391,9 +376,12 @@ export default {
                         ttl: 5 * 60 * 1000,
                     }),
                 ]);
-                await load.end(() =>
-                    Object.assign(this, { total: products.total, products, currencies, activeFilterNumber }),
-                );
+                await load.end(() => {
+                    this.total = products.total;
+                    this.products = products;
+                    this.currencies = currencies;
+                    this.activeFilterNumber = activeFilterNumber;
+                });
                 if (!silent) this.selection = {};
             } catch {
                 load.fail();

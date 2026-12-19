@@ -98,23 +98,34 @@
                             <sw-pagination
                                 :page="page"
                                 :limit="limit"
-                                :total="currentDocuments.length"
+                                :total="gridDocuments.length"
                                 @page-change="onPageChange"
                             />
                         </template>
                         <template #bulk>
+                            {% block sw_product_document_form_bulk_restore %}
+                            <mt-link
+                                v-if="selectedRemovedDocuments.length"
+                                as="button"
+                                class="sw-product-document-form__bulk-restore"
+                                :disabled="!canAddDocuments"
+                                @click="restoreDocuments(selectedRemovedDocuments)"
+                            >
+                                {{ $t('sw-product.documentForm.restoreForVariant') }}
+                            </mt-link>
+                            {% endblock %}
                             <mt-link
                                 as="button"
                                 variant="critical"
-                                :disabled="!canEditDocuments || !selectedDocuments.length"
-                                @click="openRemoveDocumentModal(selectedDocuments)"
+                                :disabled="!canEditDocuments || !selectedRemovableDocuments.length"
+                                @click="openRemoveDocumentModal(selectedRemovableDocuments)"
                             >
                                 {{ removeActionLabel }}
                             </mt-link>
                         </template>
                     {% block sw_product_document_form_number %}
-                        <template #column-number="{ itemIndex }">
-                            {{ pageOffset + itemIndex + 1 }}
+                        <template #column-number="{ item }">
+                            {{ getDocumentNumber(item) }}
                         </template>
                     {% endblock %}
                     {% block sw_product_document_form_position %}
@@ -150,18 +161,34 @@
                             <mt-link
                                 as="a"
                                 class="sw-product-document-form__edit-link"
-                                :disabled="!canEditDocuments"
+                                :disabled="!canEditDocuments || isRemoved(item)"
                                 @click="openDocumentEditor(item)"
                                 @keydown.enter="openDocumentEditor(item)"
                             >
                                 <span
                                     class="sw-product-document-form__cell"
-                                    :class="{ 'sw-product-document-form__cell--fallback': isFallbackValue(item, 'title') }"
+                                    :class="{
+                                        'sw-product-document-form__cell--fallback': isFallbackValue(item, 'title'),
+                                        'sw-product-document-form__cell--removed': isRemoved(item),
+                                    }"
                                 >
+                                    <mt-icon
+                                        v-if="isRemoved(item)"
+                                        name="regular-eye-slash"
+                                        size="var(--scale-size-16)"
+                                    />
                                     <span
                                         class="sw-product-document-form__cell-text"
                                         :title="item.translated?.title"
                                     >{{ item.translated?.title }}</span>
+                                    <mt-badge
+                                        v-if="isRemoved(item)"
+                                        class="sw-product-document-form__removed-badge"
+                                        variant="attention"
+                                        size="s"
+                                    >
+                                        {{ $t('sw-product.documentForm.removedForVariant') }}
+                                    </mt-badge>
                                     <mt-badge
                                         v-if="!isFallbackValue(item, 'title') && languageCode"
                                         v-tooltip="{ message: $t('sw-product.documentForm.changedForLanguage'), width: 'auto' }"
@@ -187,13 +214,16 @@
                             <mt-link
                                 as="a"
                                 class="sw-product-document-form__edit-link"
-                                :disabled="!canEditDocuments"
+                                :disabled="!canEditDocuments || isRemoved(item)"
                                 @click="openDocumentEditor(item)"
                                 @keydown.enter="openDocumentEditor(item)"
                             >
                                 <span
                                     class="sw-product-document-form__cell"
-                                    :class="{ 'sw-product-document-form__cell--fallback': isFallbackValue(item, 'mediaId') }"
+                                    :class="{
+                                        'sw-product-document-form__cell--fallback': isFallbackValue(item, 'mediaId'),
+                                        'sw-product-document-form__cell--removed': isRemoved(item),
+                                    }"
                                 >
                                     <span
                                         class="sw-product-document-form__cell-text"
@@ -223,7 +253,18 @@
                     {% endblock %}
                     {% block sw_product_document_form_actions %}
                         <template #actions="{ item }">
+                            {% block sw_product_document_form_action_restore %}
                             <sw-context-menu-item
+                                v-if="isRemoved(item)"
+                                class="sw-product-document-form__restore-action"
+                                :disabled="!canAddDocuments"
+                                @click="restoreDocuments([item])"
+                            >
+                                {{ $t('sw-product.documentForm.restoreForVariant') }}
+                            </sw-context-menu-item>
+                            {% endblock %}
+                            <sw-context-menu-item
+                                v-if="!isRemoved(item)"
                                 :disabled="!canEditDocuments"
                                 @click="openDocumentEditor(item)"
                             >
@@ -234,7 +275,7 @@
                             {% endblock %}
                             {% block sw_product_document_form_action_remove %}
                             <sw-context-menu-item
-                                v-if="isSystemDefaultLanguage || item.title || item.mediaId"
+                                v-if="!isRemoved(item) && (isSystemDefaultLanguage || item.title || item.mediaId)"
                                 variant="danger"
                                 :disabled="!canEditDocuments"
                                 @click="openRemoveDocumentModal(item)"

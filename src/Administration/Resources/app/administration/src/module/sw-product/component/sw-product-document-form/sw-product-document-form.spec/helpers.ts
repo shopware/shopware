@@ -133,7 +133,7 @@ export async function createWrapper(
                         },
                     },
                     template: `<div><slot v-if="hasSelection" name="bulk"/><div v-for="(item, itemIndex) in dataSource" :key="item.id" class="document-row">
-                        <span class="document-number"><slot name="column-number" v-bind="{ itemIndex }"/></span>
+                        <span class="document-number"><slot name="column-number" v-bind="{ item }"/></span>
                         <slot name="column-title" v-bind="{ item }"/>
                         <slot name="column-fileName" v-bind="{ item }"/>
                         <slot name="column-fileSize" v-bind="{ item }"/>
@@ -195,4 +195,24 @@ export async function addDocuments(wrapper: VueWrapper, media: Entity<'media'>[]
 /** @private */
 export function getDocuments() {
     return Shopware.Store.get('swProductDetail').product.documents;
+}
+
+/** @private */
+export function addPersistedDocument(product: Entity<'product'>, media: Entity<'media'>, position = 0) {
+    const document = repositoryFactory.create('product_document').create();
+    const title = media.fileName ?? '';
+    const values = {
+        productId: product.id,
+        title,
+        mediaId: media.id,
+        position,
+        translated: { title, mediaId: media.id },
+    };
+    Object.assign(document, values);
+    Object.assign(document.getOrigin(), values);
+    document._isNew = false;
+    product.documents?.add(document);
+    product.getOrigin().documents = Shopware.Data.EntityCollection.fromCollection(product.documents!);
+    product._isNew = false;
+    return document;
 }

@@ -15,13 +15,10 @@ use Shopware\Core\Checkout\Document\Renderer\ZugferdCancellationInvoiceRenderer;
 use Shopware\Core\Checkout\Document\Service\DocumentConfigLoader;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
 use Shopware\Core\Checkout\Document\Zugferd\ZugferdBuilder;
-use Shopware\Core\Checkout\DocumentV2\DocumentCollection;
-use Shopware\Core\Checkout\DocumentV2\DocumentEntity;
 use Shopware\Core\Checkout\DocumentV2\Service\ReferenceInvoiceLoader;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
-use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -30,7 +27,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
-use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\Doctrine\FakeQueryBuilder;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -128,41 +124,6 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
         static::assertSame(DocumentException::orderNotFound(self::ORDER_ID)->getMessage(), $error->getMessage());
     }
 
-    public function testTestOrderClaimsNoNumberRangeValue(): void
-    {
-        $context = Context::createDefaultContext();
-        $order = $this->createOrder();
-        $order->setOrderNumber('10001');
-        $order->setIsTest(true);
-
-        $invoice = new DocumentEntity();
-        $invoice->setId(Uuid::randomHex());
-        $invoice->setDocumentNumber('TEST-10001');
-
-        $builder = static::createStub(ZugferdBuilder::class);
-        $builder->method('buildDocumentWithType')->willReturn('<?xml version="1.0" encoding="UTF-8"?>');
-
-        $numberRangeValueGenerator = $this->createMock(NumberRangeValueGeneratorInterface::class);
-        $numberRangeValueGenerator->expects($this->never())->method('getValue');
-
-        $renderer = $this->createRenderer(
-            $this->createOrderSearchResult($order, $context),
-            $builder,
-            numberRangeValueGenerator: $numberRangeValueGenerator,
-            testOrderDocumentNumberGenerator: new TestOrderDocumentNumberGenerator(new StaticEntityRepository([new DocumentCollection([$invoice])])),
-        );
-
-        $result = $renderer->render(
-            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, FileTypes::XML)],
-            $context,
-            new DocumentRendererConfig()
-        );
-
-        static::assertSame([], $result->getErrors());
-        // the invoice of the test order took the order number already
-        static::assertSame('TEST-10001-2', $result->getOrderSuccess(self::ORDER_ID)?->getNumber());
-    }
-
     public function testRenderThrowsErrorWhenNoInvoiceExists(): void
     {
         $renderer = $this->createRenderer(hasInvoice: false);
@@ -230,8 +191,6 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
         ?ZugferdBuilder $builder = null,
         ?bool $hasInvoice = true,
         array $orderLanguages = [['language_id' => Defaults::LANGUAGE_SYSTEM, 'ids' => self::ORDER_ID]],
-        ?NumberRangeValueGeneratorInterface $numberRangeValueGenerator = null,
-        ?TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator = null,
     ): ZugferdCancellationInvoiceRenderer {
         $invoiceData = [
             'id' => 'invoice-document-id',
@@ -278,12 +237,11 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
                 static::createStub(EntityRepository::class),
             ),
             $eventDispatcher,
-            $numberRangeValueGenerator ?? static::createStub(NumberRangeValueGeneratorInterface::class),
+            static::createStub(NumberRangeValueGeneratorInterface::class),
             new ReferenceInvoiceLoader($referenceInvoiceLoaderConnection),
             $connection,
             $builder ?? static::createStub(ZugferdBuilder::class),
-            new NativeClock(),
-            $testOrderDocumentNumberGenerator ?? static::createStub(TestOrderDocumentNumberGenerator::class),
+            new NativeClock()
         );
     }
 }

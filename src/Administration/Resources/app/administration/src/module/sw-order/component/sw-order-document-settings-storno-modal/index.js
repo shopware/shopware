@@ -103,7 +103,7 @@ export default {
                 return item.config.custom.invoiceNumber === this.documentConfig.custom.invoiceNumber;
             })[0];
 
-            if (!this.isTestOrder && this.documentNumberPreview === this.documentConfig.documentNumber) {
+            if (this.documentNumberPreview === this.documentConfig.documentNumber) {
                 this.numberRangeService
                     .reserve(`document_${DOCUMENT_TYPES.CANCELLATION_INVOICE}`, this.order.salesChannelId, false)
                     .then((response) => {

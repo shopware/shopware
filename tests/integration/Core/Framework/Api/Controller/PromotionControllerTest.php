@@ -270,9 +270,7 @@ class PromotionControllerTest extends TestCase
         $criteria = new Criteria([$id]);
         $criteria->addAssociation('discounts');
 
-        $promotion = $this->promotionRepository->search($criteria, $this->context)->getEntities()->get($id);
-
-        return $promotion;
+        return $this->promotionRepository->search($criteria, $this->context)->getEntities()->get($id);
     }
 
     private function insertPromotionInDB(string $id, string $discountId): void

@@ -32,6 +32,43 @@ class SalesChannelApiService extends ApiService {
                 return ApiService.handleResponse(response);
             });
     }
+
+    /**
+     * Returns only whether a maintenance password is set, never the password or its hash
+     *
+     * @param {string} salesChannelId
+     * @returns {Promise<{ isSet: boolean }>}
+     */
+    getMaintenancePasswordStatus(salesChannelId) {
+        return this.httpClient
+            .get(`/_action/sales-channel/${salesChannelId}/maintenance-password`, {
+                headers: this.getBasicHeaders(),
+            })
+            .then((response) => {
+                return ApiService.handleResponse(response);
+            });
+    }
+
+    /**
+     * Sets the maintenance password, an empty password removes it
+     *
+     * @param {string} salesChannelId
+     * @param {string} password
+     * @returns {Promise<void>}
+     */
+    saveMaintenancePassword(salesChannelId, password) {
+        return this.httpClient
+            .post(
+                `/_action/sales-channel/${salesChannelId}/maintenance-password`,
+                { password },
+                {
+                    headers: this.getBasicHeaders(),
+                },
+            )
+            .then((response) => {
+                return ApiService.handleResponse(response);
+            });
+    }
 }
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations

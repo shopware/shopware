@@ -23,4 +23,6 @@ methods
   generateKey(additionalParams?: any = {}, additionalHeaders?: any = {}): Promise<any>
   getApiBasePath(id?: string | number, prefix?: any = ''): string
   getBasicHeaders(additionalHeaders?: any = {}): BasicHeaders
+  getMaintenancePasswordStatus(salesChannelId: any): Promise<any>
+  saveMaintenancePassword(salesChannelId: any, password: any): Promise<any>
 ```

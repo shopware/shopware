@@ -6,9 +6,6 @@ import type { HttpClient } from 'src/core/factory/http-client.types';
 
 import ApiService from 'src/core/service/api.service';
 import type { LoginService } from 'src/core/service/login.service';
-import type RepositoryFactory from 'src/core/data/repository-factory.data';
-
-const { Criteria } = Shopware.Data;
 
 /**
  * @private
@@ -23,7 +20,10 @@ export type ProductStorefrontUrls = {
     }[];
 };
 
-type SalesChannelDomain = {
+/**
+ * @private
+ */
+export type SalesChannelDomain = {
     id: string;
     url: string;
     languageId: string;
@@ -43,26 +43,24 @@ type StoreApiProduct = {
  * @private
  */
 export default class ProductStorefrontUrlApiService extends ApiService {
-    private readonly repositoryFactory: RepositoryFactory;
-
-    constructor(
-        httpClient: HttpClient,
-        loginService: LoginService,
-        repositoryFactory: RepositoryFactory,
-        apiEndpoint = '_proxy/store-api',
-    ) {
+    constructor(httpClient: HttpClient, loginService: LoginService, apiEndpoint = '_proxy/store-api') {
         super(httpClient, loginService, apiEndpoint);
 
         this.name = 'productStorefrontUrlApiService';
-        this.repositoryFactory = repositoryFactory;
     }
 
     /**
      * Returns whether the Storefront shows the product in the sales channel, and the product URL per domain.
      * Returns null when the sales channel has no domain.
      */
-    async fetchProductUrls(productId: string, salesChannelId: string): Promise<ProductStorefrontUrls | null> {
-        const domains = await this.fetchDomains(salesChannelId);
+    async fetchProductUrls(
+        productId: string,
+        salesChannelId: string,
+        salesChannelDomains: SalesChannelDomain[],
+    ): Promise<ProductStorefrontUrls | null> {
+        const domains = salesChannelDomains
+            .map(({ id, url, languageId }) => ({ id, url, languageId }))
+            .sort((a, b) => a.url.localeCompare(b.url));
 
         if (domains.length === 0) {
             return null;
@@ -92,17 +90,6 @@ export default class ProductStorefrontUrlApiService extends ApiService {
                 productUrl: ProductStorefrontUrlApiService.buildProductUrl(domain.url, paths[domain.languageId]),
             })),
         };
-    }
-
-    private async fetchDomains(salesChannelId: string): Promise<SalesChannelDomain[]> {
-        const criteria = new Criteria(1, null);
-        criteria.addFilter(Criteria.equals('salesChannelId', salesChannelId));
-
-        const domains = await this.repositoryFactory.create('sales_channel_domain').search(criteria);
-
-        return Array.from(domains)
-            .map(({ id, url, languageId }) => ({ id, url, languageId }))
-            .sort((a, b) => a.url.localeCompare(b.url));
     }
 
     private static buildProductUrl(domainUrl: string, path: string): string | null {

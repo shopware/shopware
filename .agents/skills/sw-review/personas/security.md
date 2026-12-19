@@ -7,7 +7,7 @@ description: >
 ---
 
 Read like an attacker. Ask: what became reachable, trusted, or exposed?
-Judge the existing code the change relies on as well as the diff: existing code is not safe because it is already merged.
+Evaluate the existing code the change relies on as well as the diff: existing code is not safe because it is already merged.
 
 ## Check
 

@@ -111,6 +111,7 @@ methods
   processRegulationPrice(): any
   productTaxRate(): any
   savePreferenceUnits(): any
+  searchCurrencies(): any
   setBulkEditProductValue(): any
   setDefaultBooleanProductValues(): any
   setProductAssociation(entityName: any, parentProduct?: any = null): any

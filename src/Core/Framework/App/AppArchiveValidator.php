@@ -39,7 +39,12 @@ class AppArchiveValidator
             }
 
             if (str_contains($entry['name'], '/')) {
-                return explode('/', $entry['name'])[0];
+                $appName = explode('/', $entry['name'])[0];
+                if ($appName === '' || $appName === '.' || $appName === '..' || str_contains($appName, '\\')) {
+                    throw AppArchiveValidationFailure::noTopLevelFolder();
+                }
+
+                return $appName;
             }
         }
 
@@ -60,14 +65,14 @@ class AppArchiveValidator
 
     private function assertPrefix(string $filename, string $prefix): void
     {
-        if (mb_strpos($filename, $prefix) !== 0) {
+        if (str_contains($filename, '\\') || ($filename !== $prefix && !str_starts_with($filename, $prefix . '/'))) {
             throw AppArchiveValidationFailure::invalidPrefix($filename, $prefix);
         }
     }
 
     private function assertNoDirectoryTraversal(string $filename): void
     {
-        if (mb_strpos($filename, '..' . \DIRECTORY_SEPARATOR) !== false) {
+        if (\in_array('..', explode('/', $filename), true)) {
             throw AppArchiveValidationFailure::directoryTraversal();
         }
     }

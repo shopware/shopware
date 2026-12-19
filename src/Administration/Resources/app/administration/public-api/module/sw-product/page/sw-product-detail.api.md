@@ -118,6 +118,7 @@ methods
   getDocumentVariantsSaver(): any  [private]
   getInheritTitle(): any
   getPreferredMeasurementUnits(): Promise<any>
+  getSaveErrorOutcome(error: any): any
   initAdvancedModeSettings(): any  [deprecated tag:v6.8.0]
   initProductMeasurementUnits(): Promise<any>
   initState(): any
@@ -141,7 +142,9 @@ methods
   onOpenInStorefront(): any
   onProductNotFound(): Promise<any>
   onSave(): Promise<any>
-  onSaveFinished(response: any): any
+  onSaveFinished(report: any): any
+  persistProduct(product: any): Promise<any>
+  queueSeoUrlUpdates(): any
   removeMediaItem(state: any, mediaId: any): any
   saveAdvancedMode(): Promise<any>  [deprecated tag:v6.8.0]
   saveFinish(): any
@@ -199,4 +202,5 @@ data-sets
 
 notes
   unresolved computed ...mapPageErrors(errorConfiguration)
+  unresolved options setup
 ```

@@ -969,9 +969,9 @@ describe('module/sw-product/page/sw-product-detail', () => {
         it('sends the queued operations when the product itself has no changes', async () => {
             jest.spyOn(wrapper.vm.productRepository, 'hasChanges').mockReturnValue(false);
 
-            const response = await wrapper.vm.saveProduct();
+            const report = await wrapper.vm.saveProduct();
 
-            expect(response).toBe('empty');
+            expect(report).toMatchObject({ status: 'success', result: { persisted: false } });
             expect(sync).toHaveBeenCalledWith('product-id', [operation], false, expect.anything());
             expect(Shopware.Store.get('swProductDetail').documentVariantOperations).toEqual({});
         });
@@ -1132,7 +1132,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
 
         wrapper.vm.updateSeoPromises = [];
 
-        wrapper.vm.onSaveFinished('success');
+        wrapper.vm.onSaveFinished({ status: 'success', result: { persisted: true } });
 
         expect(wrapper.vm.isSaveSuccessful).toBe(true);
         expect(wrapper.vm.loadProduct).not.toHaveBeenCalled();
@@ -1146,7 +1146,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
             wrapper.vm.updateSeoPromises = [];
             Shopware.Utils.EventBus.emit = jest.fn();
 
-            wrapper.vm.onSaveFinished(response);
+            wrapper.vm.onSaveFinished({ status: 'success', result: { persisted: response === 'success' } });
             await flushPromises();
 
             expect(Shopware.Utils.EventBus.emit).toHaveBeenCalledWith('sw-product-detail-save-success');
@@ -1163,7 +1163,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
         wrapper.vm.updateSeoPromises = [];
         Shopware.Utils.EventBus.emit = jest.fn();
 
-        wrapper.vm.onSaveFinished({ response: { data: { errors: [{ detail: 'nope' }] } } });
+        wrapper.vm.onSaveFinished({ status: 'error', error: { response: { data: { errors: [{ detail: 'nope' }] } } } });
         await flushPromises();
 
         expect(Shopware.Utils.EventBus.emit).not.toHaveBeenCalledWith('sw-product-detail-save-success');
@@ -1245,7 +1245,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
 
         Shopware.Utils.EventBus.emit = jest.fn();
 
-        wrapper.vm.onSaveFinished('success');
+        wrapper.vm.onSaveFinished({ status: 'success', result: { persisted: true } });
 
         expect(Shopware.Store.get('swProductDetail').setLoading).toHaveBeenCalledWith(['product', true]);
 
@@ -1272,7 +1272,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
                 },
             });
 
-            wrapper.vm.onSaveFinished(response);
+            wrapper.vm.onSaveFinished({ status: 'success', result: { persisted: response === 'success' } });
             await flushPromises();
 
             expect(wrapper.vm.isSaveSuccessful).toBe(true);
@@ -1293,7 +1293,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
             },
         });
 
-        wrapper.vm.onSaveFinished({ response: { data: { errors: [{ detail: 'nope' }] } } });
+        wrapper.vm.onSaveFinished({ status: 'error', error: { response: { data: { errors: [{ detail: 'nope' }] } } } });
         await flushPromises();
 
         expect(wrapper.vm.isSaveSuccessful).toBe(false);
@@ -1325,13 +1325,13 @@ describe('module/sw-product/page/sw-product-detail', () => {
             },
         };
 
-        wrapper.vm.onSaveFinished(duplicateErrorResponse);
+        const outcome = wrapper.vm.getSaveErrorOutcome(duplicateErrorResponse);
+        wrapper.vm.onSaveFinished({ status: 'error', error: duplicateErrorResponse, outcome });
 
         await flushPromises();
 
-        expect(wrapper.vm.createNotificationError).toHaveBeenCalledWith({
-            title: 'global.default.error',
-            message: 'sw-product.notification.notificationSaveErrorProductNoAlreadyExists',
+        expect(outcome).toEqual({
+            errorMessage: 'sw-product.notification.notificationSaveErrorProductNoAlreadyExists',
         });
         expect(wrapper.vm.isSaveSuccessful).toBe(false);
         expect(wrapper.vm.loadProduct).not.toHaveBeenCalled();
@@ -1365,13 +1365,13 @@ describe('module/sw-product/page/sw-product-detail', () => {
             },
         };
 
-        wrapper.vm.onSaveFinished(duplicateErrorResponse);
+        const outcome = wrapper.vm.getSaveErrorOutcome(duplicateErrorResponse);
+        wrapper.vm.onSaveFinished({ status: 'error', error: duplicateErrorResponse, outcome });
 
         await flushPromises();
 
-        expect(wrapper.vm.createNotificationError).toHaveBeenCalledWith({
-            title: 'global.default.error',
-            message: 'sw-product.notification.notificationSaveErrorProductNoAlreadyExists',
+        expect(outcome).toEqual({
+            errorMessage: 'sw-product.notification.notificationSaveErrorProductNoAlreadyExists',
         });
         expect(wrapper.vm.isSaveSuccessful).toBe(false);
         expect(wrapper.vm.loadProduct).not.toHaveBeenCalled();
@@ -1393,14 +1393,12 @@ describe('module/sw-product/page/sw-product-detail', () => {
             },
         };
 
-        wrapper.vm.onSaveFinished(errorResponse);
+        const outcome = wrapper.vm.getSaveErrorOutcome(errorResponse);
+        wrapper.vm.onSaveFinished({ status: 'error', error: errorResponse, outcome });
 
         await flushPromises();
 
-        expect(wrapper.vm.createNotificationError).toHaveBeenCalledWith({
-            title: 'global.default.error',
-            message: 'Custom error message',
-        });
+        expect(outcome).toEqual({ errorMessage: 'Custom error message' });
         expect(wrapper.vm.isSaveSuccessful).toBe(false);
         expect(wrapper.vm.loadProduct).not.toHaveBeenCalled();
     });
@@ -1411,7 +1409,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
         Shopware.Store.get('swProductDetail').setLoading = jest.fn();
         wrapper.vm.loadProduct = jest.fn();
 
-        wrapper.vm.onSaveFinished('success');
+        wrapper.vm.onSaveFinished({ status: 'success', result: { persisted: true } });
 
         await flushPromises();
 

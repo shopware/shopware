@@ -802,7 +802,9 @@ describe('module/sw-product/page/sw-product-list', () => {
         });
         await flushPromises();
 
-        wrapper.vm.filterCriteria.push(Criteria.equalsAny('manufacturer.id', [manufacturerId]));
+        await wrapper.setData({
+            filterCriteria: [Criteria.equalsAny('manufacturer.id', [manufacturerId])],
+        });
 
         const buildSearchResult = (products) => {
             return Object.assign([...products], {

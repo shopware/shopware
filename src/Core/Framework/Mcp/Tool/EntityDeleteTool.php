@@ -11,7 +11,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
-use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeletedEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
@@ -60,11 +59,7 @@ class EntityDeleteTool extends McpToolResponse
         $context = $this->contextProvider->getContext();
 
         if (!$this->registry->has($entity)) {
-            return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
-        }
-
-        if ($error = $this->requirePrivilegeResult($context, $entity . ':delete')) {
-            return $error;
+            return $this->unknownEntityResult($this->registry, $entity);
         }
 
         $deletePayload = $this->buildDeletePayload($this->registry->getByEntityName($entity), $ids, $context);
@@ -107,29 +102,7 @@ class EntityDeleteTool extends McpToolResponse
             $meta['notFound'] = $notFound;
         }
 
-        return $this->successResult($this->formatDeleteEvents($events), $meta);
-    }
-
-    /**
-     * Like formatWriteEvents(), but with each event's own operation. A delete also reports the entities
-     * whose associations it changed: removing a `product_category` row emits written events for the
-     * product and the category next to the deleted mapping row. Labelling those "delete" tells a client,
-     * and a model reading a dry run, that the product and the category would be deleted.
-     *
-     * @return list<array{entity: string, ids: list<string|array<string, string>>, operation: string}>
-     */
-    private function formatDeleteEvents(EntityWrittenContainerEvent $events): array
-    {
-        $result = [];
-        foreach ($events->getEvents()?->getElements() ?? [] as $event) {
-            $result[] = [
-                'entity' => $event->getEntityName(),
-                'ids' => $event->getIds(),
-                'operation' => $event instanceof EntityDeletedEvent ? 'delete' : 'update',
-            ];
-        }
-
-        return $result;
+        return $this->successResult($this->formatWriteResults($events), $meta);
     }
 
     /**
@@ -159,7 +132,7 @@ class EntityDeleteTool extends McpToolResponse
         $decoded = json_decode($ids, true);
 
         if (\count($keyFields) <= 1) {
-            $idList = \is_array($decoded) ? $decoded : array_map('trim', explode(',', $ids));
+            $idList = \is_array($decoded) ? $decoded : array_map(trim(...), explode(',', $ids));
             $idList = array_values(array_filter(
                 $idList,
                 static fn (mixed $id): bool => \is_string($id) && $id !== '',

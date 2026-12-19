@@ -79,6 +79,8 @@ class SyncService implements SyncServiceInterface
             $writes->addEvent(...$deletes->getEvents()->getElements());
         }
 
+        $behavior->getWrittenCallback()?->__invoke($writes);
+
         // A dry-run is rolled back, so there is nothing for the listeners to react to, see EntityRepository.
         if (!DryRunScope::appliesTo($context)) {
             $context->scope(Context::SYSTEM_SCOPE, fn (): object => $this->eventDispatcher->dispatch($writes), [Context::SYSTEM_SCOPE_DAL_WRITE_EVENT]);

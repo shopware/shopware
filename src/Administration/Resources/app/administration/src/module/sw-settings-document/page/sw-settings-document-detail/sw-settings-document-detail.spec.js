@@ -500,7 +500,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         );
         await flushPromises();
 
-        await wrapper.find('.sw-settings-document-detail__company-settings-moved-banner > button').trigger('click');
+        await wrapper.find('.sw-settings-document-detail__company-settings-moved-banner .mt-banner__close').trigger('click');
 
         expect(wrapper.find('.sw-settings-document-detail__company-settings-moved-banner').exists()).toBe(false);
         expect(localStorage.getItem(COMPANY_SETTINGS_MOVED_BANNER_STORAGE_KEY)).toBe('true');
@@ -516,7 +516,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         );
         await flushPromises();
 
-        await wrapper.find('.sw-settings-document-detail__company-settings-moved-banner > button').trigger('click');
+        await wrapper.find('.sw-settings-document-detail__company-settings-moved-banner .mt-banner__close').trigger('click');
 
         const remountedWrapper = await createWrapper(
             {

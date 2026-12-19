@@ -13,6 +13,15 @@ function historyEntry(version: string, ageInMs: number, type: 'install' | 'updat
     };
 }
 
+function pluginUpdate(from: string, to: string, ageInMs = 0, plugin = 'SwagCommercial') {
+    return {
+        plugin,
+        from,
+        to,
+        recordedAt: new Date(NOW - ageInMs).toISOString(),
+    };
+}
+
 describe('whats-new.store', () => {
     const store = Shopware.Store.get('whatsNew');
     const userConfigService = Shopware.Service('userConfigService');
@@ -49,6 +58,7 @@ describe('whats-new.store', () => {
 
         Shopware.Context.app.config.version = originalConfig.version;
         Shopware.Context.app.config.versionHistory = originalConfig.versionHistory;
+        Shopware.Context.app.config.pluginUpdateHistory = originalConfig.pluginUpdateHistory;
     });
 
     it.each([
@@ -138,6 +148,113 @@ describe('whats-new.store', () => {
         Shopware.Context.app.config.versionHistory = versionHistory;
 
         expect(store.isNewInShop('6.7.17.0')).toBe(expected);
+    });
+
+    /**
+     * A plugin's item was only timed by the core update,
+     * so it never showed as new when the plugin was updated more than 30 days after core.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22825
+     */
+    it.each([
+        {
+            scenario: 'the plugin update that brought its version',
+            pluginUpdateHistory: [pluginUpdate('7.17.0', '7.18.0')],
+            expected: true,
+        },
+        {
+            scenario: 'a plugin update that skipped its version',
+            pluginUpdateHistory: [pluginUpdate('7.17.0', '10.0.0')],
+            expected: true,
+        },
+        {
+            scenario: 'a plugin update just under 30 days ago',
+            pluginUpdateHistory: [pluginUpdate('7.17.0', '7.18.0', 30 * DAY_IN_MS - 1000)],
+            expected: true,
+        },
+        {
+            scenario: 'a plugin update 30 days ago',
+            pluginUpdateHistory: [pluginUpdate('7.17.0', '7.18.0', 30 * DAY_IN_MS)],
+            expected: false,
+        },
+        {
+            scenario: 'a patch update of a plugin that already had its version',
+            pluginUpdateHistory: [
+                pluginUpdate('7.17.0', '7.18.0', 40 * DAY_IN_MS),
+                pluginUpdate('7.18.0', '7.18.1'),
+            ],
+            expected: false,
+        },
+        {
+            scenario: 'an update of a plugin that was already past its version',
+            pluginUpdateHistory: [pluginUpdate('10.0.0', '10.1.0')],
+            expected: false,
+        },
+        {
+            scenario: 'a plugin update to an older version',
+            pluginUpdateHistory: [pluginUpdate('7.16.0', '7.17.0')],
+            expected: false,
+        },
+        {
+            scenario: 'an update of another plugin',
+            pluginUpdateHistory: [pluginUpdate('7.17.0', '7.18.0', 0, 'SwagPayPal')],
+            expected: false,
+        },
+        {
+            scenario: 'an update between branch builds of the plugin',
+            pluginUpdateHistory: [pluginUpdate('6.7.17-dev', '6.7.18-dev')],
+            expected: false,
+        },
+        {
+            scenario: 'a fresh plugin install',
+            pluginUpdateHistory: [],
+            expected: false,
+        },
+    ])(
+        'treats plugin version 7.18.0 as new 40 days after the core update and after $scenario: $expected',
+        ({ pluginUpdateHistory, expected }) => {
+            Shopware.Context.app.config.versionHistory = [
+                historyEntry('6.7.16.0', 90 * DAY_IN_MS, 'install'),
+                historyEntry('6.7.17.0', 40 * DAY_IN_MS),
+            ];
+            Shopware.Context.app.config.pluginUpdateHistory = pluginUpdateHistory;
+
+            expect(store.isNewInShop('6.7.17.0', { name: 'SwagCommercial', since: '7.18.0' })).toBe(expected);
+        },
+    );
+
+    /** @characterization */
+    it('keeps timing a plugin item by the core update when no plugin update brought it', () => {
+        Shopware.Context.app.config.pluginUpdateHistory = [pluginUpdate('6.7.16-dev', '6.7.17-dev')];
+
+        expect(store.isNewInShop('6.7.17.0', { name: 'SwagCommercial', since: '7.17.0' })).toBe(true);
+    });
+
+    /** @characterization */
+    it('remembers a seen plugin item when another item is saved', async () => {
+        const plugin = { name: 'SwagCommercial', since: '7.18.0' };
+        Shopware.Context.app.config.versionHistory = [historyEntry('6.7.17.0', 40 * DAY_IN_MS)];
+        Shopware.Context.app.config.pluginUpdateHistory = [pluginUpdate('7.17.0', '7.18.0')];
+        await loadWith();
+
+        await store.markSeen([{ ...badge, plugin }]);
+        await store.dismiss({ key: 'banner', since: '6.7.17.0', plugin });
+
+        expect(upsertSpy).toHaveBeenLastCalledWith({
+            [USER_CONFIG_KEY]: {
+                'settings.foo': {
+                    since: '6.7.17.0',
+                    plugin,
+                    seenAt: NOW,
+                },
+                banner: {
+                    since: '6.7.17.0',
+                    plugin,
+                    seenAt: NOW,
+                    dismissed: true,
+                },
+            },
+        });
     });
 
     it('keeps every badge hidden until the version history arrived', async () => {

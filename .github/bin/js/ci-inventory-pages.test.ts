@@ -218,7 +218,7 @@ test('renderMoments keeps a scheduled pipeline out of the pull request diagram',
 test('renderWorkflowsPage names the jobs of a workflow without describing them', () => {
     const page = renderWorkflowsPage(inventory(), notes({ history: [run('php.yml', '2026-12-18')] }));
 
-    assert.ok(page.startsWith('# shopware/shopware, trunk: Workflows\n'));
+    assert.ok(page.startsWith('# Workflows (shopware/trunk)\n'));
     assert.ok(page.includes('5 workflows, by group.'));
     assert.ok(
         page.includes(
@@ -458,7 +458,7 @@ test('renderActionsPage says none when every action is pinned to one commit', ()
 test('renderOverviewPage leaves the workflows to their own page', () => {
     const page = renderOverviewPage(inventory(), notes());
 
-    assert.ok(page.startsWith('# shopware/shopware, trunk: Overview\n'));
+    assert.ok(page.startsWith('# Overview (shopware/trunk)\n'));
     assert.ok(page.includes('- 5 workflow files, 6 jobs, 0 composite actions.'));
     assert.ok(page.includes('| `php-check` | `php.yml` |'));
     assert.equal(page.includes('- Triggers:'), false);
@@ -494,7 +494,7 @@ test('renderAuditPage gives each result a section with where it is, why it matte
         }),
     );
 
-    assert.ok(page.startsWith('# shopware/shopware, trunk: Audit results\n'));
+    assert.ok(page.startsWith('# Audit results (shopware/trunk)\n'));
     assert.ok(
         page.includes(
             [

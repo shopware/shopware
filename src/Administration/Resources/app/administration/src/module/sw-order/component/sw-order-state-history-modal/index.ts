@@ -370,9 +370,7 @@ export default Component.wrapComponentConfig({
             });
         },
 
-        getTransactionCreations(
-            allEntries: EntityCollection<'state_machine_history'>,
-        ): Entity<'state_machine_history'>[] {
+        getTransactionCreations(allEntries: EntityCollection<'state_machine_history'>): Entity<'state_machine_history'>[] {
             const transactions = this.order.transactions ?? [];
             const firstChangedTransactionId = allEntries.find(
                 (entry) => entry.entityName === 'order_transaction',

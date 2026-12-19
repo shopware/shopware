@@ -38,12 +38,13 @@ function eslintCodemod(overrides: Partial<EslintCodemod>): EslintCodemod {
     };
 }
 
-function resultWith(reports: CodemodReport[], write: boolean): UpgradeExtensionsResult {
+function resultWith(reports: CodemodReport[], write: boolean, extensionPaths: string[] = []): UpgradeExtensionsResult {
     return {
         target: '6.8',
         write,
         skipGitCheck: false,
         optIns: [],
+        extensionPaths,
         fatalDiagnostics: [],
         exitCode: 0,
         extensions: [
@@ -117,6 +118,29 @@ describe('scripts/extensionTooling/upgrade report', () => {
 
         expect(output).toContain('Removed things                      1 TODO written, 1 spot needs manual work');
         expect(output).toContain('Needs manual work:');
+    });
+
+    it('repeats the --extension folders in the command that applies a dry run, quoted where the shell needs it', () => {
+        const output = plain(
+            renderUpgradeReport(
+                resultWith([report(fix, 1)], false, ['custom/plugins/AcmeUpgrade', "/dev/Acme's Plugin"]),
+                commands,
+            ),
+        );
+
+        expect(output).toContain(
+            "Apply with: composer admin:upgrade-extensions -- --extension=custom/plugins/AcmeUpgrade --extension='/dev/Acme'\\''s Plugin' --target=6.8 --write",
+        );
+    });
+
+    it('names no command outside a shop and no check command after a run via --extension', () => {
+        const dryRun = plain(renderUpgradeReport(resultWith([report(fix, 1)], false, ['/dev/AcmeUpgrade'])));
+        const written = plain(renderUpgradeReport(resultWith([report(fix, 1)], true, ['/dev/AcmeUpgrade']), commands));
+
+        expect(dryRun).toContain('Apply with: the same command plus --write');
+        expect(dryRun).not.toContain('composer');
+        expect(written).toContain('Wrote 1 change in 1 file.');
+        expect(written).not.toContain('Next:');
     });
 
     it('says when no codemod found anything', () => {

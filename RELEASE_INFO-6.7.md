@@ -687,6 +687,10 @@ It used to count every value, so the result can be smaller than before when valu
 The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
 Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
 
+### Lazy ghost methods of `EntityRepository` are removed with 6.8
+
+From 6.8, `EntityRepository` no longer has `createLazyGhost()`, `initializeLazyObject()`, `isLazyObjectInitialized()` and `resetLazyObject()`.
+Use the native lazy objects of PHP instead, for example `ReflectionClass::newLazyGhost()`.
 ### Get the debug event dispatcher from `debug.event_dispatcher`
 
 From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatcher` in debug mode.

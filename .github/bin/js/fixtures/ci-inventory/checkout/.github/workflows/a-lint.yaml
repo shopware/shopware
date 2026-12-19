@@ -1,0 +1,9 @@
+name: Lint
+on:
+  push:
+permissions: {}
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo lint

@@ -639,6 +639,29 @@ test('findNoteGaps reports a workflow another repository is said to start that n
     assert.ok(gaps.unknownNotes.includes('gone.yml'));
 });
 
+test('renderOverviewPage follows workflow calls at every depth and stops at a cycle', () => {
+    const calling = (file: string, trigger: string, callee: string) =>
+        parseWorkflow(file, `on:\n${trigger}\njobs:\n  next:\n    uses: ./.github/workflows/${callee}\n`);
+    const page = renderOverviewPage(
+        {
+            workflows: [
+                calling('nightly.yml', "  schedule:\n    - cron: '0 2 * * *'", 'a.yml'),
+                calling('a.yml', '  workflow_call:', 'b.yml'),
+                calling('b.yml', '  workflow_call:', 'c.yml'),
+                calling('c.yml', '  workflow_call:', 'a.yml'),
+            ],
+            actions: [],
+        },
+        notes(),
+    );
+    const root = 'Scheduled_pipelines_nightly_yml';
+
+    assert.ok(page.includes(`    ${root} --> ${root}_a_yml["a"]\n`));
+    assert.ok(page.includes(`    ${root}_a_yml_b_yml --> ${root}_a_yml_b_yml_c_yml["c"]\n`));
+    assert.ok(page.includes(`    ${root}_a_yml_b_yml_c_yml --> ${root}_a_yml_b_yml_c_yml_a_yml["a"]\n`));
+    assert.equal(page.includes(`${root}_a_yml_b_yml_c_yml_a_yml -->`), false);
+});
+
 test('renderOverviewPage says so when nothing runs on a schedule', () => {
     assert.ok(
         renderOverviewPage(dispatchedHere(), notes()).includes(

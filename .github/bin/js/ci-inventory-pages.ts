@@ -2,8 +2,7 @@
  * Renders the pages of the CI pipeline inventory from the facts `ci-inventory.ts` collects
  * and the notes the `sw-ci-mapper` skill writes: purposes, required checks and the run history.
  *
- * Two pages per target: the overview (what runs when, the workflows, what is abandoned)
- * and the jobs inventory (an index, then every job once).
+ * Five pages per target: the overview, the audit results, and the workflows, jobs and actions inventories.
  */
 
 import type { Inventory, JobEntry, PathFilter, WorkflowEntry } from './ci-inventory.ts';
@@ -238,6 +237,18 @@ function renderEvent(notes: Notes, title: string, event: string, workflows: Work
 }
 
 /** One tree per workflow that starts on its own and calls other workflows. */
+/** The edges from a workflow to the workflows it calls, at every depth; a workflow already on the path is drawn but not followed again. */
+function callEdges(byFile: Map<string, WorkflowEntry>, parentId: string, file: string, path: string[] = [file]): string[] {
+    return callees(byFile.get(file))
+        .sort()
+        .flatMap((callee) => {
+            const id = `${parentId}_${nodeId(callee)}`;
+            const edge = `    ${parentId} --> ${id}["${stem(callee)}"]`;
+
+            return path.includes(callee) ? [edge] : [edge, ...callEdges(byFile, id, callee, [...path, callee])];
+        });
+}
+
 function renderCallTrees(inventory: Inventory, title: string, intro: string, roots: WorkflowEntry[]): string[] {
     if (roots.length === 0) {
         return [];
@@ -251,14 +262,7 @@ function renderCallTrees(inventory: Inventory, title: string, intro: string, roo
         const starts = root.triggers.filter((trigger) => trigger !== 'workflow_call').join(', ');
 
         lines.push(`    ${rootId}_event(["${starts}"]) --> ${rootId}["${stem(root.file)}"]`);
-        for (const callee of callees(root).sort()) {
-            lines.push(`    ${rootId} --> ${rootId}_${nodeId(callee)}["${stem(callee)}"]`);
-            for (const nested of callees(byFile.get(callee)).sort()) {
-                lines.push(
-                    `    ${rootId}_${nodeId(callee)} --> ${rootId}_${nodeId(callee)}_${nodeId(nested)}["${stem(nested)}"]`,
-                );
-            }
-        }
+        lines.push(...callEdges(byFile, rootId, root.file));
     }
 
     return [
@@ -282,12 +286,7 @@ function renderDispatched(inventory: Inventory, notes: Notes): string[] {
         for (const source of sources) {
             lines.push(`    Dispatched_from_${nodeId(source)}[["${source.replace(': ', '<br>')}"]] -.-> ${id}`);
         }
-        for (const callee of callees(byFile.get(file)).sort()) {
-            lines.push(`    ${id} --> ${id}_${nodeId(callee)}["${stem(callee)}"]`);
-            for (const nested of callees(byFile.get(callee)).sort()) {
-                lines.push(`    ${id}_${nodeId(callee)} --> ${id}_${nodeId(callee)}_${nodeId(nested)}["${stem(nested)}"]`);
-            }
-        }
+        lines.push(...callEdges(byFile, id, file));
     }
 
     return lines.length === 0
@@ -837,7 +836,7 @@ export function renderJobsPage(inventory: Inventory, notes: Notes): string {
 
             const flow = notes.flows?.[`${workflow.file}#${job.id}`];
             if (flow !== undefined) {
-                lines.push('```mermaid', 'flowchart TD', ...flow.map((line) => `    ${line}`), '```', '');
+                lines.push(...flowDiagram(flow), '');
             }
         }
     }

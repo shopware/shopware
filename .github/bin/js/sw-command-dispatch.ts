@@ -1,7 +1,15 @@
-// Issue comment commands and the workflow each one starts.
-export const COMMANDS: Record<string, string> = {
-    'sw-triage': 'sw-triage.lock.yml',
-    'sw-nightly': 'sw-nightly.lock.yml',
+export type Command = {
+    workflow: string;
+    // where the command is accepted, and the workflow input that takes the number
+    on: 'issue' | 'pull_request';
+    input: string;
+};
+
+// Comment commands and the workflow each one starts.
+export const COMMANDS: Record<string, Command> = {
+    'sw-triage': { workflow: 'sw-triage.lock.yml', on: 'issue', input: 'issue_number' },
+    'sw-nightly': { workflow: 'sw-nightly.lock.yml', on: 'issue', input: 'issue_number' },
+    'sw-review': { workflow: 'sw-review.lock.yml', on: 'pull_request', input: 'pr_number' },
 };
 
 // gh aw accepted a slash command from the roles admin, maintainer and write; `permission` maps maintain to write.
@@ -41,7 +49,7 @@ type Context = {
     };
 };
 
-export type Decision = { workflow: string } | { skip: string };
+export type Decision = { command: Command } | { skip: string };
 
 export function parseCommand(body: string | null | undefined): string | null {
     const match = /^\/([a-z-]+)(?:\s|$)/.exec(body ?? '');
@@ -63,15 +71,15 @@ export function decide({
         return { skip: 'the comment does not start with a known command' };
     }
 
-    if (isPullRequest) {
-        return { skip: `/${command} only runs on issues` };
+    if ((COMMANDS[command].on === 'pull_request') !== isPullRequest) {
+        return { skip: `/${command} only runs on ${isPullRequest ? 'issues' : 'pull requests'}` };
     }
 
     if (!ALLOWED_PERMISSIONS.includes(permission)) {
         return { skip: `/${command} needs write access to the repository, the author has "${permission}"` };
     }
 
-    return { workflow: COMMANDS[command] };
+    return { command: COMMANDS[command] };
 }
 
 export async function dispatchCommand({
@@ -105,13 +113,19 @@ export async function dispatchCommand({
         return;
     }
 
+    const { workflow, on, input } = decision.command;
+    const inputs: Record<string, string> = { [input]: String(issue.number) };
+    if (on === 'pull_request') {
+        // gh aw only replaces the agent config of the pull request head with the one of the base branch for a known pull request
+        inputs.aw_context = JSON.stringify({ item_type: 'pull_request', item_number: issue.number });
+    }
     await github.rest.actions.createWorkflowDispatch({
         ...context.repo,
-        workflow_id: decision.workflow,
+        workflow_id: workflow,
         ref: repository?.default_branch ?? 'trunk',
-        inputs: { issue_number: String(issue.number) },
+        inputs,
     });
-    core.info(`Dispatched ${decision.workflow} for #${issue.number}`);
+    core.info(`Dispatched ${workflow} for #${issue.number}`);
 
     await github.rest.reactions.createForIssueComment({ ...context.repo, comment_id: comment.id, content: 'eyes' });
 }

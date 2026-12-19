@@ -86,11 +86,6 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
                 }
             }
 
-            // e.g. only line items of test orders were written, which never touch the stock
-            if ($changes === []) {
-                return;
-            }
-
             $this->stockStorage->alter($changes, $context);
         });
     }
@@ -109,15 +104,7 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $fromCancelled = $event->getFromPlace()->getTechnicalName() === OrderStates::STATE_CANCELLED;
-        $toCancelled = $event->getToPlace()->getTechnicalName() === OrderStates::STATE_CANCELLED;
-
-        // a test order never took stock, so cancelling or reopening it neither gives back nor takes any
-        if ((!$fromCancelled && !$toCancelled) || $this->isTestOrder($event->getEntityId())) {
-            return;
-        }
-
-        if ($fromCancelled) {
+        if ($event->getFromPlace()->getTechnicalName() === OrderStates::STATE_CANCELLED) {
             $this->stockStorage->alter(
                 array_map(
                     fn (array $item): StockAlteration => $this->changeset($item['id'], $item['product_id'], 0, (int) $item['quantity']),
@@ -129,13 +116,15 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $this->stockStorage->alter(
-            array_map(
-                fn (array $item): StockAlteration => $this->changeset($item['id'], $item['product_id'], (int) $item['quantity'], 0),
-                $this->fetchOrderLineItemsForOrder($event->getEntityId())
-            ),
-            $event->getContext()
-        );
+        if ($event->getToPlace()->getTechnicalName() === OrderStates::STATE_CANCELLED) {
+            $this->stockStorage->alter(
+                array_map(
+                    fn (array $item): StockAlteration => $this->changeset($item['id'], $item['product_id'], (int) $item['quantity'], 0),
+                    $this->fetchOrderLineItemsForOrder($event->getEntityId())
+                ),
+                $event->getContext()
+            );
+        }
     }
 
     /**
@@ -228,12 +217,14 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
         $versionBytes = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
 
         $sql = <<<'SQL'
-            SELECT id, referenced_id as product_id, quantity
+            SELECT order_line_item.id, referenced_id as product_id, quantity
             FROM order_line_item
+            INNER JOIN `order` ON order_line_item.order_id = `order`.id AND `order`.version_id = :version
             WHERE type = :type
                 AND referenced_id IS NOT NULL
                 AND order_id = :id
-                AND version_id = :version
+                AND order_line_item.version_id = :version
+                AND `order`.is_test = 0
         SQL;
 
         $params = [
@@ -246,13 +237,5 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
         $result = $this->connection->fetchAllAssociative($sql, $params);
 
         return $result;
-    }
-
-    private function isTestOrder(string $orderId): bool
-    {
-        return (bool) $this->connection->fetchOne(
-            'SELECT is_test FROM `order` WHERE id = :id AND version_id = :version',
-            ['id' => Uuid::fromHexToBytes($orderId), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
-        );
     }
 }

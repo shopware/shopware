@@ -300,15 +300,20 @@ class StornoRendererTest extends TestCase
         $connection = static::getContainer()->get(Connection::class);
         $numberRangeStates = $connection->fetchAllAssociative('SELECT * FROM number_range_state');
 
-        $result = $this->stornoRenderer->render(
-            [$orderId => new DocumentGenerateOperation($orderId, HtmlRenderer::FILE_EXTENSION, [], $invoice->getId())],
-            $this->context,
-            new DocumentRendererConfig()
+        $result = $this->documentGenerator->generate(
+            StornoRenderer::TYPE,
+            [$orderId => new DocumentGenerateOperation($orderId, referencedDocumentId: $invoice->getId())],
+            $this->context
         );
 
         static::assertSame([], $result->getErrors());
+        $storno = $result->getSuccess()->first();
+        static::assertNotNull($storno);
         // the invoice took the order number
-        static::assertSame('TEST-' . $order->getOrderNumber() . '-2', $result->getOrderSuccess($orderId)?->getNumber());
+        static::assertSame(
+            'TEST-' . $order->getOrderNumber() . '-2',
+            $connection->fetchOne('SELECT document_number FROM document WHERE id = :id', ['id' => Uuid::fromHexToBytes($storno->getId())])
+        );
         static::assertSame($numberRangeStates, $connection->fetchAllAssociative('SELECT * FROM number_range_state'));
     }
 

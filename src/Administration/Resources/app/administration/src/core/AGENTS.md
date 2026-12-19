@@ -28,7 +28,7 @@ import { Component } from 'src/core/factory/component.factory';
 - **module.factory**: Module registration
 - **http.factory**: Axios with auth
 
-### `data/` - Repository System (See: AGENTS.md)
+### `data/` - Repository System
 - **repository-factory**: Creates repositories
 - **entity**: Reactive entities with `.getOrigin()`, `.getDraft()`
 - **criteria**: Query builder from `@shopware-ag/meteor-admin-sdk`
@@ -53,4 +53,4 @@ import { Component } from 'src/core/factory/component.factory';
 ❌ Large Criteria page sizes (>100)
 ❌ Bypassing Shopware.X global (breaks decoration)
 
-**See**: `src/core/data/AGENTS.md` for Repository details
+**See**: `technical-docs/04-data-layer/` for Repository details

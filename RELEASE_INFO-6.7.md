@@ -85,6 +85,19 @@ A partial read with `Criteria::addFields()` of a variant returned an empty inher
 When a partial read requests such an association with inheritance enabled, `parentId` is now loaded as well, and it is part of the partial result.
 This also applies when the association is read through a to-one association, for example `product.prices.quantityStart` on an order line item.
 
+### OpenSearch multi-search for grouped product listings
+
+Grouped product listings can now send up to four searches through `_msearch` in one request.
+Allow this endpoint in OpenSearch proxies and access policies.
+The grouped count, product properties and remaining filters use independent request cache entries.
+Filter-only refreshes can reuse both filter searches.
+Add listing aggregations to the criteria in `listing-loader.resolve-listing-ids.pre` to include them in the initial multi-search.
+If an `ElasticsearchEntityAggregatorSearchEvent` listener changes the final request, Shopware discards the prefetched filters and runs the modified request.
+Changes made by listeners of `ElasticsearchEntitySearcherSearchEvent` apply before Shopware splits the page and count queries.
+If the matching products can change between executions, for example when filtering by an unseeded random score,
+call `$event->getCriteria()->addState(Criteria::STATE_DISABLE_ELASTICSEARCH_MULTI_SEARCH)` in the listener to keep hits and totals in one search.
+For filter-only refreshes, set the same state on the listing criteria before aggregation.
+
 ### New company address blocks in letter header document template
 
 The following new blocks have been added to the `letter_header.html.twig` document template for easier customization of the company address side info parts:

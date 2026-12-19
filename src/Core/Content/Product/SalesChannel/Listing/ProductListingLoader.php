@@ -40,6 +40,11 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 class ProductListingLoader
 {
     /**
+     * @internal Allows the ID search to prefetch the following aggregation on the same listing.
+     */
+    final public const LISTING_AGGREGATIONS = 'shopware.internal.listing.aggregations';
+
+    /**
      * Criteria state that suppresses the variant grouping (`displayGroup` field grouping) otherwise
      * applied to product listings. Set by {@see AbstractProductStreamBuilder::enrichCriteria()}
      * when a product stream is configured to not display its variants as a group.
@@ -168,7 +173,21 @@ class ProductListingLoader
             function: $this->resolveIds(...)
         );
 
+        $prefetched = $idResult->getExtension(self::LISTING_AGGREGATIONS);
+        if ($prefetched !== null) {
+            $idResult->removeExtension(self::LISTING_AGGREGATIONS);
+            $clone->addExtension(self::LISTING_AGGREGATIONS, $prefetched);
+        }
+
+        if ($clone->getLimit() === 0) {
+            $clone->addState(self::LISTING_AGGREGATIONS);
+        }
+
         $aggregations = $this->productRepository->aggregate($clone, $context);
+        $clone->removeState(self::LISTING_AGGREGATIONS);
+        if ($prefetched !== null) {
+            $clone->removeExtension(self::LISTING_AGGREGATIONS);
+        }
 
         $ids = $idResult->getIds();
         // no products found, no need to continue
@@ -401,7 +420,12 @@ class ProductListingLoader
             );
         }
 
-        return $this->productRepository->searchIds($criteria, $context);
+        $criteria->addState(self::LISTING_AGGREGATIONS);
+        try {
+            return $this->productRepository->searchIds($criteria, $context);
+        } finally {
+            $criteria->removeState(self::LISTING_AGGREGATIONS);
+        }
     }
 
     /**

@@ -30,6 +30,11 @@ class Criteria extends Struct implements \Stringable
 
     final public const STATE_ELASTICSEARCH_AWARE = 'elasticsearchAware';
 
+    /**
+     * Keep grouped listing hits and totals in one search and skip filter batching.
+     */
+    final public const STATE_DISABLE_ELASTICSEARCH_MULTI_SEARCH = 'disableElasticsearchMultiSearch';
+
     final public const STATE_DISABLE_SEARCH_INFO = 'disableSearchInfo';
 
     /**

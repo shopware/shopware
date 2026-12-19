@@ -85,10 +85,13 @@ final class McpToolErrorMapper
 
     /**
      * @param string|null $toolName logged next to the exception, so the log names the tool that failed
+     * @param \Closure(string): array{0: int|null, 1: string|null, 2: array<string, mixed>}|null $locate Turns the path the DAL names a
+     *                                                                                                   field by into the record index, the pointer inside the record and details of the error. A write that has
+     *                                                                                                   its own path scheme, such as a batch of sync operations, supplies it; the default reads `/<record>/<pointer>`.
      */
-    public function map(\Throwable $exception, ?string $toolName = null): McpToolError
+    public function map(\Throwable $exception, ?string $toolName = null, ?\Closure $locate = null): McpToolError
     {
-        return $this->combine($this->errors($exception, $toolName === null ? [] : ['name' => $toolName]));
+        return $this->combine($this->errors($exception, $locate, $toolName === null ? [] : ['name' => $toolName]));
     }
 
     /**
@@ -136,7 +139,9 @@ final class McpToolErrorMapper
      */
     public function located(string $message, string $code, ?string $pointer, ?int $recordIndex = null, array $details = []): McpToolError
     {
+        $operation = $details['operation'] ?? null;
         $location = array_filter([
+            \is_string($operation) ? \sprintf('operation "%s"', $operation) : null,
             $recordIndex === null ? null : \sprintf('record %d', $recordIndex),
             $pointer,
         ], static fn (?string $part): bool => $part !== null);
@@ -155,12 +160,12 @@ final class McpToolErrorMapper
      *
      * @return non-empty-list<McpToolError>
      */
-    private function errors(\Throwable $exception, array $logContext): array
+    private function errors(\Throwable $exception, ?\Closure $locate, array $logContext): array
     {
         if ($exception instanceof WriteException) {
             $errors = [];
             foreach ($exception->getExceptions() as $inner) {
-                array_push($errors, ...$this->errors($inner, $logContext));
+                array_push($errors, ...$this->errors($inner, $locate, $logContext));
             }
 
             return $errors === [] ? [$this->internal($exception, $logContext)] : $errors;
@@ -176,7 +181,7 @@ final class McpToolErrorMapper
                 )]);
             }
 
-            return $this->violations($exception, $logContext);
+            return $this->violations($exception, $locate, $logContext);
         }
 
         if ($exception instanceof RequestConstraintViolationException) {
@@ -194,9 +199,9 @@ final class McpToolErrorMapper
         }
 
         if ($exception instanceof WriteFieldException && $exception instanceof ShopwareHttpException) {
-            [$recordIndex, $pointer] = $this->splitPath($exception->getPath());
+            [$recordIndex, $pointer, $details] = $this->locate($exception->getPath(), $locate);
 
-            return [$this->located($exception->getMessage(), McpToolError::VALIDATION_FAILED, $pointer, $recordIndex)];
+            return [$this->located($exception->getMessage(), McpToolError::VALIDATION_FAILED, $pointer, $recordIndex, $details)];
         }
 
         if ($exception instanceof MissingPrivilegeException) {
@@ -254,17 +259,18 @@ final class McpToolErrorMapper
      *
      * @return non-empty-list<McpToolError>
      */
-    private function violations(WriteConstraintViolationException $exception, array $logContext): array
+    private function violations(WriteConstraintViolationException $exception, ?\Closure $locate, array $logContext): array
     {
         $errors = [];
         foreach ($exception->getViolations() as $violation) {
-            [$recordIndex, $pointer] = $this->splitPath($exception->getPath() . $violation->getPropertyPath());
+            [$recordIndex, $pointer, $details] = $this->locate($exception->getPath() . $violation->getPropertyPath(), $locate);
 
             if ($exception instanceof InvalidForeignKeyReferenceException) {
                 // The database names the field of the failing row, which can be a nested record, so its property is
                 // no pointer into the written record, and the record is unknown for the same reason. The message names
-                // the field and its entity instead.
-                $errors[] = $this->located($this->referenceMessage($violation->getParameters()), McpToolError::REFERENCE_NOT_FOUND, null);
+                // the field and its entity instead. What the caller located by the path alone, such as the operation of
+                // a sync call, stays in the details.
+                $errors[] = $this->located($this->referenceMessage($violation->getParameters()), McpToolError::REFERENCE_NOT_FOUND, null, null, $details);
 
                 continue;
             }
@@ -273,7 +279,7 @@ final class McpToolErrorMapper
                 ? McpToolError::REQUIRED_FIELD_MISSING
                 : McpToolError::VALIDATION_FAILED;
 
-            $errors[] = $this->located((string) $violation->getMessage(), $code, $pointer, $recordIndex);
+            $errors[] = $this->located((string) $violation->getMessage(), $code, $pointer, $recordIndex, $details);
         }
 
         return $errors === [] ? [$this->internal($exception, $logContext)] : $errors;
@@ -419,6 +425,22 @@ final class McpToolErrorMapper
         $this->logger->error('An MCP tool failed with an unexpected exception.', $logContext + ['exception' => $exception]);
 
         return new McpToolError(self::INTERNAL_MESSAGE, McpToolError::INTERNAL_ERROR);
+    }
+
+    /**
+     * @param \Closure(string): array{0: int|null, 1: string|null, 2: array<string, mixed>}|null $locate
+     *
+     * @return array{0: int|null, 1: string|null, 2: array<string, mixed>}
+     */
+    private function locate(string $path, ?\Closure $locate): array
+    {
+        if ($locate !== null) {
+            return $locate($path);
+        }
+
+        [$recordIndex, $pointer] = $this->splitPath($path);
+
+        return [$recordIndex, $pointer, []];
     }
 
     /**

@@ -65,9 +65,7 @@ class ElasticsearchIndexer
             return null;
         }
 
-        if ($offset === null) {
-            $offset = $this->init($entities);
-        }
+        $offset ??= $this->init($entities);
 
         return $this->createIndexingMessage($offset);
     }

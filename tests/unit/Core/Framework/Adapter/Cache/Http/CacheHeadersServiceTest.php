@@ -105,9 +105,7 @@ class CacheHeadersServiceTest extends TestCase
 
             static::assertNotNull($cookie->getValue());
             if ($hashName) {
-                if (!isset(self::$hashes[$hashName])) {
-                    self::$hashes[$hashName] = $cookie->getValue();
-                }
+                self::$hashes[$hashName] ??= $cookie->getValue();
 
                 foreach (self::$hashes as $name => $value) {
                     if ($hashName === $name) {

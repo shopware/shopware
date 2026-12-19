@@ -163,11 +163,9 @@ class Manifest
      */
     public function addPermissions(array $permission): void
     {
-        if ($this->permissions === null) {
-            $this->permissions = Permissions::fromArray([
-                'permissions' => [],
-            ]);
-        }
+        $this->permissions ??= Permissions::fromArray([
+            'permissions' => [],
+        ]);
 
         $this->permissions->add($permission);
     }

@@ -24,9 +24,7 @@ class DocumentTypeDetector implements TypeDetectorInterface
             return $previouslyDetectedType;
         }
 
-        if ($previouslyDetectedType === null) {
-            $previouslyDetectedType = new DocumentType();
-        }
+        $previouslyDetectedType ??= new DocumentType();
 
         $previouslyDetectedType->addFlags(self::SUPPORTED_FILE_EXTENSIONS[$fileExtension]);
 

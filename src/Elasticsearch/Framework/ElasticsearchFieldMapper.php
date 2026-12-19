@@ -123,12 +123,10 @@ class ElasticsearchFieldMapper
             }
 
             $itemId = $item['id'] ?? '';
-            if (!isset($groupedItems[$itemId])) {
-                $groupedItems[$itemId] = [
-                    'id' => $itemId,
-                    '_count' => 1,
-                ];
-            }
+            $groupedItems[$itemId] ??= [
+                'id' => $itemId,
+                '_count' => 1,
+            ];
 
             foreach ($translatedFields as $field) {
                 if (($item[$field] ?? '') !== '') {

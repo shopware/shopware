@@ -50,9 +50,7 @@ class ExtensionCompatibility
      */
     public function getExtensionCompatibilities(Version $update, Context $context, ?ExtensionCollection $extensions = null): array
     {
-        if ($extensions === null) {
-            $extensions = $this->fetchActiveExtensions($context);
-        }
+        $extensions ??= $this->fetchActiveExtensions($context);
 
         try {
             $storeInfo = $this->storeClient->getExtensionCompatibilities($context, $update->version, $extensions);

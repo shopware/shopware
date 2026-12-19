@@ -49,13 +49,12 @@ class CustomFieldSubscriber implements EventSubscriberInterface
         $snippets = [];
         $snippetSets = null;
         foreach ($event->getResults()->only(EntityWriteResult::OPERATION_INSERT)->withPayloadProperties('config') as $writeResult) {
-            if (!isset($writeResult->getPayload()['config']['label']) || empty($writeResult->getPayload()['config']['label'])) {
+            $label = $writeResult->getPayload()['config']['label'] ?? null;
+            if ($label === null || $label === [] || $label === '') {
                 continue;
             }
 
-            if ($snippetSets === null) {
-                $snippetSets = $this->connection->fetchAllAssociative('SELECT id, iso FROM snippet_set');
-            }
+            $snippetSets ??= $this->connection->fetchAllAssociative('SELECT id, iso FROM snippet_set');
 
             if ($snippetSets === []) {
                 return;

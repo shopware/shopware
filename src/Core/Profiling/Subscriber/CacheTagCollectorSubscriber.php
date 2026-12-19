@@ -77,14 +77,10 @@ class CacheTagCollectorSubscriber extends AbstractDataCollector implements Event
 
         $uri = CacheTagCollector::uri($this->stack->getCurrentRequest());
 
-        if (!isset(self::$tags[$uri])) {
-            self::$tags[$uri] = [];
-        }
+        self::$tags[$uri] ??= [];
 
         foreach ($event->tags as $tag) {
-            if (!isset(self::$tags[$uri][$tag])) {
-                self::$tags[$uri][$tag] = [];
-            }
+            self::$tags[$uri][$tag] ??= [];
 
             if (!isset(self::$tags[$tag][$caller])) {
                 self::$tags[$uri][$tag][$caller] = 0;
@@ -165,9 +161,7 @@ class CacheTagCollectorSubscriber extends AbstractDataCollector implements Event
 
         foreach ($tagsWithoutValidUri as $tag => $callerCountArray) {
             foreach ($callerCountArray as $caller => $count) {
-                if (!isset($tags[$firstValidUri][$tag][$caller])) {
-                    $tags[$firstValidUri][$tag][$caller] = 0;
-                }
+                $tags[$firstValidUri][$tag][$caller] ??= 0;
 
                 $tags[$firstValidUri][$tag][$caller] += $count;
             }

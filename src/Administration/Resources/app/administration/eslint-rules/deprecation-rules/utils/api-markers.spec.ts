@@ -8,8 +8,8 @@ function markersOf(matches: MarkerMatch[]) {
     return matches.map((match) => ('marker' in match ? match.marker : match.errors));
 }
 
-function errorsOf(comment: string): string[] {
-    return parseMarkers(comment).flatMap((match) => ('errors' in match ? match.errors : []));
+function errorsOf(comment: string, liveVersion?: string): string[] {
+    return parseMarkers(comment, liveVersion).flatMap((match) => ('errors' in match ? match.errors : []));
 }
 
 const DEPRECATED_TEXT_ERROR = '@deprecated needs "- <text>" after the version, for example "- Use load instead".';
@@ -238,5 +238,89 @@ describe('parseTemplateMarkers', () => {
         expect(template.slice(match.offset, match.offset + match.length)).toBe(
             '@bc-chnage BlockMoved version:v6.8.0 parent:sw_card',
         );
+    });
+});
+
+/**
+ * The grammar takes over the checks of `AnnotationTagTester` for the Administration, so each file has one validator.
+ * @behavior
+ * @see adr/2026-11-10-administration-public-api-snapshot.md
+ */
+describe('@experimental', () => {
+    /** @behavior */
+    it.each([
+        '* @experimental stableVersion:v6.8.0 ',
+        '*\n * @experimental stableVersion:v6.9.0 feature:ADMIN_MIXIN_COMPOSABLES\n ',
+        ' @experimental feature:SPATIAL_BASES stableVersion:v6.8.0 ',
+    ])('accepts "%s" and reads no marker from it', (comment) => {
+        expect(parseMarkers(comment)).toEqual([]);
+    });
+
+    /** @behavior */
+    it.each([
+        ['@experimental', '@experimental needs "stableVersion:vX.Y.Z".'],
+        ['@experimental feature:SPATIAL_BASES', '@experimental needs "stableVersion:vX.Y.Z".'],
+        [
+            '@experimental stableVersion:v6.8.0.0',
+            '"v6.8.0.0" is not a version of the form vX.Y.Z, for example v6.8.0.',
+        ],
+        [
+            '@experimental stableVersion:v6.8.0 feature:spatial_bases',
+            '"spatial_bases" is not a feature name in ALL_CAPS, for example ADMIN_MIXIN_COMPOSABLES.',
+        ],
+        [
+            '@experimental stableVersion:v6.8.0 feature:V6_8_0_0',
+            '"V6_8_0_0" is not a feature name in ALL_CAPS, for example ADMIN_MIXIN_COMPOSABLES.',
+        ],
+        [
+            '@experimental stableVersion:v6.8.0 owner:framework',
+            '@experimental has no key "owner", it takes: stableVersion, feature.',
+        ],
+        ['@experimantal stableVersion:v6.8.0', '"@experimantal" is not a tag, did you mean "@experimental"?'],
+        ['@experimental: stableVersion:v6.8.0', '"@experimental" must not be followed by ":".'],
+    ])('reports "%s"', (line, error) => {
+        expect(errorsOf(` * ${line}`)).toContain(error);
+    });
+});
+
+/**
+ * A marker whose version is live is stale, as `AnnotationTagTester` decides for PHP.
+ * @behavior
+ * @see adr/2026-11-10-administration-public-api-snapshot.md
+ */
+describe('released versions', () => {
+    /** @behavior */
+    it.each([
+        ['v6.7.0', '6.7.9999999-dev', true],
+        ['v6.7.9999999', '6.7.9999999-dev', true],
+        ['v6.6.0', '6.7.9999999-dev', true],
+        ['v6.8.0', '6.7.9999999-dev', false],
+        ['v6.8.0', '6.8.0.0', true],
+        ['v6.8.1', '6.8.0.0', false],
+        ['v7.0.0', '6.8.9999999-dev', false],
+    ])('reads %s as released at %s: %s', (version, liveVersion, released) => {
+        const comment = [
+            ` @deprecated tag:${version} - Will be removed`,
+            ` @bc-change BecomesPrivate version:${version}`,
+            ` @experimental stableVersion:${version}`,
+        ].join('\n');
+        const error = `"${version}" is released already, so the marker is stale. Do what it announces and remove it.`;
+
+        expect(errorsOf(comment, liveVersion)).toEqual(released ? [error, error, error] : []);
+    });
+
+    /** @behavior */
+    it('reads the markers of a released version without a live version', () => {
+        expect(markersOf(parseMarkers(' @deprecated tag:v6.6.0 - Will be removed'))).toEqual([
+            { tag: 'deprecated', version: 'v6.6.0' },
+        ]);
+    });
+
+    /** @behavior */
+    it('reports only the format errors of a malformed marker', () => {
+        expect(errorsOf(' @deprecated tag:v6.6', '6.7.9999999-dev')).toEqual([
+            '"v6.6" is not a version of the form vX.Y.Z, for example v6.8.0.',
+            DEPRECATED_TEXT_ERROR,
+        ]);
     });
 });

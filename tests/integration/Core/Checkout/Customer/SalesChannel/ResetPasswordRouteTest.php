@@ -72,6 +72,28 @@ class ResetPasswordRouteTest extends TestCase
         static::assertSame('CHECKOUT__CUSTOMER_RECOVERY_HASH_EXPIRED', $response['errors'][0]['code']);
     }
 
+    public function testCheckingAndRedeemingRequireTheExactRecoveryToken(): void
+    {
+        $customerId = $this->createCustomer('shopware1234', 'exact-token@example.com');
+        $token = 'A' . Random::getAlphanumericString(31);
+        $hasher = static::getContainer()->get('shopware.recovery_token_hasher.customer');
+        static::getContainer()->get('customer_recovery.repository')->create([[
+            'customerId' => $customerId,
+            'hash' => $hasher->fingerprint($token),
+        ]], Context::createDefaultContext());
+
+        $other = lcfirst($token);
+        $this->browser->request('POST', '/store-api/account/customer-recovery-is-expired', ['hash' => $other]);
+        static::assertSame(404, $this->browser->getResponse()->getStatusCode());
+
+        $passwords = ['newPassword' => 'password123456', 'newPasswordConfirm' => 'password123456'];
+        $this->browser->request('POST', '/store-api/account/recovery-password-confirm', ['hash' => $other] + $passwords);
+        static::assertSame(410, $this->browser->getResponse()->getStatusCode());
+
+        $this->browser->request('POST', '/store-api/account/recovery-password-confirm', ['hash' => $token] + $passwords);
+        static::assertSame(200, $this->browser->getResponse()->getStatusCode());
+    }
+
     public function testSuccessReset(): void
     {
         $this->createCustomer('shopware1234', 'foo-test@test.de');

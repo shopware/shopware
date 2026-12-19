@@ -1,0 +1,41 @@
+{% block sw_first_run_wizard_ai_discoverability %}
+<div
+    v-if="hasSalesChannels"
+    class="sw-first-run-wizard-ai-discoverability"
+>
+    {% block sw_first_run_wizard_ai_discoverability_title %}
+    <h3 class="sw-first-run-wizard-ai-discoverability__title">
+        {{ $t('sw-first-run-wizard.defaults.aiDiscoverability.title') }}
+    </h3>
+    {% endblock %}
+
+    {% block sw_first_run_wizard_ai_discoverability_checkbox %}
+    <mt-checkbox
+        v-model:checked="isEnabled"
+        class="sw-first-run-wizard-ai-discoverability__checkbox"
+        :label="$t('sw-first-run-wizard.defaults.aiDiscoverability.label')"
+        :disabled="isLoading || !isInitialRun"
+    />
+    {% endblock %}
+
+    {% block sw_first_run_wizard_ai_discoverability_description %}
+    <p class="sw-first-run-wizard-ai-discoverability__description">
+        {{ description }}
+    </p>
+    {% endblock %}
+
+    {% block sw_first_run_wizard_ai_discoverability_link %}
+    <mt-link
+        class="sw-first-run-wizard-ai-discoverability__link"
+        as="a"
+        :href="$t('sw-first-run-wizard.defaults.aiDiscoverability.linkUrl')"
+        variant="primary"
+        type="external"
+        target="_blank"
+        rel="noopener noreferrer"
+    >
+        {{ $t('sw-first-run-wizard.defaults.aiDiscoverability.linkLabel') }}
+    </mt-link>
+    {% endblock %}
+</div>
+{% endblock %}

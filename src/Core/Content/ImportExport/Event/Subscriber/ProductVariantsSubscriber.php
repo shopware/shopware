@@ -186,7 +186,7 @@ class ProductVariantsSubscriber implements EventSubscriberInterface, ResetInterf
             }
 
             $groupName = trim($groupOptions[0]);
-            $options = array_filter(array_map('trim', explode(',', $groupOptions[1])));
+            $options = array_filter(array_map(trim(...), explode(',', $groupOptions[1])));
 
             if ($groupName === '' || $options === []) {
                 $this->throwExceptionFailedParsingVariants($variantsString);

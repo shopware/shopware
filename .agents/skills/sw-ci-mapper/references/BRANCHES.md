@@ -10,7 +10,7 @@ a flag named `v6.<n>.0.0` with `default: false` is the major in flight, the ones
   The latest released major has none while its minors are still released from trunk, it is then covered by `trunk`.
 - A major outside the window is not mapped, even when its branch still exists.
 
-Say at the top of the trunk overview which major trunk is heading to.
+Say which major trunk is heading to in `headingTo` of the notes of trunk, the overview states it at the top.
 
 The oldest major of the window is the next to leave it: after the next major release it drops out of the nightlies and of the mapping.
 Keep its audit short.

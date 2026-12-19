@@ -86,6 +86,6 @@ Publish yourself only when the user asks for it and the session can write to Con
    Which group gets read access is not written in this skill: read the table under "Configuration" on the page "About sw-ci-mapper" before publishing, and use the group it names.
    When the page cannot be read, is archived or names no group, ask the user which group may read the pages, and say why you ask.
    Never fall back to a group from memory, from an earlier run or from the restriction of another page.
-   Without an answer, as in a scheduled run, do not publish the private target: hand over the draft and say what is missing.
+   Without an answer, do not publish the private target: hand over the draft and say what is missing.
    For a private repository mapped for the first time, check who has access to it.
    When that clearly determines a smaller group than the configured one, propose that group to the user and wait for their answer before creating a page.

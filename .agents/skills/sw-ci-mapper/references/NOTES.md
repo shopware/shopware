@@ -22,6 +22,7 @@ Put each workflow in one of the `groups`, they are the sections of the overview.
 
 ## What the files do not show
 
+- `headingTo`: for trunk, the major it is heading to, see [BRANCHES.md](BRANCHES.md).
 - `requiredChecks`: the required status checks, from the branch protection of the target branch.
 - `labelOptIn`: the workflows that only run when a pull request carries an opt-in label.
 - `history`: every workflow registered in the repository with its state, run count and last run, from `gh api repos/<owner>/<repo>/actions/workflows` and the latest run of each.

@@ -41,6 +41,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\CustomField\CustomFieldService;
+use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\Unit\Aggregate\UnitTranslation\UnitTranslationDefinition;
 use Shopware\Core\System\Unit\UnitDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
@@ -58,6 +59,25 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 class CriteriaParserTest extends TestCase
 {
     private const SECOND_LANGUAGE = 'd5da80fc94874ea988eac8abdea44e0a';
+
+    public function testFlatAggregationUsesAssociationMetadataOutsideProducts(): void
+    {
+        $parser = new class(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage()) extends CriteriaParser {
+            protected function getFlatAggregationFields(EntityDefinition $definition): array
+            {
+                return ['unknown', 'name', 'paymentMethodIds'];
+            }
+        };
+
+        $bucket = $parser->parseRootAggregation(
+            new TermsAggregation('payments', 'sales_channel.paymentMethods.id'),
+            $this->getDefinition('sales_channel'),
+            Context::createDefaultContext(),
+        );
+
+        static::assertNotNull($bucket);
+        static::assertSame('paymentMethodIds', $bucket->toArray()['terms']['field']);
+    }
 
     public function testAggregationWithSorting(): void
     {
@@ -1374,6 +1394,7 @@ EOT,
                 ProductDefinition::class,
                 ProductManufacturerDefinition::class,
                 ProductManufacturerTranslationDefinition::class,
+                SalesChannelDefinition::class,
                 UnitDefinition::class,
                 ProductTranslationDefinition::class,
                 UnitTranslationDefinition::class,

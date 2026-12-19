@@ -233,7 +233,7 @@ class ElasticsearchHelper
         }
 
         foreach ($aggregations as $aggregation) {
-            $agg = $this->parser->parseAggregation($aggregation, $definition, $context);
+            $agg = $this->parser->parseRootAggregation($aggregation, $definition, $context);
 
             if (!$agg) {
                 continue;

@@ -36,6 +36,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyIdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\PriceField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
@@ -155,6 +156,33 @@ class CriteriaParser
         return $fieldSort;
     }
 
+    /**
+     * @internal
+     */
+    public function parseRootAggregation(Aggregation $aggregation, EntityDefinition $definition, Context $context): ?AbstractAggregation
+    {
+        // Filter aggregations must keep the ID and its restrictions on the same nested document.
+        if (!$aggregation instanceof TermsAggregation || $aggregation->getSorting() !== null || $aggregation->getAggregation() !== null) {
+            return $this->parseAggregation($aggregation, $definition, $context);
+        }
+
+        foreach ($this->getFlatAggregationFields($definition) as $name) {
+            $field = $definition->getField($name);
+            if (!$field instanceof ManyToManyIdField) {
+                continue;
+            }
+
+            $path = $field->getAssociationName() . '.id';
+            if ($aggregation->getField() === $path || $aggregation->getField() === $definition->getEntityName() . '.' . $path) {
+                $aggregation = new TermsAggregation($aggregation->getName(), $name, $aggregation->getLimit());
+
+                break;
+            }
+        }
+
+        return $this->parseAggregation($aggregation, $definition, $context);
+    }
+
     public function parseAggregation(Aggregation $aggregation, EntityDefinition $definition, Context $context): ?AbstractAggregation
     {
         $fieldName = $this->buildAccessor($definition, $aggregation->getField(), $context);
@@ -191,6 +219,16 @@ class CriteriaParser
             $filter instanceof RangeFilter => $this->parseRangeFilter($filter, $definition, $context),
             default => throw ElasticsearchException::unsupportedFilter($filter::class),
         };
+    }
+
+    /**
+     * Only opt in indexed keyword lists that contain the same IDs as their nested association.
+     *
+     * @return list<string> Property names of ManyToManyIdField fields
+     */
+    protected function getFlatAggregationFields(EntityDefinition $definition): array
+    {
+        return [];
     }
 
     protected function parseFilterAggregation(FilterAggregation $aggregation, EntityDefinition $definition, Context $context): AbstractAggregation

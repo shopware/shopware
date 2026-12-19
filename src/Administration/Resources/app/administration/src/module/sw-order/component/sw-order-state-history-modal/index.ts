@@ -379,17 +379,18 @@ export default Component.wrapComponentConfig({
             )?.referencedId;
 
             return transactions.flatMap((transaction) => {
-                const firstOwnChange = allEntries.find((entry) => entry.referencedId === transaction.id);
+                const transactionId = transaction.id as string;
+                const firstOwnChange = allEntries.find((entry) => entry.referencedId === transactionId);
                 const isLastTransaction = transaction === transactions.at(-1) && transactions.length > 1;
 
-                if (transaction.id === firstChangedTransactionId || (!firstOwnChange && !isLastTransaction)) {
+                if (transactionId === firstChangedTransactionId || (!firstOwnChange && !isLastTransaction)) {
                     return [];
                 }
 
                 return [
                     {
                         entityName: 'order_transaction',
-                        referencedId: transaction.id,
+                        referencedId: transactionId,
                         createdAt: transaction.createdAt,
                         toStateMachineState: firstOwnChange?.fromStateMachineState ?? transaction.stateMachineState,
                     } as Entity<'state_machine_history'>,

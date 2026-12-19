@@ -11,6 +11,8 @@
  *        node ci-inventory.ts <checkout> compare <earlier inventory.json>
  *        node ci-inventory.ts <checkout> pages <notes.json> <output directory>
  *        node ci-inventory.ts <checkout> confluence <media.json> <output directory>
+ *
+ * @internal Tooling for the owners of the CI pipeline, not an API for extensions.
  */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

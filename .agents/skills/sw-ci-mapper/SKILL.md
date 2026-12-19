@@ -14,6 +14,7 @@ allowed-tools: Read Glob Grep
 
 Dig through the workflow files of a checkout and turn them into documentation a person can read.
 The purpose is to dig out and highlight, not only to list.
+This skill is internal: a tool for the owners of the CI pipeline, not for extension developers.
 
 A run answers, for one target:
 

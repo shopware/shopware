@@ -104,6 +104,7 @@
         "opensearch-project/opensearch-php": "^2.6.0",
         "pentatrion/vite-bundle": "^8.1",
         "php-http/discovery": "^1.20",
+        "php-standard-library/collection": "^6.4",
         "phpseclib/phpseclib": "^3.0",
         "psr/cache": "^3.0.0",
         "psr/clock": "^1.0.0",

@@ -655,6 +655,45 @@ An exception a tool does not handle no longer ends as a JSON-RPC `-32603` error,
 Exceptions of the MCP SDK, such as `ToolCallException`, are not changed.
 `McpToolResponse::executeWithDryRunResult()` rolls back and rethrows the exception of the operation, so a dry run fails with the same error as the write.
 `McpToolError` has two new constructor arguments, `pointer` and `recordIndex`, which default to `null`.
+
+### MCP write tools reject unknown and read-only fields
+
+`shopware-entity-upsert` checks every key of the payload against the entity definition before it writes or starts a dry run, including association payloads and `translations`.
+A typo such as `manusfacturerId` used to be dropped by the DAL while the tool reported a success; it now fails the whole call, in a dry run and in a real write alike.
+An unknown field has the code `unknown_field` and names the closest writable field in `details.suggestion`.
+A field that cannot be written has the code `read_only_field`: it is write-protected for the scope of the request, computed, filled at runtime, or a timestamp the DAL maintains: `updatedAt`, and `createdAt` on a record that already exists or is nested, while the `createdAt` of a record the write creates is accepted.
+Both carry the `pointer` to the field and the `recordIndex`, and every failure of the payload is reported at once under `details.violations`, each with its own `suggestion` or `reason`.
+The content of JSON fields such as `customFields` is not checked, and the Admin API and the Sync API are not changed.
+An unknown entity name on any `shopware-entity-*` tool names the entity the caller most likely meant in the message and in `details.suggestion`, for example `product_manufacturer` for `manufacturer`.
+The codes are listed in `src/Core/Framework/Mcp/docs/error-codes.md`.
+
+### MCP dry-runs have no side effects outside the database
+
+A dry-run of `shopware-entity-upsert` and `shopware-entity-delete` rolls the write back and now also keeps everything that reacts to the write from running.
+The written events of the DAL are not dispatched and the callbacks registered with `addSuccess()` of `EntityWriteEvent` and `EntityDeleteEvent` do not run.
+So there is no cache invalidation, no indexing and no search cluster update either.
+Webhooks of apps and of users are not delivered or queued, with and without `WEBHOOKS_REWORK` and whether the admin worker is enabled or not.
+Messages dispatched on the message bus are dropped, the `MailSender` sends no mail, and a sync with `Context::DRY_RUN` dispatches no written events.
+
+During a dry-run the context carries the new state `Context::DRY_RUN` next to `Context::SKIP_TRIGGER_FLOW`.
+Code that reacts to a write in another way than through these paths, for example by calling an external system from a listener of `EntityWriteEvent`, should check `$context->hasState(Context::DRY_RUN)`.
+
+### MCP tool for bulk writes through the Sync API
+
+The Admin API MCP server (`/api/_mcp`) has a new tool `shopware-entity-sync` in the `entity` toolset.
+It takes the operations of the Admin API sync endpoint (`POST /api/_action/sync`), so a client can write and delete many records, also on several entities, in one call.
+`dryRun` defaults to `true`: the whole batch runs in one transaction that is rolled back, so references between its operations are checked and nothing leaves the transaction.
+The result lists, for every record, whether it was inserted, updated or deleted.
+An error in a record, such as an unknown or read-only field or a value the DAL rejects, names the operation, the record and the field.
+An error the database reports for the whole write, such as a duplicate product number, names none of them.
+`indexingBehavior` accepts `use-queue-indexing`; `disable-indexing` is rejected.
+`skipTriggerFlow` works like the `sw-skip-trigger-flow` header.
+
+The tool needs the `create`, `update` or `delete` privilege of every entity its operations write, also for a dry run.
+A field an entity does not have, or one that cannot be written, fails the call instead of being dropped.
+`SyncService` no longer dispatches `EntityWrittenContainerEvent` while the context has the state `Context::DRY_RUN`, and `SyncBehavior` takes an optional `writtenCallback` that receives the event of what a sync wrote.
+Only the MCP tool sets that state.
+Like every MCP tool, it is only callable after it was added to the MCP allowlist of the integration or user.
 ### MCP entity reads return inherited values of variants
 
 On `/api/_mcp`, `shopware-entity-search`, `shopware-entity-read` and `shopware-entity-aggregate` now consider DAL inheritance, like the Storefront, the Store API and the Administration product module.
@@ -673,6 +712,7 @@ A call that lacks one of them fails with the error code `missing_privilege` and 
 Check that your tool declares every privilege it needs and no privilege it does not need, as an integration whose role lacks a declared privilege can no longer call the tool.
 A privilege that not every call needs can be declared with `whenArgument`, `exceptDryRun` or `recordsArgument`.
 A condition that names an argument the tool method does not have fails the container build.
+So does an `entityParam` that names no parameter of the tool method, except with `operationsArgument`.
 See the 6.8 upgrade notes for details.
 
 ### Duplicate input field names inside configuration tabs are deprecated
@@ -813,6 +853,13 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### Admin API and Store API schemas mark computed and runtime fields as `readOnly`
+
+The OpenAPI schema of the Admin API now marks fields that the DAL computes or fills at runtime as `readOnly`, for example `product.variation`, the prices of order line items and `media.fileHash`.
+The Store API schema uses the same builder for the parts it generates, so `Computed` and `Runtime` fields there, for example the fields an entity extension of a plugin adds, are marked `readOnly` too.
+The DAL never wrote these fields, so API behavior is unchanged.
+If you generate request types from the schema, regenerate them and stop sending these fields.
+
 ### Translation source in the Admin API
 
 `GET /api/_action/translation/meta` returns the new object `source` with `package`, `releasePackage`, `useReleasePackage`, `enforced` and `selectable`.
@@ -878,6 +925,23 @@ The system config key `core.app.shopId` is deprecated, read the shop ID from `co
 
 A top-level manifest section the shop's Shopware version doesn't know is now skipped and reported as a notice, instead of failing the install.
 Apps that need such a section should require that version in `<compatibility>`.
+
+### Signed ACL token for app backends
+
+App backends can now check what the current Administration user is allowed to do without calling the shop.
+An Administration module of an app requests a token with `sw.context.getAclToken()` from the Meteor Admin SDK and sends it to its own backend, for example in the `x-shopware-auth` header.
+
+```ts
+const { token } = await sw.context.getAclToken();
+```
+
+The token is a JWT signed with HS256 and valid for five minutes.
+The signing secret is the one the app backend returned during registration (the `shop-secret`), not the `app-secret` from the Shopware Account.
+Its `permissions` claim lists the ACL privileges the app and the user have in common, such as `product:read`.
+Verify the signature, `iss` (shop ID), `aud` (`app:<appName>`) and the expiry in the backend before trusting it.
+
+A backend can request the same token from the new Admin API route `POST /api/app-system/{appName}/acl-token` with its app integration and the `sw-app-user-id` header.
+Frontend checks such as `sw.context.getUserInformation()` are still fine for rendering, but they do not authorize anything in a backend.
 
 ### Subscription IDs in the payment payload
 
@@ -1450,6 +1514,15 @@ The state is loaded in `SpatialBaseViewerPlugin::createQuickView()`, so plugins 
 To change how the state is fetched, for example to send credentials, override the protected method `SpatialBaseViewerPlugin::loadSceneState()`.
 
 The option is experimental and becomes stable with 6.8.0.
+
+### The cart widget forwards affiliate tracking codes
+
+The `CartWidget` JavaScript plugin forwards `affiliateCode` and `campaignCode` from the page URL with its request to `frontend.checkout.info`.
+The `AFFILIATE_CODE_KEY` and `CAMPAIGN_CODE_KEY` constants on `AffiliateTrackingListener` are deprecated.
+Use the corresponding constants on `OrderService`.
+
+With `CACHE_REWORK` enabled, Storefront pages opened with these codes can be served from the HTTP cache, while the legacy cache bypass remains the default in 6.7.
+Before enabling the flag, check the [theme and reverse proxy guidance](UPGRADE-6.8.md#affiliate-tracking-on-cached-storefront-pages).
 
 ### Theme config merges the whole parent chain
 

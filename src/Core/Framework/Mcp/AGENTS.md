@@ -194,18 +194,19 @@ The hints are fields of the JSON-RPC result, not HTTP headers, and every request
 - All classes use `@experimental stableVersion:v6.8.0` annotation
 - All classes use `#[Package('framework')]` attribute
 - Tools return an `McpToolResult`; a string result is deprecated and reported by the `shopware.mcpToolLegacyStringResult` PHPStan rule; return plain text with `McpToolResult::text()`
-- Write tools default to `dryRun=true` for safety. Dry-run adds `SKIP_TRIGGER_FLOW` to the context to prevent Flow Builder actions during preview
+- Write tools default to `dryRun=true` for safety. Dry-run runs in a `DryRunScope`: it sets `Context::DRY_RUN` and `SKIP_TRIGGER_FLOW`, so no flow, written event, success callback, webhook, bus message or mail leaves the transaction (see `Tool/AGENTS.md`)
+- Bulk writes go through `shopware-entity-sync` (`SyncService`, the Admin API sync endpoint) instead of a loop of single-entity writes. Its privileges are declared with `operationsArgument`, a dry run covers the whole batch in one transaction, and it rejects `indexingBehavior=disable-indexing`; see "Bulk writes" in `Tool/AGENTS.md`
 - Entity tools validate entity existence with `registry->has()` before ACL checks to provide clear error messages
 - Service IDs use FQCN; tags include `mcp.tool` for SDK discovery
 - Tools declare prerequisites with `#[McpToolDependsOn('other-tool-name')]` (repeatable) — the allowlist UI auto-expands these when a user enables a tool; `debug:mcp` shows them in the Dependencies column
-- Tools declare required ACL privileges with `#[McpToolRequires]` (repeatable) — **enforced** by the tool executor (`McpToolPrivilegeReferenceHandler`) before `__invoke()`, so a tool does not check a privilege it declares; the DAL still checks the ACL of every repository call. A privilege that is not needed by every call is declared with `whenArgument`, `exceptDryRun` or `recordsArgument`, see `adr/2026-12-03-mcp-conditional-privileges.md`. The attribute is used by `debug:mcp` (Privileges column), the API (`/_action/mcp/tools`), and the Admin UI to help operators configure roles correctly
+- Tools declare required ACL privileges with `#[McpToolRequires]` (repeatable), **enforced** by the tool executor (`McpToolPrivilegeReferenceHandler`) before `__invoke()`, so a tool does not check a privilege it declares; the DAL still checks the ACL of every repository call. A privilege that is not needed by every call is declared with `whenArgument`, `exceptDryRun`, `recordsArgument`, `operationsArgument` or `modeArgument`, see `adr/2026-12-03-mcp-conditional-privileges.md`. The attribute is used by `debug:mcp` (Privileges column), the API (`/_action/mcp/tools`), and the Admin UI to help operators configure roles correctly
 - Privileges are declared, see "Declaring privileges" below
 
 ### Declaring privileges
 
 Every Admin API tool declares exactly one of two attributes on its class.
 `#[McpToolRequires]` lists the ACL privileges it needs.
-`#[McpToolRequiresNoPrivilege(reason: '...')]` is the explicit opt-out for a tool that reads no shop data, such as `shopware-entity-schema` and the three discovery meta-tools.
+`#[McpToolRequiresNoPrivilege(reason: '...')]` is the explicit opt-out for a tool that reads no shop data, such as the three discovery meta-tools.
 Only `#[McpToolRequires]` is enforced. The opt-out grants nothing: it is not shown in `debug:mcp` or the capabilities API, a tool with it simply has no privileges listed and nothing to check, and the DAL still checks the ACL of every repository call.
 An opt-out tool that works on one entity names its parameter with `entityParam`, such as `shopware-entity-schema`; only the tool search reads it, to match the entity a query names.
 

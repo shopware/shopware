@@ -27,11 +27,9 @@
         }
     }
 
-    // Spans the scrolling content, so the test order stamp scrolls with the cards.
-    // At least as high as the visible area, so a short tab fits the stamp without a scrollbar.
-    &__content {
+    // Anchors the test order stamp to the scrolling content, so it scrolls with the cards.
+    .sw-card-view__content {
         position: relative;
-        min-height: 100%;
     }
 
     // Decorative watermark that takes no clicks.
@@ -45,8 +43,8 @@
         user-select: none;
     }
 
-    // 650px lays it across the order status and the first line items, below the banner and the tabs.
-    // A shorter tab centres it.
+    // Centred in the first screen of the content.
+    // In a content area taller than 1300px, 650px keeps it across the order status and the first line items.
     &__test-order-stamp-text {
         position: absolute;
         left: 50%;

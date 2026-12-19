@@ -37,7 +37,8 @@ class WishlistPageLoader
     public function __construct(
         private readonly GenericPageLoaderInterface $genericLoader,
         private readonly AbstractLoadWishlistRoute $wishlistLoadRoute,
-        private readonly EventDispatcherInterface $eventDispatcher
+        private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly int $maxLimit = 100,
     ) {
     }
 
@@ -84,7 +85,8 @@ class WishlistPageLoader
 
     private function createCriteria(Request $request): Criteria
     {
-        $limit = self::DEFAULT_LIMIT;
+        $limit = (int) $request->query->get('limit');
+        $limit = $limit > 0 ? min($limit, $this->maxLimit) : self::DEFAULT_LIMIT;
         $page = max((int) $request->query->get('p'), self::DEFAULT_PAGE);
         $offset = $limit * ($page - 1);
 

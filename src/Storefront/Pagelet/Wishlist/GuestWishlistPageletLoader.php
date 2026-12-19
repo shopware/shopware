@@ -22,8 +22,6 @@ use Symfony\Component\HttpFoundation\Request;
 #[Package('discovery')]
 class GuestWishlistPageletLoader
 {
-    private const LIMIT = 100;
-
     /**
      * @internal
      */
@@ -31,7 +29,8 @@ class GuestWishlistPageletLoader
         private readonly AbstractProductListRoute $productListRoute,
         private readonly SystemConfigService $systemConfigService,
         private readonly EventDispatcherInterface $eventDispatcher,
-        private readonly AbstractProductCloseoutFilterFactory $productCloseoutFilterFactory
+        private readonly AbstractProductCloseoutFilterFactory $productCloseoutFilterFactory,
+        private readonly int $maxLimit = 100,
     ) {
     }
 
@@ -85,7 +84,7 @@ class GuestWishlistPageletLoader
     {
         $criteria = new Criteria();
 
-        $criteria->setLimit(self::LIMIT);
+        $criteria->setLimit($this->maxLimit);
 
         if ($productIds !== []) {
             $criteria->setIds($productIds);

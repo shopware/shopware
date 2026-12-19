@@ -3,19 +3,30 @@
 namespace Shopware\Tests\Unit\Core\Content\Flow\Dispatching\Storer;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\Event\CustomerRegisterEvent;
 use Shopware\Core\Content\Flow\Dispatching\StorableFlow;
+use Shopware\Core\Content\Flow\Dispatching\Storer\ScalarValuesStorer;
 use Shopware\Core\Content\Flow\Dispatching\Storer\UserStorer;
-use Shopware\Core\Content\Shared\MailFlow\DataProvider\UserRecoveryProvider;
+use Shopware\Core\Content\Flow\Events\BeforeLoadStorableFlowDataEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Event\UserAware;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryCollection;
 use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity;
+use Shopware\Core\System\User\Recovery\UserRecoveryRecipientStruct;
 use Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent;
+use Shopware\Core\System\User\Recovery\UserRecoveryStorage;
+use Shopware\Core\System\User\Recovery\UserRecoveryStruct;
+use Shopware\Core\System\User\UserEntity;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
 
 /**
  * @internal
@@ -26,13 +37,9 @@ class UserStorerTest extends TestCase
 {
     private UserStorer $storer;
 
-    private Stub&UserRecoveryProvider $userRecoveryProvider;
-
     protected function setUp(): void
     {
-        $this->userRecoveryProvider = static::createStub(UserRecoveryProvider::class);
-
-        $this->storer = $this->createStorer($this->userRecoveryProvider);
+        $this->storer = $this->createStorer();
     }
 
     public function testStoreWithAware(): void
@@ -51,15 +58,47 @@ class UserStorerTest extends TestCase
         static::assertArrayNotHasKey(UserAware::USER_RECOVERY_ID, $stored);
     }
 
-    public function testRestoreHasStored(): void
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testLegacyFlowRestoresRecoveryByRowIdForCustomMail(): void
     {
-        $this->userRecoveryProvider->method('getData')->willReturn(new UserRecoveryEntity());
+        $user = new UserEntity();
+        $user->setId(Uuid::randomHex());
+        $user->setFirstName('Max');
+        $user->setLastName('Mustermann');
+        $user->setUsername('admin');
+        $recovery = new UserRecoveryEntity();
+        $recovery->setId(Uuid::randomHex());
+        $recovery->setUser($user);
+        $context = Context::createDefaultContext();
+        $event = new UserRecoveryRequestEvent(
+            new UserRecoveryStruct(
+                $recovery->getId(),
+                $user->getId(),
+                'admin',
+                new \DateTimeImmutable('2026-09-17T12:00:00+00:00'),
+                new UserRecoveryRecipientStruct('admin@example.com', 'Max', 'Mustermann'),
+            ),
+            'my-reset-url',
+            $context
+        );
 
-        $storable = new StorableFlow('name', Context::createDefaultContext(), ['userRecoveryId' => 'test_id']);
+        $repository = new StaticEntityRepository([new UserRecoveryCollection([$recovery])]);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener('flow.storer.user_recovery.criteria.event', static function (BeforeLoadStorableFlowDataEvent $event): void {
+            $event->getCriteria()->addAssociation('user.locale');
+        });
+        $storer = new UserStorer($repository, $dispatcher, static::createStub(UserRecoveryStorage::class));
+        $scalars = new ScalarValuesStorer();
+        $stored = $storer->store($event, $scalars->store($event, []));
+        static::assertSame($recovery->getId(), $stored['userRecoveryId']);
 
-        $this->storer->restore($storable);
-
-        static::assertArrayHasKey('userRecovery', $storable->data());
+        $flow = new StorableFlow($event->getName(), $context, $stored);
+        $storer->restore($flow);
+        $scalars->restore($flow);
+        $twig = new Environment(new ArrayLoader(['mail' => '{{ userRecovery.user.firstName }} {{ userRecovery.user.lastName }} ({{ userRecovery.user.username }}): {{ resetUrl }}']));
+        static::assertSame('Max Mustermann (admin): my-reset-url', $twig->render('mail', $flow->data()));
+        static::assertSame([$recovery->getId()], $repository->searchedCriteria[0]->getIds());
+        static::assertTrue($repository->searchedCriteria[0]->getAssociation('user')->hasAssociation('locale'));
     }
 
     public function testRestoreEmptyStored(): void
@@ -71,34 +110,81 @@ class UserStorerTest extends TestCase
         static::assertCount(0, $storable->data());
     }
 
-    public function testLazyLoadEntity(): void
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testLegacyFlowYieldsNothingWhenTheRowIsGone(): void
     {
-        $userRecoveryProvider = $this->createMock(UserRecoveryProvider::class);
-        $storer = $this->createStorer($userRecoveryProvider);
+        $dispatcher = new EventDispatcher();
+        $storer = new UserStorer(
+            new StaticEntityRepository([new UserRecoveryCollection([])]),
+            $dispatcher,
+            static::createStub(UserRecoveryStorage::class)
+        );
 
-        $storable = new StorableFlow('name', Context::createDefaultContext(), ['userRecoveryId' => 'id'], []);
+        $storable = new StorableFlow('name', Context::createDefaultContext(), ['userRecoveryId' => Uuid::randomHex()]);
         $storer->restore($storable);
-        $entity = new UserRecoveryEntity();
-        $entity->setId('id');
 
-        $userRecoveryProvider->expects($this->once())->method('getData')->willReturn($entity);
-        $res = $storable->getData('userRecovery');
-
-        static::assertSame($res, $entity);
+        static::assertNull($storable->getData('userRecovery'));
     }
 
-    public function testLazyLoadNullEntity(): void
+    public function testLazyLoadResolvesTheRecoveryThroughStorageInMajorMode(): void
     {
-        $userRecoveryProvider = $this->createMock(UserRecoveryProvider::class);
-        $storer = $this->createStorer($userRecoveryProvider);
+        $recovery = new UserRecoveryStruct(
+            'recovery-id',
+            'user-id',
+            'admin',
+            new \DateTimeImmutable('2026-09-17T12:00:00+00:00'),
+            new UserRecoveryRecipientStruct('admin@example.com', 'Max', 'Mustermann'),
+        );
 
-        $storable = new StorableFlow('name', Context::createDefaultContext(), ['userRecoveryId' => 'id'], []);
+        $storage = $this->createMock(UserRecoveryStorage::class);
+        $storage->expects($this->once())->method('findRecoveryById')->with('recovery-id')->willReturn($recovery);
+
+        $storer = $this->createStorer($storage);
+        $storable = new StorableFlow('name', Context::createDefaultContext(), ['userRecoveryId' => 'recovery-id']);
         $storer->restore($storable);
 
-        $userRecoveryProvider->expects($this->once())->method('getData')->willReturn(null);
-        $res = $storable->getData('userRecovery');
+        static::assertSame($recovery, $storable->getData('userRecovery'));
+    }
 
-        static::assertNull($res);
+    public function testStockTemplateVariablesStillRenderInMajorMode(): void
+    {
+        $recovery = new UserRecoveryStruct(
+            'recovery-id',
+            'user-id',
+            'admin',
+            new \DateTimeImmutable('2026-09-17T12:00:00+00:00'),
+            new UserRecoveryRecipientStruct('admin@example.com', 'Max', 'Mustermann'),
+        );
+
+        $storage = static::createStub(UserRecoveryStorage::class);
+        $storage->method('findRecoveryById')->willReturn($recovery);
+
+        $context = Context::createDefaultContext();
+        $event = new UserRecoveryRequestEvent($recovery, 'my-reset-url', $context);
+
+        $storer = $this->createStorer($storage);
+        $scalars = new ScalarValuesStorer();
+        $stored = $storer->store($event, $scalars->store($event, []));
+
+        $flow = new StorableFlow($event->getName(), $context, $stored);
+        $storer->restore($flow);
+        $scalars->restore($flow);
+
+        // The shape the stock templates have rendered since 6.3 must survive the entity removal.
+        $twig = new Environment(new ArrayLoader(['mail' => '{{ userRecovery.user.firstName }} {{ userRecovery.user.lastName }}: {{ resetUrl }}']));
+        static::assertSame('Max Mustermann: my-reset-url', $twig->render('mail', $flow->data()));
+    }
+
+    public function testAConsumedOrSupersededRecoveryIsNotDeliverableInMajorMode(): void
+    {
+        $storage = $this->createMock(UserRecoveryStorage::class);
+        $storage->expects($this->once())->method('findRecoveryById')->willReturn(null);
+
+        $storer = $this->createStorer($storage);
+        $storable = new StorableFlow('name', Context::createDefaultContext(), ['userRecoveryId' => 'gone']);
+        $storer->restore($storable);
+
+        static::assertNull($storable->getData('userRecovery'));
     }
 
     public function testLazyLoadNullId(): void
@@ -110,12 +196,12 @@ class UserStorerTest extends TestCase
         static::assertNull($customerGroup);
     }
 
-    private function createStorer(UserRecoveryProvider $userRecoveryProvider): UserStorer
+    private function createStorer(?UserRecoveryStorage $storage = null): UserStorer
     {
         return new UserStorer(
             static::createStub(EntityRepository::class),
             static::createStub(EventDispatcherInterface::class),
-            $userRecoveryProvider,
+            $storage ?? static::createStub(UserRecoveryStorage::class),
         );
     }
 }

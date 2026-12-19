@@ -221,6 +221,10 @@ describe('scripts/generate-public-api/read/snippets/snippet-units', () => {
                 `src/${SNIPPET_FOLDER}/deprecated.json gives sw-example.title no valid marker`,
             ],
             [
+                { 'sw-example.title': '@experimental stableVersion:v6.8.0' },
+                `src/${SNIPPET_FOLDER}/deprecated.json gives sw-example.title no valid marker`,
+            ],
+            [
                 ['sw-example.title'],
                 `src/${SNIPPET_FOLDER}/deprecated.json has to be an object of snippet keys and their markers.`,
             ],

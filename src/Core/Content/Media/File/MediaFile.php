@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Content\Media\File;
 
+use Shopware\Core\Content\Media\MediaAiOrigin;
 use Shopware\Core\Framework\Log\Package;
 
 #[Package('discovery')]
@@ -12,7 +13,8 @@ class MediaFile
         private readonly string $mimeType,
         private readonly string $fileExtension,
         private readonly int $fileSize,
-        private readonly ?string $hash = null
+        private readonly ?string $hash = null,
+        private ?MediaAiOrigin $aiOrigin = null
     ) {
     }
 
@@ -39,5 +41,15 @@ class MediaFile
     public function getHash(): ?string
     {
         return $this->hash;
+    }
+
+    public function getAiOrigin(): ?MediaAiOrigin
+    {
+        return $this->aiOrigin;
+    }
+
+    public function setAiOrigin(?MediaAiOrigin $aiOrigin): void
+    {
+        $this->aiOrigin = $aiOrigin;
     }
 }

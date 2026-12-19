@@ -2,6 +2,7 @@
  * @sw-package inventory
  */
 
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 import template from './sw-product-detail-specifications.html.twig';
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
@@ -53,12 +54,28 @@ export default {
             return Shopware.Store.get('swProductDetail').productStates;
         },
 
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `productStates`
+         *
+         * Reads `productStates` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedProductStates() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'productStates');
+        },
+
         productType() {
             return Shopware.Store.get('swProductDetail').productType;
         },
 
         isDigitalProduct() {
-            return this.productType === 'digital' || this.productStates.includes('is-download');
+            // @deprecated tag:v6.8.0 - Will be removed, product states are replaced by the product type
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                return this.productType === 'digital' || this.deprecatedProductStates.includes('is-download');
+            }
+
+            return this.productType === 'digital';
         },
 
         customFieldsExists() {

@@ -34,12 +34,6 @@
             "default"
         ]
     },
-    "The prop \"productStates\" of the component \"sw-product-variants-overview\" is deprecated and will be removed in Shopware v6.8.0.0.\nUse `productType` prop instead.": {
-        "sw-product-variants-overview": [
-            "default",
-            "major"
-        ]
-    },
     "documentService.setListener() is deprecated. Removed with document generation v1; use documentV2ApiService instead.": {
         "sw-order-document-card": [
             "default",
@@ -59,24 +53,6 @@
     },
     "sw-order-document-card.documentModal is deprecated. Removed with document generation v1.": {
         "sw-order-document-card": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-product-detail-base.productStates is deprecated. Will be removed, use `productType` instead.": {
-        "sw-product-detail-base": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-product-detail-specifications.productStates is deprecated. Will be removed, use `productType` instead.": {
-        "sw-product-detail-specifications": [
-            "default",
-            "major"
-        ]
-    },
-    "sw-product-detail-variants.currentProductStates is deprecated. Will be removed, use `currentProductType` instead.": {
-        "sw-product-detail-variants": [
             "default",
             "major"
         ]
@@ -127,11 +103,6 @@
         "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": [
             "default",
             "major"
-        ]
-    },
-    "sw-product-stream-value.productStateOptions is deprecated. Will be removed, product.states will be replaced by productType.": {
-        "sw-product-stream-value": [
-            "default"
         ]
     },
     "systemConfigApiService.getConfig() is deprecated. Use `getSchema` instead.": {

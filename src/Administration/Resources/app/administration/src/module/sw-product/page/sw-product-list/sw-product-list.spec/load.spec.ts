@@ -282,4 +282,81 @@ describe('module/sw-product/page/sw-product-list load', () => {
 
         expect([rowNames(), filterPanel().attributes('active-filter-number')]).toEqual([['socks'], '0']);
     });
+
+    /** @characterization */
+    it('goes back one page after an inline edit when deletions emptied its page', async () => {
+        await goToPage(2, 10);
+        productSearch.mockResolvedValueOnce(Object.assign(searchResult('shirt'), { total: 11 }));
+        await refresh();
+        await wrapper.get('.sw-data-grid__cell--name').trigger('dblclick');
+        productSearch.mockResolvedValue(Object.assign(searchResult(), { total: 10 }));
+        await publish({ entity: 'product', ids: ['shirt-id'], operation: 'delete' });
+
+        await wrapper.get('.sw-data-grid__inline-edit-save').trigger('click');
+        await flushPromises();
+
+        expect(router.replace.mock.lastCall?.[0]).toMatchObject({ query: { page: 1, limit: 10 } });
+    });
+
+    describe('while a row is in inline edit', () => {
+        beforeEach(async () => {
+            await wrapper.get('.sw-data-grid__cell--name').trigger('dblclick');
+            productSearch.mockResolvedValueOnce(searchResult('shirt', 'socks'));
+            await publish(productChange);
+        });
+
+        /** @characterization */
+        it('keeps the rows when an app reports changes', () => {
+            expect(rowNames()).toEqual(['shirt', 'shoe']);
+        });
+
+        /** @characterization */
+        it('reloads the rows when an app reports changes after the merchant paged away from the edited row', async () => {
+            await goToPage(2, 2);
+            productSearch.mockResolvedValueOnce(searchResult('hat'));
+            await refresh();
+            productSearch.mockResolvedValue(searchResult('cap'));
+
+            await publish(productChange);
+
+            expect(rowNames()).toEqual(['cap']);
+        });
+
+        /** @characterization */
+        it('reloads the rows once the edit is saved', async () => {
+            productSearch.mockResolvedValue(searchResult('shirt', 'socks'));
+
+            await wrapper.get('.sw-data-grid__inline-edit-save').trigger('click');
+            await flushPromises();
+
+            expect(rowNames()).toEqual(['shirt', 'socks']);
+        });
+
+        /** @characterization */
+        it('reloads the rows once the edit is cancelled', async () => {
+            productSearch.mockResolvedValue(searchResult('shirt', 'socks'));
+
+            await wrapper.get('.sw-data-grid__inline-edit-cancel').trigger('click');
+            await flushPromises();
+
+            expect(rowNames()).toEqual(['shirt', 'socks']);
+        });
+
+        /** @characterization */
+        it('reloads for changes that apps report during the reload after the edit only once it finished', async () => {
+            // The grid searches on its own after the save, then the page reloads.
+            productSearch.mockResolvedValueOnce(searchResult('shirt', 'socks'));
+            const finishReload = holdNextSearch();
+            await wrapper.get('.sw-data-grid__inline-edit-save').trigger('click');
+            await flushPromises();
+            const searches = productSearch.mock.calls.length;
+            productSearch.mockResolvedValue(searchResult('shirt'));
+
+            await publish(productChange);
+            expect(productSearch).toHaveBeenCalledTimes(searches);
+
+            await finishReload(searchResult('shirt', 'socks'));
+            expect(productSearch).toHaveBeenCalledTimes(searches + 1);
+        });
+    });
 });

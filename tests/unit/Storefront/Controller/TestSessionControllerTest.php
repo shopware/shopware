@@ -19,6 +19,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Storefront\Controller\StorefrontController;
 use Shopware\Storefront\Controller\TestSessionController;
+use Shopware\Storefront\Framework\Routing\RequestTransformer;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Shopware\Tests\Unit\Storefront\Controller\Stub\TestSessionControllerStub;
 use Symfony\Bundle\FrameworkBundle\Routing\AttributeRouteControllerLoader;
@@ -120,7 +121,8 @@ class TestSessionControllerTest extends TestCase
 
     public function testEndingATestSessionMakesNewOrdersRealOrdersAgain(): void
     {
-        $request = Request::create('https://shop.test/test-session/end', Request::METHOD_POST);
+        $request = Request::create('https://shop.test/test-session/end', Request::METHOD_POST, server: ['HTTP_REFERER' => 'https://shop.test/checkout/order']);
+        $request->attributes->set(RequestTransformer::STOREFRONT_URL, 'https://shop.test');
         $request->setSession(new Session(new MockArraySessionStorage()));
         $request->getSession()->set(CheckoutTestMode::SESSION_KEY, $this->context->getSalesChannelId());
         $request->getSession()->set('other', 'kept');
@@ -130,6 +132,7 @@ class TestSessionControllerTest extends TestCase
         static::assertFalse($request->getSession()->has(CheckoutTestMode::SESSION_KEY));
         static::assertSame('kept', $request->getSession()->get('other'));
         static::assertSame([StorefrontController::SUCCESS => ['checkout.testSession.endSuccess']], $this->controller->recorder()->flashBag);
+        // the page the test session ended on may only answer a POST, like the confirm page after a cart error
         static::assertSame(self::HOME, $this->redirectTarget($response));
     }
 

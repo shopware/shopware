@@ -48,3 +48,26 @@ export function extensionHasAnyPrivilege(extension: Extension, entity: string): 
         return extension.permissions[privilege]?.some((granted) => granted === entity || granted === '*');
     });
 }
+
+/**
+ * The label of the app in the user's language, or `null` when the user may not read apps or it cannot be loaded.
+ *
+ * @private
+ */
+export async function findAppLabel(extension: Extension): Promise<string | null> {
+    if (!Shopware.Service('acl').can('app:read')) {
+        return null;
+    }
+
+    const criteria = new Shopware.Data.Criteria(1, 1);
+    criteria.addFilter(Shopware.Data.Criteria.equals('name', extension.name));
+    criteria.setTotalCountMode(0);
+
+    try {
+        const apps = await Shopware.Service('repositoryFactory').create('app').search(criteria);
+
+        return apps.first()?.translated?.label ?? null;
+    } catch {
+        return null;
+    }
+}

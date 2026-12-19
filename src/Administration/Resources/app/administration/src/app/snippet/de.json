@@ -1170,6 +1170,17 @@
       "recently_searched": "Kürzlich gesucht",
       "flow_sequence": "Flow"
     },
+    "entity-change": {
+      "titleChanged": "Von {app} geändert",
+      "titleChangedByAnApp": "Von einer App geändert",
+      "messageChanged": "{app} hat diesen Eintrag ({entity}) geändert. Lade neu, um die Änderungen zu sehen; deine nicht gespeicherten Änderungen werden dabei verworfen. Wenn du stattdessen speicherst, überschreiben deine Änderungen die von {app}.",
+      "messageChangedByAnApp": "Eine App hat diesen Eintrag ({entity}) geändert. Lade neu, um die Änderungen zu sehen; deine nicht gespeicherten Änderungen werden dabei verworfen. Wenn du stattdessen speicherst, überschreiben deine Änderungen die der App.",
+      "titleDeleted": "Von {app} gelöscht",
+      "titleDeletedByAnApp": "Von einer App gelöscht",
+      "messageDeleted": "Dieser Eintrag ({entity}) wurde von {app} gelöscht.",
+      "messageDeletedByAnApp": "Dieser Eintrag ({entity}) wurde von einer App gelöscht.",
+      "buttonReload": "Neu laden"
+    },
     "day-of-week": {
       "monday": "Montag",
       "tuesday": "Dienstag",

@@ -576,6 +576,20 @@ test('renderMoments leaves the downstream diagram to its own section', () => {
     assert.equal(renderMoments(withDownstream(), notes()).includes('### Downstream'), false);
 });
 
+test('renderActors escapes the text of a workflow file in a diagram label', () => {
+    const inventory = withDownstream();
+    inventory.workflows
+        .flatMap((workflow) => workflow.jobs)
+        .flatMap((job) => job.dispatches)
+        .forEach((dispatch) => {
+            dispatch.repository = 'acme/"x"] --> y<b>`';
+        });
+
+    const label = renderActors(inventory, notes()).find((line) => line.includes('starts and waits'));
+
+    assert.ok(label?.endsWith('[["acme/#quot;x#quot;] --#gt; y#lt;b#gt;#96;"]]'));
+});
+
 test('renderActors draws who starts the pipeline and what it reaches, without naming a workflow', () => {
     const lines = renderActors(withDownstream(), notes({ requiredChecks: { 'downstream.yml': 'downstream-check' } }));
 

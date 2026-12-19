@@ -166,6 +166,12 @@ a flag named `v6.<n>.0.0` with `default: false` is the major in flight, the ones
 
 Say at the top of the trunk overview which major trunk is heading to.
 
+The oldest major of the window is the next to leave it: after the next major release it drops out of the nightlies and of the mapping.
+Keep its audit short.
+Report only what can still hurt before it is retired: a release or backport of that branch that can fail or ship unchecked, a secret or permission problem, a job that reports success without running.
+Leave out cleanup: unused workflows, outdated action versions and stalled schedules of a branch about to be retired are not worth a decision.
+Say at the top of its audit results page that the audit is reduced, and why.
+
 In a review, derive the window again and compare it with the targets that have pages.
 The window moves when a major is released: its flag turns to `default: true` and the flag of the next major appears.
 

@@ -69,7 +69,7 @@ export type Notes = {
     labelOptIn: string[];
     /** Every workflow registered in the repository, whether its file is in the checkout or not. */
     history: RunHistory[];
-    /** What the mapping turned up that someone should act on, shown at the top of the overview. */
+    /** What the mapping turned up that someone should act on, shown on the audit results page. */
     findings?: Finding[];
     /** Why the audit covers less than usual, such as a branch about to be retired, shown at the top of the audit results. */
     auditScope?: string;
@@ -99,9 +99,14 @@ const stem = (file: string): string => file.replace(/\.ya?ml$/, '');
 
 const nodeId = (text: string): string => text.replaceAll(/[^A-Za-z0-9]/g, '_');
 
-/** Text for a Mermaid label: a quote, an angle bracket or a backtick read from a workflow file cannot end the label or add markup. */
+/** Text for a Mermaid label: a line break, a quote, an angle bracket or a backtick read from a workflow file cannot end the label or add markup. */
 const labelText = (text: string): string =>
-    text.replaceAll('"', '#quot;').replaceAll('<', '#lt;').replaceAll('>', '#gt;').replaceAll('`', '#96;');
+    text
+        .replace(/\s+/g, ' ')
+        .replaceAll('"', '#quot;')
+        .replaceAll('<', '#lt;')
+        .replaceAll('>', '#gt;')
+        .replaceAll('`', '#96;');
 
 /** The workflows of the same repository a workflow calls. */
 const callees = (workflow: WorkflowEntry | undefined): string[] => [

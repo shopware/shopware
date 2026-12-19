@@ -64,7 +64,7 @@ class MediaVisibilityRestrictionSubscriber implements EventSubscriberInterface, 
 
         match ($event->getDefinition()->getEntityName()) {
             MediaFolderDefinition::ENTITY_NAME => $this->sanitizeAllAggregations($event->getCriteria(), $this->getMediaFolderRestriction()),
-            MediaDefinition::ENTITY_NAME => $this->sanitizeAllAggregations($event->getCriteria(), $this->getMediaRestriction()),
+            MediaDefinition::ENTITY_NAME => $this->restrictMediaAggregations($event->getCriteria()),
             default => null,
         };
     }
@@ -82,9 +82,38 @@ class MediaVisibilityRestrictionSubscriber implements EventSubscriberInterface, 
 
     private function addMediaRestriction(Criteria $criteria): void
     {
-        $criteria->addFilter($this->getMediaRestriction());
+        if ($this->alreadyRestrictsToPublicMedia($criteria)) {
+            return;
+        }
+
+        $restriction = $this->getMediaRestriction();
+        $criteria->addFilter($restriction);
+
+        $this->sanitizeAllAggregations($criteria, $restriction);
+    }
+
+    private function restrictMediaAggregations(Criteria $criteria): void
+    {
+        if ($this->alreadyRestrictsToPublicMedia($criteria)) {
+            return;
+        }
 
         $this->sanitizeAllAggregations($criteria, $this->getMediaRestriction());
+    }
+
+    private function alreadyRestrictsToPublicMedia(Criteria $criteria): bool
+    {
+        foreach ($criteria->getFilters() as $filter) {
+            if (
+                $filter instanceof EqualsFilter
+                && ($filter->getField() === 'private' || $filter->getField() === 'media.private')
+                && $filter->getValue() === false
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function sanitizeAllAggregations(Criteria $criteria, Filter $restrictionFilter): void

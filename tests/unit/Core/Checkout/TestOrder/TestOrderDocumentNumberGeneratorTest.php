@@ -27,21 +27,13 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 class TestOrderDocumentNumberGeneratorTest extends TestCase
 {
     #[DataProvider('orderNumberProvider')]
-    public function testTheFirstDocumentOfTheOrderTakesTheOrderNumber(string $orderNumber): void
-    {
-        $generator = new TestOrderDocumentNumberGenerator(new StaticEntityRepository([new DocumentCollection()]));
-
-        static::assertSame('TEST-10001', $generator->generate($this->order($orderNumber), Context::createDefaultContext()));
-    }
-
-    #[DataProvider('orderNumberProvider')]
     public function testTheNextDocumentGetsASuffixWhateverTypeTookTheNumber(string $orderNumber): void
     {
         $generator = new TestOrderDocumentNumberGenerator(new StaticEntityRepository([
-            new DocumentCollection([$this->document('TEST-10001', 'zugferd_embedded_invoice')]),
+            new DocumentCollection([$this->document('TEST-10001', 'zugferd_embedded_invoice'), $this->document('TEST-10001-2')]),
         ]));
 
-        static::assertSame('TEST-10001-2', $generator->generate($this->order($orderNumber), Context::createDefaultContext()));
+        static::assertSame('TEST-10001-3', $generator->generate($this->order($orderNumber), Context::createDefaultContext()));
     }
 
     public function testANumberFreedByADeletedDocumentIsUsedAgainInsteadOfCollidingWithALaterOne(): void

@@ -263,6 +263,32 @@ test('parseWorkflow keeps a condition made of several expression blocks as it is
     );
 });
 
+test('parseWorkflow and parseCompositeAction keep names and descriptions on one line', () => {
+    const workflow = parseWorkflow(
+        'x.yml',
+        'name: "A\\n\\n```mermaid\\nflowchart TD\\n```"\non: push\njobs:\n  j:\n    name: "J\\n# heading"\n    runs-on: ubuntu-24.04\n',
+    );
+    const action = parseCompositeAction(
+        '.github/actions/a/action.yml',
+        'name: "B\\n## heading"\ndescription: |\n  First line.\n  Second line.\nruns:\n  using: composite\n  steps: []\n',
+    );
+
+    assert.deepEqual(
+        [
+            workflow.name,
+            workflow.jobs[0].name,
+            action.name,
+            action.description,
+        ],
+        [
+            'A ```mermaid flowchart TD ```',
+            'J # heading',
+            'B ## heading',
+            'First line. Second line.',
+        ],
+    );
+});
+
 test('parseWorkflow and parseCompositeAction name the file they cannot parse', () => {
     assert.throws(() => parseWorkflow('broken.yml', 'jobs: [\n'), /^Error: Cannot parse broken\.yml: /);
     assert.throws(
@@ -386,4 +412,24 @@ test('the pages, confluence and compare modes write and read the files of an out
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }
+});
+
+test('a mode that misses an argument prints its usage and writes nothing', () => {
+    const script = fileURLToPath(new URL('./ci-inventory.ts', import.meta.url));
+    const pages = spawnSync(
+        process.execPath,
+        [
+            script,
+            FIXTURE_CHECKOUT,
+            'pages',
+            'notes.json',
+        ],
+        { encoding: 'utf8' },
+    );
+    const compare = spawnSync(process.execPath, [script, FIXTURE_CHECKOUT, 'compare'], { encoding: 'utf8' });
+
+    assert.equal(pages.status, 1);
+    assert.equal(pages.stderr.trim(), 'Usage: node ci-inventory.ts <checkout> pages <notes.json> <output directory>');
+    assert.equal(compare.status, 1);
+    assert.equal(compare.stderr.trim(), 'Usage: node ci-inventory.ts <checkout> compare <earlier inventory.json>');
 });

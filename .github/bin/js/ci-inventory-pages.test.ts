@@ -582,12 +582,12 @@ test('renderActors escapes the text of a workflow file in a diagram label', () =
         .flatMap((workflow) => workflow.jobs)
         .flatMap((job) => job.dispatches)
         .forEach((dispatch) => {
-            dispatch.repository = 'acme/"x"] --> y<b>`';
+            dispatch.repository = 'acme/"x"] --> y<b>`\nend';
         });
 
     const label = renderActors(inventory, notes()).find((line) => line.includes('starts and waits'));
 
-    assert.ok(label?.endsWith('[["acme/#quot;x#quot;] --#gt; y#lt;b#gt;#96;"]]'));
+    assert.ok(label?.endsWith('[["acme/#quot;x#quot;] --#gt; y#lt;b#gt;#96; end"]]'));
 });
 
 test('renderActors draws who starts the pipeline and what it reaches, without naming a workflow', () => {

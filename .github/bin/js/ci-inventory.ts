@@ -159,6 +159,10 @@ const readTriggers = (on: unknown): Triggers => {
     };
 };
 
+/** A name or description of the checkout on one line, so that it cannot start a heading or a code block on a page. */
+const oneLine = (value: unknown, fallback: string): string =>
+    typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : fallback;
+
 /** Parses a YAML file of the checkout, naming the file when it cannot be read. */
 function parseFile(file: string, source: string): unknown {
     try {
@@ -189,14 +193,14 @@ export function parseWorkflow(file: string, source: string): WorkflowEntry {
 
     return {
         file,
-        name: typeof workflow.name === 'string' ? workflow.name : file,
+        name: oneLine(workflow.name, file),
         compiled: file.endsWith('.lock.yml'),
         ...readTriggers(workflow.on),
         jobs: Object.entries(jobs)
             .filter((entry): entry is [string, Mapping] => isMapping(entry[1]))
             .map(([id, job]) => ({
                 id,
-                name: typeof job.name === 'string' ? job.name : id,
+                name: oneLine(job.name, id),
                 runsOn: describeRunner(job['runs-on']),
                 needs: toList(job.needs),
                 condition: readCondition(job.if),
@@ -214,8 +218,8 @@ export function parseCompositeAction(path: string, source: string): ActionEntry 
 
     return {
         path,
-        name: typeof action.name === 'string' ? action.name : path,
-        description: typeof action.description === 'string' ? action.description.trim() : '',
+        name: oneLine(action.name, path),
+        description: oneLine(action.description, ''),
         ...readSteps(runs.steps),
     };
 }
@@ -342,6 +346,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         file = '',
         outputDirectory = '',
     ] = process.argv.slice(2);
+    // The arguments each mode needs after the checkout and the mode.
+    const usage: Record<string, string[]> = {
+        json: [],
+        compare: ['<earlier inventory.json>'],
+        pages: ['<notes.json>', '<output directory>'],
+        confluence: ['<media.json>', '<output directory>'],
+    };
     const collect = (): Inventory => collectInventory(checkout);
     const read = <T>(): T => JSON.parse(readFileSync(file, 'utf8')) as T;
     const modes: Record<string, () => void> = {
@@ -385,6 +396,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
     if (!(mode in modes)) {
         console.error(`Unknown mode "${mode}", expected one of: ${Object.keys(modes).join(', ')}`);
+        process.exit(1);
+    }
+    if ([file, outputDirectory].slice(0, usage[mode].length).includes('')) {
+        console.error(`Usage: node ci-inventory.ts <checkout> ${[mode, ...usage[mode]].join(' ')}`);
         process.exit(1);
     }
 

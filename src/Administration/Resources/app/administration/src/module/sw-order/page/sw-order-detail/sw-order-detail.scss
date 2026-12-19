@@ -27,6 +27,37 @@
         }
     }
 
+    // Anchors the test order stamp to the scrolling content, so it scrolls with the cards.
+    .sw-card-view__content {
+        position: relative;
+    }
+
+    // Decorative watermark that takes no clicks.
+    // Above the data grid's sticky header cells (z-index up to 7), below loaders and overlays (300+).
+    &__test-order-stamp {
+        position: absolute;
+        z-index: 10;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        user-select: none;
+    }
+
+    // Centred in the first screen of the content.
+    // In a content area taller than 1300px, 650px keeps it across the order status and the first line items.
+    &__test-order-stamp-text {
+        position: absolute;
+        left: 50%;
+        top: min(650px, 50%);
+        transform: translate(-50%, -50%) rotate(-30deg);
+        color: var(--color-border-secondary-default);
+        opacity: 0.5;
+        font-size: clamp(4rem, 9.7vw, 8rem);
+        font-weight: var(--font-weight-bold);
+        line-height: 100px;
+        white-space: nowrap;
+    }
+
     &__tab-warning-badge {
         color: var(--color-icon-attention-default);
         margin-left: var(--scale-size-6);

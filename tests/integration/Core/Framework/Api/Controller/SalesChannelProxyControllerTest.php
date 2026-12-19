@@ -1711,7 +1711,7 @@ class SalesChannelProxyControllerTest extends TestCase
      */
     private function isTestOfOrdersOf(string $customerId): array
     {
-        return array_map('intval', $this->connection->fetchFirstColumn(
+        return array_map(intval(...), $this->connection->fetchFirstColumn(
             'SELECT `order`.is_test FROM `order` INNER JOIN order_customer ON order_customer.order_id = `order`.id AND order_customer.order_version_id = `order`.version_id WHERE order_customer.customer_id = :customerId',
             ['customerId' => Uuid::fromHexToBytes($customerId)],
         ));

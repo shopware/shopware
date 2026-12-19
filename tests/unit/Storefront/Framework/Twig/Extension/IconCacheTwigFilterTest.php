@@ -32,7 +32,11 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
 use Twig\Environment;
+use Twig\Error\LoaderError;
+use Twig\Loader\ArrayLoader;
 use Twig\Loader\FilesystemLoader;
+use Twig\Loader\LoaderInterface;
+use Twig\Source;
 
 /**
  * @internal
@@ -86,6 +90,77 @@ class IconCacheTwigFilterTest extends TestCase
                     </span>    <span class="icon icon-minus" aria-hidden="true">
                                         <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24"><use xlink:href="#icons-default-minus" fill="#758CA3" fill-rule="evenodd" /></svg>
                     </span>'), str_replace(' ', '', $rendered->getContent() ?: ''));
+    }
+
+    public function testIconSourceCachesRepeatedLoaderLookups(): void
+    {
+        $svg = '<svg><defs><path id="star" /></defs><use xlink:href="#star" /></svg>';
+        $loader = $this->createMock(LoaderInterface::class);
+        $loader->expects($this->once())
+            ->method('getSourceContext')
+            ->with('@Storefront/assets/icon/default/star.svg')
+            ->willReturn(new Source($svg, '@Storefront/assets/icon/default/star.svg'));
+
+        $twig = new Environment($loader, ['auto_reload' => false]);
+        $extension = new IconCacheTwigFilter();
+
+        static::assertSame($svg, $extension->iconSource($twig, '@Storefront/assets/icon/default/star.svg', true));
+        static::assertSame($svg, $extension->iconSource($twig, '@Storefront/assets/icon/default/star.svg', true));
+    }
+
+    public function testIconSourceCachesMissingIconsAndStillThrowsWhenNotIgnored(): void
+    {
+        $loader = $this->createMock(LoaderInterface::class);
+        $loader->expects($this->exactly(2))
+            ->method('getSourceContext')
+            ->with('@Storefront/assets/icon/default/missing.svg')
+            ->willThrowException(new LoaderError('missing'));
+
+        $twig = new Environment($loader, ['auto_reload' => false]);
+        $extension = new IconCacheTwigFilter();
+
+        // First call caches the miss; second call hits the cache without calling the loader
+        static::assertSame('', $extension->iconSource($twig, '@Storefront/assets/icon/default/missing.svg', true));
+        static::assertSame('', $extension->iconSource($twig, '@Storefront/assets/icon/default/missing.svg', true));
+
+        // Explicit non-ignored lookup still throws LoaderError
+        $this->expectException(LoaderError::class);
+        $extension->iconSource($twig, '@Storefront/assets/icon/default/missing.svg', false);
+    }
+
+    public function testIconSourceBypassesCacheWhenAutoReloadIsEnabled(): void
+    {
+        $loader = new ArrayLoader(['@Storefront/assets/icon/default/star.svg' => '<svg>v1</svg>']);
+        $twig = new Environment($loader, ['auto_reload' => true]);
+        $extension = new IconCacheTwigFilter();
+
+        static::assertSame('<svg>v1</svg>', $extension->iconSource($twig, '@Storefront/assets/icon/default/star.svg', true));
+
+        $loader->setTemplate('@Storefront/assets/icon/default/star.svg', '<svg>v2</svg>');
+        static::assertSame('<svg>v2</svg>', $extension->iconSource($twig, '@Storefront/assets/icon/default/star.svg', true));
+    }
+
+    public function testResetClearsSourceCacheAndDisablesIconCache(): void
+    {
+        $loader = new ArrayLoader(['@Storefront/assets/icon/default/star.svg' => '<svg><defs><path id="star" /></defs><use xlink:href="#star" /></svg>']);
+        $twig = new Environment($loader, ['auto_reload' => false]);
+        $extension = new IconCacheTwigFilter();
+
+        IconCacheTwigFilter::enable();
+        $first = $extension->iconSource($twig, '@Storefront/assets/icon/default/star.svg', true);
+        static::assertSame($first, $extension->iconCache($first));
+        static::assertSame('<svg><use xlink:href="#star" /></svg>', $extension->iconCache($first));
+        static::assertSame('', $extension->iconCache(''));
+
+        $loader->setTemplate('@Storefront/assets/icon/default/star.svg', '<svg>updated</svg>');
+        // Cached before reset
+        static::assertSame($first, $extension->iconSource($twig, '@Storefront/assets/icon/default/star.svg', true));
+
+        $extension->reset();
+
+        // Reloaded after reset and iconCache is disabled
+        static::assertSame('<svg>updated</svg>', $extension->iconSource($twig, '@Storefront/assets/icon/default/star.svg', true));
+        static::assertSame($first, $extension->iconCache($first));
     }
 
     public function buildContainer(): ContainerInterface

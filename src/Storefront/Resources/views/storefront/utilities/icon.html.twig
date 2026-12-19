@@ -17,10 +17,10 @@
 
     {%- if themeIconConfig[pack] is defined -%}
         {%- set nameCls = "icon-#{ pack } icon-#{ pack }-#{ name }" -%}
-        {%- set icon = source('@' ~ themeIconConfig[pack].namespace ~ '/' ~ themeIconConfig[pack].path ~'/'~ name ~ '.svg', ignore_missing = true) -%}
+        {%- set icon = sw_icon_source('@' ~ themeIconConfig[pack].namespace ~ '/' ~ themeIconConfig[pack].path ~'/'~ name ~ '.svg', ignore_missing = true) -%}
     {%- else -%}
         {%- set nameCls = "icon-#{ name }" -%}
-        {%- set icon = source('@' ~ namespace ~ '/assets/icon/'~ pack ~'/'~ name ~'.svg', ignore_missing = true) -%}
+        {%- set icon = sw_icon_source('@' ~ namespace ~ '/assets/icon/'~ pack ~'/'~ name ~'.svg', ignore_missing = true) -%}
     {%- endif -%}
 
     {%- block utilities_icon_container -%}

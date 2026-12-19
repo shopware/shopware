@@ -1,6 +1,7 @@
 import camelCase from 'lodash-es/camelCase';
 import type CriteriaType from 'src/core/data/criteria.data';
 import type { DragConfig } from 'src/app/directive/dragdrop.directive';
+import useInlineSnippet from 'src/app/composables/use-inline-snippet';
 import template from './sw-settings-country-address-handling.html.twig';
 import './sw-settings-country-address-handling.scss';
 
@@ -50,6 +51,8 @@ const DefaultAddressFormat = [
     ['address/country'],
 ] as string[][];
 const PREVIEW_LOADING_HIDE_DELAY = 300 as number;
+const CUSTOM_FIELD_SNIPPET_PREFIX = 'custom_fields/';
+const ADDRESS_ENTITIES = ['customer_address', 'order_address'];
 
 /**
  * @sw-package fundamentals@discovery
@@ -59,7 +62,7 @@ const PREVIEW_LOADING_HIDE_DELAY = 300 as number;
 export default Component.wrapComponentConfig({
     template,
 
-    inject: ['acl', 'customSnippetApiService'],
+    inject: ['acl', 'customSnippetApiService', 'repositoryFactory'],
 
     emits: ['update:country'],
 
@@ -80,6 +83,7 @@ export default Component.wrapComponentConfig({
         draggedItem: DragItem | null;
         droppedItem: DragItem | null;
         snippets: TreeItem[] | [];
+        customFieldLabels: Record<string, string>;
         customerId: EntityKey<'customer'> | null;
         customer: Entity<'customer'> | null;
         isOpenModal: boolean;
@@ -98,6 +102,7 @@ export default Component.wrapComponentConfig({
             draggedItem: null,
             droppedItem: null,
             snippets: [],
+            customFieldLabels: {},
             customerId: null,
             customer: null,
             isOpenModal: false,
@@ -514,19 +519,50 @@ export default Component.wrapComponentConfig({
         },
 
         getSnippets(): Promise<unknown> {
-            return this.customSnippetApiService
-                .snippets()
-                .then((response) => {
-                    const snippets = (response as { data: string[] }).data;
+            const coreSnippets = this.customSnippetApiService.snippets().catch(() => {
+                // The custom field snippets are still offered without the core snippets
+                return { data: [] };
+            });
 
-                    this.snippets = snippets?.map((snippet: string) => {
-                        return {
-                            id: snippet,
-                            name: this.getLabelProperty(snippet),
-                        };
-                    });
-                })
-                .catch(() => {});
+            return Promise.all([coreSnippets, this.loadCustomFieldSnippets()]).then(([response, customFieldSnippets]) => {
+                const snippets = (response as { data: string[] | undefined }).data ?? [];
+
+                this.snippets = [...snippets, ...customFieldSnippets].map((snippet: string) => {
+                    return {
+                        id: snippet,
+                        name: this.getLabelProperty(snippet),
+                    };
+                });
+            });
+        },
+
+        async loadCustomFieldSnippets(): Promise<string[]> {
+            const criteria = new Criteria(1, 500);
+            criteria
+                .addFilter(Criteria.equalsAny('customFieldSet.relations.entityName', ADDRESS_ENTITIES))
+                .addSorting(Criteria.sort('name', 'ASC'));
+
+            const customFields = await this.repositoryFactory
+                .create('custom_field')
+                .search(criteria)
+                .catch(() => {
+                    // Without permission to read custom fields, only the core snippets are offered
+                    return [];
+                });
+
+            const { getInlineSnippet } = useInlineSnippet();
+            const labels: Record<string, string> = {};
+
+            customFields.forEach((customField) => {
+                const config = customField.config as { label?: { [key: string]: string } } | null;
+                const label = getInlineSnippet(config?.label ?? {}) as string;
+
+                labels[customField.name] = label || customField.name;
+            });
+
+            this.customFieldLabels = labels;
+
+            return Object.keys(labels).map((name) => `${CUSTOM_FIELD_SNIPPET_PREFIX}${name}`);
         },
 
         renderFormattingAddress(address?: Entity<'customer_address'>): Promise<unknown> {
@@ -565,6 +601,12 @@ export default Component.wrapComponentConfig({
         },
 
         getLabelProperty(value: string): string {
+            if (value.startsWith(CUSTOM_FIELD_SNIPPET_PREFIX)) {
+                const name = value.slice(CUSTOM_FIELD_SNIPPET_PREFIX.length);
+
+                return this.customFieldLabels[name] ?? name;
+            }
+
             const string = value
                 .split('/')
                 .map((item: string) => camelCase(item))

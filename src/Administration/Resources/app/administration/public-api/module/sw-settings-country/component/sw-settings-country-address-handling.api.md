@@ -14,6 +14,7 @@ component sw-settings-country-address-handling  private  ts  [private]
 inject
   acl  [private]
   customSnippetApiService  [private]
+  repositoryFactory  [private]
 
 props
   country: Entity<'country'>  [private]
@@ -25,6 +26,7 @@ emits
 data
   advancedPostalCodePattern: any  [private]
   currentPosition: any  [private]
+  customFieldLabels: any  [private]
   customer: any  [private]
   customerId: any  [private]
   draggedItem: any  [private]
@@ -61,6 +63,7 @@ methods
   getRowKey(snippet: string[]): string  [private]
   getRowTargetIndex(dropIndex: number): number  [private]
   getSnippets(): Promise<unknown>  [private]
+  loadCustomFieldSnippets(): Promise<string[]>  [private]
   moveToNewPosition(source: number, dest: number | null): void  [private]
   onChangeCustomer(customerId: EntityKey<'customer'>, customer: Entity<'customer'>): void  [private]
   onCloseModal(): any  [private]

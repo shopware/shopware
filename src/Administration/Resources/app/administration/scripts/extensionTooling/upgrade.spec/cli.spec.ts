@@ -8,6 +8,7 @@
 import fs from 'fs';
 import path from 'path';
 import { runUpgradeCli } from '../upgrade';
+import type { CodemodListJson, UpgradeReportJson } from '../upgrade-report';
 import { cleanupTempProject, createTempProject } from '../test-helpers';
 import { stripAnsi } from '../report.spec/helpers';
 import { PLUGIN, commitAll, createUpgradeProject, readSource, writePlugin } from './fixtures';
@@ -241,5 +242,131 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
     it('lists the codemods per target', async () => {
         expect(await runUpgradeCli(['--list'])).toBe(0);
         expect(output.join('\n')).toMatch(/Shopware 6\.8[\s\S]*Options API → SFC\s+opt-in, --with=sfc-migration/);
+    });
+
+    /**
+     * shopware-cli runs the command and parses what it prints, so stdout holds the JSON document and nothing else.
+     * @behavior
+     * @see https://github.com/shopware/shopware-cli/issues/1727#issuecomment-7809952844
+     */
+    describe('--json', () => {
+        const stdout = () =>
+            jest
+                .mocked(console.log)
+                .mock.calls.map(([line]) => String(line))
+                .join('\n');
+
+        /** @characterization */
+        it('prints the result as one JSON document with the extension path and the files inside it', async () => {
+            const exitCode = await runUpgradeCli([
+                `--project-root=${projectRoot}`,
+                `--administration-root=${administrationRoot}`,
+                '--only=AcmeUpgrade',
+                '--json',
+            ]);
+            const document = JSON.parse(stdout()) as UpgradeReportJson;
+
+            expect(exitCode).toBe(0);
+            expect(document).toMatchObject({
+                schemaVersion: 1,
+                exitCode: 0,
+                target: '6.8',
+                write: false,
+                fatalDiagnostics: [],
+                extensions: [{ name: 'AcmeUpgrade', path: path.join(projectRoot, PLUGIN), skipped: null }],
+            });
+            expect(document.extensions[0].changedFiles).toContain(
+                'src/Resources/app/administration/src/page/acme-list/acme-list.html.twig',
+            );
+            expect(document.extensions[0].codemods.find((codemod) => codemod.id === 'mt-components')).toMatchObject({
+                enabled: true,
+                changes: 1,
+                files: 1,
+                manual: [],
+            });
+            expect(readSource(projectRoot, 'page/acme-list/acme-list.html.twig')).toContain('<sw-button');
+        });
+
+        /** @behavior */
+        it('previews every writable extension without a selection and prints no note around the JSON', async () => {
+            const exitCode = await runUpgradeCli([
+                `--project-root=${projectRoot}`,
+                `--administration-root=${administrationRoot}`,
+                '--json',
+            ]);
+
+            expect(exitCode).toBe(0);
+            expect(JSON.parse(stdout())).toMatchObject({ extensions: [{ name: 'AcmeUpgrade' }] });
+            expect(console.error).not.toHaveBeenCalled();
+        });
+
+        /** @behavior */
+        it('refuses --write without a selection even in a terminal, because the picker would print into the JSON', async () => {
+            TERMINAL_STREAMS.forEach((stream) =>
+                Object.defineProperty(stream, 'isTTY', { value: true, configurable: true }),
+            );
+
+            const exitCode = await runUpgradeCli([
+                `--project-root=${projectRoot}`,
+                `--administration-root=${administrationRoot}`,
+                '--write',
+                '--json',
+            ]);
+
+            expect(exitCode).toBe(2);
+            expect(stdout()).toBe('');
+            expect(output.join('\n')).toContain(
+                'With --json: --write needs --only=<name[,name]>, --all or --extension=<path>',
+            );
+            expect(readSource(projectRoot, 'page/acme-list/acme-list.html.twig')).toContain('<sw-button');
+        });
+
+        /** @behavior */
+        it('puts what stops the run into fatalDiagnostics', async () => {
+            const exitCode = await runUpgradeCli([
+                `--project-root=${projectRoot}`,
+                `--administration-root=${administrationRoot}`,
+                '--extension=custom/plugins/Missing',
+                '--json',
+            ]);
+
+            expect(exitCode).toBe(1);
+            expect(JSON.parse(stdout())).toMatchObject({
+                exitCode: 1,
+                fatalDiagnostics: ['--extension names no folder: custom/plugins/Missing'],
+                extensions: [],
+            });
+        });
+
+        /** @behavior */
+        it('puts an unexpected error into fatalDiagnostics', async () => {
+            fs.rmSync(path.join(projectRoot, 'var/plugins.json'));
+
+            const exitCode = await runUpgradeCli([
+                `--project-root=${projectRoot}`,
+                `--administration-root=${administrationRoot}`,
+                '--json',
+            ]);
+            const document = JSON.parse(stdout()) as UpgradeReportJson;
+
+            expect(exitCode).toBe(1);
+            expect(document).toMatchObject({ exitCode: 1, extensions: [] });
+            expect(document.fatalDiagnostics).toHaveLength(1);
+            expect(document.fatalDiagnostics[0]).toContain('var/plugins.json');
+        });
+
+        /** @characterization */
+        it('lists the codemods per target', async () => {
+            expect(await runUpgradeCli(['--list', '--json'])).toBe(0);
+
+            const list = JSON.parse(stdout()) as CodemodListJson;
+
+            expect(list.schemaVersion).toBe(1);
+            expect(list.codemods.find((codemod) => codemod.id === 'sfc-migration')).toMatchObject({
+                target: '6.8',
+                optIn: true,
+                group: null,
+            });
+        });
     });
 });

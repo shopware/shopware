@@ -61,7 +61,7 @@
                 {% block component_product_box_cheapest_price %}
                     <div class="product-cheapest-price{% if isRegulationPrice %}{% if displayFrom %} with-from-price{% elseif displayFromVariants %} with-regulation-price{% else %} with-list-price{% endif %}{% endif %}">
                         {% if cheapest.unitPrice != real.unitPrice and cheapest.variantId != product.id %}
-                            {{ 'listing.cheapestPriceLabel'|trans|sw_sanitize }}<span class="product-cheapest-price-price"> {{ cheapest.unitPrice|currency }}</span>
+                            {{ 'listing.cheapestPriceLabel'|trans|sw_sanitize }}<span class="product-cheapest-price-price"> {% block component_product_box_cheapest_price_value %}{{ cheapest.unitPrice|currency }}{% endblock %}</span>
                         {% endif %}
                     </div>
                 {% endblock %}
@@ -99,7 +99,9 @@
                 #}
                 {% block component_product_box_main_price %}
                     <span class="product-price{% if displaySalePrice %} with-list-price{% endif %}">
-                        {{ price.unitPrice|currency }}
+                        {% block component_product_box_list_price_currency %}
+                            {{ price.unitPrice|currency }}
+                        {% endblock %}
 
                         {% if isListPrice and not displayFrom and not displayFromVariants %}
                             {% set afterListPriceSnippetExists = false %}
@@ -123,7 +125,7 @@
 
                                 <span class="visually-hidden list-price-label">{{ 'listing.regularPriceLabel'|trans|sw_sanitize }}</span>
 
-                                <span class="list-price-price">{{ price.listPrice.price|currency }}</span>
+                                <span class="list-price-price">{% block component_product_box_list_price_value %}{{ price.listPrice.price|currency }}{% endblock %}</span>
 
                                 {% block component_product_box_main_price_after %}
                                     {% sw_include '@Storefront/storefront/component/product/list-price-affix.html.twig' with {

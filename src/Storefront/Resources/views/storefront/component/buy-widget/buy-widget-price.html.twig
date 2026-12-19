@@ -108,9 +108,13 @@
                 {% endif %}
             </span>
 
-            <p class="product-detail-price{% if displaySalePrice %} with-list-price{% endif %}{% if isRegulationPrice %} with-regulation-price{% endif %}">
-                {{ price.unitPrice|currency }}
-            </p>
+            {% block buy_widget_price_main %}
+                <p class="product-detail-price{% if displaySalePrice %} with-list-price{% endif %}{% if isRegulationPrice %} with-regulation-price{% endif %}">
+                    {% block buy_widget_price_main_value %}
+                        {{ price.unitPrice|currency }}
+                    {% endblock %}
+                </p>
+            {% endblock %}
 
             {% if isListPrice %}
                 {% block buy_widget_was_price %}
@@ -156,17 +160,19 @@
                     {% endblock %}
                 {% endblock %}
             {% endif %}
-            {% if isRegulationPrice %}
-                {% if isRegulationPriceSaving %}
-                    {{ block('buy_widget_was_price_badge') }}
-                {% endif %}
-                <span class="product-detail-list-price-wrapper">
-                    <span class="regulation-price">{{ 'general.listPricePreviously'|trans({'%price%': price.regulationPrice.price|currency }) }}</span>
+            {% block buy_widget_regulation_price %}
+                {% if isRegulationPrice %}
                     {% if isRegulationPriceSaving %}
-                        <span class="list-price-percentage">{{ 'detail.listPricePercentage'|trans({'%price%': price.regulationPrice.percentage })|sw_sanitize }}</span>
+                        {{ block('buy_widget_was_price_badge') }}
                     {% endif %}
-                </span>
-            {% endif %}
+                    <span class="product-detail-list-price-wrapper">
+                        <span class="regulation-price">{{ 'general.listPricePreviously'|trans({'%price%': price.regulationPrice.price|currency }) }}</span>
+                        {% if isRegulationPriceSaving %}
+                            <span class="list-price-percentage">{{ 'detail.listPricePercentage'|trans({'%price%': price.regulationPrice.percentage })|sw_sanitize }}</span>
+                        {% endif %}
+                    </span>
+                {% endif %}
+            {% endblock %}
         {% endblock %}
 
         {# @deprecated tag:v6.8.0 - block will be moved into buy-widget.html.twig #}

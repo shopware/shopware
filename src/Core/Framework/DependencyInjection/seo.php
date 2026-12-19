@@ -292,6 +292,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('category.repository'),
         ])
         ->tag('twig.extension')
+        ->tag('kernel.reset', ['method' => 'reset'])
         ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 
     $services->set(SeoUrlTwigFactory::class);

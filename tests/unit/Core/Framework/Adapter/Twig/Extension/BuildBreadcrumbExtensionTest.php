@@ -136,6 +136,93 @@ class BuildBreadcrumbExtensionTest extends TestCase
         static::assertArrayNotHasKey($notConsideredCategoryId, $breadCrumb);
     }
 
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testGetFullBreadcrumbMemoizesPerContextAndResets(): void
+    {
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $otherSalesChannelContext = Generator::generateSalesChannelContext(
+            baseContext: new Context(
+                $salesChannelContext->getContext()->getSource(),
+                [],
+                $salesChannelContext->getCurrencyId(),
+                [Uuid::randomHex()],
+            ),
+        );
+        $categoryId = Uuid::randomHex();
+
+        $categoryBreadcrumbBuilder = static::createStub(CategoryBreadcrumbBuilder::class);
+        $categoryBreadcrumbBuilder->method('build')->willReturn([$categoryId => 'Home']);
+
+        $firstResult = $this->createCategorySearchResult($categoryId);
+        $secondResult = $this->createCategorySearchResult($categoryId);
+        $thirdResult = $this->createCategorySearchResult($categoryId);
+
+        $salesChannelCategoryRepository = new StaticSalesChannelRepository([$firstResult, $secondResult, $thirdResult]);
+
+        $extension = new BuildBreadcrumbExtension(
+            $categoryBreadcrumbBuilder,
+            $salesChannelCategoryRepository,
+            new StaticEntityRepository([]),
+        );
+
+        $first = $extension->getFullBreadcrumb([], new CategoryEntity(), $salesChannelContext);
+        $second = $extension->getFullBreadcrumb([], new CategoryEntity(), $salesChannelContext);
+        static::assertSame($first, $second);
+
+        $other = $extension->getFullBreadcrumb([], new CategoryEntity(), $otherSalesChannelContext);
+        static::assertNotSame($first, $other);
+
+        $extension->reset();
+        $afterReset = $extension->getFullBreadcrumb([], new CategoryEntity(), $salesChannelContext);
+        static::assertNotSame($first, $afterReset);
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testGetFullBreadcrumbByIdMemoizesCategoryAndBreadcrumb(): void
+    {
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $categoryId = Uuid::randomHex();
+
+        $categoryBreadcrumbBuilder = static::createStub(CategoryBreadcrumbBuilder::class);
+        $categoryBreadcrumbBuilder->method('build')->willReturn([$categoryId => 'Home']);
+
+        $categoryLookupResult = $this->createCategorySearchResult($categoryId);
+        $breadcrumbLookupResult = $this->createCategorySearchResult($categoryId);
+
+        $salesChannelCategoryRepository = new StaticSalesChannelRepository([$categoryLookupResult, $breadcrumbLookupResult]);
+
+        $extension = new BuildBreadcrumbExtension(
+            $categoryBreadcrumbBuilder,
+            $salesChannelCategoryRepository,
+            new StaticEntityRepository([]),
+        );
+
+        $first = $extension->getFullBreadcrumbById([], $categoryId, $salesChannelContext);
+        $second = $extension->getFullBreadcrumbById([], $categoryId, $salesChannelContext);
+
+        static::assertSame($first, $second);
+        static::assertArrayHasKey($categoryId, $first);
+    }
+
+    /**
+     * @return EntitySearchResult<EntityCollection<SalesChannelCategoryEntity>>
+     */
+    private function createCategorySearchResult(string $categoryId): EntitySearchResult
+    {
+        $category = new SalesChannelCategoryEntity();
+        $category->setUniqueIdentifier($categoryId);
+        $category->internalSetEntityData(CategoryDefinition::ENTITY_NAME, new FieldVisibility([]));
+
+        return new EntitySearchResult(
+            CategoryDefinition::ENTITY_NAME,
+            1,
+            new EntityCollection([$category]),
+            null,
+            new Criteria(),
+            Context::createDefaultContext(),
+        );
+    }
+
     private function getBuildBreadcrumbExtension(?CategoryBreadcrumbBuilder $categoryBreadcrumbBuilder = null, ?string $categoryId = null): BuildBreadcrumbExtension
     {
         $categoryBreadcrumbBuilder ??= static::createStub(CategoryBreadcrumbBuilder::class);

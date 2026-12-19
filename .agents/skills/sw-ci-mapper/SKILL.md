@@ -130,7 +130,7 @@ Map each of them as a target of its own, they are private, so the boundaries bel
    - `<target>-jobs.md`, the jobs inventory: an index with one row per job name, then every job once with its description and the condition it runs under.
      A condition longer than 300 characters is not printed, the page points at the workflow file.
    - `<target>-actions.md`, the actions inventory: every composite action of the repository with the jobs that use it, with its decision diagram when it has one, and every action from outside with what it does, its version and its users, those of the organisation apart from the third parties.
-     An action from outside that is pinned to one commit is not listed, it needs no decision.
+     An action from outside that is pinned to one commit, or a container image pinned to one digest, is not listed, it needs no decision.
 
    The command prints what the notes miss and what they describe without a file.
    Go back to step 4 until `undescribedWorkflows`, `undescribedJobs` and `undescribedActions` are empty or every remaining entry is a deliberate "purpose not established", and remove the `unknownNotes`.

@@ -829,7 +829,7 @@ export function renderJobsPage(inventory: Inventory, notes: Notes): string {
                     ? ''
                     : `- Starts downstream: ${job.dispatches.map(({ repository, workflow }) => `\`${workflow}\` in \`${repository}\``).join(', ')}`,
                 job.scripts.length === 0 ? '' : `- Scripts: ${code(job.scripts)}`,
-                job.actions.length === 0 ? '' : `- Actions: ${code(job.actions.map((action) => action.split('@')[0]))}`,
+                job.actions.length === 0 ? '' : `- Actions: ${code(job.actions.map(nameOf))}`,
             ].filter((fact) => fact !== '');
             if (facts.length > 0) {
                 lines.push(...facts, '');
@@ -847,11 +847,28 @@ export function renderJobsPage(inventory: Inventory, notes: Notes): string {
 
 type ActionUse = { ref: string; user: string };
 
+/** Splits a reference into the action and its ref: `owner/action@ref`, or `docker://image:tag` for a container image. */
+function splitReference(reference: string): [string, string] {
+    const at = reference.indexOf('@');
+    if (at !== -1) {
+        return [reference.slice(0, at), reference.slice(at + 1)];
+    }
+    const tag = reference.lastIndexOf(':');
+    if (!reference.startsWith('docker://')) {
+        return [reference, ''];
+    }
+
+    // A colon before the last slash belongs to the scheme or to a registry port, an image without tag runs `latest`.
+    return tag > reference.lastIndexOf('/') ? [reference.slice(0, tag), reference.slice(tag + 1)] : [reference, 'latest'];
+}
+
+const nameOf = (reference: string): string => splitReference(reference)[0];
+
 /** Who uses which action, keyed by the action without its ref. */
 function collectActionUses(inventory: Inventory): Map<string, ActionUse[]> {
     const uses = new Map<string, ActionUse[]>();
     const add = (reference: string, user: string): void => {
-        const [name, ref = ''] = reference.split('@');
+        const [name, ref] = splitReference(reference);
 
         uses.set(name, [...(uses.get(name) ?? []), { ref, user }]);
     };
@@ -887,6 +904,11 @@ const versionLabel = (comment: string | undefined): string | undefined =>
 
 const isCommitHash = (ref: string): boolean => /^[0-9a-f]{40}$/.test(ref);
 
+/** The digest a container image is pinned to. */
+const isDigest = (ref: string): boolean => /^sha256:[0-9a-f]{64}$/.test(ref);
+
+const isPinned = (ref: string): boolean => isCommitHash(ref) || isDigest(ref);
+
 const flowDiagram = (flow: string[]): string[] => [
     '```mermaid',
     'flowchart TD',
@@ -911,14 +933,16 @@ export function renderActionsPage(inventory: Inventory, notes: Notes): string {
             )
             .flatMap(([, entries]) => entries);
     const label = (name: string, ref: string): string =>
-        isCommitHash(ref) ? (versionLabel(inventory.versions?.[`${name}@${ref}`]) ?? ref.slice(0, 7)) : ref;
+        isCommitHash(ref)
+            ? (versionLabel(inventory.versions?.[`${name}@${ref}`]) ?? ref.slice(0, 7))
+            : ref.slice(0, isDigest(ref) ? 'sha256:'.length + 7 : undefined);
     /** The versions of an action with the number of places each is used at, the most used first. */
     const versionsOf = (name: string, entries: ActionUse[]): { version: string; places: number; pinned: boolean }[] =>
         refsOf(entries)
             .map((ref) => ({
                 version: label(name, ref),
                 places: entries.filter((entry) => entry.ref === ref).length,
-                pinned: isCommitHash(ref),
+                pinned: isPinned(ref),
             }))
             .sort((left, right) => right.places - left.places || left.version.localeCompare(right.version));
     const describeUsers = (entries: ActionUse[]): string => {
@@ -954,7 +978,7 @@ export function renderActionsPage(inventory: Inventory, notes: Notes): string {
     ];
     const own = external.filter(([name]) => name.startsWith(`${OWNER}/`));
     const foreign = external.filter(([name]) => !name.startsWith(`${OWNER}/`));
-    const mutable = external.filter(([, entries]) => refsOf(entries).some((ref) => !isCommitHash(ref)));
+    const mutable = external.filter(([, entries]) => refsOf(entries).some((ref) => !isPinned(ref)));
     const split = external.filter(([, entries]) => refsOf(entries).length > 1);
     const lines = [
         `# ${pageName(notes, 'Actions')}`,
@@ -975,7 +999,7 @@ export function renderActionsPage(inventory: Inventory, notes: Notes): string {
         lines.push(action.description.replaceAll('\n', ' ') || NOT_ESTABLISHED, '');
         lines.push(`- Used by: ${users.length === 0 ? 'nothing in this checkout' : code(users)}`);
         if (action.actions.length > 0) {
-            lines.push(`- Uses: ${code(action.actions.map((nested) => nested.split('@')[0]))}`);
+            lines.push(`- Uses: ${code(action.actions.map(nameOf))}`);
         }
         if (action.scripts.length > 0) {
             lines.push(`- Scripts: ${code(action.scripts)}`);

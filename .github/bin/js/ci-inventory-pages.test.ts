@@ -439,6 +439,35 @@ test('findNoteGaps reports the actions from outside without a description, and n
     assert.ok(gaps.unknownNotes.includes('.github/actions/gone'));
 });
 
+test('renderActionsPage reads the tag or the digest of a container image as its version', () => {
+    const withImages: Inventory = {
+        workflows: [
+            parseWorkflow(
+                'danger.yml',
+                [
+                    'on: pull_request',
+                    'jobs:',
+                    '  danger:',
+                    '    steps:',
+                    '      - uses: docker://ghcr.io/acme/danger:latest',
+                    '      - uses: docker://registry.example:5000/acme/lint',
+                    `      - uses: docker://ghcr.io/acme/scan@sha256:${'a'.repeat(64)}`,
+                    '',
+                ].join('\n'),
+            ),
+        ],
+        actions: [],
+    };
+    const page = renderActionsPage(withImages, notes());
+    const notPinned = page.slice(page.indexOf('### Not pinned to a commit'), page.indexOf('### Used at several versions'));
+
+    assert.ok(page.includes('| `docker://ghcr.io/acme/danger` | Purpose not established. | `latest`, not pinned |'));
+    assert.ok(notPinned.includes('- `docker://ghcr.io/acme/danger` at `latest`'));
+    assert.ok(notPinned.includes('- `docker://registry.example:5000/acme/lint` at `latest`'));
+    assert.ok(page.includes('| `docker://ghcr.io/acme/scan` | Purpose not established. | `sha256:aaaaaaa` |'));
+    assert.equal(notPinned.includes('acme/scan'), false);
+});
+
 test('renderActionsPage says none when every action is pinned to one commit', () => {
     const inventoryWithPins: Inventory = {
         workflows: [

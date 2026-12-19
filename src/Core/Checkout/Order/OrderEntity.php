@@ -133,6 +133,8 @@ class OrderEntity extends Entity implements DocumentSourceEntity
 
     protected ?string $source = null;
 
+    protected bool $isTest = false;
+
     protected ?string $taxCalculationType = null;
 
     public function getCurrencyId(): string
@@ -529,6 +531,21 @@ class OrderEntity extends Entity implements DocumentSourceEntity
     public function setSource(?string $source): void
     {
         $this->source = $source;
+    }
+
+    public function isTest(): bool
+    {
+        return $this->isTest;
+    }
+
+    public function getIsTest(): bool
+    {
+        return $this->isTest;
+    }
+
+    public function setIsTest(bool $isTest): void
+    {
+        $this->isTest = $isTest;
     }
 
     public function getTaxCalculationType(): ?string

@@ -148,9 +148,7 @@ class ZugferdBuilder
             );
         }
 
-        if ($order->getAmountTotal() < 0.0) {
-            $document->allowNegativeProductLineItems();
-        }
+        $document->allowNegativeProductLineItems();
 
         $this->addLineItems($document, $order->getLineItems());
 

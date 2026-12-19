@@ -33,7 +33,7 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
         const [extension] = result.extensions;
         const report = (id: string) => extension.codemods.find((candidate) => candidate.codemod.id === id);
 
-        expect(result.target).toBe('6.8');
+        expect(result.target).toBe('6.9');
         expect(result.exitCode).toBe(0);
         expect(report('mt-components')).toMatchObject({ changes: 1, files: 1 });
         expect(report('tc-translation')).toMatchObject({ changes: 1, files: 1 });
@@ -236,9 +236,9 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
     });
 
     it('rejects targets and opt-in codemods this Administration does not ship', async () => {
-        await expect(upgradeExtensions({ projectRoot, administrationRoot, target: '6.9' })).rejects.toThrow(
+        await expect(upgradeExtensions({ projectRoot, administrationRoot, target: '7.0' })).rejects.toThrow(
             new CodemodSelectionError(
-                'This Administration ships codemods up to 6.8. Update Shopware to get the codemods for 6.9, then run this again.',
+                'This Administration ships codemods up to 6.9. Update Shopware to get the codemods for 7.0, then run this again.',
             ),
         );
         await expect(upgradeExtensions({ projectRoot, administrationRoot, optIns: ['unknown'] })).rejects.toThrow(

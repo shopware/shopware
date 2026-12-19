@@ -91,6 +91,15 @@ class ServiceExceptionTest extends TestCase
         static::assertSame($previous, $e->getPrevious());
     }
 
+    public function testRegistryUnavailable(): void
+    {
+        $e = ServiceException::registryUnavailable();
+
+        static::assertSame(Response::HTTP_BAD_GATEWAY, $e->getStatusCode());
+        static::assertSame(ServiceException::SERVICE_REGISTRY_UNAVAILABLE, $e->getErrorCode());
+        static::assertSame('The service registry could not be reached', $e->getMessage());
+    }
+
     public function testMissingAppVersionInfo(): void
     {
         $e = ServiceException::missingAppVersionInformation('app-version');

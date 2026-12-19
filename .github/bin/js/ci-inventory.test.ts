@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
+    collectInventory,
     compareInventories,
     parseCompositeAction,
     parseWorkflow,
@@ -207,4 +209,31 @@ test('readVersionLabels reads the version from the comment after a pinned action
         ),
         { 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1': 'v7.0.1' },
     );
+});
+
+test('collectInventory reads the YAML workflows in name order, the composite actions and their pinned versions', () => {
+    const inventory = collectInventory(fileURLToPath(new URL('./fixtures/ci-inventory/checkout', import.meta.url)));
+
+    assert.deepEqual(
+        inventory.workflows.map((workflow) => workflow.file),
+        [
+            'a-lint.yaml',
+            'b-tests.yml',
+        ],
+    );
+    assert.deepEqual(
+        inventory.actions.map((action) => action.path),
+        ['.github/actions/build'],
+    );
+    assert.deepEqual(inventory.versions, { 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683': 'v4.2.2' });
+});
+
+test('collectInventory accepts a checkout without composite actions', () => {
+    const inventory = collectInventory(fileURLToPath(new URL('./fixtures/ci-inventory/without-actions', import.meta.url)));
+
+    assert.deepEqual(
+        inventory.workflows.map((workflow) => workflow.file),
+        ['only.yml'],
+    );
+    assert.deepEqual(inventory.actions, []);
 });

@@ -23,10 +23,10 @@ import {
     renderActionsPage,
     renderAuditPage,
     renderConfluencePage,
-    splitConfluencePage,
     renderJobsPage,
     renderOverviewPage,
     renderWorkflowsPage,
+    splitConfluencePage,
     styleDiagram,
     type Notes,
 } from './ci-inventory-pages.ts';

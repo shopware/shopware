@@ -519,6 +519,16 @@ test('renderAuditPage says so when the audit turned up nothing', () => {
     assert.ok(renderAuditPage(notes()).includes('The audit turned up nothing to act on.'));
 });
 
+test('renderAuditPage states the scope of a reduced audit before the results', () => {
+    const page = renderAuditPage(notes({ auditScope: 'This audit is reduced: the branch is retired next.' }));
+
+    assert.ok(
+        page.includes(
+            'on 2026-12-18.\n\nThis audit is reduced: the branch is retired next.\n\nThe audit turned up nothing to act on.',
+        ),
+    );
+});
+
 const withDownstream = (): Inventory => ({
     workflows: [
         parseWorkflow(

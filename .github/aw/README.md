@@ -25,7 +25,7 @@ the checklist for adding a new skill), see
 │   ├── sw-docs-impact.md    # gh aw SOURCE (edit this)
 │   ├── sw-docs-impact.lock.yml # compiled — `gh aw compile` regenerates it
 │   ├── sw-docs-impact-dispatch.yml # plain workflow: one sw-docs-impact run per merged PR of a trunk push
-│   └── sw-command-dispatch.yml # plain workflow: starts sw-triage, sw-nightly or sw-review for a `/sw-...` comment
+│   └── sw-command-dispatch.yml # plain workflow: starts the workflow of a `/sw-...` comment command
 └── aw/
     ├── README.md            # this file
     ├── sw-bugfixer-policy.md   # gh-aw-mode policy, runtime-imported by the workflow
@@ -46,7 +46,7 @@ the checklist for adding a new skill), see
 
 | Workflow | Trigger | Engine | Output |
 |---|---|---|---|
-| `sw-bugfixer` | `qi/sw-bugfixer` issue label, `workflow_dispatch`, `/sw-bugfixer ...` on PRs | `claude` / Opus tier | draft PR via `create-pull-request`, PR branch update via `push-to-pull-request-branch`, comment/no-op |
+| `sw-bugfixer` | `qi/sw-bugfixer` issue label, `workflow_dispatch`, `/sw-bugfixer ...` in a PR comment or inline review comment (through `sw-command-dispatch.yml`) | `claude` / Opus tier | draft PR via `create-pull-request`, PR branch update via `push-to-pull-request-branch`, comment/no-op |
 | `sw-triage` | `workflow_dispatch` (input: `issue_number`), `/sw-triage` issue comment (through `sw-command-dispatch.yml`), `qi/sw-triage` issue label | `claude` / Sonnet tier | `triage-output.json` via `upload-artifact` |
 | `sw-nightly` | `workflow_dispatch` (input: `issue_number`), `/sw-nightly` issue comment (through `sw-command-dispatch.yml`), `qi/sw-nightly` issue label | `claude` / Sonnet tier | `nightly-triage-output.json` via `upload-artifact` |
 | `sw-review` | `qi/sw-review` label on same-repository PRs, `/sw-review` conversation comment on any PR by an author with write access (through `sw-command-dispatch.yml`; the only trigger that works for fork PRs), `workflow_dispatch` (input: `pr_number`) | `claude` / Sonnet tier (security & architecture personas → Opus tier) | inline findings via `create-pull-request-review-comment` + summary via `submit-pull-request-review` |
@@ -56,7 +56,7 @@ The concrete model version for each workflow lives in its own `engine.model` fro
 
 The triage agent job is read-only — it cannot label, comment, or close. Command-trigger activation may add status/reaction feedback, and the validated artifact is consumed by the downstream processor that posts the triage result.
 
-The `/sw-triage`, `/sw-nightly` and `/sw-review` comment commands are not gh aw `slash_command` triggers.
+The `/sw-triage`, `/sw-nightly`, `/sw-review` and `/sw-bugfixer` comment commands are not gh aw `slash_command` triggers.
 gh aw compiles a slash command to an `issue_comment` listener for created and edited comments in every workflow,
 so each comment and each bot comment edit in the repository left one skipped run per workflow, plus one per result processor.
 The plain workflow `sw-command-dispatch.yml` is the only listener instead.
@@ -64,7 +64,12 @@ It runs for new comments only, skips unless the comment starts with a command, c
 starts the workflow with the issue or pull request number and reacts to the comment with 👀.
 The run is started with the Actions token, which is why these workflows list `github-actions[bot]` under `on.bots`; gh aw validates the actor of a dispatched run as well.
 A command in an edited comment no longer starts a run, and the gh aw status comment is only posted for the label trigger.
-`sw-bugfixer` still uses `slash_command`, because it needs the sanitized comment text of the event.
+`/sw-bugfixer` carries a request, the text after the command.
+The dispatcher passes that text as `instruction`, after it has checked that the author has write access, so the agent does not have to find the request among the comments of the pull request.
+It also passes the link of the comment as `comment_url`, which only tells the agent where the request was made, and `aw_context` with the pull request number, as for `/sw-review`.
+A manual `improve-pr` dispatch needs the same `aw_context`, `{"item_type":"pull_request","item_number":<pr_number>}`, and fails before the agent starts without it.
+The command is accepted in pull request comments and inline review comments, no longer in the pull request description, which would need a listener for every pull request edit.
+An inline review comment on a fork pull request is skipped, because that event runs with a read-only token.
 
 The Bugfixer agent also runs without direct write credentials. Branch creation, commits, pull request creation, pull request branch updates, and comments are mediated through gh aw safe outputs. Public comments and PR bodies intentionally omit token and cost analytics; use the Actions step summary, `gh aw audit`, or `gh aw logs` for usage data.
 

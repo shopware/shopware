@@ -463,7 +463,7 @@ class Migration1625583619MoveDataFromEventActionToFlow extends MigrationStep
 
         $result = [];
         foreach ($config as $key => $value) {
-            $key = lcfirst(implode('', array_map('ucfirst', explode('_', (string) $key))));
+            $key = lcfirst(implode('', array_map(ucfirst(...), explode('_', (string) $key))));
             $result[$key] = $value;
         }
 

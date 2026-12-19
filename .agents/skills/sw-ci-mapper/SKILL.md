@@ -277,6 +277,13 @@ Publish yourself only when the user asks for it and the session can write to Con
 7. Check the restrictions of each page.
    A page must not be readable by more people than the repository it describes.
    Restrict every page of a private target itself, sub-pages and the audit results page included: a restriction on the overview page does not show on the pages below it, and the audit results page is not below it.
+   Restrict a page before its content goes on it.
+   Which group gets read access is not written in this skill: read the table under "Configuration" on the page "About sw-ci-mapper" before publishing, and use the group it names.
+   When the page cannot be read, is archived or names no group, ask the user which group may read the pages, and say why you ask.
+   Never fall back to a group from memory, from an earlier run or from the restriction of another page.
+   Without an answer, as in a scheduled run, do not publish the private target: hand over the draft and say what is missing.
+   For a private repository mapped for the first time, check who has access to it.
+   When that clearly determines a smaller group than the configured one, propose that group to the user and wait for their answer before creating a page.
 
 ## Boundaries
 

@@ -16,7 +16,7 @@
         variant="info"
         :title="$t('sw-media.sidebar.usage.titleMediaNotUsed')"
     >
-        {{ $t('sw-media.sidebar.usage.labelMediaNotUsed') }}
+        {{ emptyStateText }}
     </mt-banner>
     {% endblock %}
 
@@ -59,6 +59,14 @@
         </router-link>
         {% endblock %}
     </ul>
+    {% endblock %}
+
+    {% block sw_media_quickinfo_usage_unchecked_areas %}
+    <sw-unchecked-areas-hint
+        v-if="!isLoading"
+        class="sw-media-quickinfo-usage__unchecked-areas"
+        :labels="uncheckedAreaLabels"
+    />
     {% endblock %}
 
     {% block sw_media_quickinfo_usage_extension %}

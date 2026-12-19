@@ -8,13 +8,13 @@
                     "Order Management"
                 ],
                 "summary": "Create a test session token for a sales channel",
-                "description": "Issues a signed token that starts a test session in the given sales channel. Only sales channels of the type Storefront or Headless get test sessions. Orders placed in a test session are test orders, see `order.isTest`.\n\nIn a storefront, the token starts a test session when it is posted as form field `token` to the `startUrl` of a domain. A headless frontend sends it in the `sw-test-session` header of every Store API request instead; a Store API request with an invalid or expired token is rejected with status 401. The token can be used until it expires, its lifetime is configured with `shopware.checkout.test_session_token_ttl`.\n\nRequires the privilege `order:create:test`.",
+                "description": "Issues a signed token that starts a test session in the given sales channel. Only sales channels with a checkout get test sessions. Orders placed in a test session are test orders, see `order.isTest`.\n\nIn a storefront, the token starts a test session when it is posted as form field `token` to the `startUrl` of a domain. A headless frontend sends it in the `sw-test-session` header of every Store API request instead; a Store API request with an invalid or expired token is rejected with status 401. The token can be used until it expires, its lifetime is configured with `shopware.checkout.test_session_token_ttl`.\n\nRequires the privilege `order:create:test`.",
                 "operationId": "createTestSession",
                 "parameters": [
                     {
                         "name": "salesChannelId",
                         "in": "path",
-                        "description": "Identifier of the Storefront or Headless sales channel the test session belongs to.",
+                        "description": "Identifier of the sales channel the test session belongs to.",
                         "required": true,
                         "schema": {
                             "type": "string",
@@ -24,7 +24,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The test session token and, for a storefront, one start link per domain.",
+                        "description": "The test session token and, for a storefront, one start URL per domain.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -32,7 +32,6 @@
                                     "required": [
                                         "token",
                                         "expiresAt",
-                                        "salesChannelId",
                                         "domains"
                                     ],
                                     "properties": {
@@ -45,13 +44,8 @@
                                             "type": "string",
                                             "format": "date-time"
                                         },
-                                        "salesChannelId": {
-                                            "description": "Identifier of the sales channel the token is bound to.",
-                                            "type": "string",
-                                            "pattern": "^[0-9a-f]{32}$"
-                                        },
                                         "domains": {
-                                            "description": "Domains of a Storefront sales channel with an http or https URL, sorted by URL. Empty for a Headless sales channel.",
+                                            "description": "Domains of a Storefront sales channel with an http or https URL, sorted by URL. Empty for other sales channels.",
                                             "type": "array",
                                             "items": {
                                                 "type": "object",

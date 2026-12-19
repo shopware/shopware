@@ -65,7 +65,7 @@
                         }
                     },
                     "400": {
-                        "description": "The sales channel was not found (`FRAMEWORK__INVALID_SALES_CHANNEL`), or the cart cannot be ordered.",
+                        "description": "The sales channel was not found (`FRAMEWORK__INVALID_SALES_CHANNEL`), `testOrder` is not a boolean, or the cart cannot be ordered.",
                         "$ref": "#/components/responses/400"
                     },
                     "401": {

@@ -5,6 +5,7 @@ parameters:
     APP_URL: "%env(string:APP_URL)%"
     env(REDIS_PREFIX): ''
     env(SHOPWARE_DISABLE_UPDATE_CHECK): ''
+    env(SHOPWARE_DAL_INDEXING_BATCH_SIZE): '500'
 
 shopware:
     http_cache:
@@ -136,6 +137,10 @@ shopware:
             - 'klar_source'
             - 'klar_cpid'
             - 'klar_adid'
+            # Reverse proxies must keep these on landing-page requests when the legacy cache bypass is active.
+            # With CACHE_REWORK or starting with 6.8, keep them on cart widget requests to track visits to cached pages.
+            - 'affiliateCode' # Shopware
+            - 'campaignCode' # Shopware
 
         # Cache policies (feature flag CACHE_REWORK)
         policies:
@@ -348,6 +353,28 @@ shopware:
                       interval: '15 minutes'
                     - limit: 20
                       interval: '30 minutes'
+            # Valid token checks and redemptions also count, including those from customers sharing a network.
+            user_recovery_token:
+                enabled: true
+                policy: 'sliding_window'
+                limit: 60
+                interval: '10 minutes'
+            customer_recovery_token:
+                enabled: true
+                policy: 'sliding_window'
+                limit: 60
+                interval: '10 minutes'
+            customer_password:
+                enabled: true
+                policy: 'time_backoff'
+                reset: '24 hours'
+                limits:
+                    - limit: 10
+                      interval: '10 seconds'
+                    - limit: 15
+                      interval: '30 seconds'
+                    - limit: 20
+                      interval: '60 seconds'
             contact_form:
                 enabled: true
                 policy: 'time_backoff'
@@ -477,6 +504,7 @@ shopware:
 
     translation:
         use_local_filesystem: false
+        enforce_release_package: false
         scheduled_task:
             enabled: true
 
@@ -504,6 +532,7 @@ shopware:
 
     dal:
         batch_size: 125
+        indexing_batch_size: '%env(int:SHOPWARE_DAL_INDEXING_BATCH_SIZE)%'
         max_rule_prices: 100
         versioning:
             expire_days: 30
@@ -541,6 +570,8 @@ shopware:
                 - landing_page_translation_media_usage
                 - webhook_delivery
                 - webhook_stream
+                # @deprecated tag:v6.8.0 - Remove, user recovery is managed outside of the DAL entirely.
+                - user_recovery
 
     mail:
         update_mail_variables_on_send: true
@@ -812,7 +843,10 @@ shopware:
             check_for_existence: true
 
     system_config:
-        default: []
+        default:
+            # Base URL of the Shopware Store API. It is managed here and cannot be changed via the system config APIs.
+            # Override it in your project's shopware.yaml to use a different Store API host.
+            core.store.apiUri: 'https://api.shopware.com'
 
     messenger:
         message_max_kib_size: 1024 # in KiB

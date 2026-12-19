@@ -15,7 +15,6 @@ const HEIGHT_PROPERTY = '--test-session-bar-height';
 /**
  * Shows the test session bar while the browser carries the marker cookie of a test session.
  * The bar is part of the cached page and the same for every visitor, so it is rendered hidden and only this plugin reveals it.
- * The cookie is a display hint: the storefront session decides whether an order becomes a test order.
  *
  * @sw-package checkout
  */

@@ -89,8 +89,6 @@ class TestSessionControllerTest extends TestCase
         $response = $this->controller->start($request, $this->context);
 
         static::assertSame($this->context->getSalesChannelId(), $request->getSession()->get(CheckoutTestMode::SESSION_KEY));
-        // the home page may come from the HTTP cache, whose responses never carry the cookie
-        static::assertSame('set', $this->markerCookieState($response));
         static::assertSame(self::HOME, $this->redirectTarget($response));
         static::assertSame([], $this->controller->recorder()->flashBag);
     }
@@ -106,7 +104,6 @@ class TestSessionControllerTest extends TestCase
         $response = $this->controller->start($request, $this->context);
 
         static::assertFalse($request->getSession()->has(CheckoutTestMode::SESSION_KEY));
-        static::assertNull($this->markerCookieState($response));
         static::assertSame([StorefrontController::DANGER => ['checkout.testSession.startError']], $this->controller->recorder()->flashBag);
         static::assertSame(self::HOME, $this->redirectTarget($response));
     }
@@ -124,51 +121,19 @@ class TestSessionControllerTest extends TestCase
 
     public function testEndingATestSessionMakesNewOrdersRealOrdersAgain(): void
     {
-        $request = $this->endRequest(marked: true);
+        $request = Request::create('https://shop.test/test-session/end', Request::METHOD_POST, server: ['HTTP_REFERER' => 'https://shop.test/checkout/order']);
+        $request->attributes->set(RequestTransformer::STOREFRONT_URL, 'https://shop.test');
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        $request->getSession()->set(CheckoutTestMode::SESSION_KEY, $this->context->getSalesChannelId());
         $request->getSession()->set('other', 'kept');
 
         $response = $this->controller->end($request);
 
         static::assertFalse($request->getSession()->has(CheckoutTestMode::SESSION_KEY));
         static::assertSame('kept', $request->getSession()->get('other'));
-        static::assertSame('expired', $this->markerCookieState($response));
         static::assertSame([StorefrontController::SUCCESS => ['checkout.testSession.endSuccess']], $this->controller->recorder()->flashBag);
+        // the page the test session ended on may only answer a POST, like the confirm page after a cart error
         static::assertSame(self::HOME, $this->redirectTarget($response));
-    }
-
-    /**
-     * The bar of a cached page can outlive the session it was shown for, so it ends without a test session too.
-     */
-    public function testEndingWithoutATestSessionRemovesTheBar(): void
-    {
-        $request = $this->endRequest(marked: false);
-
-        $response = $this->controller->end($request);
-
-        static::assertFalse($request->getSession()->has(CheckoutTestMode::SESSION_KEY));
-        static::assertSame('expired', $this->markerCookieState($response));
-        static::assertSame([StorefrontController::SUCCESS => ['checkout.testSession.endSuccess']], $this->controller->recorder()->flashBag);
-        static::assertSame(self::HOME, $this->redirectTarget($response));
-    }
-
-    #[DataProvider('refererProvider')]
-    public function testEndingReturnsOnlyToAPageOfThisStorefront(?string $storefrontUrl, ?string $referer, string $expectedTarget): void
-    {
-        $response = $this->controller->end($this->endRequest(marked: true, storefrontUrl: $storefrontUrl, referer: $referer));
-
-        static::assertSame($expectedTarget, $this->redirectTarget($response));
-    }
-
-    public static function refererProvider(): \Generator
-    {
-        yield 'a page of this storefront' => ['https://shop.test/en', 'https://shop.test/en/checkout/cart', 'https://shop.test/en/checkout/cart'];
-        yield 'the home page of this storefront' => ['https://shop.test/en', 'https://shop.test/en', 'https://shop.test/en'];
-        yield 'the home page of this storefront with a query' => ['https://shop.test/en', 'https://shop.test/en?utm=mail', 'https://shop.test/en?utm=mail'];
-        yield 'no referer' => ['https://shop.test/en', null, self::HOME];
-        yield 'another site' => ['https://shop.test', 'https://evil.example/', self::HOME];
-        yield 'a host that starts like this one' => ['https://shop.test', 'https://shop.test.evil.example/', self::HOME];
-        yield 'a user name that looks like this host' => ['https://shop.test', 'https://shop.test@evil.example/', self::HOME];
-        yield 'a request without storefront URL' => [null, 'https://shop.test/', self::HOME];
     }
 
     private function createTokenGenerator(): TestSessionTokenGenerator
@@ -182,37 +147,10 @@ class TestSessionControllerTest extends TestCase
         return new TestSessionTokenGenerator($configuration, new DataValidator(Validation::createValidator()), 'PT15M');
     }
 
-    /**
-     * The Administration posts the token from another site, so the start runs in a new storefront session.
-     */
     private function startRequest(?string $token): Request
     {
         $request = Request::create('https://shop.test/test-session/start', Request::METHOD_POST, $token === null ? [] : ['token' => $token]);
         $request->setSession(new Session(new MockArraySessionStorage()));
-
-        return $request;
-    }
-
-    private function endRequest(bool $marked, ?string $storefrontUrl = 'https://shop.test', ?string $referer = null): Request
-    {
-        $request = Request::create(
-            'https://shop.test/test-session/end',
-            Request::METHOD_POST,
-            cookies: [CheckoutTestMode::MARKER_COOKIE => '1'],
-            server: $referer === null ? [] : ['HTTP_REFERER' => $referer],
-        );
-
-        if ($storefrontUrl !== null) {
-            $request->attributes->set(RequestTransformer::STOREFRONT_URL, $storefrontUrl);
-        }
-
-        $session = new Session(new MockArraySessionStorage());
-
-        if ($marked) {
-            $session->set(CheckoutTestMode::SESSION_KEY, $this->context->getSalesChannelId());
-        }
-
-        $request->setSession($session);
 
         return $request;
     }
@@ -222,19 +160,5 @@ class TestSessionControllerTest extends TestCase
         static::assertInstanceOf(RedirectResponse::class, $response);
 
         return $response->getTargetUrl();
-    }
-
-    /**
-     * @return 'set'|'expired'|null
-     */
-    private function markerCookieState(Response $response): ?string
-    {
-        foreach ($response->headers->getCookies() as $cookie) {
-            if ($cookie->getName() === CheckoutTestMode::MARKER_COOKIE) {
-                return $cookie->isCleared() ? 'expired' : 'set';
-            }
-        }
-
-        return null;
     }
 }

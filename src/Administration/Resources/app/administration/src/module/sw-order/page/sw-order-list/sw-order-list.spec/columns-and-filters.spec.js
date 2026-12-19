@@ -168,7 +168,7 @@ describe('src/module/sw-order/page/sw-order-list columns and filters', () => {
 
     describe('core use of the deprecated members', () => {
         // @deprecated tag:v6.8.0 - Test will be removed together with `getDeliveryAddress`, `getDeliveryState` and `getTransactionState`.
-        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
+        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members, reporting only the overrides', async () => {
             Shopware.Component.override('sw-order-list', {
                 methods: {
                     getDeliveryAddress() {
@@ -188,7 +188,10 @@ describe('src/module/sw-order/page/sw-order-list columns and filters', () => {
             expect(wrapper.text()).toContain('Override Street 1');
             expect(wrapper.text()).toContain('Override Shipped');
             expect(wrapper.text()).toContain('Override Paid');
-            expect(deprecations).not.toHaveTriggered('sw-order-list.');
+            ['getDeliveryAddress', 'getDeliveryState', 'getTransactionState'].forEach((method) =>
+                expect(deprecations).toHaveTriggered(`overrides the deprecated method "${method}"`),
+            );
+            expect(deprecations).not.toHaveTriggered(/^sw-order-list\./);
         });
 
         // @deprecated tag:v6.8.0 - Test will be removed together with the fallback of `getDelivery` and `transaction`.

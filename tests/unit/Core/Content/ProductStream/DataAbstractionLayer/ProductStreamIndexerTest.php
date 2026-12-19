@@ -81,7 +81,7 @@ class ProductStreamIndexerTest extends TestCase
         $queryBuilder->expects($this->once())->method('executeQuery')->willReturn($result);
 
         $iteratorFactory = $this->createMock(IteratorFactory::class);
-        $iteratorFactory->expects($this->once())->method('createIterator')->willReturn(new OffsetQuery($queryBuilder));
+        $iteratorFactory->expects($this->once())->method('createIndexingIterator')->willReturn(new OffsetQuery($queryBuilder));
 
         $message = $this->createIndexer(iteratorFactory: $iteratorFactory)->iterate(['offset' => 10]);
         static::assertInstanceOf(ProductStreamIndexingMessage::class, $message);
@@ -321,7 +321,7 @@ class ProductStreamIndexerTest extends TestCase
         $queryBuilder->expects($this->once())->method('executeQuery')->willReturn($result);
 
         $iteratorFactory = $this->createMock(IteratorFactory::class);
-        $iteratorFactory->expects($this->once())->method('createIterator')->willReturn(new OffsetQuery($queryBuilder));
+        $iteratorFactory->expects($this->once())->method('createIndexingIterator')->willReturn(new OffsetQuery($queryBuilder));
 
         $total = $this->createIndexer(iteratorFactory: $iteratorFactory)->getTotal();
         static::assertSame(1, $total);

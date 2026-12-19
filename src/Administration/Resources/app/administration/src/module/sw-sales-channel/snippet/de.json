@@ -191,6 +191,8 @@
                     "xml": "XML"
                 },
                 "includeVariants": "Varianten als eigene Produkte exportieren",
+                "includeInactiveProducts": "Inaktive Produkte exportieren",
+                "includeInactiveProductsHelpText": "Inaktive Produkte haben keine Produktseite in der Storefront, daher führen ihre Links im Feed zu einer Fehlerseite. Die Standard-Templates zeigen sie weiterhin als verfügbar an, wenn sie auf Lager sind. Verwende product.active im Template, um sie als nicht verfügbar zu kennzeichnen.",
                 "interval": "Generierungsintervall",
                 "generateByCronjob": "Per Scheduler generieren",
                 "notificationMessageValidateSuccessful": "Keine Fehler gefunden.",

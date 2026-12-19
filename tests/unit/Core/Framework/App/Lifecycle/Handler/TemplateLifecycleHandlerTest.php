@@ -221,9 +221,7 @@ class TemplateLifecycleHandlerTest extends TestCase
         }, array_keys($templates), $templates)));
         $app->setActive(true);
 
-        $repo = new StaticEntityRepository([new AppCollection([$app])]);
-
-        return $repo;
+        return new StaticEntityRepository([new AppCollection([$app])]);
     }
 
     private function buildApp(string $appId): AppEntity

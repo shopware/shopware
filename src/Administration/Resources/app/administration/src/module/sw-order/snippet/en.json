@@ -96,7 +96,7 @@
       "labelToggleAutomaticPromotions": "Disable automatically applied promotions",
       "labelSendOrderConfirmationMail": "Send order confirmation email to customer",
       "labelTestOrder": "Test order",
-      "helpTextTestOrder": "Test orders are flagged, leave stock and promotions untouched and get TEST document numbers. Payments are real unless the payment provider supports test orders. This setting cannot be changed once the order is saved.",
+      "helpTextTestOrder": "Test orders are flagged, leave stock, promotions and customer statistics untouched and get TEST document numbers. Payments are real unless the payment provider supports test orders. This setting cannot be changed once the order is saved.",
       "labelPromotions": "Promotions",
       "generalTab": {
         "labelLineItemsCard": "Items"

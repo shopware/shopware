@@ -197,14 +197,14 @@ The hints are fields of the JSON-RPC result, not HTTP headers, and every request
 - Entity tools validate entity existence with `registry->has()` before ACL checks to provide clear error messages
 - Service IDs use FQCN; tags include `mcp.tool` for SDK discovery
 - Tools declare prerequisites with `#[McpToolDependsOn('other-tool-name')]` (repeatable) — the allowlist UI auto-expands these when a user enables a tool; `debug:mcp` shows them in the Dependencies column
-- Tools declare required ACL privileges with `#[McpToolRequires]` (repeatable) — **enforced** by the tool executor (`McpToolPrivilegeReferenceHandler`) before `__invoke()`, so a tool does not check a privilege it declares; the DAL still checks the ACL of every repository call. A privilege that is not needed by every call is declared with `whenArgument`, `exceptDryRun`, `recordsArgument` or, when every record names its own entity, `recordsArgument` with `entityKey`, see `adr/2026-12-03-mcp-conditional-privileges.md`. The attribute is used by `debug:mcp` (Privileges column), the API (`/_action/mcp/tools`), and the Admin UI to help operators configure roles correctly
+- Tools declare required ACL privileges with `#[McpToolRequires]` (repeatable), **enforced** by the tool executor (`McpToolPrivilegeReferenceHandler`) before `__invoke()`, so a tool does not check a privilege it declares; the DAL still checks the ACL of every repository call. A privilege that is not needed by every call is declared with `whenArgument`, `exceptDryRun`, `recordsArgument`, `recordsArgument` with `entityKey` when every record names its own entity, or `modeArgument`, see `adr/2026-12-03-mcp-conditional-privileges.md`. The attribute is used by `debug:mcp` (Privileges column), the API (`/_action/mcp/tools`), and the Admin UI to help operators configure roles correctly
 - Privileges are declared, see "Declaring privileges" below
 
 ### Declaring privileges
 
 Every Admin API tool declares exactly one of two attributes on its class.
 `#[McpToolRequires]` lists the ACL privileges it needs.
-`#[McpToolRequiresNoPrivilege(reason: '...')]` is the explicit opt-out for a tool that reads no shop data, such as `shopware-entity-schema` and the three discovery meta-tools.
+`#[McpToolRequiresNoPrivilege(reason: '...')]` is the explicit opt-out for a tool that reads no shop data, such as the three discovery meta-tools.
 Only `#[McpToolRequires]` is enforced. The opt-out grants nothing: it is not shown in `debug:mcp` or the capabilities API, a tool with it simply has no privileges listed and nothing to check, and the DAL still checks the ACL of every repository call.
 
 Store API tools declare neither ACL attribute nor call `requirePrivilege()` or `requirePrivilegeResult()`, because Admin ACL privileges do not exist in a sales channel context.

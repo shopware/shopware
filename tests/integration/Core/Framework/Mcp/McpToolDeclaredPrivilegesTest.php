@@ -34,6 +34,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\EntityAggregateTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityDeleteTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityReadTool;
+use Shopware\Core\Framework\Mcp\Tool\EntitySchemaTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySearchTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
@@ -157,6 +158,12 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         }
     }
 
+    public function testThePlainEntitySchemaNeedsNoPrivilege(): void
+    {
+        static::assertSame([], $this->enforcer()->requiredPrivileges('shopware-entity-schema', ['entity' => 'tax']));
+        static::assertSame([], $this->enforcer()->requiredPrivileges('shopware-entity-schema', ['entity' => 'tax', 'includeStoredValues' => false]));
+    }
+
     public function testEveryToolThatDeclaresPrivilegesHasACase(): void
     {
         $declared = array_keys(static::getContainer()->getParameter('shopware.mcp.tool_privilege_rules'));
@@ -211,10 +218,13 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'entity read' => ['shopware-entity-read', EntityReadTool::class, ['entity' => 'tax', 'id' => self::MISSING_ID], ['tax:read']];
         yield 'entity aggregate' => ['shopware-entity-aggregate', EntityAggregateTool::class, ['entity' => 'tax', 'aggregations' => '[{"name":"c","type":"count","field":"id"}]'], ['tax:read']];
         yield 'entity delete' => ['shopware-entity-delete', EntityDeleteTool::class, ['entity' => 'tax', 'ids' => self::MISSING_ID], ['tax:delete']];
+        yield 'entity schema with stored values' => ['shopware-entity-schema', EntitySchemaTool::class, ['entity' => 'tax', 'includeStoredValues' => true], ['tax:read']];
         yield 'entity upsert creates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"name":"MCP","taxRate":5}'], ['tax:create']];
         yield 'entity upsert creates with a client generated id' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::MISSING_ID . '","name":"MCP","taxRate":5}'], ['tax:create'], ['tax:create' => ['tax:create', 'tax:update']]];
         yield 'entity upsert updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}'], ['tax:update'], ['tax:update' => ['tax:create', 'tax:update']]];
         yield 'entity upsert creates and updates' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '[{"name":"MCP","taxRate":5},{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}]'], ['tax:create', 'tax:update']];
+        yield 'entity upsert in create mode with an existing id' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'mode' => 'create', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}'], ['tax:create']];
+        yield 'entity upsert in update mode with a new record' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'mode' => 'update', 'payload' => '[{"name":"MCP","taxRate":5},{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}]'], ['tax:update']];
         yield 'entity upsert commits an update' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'tax', 'payload' => '{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}', 'dryRun' => false], ['tax:update'], ['tax:update' => ['tax:create', 'tax:update']]];
         yield 'entity upsert commits a translation by its composite key' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'currency_translation', 'payload' => '{"currencyId":"' . Defaults::CURRENCY . '","languageId":"' . Defaults::LANGUAGE_SYSTEM . '","shortName":"MCP"}', 'dryRun' => false], ['currency:update']];
         yield 'entity upsert commits an existing mapping row' => ['shopware-entity-upsert', EntityUpsertTool::class, ['entity' => 'sales_channel_currency', 'payload' => '{"salesChannelId":"' . TestDefaults::SALES_CHANNEL . '","currencyId":"' . Defaults::CURRENCY . '"}', 'dryRun' => false], ['sales_channel_currency:create']];

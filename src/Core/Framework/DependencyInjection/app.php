@@ -776,7 +776,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(ShopIdProvider::class),
             service(InAppPurchase::class),
-            service(ClockInterface::class),
         ]);
 
     $services->set(AppAclTokenIssuer::class)

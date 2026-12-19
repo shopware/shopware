@@ -919,11 +919,11 @@ When an app changes that entity, they reload with their current filters, search 
 so that the page can keep its rows instead of showing its loader.
 If deletions empty the current page, the listing goes back one page.
 
-The product listing follows these changes.
-While the merchant edits a row inline, it reloads only after the edit is saved or cancelled.
-Plugins that override `getList` of `sw-product-list` should pass its options argument through, for example `this.$super('getList', options)`.
-Otherwise the listing shows its loader and clears its selection on every reload after an app change.
-Plugins that override the block `sw_product_list_grid` should keep the grid's `@inline-edit-save` and `@inline-edit-cancel` handlers.
+The product and promotion listings follow these changes.
+While the merchant edits a row inline, they reload only after the edit is saved or cancelled.
+Plugins that override `getList` of `sw-product-list` or `sw-promotion-v2-list` should pass its options argument through, for example `this.$super('getList', options)`.
+Otherwise the listing shows its loader on every reload after an app change, and `sw-product-list` also clears its selection.
+Plugins that override the block `sw_product_list_grid` or `sw_promotion_v2_list_grid` should keep the grid's `@inline-edit-save` and `@inline-edit-cancel` handlers.
 Otherwise the listing shows the changes that apps make during an inline edit only on its next load.
 
 Detail pages of the Administration that follow these changes reload their record when an app changes it.

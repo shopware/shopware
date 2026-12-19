@@ -99,7 +99,7 @@
                 :sort-direction="sortDirection"
                 :disable-data-fetching="true"
                 detail-route="sw.promotion.v2.detail"
-                :is-loading="isLoading"
+                :is-loading="isLoading || isDuplicating"
                 :allow-inline-edit="acl.can('promotion.editor') || undefined"
                 :show-selection="acl.can('promotion.deleter') || undefined"
                 :allow-edit="acl.can('promotion.editor') || undefined"
@@ -111,6 +111,8 @@
                 @selection-change="updateSelection"
                 @page-change="onPageChange"
                 @column-sort="onSortColumn"
+                @inline-edit-save="listingLoads.afterInlineEdit"
+                @inline-edit-cancel="listingLoads.afterInlineEdit"
             >
 
                 {% block sw_promotion_v2_list_grid_columns %}

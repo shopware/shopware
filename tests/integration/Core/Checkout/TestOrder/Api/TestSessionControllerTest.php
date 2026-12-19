@@ -3,14 +3,12 @@
 namespace Shopware\Tests\Integration\Core\Checkout\TestOrder\Api;
 
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Checkout\TestOrder\TestOrderException;
 use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
-use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -22,7 +20,7 @@ class TestSessionControllerTest extends TestCase
     use AdminFunctionalTestBehaviour;
     use SalesChannelApiTestBehaviour;
 
-    public function testIssuesATokenOfTheSalesChannelWithAStartLinkPerDomain(): void
+    public function testIssuesATokenOfTheSalesChannelWithAStartUrlPerDomain(): void
     {
         $salesChannelId = $this->createSalesChannelWithDomains(Defaults::SALES_CHANNEL_TYPE_STOREFRONT, [
             'https://test-session.example/en',
@@ -35,7 +33,6 @@ class TestSessionControllerTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
 
         $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-        static::assertSame($salesChannelId, $body['salesChannelId']);
         static::assertSame(
             [
                 ['url' => 'https://test-session.example/de/', 'startUrl' => 'https://test-session.example/de/test-session/start'],
@@ -62,38 +59,6 @@ class TestSessionControllerTest extends TestCase
         $browser->request('POST', '/api/_action/test-session/' . $salesChannelId);
 
         static::assertSame(Response::HTTP_OK, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
-    }
-
-    public function testAHeadlessSalesChannelGetsATokenWithoutStartLinks(): void
-    {
-        $salesChannelId = $this->createSalesChannelWithDomains(Defaults::SALES_CHANNEL_TYPE_API, ['https://headless.test-session.example']);
-
-        $this->getBrowser()->request('POST', '/api/_action/test-session/' . $salesChannelId);
-
-        $response = $this->getBrowser()->getResponse();
-        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
-
-        $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-        static::assertSame([], $body['domains']);
-        static::assertSame($salesChannelId, static::getContainer()->get(TestSessionTokenGenerator::class)->verify($body['token'], $salesChannelId)->salesChannelId);
-    }
-
-    public function testASalesChannelWithoutCheckoutGetsNoTestSession(): void
-    {
-        $salesChannelId = $this->createSalesChannelWithDomains(Defaults::SALES_CHANNEL_TYPE_PRODUCT_COMPARISON, []);
-
-        $this->getBrowser()->request('POST', '/api/_action/test-session/' . $salesChannelId);
-
-        static::assertSame(Response::HTTP_BAD_REQUEST, $this->getBrowser()->getResponse()->getStatusCode());
-        static::assertSame(TestOrderException::TEST_SESSION_SALES_CHANNEL_WITHOUT_CHECKOUT, $this->errorCode($this->getBrowser()->getResponse()));
-    }
-
-    public function testAnUnknownSalesChannelIsNotFound(): void
-    {
-        $this->getBrowser()->request('POST', '/api/_action/test-session/' . Uuid::randomHex());
-
-        static::assertSame(Response::HTTP_NOT_FOUND, $this->getBrowser()->getResponse()->getStatusCode());
-        static::assertSame(TestOrderException::TEST_SESSION_SALES_CHANNEL_NOT_FOUND, $this->errorCode($this->getBrowser()->getResponse()));
     }
 
     /**

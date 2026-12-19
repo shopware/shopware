@@ -8,18 +8,24 @@ const reserve = jest.fn(() => Promise.resolve({ number: '1000' }));
 
 let mountedWrapper: VueWrapper | undefined;
 
-async function createWrapper() {
-    const wrapper = mount(await wrapTestComponent('sw-order-document-settings-modal', { sync: true }), {
+async function createWrapper(component: string, technicalName: string, isTest = true) {
+    const wrapper = mount(await wrapTestComponent(component, { sync: true }), {
         props: {
             order: {
                 id: 'order-id',
                 orderNumber: '10000',
                 salesChannelId: 'sales-channel-id',
-                isTest: true,
-                documents: [],
+                isTest,
+                documents: [
+                    {
+                        id: 'invoice-id',
+                        documentType: { technicalName: 'invoice' },
+                        config: { custom: { invoiceNumber: 'TEST-10000' } },
+                    },
+                ],
                 lineItems: [],
             },
-            currentDocumentType: { technicalName: 'invoice' },
+            currentDocumentType: { technicalName },
             isLoadingDocument: false,
             isLoadingPreview: false,
         },
@@ -39,6 +45,7 @@ async function createWrapper() {
                 'sw-upload-listener': true,
                 'sw-media-upload-v2': true,
                 'sw-media-modal-v2': true,
+                'sw-data-grid': true,
                 'mt-datepicker': true,
             },
             provide: {
@@ -63,7 +70,7 @@ async function createWrapper() {
  */
 describe('src/module/sw-order/component/sw-order-document-settings-modal test order', () => {
     beforeEach(() => {
-        allowDeprecation('The component "sw-order-document-settings-modal" is deprecated');
+        allowDeprecation(/The component "sw-order-document-settings-([a-z-]+-)?modal" is deprecated/);
         reserve.mockClear();
     });
 
@@ -73,9 +80,15 @@ describe('src/module/sw-order/component/sw-order-document-settings-modal test or
     });
 
     /** @behavior */
-    it('should leave the document number empty instead of previewing one', async () => {
-        const wrapper = await createWrapper();
-        const numberField = wrapper.find('.sw-order-document-settings-modal__document-number');
+    it.each([
+        ['sw-order-document-settings-modal', 'invoice'],
+        ['sw-order-document-settings-invoice-modal', 'invoice'],
+        ['sw-order-document-settings-credit-note-modal', 'credit_note'],
+        ['sw-order-document-settings-delivery-note-modal', 'delivery_note'],
+        ['sw-order-document-settings-storno-modal', 'storno'],
+    ])('should leave the document number of %s empty instead of previewing one', async (component, technicalName) => {
+        const wrapper = await createWrapper(component, technicalName);
+        const numberField = wrapper.find(`.${component}__document-number`);
         const numberInput = numberField.find('input');
 
         expect(reserve).not.toHaveBeenCalled();
@@ -85,13 +98,51 @@ describe('src/module/sw-order/component/sw-order-document-settings-modal test or
     });
 
     /** @behavior */
-    it('should create the document without reserving a number', async () => {
-        const wrapper = await createWrapper();
+    it.each([
+        ['sw-order-document-settings-modal', 'invoice', {}],
+        ['sw-order-document-settings-delivery-note-modal', 'delivery_note', { deliveryNoteNumber: '' }],
+    ])('should create the document of %s without reserving a number', async (component, technicalName, custom) => {
+        const wrapper = await createWrapper(component, technicalName);
 
         await wrapper.find('.sw-order-document-settings-modal__create').trigger('click');
         await flushPromises();
 
         expect(reserve).not.toHaveBeenCalled();
-        expect(wrapper.emitted('document-create')?.[0]?.[0]).toEqual(expect.objectContaining({ documentNumber: '' }));
+        expect(wrapper.emitted('document-create')?.[0]?.[0]).toMatchObject({ documentNumber: '', custom });
+    });
+
+    /** @behavior */
+    it('should create the cancellation invoice without reserving a number', async () => {
+        const wrapper = await createWrapper('sw-order-document-settings-storno-modal', 'storno');
+
+        await wrapper.find('.sw-order-document-settings-storno-modal__invoice-select input').trigger('click');
+        await wrapper.find('.mt-select-result-list-popover .mt-select-result').trigger('click');
+        await flushPromises();
+
+        await wrapper.find('.sw-order-document-settings-modal__create').trigger('click');
+        await flushPromises();
+
+        const [documentConfig, , referencedDocumentId] = wrapper.emitted('document-create')?.[0] ?? [];
+
+        expect(reserve).not.toHaveBeenCalled();
+        expect(documentConfig).toMatchObject({
+            documentNumber: '',
+            custom: { stornoNumber: '', invoiceNumber: 'TEST-10000' },
+        });
+        expect(referencedDocumentId).toBe('invoice-id');
+    });
+
+    /** @characterization */
+    it('should still reserve the previewed number when creating the delivery note of a live order', async () => {
+        const wrapper = await createWrapper('sw-order-document-settings-delivery-note-modal', 'delivery_note', false);
+
+        await wrapper.find('.sw-order-document-settings-modal__create').trigger('click');
+        await flushPromises();
+
+        expect(reserve).toHaveBeenLastCalledWith('document_delivery_note', 'sales-channel-id', false);
+        expect(wrapper.emitted('document-create')?.[0]?.[0]).toMatchObject({
+            documentNumber: '1000',
+            custom: { deliveryNoteNumber: '1000' },
+        });
     });
 });

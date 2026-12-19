@@ -34,7 +34,7 @@ class PermissionsServiceTest extends TestCase
     {
         $this->permissionsService = $this->getContainer()->get(PermissionsService::class);
         $this->systemConfigService = $this->getContainer()->get(SystemConfigService::class);
-        $this->eventDispatcher = $this->getContainer()->get('event_dispatcher');
+        $this->eventDispatcher = $this->getContainer()->get('debug.event_dispatcher');
         $this->context = Context::createDefaultContext(new AdminApiSource('test-user-id'));
     }
 

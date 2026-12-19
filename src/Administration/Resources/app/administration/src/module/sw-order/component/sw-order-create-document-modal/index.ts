@@ -292,17 +292,11 @@ export default Component.wrapComponentConfig({
                 return;
             }
 
+            this.documentTypeLoading = true;
+
             this.documentConfig = this.documentV2Service.createEmptyDocumentConfig(technicalName);
 
             this.referencedDocumentNumber = null;
-
-            if (this.isTestOrder) {
-                this.documentNumberPreview = '';
-
-                return;
-            }
-
-            this.documentTypeLoading = true;
 
             try {
                 const documentNumber = await this.reserveDocumentNumber(technicalName, true);
@@ -319,6 +313,10 @@ export default Component.wrapComponentConfig({
         },
 
         async reserveDocumentNumber(technicalName: string, isPreview = false): Promise<string> {
+            if (this.isTestOrder) {
+                return '';
+            }
+
             const numberRangeService = this.numberRangeService as {
                 reserve: (type: string, salesChannelId: string, preview: boolean) => Promise<{ number: string }>;
             };

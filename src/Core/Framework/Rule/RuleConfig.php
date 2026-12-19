@@ -142,6 +142,22 @@ final class RuleConfig extends Struct
     /**
      * @param array<string, mixed> $config
      */
+    public function timeField(string $name, array $config = []): self
+    {
+        return $this->field($name, 'time', $config);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    public function timezoneField(string $name, array $config = []): self
+    {
+        return $this->field($name, 'timezone', $config);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
     public function booleanField(string $name, array $config = []): self
     {
         return $this->field($name, 'bool', $config);

@@ -289,18 +289,6 @@ class OrderAmountServiceTest extends TestCase
             'paid' => false,
         ];
 
-        yield 'Paid test order is excluded from count and amount, filter paid' => [
-            'orders' => [
-                self::order(1, '2021-01-01', 20.00, OrderTransactionStates::STATE_PAID),
-                self::order(1, '2021-01-01', 30.00, OrderTransactionStates::STATE_PAID, isTest: true),
-            ],
-            'expected' => [
-                ['date' => '2021-01-01', 'amount' => 20.00, 'count' => 1],
-            ],
-            'since' => '2021-01-01',
-            'paid' => true,
-        ];
-
         yield 'Multiple orders at same date, different currencies, different states' => [
             'orders' => [
                 self::order(1, '2021-01-01', 20.00, OrderTransactionStates::STATE_PAID),

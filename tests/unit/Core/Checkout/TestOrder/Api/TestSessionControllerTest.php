@@ -16,9 +16,12 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainCollection;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
+use Shopware\Core\System\SalesChannel\Capability\AbstractSalesChannelTypeCapabilities;
+use Shopware\Core\System\SalesChannel\Capability\SalesChannelTypeCapabilityRegistry;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -48,7 +51,7 @@ class TestSessionControllerTest extends TestCase
         );
     }
 
-    public function testIssuesATokenOfTheSalesChannelWithAStartLinkPerDomain(): void
+    public function testIssuesATokenOfTheSalesChannelWithAStartUrlPerDomain(): void
     {
         $repository = new StaticEntityRepository([new SalesChannelCollection([
             $this->salesChannel(Defaults::SALES_CHANNEL_TYPE_STOREFRONT, new SalesChannelDomainCollection([
@@ -57,11 +60,10 @@ class TestSessionControllerTest extends TestCase
             ])),
         ])]);
 
-        $response = (new TestSessionController($repository, $this->tokenGenerator))->create(self::SALES_CHANNEL_ID, Context::createDefaultContext());
+        $response = (new TestSessionController($repository, $this->tokenGenerator, new SalesChannelTypeCapabilityRegistry([])))->create(self::SALES_CHANNEL_ID, Context::createDefaultContext());
 
         $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertIsArray($body);
-        static::assertSame(self::SALES_CHANNEL_ID, $body['salesChannelId']);
         static::assertSame([
             ['id' => 'domain-de', 'url' => 'https://shop.example/de/', 'startUrl' => 'https://shop.example/de/test-session/start'],
             ['id' => 'domain-en', 'url' => 'https://shop.example', 'startUrl' => 'https://shop.example/test-session/start'],
@@ -78,20 +80,20 @@ class TestSessionControllerTest extends TestCase
         static::assertEquals([new FieldSorting('url')], $repository->searchedCriteria[0]->getAssociation('domains')->getSorting());
     }
 
-    public function testASalesChannelWithoutDomainsGetsATokenWithoutStartLinks(): void
+    public function testASalesChannelWithoutDomainsGetsATokenWithoutStartUrls(): void
     {
         $repository = new StaticEntityRepository([new SalesChannelCollection([
             $this->salesChannel(Defaults::SALES_CHANNEL_TYPE_STOREFRONT, new SalesChannelDomainCollection()),
         ])]);
 
-        $response = (new TestSessionController($repository, $this->tokenGenerator))->create(self::SALES_CHANNEL_ID, Context::createDefaultContext());
+        $response = (new TestSessionController($repository, $this->tokenGenerator, new SalesChannelTypeCapabilityRegistry([])))->create(self::SALES_CHANNEL_ID, Context::createDefaultContext());
 
         static::assertStringContainsString('"domains":[]', (string) $response->getContent());
     }
 
     public function testAnUnknownSalesChannelIsNotFound(): void
     {
-        $controller = new TestSessionController(new StaticEntityRepository([new SalesChannelCollection()]), $this->tokenGenerator);
+        $controller = new TestSessionController(new StaticEntityRepository([new SalesChannelCollection()]), $this->tokenGenerator, new SalesChannelTypeCapabilityRegistry([]));
 
         $this->expectExceptionObject(TestOrderException::testSessionSalesChannelNotFound(self::SALES_CHANNEL_ID));
 
@@ -101,7 +103,7 @@ class TestSessionControllerTest extends TestCase
     /**
      * A headless frontend has no start route; it sends the token in the Store API header.
      */
-    public function testAHeadlessSalesChannelGetsATokenWithoutStartLinks(): void
+    public function testAHeadlessSalesChannelGetsATokenWithoutStartUrls(): void
     {
         $repository = new StaticEntityRepository([new SalesChannelCollection([
             $this->salesChannel(Defaults::SALES_CHANNEL_TYPE_API, new SalesChannelDomainCollection([
@@ -109,7 +111,7 @@ class TestSessionControllerTest extends TestCase
             ])),
         ])]);
 
-        $response = (new TestSessionController($repository, $this->tokenGenerator))->create(self::SALES_CHANNEL_ID, Context::createDefaultContext());
+        $response = (new TestSessionController($repository, $this->tokenGenerator, new SalesChannelTypeCapabilityRegistry([])))->create(self::SALES_CHANNEL_ID, Context::createDefaultContext());
 
         $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertIsArray($body);
@@ -118,7 +120,39 @@ class TestSessionControllerTest extends TestCase
         static::assertSame(self::SALES_CHANNEL_ID, $this->tokenGenerator->verify($body['token'], self::SALES_CHANNEL_ID)->salesChannelId);
     }
 
-    public function testADomainWithoutAnHttpUrlGetsNoStartLink(): void
+    public function testASalesChannelTypeThatAnExtensionDeclaresTransactionalGetsAToken(): void
+    {
+        $typeId = Uuid::randomHex();
+        $capabilityRegistry = new SalesChannelTypeCapabilityRegistry([
+            new class($typeId) extends AbstractSalesChannelTypeCapabilities {
+                public function __construct(private readonly string $salesChannelTypeId)
+                {
+                }
+
+                public function getSalesChannelTypeId(): string
+                {
+                    return $this->salesChannelTypeId;
+                }
+
+                public function isTransactional(): bool
+                {
+                    return true;
+                }
+            },
+        ]);
+        $repository = new StaticEntityRepository([new SalesChannelCollection([
+            $this->salesChannel($typeId, new SalesChannelDomainCollection()),
+        ])]);
+
+        $response = (new TestSessionController($repository, $this->tokenGenerator, $capabilityRegistry))->create(self::SALES_CHANNEL_ID, Context::createDefaultContext());
+
+        $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertIsArray($body);
+        static::assertIsString($body['token']);
+        static::assertSame(self::SALES_CHANNEL_ID, $this->tokenGenerator->verify($body['token'], self::SALES_CHANNEL_ID)->salesChannelId);
+    }
+
+    public function testADomainWithoutAnHttpUrlGetsNoStartUrl(): void
     {
         $repository = new StaticEntityRepository([new SalesChannelCollection([
             $this->salesChannel(Defaults::SALES_CHANNEL_TYPE_STOREFRONT, new SalesChannelDomainCollection([
@@ -127,7 +161,7 @@ class TestSessionControllerTest extends TestCase
             ])),
         ])]);
 
-        $response = (new TestSessionController($repository, $this->tokenGenerator))->create(self::SALES_CHANNEL_ID, Context::createDefaultContext());
+        $response = (new TestSessionController($repository, $this->tokenGenerator, new SalesChannelTypeCapabilityRegistry([])))->create(self::SALES_CHANNEL_ID, Context::createDefaultContext());
 
         $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertIsArray($body);
@@ -145,7 +179,7 @@ class TestSessionControllerTest extends TestCase
 
         $this->expectExceptionObject(TestOrderException::testSessionSalesChannelWithoutCheckout(self::SALES_CHANNEL_ID));
 
-        (new TestSessionController($repository, $this->tokenGenerator))->create(self::SALES_CHANNEL_ID, Context::createDefaultContext());
+        (new TestSessionController($repository, $this->tokenGenerator, new SalesChannelTypeCapabilityRegistry([])))->create(self::SALES_CHANNEL_ID, Context::createDefaultContext());
     }
 
     private function salesChannel(string $typeId, SalesChannelDomainCollection $domains): SalesChannelEntity

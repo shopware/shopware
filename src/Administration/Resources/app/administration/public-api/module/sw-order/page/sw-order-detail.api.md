@@ -75,6 +75,7 @@ methods
   convertMissingProductLineItems(): any
   createNewVersionId(): any
   createdComponent(): any
+  deprecatedOnChangeLanguage(languageId: any): any  [deprecated tag:v6.8.0] [private]
   handleCartErrors(response: any): any
   handleOrderAddressUpdate(addressMappings: any): Promise<any>
   onAskAndSaveEditsCancel(): any

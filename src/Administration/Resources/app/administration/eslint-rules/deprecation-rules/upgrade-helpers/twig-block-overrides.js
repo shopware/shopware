@@ -72,10 +72,9 @@ function entryFor(entries, targets) {
 }
 
 /**
- * The name range of the `{% endblock name %}` that closes the block whose `{% block %}` tag ends at `from`,
- * if it repeats the name.
+ * The `{% endblock %}` tag that closes the block whose `{% block %}` tag ends at `from`, as a match of `TAG`.
  */
-function namedEndBlockRange(text, from, comments) {
+function closingTag(text, from, comments) {
     let depth = 0;
     const tag = new RegExp(TAG.source, 'g');
 
@@ -91,21 +90,50 @@ function namedEndBlockRange(text, from, comments) {
             continue;
         }
 
-        if (depth > 0) {
-            depth -= 1;
-            continue;
+        if (depth === 0) {
+            return match;
         }
 
-        if (!match[1]) {
-            return null;
-        }
-
-        const start = match.index + match[0].lastIndexOf(match[1]);
-
-        return [start, start + match[1].length];
+        depth -= 1;
     }
 
     return null;
+}
+
+/**
+ * The name range of the `{% endblock name %}` that closes the block whose `{% block %}` tag ends at `from`,
+ * if it repeats the name.
+ */
+function namedEndBlockRange(text, from, comments) {
+    const match = closingTag(text, from, comments);
+
+    if (!match?.[1]) {
+        return null;
+    }
+
+    const start = match.index + match[0].lastIndexOf(match[1]);
+
+    return [start, start + match[1].length];
+}
+
+/**
+ * The blocks of an `.html.twig` text outside Twig comments, each with `content`: the text between its tags, up to
+ * the end of the file when it is not closed, and `nested`: whether it stands in the content of another block.
+ */
+function blocksWithContent(text) {
+    const comments = commentRanges(text);
+    const blocks = findBlocks(text)
+        .filter((block) => !isInside(comments, block.range[0]))
+        .map((block) => ({
+            ...block,
+            contentRange: [block.range[1], closingTag(text, block.range[1], comments)?.index ?? text.length],
+        }));
+
+    return blocks.map(({ contentRange, ...block }) => ({
+        ...block,
+        content: text.slice(...contentRange),
+        nested: blocks.some((outer) => isInside([outer.contentRange], block.range[0])),
+    }));
 }
 
 /**
@@ -195,6 +223,7 @@ function removalMessage({ name, component, shared, why = '', replacement, flag }
 
 module.exports = {
     findBlocks,
+    blocksWithContent,
     indexByName,
     forEachBlockOverride,
     namedEndBlockRange,

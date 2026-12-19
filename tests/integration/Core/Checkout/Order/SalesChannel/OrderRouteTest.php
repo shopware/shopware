@@ -710,7 +710,7 @@ class OrderRouteTest extends TestCase
         $transactionId = Uuid::randomHex();
         $salutation = $this->getValidSalutationId();
 
-        $order = [
+        return [
             [
                 'id' => $orderId,
                 'itemRounding' => json_decode(json_encode(new CashRoundingConfig(2, 0.01, true), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR),
@@ -824,8 +824,6 @@ class OrderRouteTest extends TestCase
                 ],
             ],
         ];
-
-        return $order;
     }
 
     private function createDocument(string $orderId, bool $showInCustomerAccount = true, bool $sent = true): void

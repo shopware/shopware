@@ -1093,10 +1093,13 @@ class EntityReader implements EntityReaderInterface
                     array_values($params),
                     'counter_table.#source_column# = #table#.#source_column# AND
                      counter_table.#reference_column# = #table#.#reference_column# AND
+                     counter_table.id_count > :offset AND
                      counter_table.id_count <= :limit'
                 )
             );
-            $query->setParameter('limit', $fieldCriteria->getLimit());
+            $offset = (int) $fieldCriteria->getOffset();
+            $query->setParameter('offset', $offset);
+            $query->setParameter('limit', $offset + (int) $fieldCriteria->getLimit());
         }
 
         $mapping = $query->executeQuery()->fetchAllKeyValue();

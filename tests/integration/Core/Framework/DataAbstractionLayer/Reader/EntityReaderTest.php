@@ -2434,6 +2434,38 @@ class EntityReaderTest extends TestCase
 
         static::assertSame(['X', 'E', 'D'], array_values($product1->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
         static::assertSame(['Z', 'M', 'L'], array_values($product2->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
+
+        // Offset-only cases without a limit intentionally remain unpaginated, matching one-to-many.
+        $cases = [
+            [3, 0, ['A', 'B', 'D'], ['K', 'L', 'M']],
+            [3, 3, ['E', 'X'], ['Z']],
+            [3, 10, [], []],
+            [null, 0, ['A', 'B', 'D', 'E', 'X'], ['K', 'L', 'M', 'Z']],
+            [null, 3, ['A', 'B', 'D', 'E', 'X'], ['K', 'L', 'M', 'Z']],
+        ];
+
+        foreach ($cases as [$limit, $offset, $expected1, $expected2]) {
+            $criteria = new Criteria([$id1, $id2]);
+            $criteria->getAssociation('categories')
+                ->addSorting(new FieldSorting('name'))
+                ->setLimit($limit)
+                ->setOffset($offset);
+
+            $products = $this->productRepository
+                ->search($criteria, $context)
+                ->getEntities();
+
+            $product1 = $products->get($id1);
+            $product2 = $products->get($id2);
+
+            static::assertInstanceOf(ProductEntity::class, $product1);
+            static::assertInstanceOf(ProductEntity::class, $product2);
+            static::assertNotNull($product1->getCategories());
+            static::assertNotNull($product2->getCategories());
+
+            static::assertSame($expected1, array_values($product1->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
+            static::assertSame($expected2, array_values($product2->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
+        }
     }
 
     public function testLoadInheritedManyToManySupportsSortingAndPagination(): void
@@ -2502,6 +2534,27 @@ class EntityReaderTest extends TestCase
 
         static::assertSame(['A', 'B', 'D'], array_values($red->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
         static::assertSame(['A', 'B', 'D'], array_values($green->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
+
+        $criteria = new Criteria([$redId, $greenId]);
+        $criteria->getAssociation('categories')
+            ->addSorting(new FieldSorting('name'))
+            ->setLimit(3)
+            ->setOffset(3);
+
+        $products = $this->productRepository
+            ->search($criteria, $context)
+            ->getEntities();
+
+        $red = $products->get($redId);
+        $green = $products->get($greenId);
+
+        static::assertInstanceOf(ProductEntity::class, $red);
+        static::assertInstanceOf(ProductEntity::class, $green);
+        static::assertNotNull($red->getCategories());
+        static::assertNotNull($green->getCategories());
+
+        static::assertSame(['E', 'F', 'G'], array_values($red->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
+        static::assertSame(['E', 'F', 'G'], array_values($green->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
     }
 
     public function testLoadManyToManyPaginationCountsOnlyFilteredItems(): void

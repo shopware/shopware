@@ -50,6 +50,17 @@ class ProductFeatureTemplateTest extends TestCase
         static::assertStringContainsString('11.9', $output);
     }
 
+    public function testDatetimeCustomFieldIsFormattedForTheRequestLocale(): void
+    {
+        $formatter = new \IntlDateFormatter('de-DE', \IntlDateFormatter::MEDIUM, \IntlDateFormatter::SHORT, date_default_timezone_get());
+        $expected = $formatter->format(new \DateTimeImmutable('2030-12-31T14:00:00+00:00'));
+        static::assertIsString($expected);
+
+        $output = $this->renderFeature(CustomFieldTypes::DATETIME, ['content' => '2030-12-31T14:00:00+00:00'], 'de-DE');
+
+        static::assertStringContainsString($expected, $output);
+    }
+
     /**
      * Line items of orders placed before select, entity and price custom fields were resolved carry
      * no display value, so there is nothing to render for them.
@@ -68,10 +79,29 @@ class ProductFeatureTemplateTest extends TestCase
         static::assertStringNotContainsString('product-feature-list-item', $output);
     }
 
+    public function testReleaseDateIsFormattedForTheRequestLocale(): void
+    {
+        $context = $this->createSalesChannelContext();
+
+        $output = StorefrontTwigRenderer::render(static::getContainer(), '@Storefront/storefront/component/product/feature/list.html.twig', [
+            'context' => $context,
+            'lineItem' => new LineItem(Uuid::randomHex(), LineItem::PRODUCT_LINE_ITEM_TYPE),
+            'features' => [
+                [
+                    'label' => 'releaseDate',
+                    'value' => '2030-12-31 00:00:00.000',
+                    'type' => ProductFeatureSetDefinition::TYPE_PRODUCT_ATTRIBUTE,
+                ],
+            ],
+        ], $context, 'de-DE');
+
+        static::assertStringContainsString('31.12.2030', $output);
+    }
+
     /**
      * @param array<string, mixed> $value
      */
-    private function renderFeature(string $type, array $value): string
+    private function renderFeature(string $type, array $value, ?string $locale = null): string
     {
         $context = $this->createSalesChannelContext();
 
@@ -85,6 +115,6 @@ class ProductFeatureTemplateTest extends TestCase
                     'type' => ProductFeatureSetDefinition::TYPE_PRODUCT_CUSTOM_FIELD,
                 ],
             ],
-        ], $context);
+        ], $context, $locale);
     }
 }

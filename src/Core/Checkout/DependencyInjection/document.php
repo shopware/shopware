@@ -148,7 +148,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DocumentFileRendererRegistry::class),
             service(ClockInterface::class),
             service(IntraCommunityTaxResolver::class),
-            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 
@@ -161,7 +160,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(DocumentFileRendererRegistry::class),
             service(ClockInterface::class),
-            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 
@@ -176,7 +174,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DocumentFileRendererRegistry::class),
             service(ClockInterface::class),
             service(IntraCommunityTaxResolver::class),
-            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 
@@ -191,7 +188,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DocumentFileRendererRegistry::class),
             service(ClockInterface::class),
             service(IntraCommunityTaxResolver::class),
-            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 
@@ -219,6 +215,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ClockInterface::class),
             service(DocumentFileResolver::class),
             service('event_dispatcher'),
+            service('order.repository'),
+            service(TestOrderDocumentNumberGenerator::class),
         ]);
 
     $services->set(DocumentMerger::class)
@@ -263,7 +261,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DocumentConfigLoader::class),
             service(NumberRangeValueGeneratorInterface::class),
             service(ClockInterface::class),
-            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 
@@ -286,7 +283,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(ZugferdBuilder::class),
             service(ClockInterface::class),
-            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 
@@ -300,7 +296,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(ZugferdBuilder::class),
             service(ClockInterface::class),
-            service(TestOrderDocumentNumberGenerator::class),
         ])
         ->tag('document.renderer');
 

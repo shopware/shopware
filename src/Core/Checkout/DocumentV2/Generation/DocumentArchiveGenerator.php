@@ -99,6 +99,10 @@ final class DocumentArchiveGenerator
         $entryNames = [];
         foreach ($document->getDocumentFiles() ?? [] as $documentFile) {
             $media = $documentFile->getMedia();
+            if ($media === null) {
+                throw DocumentV2Exception::mediaNotFound($documentFile->getMediaId());
+            }
+
             $entryName = $this->createEntryName($documentFile, $media, $document->getId(), $entryPrefix);
             $normalizedEntryName = strtolower($entryName);
             if (isset($entryNames[$normalizedEntryName])) {

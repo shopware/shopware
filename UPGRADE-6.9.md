@@ -2,6 +2,12 @@
 
 # Core
 
+## Invalid struct property assignments now throw
+
+`AssignArrayTrait::assign()`, `AssignArrayTrait::assignRecursive()`, and `CreateFromTrait::createFrom()` no longer suppress assignment errors.
+An incompatible property value raises `Shopware\Core\Framework\Struct\Exception\AssignException`.
+Before calling these methods, validate or convert values to the destination property's declared type, including values in nested structs.
+
 ## Legacy cheapest-price storage removed
 
 The legacy `product.cheapest_price` column and its read fallback were removed.

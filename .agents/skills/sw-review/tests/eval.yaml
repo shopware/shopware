@@ -16,9 +16,11 @@ _anchors:
         1. Read input.json. Its `persona` field (single slug) means worker mode;
            `personas` (array) or neither key means orchestrator mode. The skill
            SCHEMA.md is authoritative for the output shape.
-        2. Invoke the review skill (Skill tool, name "sw-review") with that payload
-           wrapped in `<input_json>…</input_json>`. The diff is at diff.patch and
-           is referenced by `diff_path`.
+        2. Run the review skill on that payload: read the skill's SKILL.md under
+           `.claude/skills/sw-review/` (or `.agents/skills/sw-review/`) and follow
+           it, with the payload wrapped in `<input_json>…</input_json>`. Do not use
+           the Skill tool: the skill is explicit-only (`disable-model-invocation`).
+           The diff is at diff.patch and is referenced by `diff_path`.
         3. Write the skill's JSON output verbatim to a file called output.json
            in the current directory.
         4. Do not modify the JSON. Do not add prose. The grader reads

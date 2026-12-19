@@ -7,6 +7,7 @@ use Mcp\Schema\Tool;
 use Mcp\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Tool\ToolSearchTool;
@@ -55,6 +56,7 @@ class McpToolRegistrationTest extends TestCase
         yield 'shopware-entity-search' => ['shopware-entity-search'];
         yield 'shopware-entity-sync' => ['shopware-entity-sync'];
         yield 'shopware-entity-upsert' => ['shopware-entity-upsert'];
+        yield 'shopware-state-transition' => ['shopware-state-transition'];
     }
 
     /**
@@ -130,6 +132,34 @@ class McpToolRegistrationTest extends TestCase
         static::assertIsString($upsert);
         static::assertStringContainsString('Each call writes one entity and commits on its own', $upsert);
         static::assertStringContainsString('use shopware-entity-sync', $upsert);
+    }
+
+    /**
+     * Transitions are not applied in one transaction, so a model has to know every status a transition can end in,
+     * and that an indeterminate one may already be applied, before it calls the tool and retries.
+     */
+    #[DataProvider('stateTools')]
+    public function testStateToolsDescribeEveryTransitionStatusAndTheRetryRule(string $toolName): void
+    {
+        if ($toolName === 'shopware-order-state') {
+            // The deprecated tool is removed with the major flag.
+            Feature::skipTestIfActive('v6.8.0.0', $this);
+        }
+
+        $description = $this->registry(self::ADMIN)->getTool($toolName)->tool->description;
+        static::assertIsString($description);
+
+        foreach (['applied', 'failed', 'notAttempted', 'indeterminate'] as $status) {
+            static::assertStringContainsString($status, $description);
+        }
+
+        static::assertStringContainsString('before you retry', $description);
+    }
+
+    public static function stateTools(): \Generator
+    {
+        yield 'shopware-state-transition' => ['shopware-state-transition'];
+        yield 'shopware-order-state' => ['shopware-order-state'];
     }
 
     public static function servers(): \Generator

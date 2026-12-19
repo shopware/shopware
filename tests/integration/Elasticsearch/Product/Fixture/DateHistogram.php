@@ -36,7 +36,7 @@ return [
     ],
     [
         new DateHistogramCase(DateHistogramAggregation::PER_WEEK, [
-            '2018 01' => 2,
+            '2019 01' => 2,
             '2019 24' => 1,
             '2020 40' => 1,
             '2021 49' => 2,

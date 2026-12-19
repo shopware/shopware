@@ -40,7 +40,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 class ProductListingLoader
 {
     /**
-     * Criteria state that suppresses the variant grouping (`displayGroup` field grouping) otherwise
+     * Criteria state that suppresses the variant grouping otherwise
      * applied to product listings. Set by {@see AbstractProductStreamBuilder::enrichCriteria()}
      * when a product stream is configured to not display its variants as a group.
      */
@@ -221,8 +221,8 @@ class ProductListingLoader
 
     private function addGrouping(Criteria $criteria): void
     {
-        $criteria->addGroupField(new FieldGrouping('displayGroup'));
-        $criteria->addFilter(new NotEqualsFilter('displayGroup', null));
+        $criteria->addGroupField(new FieldGrouping('displayGroupKey'));
+        $criteria->addFilter(new NotEqualsFilter('displayGroupKey', null));
     }
 
     /**

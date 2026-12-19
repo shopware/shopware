@@ -6,12 +6,15 @@ use Doctrine\DBAL\Connection;
 use OpenSearch\Client;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Stub\Framework\Adapter\Storage\ArrayKeyValueStorage;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\Indexing\ElasticsearchIndexer;
+use Shopware\Elasticsearch\Product\DisplayGroupKeySwitch;
 use Shopware\Elasticsearch\Test\ElasticsearchTestTestBehaviour;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -33,6 +36,31 @@ class ElasticsearchIndexerTest extends TestCase
     protected function tearDown(): void
     {
         $this->clearElasticsearch();
+    }
+
+    public function testIncrementalWriteToLegacyIndexPreservesLongMappingWithoutSwitchingReads(): void
+    {
+        Feature::skipTestIfActive('v6.8.0.0', $this);
+
+        $client = static::getContainer()->get(Client::class);
+        $alias = static::getContainer()->get(ElasticsearchHelper::class)->getIndexName(static::getContainer()->get(ProductDefinition::class));
+        $index = $alias . '_legacy';
+        $client->indices()->create([
+            'index' => $index,
+            'body' => [
+                'aliases' => [$alias => new \stdClass()],
+                'mappings' => ['dynamic_templates' => [
+                    ['long_to_double' => ['match_mapping_type' => 'long', 'mapping' => ['type' => 'double']]],
+                ]],
+            ],
+        ]);
+        $switch = new DisplayGroupKeySwitch(new ArrayKeyValueStorage(), $client, \substr($alias, 0, -\strlen('_product')));
+        $switch->prepareWrite($alias);
+        $client->index(['index' => $alias, 'body' => ['displayGroupKey' => \PHP_INT_MAX]]);
+
+        $mapping = $client->indices()->getMapping(['index' => $alias]);
+        static::assertSame('long', $mapping[$index]['mappings']['properties']['displayGroupKey']['type']);
+        static::assertFalse($switch->isActive());
     }
 
     public function testFirstIndexDoesNotCreateTask(): void

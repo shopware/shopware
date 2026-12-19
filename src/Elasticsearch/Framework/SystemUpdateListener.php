@@ -4,6 +4,7 @@ namespace Shopware\Elasticsearch\Framework;
 
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
+use Shopware\Core\Framework\Adapter\Storage\MySQLKeyValueStorage;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Update\Event\UpdatePostFinishEvent;
 use Shopware\Elasticsearch\Framework\Indexing\ElasticsearchIndexer;
@@ -35,6 +36,11 @@ class SystemUpdateListener
 
     public function __invoke(UpdatePostFinishEvent $event): void
     {
+        // Migrations write app_config directly after the update process may have loaded it.
+        if ($this->storage instanceof MySQLKeyValueStorage) {
+            $this->storage->reset();
+        }
+
         try {
             $this->mappingUpdater->update($event->getContext());
         } catch (\Exception $exception) {

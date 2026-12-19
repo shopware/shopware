@@ -372,6 +372,7 @@ class ElasticsearchProductDefinitionTest extends TestCase
                 'metaTitle' => self::TRANSLATABLE_SEARCHABLE_MAPPING,
                 'metaDescription' => self::TRANSLATABLE_SEARCHABLE_LENGTH_NORM_MAPPING,
                 'displayGroup' => AbstractElasticsearchDefinition::KEYWORD_FIELD,
+                'displayGroupKey' => ['type' => 'long', 'index' => false, 'doc_values' => true],
                 'ean' => self::EXACT_TECHNICAL_SEARCHABLE_MAPPING,
                 'height' => [
                     'type' => 'double',
@@ -844,6 +845,7 @@ class ElasticsearchProductDefinitionTest extends TestCase
 
         static::assertSame($uuid, $document['id']);
         static::assertSame(1, $document['autoIncrement']);
+        static::assertSame(-2, $document['displayGroupKey']);
         static::assertArrayHasKey('name', $document);
         static::assertArrayHasKey(Defaults::LANGUAGE_SYSTEM, $document['name']);
         static::assertSame('Test', $document['name'][Defaults::LANGUAGE_SYSTEM]);
@@ -1300,6 +1302,7 @@ class ElasticsearchProductDefinitionTest extends TestCase
                     'manufacturerNumber' => null,
                     'taxId' => 'tax',
                     'displayGroup' => '1',
+                    'displayGroupKey' => hex2bin('fffffffffffffffe000000000000000000000000000000000000000000000000'),
                     'coverId' => null,
                     'childCount' => 0,
                     'cheapest_price_accessor' => '{"rule-1": {"b7d2554b0ce847cd82f3ac9bd1c0dfca": {"gross": 5, "net": 4}, "b7d2554b0ce847cd82f3ac9bd1c0dfc2": {"gross": 5, "net": 4, "percentage": {"gross": 1, "net": 2}}}}',
@@ -1398,6 +1401,7 @@ class ElasticsearchProductDefinitionTest extends TestCase
             'manufacturerNumber' => null,
             'taxId' => 'tax',
             'displayGroup' => '1',
+            'displayGroupKey' => null,
             'coverId' => null,
             'childCount' => 0,
             'cheapest_price_accessor' => '{}',

@@ -4213,6 +4213,15 @@ The following HTTP cache reverse proxy configuration options have been removed a
 
 If you are still using any of these options in your configuration, you can safely remove them.
 
+## Rebuild the storefront OpenSearch product index for variant grouping
+
+Storefront listings now require `displayGroupKey` for grouping, counting and filtering products.
+The 6.7 update scheduled a product index rebuild.
+If the live index still predates this field and no rebuild is pending, update the indexing workers and run `bin/console es:index --only=product`.
+Wait for the queue to finish and the product alias to switch before enabling `v6.8.0.0` or serving storefront traffic on 6.8.
+For a direct upgrade, complete the rebuild during maintenance.
+Updating the mapping alone leaves older documents without the key and excludes them from listings.
+
 ## Dropped support for OpenSearch 1.x
 
 OpenSearch 1.x reached end of life on 06 May 2025 is no longer supported.

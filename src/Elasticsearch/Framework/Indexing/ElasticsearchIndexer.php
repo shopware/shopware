@@ -10,6 +10,7 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Elasticsearch\ElasticsearchException;
@@ -17,6 +18,7 @@ use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\ElasticsearchRegistry;
 use Shopware\Elasticsearch\Framework\Indexing\Event\ElasticsearchIndexingFinishedEvent;
 use Shopware\Elasticsearch\Framework\Indexing\Event\ElasticsearchIndexIteratorEvent;
+use Shopware\Elasticsearch\Product\DisplayGroupKeySwitch;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
@@ -44,6 +46,7 @@ class ElasticsearchIndexer
         private readonly int $indexingBatchSize,
         private readonly ClockInterface $clock,
         private readonly bool $refreshAfterBulk = false,
+        private readonly ?DisplayGroupKeySwitch $displayGroupKeySwitch = null,
     ) {
     }
 
@@ -313,6 +316,11 @@ class ElasticsearchIndexer
         }
 
         $data = $definition->fetch(Uuid::fromHexToBytesList($ids), $context);
+
+        // @deprecated tag:v6.8.0 - Remove the mapping guard and the switch after the mandatory product index rebuild.
+        if ($data !== [] && !Feature::isActive('v6.8.0.0')) {
+            $this->displayGroupKeySwitch?->prepareWrite($index);
+        }
 
         $toRemove = array_filter($ids, static fn (string $id): bool => !isset($data[$id]));
 

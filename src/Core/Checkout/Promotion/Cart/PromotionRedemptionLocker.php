@@ -71,6 +71,9 @@ class PromotionRedemptionLocker implements EventSubscriberInterface
             return;
         }
 
+        $extension->getCart()->getData()->remove(PromotionCollector::CACHE_KEY_CODE);
+        $extension->getCart()->getData()->remove(PromotionCollector::CACHE_KEY_AUTO);
+
         $extension->addExtension(LockExtension::KEY, new LockExtension($locks));
     }
 

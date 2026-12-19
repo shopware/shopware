@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\Extension\CheckoutPlaceOrderExtension;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Promotion\Cart\Extension\LockExtension;
+use Shopware\Core\Checkout\Promotion\Cart\PromotionCollector;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionProcessor;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionRedemptionLocker;
 use Shopware\Core\Checkout\Promotion\PromotionException;
@@ -106,6 +107,31 @@ class PromotionRedemptionLockerTest extends TestCase
         static::assertNotNull($lockExtension);
 
         static::assertSame(['promotion-id' => $lock], $lockExtension->locks);
+    }
+
+    public function testAcquireLockDropsPromotionsCachedBeforeTheLock(): void
+    {
+        $lock = static::createStub(SharedLockInterface::class);
+        $lock->method('acquire')->willReturn(true);
+        $lockFactory = static::createStub(LockFactory::class);
+        $lockFactory->method('createLock')->willReturn($lock);
+
+        $cart = new Cart('test');
+        $lineItem = new LineItem('id', PromotionProcessor::LINE_ITEM_TYPE);
+        $lineItem->setPayloadValue('promotionId', 'promotion-id');
+        $lineItem->setPayloadValue('limitedRedemptions', true);
+        $lineItem->setPayloadValue('hasGlobalRedemptionLimit', true);
+        $cart->add($lineItem);
+        $cart->getData()->set(PromotionCollector::CACHE_KEY_CODE, 'stale');
+        $cart->getData()->set(PromotionCollector::CACHE_KEY_AUTO, 'stale');
+        $cart->getData()->set('product-id', 'kept');
+
+        (new PromotionRedemptionLocker($lockFactory))
+            ->acquireLocks(new CheckoutPlaceOrderExtension($cart, Generator::generateSalesChannelContext(), new RequestDataBag()));
+
+        static::assertFalse($cart->getData()->has(PromotionCollector::CACHE_KEY_CODE));
+        static::assertFalse($cart->getData()->has(PromotionCollector::CACHE_KEY_AUTO));
+        static::assertTrue($cart->getData()->has('product-id'));
     }
 
     public function testAcquireLockWithMultiplePromotionItem(): void
@@ -215,12 +241,14 @@ class PromotionRedemptionLockerTest extends TestCase
         $lineItem->setPayloadValue('code', 'promotion-code');
         $lineItem->setPayloadValue('limitedRedemptions', false);
         $cart->add($lineItem);
+        $cart->getData()->set(PromotionCollector::CACHE_KEY_CODE, 'cached');
         $extension = new CheckoutPlaceOrderExtension($cart, Generator::generateSalesChannelContext(), new RequestDataBag());
 
         $locker->acquireLocks($extension);
 
         $lockExtension = $extension->getExtensionOfType(LockExtension::KEY, LockExtension::class);
         static::assertNull($lockExtension);
+        static::assertTrue($cart->getData()->has(PromotionCollector::CACHE_KEY_CODE));
     }
 
     public function testAcquireLockWithoutPromotionItem(): void

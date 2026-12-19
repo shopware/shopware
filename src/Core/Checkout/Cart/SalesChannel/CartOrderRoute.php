@@ -188,6 +188,11 @@ class CartOrderRoute extends AbstractCartOrderRoute
     {
         $calculatedCart = $this->cartCalculator->calculate($cart, $context);
 
+        $hash = $data->getAlnum('hash');
+        if ($hash && !$this->cartContextHasher->isMatching($hash, $calculatedCart, $context)) {
+            throw CartException::hashMismatch($cart->getToken());
+        }
+
         $response = $this->checkoutGatewayRoute->load(new Request($data->all(), $data->all()), $cart, $context);
         $calculatedCart->addErrors(...$response->getErrors());
 

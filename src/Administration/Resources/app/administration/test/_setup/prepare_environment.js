@@ -78,6 +78,7 @@ import { getDefaultActiveFeatureFlags, setDefaultActiveFeatureFlags } from '../_
 import { endDeprecationLog, startDeprecationLog } from '../_helper_/deprecations';
 import registerFeatureFlags from '../_helper_/registerFeatureFlags';
 import CacheService from '../../src/app/service/cache.service';
+import EntityChangeService from '../../src/app/service/entity-change.service';
 
 // An extension's Jest config may skip `setup-feature-flags.js`, and without registered flags every deprecation
 // guard reports a typo as a console error, which fails the test.
@@ -192,6 +193,7 @@ Shopware.Service().register('feature', () => feature);
 Shopware.Feature = FeatureMock;
 Shopware.Service().register('repositoryFactory', () => repositoryFactory);
 Shopware.Service().register('customFieldDataProviderService', () => customFieldDataProviderService);
+Shopware.Service().register('entityChangeService', () => new EntityChangeService());
 
 // Provide all services
 Shopware.Service()

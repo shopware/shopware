@@ -208,7 +208,6 @@ class DeliveryNoteRendererTest extends TestCase
                 static::assertSame('delivery_note_DELIVERY_NOTE_9999', $rendered->getName());
 
                 static::assertStringContainsString("Delivery note $deliveryNoteNumber for Order $orderNumber", $rendered->getContent());
-                static::assertStringContainsString("Delivery note $deliveryNoteNumber for Order $orderNumber", $rendered->getContent());
             },
         ];
     }

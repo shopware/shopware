@@ -21,11 +21,14 @@ class CheapestPriceUpdater
 {
     /**
      * @internal
+     *
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
         private readonly AbstractCheapestPriceQuantitySelector $quantitySelector,
-        private readonly EventDispatcherInterface $dispatcher
+        private readonly EventDispatcherInterface $dispatcher,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE
     ) {
     }
 
@@ -52,7 +55,7 @@ class CheapestPriceUpdater
                 : ' AND CAST(cheapest_price AS BINARY) = cheapest_price_blob';
         }
 
-        $updateQueue = new MultiUpdateQueryQueue($this->connection, 'product');
+        $updateQueue = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: $this->indexingBatchSize);
 
         // Pre-load the existing cheapest-price accessors of all variants for every parent in a single
         // query, keyed by parent id, instead of issuing one SELECT per parent inside the loop below.
@@ -143,7 +146,7 @@ class CheapestPriceUpdater
         $updateQueue->execute(['version_id' => $versionId]);
 
         if ($variantIdsUpdated !== []) {
-            $this->dispatcher->dispatch(new ProductIndexerEvent($variantIdsUpdated, $context, ['product.seo-url']));
+            $this->dispatcher->dispatch(new ProductIndexerEvent($variantIdsUpdated, $context, ['product.seo-url', ProductIndexer::INHERITANCE_UPDATER]));
         }
     }
 

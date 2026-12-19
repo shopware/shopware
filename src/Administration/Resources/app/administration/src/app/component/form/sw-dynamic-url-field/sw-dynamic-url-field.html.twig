@@ -22,6 +22,7 @@
             :label="$t('sw-text-editor-toolbar.link.linkTo')"
             :placeholder="$t('sw-text-editor-toolbar.link.placeholder')"
             :disabled="disabled"
+            @change="onLinkChange"
         />
         {% endblock %}
 

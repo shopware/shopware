@@ -14,7 +14,7 @@ import { isKind } from '../../../model/members';
 import type { Member } from '../../../model/members';
 import type { ModuleUnit } from '../../../model/model';
 import { generateCurrentSnapshot } from '../../../snapshot/committed-snapshot';
-import { ADMINISTRATION_ROOT, currentMajorFlags } from '../../../source/checkout';
+import { ADMINISTRATION_ROOT, currentSnapshotOptions } from '../../../source/checkout';
 
 /** What the spec reads of a route as the factory registers it. */
 interface RuntimeRoute {
@@ -54,7 +54,7 @@ const PRIVILEGES = {
 
 /** The flags of this run, with the major flags off in the current state and on in the major state. */
 function flagsIn(state: FlagState): string[] {
-    const majorFlags = currentMajorFlags();
+    const { majorFlags } = currentSnapshotOptions();
     const others = environment.activeFeatureFlags.filter(
         (flag) => !majorFlags.some((majorFlag) => isSameFlag(flag, majorFlag)),
     );

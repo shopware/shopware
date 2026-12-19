@@ -15,11 +15,12 @@ Each file in this directory is a single MCP tool -- an action that AI clients ca
 - Place the `#[McpTool]` attribute on the class with `name` and `description`
 - Extend `McpToolResponse`, declare `__invoke(): McpToolResult` and return `$this->successResult()` or `$this->errorResult()`
 - Use `McpContextProvider` to get the authenticated `Context`
+- Entity read tools wrap that context in `$this->withInheritance(...)`, so variants are read with the values they inherit from their parent. It returns a copy; never call `setConsiderInheritance()` on the context from the provider, the request shares it. Write tools keep the unchanged context
 - Write operations must accept a `bool $dryRun = true` parameter. The `executeWithDryRun` helper adds `SKIP_TRIGGER_FLOW` to the context to prevent Flow Builder actions from firing during preview, and rolls back the transaction afterward
 - Entity tools must validate entity existence with `$this->registry->has($entity)` before ACL checks to provide clear "entity not found" messages
 - Entity tools that accept criteria JSON must validate the built `Criteria` with `AclCriteriaValidator` before DAL access — the top-level `requirePrivilegeResult()` check does not cover association reads (see `EntityReadTool`/`EntitySearchTool`/`EntityAggregateTool`)
 - Entity tools that return DAL data must inject `JsonEntityEncoder` and use it instead of `jsonSerialize()` to respect `includes`/`excludes`
-- Entity tools returning DAL data should use the `McpEntityIncludes` trait and call `applyDefaultIncludes()` to keep responses compact (see below)
+- Entity tools returning DAL data should use the `McpEntityIncludes` trait and call `applyDefaultIncludes()` to keep responses compact, then pass each encoded entity through `narrowTranslated()` (see below)
 
 ## Description quality (LLM routing)
 
@@ -73,9 +74,9 @@ class EntityDeleteTool extends McpToolResponse { ... }
 
 ## Declaring required privileges (`#[McpToolRequires]`)
 
-When a tool requires specific ACL privileges to run, annotate it with `#[McpToolRequires]`. This is **declarative only** — it does NOT add a new enforcement layer. Runtime enforcement still depends on `requirePrivilegeResult()` calls inside `__invoke()` and the DAL's own ACL checks.
+When a tool requires specific ACL privileges to run, annotate it with `#[McpToolRequires]`. The tool executor (`McpToolPrivilegeReferenceHandler`) enforces it before `__invoke()` runs, so the attribute is the one place that decides, and the DAL still checks the ACL of every repository operation on top. A call that lacks a privilege fails with the code `missing_privilege` and the list in `details.privileges`; the tool never runs.
 
-The attribute serves as operator documentation: `debug:mcp` shows it in the **Privileges** column, the `/_action/mcp/capabilities` API exposes it in `requiredPrivileges`, and the Admin UI uses it to warn when an integration's assigned role is missing privileges.
+The same declaration is operator documentation: `debug:mcp` shows every privilege a tool can need in the **Privileges** column, the `/_action/mcp/capabilities` API exposes it in `requiredPrivileges`, and the Admin UI uses it to warn when an integration's assigned role is missing privileges.
 
 Two forms:
 
@@ -97,7 +98,7 @@ class EntityReadTool extends McpToolResponse { ... }
 
 - The attribute is **repeatable** — add multiple `#[McpToolRequires]` lines when a tool needs more than one privilege.
 - Use `entityParam` + `operations` for entity tools where the privilege depends on the `$entity` parameter passed at runtime. The Admin UI renders this as `<entity>:read` with a tooltip.
-- Still call `$this->requirePrivilegeResult($context, 'system_config:read')` (or the equivalent) inside `__invoke()` for actual runtime enforcement.
+- Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, or `recordsArgument` with `entityParam` and `operations: ['create', 'update']`, optionally with `modeArgument` for a tool whose mode argument names the one operation it performs. See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor applies the PHP defaults of `__invoke()` to an argument the call leaves out or sets to null, as the SDK does, so a `dryRun` needs a `true` default to make a dry run the default.
 - A tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead; it grants nothing at runtime. PHPStan (`shopware.mcpAdminToolMissingRequires`) requires exactly one of the two attributes on every Admin API tool, see `../AGENTS.md`.
 
 ### Current privilege declarations (core tools)
@@ -107,17 +108,21 @@ class EntityReadTool extends McpToolResponse { ... }
 | `shopware-system-config-read` | `system_config:read` |
 | `shopware-system-config-write` | `system_config:update` |
 | `shopware-order-state` | `order:read`, `order:update`, `order_transaction:update`, `order_delivery:update` |
-| `shopware-media-upload` | `media:create`, `product:update` |
+| `shopware-media-upload` | `media:create`, `product:update`, `product_media:create` |
 | `shopware-entity-read` | `<entity>:read` (dynamic) |
 | `shopware-entity-search` | `<entity>:read` (dynamic) |
 | `shopware-entity-aggregate` | `<entity>:read` (dynamic) |
 | `shopware-entity-upsert` | `<entity>:create`, `<entity>:update` (dynamic) |
 | `shopware-entity-delete` | `<entity>:delete` (dynamic) |
 | `shopware-theme-config` (Storefront) | `theme:read`, `theme:update` |
-| `shopware-entity-schema` | none, `#[McpToolRequiresNoPrivilege]` (reads entity definitions only) |
+| `shopware-entity-schema` | `<entity>:read` (dynamic), only enforced for `includeStoredValues`; the plain schema reads entity definitions only |
 | `shopware-tool-search` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolsets-list` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
 | `shopware-toolset-enable` | none, `#[McpToolRequiresNoPrivilege]` (discovery meta-tool) |
+
+A dynamic write privilege of a translation entity names its parent, like `AclWriteValidator` checks it: creating or updating `currency_translation` needs `currency:update`, deleting it `currency:delete`.
+A write to a mapping entity such as `product_category` needs only `create` of the mapping, even for a row that exists: the DAL writes every mapping row as an insert (`REPLACE INTO`), so `AclWriteValidator` never checks `update` there, and the enforcer does not look the row up.
+Reading it needs `currency_translation:read`.
 
 ## Response format convention
 All tools must extend the `McpToolResponse` abstract class.
@@ -133,7 +138,7 @@ Rules:
 - `data` holds the actual result (structure is tool-specific)
 - `meta` is optional, used for pagination (`total`, `page`, `limit`), context (`salesChannelId`), and write metadata (`dryRun`)
 - `summary` is an optional short text for the model next to the data, never a replacement for it
-- A failure has a message, a `McpToolError` code (`missing_privilege`, `invalid_arguments`, `not_found`, `tool_error`), so clients can match on it instead of the message, and optional `details` the model needs to fix the call
+- A failure has a message, a `McpToolError` code, so clients can match on it instead of the message, and optional `details` the model needs to fix the call; a failed write also carries the `pointer` to the field and the `recordIndex` of the record. `docs/error-codes.md` lists the codes; a failed app tool call has `app_error`, see `Loader/AGENTS.md`
 - Results at or above 20 KB (measured as the legacy envelope) get `responseSize` in the metadata so the LLM can see the cost of the current call and learn to use tighter `includes`/`limit` next time.
   `successResult()` doesn't decide whether a response is too large to send inline, the renderer does (see below)
 - A tool with an `outputSchema` returns exactly the data the schema describes; metadata the model needs belongs into the data and the schema
@@ -188,7 +193,7 @@ The negotiated protocol revision picks the format, never a feature flag.
     A dry-run write on 2025-06-18:
 
     ```json
-    {"result": [{"entity": "tax", "ids": ["0190..."], "operation": "upsert"}], "_meta": {"dryRun": true}}
+    {"result": [{"entity": "tax", "ids": ["0190..."], "operation": "insert"}], "_meta": {"dryRun": true}}
     ```
 
 - **Before 2025-06-18 (legacy envelope, deprecated):** the only text block is the envelope rebuilt from the `McpToolResult` (data, metadata, error message and code, but no summary or error details), or the tool's legacy `{"success": …}` string as it returned it.
@@ -270,19 +275,28 @@ Entity tools (`EntitySearchTool`, `EntityReadTool`, and the plugin's `Storefront
 2. Only associations explicitly requested in the criteria are included
 3. Unrequested auto-loaded associations (thumbnails, extensions, translated duplicates) are stripped
 4. The `translated` pseudo-field is always injected for entities with `TranslatedField` instances, ensuring inherited/resolved values (e.g. variant product names) are never lost
-5. The caller can always override by passing their own `includes` in the criteria -- `translated` is still auto-injected
+5. The caller can always override by passing their own `includes` in the criteria -- `translated` is still auto-injected, but narrowed to the translated fields the caller listed (see below)
 
 **Usage in tools:**
 ```php
 use McpEntityIncludes;
 
 // After building the criteria, before searching -- single call handles everything
-$this->applyDefaultIncludes($definition, $criteriaObj);
+$narrowedEntities = $this->applyDefaultIncludes($definition, $criteriaObj);
+
+// After encoding each row -- narrow the injected `translated` block (see below)
+$encoded = $this->narrowTranslated($encoded, $definition, $criteriaObj, $narrowedEntities);
 ```
 
 `applyDefaultIncludes()` handles two cases:
 - **No includes provided**: builds smart defaults from the definition (scalar fields + requested associations + `translated`)
 - **User-provided includes**: injects `translated` into the includes for any entity with translated fields, recursing into loaded associations
+
+`translated` is a plain array on the entity, so `includes` cannot narrow it inside the encoder. Tools therefore keep the return value of `applyDefaultIncludes()` (the entities whose `translated` was injected) and pass each encoded row through `narrowTranslated()`:
+- `translated` keeps only the keys the caller listed in `includes` for that entity, for the root entity and for every encoded association that has its own `includes` entry
+- Associations with the DAL `Extension` flag are narrowed too; the encoder puts them under `extensions`, so `narrowTranslated()` looks them up there
+- A `translated` block that would be empty is dropped
+- Entities where the caller listed `translated` themselves, associations without an `includes` entry, and calls without caller `includes` are left as they are
 
 All entity read tools use `JsonEntityEncoder` for serialization (not the Store API serializer), so `includes`/`excludes` filtering works consistently regardless of whether the data comes from a regular or sales channel repository.
 
@@ -376,8 +390,9 @@ Plugin tools are registered via `shopware.mcp.tool` DI tag and use the `merchant
 
 ## Error handling for extension developers
 Tools extending `McpToolResponse` benefit from built-in error handling:
-- `executeWithDryRunResult()` catches any `\Throwable` and returns it as a `$this->errorResult()` failure
-- Unhandled exceptions from `__invoke()` produce a generic MCP error (`-32603`). Prefer catching known exceptions and returning `$this->errorResult($message)` instead.
+- `executeWithDryRunResult()` rolls back and rethrows the exception of the operation, so a dry run fails exactly like the write; only a failed rollback becomes a failure
+- An exception a tool does not handle does not reach the client as a message. `McpToolResultReferenceHandler` maps it with `McpToolErrorMapper`: DAL write exceptions, constraint violations and database constraints get a code (`validation_failed`, `required_field_missing`, `reference_not_found`, `duplicate_value`, `delete_restricted`, `write_failed`) with the `pointer` and `recordIndex` where known, a Shopware client error stays `tool_error` with its message, and everything else is `internal_error` without its message. The exception of a database constraint and of an `internal_error` is logged on the `mcp` channel. Exceptions of the MCP SDK (`ToolCallException`) pass through unchanged, so throw one to send a message of your own.
+- Do not put `$e->getMessage()` of an exception you do not know into `errorResult()`: a database message names tables, columns and values. Let it propagate, or use `McpToolErrorMapper`.
 - Write tools should validate inputs before the operation (e.g., `SystemConfigWriteTool` rejects null values, entity tools validate entity existence)
 - `invalidCriteriaResult()` renders a `RequestCriteriaBuilder::fromArray()` failure as an actionable message. Wrap **only** the `fromArray()` call and catch `ShopwareHttpException`: the builder reports bad payloads through several unrelated classes (`SearchRequestException` with one pointer per rejected element, `DataAbstractionLayerException` directly, `FrameworkException::associationNotFound()`, and `ApiProtectionException` / `RuntimeFieldInCriteriaException` from `ApiCriteriaValidator`). Keep the following read/search/aggregate call outside the `try`, so a real DAL failure still reaches the log instead of being reported as bad input.
 
@@ -385,9 +400,9 @@ Tools extending `McpToolResponse` benefit from built-in error handling:
 1. Create a class in this directory
 2. Add `#[McpTool(name: 'shopware-{tool-name}', description: '...')]` on the class
 3. If the tool only works after using another tool first, add `#[McpToolDependsOn('other-tool-name')]` (repeatable)
-4. If the tool requires specific ACL privileges, add `#[McpToolRequires('privilege:operation')]` (repeatable); for entity tools use `#[McpToolRequires(entityParam: 'entity', operations: ['read'])]`. Still call `$this->requirePrivilegeResult()` inside `__invoke()` for actual runtime enforcement. If it needs no privilege, add `#[McpToolRequiresNoPrivilege(reason: '...')]` instead.
+4. If the tool requires specific ACL privileges, add `#[McpToolRequires('privilege:operation')]` (repeatable); for entity tools use `#[McpToolRequires(entityParam: 'entity', operations: ['read'])]`. The tool executor enforces it before `__invoke()`, so do not call `$this->requirePrivilegeResult()` for a privilege you declare. If it needs no privilege, add `#[McpToolRequiresNoPrivilege(reason: '...')]` instead.
 5. Extend `McpToolResponse`, declare `__invoke(): McpToolResult` and return `$this->successResult()` / `$this->errorResult()`
-6. For entity tools: validate with `$this->registry->has($entity)` before ACL checks
+6. For entity tools: validate with `$this->registry->has($entity)` first. The executor names no privilege for an unknown entity, so this check is what rejects it
 7. Register in `src/Core/Framework/DependencyInjection/mcp.php` with the `mcp.tool` tag
 8. Add unit test in `tests/unit/Core/Framework/Mcp/Tool/`
 9. Add the tool name to `expectedTools()` in `McpCapabilityDiscoveryTest` (see below)

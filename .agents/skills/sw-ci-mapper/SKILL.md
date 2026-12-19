@@ -45,6 +45,8 @@ Map each of them as a target of its own, they are private, so the boundaries bel
 
 ## Steps
 
+Run every command from the root of the checkout the skill was started from: `<checkout>` is the only path that points into a target.
+
 1. **Get one checkout per target.**
    Use `git worktree add` for a branch of this repository.
    Use a separate clone for another repository.
@@ -167,7 +169,8 @@ Restrict every page of a private target before its content goes on it, with the 
 
 ## Boundaries
 
-- The skill is started by a member of the organisation, by hand or on a schedule.
+- The skill is started by hand, by a member of the organisation.
+  A scheduled run is not part of it yet.
   It must never be wired to a trigger that someone outside the organisation can fire, such as a comment or a label on a public issue or pull request.
 - The inventory describes the pipeline, it does not change it.
   Report a gap, do not fix a workflow from this skill.

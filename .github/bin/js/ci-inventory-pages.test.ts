@@ -452,6 +452,8 @@ test('renderActionsPage reads the tag or the digest of a container image as its 
                     '      - uses: docker://ghcr.io/acme/danger:latest',
                     '      - uses: docker://registry.example:5000/acme/lint',
                     `      - uses: docker://ghcr.io/acme/scan@sha256:${'a'.repeat(64)}`,
+                    `      - uses: docker://ghcr.io/acme/build@sha256:${'b'.repeat(64)}`,
+                    '      - uses: docker://ghcr.io/acme/build:main',
                     '',
                 ].join('\n'),
             ),
@@ -466,6 +468,7 @@ test('renderActionsPage reads the tag or the digest of a container image as its 
     assert.ok(notPinned.includes('- `docker://registry.example:5000/acme/lint` at `latest`'));
     assert.ok(page.includes('| `docker://ghcr.io/acme/scan` | Purpose not established. | `sha256:aaaaaaa` |'));
     assert.equal(notPinned.includes('acme/scan'), false);
+    assert.ok(notPinned.includes('- `docker://ghcr.io/acme/build` at `main`\n'));
 });
 
 test('renderActionsPage says none when every action is pinned to one commit', () => {
@@ -482,6 +485,19 @@ test('renderActionsPage says none when every action is pinned to one commit', ()
 
     assert.ok(page.includes('### Not pinned to a commit\n\nA branch or tag can move'));
     assert.ok(page.includes('this repository.\n\nNone.\n\n### Used at several versions\n\nNone.'));
+});
+
+test('renderOverviewPage says at the top which major the branch is heading to', () => {
+    const page = renderOverviewPage(inventory(), notes({ headingTo: '6.8' }));
+
+    assert.ok(page.includes('on 2026-12-18.\n\nThis branch is heading to the major 6.8.\n\n## At a glance'));
+    assert.equal(renderOverviewPage(inventory(), notes()).includes('heading to'), false);
+});
+
+test('renderConfluencePage escapes a tab and a carriage return for the JSON string the body is sent in', () => {
+    const html = renderConfluencePage('# T\n\nA\tB\rC\n', [], 'contentId-7');
+
+    assert.ok(html.includes('A&#9;B&#13;C'));
 });
 
 test('renderOverviewPage leaves the workflows to their own page', () => {

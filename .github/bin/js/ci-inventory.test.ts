@@ -402,13 +402,17 @@ test('the pages, confluence and compare modes write and read the files of an out
             readFileSync(join(directory, 'confluence', 'fixture-jobs.part1.html'), 'utf8').includes("data-id='file-1'"),
         );
 
-        const compare = run('compare', join(directory, 'fixture.json'));
+        const current = collectInventory(FIXTURE_CHECKOUT);
+        const earlier: Inventory = { ...current, workflows: current.workflows.slice(1) };
+        writeFileSync(join(directory, 'earlier.json'), JSON.stringify(earlier));
+        const compare = run('compare', join(directory, 'earlier.json'));
 
         assert.equal(compare.status, 0);
-        assert.deepEqual(
-            JSON.parse(compare.stdout),
-            compareInventories(collectInventory(FIXTURE_CHECKOUT), collectInventory(FIXTURE_CHECKOUT)),
-        );
+        assert.deepEqual(JSON.parse(compare.stdout).added, [
+            current.workflows[0].file,
+            ...current.workflows[0].jobs.map((job) => `${current.workflows[0].file}#${job.id}`),
+        ]);
+        assert.deepEqual(JSON.parse(compare.stdout), compareInventories(earlier, current));
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }

@@ -310,6 +310,17 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         static::assertSame(['product:update'], $enforcer->requiredPrivileges('tool', ['entity' => 'product'], $this->context(['product:update'])));
     }
 
+    public function testAnOperationsDefaultIsReadLikeSentOperations(): void
+    {
+        $enforcer = $this->enforcer(['tool' => [
+            $this->rule(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations'),
+        ]], [self::EXISTING_A], ['tool' => ['operations' => '[{"entity":"category","action":"delete","payload":[{"id":"1"}]}]']]);
+
+        static::assertSame(['category:delete'], $enforcer->requiredPrivileges('tool', []));
+        static::assertSame(['category:delete'], $enforcer->requiredPrivileges('tool', ['operations' => null]), 'null takes the default of the tool, like the SDK does');
+        static::assertSame(['tax:create'], $enforcer->requiredPrivileges('tool', ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"name":"a"}]}]']), 'sent operations win over the default');
+    }
+
     /**
      * @param array<string, mixed> $arguments
      * @param list<string> $expected
@@ -636,6 +647,59 @@ class McpToolPrivilegeEnforcerTest extends TestCase
      * @param array<string, mixed> $arguments
      * @param list<string> $expected
      */
+    #[DataProvider('operationsProvider')]
+    public function testOperationsArgumentPicksThePrivilegesOfEveryOperation(array $arguments, array $expected): void
+    {
+        $enforcer = $this->enforcer(['tool' => [
+            $this->rule(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations'),
+        ]], [self::EXISTING_A]);
+
+        static::assertSame($expected, $enforcer->requiredPrivileges('tool', $arguments));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, list<string>}>
+     */
+    public static function operationsProvider(): iterable
+    {
+        yield 'a delete needs delete' => [['operations' => '[{"entity":"product","action":"delete","payload":[{"id":"1"}]}]'], ['product:delete']];
+        yield 'a delete by criteria needs delete' => [['operations' => '[{"entity":"product","action":"delete","criteria":[]}]'], ['product:delete']];
+        yield 'an upsert picks create and update per record' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"name":"a"},{"id":"' . self::EXISTING_A . '"}]}]'], ['product:create', 'product:update']];
+        yield 'a new client id needs create' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"' . self::NEW_A . '"}]}]'], ['product:create']];
+        yield 'a new id that a later operation repeats needs update for the repeat' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"' . self::NEW_A . '"}]},{"entity":"product","action":"upsert","payload":[{"id":"' . self::NEW_A . '","stock":1}]}]'], ['product:create', 'product:update']];
+        yield 'an id that is no uuid needs create' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"1"}]}]'], ['product:create']];
+        yield 'an unknown entity names nothing' => [['operations' => '[{"entity":"nope","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]},{"entity":"nope","action":"delete","payload":[{"id":"2"}]},{"entity":"tax","action":"upsert","payload":[{"name":"a"}]}]'], ['tax:create']];
+        yield 'every entity of the batch counts' => [['operations' => '[{"entity":"product","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]},{"entity":"category","action":"delete","payload":[{"id":"2"}]}]'], ['product:update', 'category:delete']];
+        yield 'operations keyed by name' => [['operations' => '{"a":{"entity":"tax","action":"upsert","payload":[{"name":"a"}]}}'], ['tax:create']];
+        yield 'an upsert without records needs nothing' => [['operations' => '[{"entity":"product","action":"upsert","payload":[]}]'], []];
+        yield 'an operation without entity names nothing' => [['operations' => '[{"action":"delete","payload":[{"id":"1"}]},"x"]'], []];
+        yield 'invalid json names nothing' => [['operations' => '{nope'], []];
+        yield 'missing operations name nothing' => [[], []];
+    }
+
+    public function testABatchLooksUpTheIdsOfAnEntityOnce(): void
+    {
+        $registry = static::createStub(DefinitionInstanceRegistry::class);
+        $registry->method('has')->willReturn(true);
+        $registry->method('getByEntityName')->willReturn($this->definition(false));
+
+        $enforcer = new McpToolPrivilegeEnforcer(
+            ['tool' => [$this->rule(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations')]],
+            ['tool'],
+            static::createStub(AppMcpPrivilegeProvider::class),
+            $registry,
+            $this->existence(static fn (): array => [self::EXISTING_A], once: true),
+        );
+
+        $batch = '[{"entity":"product","action":"upsert","payload":[{"id":"' . self::EXISTING_A . '"}]},{"entity":"product","action":"upsert","payload":[{"id":"' . self::NEW_A . '"}]}]';
+
+        static::assertSame(['product:create', 'product:update'], $enforcer->requiredPrivileges('tool', ['operations' => $batch]));
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @param list<string> $expected
+     */
     #[DataProvider('entitiesInRecordsProvider')]
     public function testEntityKeyNamesTheEntityOfEveryRecord(array $arguments, array $expected): void
     {
@@ -780,7 +844,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         $definition = $this->definition(false);
 
         $registry = static::createStub(DefinitionInstanceRegistry::class);
-        $registry->method('has')->willReturnCallback(static fn (string $entity): bool => \in_array($entity, ['product', 'order', 'order_transaction'], true));
+        $registry->method('has')->willReturnCallback(static fn (string $entity): bool => \in_array($entity, ['product', 'order', 'order_transaction', 'category', 'tax'], true));
         $registry->method('getByEntityName')->willReturn($definition);
 
         $existence = $this->existence(static fn (Criteria $criteria): array => array_values(array_intersect(self::searchedIds($criteria), $existingIds)));
@@ -951,6 +1015,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
         ?string $whenArgumentEquals = null,
         bool $exceptDryRun = false,
         ?string $recordsArgument = null,
+        ?string $operationsArgument = null,
         ?string $entityKey = null,
         ?string $modeArgument = null,
     ): array {
@@ -962,6 +1027,7 @@ class McpToolPrivilegeEnforcerTest extends TestCase
             'whenArgumentEquals' => $whenArgumentEquals,
             'exceptDryRun' => $exceptDryRun,
             'recordsArgument' => $recordsArgument,
+            'operationsArgument' => $operationsArgument,
             'entityKey' => $entityKey,
             'modeArgument' => $modeArgument,
         ];

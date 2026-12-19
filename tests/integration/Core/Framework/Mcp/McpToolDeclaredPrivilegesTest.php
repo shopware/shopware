@@ -36,6 +36,7 @@ use Shopware\Core\Framework\Mcp\Tool\EntityDeleteTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityReadTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySchemaTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySearchTool;
+use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
@@ -233,6 +234,13 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'order state preview' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'deliveryAction' => 'ship'], ['order:read']];
         yield 'order state preview with an explicit dryRun' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'deliveryAction' => 'ship', 'dryRun' => true], ['order:read']];
         yield 'order state commit' => ['shopware-order-state', OrderStateTool::class, ['orderNumber' => 'does-not-exist', 'orderAction' => 'cancel', 'transactionAction' => 'paid', 'deliveryAction' => 'ship', 'dryRun' => false], ['order:read', 'order:update', 'order_transaction:update', 'order_delivery:update']];
+        yield 'entity sync creates' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"name":"MCP","taxRate":5}]}]'], ['tax:create']];
+        yield 'entity sync creates with a client generated id' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"id":"' . self::MISSING_ID . '","name":"MCP","taxRate":5}]}]'], ['tax:create'], ['tax:create' => ['tax:create', 'tax:update']]];
+        yield 'entity sync updates' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"id":"' . self::EXISTING_TAX_ID . '","name":"MCP"}]}]'], ['tax:update'], ['tax:update' => ['tax:create', 'tax:update']]];
+        yield 'entity sync updates a record its id resolver names' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"currency","action":"upsert","payload":[{"id":{"resolver":"currency.iso_code","value":"EUR"},"factor":1}]}]', 'dryRun' => false], ['currency:update'], ['currency:update' => ['currency:create', 'currency:update']]];
+        yield 'entity sync deletes' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"delete","payload":[{"id":"' . self::MISSING_ID . '"}]}]'], ['tax:delete']];
+        yield 'entity sync commits a translation and a new record' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"currency_translation","action":"upsert","payload":[{"currencyId":"' . Defaults::CURRENCY . '","languageId":"' . Defaults::LANGUAGE_SYSTEM . '","shortName":"MCP"}]},{"entity":"tax","action":"upsert","payload":[{"name":"MCP","taxRate":5}]}]', 'dryRun' => false], ['currency:update', 'tax:create']];
+        yield 'entity sync creates, updates and deletes on several entities' => ['shopware-entity-sync', EntitySyncTool::class, ['operations' => '[{"entity":"tax","action":"upsert","payload":[{"name":"MCP","taxRate":5}]},{"entity":"currency","action":"upsert","payload":[{"id":"' . Defaults::CURRENCY . '","name":"MCP"}]},{"entity":"tax","action":"delete","payload":[{"id":"' . self::MISSING_ID . '"}]}]'], ['tax:create', 'currency:update', 'tax:delete'], ['currency:update' => ['currency:create', 'currency:update']]];
         yield 'state transition preview' => ['shopware-state-transition', StateTransitionTool::class, ['transitions' => self::stateTransitions('order', 'order_delivery')], ['order:read', 'order_delivery:read']];
         yield 'state transition commit' => ['shopware-state-transition', StateTransitionTool::class, ['transitions' => self::stateTransitions('order', 'order_transaction', 'order'), 'dryRun' => false], ['order:read', 'order_transaction:read', 'order:update', 'order_transaction:update']];
         yield 'media upload' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url'], ['media:create']];
@@ -298,7 +306,14 @@ class McpToolDeclaredPrivilegesTest extends TestCase
 
         $reference = new ToolReference(new Tool($toolName, null, ['type' => 'object', 'properties' => []], null, null), $toolClass);
 
-        $result = $handler->handle($reference, $arguments + ['_session' => new Session(new InMemorySessionStore())]);
+        try {
+            $result = $handler->handle($reference, $arguments + ['_session' => new Session(new InMemorySessionStore())]);
+        } catch (\Throwable $exception) {
+            // What McpToolResultReferenceHandler does in front of this handler on a server
+            $mapper = $container->get(McpToolErrorMapper::class);
+            \assert($mapper instanceof McpToolErrorMapper);
+            $result = new McpToolResult(error: $mapper->map($exception));
+        }
 
         static::assertInstanceOf(McpToolResult::class, $result);
 

@@ -20,6 +20,12 @@ function buildCriteria(overrides = {}) {
 }
 
 describe('module/sw-product/page/sw-product-list criteria', () => {
+    beforeAll(() => {
+        Shopware.Service().register('filterService', () => ({
+            mergeWithStoredFilters: (storeKey, criteria) => criteria,
+        }));
+    });
+
     it('defaults to indexed insertion order without a redundant tie-breaker', () => {
         const criteria = buildCriteria(swProductList.data.call({ $t: (key) => key }));
 
@@ -65,10 +71,6 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
     });
 
     it('loads only the parent ids of the first page of matching variants when searching', async () => {
-        Shopware.Service().register('filterService', () => ({
-            mergeWithStoredFilters: (storeKey, criteria) => criteria,
-        }));
-
         const search = jest.fn(async (criteria, context) => {
             const variants = context?.inheritance ? [{ parentId: 'parent-id' }, { parentId: 'parent-id' }] : [];
 
@@ -87,7 +89,7 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
             productTypes: ['physical', 'digital'],
             normalizeCategoryFilters: (filters) => filters,
             productRepository: { search },
-            repositoryFactory: { create: () => ({ search: jest.fn(async () => []) }) },
+            currencyRepository: { search: jest.fn(async () => []) },
         });
 
         const [variantCriteria] = search.mock.calls[0];
@@ -105,5 +107,35 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
             score: searchRankingPoint.HIGH_SEARCH_RANKING,
             query: Criteria.equalsAny('id', ['parent-id']),
         });
+    });
+
+    it('reuses the variant parent ids across pages of the same search', async () => {
+        const search = jest.fn(async () => Object.assign([], { total: 0 }));
+        const variantCacheOptions = async (page, term, freshSearchTerm = false) => {
+            search.mockClear();
+
+            await swProductList.methods.getList.call({
+                storeKey: 'grid.filter.product',
+                productCriteria: buildCriteria({ page, term }),
+                term,
+                adminEsEnable: true,
+                entitySearchable: true,
+                freshSearchTerm,
+                productTypes: ['physical', 'digital'],
+                normalizeCategoryFilters: (filters) => filters,
+                productRepository: { search },
+                currencyRepository: { search: jest.fn(async () => []) },
+            });
+
+            return search.mock.calls[0][2];
+        };
+
+        const firstPage = await variantCacheOptions(1, 'SW10001', true);
+        const secondPage = await variantCacheOptions(2, 'SW10001');
+        const otherTerm = await variantCacheOptions(1, 'SW20002');
+
+        expect(firstPage).toEqual(expect.objectContaining({ ttl: expect.any(Number) }));
+        expect(secondPage.cacheKey).toEqual(firstPage.cacheKey);
+        expect(otherTerm.cacheKey).not.toEqual(firstPage.cacheKey);
     });
 });

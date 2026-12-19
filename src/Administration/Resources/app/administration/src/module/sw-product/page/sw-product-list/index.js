@@ -82,6 +82,10 @@ export default {
             return this.repositoryFactory.create('product');
         },
 
+        currencyRepository() {
+            return this.repositoryFactory.create('currency');
+        },
+
         productColumns() {
             return this.getProductColumns();
         },
@@ -336,12 +340,10 @@ export default {
             }
 
             // Clone product query to its variant
-            const variantCriteria = cloneDeep(criteria).setPage(1);
+            const variantCriteria = cloneDeep(criteria).setPage(1).setTotalCountMode(0);
             variantCriteria.resetSorting();
             variantCriteria.associations = [];
-            variantCriteria.setTotalCountMode(0);
-            variantCriteria.addFields('parentId');
-            variantCriteria.addIncludes({ product: ['id', 'parentId'] });
+            variantCriteria.addFields('parentId').addIncludes({ product: ['id', 'parentId'] });
             criteria.addFilter(Criteria.equals('product.parentId', null));
             variantCriteria.addFilter(Criteria.not('AND', [Criteria.equals('product.parentId', null)]));
 
@@ -360,9 +362,10 @@ export default {
 
             try {
                 if (this.term) {
-                    const variants = await this.productRepository.search(variantCriteria, {
-                        ...Context.api,
-                        inheritance: true,
+                    const variantContext = { ...Context.api, inheritance: true };
+                    const variants = await this.productRepository.search(variantCriteria, variantContext, {
+                        cacheKey: ['sw-product-list-variant-parents', Context.api.languageId, variantCriteria.parse()],
+                        ttl: 5 * 60 * 1000,
                     });
                     if (variants.length > 0) {
                         const parentIds = [...new Set(Array.from(variants, (variant) => variant.parentId))];
@@ -371,19 +374,15 @@ export default {
                     }
                 }
 
-                const currencyCriteria = new Criteria(1, 500);
-                currencyCriteria.addSorting(Criteria.sort('name', 'ASC', false));
+                const currencyCriteria = new Criteria(1, 500).addSorting(Criteria.sort('name', 'ASC', false));
 
-                const result = await Promise.all([
+                const [products, currencies] = await Promise.all([
                     this.productRepository.search(criteria),
-                    this.repositoryFactory.create('currency').search(currencyCriteria, Shopware.Context.api, {
+                    this.currencyRepository.search(currencyCriteria, Shopware.Context.api, {
                         cacheKey: ['shared-data', 'currencies', Shopware.Context.api.languageId ?? 'default'],
                         ttl: 5 * 60 * 1000,
                     }),
                 ]);
-
-                const products = result[0];
-                const currencies = result[1];
 
                 this.total = products.total;
                 this.products = products;

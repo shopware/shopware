@@ -1064,18 +1064,7 @@ class SalesChannelProxyControllerTest extends TestCase
     {
         $salesChannelContext = $this->createDefaultSalesChannelContext();
         $customerId = $this->createCustomer($salesChannelContext, Uuid::randomHex() . '@example.com');
-        $payload = $this->contextPersister->load($salesChannelContext->getToken(), $salesChannelContext->getSalesChannelId());
-        $payload = array_merge($payload, [
-            'customerId' => $customerId,
-            'paymentMethodId' => $this->getAvailablePaymentMethod()->getId(),
-        ]);
-        $this->contextPersister->save($salesChannelContext->getToken(), $payload, $salesChannelContext->getSalesChannelId());
-
-        $productId = Uuid::randomHex();
-        $this->createTestFixtureProduct($productId, 119, 19, static::getContainer(), $salesChannelContext);
-
-        $browser = $this->createCart(TestDefaults::SALES_CHANNEL, $salesChannelContext->getToken());
-        $this->addProduct($browser, TestDefaults::SALES_CHANNEL, $productId);
+        $browser = $this->createOrderableCart($salesChannelContext, $customerId);
 
         $this->mailListener(function (MailEventListener $listener) use ($browser, $salesChannelContext, $sendOrderConfirmationMail, $mailExpected): void {
             $browser->jsonRequest('POST', $this->getCreateOrderApiUrl($salesChannelContext->getSalesChannelId()), [

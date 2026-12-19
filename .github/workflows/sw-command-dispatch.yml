@@ -1,0 +1,35 @@
+name: Shopware command dispatch
+
+# One listener for the issue comment commands of the agentic workflows.
+# New comments only: bots edit their comments on every update, and an edit must not start a run.
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    # every command of COMMANDS in .github/bin/js/sw-command-dispatch.ts, the test keeps both in step
+    if: >-
+      github.event.issue.pull_request == null && (
+        startsWith(github.event.comment.body, '/sw-triage') ||
+        startsWith(github.event.comment.body, '/sw-nightly')
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # start the workflow of the command
+      contents: read
+      issues: write # react to the comment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/bin/js
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          # no retries: a retried dispatch whose first attempt went through starts the agent twice
+          script: |
+            const { dispatchCommand } = await import('${{ github.workspace }}/.github/bin/js/sw-command-dispatch.ts')
+            await dispatchCommand({ github, context, core })

@@ -10,9 +10,11 @@ use Shopware\Core\Framework\Api\Acl\AclVersionMergeValidator;
 use Shopware\Core\Framework\Api\Acl\AclWriteValidator;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleDefinition;
 use Shopware\Core\Framework\Api\Acl\Role\AclUserRoleDefinition;
+use Shopware\Core\Framework\Api\Acl\UserRoleAssignmentService;
 use Shopware\Core\Framework\Api\Controller\AclController;
 use Shopware\Core\Framework\Api\EventListener\Acl\CreditOrderLineItemListener;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\System\User\Service\UserValidationService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
@@ -53,6 +55,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(AclVersionMergeValidator::class)
         ->args([
             service(DefinitionInstanceRegistry::class),
+        ]);
+
+    $services->set(UserRoleAssignmentService::class)
+        ->args([
+            service(AclRoleLoader::class),
+            service(UserValidationService::class),
         ]);
 
     $services->set(CreditOrderLineItemListener::class)

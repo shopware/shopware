@@ -8,7 +8,7 @@
 import { byCodePoint } from '../../../helpers/code-point-order';
 import type { MemberKind } from '../../../model/members';
 import type { ComponentUnit } from '../../../model/model';
-import { ADMINISTRATION_ROOT, currentMajorFlags } from '../../../source/checkout';
+import { ADMINISTRATION_ROOT, currentSnapshotOptions } from '../../../source/checkout';
 import { readSourceTree } from '../../../source/source-tree';
 import { buildModel } from '../../build-model';
 import { loadOptions, loadSource, OPTION_KINDS, runtimeNames } from './runtime-options';
@@ -59,7 +59,7 @@ function difference(unit: ComponentUnit, kind: OptionKind, runtime: string[]): s
 
 describe('scripts/generate-public-api/read/options/option-members against the runtime', () => {
     const tree = readSourceTree(ADMINISTRATION_ROOT);
-    const model = buildModel(tree, { majorFlags: currentMajorFlags() });
+    const model = buildModel(tree, currentSnapshotOptions());
     const scripted = model.components.filter(({ language }) => language !== 'vue');
     const loaded: { unit: ComponentUnit; names: RuntimeNames }[] = [];
     const notLoaded: string[] = [];

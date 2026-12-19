@@ -179,6 +179,9 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
                     .findComponent('.sw-settings-shipping-price-matrix__column-calculation-rule-select')
                     .props('ruleFilter'),
             ).toBe(overriddenCriteria);
+            expect(deprecations).toHaveTriggered(
+                'Component.override(\'sw-settings-shipping-price-matrix\') overrides the deprecated computed "shippingRuleFilterCriteria", so the override stops working once "shippingRuleFilterCriteria" is removed with V6_8_0_0.',
+            );
         },
     );
 
@@ -332,6 +335,27 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
                     linked: true,
                     net: 0,
                 },
+            ]);
+        });
+
+        /**
+         * A first shipping method created before the currencies were loaded got no price column, so its
+         * default price was never initialised and the method was saved without a price.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/24081
+         */
+        it('should add the currency columns and initialise the price when currencies load after creation', async () => {
+            const store = Shopware.Store.get('swShippingDetail');
+            const currencies = store.currencies;
+            store.currencies = [];
+            const wrapper = await createWrapper({}, { prices: [{ id: 'newPrice', calculation: 1, quantityStart: 0 }] });
+
+            store.currencies = currencies;
+            await flushPromises();
+
+            expect(wrapper.findAllComponents('.sw-price-field')).toHaveLength(2);
+            expect(wrapper.props('priceGroup').prices[0].currencyPrice).toEqual([
+                { currencyId: 'euro', gross: 0, linked: true, net: 0 },
             ]);
         });
 

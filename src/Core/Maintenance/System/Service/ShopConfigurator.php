@@ -2,10 +2,12 @@
 
 namespace Shopware\Core\Maintenance\System\Service;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\Util\StatementHelper;
 use Shopware\Core\Framework\Log\Package;
@@ -15,10 +17,24 @@ use Symfony\Component\Intl\Currencies;
 
 /**
  * @internal
+ *
+ * @codeCoverageIgnore
+ *
+ * @see \Shopware\Tests\Integration\Core\Maintenance\System\Service\ShopConfiguratorTest
  */
 #[Package('framework')]
 class ShopConfigurator
 {
+    /**
+     * Tables whose foreign key to a translation restricts updates, their rows are moved by hand when the system language changes.
+     * TranslationForeignKeyUpdateRulesTest fails when a table is missing here.
+     */
+    public const TRANSLATION_MEDIA_USAGE_TABLES = [
+        'category_translation_media_usage',
+        'product_translation_media_usage',
+        'landing_page_translation_media_usage',
+    ];
+
     /**
      * @internal
      */
@@ -376,7 +392,12 @@ class ShopConfigurator
 
     private function swapDefaultLanguageId(string $newLanguageId): void
     {
-        RetryableTransaction::retryable($this->connection, static function (Connection $connection) use ($newLanguageId): void {
+        RetryableTransaction::retryable($this->connection, function (Connection $connection) use ($newLanguageId): void {
+            $systemLanguageId = Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM);
+            $previousSystemLanguageNewId = Uuid::randomBytes();
+
+            $detached = $this->detachTranslationMediaUsages($connection, [$systemLanguageId, $newLanguageId]);
+
             $stmt = $connection->prepare(
                 'UPDATE language
              SET id = :newId
@@ -385,16 +406,78 @@ class ShopConfigurator
 
             // assign new uuid to old DEFAULT
             StatementHelper::executeStatement($stmt, [
-                'newId' => Uuid::randomBytes(),
-                'oldId' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM),
+                'newId' => $previousSystemLanguageNewId,
+                'oldId' => $systemLanguageId,
             ]);
 
             // change id to DEFAULT
             StatementHelper::executeStatement($stmt, [
-                'newId' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM),
+                'newId' => $systemLanguageId,
                 'oldId' => $newLanguageId,
             ]);
+
+            $this->reattachTranslationMediaUsages($connection, $detached, [
+                Defaults::LANGUAGE_SYSTEM => $previousSystemLanguageNewId,
+                Uuid::fromBytesToHex($newLanguageId) => $systemLanguageId,
+            ]);
         });
+    }
+
+    /**
+     * The translation media usage tables restrict updates of their translation key, because MySQL 9.7 rejects
+     * a nested `ON UPDATE CASCADE` (see Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates).
+     * Their rows are removed before the swap and written back with the swapped language ids afterwards.
+     * Only these tables are touched: nothing references them, so removing their rows cascades nowhere.
+     *
+     * @param list<string> $languageIds
+     *
+     * @return array<string, list<array<string, string>>> table => rows
+     */
+    private function detachTranslationMediaUsages(Connection $connection, array $languageIds): array
+    {
+        $detached = [];
+
+        foreach (self::TRANSLATION_MEDIA_USAGE_TABLES as $table) {
+            /** @var list<array<string, string>> $rows */
+            $rows = $connection->fetchAllAssociative(
+                \sprintf('SELECT * FROM `%s` WHERE `language_id` IN (:languageIds)', $table),
+                ['languageIds' => $languageIds],
+                ['languageIds' => ArrayParameterType::BINARY]
+            );
+
+            if ($rows === []) {
+                continue;
+            }
+
+            $connection->executeStatement(
+                \sprintf('DELETE FROM `%s` WHERE `language_id` IN (:languageIds)', $table),
+                ['languageIds' => $languageIds],
+                ['languageIds' => ArrayParameterType::BINARY]
+            );
+
+            $detached[$table] = $rows;
+        }
+
+        return $detached;
+    }
+
+    /**
+     * @param array<string, list<array<string, string>>> $detached table => rows
+     * @param array<string, string> $languageIdMapping previous language id (hex) => new language id (bytes)
+     */
+    private function reattachTranslationMediaUsages(Connection $connection, array $detached, array $languageIdMapping): void
+    {
+        $queue = new MultiInsertQueryQueue($connection);
+
+        foreach ($detached as $table => $rows) {
+            foreach ($rows as $row) {
+                $row['language_id'] = $languageIdMapping[Uuid::fromBytesToHex($row['language_id'])];
+
+                $queue->addInsert($table, $row);
+            }
+        }
+
+        $queue->execute();
     }
 
     private function getCurrencyId(string $currencyName): ?string

@@ -2,21 +2,19 @@
 
 namespace Shopware\Tests\Integration\Core\System\User\Recovery;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\Feature;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
-use Shopware\Core\Framework\Util\Random;
-use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Maintenance\User\Service\UserProvisioner;
-use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryCollection;
-use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity;
 use Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent;
 use Shopware\Core\System\User\Recovery\UserRecoveryService;
 use Shopware\Core\System\User\UserCollection;
@@ -36,26 +34,17 @@ class UserRecoveryServiceTest extends TestCase
     private UserRecoveryService $userRecoveryService;
 
     /**
-     * @var EntityRepository<UserRecoveryCollection>
-     */
-    private EntityRepository $userRecoveryRepo;
-
-    /**
      * @var EntityRepository<UserCollection>
      */
     private EntityRepository $userRepo;
 
     private Context $context;
 
-    private RecoveryTokenHasher $hasher;
-
     protected function setUp(): void
     {
         $container = static::getContainer();
         $this->userRepo = $container->get('user.repository');
-        $this->userRecoveryRepo = $container->get('user_recovery.repository');
         $this->userRecoveryService = $container->get(UserRecoveryService::class);
-        $this->hasher = $container->get('shopware.recovery_token_hasher.user');
         $this->context = Context::createDefaultContext();
     }
 
@@ -77,128 +66,64 @@ class UserRecoveryServiceTest extends TestCase
         static::assertTrue($eventDispatched);
     }
 
-    public function testGenerateUserRecoveryWithExistingUser(): void
+    public function testGenerateUserRecoveryWithExistingUserInUserScope(): void
     {
-        $this->createRecovery(self::VALID_EMAIL);
+        $context = new Context(new AdminApiSource(null));
+        $this->userRecoveryService->generateUserRecovery(self::VALID_EMAIL, $context);
 
-        $userRecovery = $this->userRecoveryRepo->search(new Criteria(), $this->context)->getEntities()->first();
-        static::assertInstanceOf(UserRecoveryEntity::class, $userRecovery);
+        static::assertSame(Context::USER_SCOPE, $context->getScope());
+
+        static::assertSame(1, $this->countRecoveries());
     }
 
     public function testGenerateUserRecoveryWithoutExistingUser(): void
     {
-        $this->userRecoveryService->generateUserRecovery('foo@bar.com', $this->context);
-
-        $userRecovery = $this->userRecoveryRepo->search(new Criteria(), $this->context)->getEntities()->first();
-        static::assertNull($userRecovery);
+        static::assertNull($this->createRecovery('foo@bar.com'));
+        static::assertSame(0, $this->countRecoveries());
     }
 
-    #[DataProvider('dataProviderTestCheckHash')]
-    public function testCheckHash(\DateInterval $timeInterval, string $hash, bool $expectedResult): void
+    #[DataProvider('tokenAgeProvider')]
+    public function testCheckTokenAppliesTheValidityWindow(float $shareOfLifetime, bool $expectedResult): void
     {
-        $user = $this->userRepo->search(new Criteria(), $this->context)->getEntities()->first();
-
-        static::assertInstanceOf(UserEntity::class, $user);
-
-        $createdTime = (new \DateTime())->sub($timeInterval);
-
-        $userId = $user->getId();
-        $creatData = [
-            'createdAt' => $createdTime,
-            'hash' => $this->hasher->fingerprint($hash),
-            'userId' => $userId,
-        ];
-
-        $this->userRecoveryRepo->create([$creatData], $this->context);
-
-        static::assertSame($expectedResult, $this->userRecoveryService->checkHash($hash, $this->context));
-    }
-
-    /**
-     * @return array<array<int, \DateInterval|string|bool>>
-     */
-    public static function dataProviderTestCheckHash(): array
-    {
-        return [
-            [
-                new \DateInterval('PT0H'),
-                Random::getAlphanumericString(32),
-                true,
-            ],
-            [
-                new \DateInterval('PT3H'),
-                Random::getAlphanumericString(32),
-                false,
-            ],
-            [
-                new \DateInterval('PT1H'),
-                Random::getAlphanumericString(32),
-                true,
-            ],
-            [
-                new \DateInterval('PT1H58M'),
-                Random::getAlphanumericString(32),
-                true,
-            ],
-            [
-                new \DateInterval('PT2H'),
-                Random::getAlphanumericString(32),
-                false,
-            ],
-            [
-                new \DateInterval('PT2H1M'),
-                Random::getAlphanumericString(32),
-                false,
-            ],
-        ];
-    }
-
-    public function testStoredHashIsNotTheMailedToken(): void
-    {
-        Feature::skipTestIfInActive('v6.8.0.0', $this);
-
         $token = $this->createRecovery(self::VALID_EMAIL);
+        static::assertIsString($token);
 
-        $recovery = $this->userRecoveryRepo->search(new Criteria(), $this->context)->getEntities()->first();
-        static::assertInstanceOf(UserRecoveryEntity::class, $recovery);
+        $lifetime = 1800;
+        $age = (int) round($lifetime * $shareOfLifetime);
 
-        static::assertNotSame($token, $recovery->getHash());
-        static::assertSame($this->hasher->fingerprint($token), $recovery->getHash());
-    }
+        // The token is not stored, so the row is aged in place instead of being re-seeded.
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE user_recovery SET created_at = DATE_SUB(created_at, INTERVAL :age SECOND)',
+            ['age' => $age]
+        );
 
-    public function testPlaintextRowIsNotRedeemable(): void
-    {
-        Feature::skipTestIfInActive('v6.8.0.0', $this);
-
-        $token = $this->createPlaintextRow();
-
-        static::assertFalse($this->userRecoveryService->checkHash($token, $this->context));
-        static::assertNull($this->userRecoveryService->getUserByHash($token, $this->context));
+        static::assertSame($expectedResult, $this->userRecoveryService->checkToken($token, $this->context));
     }
 
     /**
-     * @deprecated tag:v6.8.0 - Removed with the plaintext storage of user recovery tokens
+     * @return iterable<string, array{float, bool}>
      */
-    public function testPlaintextRowIsRedeemableBeforeV68(): void
+    public static function tokenAgeProvider(): iterable
     {
-        Feature::skipTestIfActive('v6.8.0.0', $this);
-
-        $token = $this->createPlaintextRow();
-
-        static::assertTrue($this->userRecoveryService->checkHash($token, $this->context));
-        static::assertInstanceOf(UserEntity::class, $this->userRecoveryService->getUserByHash($token, $this->context));
+        yield 'just issued' => [0.0, true];
+        yield 'half the window' => [0.5, true];
+        yield 'just inside the window' => [0.99, true];
+        yield 'exactly at expiry' => [1.0, false];
+        yield 'past expiry' => [1.01, false];
+        yield 'long past expiry' => [1.5, false];
     }
 
     public function testUpdatePassword(): void
     {
-        $hash = $this->createRecovery(self::VALID_EMAIL);
+        $token = $this->createRecovery(self::VALID_EMAIL);
+        static::assertIsString($token);
 
         $user = $this->userRepo->search(new Criteria(), $this->context)->getEntities()->first();
         static::assertInstanceOf(UserEntity::class, $user);
 
         $passwordBefore = $user->getPassword();
 
-        $this->userRecoveryService->updatePassword($hash, 'newPassword', $this->context);
+        static::assertTrue($this->userRecoveryService->updatePassword($token, 'newPassword', $this->context));
 
         $userAfter = $this->userRepo->search(new Criteria(), $this->context)->getEntities()->first();
         static::assertInstanceOf(UserEntity::class, $userAfter);
@@ -208,16 +133,54 @@ class UserRecoveryServiceTest extends TestCase
         static::assertNotSame($passwordBefore, $passwordAfter);
     }
 
-    public function testGetUserByHash(): void
+    public function testIssuedTokenCanBeRedeemedAfterPasswordValidationFails(): void
     {
-        $hash = $this->createRecovery(self::VALID_EMAIL);
+        $token = $this->createRecovery(self::VALID_EMAIL);
+        static::assertIsString($token);
+        static::assertMatchesRegularExpression('/^[A-Za-z0-9]{32}$/D', $token);
 
-        $invalid = $this->userRecoveryService->getUserByHash('invalid', $this->context);
-        static::assertNull($invalid);
+        try {
+            $this->userRecoveryService->updatePassword($token, 'x', $this->context);
+            static::fail('Expected password validation to reject the update.');
+        } catch (WriteException) {
+            static::assertTrue($this->userRecoveryService->checkToken($token, $this->context));
+        }
 
-        $valid = $this->userRecoveryService->getUserByHash($hash, $this->context);
-        static::assertInstanceOf(UserEntity::class, $valid);
-        static::assertSame(self::VALID_EMAIL, $valid->getEmail());
+        static::assertTrue($this->userRecoveryService->updatePassword($token, 'newPassword', $this->context));
+        static::assertFalse($this->userRecoveryService->updatePassword($token, 'anotherPassword', $this->context));
+    }
+
+    public function testAFailedPasswordWriteRollsBackTheRedemption(): void
+    {
+        $token = $this->createRecovery(self::VALID_EMAIL);
+        static::assertIsString($token);
+
+        $passwordBefore = $this->currentPassword();
+
+        // A password the policy rejects must leave both the account and the link untouched.
+        try {
+            $this->userRecoveryService->updatePassword($token, 'x', $this->context);
+            static::fail('Expected password validation to reject the update.');
+        } catch (WriteException) {
+            // expected
+        }
+
+        static::assertSame($passwordBefore, $this->currentPassword());
+        static::assertTrue($this->userRecoveryService->checkToken($token, $this->context));
+        static::assertTrue($this->userRecoveryService->updatePassword($token, 'newPassword', $this->context));
+        static::assertNotSame($passwordBefore, $this->currentPassword());
+    }
+
+    public function testGetRecoveryByToken(): void
+    {
+        $token = $this->createRecovery(self::VALID_EMAIL);
+        static::assertIsString($token);
+
+        static::assertNull($this->userRecoveryService->getRecoveryByToken('invalid'));
+
+        $recovery = $this->userRecoveryService->getRecoveryByToken($token);
+        static::assertNotNull($recovery);
+        static::assertSame(self::VALID_EMAIL, $recovery->getUser()->getEmail());
     }
 
     public function testReEvaluateRules(): void
@@ -234,36 +197,41 @@ class UserRecoveryServiceTest extends TestCase
         static::assertNotCount(0, $validator->event->getContext()->getRuleIds());
     }
 
-    /**
-     * @return string the plaintext token taken from the mailed reset URL
-     */
-    private function createRecovery(string $email): string
+    private function currentPassword(): string
     {
-        $resetUrl = '';
-        EventHookDispatcher::fromContainer(static::getContainer())->on(UserRecoveryRequestEvent::EVENT_NAME, static function (UserRecoveryRequestEvent $event) use (&$resetUrl): void {
-            $resetUrl = $event->getResetUrl();
-        });
+        $user = $this->userRepo->search(new Criteria(), $this->context)->getEntities()->first();
+        static::assertInstanceOf(UserEntity::class, $user);
 
-        $this->userRecoveryService->generateUserRecovery(
-            $email,
-            Context::createDefaultContext()
-        );
+        $password = $user->getPassword();
+        static::assertIsString($password);
 
-        return basename($resetUrl);
+        return $password;
     }
 
     /**
-     * @return string the token written to the row as project code would before 6.8
+     * Issues a recovery and returns the token from the dispatched event.
+     *
+     * The token is deliberately not retrievable from storage, so the event is the only source.
      */
-    private function createPlaintextRow(): string
+    private function createRecovery(string $email, ?Context $context = null): ?string
     {
-        $token = Random::getAlphanumericString(32);
-        $this->userRecoveryRepo->create([[
-            'hash' => $token,
-            'userId' => $this->userRepo->searchIds(new Criteria(), $this->context)->firstId(),
-        ]], $this->context);
+        $token = null;
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            UserRecoveryRequestEvent::EVENT_NAME,
+            static function (UserRecoveryRequestEvent $event) use (&$token): void {
+                $token = basename($event->getResetUrl());
+            },
+            once: true
+        );
+
+        $this->userRecoveryService->generateUserRecovery($email, $context ?? Context::createDefaultContext());
 
         return $token;
+    }
+
+    private function countRecoveries(): int
+    {
+        return (int) static::getContainer()->get(Connection::class)->fetchOne('SELECT COUNT(*) FROM user_recovery');
     }
 }
 

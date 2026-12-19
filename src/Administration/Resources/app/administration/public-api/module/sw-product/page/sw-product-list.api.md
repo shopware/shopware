@@ -37,10 +37,11 @@ computed
   stockColorVariantFilter: any
 
 methods
+  buildListCriteria(): Promise<any>  [private]
   closeVariantModal(): any
   getCurrencyPriceByCurrencyId(currencyId: any, prices: any): any
   getExistenceFilterTexts(snippetKey: any): any
-  getList(): Promise<any>
+  getList(arg0?: any = {}): Promise<any>
   getProductColumns(): any
   normalizeCategoryFilters(filters: any): any
   onBulkEditItems(): any

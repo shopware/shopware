@@ -3,6 +3,7 @@
  */
 
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
+import { createListingLoads } from 'src/app/helper/listing-load.helper';
 import template from './sw-product-list.html.twig';
 import './sw-product-list.scss';
 
@@ -62,6 +63,9 @@ export default {
             activeFilterNumber: 0,
             showBulkEditModal: false,
             searchConfigEntity: 'product',
+            refetchOnChangeOf: 'product',
+            /** @private */
+            listingLoads: createListingLoads(this),
         };
 
         if (Shopware.Feature.isActive('v6.8.0.0')) {
@@ -316,9 +320,12 @@ export default {
             };
         },
 
-        async getList() {
-            this.isLoading = true;
-
+        /**
+         * The criteria of the product search, and of the search for the variants that match the search term.
+         *
+         * @private
+         */
+        async buildListCriteria() {
             let criteria = await Shopware.Service('filterService').mergeWithStoredFilters(
                 this.storeKey,
                 this.productCriteria,
@@ -345,17 +352,21 @@ export default {
             criteria.addFilter(Criteria.equals('product.parentId', null));
             variantCriteria.addFilter(Criteria.not('AND', [Criteria.equals('product.parentId', null)]));
 
-            this.activeFilterNumber = criteria.filters.length - 1;
+            if (this.freshSearchTerm) criteria.resetSorting();
 
+            return { criteria, variantCriteria, activeFilterNumber: criteria.filters.length - 1 };
+        },
+
+        /**
+         * A silent load leaves the loading state and the selection as they are,
+         * so the grid keeps its rows and swaps them in place.
+         */
+        async getList({ silent = false } = {}) {
+            const load = this.listingLoads.start({ silent });
+            const { criteria, variantCriteria, activeFilterNumber } = await load.endOnFailure(this.buildListCriteria());
             if (!this.entitySearchable) {
-                this.isLoading = false;
-                this.total = 0;
-
+                await load.end(() => Object.assign(this, { total: 0, activeFilterNumber }));
                 return;
-            }
-
-            if (this.freshSearchTerm) {
-                criteria.resetSorting();
             }
 
             try {
@@ -371,29 +382,21 @@ export default {
                     }
                 }
 
-                const currencyCriteria = new Criteria(1, 500);
-                currencyCriteria.addSorting(Criteria.sort('name', 'ASC', false));
+                const currencyCriteria = new Criteria(1, 500).addSorting(Criteria.sort('name', 'ASC', false));
 
-                const result = await Promise.all([
+                const [products, currencies] = await Promise.all([
                     this.productRepository.search(criteria),
                     this.repositoryFactory.create('currency').search(currencyCriteria, Shopware.Context.api, {
                         cacheKey: ['shared-data', 'currencies', Shopware.Context.api.languageId ?? 'default'],
                         ttl: 5 * 60 * 1000,
                     }),
                 ]);
-
-                const products = result[0];
-                const currencies = result[1];
-
-                this.total = products.total;
-                this.products = products;
-
-                this.currencies = currencies;
-                this.isLoading = false;
-
-                this.selection = {};
+                await load.end(() =>
+                    Object.assign(this, { total: products.total, products, currencies, activeFilterNumber }),
+                );
+                if (!silent) this.selection = {};
             } catch {
-                this.isLoading = false;
+                load.fail();
             }
         },
 

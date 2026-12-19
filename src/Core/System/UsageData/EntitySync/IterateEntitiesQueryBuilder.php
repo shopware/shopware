@@ -9,6 +9,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
@@ -45,8 +46,8 @@ class IterateEntitiesQueryBuilder
         }
 
         return match ($operation) {
-            Operation::CREATE => $this->excludeTestOrders($definition, $this->createQueryForCreatedEntities($definition, $currentRun, $lastRun)),
-            Operation::UPDATE => $this->excludeTestOrders($definition, $this->createQueryForUpdatedEntities($definition, $currentRun, $lastRun)),
+            Operation::CREATE => $this->excludeTestRecords($definition, $this->createQueryForCreatedEntities($definition, $currentRun, $lastRun)),
+            Operation::UPDATE => $this->excludeTestRecords($definition, $this->createQueryForUpdatedEntities($definition, $currentRun, $lastRun)),
             Operation::DELETE => $this->createQueryForDeletedEntities($definition, $currentRun, $lastRun),
         };
     }
@@ -179,21 +180,22 @@ class IterateEntitiesQueryBuilder
     }
 
     /**
-     * Created and updated rows of test orders are not sent: neither the order nor a row that belongs to one,
-     * like a line item or the refund of a capture of one of its transactions.
+     * Created and updated test records are not sent: neither a row flagged with `isTest`, like a test order,
+     * nor a row that belongs to a test order, like a line item or the refund of a capture of one of its transactions.
      * The path from a row to its order only passes through entities that usage data collects, see findPathToOrder().
      * Deleted rows are recorded without this check, so their ids are still sent, see EntityDeleteSubscriber.
      *
      * The condition comes after the ones of the operation: databases may check conditions in the order they are written,
      * and the lookup of the order is the most expensive one.
      */
-    private function excludeTestOrders(EntityDefinition $definition, QueryBuilder $queryBuilder): QueryBuilder
+    private function excludeTestRecords(EntityDefinition $definition, QueryBuilder $queryBuilder): QueryBuilder
     {
         $table = EntityDefinitionQueryHelper::escape($definition->getEntityName());
         $isTest = EntityDefinitionQueryHelper::escape('is_test');
 
-        if ($definition->getEntityName() === OrderDefinition::ENTITY_NAME) {
-            $queryBuilder->andWhere(\sprintf('%s.%s = 0', $table, $isTest));
+        $isTestField = $definition->getField('isTest');
+        if ($isTestField instanceof BoolField) {
+            $queryBuilder->andWhere(\sprintf('%s.%s = 0', $table, EntityDefinitionQueryHelper::escape($isTestField->getStorageName())));
 
             return $queryBuilder;
         }

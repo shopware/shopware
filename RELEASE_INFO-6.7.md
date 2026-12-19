@@ -43,6 +43,32 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### MCP write results report the operation of every record
+
+The `shopware-entity-upsert` and `shopware-entity-delete` tools now list each written record with the operation the DAL reports for it: `insert`, `update` or `delete`.
+Before, `shopware-entity-upsert` labelled every entry with `upsert`, so a client could not tell a created record from an updated one.
+An entity that a write touches on the side, such as the translation of a product, is listed with its own operation, and an entity with records of different operations appears once per operation.
+MCP clients that read `operation` or compare it with `upsert` must handle `insert` and `update` instead.
+A dry run returns the same list, so a client sees before it writes whether a record is created or updated.
+
+The `shopware-entity-upsert` tool also takes a `mode`, which picks the repository method it writes with.
+`upsert` (the default) keeps creating or updating each record.
+`create` fails when a record of the entity already exists, and `update` fails when one does not exist, nested records of the same entity included, without writing anything.
+Nested records of other entities, such as the tax of a new product, are still created or updated depending on whether they exist.
+A link of a mapping entity, such as `category_tag`, can only be created: `update` fails for it, and `create` succeeds for a link that already exists.
+A link that already exists is reported as `update`.
+When a mode does not match, the error names the record by its index in the payload, its id or primary key and, for a nested record, its path, and lists them in `details`.
+
+`McpToolResponse::formatWriteEvents()` keeps its signature and the `upsert` label, but it is deprecated and triggers a deprecation notice.
+MCP tools that extend `McpToolResponse` call the new `formatWriteResults()` instead, which takes only the written event and reports the operation per record.
+
+### `WriteTypeIntendException` names the record that does not match
+
+When a DAL `create()` or `update()` meets a record that already exists or does not exist, the thrown `WriteTypeIntendException` now names that record.
+The new getters `getEntityName()`, `getExpectedClass()`, `getActualClass()`, `getPath()` and `getPrimaryKey()` return the entity, the expected and actual write command, the path of the record in the payload, such as `/0/children/1`, and its primary key with ids as hex.
+The Admin API error of `FRAMEWORK__WRITE_TYPE_INTEND_ERROR` contains `path` and `primaryKey` in `meta.parameters` as well.
+`DataAbstractionLayerException::writeTypeIntendErrorForRecord()` creates the exception with the record; `writeTypeIntendError()` is unchanged.
+
 ### `SalesChannelApiTestBehaviour` creates its customers without running flows
 
 Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.
@@ -782,6 +808,13 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### Admin API and Store API schemas mark computed and runtime fields as `readOnly`
+
+The OpenAPI schema of the Admin API now marks fields that the DAL computes or fills at runtime as `readOnly`, for example `product.variation`, the prices of order line items and `media.fileHash`.
+The Store API schema uses the same builder for the parts it generates, so `Computed` and `Runtime` fields there, for example the fields an entity extension of a plugin adds, are marked `readOnly` too.
+The DAL never wrote these fields, so API behavior is unchanged.
+If you generate request types from the schema, regenerate them and stop sending these fields.
+
 ### Translation source in the Admin API
 
 `GET /api/_action/translation/meta` returns the new object `source` with `package`, `releasePackage`, `useReleasePackage`, `enforced` and `selectable`.
@@ -1419,6 +1452,15 @@ The state is loaded in `SpatialBaseViewerPlugin::createQuickView()`, so plugins 
 To change how the state is fetched, for example to send credentials, override the protected method `SpatialBaseViewerPlugin::loadSceneState()`.
 
 The option is experimental and becomes stable with 6.8.0.
+
+### The cart widget forwards affiliate tracking codes
+
+The `CartWidget` JavaScript plugin forwards `affiliateCode` and `campaignCode` from the page URL with its request to `frontend.checkout.info`.
+The `AFFILIATE_CODE_KEY` and `CAMPAIGN_CODE_KEY` constants on `AffiliateTrackingListener` are deprecated.
+Use the corresponding constants on `OrderService`.
+
+With `CACHE_REWORK` enabled, Storefront pages opened with these codes can be served from the HTTP cache, while the legacy cache bypass remains the default in 6.7.
+Before enabling the flag, check the [theme and reverse proxy guidance](UPGRADE-6.8.md#affiliate-tracking-on-cached-storefront-pages).
 
 ### Theme config merges the whole parent chain
 

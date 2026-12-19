@@ -6,6 +6,7 @@ use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHier
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Contracts\Service\ResetInterface;
 use Twig\Environment;
+use Twig\Loader\ChainLoader;
 use Twig\Loader\LoaderInterface;
 use Twig\Source;
 
@@ -27,6 +28,11 @@ class HierarchyAwareLoader implements LoaderInterface, ResetInterface
     private array $cacheKeys = [];
 
     /**
+     * @var array<string, bool>
+     */
+    private array $existsByName = [];
+
+    /**
      * @internal
      *
      * @param (\Closure(): Environment)|null $getEnvironment
@@ -46,7 +52,7 @@ class HierarchyAwareLoader implements LoaderInterface, ResetInterface
 
     public function getCacheKey(string $name): string
     {
-        if ($this->getEnvironment !== null && ($this->getEnvironment)()->isAutoReload()) {
+        if ($this->isAutoReload()) {
             $this->reset();
             $cacheKey = $this->inner->getCacheKey($name);
         } else {
@@ -61,6 +67,7 @@ class HierarchyAwareLoader implements LoaderInterface, ResetInterface
     public function reset(): void
     {
         $this->cacheKeys = [];
+        $this->existsByName = [];
     }
 
     public function isFresh(string $name, int $time): bool
@@ -70,7 +77,17 @@ class HierarchyAwareLoader implements LoaderInterface, ResetInterface
 
     public function exists(string $name): bool
     {
-        return $this->inner->exists($name);
+        if (!$this->inner instanceof ChainLoader) {
+            return $this->inner->exists($name);
+        }
+
+        if ($this->isAutoReload()) {
+            $this->reset();
+
+            return $this->existsInChainedLoaders($this->inner, $name);
+        }
+
+        return $this->existsByName[$name] ??= $this->existsInChainedLoaders($this->inner, $name);
     }
 
     /**
@@ -79,5 +96,23 @@ class HierarchyAwareLoader implements LoaderInterface, ResetInterface
     public function getInnerLoader(): LoaderInterface
     {
         return $this->inner;
+    }
+
+    private function isAutoReload(): bool
+    {
+        return $this->getEnvironment !== null && ($this->getEnvironment)()->isAutoReload();
+    }
+
+    private function existsInChainedLoaders(ChainLoader $chainLoader, string $name): bool
+    {
+        // WHY: ChainLoader::exists() keeps every answer for its lifetime, which spans requests in a long-running process, so
+        // TemplateFinder::find() would still resolve to app templates removed after the first lookup and miss those added after it.
+        foreach ($chainLoader->getLoaders() as $loader) {
+            if ($loader->exists($name)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

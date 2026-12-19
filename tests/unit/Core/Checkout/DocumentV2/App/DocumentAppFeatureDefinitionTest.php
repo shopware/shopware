@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Util\Filesystem;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\NumberRange\Aggregate\NumberRangeType\NumberRangeTypeCollection;
 use Shopware\Core\System\NumberRange\NumberRangeCollection;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Tests\Unit\Core\Framework\App\AppFixture;
 
@@ -23,6 +24,7 @@ use Shopware\Tests\Unit\Core\Framework\App\AppFixture;
  */
 #[Package('after-sales')]
 #[CoversClass(DocumentAppFeatureDefinition::class)]
+#[DisabledFeatures(['v6.9.0.0'])]
 class DocumentAppFeatureDefinitionTest extends TestCase
 {
     private DocumentAppFeatureDefinition $definition;

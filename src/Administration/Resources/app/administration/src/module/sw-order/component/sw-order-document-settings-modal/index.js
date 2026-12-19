@@ -152,7 +152,7 @@ export default {
                 return;
             }
 
-            if (!this.isTestOrder && this.documentNumberPreview === this.documentConfig.documentNumber) {
+            if (this.documentNumberPreview === this.documentConfig.documentNumber) {
                 const documentNumber = await this.reserveDocumentNumber(false);
 
                 if (documentNumber !== this.documentConfig.documentNumber) {

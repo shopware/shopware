@@ -15,7 +15,7 @@ final class CheckoutTestMode
 {
     /**
      * Context state of a checkout whose orders become test orders.
-     * Payment handlers and the templates of uncached pages, like checkout, account and finish, may read it; cart calculation never does.
+     * Payment handlers and the templates of uncached pages, like checkout, account and finish, may read it; cart processors and rules never do.
      * Cacheable pages and their ESI fragments, like header and footer, must not depend on it,
      * because neither the HTTP cache key nor the cache cookie contains it: their JavaScript reads the {@see self::MARKER_COOKIE} instead.
      */

@@ -7,6 +7,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
@@ -45,7 +46,7 @@ class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
     {
         $request = $event->getRequest();
 
-        if (!$event->isMainRequest() || !$this->isStorefrontPage($request) || !$request->hasSession(true)) {
+        if (!$event->isMainRequest() || !$this->isStorefrontRequest($request) || !$request->hasSession(true)) {
             return;
         }
 
@@ -83,21 +84,27 @@ class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
         $hasCookie = $request->cookies->has(CheckoutTestMode::MARKER_COOKIE);
 
         if ($marked && !$hasCookie) {
-            TestSessionMarkerCookie::set($request, $response);
+            $response->headers->setCookie(Cookie::create(
+                CheckoutTestMode::MARKER_COOKIE,
+                '1',
+                secure: $request->isSecure(),
+                httpOnly: false,
+                sameSite: Cookie::SAMESITE_LAX,
+            ));
         }
 
         if (!$marked && $hasCookie) {
-            TestSessionMarkerCookie::expire($request, $response);
+            $response->headers->clearCookie(
+                CheckoutTestMode::MARKER_COOKIE,
+                secure: $request->isSecure(),
+                httpOnly: false,
+                sameSite: Cookie::SAMESITE_LAX,
+            );
         }
     }
 
-    private function isStorefrontPage(Request $request): bool
+    private function isStorefrontRequest(Request $request): bool
     {
-        // ESI fragments reach the kernel as main requests, from the HTTP cache (`_sw_esi`) or from a reverse proxy (`_esi`)
-        if ($request->attributes->has('_sw_esi') || $request->attributes->getBoolean('_esi')) {
-            return false;
-        }
-
         return \in_array(StorefrontRouteScope::ID, (array) $request->attributes->get(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, []), true);
     }
 

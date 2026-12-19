@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\Api\Cors;
 
 use Mcp\Schema\Wire\McpHeader;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
 
@@ -43,6 +44,8 @@ final class CoreCorsHeaderProvider implements CorsHeaderProviderInterface
     {
         $headers->addAllowed(...self::DEFAULT_HEADERS);
         $headers->addAllowed(...self::MCP_REQUEST_HEADERS);
+        // request header only: browser-based headless frontends send their test session token in it
+        $headers->addAllowed(CheckoutTestMode::HEADER);
         $headers->addExposed(...self::DEFAULT_HEADERS);
         // not CORS-safelisted, so a browser client could not read the wait time of a 429 response otherwise
         $headers->addExposed('Retry-After');

@@ -147,25 +147,6 @@ class TestSessionTokenGeneratorTest extends TestCase
         $generator->verify($token . 'x', self::SALES_CHANNEL_ID);
     }
 
-    public function testALifetimeThatIsNoDurationIsRejected(): void
-    {
-        $generator = $this->generator(new \DateTimeImmutable(), '15 minutes');
-
-        $this->expectExceptionObject(TestOrderException::invalidTestSessionTtl('15 minutes'));
-
-        $generator->create(self::SALES_CHANNEL_ID);
-    }
-
-    public function testAZeroLifetimeIsRejected(): void
-    {
-        $generator = $this->generator(new \DateTimeImmutable(), 'PT0S');
-
-        // a duration, but every token would have expired when it is issued
-        $this->expectExceptionObject(TestOrderException::invalidTestSessionTtl('PT0S'));
-
-        $generator->create(self::SALES_CHANNEL_ID);
-    }
-
     /**
      * Every storefront and Store API request builds the generator, so a wrong lifetime fails only the issuing of tokens.
      */

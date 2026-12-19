@@ -67,8 +67,10 @@
 
                         {% block element_product_slider_inner %}
                             {% block element_product_slider_element %}
+                                {% set productSliderItemMinWidth = sliderConfig.elMinWidth.value|round(0, 'floor') %}
                                 <div class="product-slider-container"
-                                     data-product-slider-container="true">
+                                     data-product-slider-container="true"
+                                     {% if productSliderItemMinWidth > 0 %}style="--product-slider-item-min-width: {{ productSliderItemMinWidth }}px"{% endif %}>
                                     {% for product in element.data.products.elements %}
                                         {% block element_product_slider_inner_item %}
                                             <div class="product-slider-item">

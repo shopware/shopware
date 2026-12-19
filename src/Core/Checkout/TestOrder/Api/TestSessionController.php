@@ -12,6 +12,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\System\SalesChannel\Capability\SalesChannelTypeCapabilityRegistry;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -28,21 +29,17 @@ final class TestSessionController extends AbstractController
     private const START_PATH = '/test-session/start';
 
     /**
-     * Sales channel types with a checkout: a storefront starts test sessions with its start links, a headless frontend with the header.
-     */
-    private const TYPES_WITH_CHECKOUT = [Defaults::SALES_CHANNEL_TYPE_STOREFRONT, Defaults::SALES_CHANNEL_TYPE_API];
-
-    /**
      * @param EntityRepository<SalesChannelCollection> $salesChannelRepository
      */
     public function __construct(
         private readonly EntityRepository $salesChannelRepository,
         private readonly TestSessionTokenGenerator $tokenGenerator,
+        private readonly SalesChannelTypeCapabilityRegistry $capabilityRegistry,
     ) {
     }
 
     /**
-     * Issues a token that starts a test session in the sales channel, with one start link per domain of a storefront.
+     * Issues a token that starts a test session in the sales channel, with one start URL per domain of a storefront.
      */
     #[Route(
         path: '/api/_action/test-session/{salesChannelId}',
@@ -61,7 +58,7 @@ final class TestSessionController extends AbstractController
             throw TestOrderException::testSessionSalesChannelNotFound($salesChannelId);
         }
 
-        if (!\in_array($salesChannel->getTypeId(), self::TYPES_WITH_CHECKOUT, true)) {
+        if (!$this->capabilityRegistry->isTransactional($salesChannel->getTypeId())) {
             throw TestOrderException::testSessionSalesChannelWithoutCheckout($salesChannelId);
         }
 
@@ -87,7 +84,6 @@ final class TestSessionController extends AbstractController
         return new JsonResponse([
             'token' => $token['token'],
             'expiresAt' => $token['expiresAt']->format(\DATE_ATOM),
-            'salesChannelId' => $salesChannelId,
             'domains' => $domains,
         ]);
     }

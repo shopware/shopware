@@ -11,8 +11,6 @@ class TestOrderException extends HttpException
 {
     final public const TEST_SESSION_TOKEN_INVALID = 'CHECKOUT__TEST_SESSION_TOKEN_INVALID';
 
-    final public const TEST_SESSION_TTL_INVALID = 'CHECKOUT__TEST_SESSION_TTL_INVALID';
-
     final public const TEST_SESSION_SALES_CHANNEL_NOT_FOUND = 'CHECKOUT__TEST_SESSION_SALES_CHANNEL_NOT_FOUND';
 
     final public const TEST_SESSION_SALES_CHANNEL_WITHOUT_CHECKOUT = 'CHECKOUT__TEST_SESSION_SALES_CHANNEL_WITHOUT_CHECKOUT';
@@ -45,19 +43,8 @@ class TestOrderException extends HttpException
         return new self(
             Response::HTTP_BAD_REQUEST,
             self::TEST_SESSION_SALES_CHANNEL_WITHOUT_CHECKOUT,
-            'The sales channel "{{ salesChannelId }}" has no checkout, so it gets no test session. Only Storefront and Headless sales channels do.',
+            'The sales channel "{{ salesChannelId }}" has no checkout, so it gets no test session.',
             ['salesChannelId' => $salesChannelId],
-        );
-    }
-
-    public static function invalidTestSessionTtl(string $ttl, ?\Throwable $previous = null): self
-    {
-        return new self(
-            Response::HTTP_INTERNAL_SERVER_ERROR,
-            self::TEST_SESSION_TTL_INVALID,
-            'The test session token lifetime "{{ ttl }}" is not a positive ISO 8601 duration, e.g. "PT15M".',
-            ['ttl' => $ttl],
-            $previous,
         );
     }
 

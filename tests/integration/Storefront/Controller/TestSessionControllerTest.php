@@ -65,15 +65,6 @@ class TestSessionControllerTest extends TestCase
         static::assertSame(0, $this->placeOrder($browser, $productId));
     }
 
-    public function testTheStartTakesTheTokenOnlyFromAPost(): void
-    {
-        $browser = $this->getBrowserWithLoggedInCustomer();
-
-        $browser->request('GET', $_SERVER['APP_URL'] . '/test-session/start');
-
-        static::assertSame(Response::HTTP_METHOD_NOT_ALLOWED, $browser->getResponse()->getStatusCode());
-    }
-
     /**
      * Maintenance mode answers a request from an IP address that is not allowlisted with a 307 to the maintenance page.
      * A browser repeats a POST on a 307, and the maintenance page only answers GET, so the start would loop.

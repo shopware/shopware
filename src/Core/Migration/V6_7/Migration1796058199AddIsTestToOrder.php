@@ -31,8 +31,8 @@ class Migration1796058199AddIsTestToOrder extends MigrationStep
             default: '0',
         );
 
-        // Test orders are rare: the promotion recount and the usage data export, which leave them out,
-        // find them through this index instead of reading every order.
+        // Test orders are rare: the promotion recount, which leaves them out,
+        // finds them through this index instead of reading every order.
         if (TableHelper::indexExists($connection, 'order', self::INDEX_NAME)) {
             return;
         }

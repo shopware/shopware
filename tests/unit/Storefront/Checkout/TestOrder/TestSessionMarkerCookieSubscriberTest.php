@@ -101,29 +101,45 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
         yield 'a shared max age without public' => [new Response(headers: ['Cache-Control' => 's-maxage=7200'])];
     }
 
+    /**
+     * Storefront JavaScript reads the cookie on every page until the browser closes.
+     */
+    #[DataProvider('schemeProvider')]
+    public function testTheMarkerIsAPlainSessionCookieForTheWholeShop(bool $secure): void
+    {
+        $cookie = $this->markerCookie($this->respond($this->storefrontRequest(self::SALES_CHANNEL_ID, false, $secure), new Response()));
+
+        static::assertSame('1', $cookie->getValue());
+        static::assertSame(0, $cookie->getExpiresTime());
+        static::assertSame('/', $cookie->getPath());
+        static::assertNull($cookie->getDomain());
+        static::assertFalse($cookie->isHttpOnly());
+        static::assertSame(Cookie::SAMESITE_LAX, $cookie->getSameSite());
+        static::assertSame($secure, $cookie->isSecure());
+    }
+
+    #[DataProvider('schemeProvider')]
+    public function testExpiringRemovesTheMarkerFromTheBrowser(bool $secure): void
+    {
+        $cookie = $this->markerCookie($this->respond($this->storefrontRequest(null, true, $secure), new Response()));
+
+        static::assertTrue($cookie->isCleared());
+        static::assertSame('/', $cookie->getPath());
+        static::assertNull($cookie->getDomain());
+        static::assertSame($secure, $cookie->isSecure());
+    }
+
+    public static function schemeProvider(): \Generator
+    {
+        yield 'a secure request gets a secure cookie' => [true];
+        yield 'a plain request gets a cookie it can send back' => [false];
+    }
+
     public function testSubRequestsAreLeftAlone(): void
     {
         $response = $this->respond($this->storefrontRequest(self::SALES_CHANNEL_ID, false), new Response(), HttpKernelInterface::SUB_REQUEST);
 
         static::assertNull($this->markerCookieState($response));
-    }
-
-    /**
-     * ESI fragments reach the kernel as main requests, from the HTTP cache and from a reverse proxy.
-     */
-    #[DataProvider('esiAttributeProvider')]
-    public function testEsiFragmentsAreLeftAlone(string $attribute): void
-    {
-        $request = $this->storefrontRequest(self::SALES_CHANNEL_ID, false);
-        $request->attributes->set($attribute, true);
-
-        static::assertNull($this->markerCookieState($this->respond($request, new Response())));
-    }
-
-    public static function esiAttributeProvider(): \Generator
-    {
-        yield 'a fragment the HTTP cache requested' => ['_sw_esi'];
-        yield 'a fragment route' => ['_esi'];
     }
 
     public function testOtherRouteScopesAreLeftAlone(): void
@@ -170,7 +186,7 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
         static::assertFalse($sessionCreated);
     }
 
-    private function storefrontRequest(?string $mark, bool $cookieSent): Request
+    private function storefrontRequest(?string $mark, bool $cookieSent, bool $secure = false): Request
     {
         $request = new Request(
             cookies: $cookieSent ? [CheckoutTestMode::MARKER_COOKIE => '1'] : [],
@@ -178,6 +194,7 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
                 PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [StorefrontRouteScope::ID],
                 PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID => self::SALES_CHANNEL_ID,
             ],
+            server: $secure ? ['HTTPS' => 'on'] : [],
         );
 
         $session = new Session(new MockArraySessionStorage());
@@ -209,6 +226,15 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
         $subscriber->syncMarkerCookie($event);
 
         return $event->getResponse();
+    }
+
+    private function markerCookie(Response $response): Cookie
+    {
+        $cookies = $response->headers->getCookies();
+        static::assertCount(1, $cookies);
+        static::assertSame(CheckoutTestMode::MARKER_COOKIE, $cookies[0]->getName());
+
+        return $cookies[0];
     }
 
     /**

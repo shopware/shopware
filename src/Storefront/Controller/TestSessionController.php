@@ -8,8 +8,6 @@ use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
-use Shopware\Storefront\Checkout\TestOrder\TestSessionMarkerCookie;
-use Shopware\Storefront\Framework\Routing\RequestTransformer;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -34,7 +32,7 @@ class TestSessionController extends StorefrontController
     }
 
     /**
-     * The Administration posts the token from another site, so the browser does not send the session cookie
+     * When the Administration runs on another site, the browser does not send the session cookie with the post,
      * and the test session starts in a new storefront session, like the customer imitation does.
      *
      * Both routes stay reachable in maintenance mode: a POST cannot follow the redirect to the maintenance page,
@@ -60,10 +58,7 @@ class TestSessionController extends StorefrontController
 
         $request->getSession()->set(CheckoutTestMode::SESSION_KEY, $salesChannelId);
 
-        $response = $this->redirectToRoute('frontend.home.page');
-        TestSessionMarkerCookie::set($request, $response);
-
-        return $response;
+        return $this->redirectToRoute('frontend.home.page');
     }
 
     #[Route(
@@ -78,34 +73,6 @@ class TestSessionController extends StorefrontController
 
         $this->addFlash(self::SUCCESS, $this->trans('checkout.testSession.endSuccess'));
 
-        $referer = $this->getShopReferer($request);
-        $response = $referer !== null ? $this->redirect($referer) : $this->redirectToRoute('frontend.home.page');
-        TestSessionMarkerCookie::expire($request, $response);
-
-        return $response;
-    }
-
-    /**
-     * The page the test session was ended on, as long as it belongs to this storefront, so the end redirects nowhere else.
-     */
-    private function getShopReferer(Request $request): ?string
-    {
-        $referer = $request->headers->get('referer');
-        $storefrontUrl = $request->attributes->get(RequestTransformer::STOREFRONT_URL);
-
-        if ($referer === null || !\is_string($storefrontUrl) || $storefrontUrl === '') {
-            return null;
-        }
-
-        $storefrontUrl = rtrim($storefrontUrl, '/');
-
-        if ($referer === $storefrontUrl
-            || str_starts_with($referer, $storefrontUrl . '/')
-            || str_starts_with($referer, $storefrontUrl . '?')
-        ) {
-            return $referer;
-        }
-
-        return null;
+        return $this->redirectToRoute('frontend.home.page');
     }
 }

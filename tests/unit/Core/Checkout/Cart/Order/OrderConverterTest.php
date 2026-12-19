@@ -225,20 +225,6 @@ class OrderConverterTest extends TestCase
         static::assertTrue($event->getConvertedCart()['isTest']);
     }
 
-    public function testConvertToOrderMarksTestOrdersAlsoWhenTheConversionLeavesOutTheOrderNumber(): void
-    {
-        $context = $this->getSalesChannelContext(true);
-        $context->addState(CheckoutTestMode::STATE);
-
-        $conversionContext = (new OrderConversionContext())
-            ->setIncludeOrderNumber(false)
-            ->setIncludePersistentData(false);
-
-        $result = $this->orderConverter->convertToOrder($this->getCart(), $context, $conversionContext);
-
-        static::assertTrue($result['isTest']);
-    }
-
     public function testConvertToOrderLeavesTheTestFlagOutOfLiveOrders(): void
     {
         $result = $this->orderConverter->convertToOrder($this->getCart(), $this->getSalesChannelContext(true), new OrderConversionContext());

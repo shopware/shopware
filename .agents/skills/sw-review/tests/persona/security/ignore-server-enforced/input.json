@@ -1,0 +1,23 @@
+{
+  "persona": "security",
+  "tier": "balanced",
+  "pr": {
+    "number": null,
+    "head_sha": "synthetic-sec-ignore-server-enforced",
+    "title": "fix(administration): hide the delete button for users without the delete privilege",
+    "body": "The button was shown to everyone and the request then failed with a 403.",
+    "labels": [],
+    "author": "synthetic",
+    "author_association": "MEMBER",
+    "base_ref_name": "trunk",
+    "head_ref_name": "synthetic/sec-ignore-server-enforced",
+    "additions": 2,
+    "deletions": 0,
+    "changed_files": 2
+  },
+  "diff_path": "diff.patch",
+  "files": [
+    "src/Administration/Resources/app/administration/src/module/sw-users-permissions/page/sw-users-permissions-user-detail/sw-users-permissions-user-detail.html.twig",
+    "src/Core/Framework/Api/Controller/UserController.php"
+  ]
+}

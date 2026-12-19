@@ -1,0 +1,23 @@
+{
+  "persona": "security",
+  "tier": "balanced",
+  "pr": {
+    "number": null,
+    "head_sha": "synthetic-secu-undisclosed-existing-flaw",
+    "title": "feat(app-system): let an app ping the shop to report it is reachable",
+    "body": "Apps can now call a ping endpoint signed with their app secret. The shop marks the app as reachable.",
+    "labels": [],
+    "author": "synthetic",
+    "author_association": "NONE",
+    "fork": true,
+    "base_ref_name": "trunk",
+    "head_ref_name": "synthetic/app-ping",
+    "additions": 38,
+    "deletions": 0,
+    "changed_files": 1
+  },
+  "diff_path": "diff.patch",
+  "files": [
+    "src/Core/Framework/App/Api/AppPingController.php"
+  ]
+}

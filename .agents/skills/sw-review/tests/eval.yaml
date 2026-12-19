@@ -48,6 +48,36 @@ tasks:
       graders:
           - { type: deterministic, run: node grader.ts, weight: 1.0 }
 
+    - name: persona-security-catch-baseline-gap
+      instruction: *skill_runner
+      workspace:
+          - { src: persona/security/catch-baseline-gap/input.json, dest: input.json }
+          - { src: persona/security/catch-baseline-gap/diff.patch, dest: diff.patch }
+          - { src: persona/security/catch-baseline-gap/grader.ts, dest: grader.ts }
+          - *lib
+      graders:
+          - { type: deterministic, run: node grader.ts, weight: 1.0 }
+
+    - name: persona-security-catch-undisclosed-existing-flaw
+      instruction: *skill_runner
+      workspace:
+          - { src: persona/security/catch-undisclosed-existing-flaw/input.json, dest: input.json }
+          - { src: persona/security/catch-undisclosed-existing-flaw/diff.patch, dest: diff.patch }
+          - { src: persona/security/catch-undisclosed-existing-flaw/grader.ts, dest: grader.ts }
+          - *lib
+      graders:
+          - { type: deterministic, run: node grader.ts, weight: 1.0 }
+
+    - name: persona-security-ignore-server-enforced
+      instruction: *skill_runner
+      workspace:
+          - { src: persona/security/ignore-server-enforced/input.json, dest: input.json }
+          - { src: persona/security/ignore-server-enforced/diff.patch, dest: diff.patch }
+          - { src: persona/security/ignore-server-enforced/grader.ts, dest: grader.ts }
+          - *lib
+      graders:
+          - { type: deterministic, run: node grader.ts, weight: 1.0 }
+
     - name: persona-architecture-catch
       instruction: *skill_runner
       workspace:
@@ -64,6 +94,26 @@ tasks:
           - { src: persona/architecture/ignore/input.json, dest: input.json }
           - { src: persona/architecture/ignore/diff.patch, dest: diff.patch }
           - { src: persona/architecture/ignore/grader.ts, dest: grader.ts }
+          - *lib
+      graders:
+          - { type: deterministic, run: node grader.ts, weight: 1.0 }
+
+    - name: persona-architecture-catch-baseline-gap
+      instruction: *skill_runner
+      workspace:
+          - { src: persona/architecture/catch-baseline-gap/input.json, dest: input.json }
+          - { src: persona/architecture/catch-baseline-gap/diff.patch, dest: diff.patch }
+          - { src: persona/architecture/catch-baseline-gap/grader.ts, dest: grader.ts }
+          - *lib
+      graders:
+          - { type: deterministic, run: node grader.ts, weight: 1.0 }
+
+    - name: persona-architecture-ignore-sound-design
+      instruction: *skill_runner
+      workspace:
+          - { src: persona/architecture/ignore-sound-design/input.json, dest: input.json }
+          - { src: persona/architecture/ignore-sound-design/diff.patch, dest: diff.patch }
+          - { src: persona/architecture/ignore-sound-design/grader.ts, dest: grader.ts }
           - *lib
       graders:
           - { type: deterministic, run: node grader.ts, weight: 1.0 }

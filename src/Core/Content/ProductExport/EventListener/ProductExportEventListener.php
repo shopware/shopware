@@ -5,6 +5,7 @@ namespace Shopware\Core\Content\ProductExport\EventListener;
 use League\Flysystem\FilesystemOperator;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportDefinition;
+use Shopware\Core\Content\ProductExport\Service\PartialProductExportStorage;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandlerInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
@@ -27,7 +28,8 @@ class ProductExportEventListener implements EventSubscriberInterface
     public function __construct(
         private readonly EntityRepository $productExportRepository,
         private readonly ProductExportFileHandlerInterface $productExportFileHandler,
-        private readonly FilesystemOperator $fileSystem
+        private readonly FilesystemOperator $fileSystem,
+        private readonly PartialProductExportStorage $partialStorage,
     ) {
     }
 
@@ -70,6 +72,9 @@ class ProductExportEventListener implements EventSubscriberInterface
             if ($this->fileSystem->fileExists($filePath)) {
                 $this->fileSystem->delete($filePath);
             }
+
+            // Discard the chunks of a run that was interrupted by the edit
+            $this->partialStorage->reset($productExport);
         }
     }
 

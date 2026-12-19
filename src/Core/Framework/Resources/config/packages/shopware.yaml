@@ -5,6 +5,7 @@ parameters:
     APP_URL: "%env(string:APP_URL)%"
     env(REDIS_PREFIX): ''
     env(SHOPWARE_DISABLE_UPDATE_CHECK): ''
+    env(SHOPWARE_DAL_INDEXING_BATCH_SIZE): '500'
 
 shopware:
     http_cache:
@@ -136,6 +137,10 @@ shopware:
             - 'klar_source'
             - 'klar_cpid'
             - 'klar_adid'
+            # Reverse proxies must keep these on landing-page requests when the legacy cache bypass is active.
+            # With CACHE_REWORK or starting with 6.8, keep them on cart widget requests to track visits to cached pages.
+            - 'affiliateCode' # Shopware
+            - 'campaignCode' # Shopware
 
         # Cache policies (feature flag CACHE_REWORK)
         policies:
@@ -348,17 +353,28 @@ shopware:
                       interval: '15 minutes'
                     - limit: 20
                       interval: '30 minutes'
-            user_recovery_token: # guesses against an issued recovery token, per client network
+            # Valid token checks and redemptions also count, including those from customers sharing a network.
+            user_recovery_token:
+                enabled: true
+                policy: 'sliding_window'
+                limit: 60
+                interval: '10 minutes'
+            customer_recovery_token:
+                enabled: true
+                policy: 'sliding_window'
+                limit: 60
+                interval: '10 minutes'
+            customer_password:
                 enabled: true
                 policy: 'time_backoff'
                 reset: '24 hours'
                 limits:
                     - limit: 10
-                      interval: '1 minute'
+                      interval: '10 seconds'
+                    - limit: 15
+                      interval: '30 seconds'
                     - limit: 20
-                      interval: '10 minutes'
-                    - limit: 30
-                      interval: '1 hour'
+                      interval: '60 seconds'
             contact_form:
                 enabled: true
                 policy: 'time_backoff'
@@ -516,6 +532,7 @@ shopware:
 
     dal:
         batch_size: 125
+        indexing_batch_size: '%env(int:SHOPWARE_DAL_INDEXING_BATCH_SIZE)%'
         max_rule_prices: 100
         versioning:
             expire_days: 30

@@ -26,6 +26,32 @@ use Symfony\Component\Yaml\Yaml;
 #[CoversClass(Configuration::class)]
 class ConfigurationTest extends TestCase
 {
+    public function testIndexingBatchSizeDefaultsTo500(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [['dal' => []]]);
+
+        static::assertSame(500, $config['dal']['indexing_batch_size']);
+        static::assertSame(125, $config['dal']['batch_size']);
+    }
+
+    public function testIndexingBatchSizeCanBeOverridden(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [['dal' => ['indexing_batch_size' => 50]]]);
+
+        static::assertSame(50, $config['dal']['indexing_batch_size']);
+    }
+
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    #[TestWith([1.5])]
+    #[TestWith(['invalid'])]
+    public function testIndexingBatchSizeMustBeAPositiveInteger(mixed $value): void
+    {
+        static::expectException(InvalidConfigurationException::class);
+
+        (new Processor())->processConfiguration(new Configuration(), [['dal' => ['indexing_batch_size' => $value]]]);
+    }
+
     public function testGetConfigTreeBuilder(): void
     {
         $configuration = new Configuration();
@@ -58,7 +84,7 @@ class ConfigurationTest extends TestCase
         $coreIgnoredTables = $coreConfig['dal']['validation']['ignored_tables'];
 
         $config = (new Processor())->processConfiguration(new Configuration(), [
-            ['dal' => $coreConfig['dal']],
+            ['dal' => ['validation' => $coreConfig['dal']['validation']]],
             ['dal' => ['validation' => ['ignored_tables' => ['custom_log']]]],
         ]);
 

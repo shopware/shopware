@@ -400,8 +400,6 @@ class PluginServiceTest extends TestCase
      */
     private function getLanguageRepository(): StaticEntityRepository
     {
-        $repo = StaticEntityRepository::of(LanguageCollection::class, [['foo'], ['foo']]);
-
-        return $repo;
+        return StaticEntityRepository::of(LanguageCollection::class, [['foo'], ['foo']]);
     }
 }

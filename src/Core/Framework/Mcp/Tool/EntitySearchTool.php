@@ -15,7 +15,6 @@ use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
-use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\ShopwareHttpException;
 
@@ -60,14 +59,10 @@ class EntitySearchTool extends McpToolResponse
         #[Schema(description: 'Free-text search across the entity\'s searchable fields. Prefer an exact "filter" in `criteria` when you know the field.')]
         string $term = '',
     ): McpToolResult {
-        $context = $this->contextProvider->getContext();
+        $context = $this->withInheritance($this->contextProvider->getContext());
 
         if (!$this->registry->has($entity)) {
-            return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
-        }
-
-        if ($error = $this->requirePrivilegeResult($context, $entity . ':read')) {
-            return $error;
+            return $this->unknownEntityResult($this->registry, $entity);
         }
 
         $payload = $this->decodeJsonOrErrorResult($criteria, 'criteria');
@@ -109,13 +104,16 @@ class EntitySearchTool extends McpToolResponse
             return $this->missingPrivilegesResult($missing);
         }
 
-        $this->applyDefaultIncludes($definition, $criteriaObj);
+        $narrowedEntities = $this->applyDefaultIncludes($definition, $criteriaObj);
 
         $result = $repository->search($criteriaObj, $context);
 
         $limit = $criteriaObj->getLimit() ?? 25;
 
-        $encoded = $this->encoder->encode($criteriaObj, $definition, $result->getEntities(), '/api');
+        $encoded = array_map(
+            fn (array $row): array => $this->narrowTranslated($row, $definition, $criteriaObj, $narrowedEntities),
+            $this->encoder->encode($criteriaObj, $definition, $result->getEntities(), '/api'),
+        );
 
         return $this->successResult($encoded, [
             'total' => $result->getTotal(),
